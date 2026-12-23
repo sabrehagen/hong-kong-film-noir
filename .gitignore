@@ -1,0 +1,56 @@
+# Blender & large 3D binaries
+*.blend
+*.blend1
+*.blend2
+*.exr
+*.vdb
+*.hdr
+*.tif
+*.tiff
+
+# Rendered video & raw audio binaries (keep JSON license/provenance manifests)
+*.mp4
+*.mov
+*.mkv
+*.wav
+*.flac
+*.mp3
+*.ogg
+audio/cc0_library/*
+!audio/cc0_library/SOURCES_LICENSE.json
+
+# Archives & downloaded toolchains
+*.zip
+*.tar
+*.tar.gz
+*.tar.xz
+*.tar.zst
+*.7z
+tools/
+!tools/*.py
+
+# Heavy external CC0 texture/model/VDB/extension packs (reproducible via READY.json)
+assets/cc0_*/**
+!assets/cc0_*/
+!assets/cc0_*/READY.json
+opus_build/assets/cc0_*/
+assets/vdb_steam/
+opus_build/assets/vdb_steam/
+assets/blender_extensions/
+assets/ocio/
+
+# Runtime build outputs, caches, and locks
+publish/
+opus_build/publish/*.blend*
+opus_build/stills/
+stills/
+renders/
+qa/
+work/*/qa/
+__pycache__/
+*.pyc
+*.pyo
+.DS_Store
+*.lock
+*.tmp
+.slots/
