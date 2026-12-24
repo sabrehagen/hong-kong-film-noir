@@ -14,12 +14,14 @@ ASSETS_PH = os.path.join(ROOT, "assets", "ph")
 _IMG_CACHE = {}
 _SIMPLE_MAT_CACHE = {}
 _NEON_MAT_CACHE = {}
+_PH_MAT_CACHE = {}
 
 
 def clear_caches():
     _IMG_CACHE.clear()
     _SIMPLE_MAT_CACHE.clear()
     _NEON_MAT_CACHE.clear()
+    _PH_MAT_CACHE.clear()
 
 
 def _q(val, nd=4):
@@ -68,8 +70,20 @@ def _load_img(path, colorspace="sRGB"):
 
 def load_ph_pbr(mat_name, tex_id, uv_scale=(1.0, 1.0), color_mult=(1.0, 1.0, 1.0),
                 rough_mul=1.0, rough_add=0.0, bump_strength=0.45,
-                wet=False, puddle_amount=0.0, puddle_scale=0.65, coat=0.0):
-    """Build a physically-based Principled BSDF material from downloaded Poly Haven 2k maps."""
+                wet=False, puddle_amount=0.0, puddle_scale=0.65, coat=0.0, reuse=True):
+    """Build a physically-based Principled BSDF material from downloaded Poly Haven 2k maps (parameter-cached)."""
+    cache_key = (
+        str(tex_id), _q(uv_scale), _q(color_mult), _q(rough_mul), _q(rough_add),
+        _q(bump_strength), bool(wet), _q(puddle_amount), _q(puddle_scale), _q(coat),
+    )
+    if reuse:
+        cached = _PH_MAT_CACHE.get(cache_key)
+        if cached is not None:
+            try:
+                _ = cached.name
+                return cached
+            except ReferenceError:
+                _PH_MAT_CACHE.pop(cache_key, None)
     mat = bpy.data.materials.new(mat_name)
     nt = mat.node_tree
     bsdf = nt.nodes["Principled BSDF"]
@@ -185,6 +199,8 @@ def load_ph_pbr(mat_name, tex_id, uv_scale=(1.0, 1.0), color_mult=(1.0, 1.0, 1.0
         nt.links.new(tn.outputs["Color"], nm.inputs["Color"])
         nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
 
+    if reuse:
+        _PH_MAT_CACHE[cache_key] = mat
     return mat
 
 
@@ -317,16 +333,32 @@ def add_cylinder(name, col, loc, radius, depth, mat=None, rot=(0, 0, 0), verts=1
     return o
 
 
-def batch_static_meshes(col, batch_prefix, exclude_fn=None, max_objs_per_batch=400):
-    """Pure-bmesh static mesh batcher: merges non-animated, unparented-or-static-parented
-    single-material meshes sharing identical (material, ray-visibility flags) into compact
-    multi-element world-space meshes while preserving UVs, normals, and smooth flags.
-    Eliminates thousands of tiny static objects & unique mesh datablocks!
+def _mat_uses_local_coords(mat):
+    """Return True if a material depends on Object or Generated coordinates that would shift if baked to world space."""
+    if mat is None or not mat.use_nodes or not mat.node_tree:
+        return False
+    for n in mat.node_tree.nodes:
+        if n.type == "TEX_COORD":
+            for sock_name in ("Object", "Generated"):
+                sock = n.outputs.get(sock_name)
+                if sock is not None and sock.is_linked:
+                    return True
+    return False
+
+
+def batch_static_meshes(col, batch_prefix, exclude_fn=None, max_objs_per_batch=300, cell_size=15.0):
+    """Pure-bmesh spatially-bucketed static mesh batcher: merges non-animated, un-constrained,
+    render-visible, single-material meshes sharing identical (material, ray-visibility flags,
+    spatial grid cell) into compact world-space meshes while preserving ALL UV layers, color
+    attributes, sharp-edge/crease flags, and face smooth shading. Skips objects with modifiers,
+    shape keys, constraints, NLA tracks, hide_render, or Object/Generated-coordinate shaders.
     """
     bpy.context.view_layer.update()
     anim_roots = set()
     for o in col.all_objects:
-        if o.animation_data and (o.animation_data.action or o.animation_data.drivers):
+        if o.animation_data and (o.animation_data.action or o.animation_data.drivers or o.animation_data.nla_tracks):
+            anim_roots.add(o)
+        if o.constraints:
             anim_roots.add(o)
 
     def has_anim_ancestor(obj):
@@ -337,10 +369,12 @@ def batch_static_meshes(col, batch_prefix, exclude_fn=None, max_objs_per_batch=4
             cur = cur.parent
         return False
 
+    local_coord_cache = {}
     groups = {}
-    candidates = []
     for o in list(col.all_objects):
-        if o.type != "MESH" or o.data is None or o.modifiers:
+        if o.type != "MESH" or o.data is None or o.modifiers or o.hide_render:
+            continue
+        if o.data.shape_keys is not None or o.constraints:
             continue
         if has_anim_ancestor(o):
             continue
@@ -350,25 +384,52 @@ def batch_static_meshes(col, batch_prefix, exclude_fn=None, max_objs_per_batch=4
         if len(mats) != 1 or mats[0] is None:
             continue
         mat = mats[0]
+        uses_local = local_coord_cache.get(mat.name)
+        if uses_local is None:
+            uses_local = _mat_uses_local_coords(mat)
+            local_coord_cache[mat.name] = uses_local
+        if uses_local:
+            continue
         vis = (
             bool(o.visible_camera), bool(o.visible_diffuse),
             bool(o.visible_glossy), bool(o.visible_transmission),
             bool(o.visible_shadow),
         )
-        key = (mat.name, vis)
+        # Spatial grid bucketing (cell_size meters) for tight BVH AABBs across street blocks
+        loc = o.matrix_world.translation
+        cell = (int(math.floor(loc.x / cell_size)), int(math.floor(loc.y / cell_size))) if cell_size > 0 else (0, 0)
+        key = (mat.name, vis, cell)
         groups.setdefault(key, []).append(o)
-        candidates.append(o)
 
     merged_count = 0
     created = 0
-    for (mat_name, vis), objs in groups.items():
+    for (mat_name, vis, cell), objs in groups.items():
         if len(objs) < 2:
             continue
         mat = bpy.data.materials.get(mat_name)
         for chunk_i in range(0, len(objs), max_objs_per_batch):
             chunk = objs[chunk_i:chunk_i + max_objs_per_batch]
             bm_out = bmesh.new()
-            uv_dst = bm_out.loops.layers.uv.new("UVMap")
+            # Discover union of UV layers and loop color layers across chunk
+            uv_names = []
+            col_byte_names = []
+            col_float_names = []
+            for o in chunk:
+                for uvl in o.data.uv_layers:
+                    if uvl.name not in uv_names:
+                        uv_names.append(uvl.name)
+                for ca in o.data.color_attributes:
+                    if ca.domain == "CORNER":
+                        if ca.data_type == "BYTE_COLOR" and ca.name not in col_byte_names:
+                            col_byte_names.append(ca.name)
+                        elif ca.data_type == "FLOAT_COLOR" and ca.name not in col_float_names:
+                            col_float_names.append(ca.name)
+            if not uv_names:
+                uv_names = ["UVMap"]
+            uv_dsts = {nm: bm_out.loops.layers.uv.new(nm) for nm in uv_names}
+            cb_dsts = {nm: bm_out.loops.layers.color.new(nm) for nm in col_byte_names}
+            cf_dsts = {nm: bm_out.loops.layers.float_color.new(nm) for nm in col_float_names}
+
             for o in chunk:
                 me = o.data
                 bm_src = bmesh.new()
@@ -377,23 +438,50 @@ def batch_static_meshes(col, batch_prefix, exclude_fn=None, max_objs_per_batch=4
                 bmesh.ops.transform(bm_src, matrix=mw, verts=bm_src.verts)
                 if mw.determinant() < 0:
                     bmesh.ops.reverse_faces(bm_src, faces=bm_src.faces)
-                uv_src = bm_src.loops.layers.uv.active
+                src_uvs = {l.name: l for l in bm_src.loops.layers.uv}
+                src_cb = {l.name: l for l in bm_src.loops.layers.color}
+                src_cf = {l.name: l for l in bm_src.loops.layers.float_color}
                 vmap = {}
                 for v in bm_src.verts:
                     vmap[v.index] = bm_out.verts.new(v.co)
                 bm_out.verts.ensure_lookup_table()
+                edge_sharp_map = {}
+                for e in bm_src.edges:
+                    if not e.smooth:
+                        a, b = e.verts[0].index, e.verts[1].index
+                        edge_sharp_map[(min(a, b), max(a, b))] = True
                 for f in bm_src.faces:
                     try:
                         nf = bm_out.faces.new([vmap[v.index] for v in f.verts])
                         nf.smooth = f.smooth
-                        if uv_src is not None:
-                            for lp_s, lp_d in zip(f.loops, nf.loops):
-                                lp_d[uv_dst].uv = lp_s[uv_src].uv
+                        for nm, dst_l in uv_dsts.items():
+                            src_l = src_uvs.get(nm)
+                            if src_l is not None:
+                                for lp_s, lp_d in zip(f.loops, nf.loops):
+                                    lp_d[dst_l].uv = lp_s[src_l].uv
+                        for nm, dst_l in cb_dsts.items():
+                            src_l = src_cb.get(nm)
+                            if src_l is not None:
+                                for lp_s, lp_d in zip(f.loops, nf.loops):
+                                    lp_d[dst_l] = lp_s[src_l]
+                        for nm, dst_l in cf_dsts.items():
+                            src_l = src_cf.get(nm)
+                            if src_l is not None:
+                                for lp_s, lp_d in zip(f.loops, nf.loops):
+                                    lp_d[dst_l] = lp_s[src_l]
                     except ValueError:
                         pass
+                if edge_sharp_map:
+                    # Preserve sharp flags on newly added edges
+                    for (ia, ib) in edge_sharp_map:
+                        va, vb = vmap[ia], vmap[ib]
+                        ne = bm_out.edges.get((va, vb))
+                        if ne is not None:
+                            ne.smooth = False
                 bm_src.free()
-            safe_m = "".join(c if c.isalnum() or c == "_" else "_" for c in mat_name)[:36]
-            bname = f"{batch_prefix}_{safe_m}_{chunk_i // max_objs_per_batch}"
+            safe_m = "".join(c if c.isalnum() or c == "_" else "_" for c in mat_name)[:32]
+            cx_s = f"x{cell[0]}_y{cell[1]}".replace("-", "m")
+            bname = f"{batch_prefix}_{safe_m}_{cx_s}_{chunk_i // max_objs_per_batch}"
             me_out = bpy.data.meshes.new(bname + "_me")
             bm_out.to_mesh(me_out)
             bm_out.free()
@@ -501,6 +589,6 @@ def publish(area, col, world=None):
             if os.path.isfile(abs_p):
                 rel = os.path.relpath(abs_p, pub_dir).replace(os.sep, "/")
                 im.filepath = "//" + rel
-    bpy.ops.wm.save_as_mainfile(filepath=tmp)
+    bpy.ops.wm.save_as_mainfile(filepath=tmp, compress=True)
     os.replace(tmp, dst)
-    print(f"PUBLISHED {dst} ({os.path.getsize(dst)/1e6:.2f} MB, {len(col.all_objects)} objects)", flush=True)
+    print(f"PUBLISHED {dst} ({os.path.getsize(dst)/1e6:.2f} MB Zstd, {len(col.all_objects)} objects)", flush=True)

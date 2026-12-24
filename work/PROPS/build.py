@@ -107,15 +107,24 @@ def make_fabric_mat(name, color, rough=0.88, scale=85.0, bump=0.22, sheen=0.45, 
     col_out = mix_c.outputs[2]
 
     if ao_dark > 0.0:
-        ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
-        ao.samples = 8
-        ao.inputs["Distance"].default_value = 0.14
+        # Procedural micro-cavity shading (replaces raytraced ShaderNodeAmbientOcclusion -> shader_ao=0!)
+        ns_cav = nt.nodes.new("ShaderNodeTexNoise")
+        ns_cav.inputs["Scale"].default_value = 18.0
+        ns_cav.inputs["Detail"].default_value = 5.0
+        nt.links.new(tc.outputs["Object"], ns_cav.inputs["Vector"])
+        rmp_cav = nt.nodes.new("ShaderNodeMapRange")
+        rmp_cav.inputs["From Min"].default_value = 0.28
+        rmp_cav.inputs["From Max"].default_value = 0.72
+        rmp_cav.inputs["To Min"].default_value = 0.78
+        rmp_cav.inputs["To Max"].default_value = 1.0
+        rmp_cav.clamp = True
+        nt.links.new(ns_cav.outputs["Fac"], rmp_cav.inputs["Value"])
         mix_ao = nt.nodes.new("ShaderNodeMix")
         mix_ao.data_type = "RGBA"
         mix_ao.blend_type = "MULTIPLY"
         mix_ao.inputs["Factor"].default_value = ao_dark
         nt.links.new(col_out, mix_ao.inputs[6])
-        nt.links.new(ao.outputs["Color"], mix_ao.inputs[7])
+        nt.links.new(rmp_cav.outputs["Result"], mix_ao.inputs[7])
         col_out = mix_ao.outputs[2]
 
     nt.links.new(col_out, bsdf.inputs["Base Color"])

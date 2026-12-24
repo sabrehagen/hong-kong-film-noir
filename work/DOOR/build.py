@@ -290,33 +290,33 @@ def make_aged_brass_mat(name):
     nt.links.new(ns.outputs["Fac"], tarn.inputs["Value"])
 
     mix_b = nt.nodes.new("ShaderNodeMix"); mix_b.data_type = "RGBA"
-    mix_b.inputs[6].default_value = (0.64, 0.45, 0.15, 1.0)  # warm burnished brass
-    mix_b.inputs[7].default_value = (0.24, 0.18, 0.07, 1.0)  # dark oxidized bronze-brown patina
+    mix_b.inputs[6].default_value = (0.18, 0.13, 0.06, 1.0)   # dark aged bronze patina
+    mix_b.inputs[7].default_value = (0.055, 0.044, 0.028, 1.0)  # heavily oxidized gunmetal-bronze
     nt.links.new(tarn.outputs["Result"], mix_b.inputs["Factor"])
 
     pat_d = nt.nodes.new("ShaderNodeMapRange")
     pat_d.inputs["From Min"].default_value = 0.25
     pat_d.inputs["From Max"].default_value = 0.78
-    pat_d.inputs["To Min"].default_value = 0.72
+    pat_d.inputs["To Min"].default_value = 0.62
     pat_d.inputs["To Max"].default_value = 1.00
     pat_d.clamp = True
     nt.links.new(ns.outputs["Fac"], pat_d.inputs["Value"])
     mix_ao = nt.nodes.new("ShaderNodeMix"); mix_ao.data_type = "RGBA"; mix_ao.blend_type = "MULTIPLY"
-    mix_ao.inputs["Factor"].default_value = 0.40
+    mix_ao.inputs["Factor"].default_value = 0.55
     nt.links.new(mix_b.outputs[2], mix_ao.inputs[6])
     nt.links.new(pat_d.outputs["Result"], mix_ao.inputs[7])
     nt.links.new(mix_ao.outputs[2], bsdf.inputs["Base Color"])
 
-    bsdf.inputs["Metallic"].default_value = 0.90
+    bsdf.inputs["Metallic"].default_value = 0.84
     rmp_r = nt.nodes.new("ShaderNodeMapRange")
-    rmp_r.inputs["To Min"].default_value = 0.24
-    rmp_r.inputs["To Max"].default_value = 0.52
+    rmp_r.inputs["To Min"].default_value = 0.34
+    rmp_r.inputs["To Max"].default_value = 0.64
     nt.links.new(tarn.outputs["Result"], rmp_r.inputs["Value"])
     nt.links.new(rmp_r.outputs["Result"], bsdf.inputs["Roughness"])
 
     bmp = nt.nodes.new("ShaderNodeBump")
-    bmp.inputs["Strength"].default_value = 0.08
-    bmp.inputs["Distance"].default_value = 0.001
+    bmp.inputs["Strength"].default_value = 0.22
+    bmp.inputs["Distance"].default_value = 0.0018
     nt.links.new(ns.outputs["Fac"], bmp.inputs["Height"])
     nt.links.new(bmp.outputs["Normal"], bsdf.inputs["Normal"])
     return mat

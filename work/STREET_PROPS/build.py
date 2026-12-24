@@ -50,6 +50,7 @@ _CYL_MESH_CACHE = {}
 _DECAL_MESH_CACHE = {}
 _WHEEL_MESH_CACHE = {}
 _TAXI_TEMPLATE_CACHE = {}
+_LOCAL_MAT_CACHE = {}
 
 _OBJ_Z_SENSITIVE_MATS = (
     f"{AREA}_taxi_red",
@@ -61,6 +62,7 @@ _OBJ_Z_SENSITIVE_MATS = (
     f"{AREA}_hk_guardrail_yb",
     f"{AREA}_hk_bin_orange",
     f"{AREA}_foam_box_base",
+    f"{AREA}_stainless_cart",
 )
 
 
@@ -70,6 +72,26 @@ def _clear_prop_caches():
     _DECAL_MESH_CACHE.clear()
     _WHEEL_MESH_CACHE.clear()
     _TAXI_TEMPLATE_CACHE.clear()
+    _LOCAL_MAT_CACHE.clear()
+
+
+def _cached_mat(name, builder_fn):
+    """Local material cache preventing duplicate raw bpy.data.materials.new calls."""
+    m = _LOCAL_MAT_CACHE.get(name)
+    if m is not None:
+        try:
+            _ = m.name
+            return m
+        except ReferenceError:
+            _LOCAL_MAT_CACHE.pop(name, None)
+    existing = bpy.data.materials.get(name)
+    if existing is not None:
+        _LOCAL_MAT_CACHE[name] = existing
+        return existing
+    m = bpy.data.materials.new(name)
+    builder_fn(m)
+    _LOCAL_MAT_CACHE[name] = m
+    return m
 
 
 def set_smooth(obj):
@@ -331,56 +353,6 @@ def _convert_static_curves_to_meshes(col, exclude_fn=None):
 def build_materials():
     mats = {}
 
-    def make_wet_car_paint(key, base_lin, metallic=0.18, rough=0.22, coat=0.90, coat_rough=0.09, drop_scale=78.0):
-        m = bpy.data.materials.new(f"{AREA}_{key}")
-        nt = m.node_tree
-        bsdf = nt.nodes["Principled BSDF"]
-        bsdf.inputs["Base Color"].default_value = (*base_lin, 1.0)
-        bsdf.inputs["Metallic"].default_value = metallic
-        bsdf.inputs["Roughness"].default_value = rough
-        if "Coat Weight" in bsdf.inputs:
-            bsdf.inputs["Coat Weight"].default_value = coat
-            bsdf.inputs["Coat Roughness"].default_value = coat_rough
-        # Dense multi-scale raindrop beading on wet clearcoat + slight micro-roughness variation
-        tc = nt.nodes.new("ShaderNodeTexCoord")
-        vor = nt.nodes.new("ShaderNodeTexVoronoi")
-        vor.inputs["Scale"].default_value = drop_scale
-        nt.links.new(tc.outputs["Object"], vor.inputs["Vector"])
-        rmp = nt.nodes.new("ShaderNodeMapRange")
-        rmp.inputs["From Min"].default_value = 0.0
-        rmp.inputs["From Max"].default_value = 0.28
-        rmp.inputs["To Min"].default_value = 1.0
-        rmp.inputs["To Max"].default_value = 0.0
-        rmp.clamp = True
-        nt.links.new(vor.outputs["Distance"], rmp.inputs["Value"])
-
-        vor2 = nt.nodes.new("ShaderNodeTexVoronoi")
-        vor2.inputs["Scale"].default_value = drop_scale * 2.2
-        nt.links.new(tc.outputs["Object"], vor2.inputs["Vector"])
-        rmp2 = nt.nodes.new("ShaderNodeMapRange")
-        rmp2.inputs["From Min"].default_value = 0.0
-        rmp2.inputs["From Max"].default_value = 0.25
-        rmp2.inputs["To Min"].default_value = 0.72
-        rmp2.inputs["To Max"].default_value = 0.0
-        rmp2.clamp = True
-        nt.links.new(vor2.outputs["Distance"], rmp2.inputs["Value"])
-
-        max_d = nt.nodes.new("ShaderNodeMath")
-        max_d.operation = "MAXIMUM"
-        max_d.use_clamp = True
-        nt.links.new(rmp.outputs["Result"], max_d.inputs[0])
-        nt.links.new(rmp2.outputs["Result"], max_d.inputs[1])
-
-        bmp = nt.nodes.new("ShaderNodeBump")
-        bmp.inputs["Strength"].default_value = 0.48
-        bmp.inputs["Distance"].default_value = 0.0026
-        nt.links.new(max_d.outputs["Value"], bmp.inputs["Height"])
-        if "Coat Normal" in bsdf.inputs:
-            nt.links.new(bmp.outputs["Normal"], bsdf.inputs["Coat Normal"])
-        else:
-            nt.links.new(bmp.outputs["Normal"], bsdf.inputs["Normal"])
-        return m
-
     # Helper: dense sparkling hemispherical raindrop micro-beads (multi-scale 56 + 108 + 142/m) for automotive paint & roof!
     def _add_raindrop_beads(nt, tc, scale1=108.0, scale2=142.0, strength_coat=1.0, dist_coat=0.0052):
         # Slight domain warp so droplets aren't rigid mathematical cells
@@ -458,7 +430,7 @@ def build_materials():
 
     # Authentic glossy wet Kowloon Crown Comfort cherry-crimson paint WITH realistic lower-body wet road-spray mud & grime
     # (Z < 0.56m along rocker panels, wheel arches, lower door sills & rear bumper) + sparkling multi-scale raindrop beading!
-    m_tred = bpy.data.materials.new(f"{AREA}_taxi_red")
+    m_tred = _cached_mat(f"{AREA}_taxi_red", lambda _m: None)
     nt = m_tred.node_tree
     bsdf = nt.nodes["Principled BSDF"]
     bsdf.inputs["Metallic"].default_value = 0.24
@@ -592,7 +564,7 @@ def build_materials():
     mats["taxi_red"] = m_tred
 
     # Weathered wet muddy black wrap-around bumper shader (matte-wet road-spray mud Value 0.04-0.08 along lower valance!)
-    m_bgrm = bpy.data.materials.new(f"{AREA}_bumper_wet_grime")
+    m_bgrm = _cached_mat(f"{AREA}_bumper_wet_grime", lambda _m: None)
     nt_b = m_bgrm.node_tree
     bs_b = nt_b.nodes["Principled BSDF"]
     tc_b = nt_b.nodes.new("ShaderNodeTexCoord")
@@ -637,89 +609,109 @@ def build_materials():
     nt_b.links.new(bmp_bg.outputs["Normal"], bs_b.inputs["Normal"])
     mats["bumper_wet_grime"] = m_bgrm
 
-    # Wet Metallic Silver Roof & A/B/C Pillars WITH subtle rain-streak weathering + sparkling 118-138/m raindrop micro-beads!
-    m_tslv = bpy.data.materials.new(f"{AREA}_taxi_silver")
-    nt_s = m_tslv.node_tree
-    bs_s = nt_s.nodes["Principled BSDF"]
-    bs_s.inputs["Metallic"].default_value = 0.62
-    tc_s = nt_s.nodes.new("ShaderNodeTexCoord")
-    sep_s = nt_s.nodes.new("ShaderNodeSeparateXYZ")
-    nt_s.links.new(tc_s.outputs["Object"], sep_s.inputs["Vector"])
-    ns_s = nt_s.nodes.new("ShaderNodeTexNoise")
-    ns_s.inputs["Scale"].default_value = 12.0
-    ns_s.inputs["Detail"].default_value = 8.0
-    ns_s.inputs["Roughness"].default_value = 0.70
-    nt_s.links.new(tc_s.outputs["Object"], ns_s.inputs["Vector"])
-    # Subtle damp soot/rain-streak patina near beltline & lower pillar bases (Z < 1.08m)
-    rmp_sz = nt_s.nodes.new("ShaderNodeMapRange")
-    rmp_sz.inputs["From Min"].default_value = 0.88
-    rmp_sz.inputs["From Max"].default_value = 1.10
-    rmp_sz.inputs["To Min"].default_value = 0.40
-    rmp_sz.inputs["To Max"].default_value = 0.05
-    rmp_sz.clamp = True
-    nt_s.links.new(sep_s.outputs["Z"], rmp_sz.inputs["Value"])
-    mul_sg = nt_s.nodes.new("ShaderNodeMath"); mul_sg.operation = "MULTIPLY"; mul_sg.use_clamp = True
-    nt_s.links.new(rmp_sz.outputs["Result"], mul_sg.inputs[0])
-    nt_s.links.new(ns_s.outputs["Fac"], mul_sg.inputs[1])
-    mix_sc = nt_s.nodes.new("ShaderNodeMix"); mix_sc.data_type = "RGBA"
-    mix_sc.inputs[6].default_value = (0.62, 0.66, 0.72, 1.0)
-    mix_sc.inputs[7].default_value = (0.14, 0.14, 0.13, 1.0)
-    nt_s.links.new(mul_sg.outputs["Value"], mix_sc.inputs["Factor"])
-    nt_s.links.new(mix_sc.outputs[2], bs_s.inputs["Base Color"])
-    rmp_sr = nt_s.nodes.new("ShaderNodeMapRange")
-    rmp_sr.inputs["To Min"].default_value = 0.17
-    rmp_sr.inputs["To Max"].default_value = 0.44
-    rmp_sr.clamp = True
-    nt_s.links.new(mul_sg.outputs["Value"], rmp_sr.inputs["Value"])
-    nt_s.links.new(rmp_sr.outputs["Result"], bs_s.inputs["Roughness"])
-    if "Coat Weight" in bs_s.inputs:
-        bs_s.inputs["Coat Weight"].default_value = 1.0
-        bs_s.inputs["Coat Roughness"].default_value = 0.028
-    sdrop_val, scoat_nrm = _add_raindrop_beads(nt_s, tc_s, scale1=112.0, scale2=142.0, strength_coat=0.98, dist_coat=0.0048)
-    bmp_sb = nt_s.nodes.new("ShaderNodeBump")
-    bmp_sb.inputs["Strength"].default_value = 0.36
-    bmp_sb.inputs["Distance"].default_value = 0.0026
-    nt_s.links.new(sdrop_val, bmp_sb.inputs["Height"])
-    if "Coat Normal" in bs_s.inputs:
-        nt_s.links.new(scoat_nrm, bs_s.inputs["Coat Normal"])
-        nt_s.links.new(bmp_sb.outputs["Normal"], bs_s.inputs["Normal"])
-    else:
-        nt_s.links.new(scoat_nrm, bs_s.inputs["Normal"])
-    mats["taxi_silver"] = m_tslv
+    # Wet Satin Brushed Metallic Silver Roof & A/B/C Pillars (toned-down glare on C-pillar + fine raindrop beading!)
+    def _build_taxi_silver(m_tslv):
+        nt_s = m_tslv.node_tree
+        bs_s = nt_s.nodes["Principled BSDF"]
+        bs_s.inputs["Metallic"].default_value = 0.52
+        tc_s = nt_s.nodes.new("ShaderNodeTexCoord")
+        sep_s = nt_s.nodes.new("ShaderNodeSeparateXYZ")
+        nt_s.links.new(tc_s.outputs["Object"], sep_s.inputs["Vector"])
+        ns_s = nt_s.nodes.new("ShaderNodeTexNoise")
+        ns_s.inputs["Scale"].default_value = 14.0
+        ns_s.inputs["Detail"].default_value = 8.0
+        ns_s.inputs["Roughness"].default_value = 0.72
+        nt_s.links.new(tc_s.outputs["Object"], ns_s.inputs["Vector"])
+        rmp_sz = nt_s.nodes.new("ShaderNodeMapRange")
+        rmp_sz.inputs["From Min"].default_value = 0.88
+        rmp_sz.inputs["From Max"].default_value = 1.12
+        rmp_sz.inputs["To Min"].default_value = 0.42
+        rmp_sz.inputs["To Max"].default_value = 0.06
+        rmp_sz.clamp = True
+        nt_s.links.new(sep_s.outputs["Z"], rmp_sz.inputs["Value"])
+        mul_sg = nt_s.nodes.new("ShaderNodeMath"); mul_sg.operation = "MULTIPLY"; mul_sg.use_clamp = True
+        nt_s.links.new(rmp_sz.outputs["Result"], mul_sg.inputs[0])
+        nt_s.links.new(ns_s.outputs["Fac"], mul_sg.inputs[1])
+        mix_sc = nt_s.nodes.new("ShaderNodeMix"); mix_sc.data_type = "RGBA"
+        mix_sc.inputs[6].default_value = (0.40, 0.43, 0.48, 1.0)  # toned-down satin silver (NO blinding C-pillar glare!)
+        mix_sc.inputs[7].default_value = (0.11, 0.11, 0.11, 1.0)
+        nt_s.links.new(mul_sg.outputs["Value"], mix_sc.inputs["Factor"])
+        nt_s.links.new(mix_sc.outputs[2], bs_s.inputs["Base Color"])
+        rmp_sr = nt_s.nodes.new("ShaderNodeMapRange")
+        rmp_sr.inputs["To Min"].default_value = 0.28
+        rmp_sr.inputs["To Max"].default_value = 0.48
+        rmp_sr.clamp = True
+        nt_s.links.new(mul_sg.outputs["Value"], rmp_sr.inputs["Value"])
+        nt_s.links.new(rmp_sr.outputs["Result"], bs_s.inputs["Roughness"])
+        if "Coat Weight" in bs_s.inputs:
+            bs_s.inputs["Coat Weight"].default_value = 0.66
+            bs_s.inputs["Coat Roughness"].default_value = 0.095
+        sdrop_val, scoat_nrm = _add_raindrop_beads(nt_s, tc_s, scale1=114.0, scale2=148.0, strength_coat=0.90, dist_coat=0.0044)
+        bmp_sb = nt_s.nodes.new("ShaderNodeBump")
+        bmp_sb.inputs["Strength"].default_value = 0.30
+        bmp_sb.inputs["Distance"].default_value = 0.0022
+        nt_s.links.new(sdrop_val, bmp_sb.inputs["Height"])
+        if "Coat Normal" in bs_s.inputs:
+            nt_s.links.new(scoat_nrm, bs_s.inputs["Coat Normal"])
+            nt_s.links.new(bmp_sb.outputs["Normal"], bs_s.inputs["Normal"])
+        else:
+            nt_s.links.new(scoat_nrm, bs_s.inputs["Normal"])
+    mats["taxi_silver"] = _cached_mat(f"{AREA}_taxi_silver", _build_taxi_silver)
 
-    # Crisp gleaming automotive chrome for Crown Comfort fender mirrors, Toyota emblems, grille slats & handles
+    # Crisp gleaming automotive chrome (shared by bright chrome, standard chrome, parabolic reflectors!)
     mats["chrome_bright"] = bkit.make_simple_pbr(
-        f"{AREA}_chrome_bright", (0.94, 0.96, 0.98), rough=0.06, metallic=0.96, coat=0.65
+        f"{AREA}_chrome_bright", (0.92, 0.94, 0.97), rough=0.06, metallic=0.96, coat=0.65
     )
+    mats["chrome"] = mats["chrome_bright"]
+    mats["lamp_reflector"] = mats["chrome_bright"]
+    mats["lamp_reflector_hl"] = mats["chrome_bright"]
 
-    # Recessed dark 4mm body panel seam gap
-    mats["panel_gap"] = bkit.make_simple_pbr(f"{AREA}_panel_gap", (0.004, 0.004, 0.005), rough=0.95)
+    # Shared matte dark charcoal interior/seam material (replaces 10 duplicate dark matte mats!)
+    mats["interior_dark"] = bkit.make_simple_pbr(f"{AREA}_interior_dark", (0.015, 0.016, 0.019), rough=0.88)
+    mats["panel_gap"] = mats["interior_dark"]
+    mats["car_interior_dark"] = mats["interior_dark"]
+    mats["interior_cloth"] = mats["interior_dark"]
+    mats["bus_cabin_wall"] = mats["interior_dark"]
+    mats["bus_seat"] = mats["interior_dark"]
+    mats["driver_coat"] = mats["interior_dark"]
+    mats["driver_hair"] = mats["interior_dark"]
+    mats["dome_lens"] = mats["interior_dark"]
+    mats["apron_cloth"] = mats["interior_dark"]
+
+    # Shared wet dark rubber / plastic / cable / lamp-housing material (replaces 8 duplicate glossy-dark mats!)
+    mats["rubber_wet"] = bkit.make_simple_pbr(f"{AREA}_rubber_wet", (0.022, 0.024, 0.028), rough=0.36, coat=0.45)
+    mats["cable"] = mats["rubber_wet"]
+    mats["lamp_housing"] = mats["rubber_wet"]
+    mats["interior_dash"] = mats["rubber_wet"]
+    mats["plastic_bin"] = mats["rubber_wet"]
+    mats["traffic_off"] = mats["rubber_wet"]
+    mats["fish_eye"] = mats["rubber_wet"]
 
     def make_alpha_decal(key, filename, rough=0.24, metallic=0.0, coat=0.82, emit_s=0.0):
-        m = bpy.data.materials.new(f"{AREA}_{key}")
-        nt_d = m.node_tree
-        nt_d.nodes.clear()
-        out_d = nt_d.nodes.new("ShaderNodeOutputMaterial")
-        mix_d = nt_d.nodes.new("ShaderNodeMixShader")
-        tr_d = nt_d.nodes.new("ShaderNodeBsdfTransparent")
-        bs_d = nt_d.nodes.new("ShaderNodeBsdfPrincipled")
-        bs_d.inputs["Roughness"].default_value = rough
-        bs_d.inputs["Metallic"].default_value = metallic
-        if "Coat Weight" in bs_d.inputs:
-            bs_d.inputs["Coat Weight"].default_value = coat
-            bs_d.inputs["Coat Roughness"].default_value = 0.08
-        ti_d = nt_d.nodes.new("ShaderNodeTexImage")
-        ti_d.image = bkit._load_img(os.path.join(TEX_DIR, filename), "sRGB")
-        ti_d.extension = "CLIP"
-        nt_d.links.new(ti_d.outputs["Color"], bs_d.inputs["Base Color"])
-        if emit_s > 0.0:
-            nt_d.links.new(ti_d.outputs["Color"], bs_d.inputs["Emission Color"])
-            bs_d.inputs["Emission Strength"].default_value = emit_s
-        nt_d.links.new(ti_d.outputs["Alpha"], mix_d.inputs["Fac"])
-        nt_d.links.new(tr_d.outputs["BSDF"], mix_d.inputs[1])
-        nt_d.links.new(bs_d.outputs["BSDF"], mix_d.inputs[2])
-        nt_d.links.new(mix_d.outputs["Shader"], out_d.inputs["Surface"])
-        return m
+        def _build(m):
+            nt_d = m.node_tree
+            nt_d.nodes.clear()
+            out_d = nt_d.nodes.new("ShaderNodeOutputMaterial")
+            mix_d = nt_d.nodes.new("ShaderNodeMixShader")
+            tr_d = nt_d.nodes.new("ShaderNodeBsdfTransparent")
+            bs_d = nt_d.nodes.new("ShaderNodeBsdfPrincipled")
+            bs_d.inputs["Roughness"].default_value = rough
+            bs_d.inputs["Metallic"].default_value = metallic
+            if "Coat Weight" in bs_d.inputs:
+                bs_d.inputs["Coat Weight"].default_value = coat
+                bs_d.inputs["Coat Roughness"].default_value = 0.08
+            ti_d = nt_d.nodes.new("ShaderNodeTexImage")
+            ti_d.image = bkit._load_img(os.path.join(TEX_DIR, filename), "sRGB")
+            ti_d.extension = "CLIP"
+            nt_d.links.new(ti_d.outputs["Color"], bs_d.inputs["Base Color"])
+            if emit_s > 0.0:
+                nt_d.links.new(ti_d.outputs["Color"], bs_d.inputs["Emission Color"])
+                bs_d.inputs["Emission Strength"].default_value = emit_s
+            nt_d.links.new(ti_d.outputs["Alpha"], mix_d.inputs["Fac"])
+            nt_d.links.new(tr_d.outputs["BSDF"], mix_d.inputs[1])
+            nt_d.links.new(bs_d.outputs["BSDF"], mix_d.inputs[2])
+            nt_d.links.new(mix_d.outputs["Shader"], out_d.inputs["Surface"])
+        return _cached_mat(f"{AREA}_{key}", _build)
 
     # HK Taxi decals: '的士 / TAXI', Fare Table, 5 SEATS, silver rear trunk badges, glowing FOR HIRE / 空車 LED flag!
     mats["taxi_door_decal"] = make_alpha_decal("taxi_door_decal", "hk_taxi_door.png", rough=0.24, coat=0.85)
@@ -730,826 +722,578 @@ def build_materials():
     mats["taxi_badge_yxs10"] = make_alpha_decal("taxi_badge_yxs10", "hk_taxi_badge_yxs10.png", rough=0.14, metallic=0.55, coat=0.85, emit_s=0.34)
 
     # Crisp backlit deep crimson-red 'FOR HIRE / 空車' windshield placard (LightPath-gated: ZERO red diffuse bleed into cabin!)
-    m_fh = bpy.data.materials.new(f"{AREA}_taxi_forhire_led")
-    nt = m_fh.node_tree
-    bsdf = nt.nodes["Principled BSDF"]
-    ti = nt.nodes.new("ShaderNodeTexImage")
-    ti.image = bkit._load_img(os.path.join(TEX_DIR, "hk_taxi_forhire.png"), "sRGB")
-    nt.links.new(ti.outputs["Color"], bsdf.inputs["Base Color"])
-    nt.links.new(ti.outputs["Color"], bsdf.inputs["Emission Color"])
-    lp_fh = nt.nodes.new("ShaderNodeLightPath")
-    mx_fh = nt.nodes.new("ShaderNodeMath"); mx_fh.operation = "MAXIMUM"; mx_fh.use_clamp = True
-    nt.links.new(lp_fh.outputs["Is Camera Ray"], mx_fh.inputs[0])
-    nt.links.new(lp_fh.outputs["Is Glossy Ray"], mx_fh.inputs[1])
-    mul_fh = nt.nodes.new("ShaderNodeMath"); mul_fh.operation = "MULTIPLY"
-    mul_fh.inputs[1].default_value = 2.05
-    nt.links.new(mx_fh.outputs["Value"], mul_fh.inputs[0])
-    nt.links.new(mul_fh.outputs["Value"], bsdf.inputs["Emission Strength"])
-    bsdf.inputs["Roughness"].default_value = 0.08
-    if "Coat Weight" in bsdf.inputs:
-        bsdf.inputs["Coat Weight"].default_value = 1.0
-        bsdf.inputs["Coat Roughness"].default_value = 0.03
-    mats["taxi_forhire_led"] = m_fh
+    def _build_forhire(m_fh):
+        nt = m_fh.node_tree
+        bsdf = nt.nodes["Principled BSDF"]
+        ti = nt.nodes.new("ShaderNodeTexImage")
+        ti.image = bkit._load_img(os.path.join(TEX_DIR, "hk_taxi_forhire.png"), "sRGB")
+        nt.links.new(ti.outputs["Color"], bsdf.inputs["Base Color"])
+        nt.links.new(ti.outputs["Color"], bsdf.inputs["Emission Color"])
+        lp_fh = nt.nodes.new("ShaderNodeLightPath")
+        mx_fh = nt.nodes.new("ShaderNodeMath"); mx_fh.operation = "MAXIMUM"; mx_fh.use_clamp = True
+        nt.links.new(lp_fh.outputs["Is Camera Ray"], mx_fh.inputs[0])
+        nt.links.new(lp_fh.outputs["Is Glossy Ray"], mx_fh.inputs[1])
+        mul_fh = nt.nodes.new("ShaderNodeMath"); mul_fh.operation = "MULTIPLY"
+        mul_fh.inputs[1].default_value = 2.05
+        nt.links.new(mx_fh.outputs["Value"], mul_fh.inputs[0])
+        nt.links.new(mul_fh.outputs["Value"], bsdf.inputs["Emission Strength"])
+        bsdf.inputs["Roughness"].default_value = 0.08
+        if "Coat Weight" in bsdf.inputs:
+            bsdf.inputs["Coat Weight"].default_value = 1.0
+            bsdf.inputs["Coat Roughness"].default_value = 0.03
+    mats["taxi_forhire_led"] = _cached_mat(f"{AREA}_taxi_forhire_led", _build_forhire)
 
     # Illuminated TAXI roof light box (clean single translucent white acrylic box, subtle warm internal glow!)
-    m_roof = bpy.data.materials.new(f"{AREA}_taxi_roof_box")
-    nt = m_roof.node_tree
-    bsdf = nt.nodes["Principled BSDF"]
-    ti = nt.nodes.new("ShaderNodeTexImage")
-    ti.image = bkit._load_img(os.path.join(TEX_DIR, "hk_taxi_roof.png"), "sRGB")
-    nt.links.new(ti.outputs["Color"], bsdf.inputs["Base Color"])
-    nt.links.new(ti.outputs["Color"], bsdf.inputs["Emission Color"])
-    bsdf.inputs["Emission Strength"].default_value = 0.92
-    bsdf.inputs["Roughness"].default_value = 0.14
-    if "Coat Weight" in bsdf.inputs:
-        bsdf.inputs["Coat Weight"].default_value = 0.92
-        bsdf.inputs["Coat Roughness"].default_value = 0.04
-    mats["taxi_roof_box"] = m_roof
+    def _build_roof_box(m_roof):
+        nt = m_roof.node_tree
+        bsdf = nt.nodes["Principled BSDF"]
+        ti = nt.nodes.new("ShaderNodeTexImage")
+        ti.image = bkit._load_img(os.path.join(TEX_DIR, "hk_taxi_roof.png"), "sRGB")
+        nt.links.new(ti.outputs["Color"], bsdf.inputs["Base Color"])
+        nt.links.new(ti.outputs["Color"], bsdf.inputs["Emission Color"])
+        bsdf.inputs["Emission Strength"].default_value = 0.92
+        bsdf.inputs["Roughness"].default_value = 0.14
+        if "Coat Weight" in bsdf.inputs:
+            bsdf.inputs["Coat Weight"].default_value = 0.92
+            bsdf.inputs["Coat Roughness"].default_value = 0.04
+    mats["taxi_roof_box"] = _cached_mat(f"{AREA}_taxi_roof_box", _build_roof_box)
     mats["taxi_roof_acrylic"] = bkit.make_simple_pbr(
         f"{AREA}_taxi_roof_acrylic", (0.88, 0.85, 0.78), rough=0.14, coat=0.92,
         emit=(0.95, 0.89, 0.76), emit_strength=0.72
     )
 
-    # License plates (yellow rear HK plates with subtle night plate-lamp illumination + white front plate)
+    # License plates (cached; non-hero plates share plate_y1 to cut material bloat!)
     def make_plate_mat(key, filename, emit_s=0.28):
-        m = bpy.data.materials.new(f"{AREA}_{key}")
-        nt = m.node_tree
-        bsdf = nt.nodes["Principled BSDF"]
-        ti = nt.nodes.new("ShaderNodeTexImage")
-        ti.image = bkit._load_img(os.path.join(TEX_DIR, filename), "sRGB")
-        nt.links.new(ti.outputs["Color"], bsdf.inputs["Base Color"])
-        bsdf.inputs["Roughness"].default_value = 0.28
-        bsdf.inputs["Metallic"].default_value = 0.12
-        if "Coat Weight" in bsdf.inputs:
-            bsdf.inputs["Coat Weight"].default_value = 0.65
-            bsdf.inputs["Coat Roughness"].default_value = 0.08
-        if emit_s > 0.0:
-            nt.links.new(ti.outputs["Color"], bsdf.inputs["Emission Color"])
-            bsdf.inputs["Emission Strength"].default_value = emit_s
-        return m
+        def _build(m):
+            nt = m.node_tree
+            bsdf = nt.nodes["Principled BSDF"]
+            ti = nt.nodes.new("ShaderNodeTexImage")
+            ti.image = bkit._load_img(os.path.join(TEX_DIR, filename), "sRGB")
+            nt.links.new(ti.outputs["Color"], bsdf.inputs["Base Color"])
+            bsdf.inputs["Roughness"].default_value = 0.28
+            bsdf.inputs["Metallic"].default_value = 0.12
+            if "Coat Weight" in bsdf.inputs:
+                bsdf.inputs["Coat Weight"].default_value = 0.65
+                bsdf.inputs["Coat Roughness"].default_value = 0.08
+            if emit_s > 0.0:
+                nt.links.new(ti.outputs["Color"], bsdf.inputs["Emission Color"])
+                bsdf.inputs["Emission Strength"].default_value = emit_s
+        return _cached_mat(f"{AREA}_{key}", _build)
 
     mats["plate_y1"] = make_plate_mat("plate_y1", "hk_plate_yellow.png", emit_s=0.45)
     mats["plate_y_ld"] = make_plate_mat("plate_y_ld", "hk_plate_yellow_ld.png", emit_s=0.62)
-    mats["plate_y2"] = make_plate_mat("plate_y2", "hk_plate_yellow_2.png", emit_s=0.40)
-    mats["plate_y3"] = make_plate_mat("plate_y3", "hk_plate_yellow_3.png", emit_s=0.40)
-    mats["plate_ybus"] = make_plate_mat("plate_ybus", "hk_plate_yellow_bus.png", emit_s=0.48)
+    mats["plate_y2"] = mats["plate_y1"]
+    mats["plate_y3"] = mats["plate_y1"]
+    mats["plate_ybus"] = mats["plate_y1"]
     mats["plate_yminibus"] = make_plate_mat("plate_yminibus", "hk_plate_yellow_minibus.png", emit_s=0.85)
     mats["plate_yscooter"] = make_plate_mat("plate_yscooter", "hk_plate_yellow_scooter.png", emit_s=0.52)
     mats["plate_white"] = make_plate_mat("plate_white", "hk_plate_white.png", emit_s=0.42)
 
-    # Weathered Kowloon Double-Decker Bus paint helper:
-    # Procedural road-spray grime darkening along lower skirt (z = 0..0.95m) + rain-streak breakup + wet roof sheen!
+    # Weathered Kowloon Double-Decker Bus / Minibus paint helper (cached)
     def make_weathered_bus_paint(key, base_hex, metallic=0.18, rough_lo=0.28, rough_hi=0.50, coat=0.80, coat_rough=0.10, skirt_grime=0.62):
-        m = bpy.data.materials.new(f"{AREA}_{key}")
-        nt = m.node_tree
-        bsdf = nt.nodes["Principled BSDF"]
-        bsdf.inputs["Metallic"].default_value = metallic
-        tc = nt.nodes.new("ShaderNodeTexCoord")
-        sep = nt.nodes.new("ShaderNodeSeparateXYZ")
-        nt.links.new(tc.outputs["Object"], sep.inputs["Vector"])
+        def _build(m):
+            nt = m.node_tree
+            bsdf = nt.nodes["Principled BSDF"]
+            bsdf.inputs["Metallic"].default_value = metallic
+            tc = nt.nodes.new("ShaderNodeTexCoord")
+            sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+            nt.links.new(tc.outputs["Object"], sep.inputs["Vector"])
+            mp_st = nt.nodes.new("ShaderNodeMapping")
+            mp_st.inputs["Scale"].default_value = (1.8, 1.8, 0.45)
+            nt.links.new(tc.outputs["Object"], mp_st.inputs["Vector"])
+            ns_st = nt.nodes.new("ShaderNodeTexNoise")
+            ns_st.inputs["Scale"].default_value = 2.6
+            ns_st.inputs["Detail"].default_value = 7.0
+            ns_st.inputs["Roughness"].default_value = 0.65
+            nt.links.new(mp_st.outputs["Vector"], ns_st.inputs["Vector"])
+            rmp_z = nt.nodes.new("ShaderNodeMapRange")
+            rmp_z.inputs["From Min"].default_value = 0.34
+            rmp_z.inputs["From Max"].default_value = 0.95
+            rmp_z.inputs["To Min"].default_value = skirt_grime
+            rmp_z.inputs["To Max"].default_value = 0.0
+            rmp_z.clamp = True
+            nt.links.new(sep.outputs["Z"], rmp_z.inputs["Value"])
+            ns_sp = nt.nodes.new("ShaderNodeTexNoise")
+            ns_sp.inputs["Scale"].default_value = 9.0
+            ns_sp.inputs["Detail"].default_value = 8.0
+            nt.links.new(tc.outputs["Object"], ns_sp.inputs["Vector"])
+            mul_g = nt.nodes.new("ShaderNodeMath"); mul_g.operation = "MULTIPLY"
+            nt.links.new(rmp_z.outputs["Result"], mul_g.inputs[0])
+            rmp_sp = nt.nodes.new("ShaderNodeMapRange")
+            rmp_sp.inputs["From Min"].default_value = 0.25; rmp_sp.inputs["From Max"].default_value = 0.78
+            rmp_sp.inputs["To Min"].default_value = 0.55; rmp_sp.inputs["To Max"].default_value = 1.0
+            rmp_sp.clamp = True
+            nt.links.new(ns_sp.outputs["Fac"], rmp_sp.inputs["Value"])
+            nt.links.new(rmp_sp.outputs["Result"], mul_g.inputs[1])
+            rmp_up = nt.nodes.new("ShaderNodeMapRange")
+            rmp_up.inputs["From Min"].default_value = 0.35; rmp_up.inputs["From Max"].default_value = 0.75
+            rmp_up.inputs["To Min"].default_value = 0.0; rmp_up.inputs["To Max"].default_value = 0.24
+            rmp_up.clamp = True
+            nt.links.new(ns_st.outputs["Fac"], rmp_up.inputs["Value"])
+            max_gr = nt.nodes.new("ShaderNodeMath"); max_gr.operation = "MAXIMUM"; max_gr.use_clamp = True
+            nt.links.new(mul_g.outputs["Value"], max_gr.inputs[0])
+            nt.links.new(rmp_up.outputs["Result"], max_gr.inputs[1])
+            mix_c = nt.nodes.new("ShaderNodeMix"); mix_c.data_type = "RGBA"
+            mix_c.inputs[6].default_value = (*hex_lin(base_hex), 1.0)
+            mix_c.inputs[7].default_value = (0.026, 0.024, 0.020, 1.0)
+            nt.links.new(max_gr.outputs["Value"], mix_c.inputs["Factor"])
+            nt.links.new(mix_c.outputs[2], bsdf.inputs["Base Color"])
+            rmp_r = nt.nodes.new("ShaderNodeMapRange")
+            rmp_r.inputs["To Min"].default_value = rough_lo; rmp_r.inputs["To Max"].default_value = rough_hi
+            rmp_r.clamp = True
+            nt.links.new(max_gr.outputs["Value"], rmp_r.inputs["Value"])
+            nt.links.new(rmp_r.outputs["Result"], bsdf.inputs["Roughness"])
+            if "Coat Weight" in bsdf.inputs:
+                bsdf.inputs["Coat Weight"].default_value = coat
+                bsdf.inputs["Coat Roughness"].default_value = coat_rough
+            bmp = nt.nodes.new("ShaderNodeBump")
+            bmp.inputs["Strength"].default_value = 0.08
+            bmp.inputs["Distance"].default_value = 0.002
+            nt.links.new(ns_sp.outputs["Fac"], bmp.inputs["Height"])
+            nt.links.new(bmp.outputs["Normal"], bsdf.inputs["Normal"])
+        return _cached_mat(f"{AREA}_{key}", _build)
 
-        # Vertical rain-streaking & mottled paint aging
-        mp_st = nt.nodes.new("ShaderNodeMapping")
-        mp_st.inputs["Scale"].default_value = (1.8, 1.8, 0.45)
-        nt.links.new(tc.outputs["Object"], mp_st.inputs["Vector"])
-        ns_st = nt.nodes.new("ShaderNodeTexNoise")
-        ns_st.inputs["Scale"].default_value = 2.6
-        ns_st.inputs["Detail"].default_value = 7.0
-        ns_st.inputs["Roughness"].default_value = 0.65
-        nt.links.new(mp_st.outputs["Vector"], ns_st.inputs["Vector"])
-
-        # Road-spray grime darkening along lower skirt (z = 0.0 .. 0.95m)
-        rmp_z = nt.nodes.new("ShaderNodeMapRange")
-        rmp_z.inputs["From Min"].default_value = 0.34
-        rmp_z.inputs["From Max"].default_value = 0.95
-        rmp_z.inputs["To Min"].default_value = skirt_grime
-        rmp_z.inputs["To Max"].default_value = 0.0
-        rmp_z.clamp = True
-        nt.links.new(sep.outputs["Z"], rmp_z.inputs["Value"])
-
-        # Modulate lower grime + upper subtle streaks
-        ns_sp = nt.nodes.new("ShaderNodeTexNoise")
-        ns_sp.inputs["Scale"].default_value = 9.0
-        ns_sp.inputs["Detail"].default_value = 8.0
-        nt.links.new(tc.outputs["Object"], ns_sp.inputs["Vector"])
-
-        mul_g = nt.nodes.new("ShaderNodeMath")
-        mul_g.operation = "MULTIPLY"
-        nt.links.new(rmp_z.outputs["Result"], mul_g.inputs[0])
-        rmp_sp = nt.nodes.new("ShaderNodeMapRange")
-        rmp_sp.inputs["From Min"].default_value = 0.25
-        rmp_sp.inputs["From Max"].default_value = 0.78
-        rmp_sp.inputs["To Min"].default_value = 0.55
-        rmp_sp.inputs["To Max"].default_value = 1.0
-        rmp_sp.clamp = True
-        nt.links.new(ns_sp.outputs["Fac"], rmp_sp.inputs["Value"])
-        nt.links.new(rmp_sp.outputs["Result"], mul_g.inputs[1])
-
-        # Subtle upper panel streaking factor (0.0 .. 0.24)
-        rmp_up = nt.nodes.new("ShaderNodeMapRange")
-        rmp_up.inputs["From Min"].default_value = 0.35
-        rmp_up.inputs["From Max"].default_value = 0.75
-        rmp_up.inputs["To Min"].default_value = 0.0
-        rmp_up.inputs["To Max"].default_value = 0.24
-        rmp_up.clamp = True
-        nt.links.new(ns_st.outputs["Fac"], rmp_up.inputs["Value"])
-
-        max_gr = nt.nodes.new("ShaderNodeMath")
-        max_gr.operation = "MAXIMUM"
-        max_gr.use_clamp = True
-        nt.links.new(mul_g.outputs["Value"], max_gr.inputs[0])
-        nt.links.new(rmp_up.outputs["Result"], max_gr.inputs[1])
-
-        mix_c = nt.nodes.new("ShaderNodeMix")
-        mix_c.data_type = "RGBA"
-        mix_c.inputs[6].default_value = (*hex_lin(base_hex), 1.0)
-        mix_c.inputs[7].default_value = (0.026, 0.024, 0.020, 1.0)  # damp road-spray & urban soot grime
-        nt.links.new(max_gr.outputs["Value"], mix_c.inputs["Factor"])
-        nt.links.new(mix_c.outputs[2], bsdf.inputs["Base Color"])
-
-        rmp_r = nt.nodes.new("ShaderNodeMapRange")
-        rmp_r.inputs["To Min"].default_value = rough_lo
-        rmp_r.inputs["To Max"].default_value = rough_hi
-        rmp_r.clamp = True
-        nt.links.new(max_gr.outputs["Value"], rmp_r.inputs["Value"])
-        nt.links.new(rmp_r.outputs["Result"], bsdf.inputs["Roughness"])
-
-        if "Coat Weight" in bsdf.inputs:
-            bsdf.inputs["Coat Weight"].default_value = coat
-            bsdf.inputs["Coat Roughness"].default_value = coat_rough
-        bmp = nt.nodes.new("ShaderNodeBump")
-        bmp.inputs["Strength"].default_value = 0.08
-        bmp.inputs["Distance"].default_value = 0.002
-        nt.links.new(ns_sp.outputs["Fac"], bmp.inputs["Height"])
-        nt.links.new(bmp.outputs["Normal"], bsdf.inputs["Normal"])
-        return m
-
-    # Rich dark crimson-red & champagne-gold KMB double-decker livery with wet clearcoat & lower-skirt road grime!
+    # Rich dark crimson-red, champagne-gold & cream HK transit livery (deduplicated across bus/minibus/scooter!)
     mats["bus_gold"] = make_weathered_bus_paint("bus_gold", "#8E7A52", metallic=0.20, rough_lo=0.28, rough_hi=0.50, coat=0.82, coat_rough=0.09, skirt_grime=0.66)
-    mats["bus_red"] = make_weathered_bus_paint("bus_red", "#5A1214", metallic=0.14, rough_lo=0.26, rough_hi=0.52, coat=0.82, coat_rough=0.10, skirt_grime=0.68)
-    mats["bus_cream"] = make_weathered_bus_paint("bus_cream", "#9C9282", metallic=0.05, rough_lo=0.26, rough_hi=0.42, coat=0.88, coat_rough=0.07, skirt_grime=0.24)
-    # Subtle dim warm interior ceiling strips (emit = 0.65 — KILLS blinding flat glowing white upper deck!)
+    mats["bus_red"] = make_weathered_bus_paint("bus_red", "#7A1618", metallic=0.14, rough_lo=0.24, rough_hi=0.48, coat=0.84, coat_rough=0.08, skirt_grime=0.52)
+    mats["minibus_red"] = mats["bus_red"]
+    mats["scooter_red"] = mats["bus_red"]
+    mats["bus_cream"] = make_weathered_bus_paint("bus_cream", "#D4C69E", metallic=0.06, rough_lo=0.24, rough_hi=0.46, coat=0.86, coat_rough=0.08, skirt_grime=0.46)
+    mats["minibus_cream"] = mats["bus_cream"]
+    # Shared warm dim transit ceiling / transom glow
     mats["bus_ceil_light"] = bkit.make_simple_pbr(
-        f"{AREA}_bus_ceil_light", (0.94, 0.86, 0.68), rough=0.30,
-        emit=(1.0, 0.84, 0.56), emit_strength=0.65
+        f"{AREA}_bus_ceil_light", (0.94, 0.85, 0.66), rough=0.30,
+        emit=(1.0, 0.82, 0.52), emit_strength=1.45
     )
-    mats["bus_cabin_wall"] = bkit.make_simple_pbr(
-        f"{AREA}_bus_cabin_wall", (0.04, 0.04, 0.045), rough=0.85
-    )
-    mats["bus_seat"] = bkit.make_simple_pbr(f"{AREA}_bus_seat", (0.05, 0.025, 0.028), rough=0.86)
+    mats["minibus_ceil_dim"] = mats["bus_ceil_light"]
+    mats["transom_warm"] = mats["bus_ceil_light"]
+    mats["transom_cool"] = mats["bus_ceil_light"]
 
-    # Dark tinted wet double-decker bus glass (dark glossy night glass revealing only subtle dim ceiling strips!)
-    m_bg = bpy.data.materials.new(f"{AREA}_bus_glass")
-    nt = m_bg.node_tree
-    nt.nodes.clear()
-    out_bg = nt.nodes.new("ShaderNodeOutputMaterial")
-    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
-    bsdf.inputs["Base Color"].default_value = (0.06, 0.08, 0.10, 1.0)
-    bsdf.inputs["Roughness"].default_value = 0.03
-    bsdf.inputs["IOR"].default_value = 1.48
-    if "Transmission Weight" in bsdf.inputs:
-        bsdf.inputs["Transmission Weight"].default_value = 0.48
-    if "Coat Weight" in bsdf.inputs:
-        bsdf.inputs["Coat Weight"].default_value = 1.0
-        bsdf.inputs["Coat Roughness"].default_value = 0.02
-        if "Coat IOR" in bsdf.inputs:
-            bsdf.inputs["Coat IOR"].default_value = 1.52
-    tc_bg = nt.nodes.new("ShaderNodeTexCoord")
-    vor_bg = nt.nodes.new("ShaderNodeTexVoronoi")
-    vor_bg.inputs["Scale"].default_value = 64.0
-    nt.links.new(tc_bg.outputs["Object"], vor_bg.inputs["Vector"])
-    rmp_bg = nt.nodes.new("ShaderNodeMapRange")
-    rmp_bg.inputs["From Min"].default_value = 0.0
-    rmp_bg.inputs["From Max"].default_value = 0.24
-    rmp_bg.inputs["To Min"].default_value = 1.0
-    rmp_bg.inputs["To Max"].default_value = 0.0
-    rmp_bg.clamp = True
-    nt.links.new(vor_bg.outputs["Distance"], rmp_bg.inputs["Value"])
-    bmp_bg = nt.nodes.new("ShaderNodeBump")
-    bmp_bg.inputs["Strength"].default_value = 0.18
-    bmp_bg.inputs["Distance"].default_value = 0.002
-    nt.links.new(rmp_bg.outputs["Result"], bmp_bg.inputs["Height"])
-    if "Coat Normal" in bsdf.inputs:
-        nt.links.new(bmp_bg.outputs["Normal"], bsdf.inputs["Coat Normal"])
-    nt.links.new(bmp_bg.outputs["Normal"], bsdf.inputs["Normal"])
-    geom_bg = nt.nodes.new("ShaderNodeNewGeometry")
-    tr_bg_bk = nt.nodes.new("ShaderNodeBsdfTransparent")
-    tr_bg_bk.inputs["Color"].default_value = (0.28, 0.32, 0.36, 1.0)
-    mix_bg_bk = nt.nodes.new("ShaderNodeMixShader")
-    nt.links.new(geom_bg.outputs["Backfacing"], mix_bg_bk.inputs["Fac"])
-    nt.links.new(bsdf.outputs["BSDF"], mix_bg_bk.inputs[1])
-    nt.links.new(tr_bg_bk.outputs["BSDF"], mix_bg_bk.inputs[2])
-    lp_bg = nt.nodes.new("ShaderNodeLightPath")
-    tr_bg = nt.nodes.new("ShaderNodeBsdfTransparent")
-    tr_bg.inputs["Color"].default_value = (0.36, 0.40, 0.44, 1.0)
-    mix_bg = nt.nodes.new("ShaderNodeMixShader")
-    nt.links.new(lp_bg.outputs["Is Shadow Ray"], mix_bg.inputs["Fac"])
-    nt.links.new(mix_bg_bk.outputs["Shader"], mix_bg.inputs[1])
-    nt.links.new(tr_bg.outputs["BSDF"], mix_bg.inputs[2])
-    nt.links.new(mix_bg.outputs["Shader"], out_bg.inputs["Surface"])
-    mats["bus_glass"] = m_bg
+    def _build_bus_led(m_led):
+        nt = m_led.node_tree
+        bsdf = nt.nodes["Principled BSDF"]
+        ti = nt.nodes.new("ShaderNodeTexImage")
+        ti.image = bkit._load_img(os.path.join(TEX_DIR, "hk_bus_led.png"), "sRGB")
+        nt.links.new(ti.outputs["Color"], bsdf.inputs["Base Color"])
+        nt.links.new(ti.outputs["Color"], bsdf.inputs["Emission Color"])
+        bsdf.inputs["Emission Strength"].default_value = 22.0
+        bsdf.inputs["Roughness"].default_value = 0.14
+    mats["bus_led"] = _cached_mat(f"{AREA}_bus_led", _build_bus_led)
 
-    m_led = bpy.data.materials.new(f"{AREA}_bus_led")
-    nt = m_led.node_tree
-    bsdf = nt.nodes["Principled BSDF"]
-    ti = nt.nodes.new("ShaderNodeTexImage")
-    ti.image = bkit._load_img(os.path.join(TEX_DIR, "hk_bus_led.png"), "sRGB")
-    nt.links.new(ti.outputs["Color"], bsdf.inputs["Base Color"])
-    nt.links.new(ti.outputs["Color"], bsdf.inputs["Emission Color"])
-    bsdf.inputs["Emission Strength"].default_value = 22.0
-    bsdf.inputs["Roughness"].default_value = 0.14
-    mats["bus_led"] = m_led
-
-    # Physically Correct Thin Laminated Dark Wet Automotive Glass helper:
-    # Uses Fresnel(IOR=1.52) mixing neutral smoked Transparent BSDF with sharp raindrop-beaded Glossy BSDF!
-    # KILLS single-sided refractive prism distortion into red door interiors while making raindrop micro-beads
-    # sparkle crisply in street/neon light and revealing the dark neutral charcoal cabin & driver silhouette cleanly!
+    # Physically Correct Thin Laminated Dark Wet Automotive Glass helper with crisp sparkling raindrop beading!
     def make_dark_wet_auto_glass(key, trans=0.93, rough=0.024, defroster=False, streaks=False, neutral_rear=False, wiper_arc=False):
-        mg = bpy.data.materials.new(f"{AREA}_{key}")
-        nt = mg.node_tree
-        nt.nodes.clear()
-        out_g = nt.nodes.new("ShaderNodeOutputMaterial")
+        def _build(mg):
+            nt = mg.node_tree
+            nt.nodes.clear()
+            out_g = nt.nodes.new("ShaderNodeOutputMaterial")
+            tc = nt.nodes.new("ShaderNodeTexCoord")
 
-        tc = nt.nodes.new("ShaderNodeTexCoord")
+            # Multi-scale domain-warped sparkling raindrop micro-beads (64/m hero beads + 118/m + 148/m mist!)
+            ns_warp = nt.nodes.new("ShaderNodeTexNoise")
+            ns_warp.inputs["Scale"].default_value = 48.0
+            ns_warp.inputs["Detail"].default_value = 4.0
+            nt.links.new(tc.outputs["Object"], ns_warp.inputs["Vector"])
+            mix_w = nt.nodes.new("ShaderNodeMix")
+            mix_w.data_type = "VECTOR"
+            mix_w.inputs["Factor"].default_value = 0.0060
+            nt.links.new(tc.outputs["Object"], mix_w.inputs[4])
+            nt.links.new(ns_warp.outputs["Color"], mix_w.inputs[5])
 
-        # Domain-warped irregular sparkling raindrop micro-beads (scale 118/m + 140/m hemispherical domes!)
-        ns_warp = nt.nodes.new("ShaderNodeTexNoise")
-        ns_warp.inputs["Scale"].default_value = 48.0
-        ns_warp.inputs["Detail"].default_value = 4.0
-        nt.links.new(tc.outputs["Object"], ns_warp.inputs["Vector"])
-        mix_w = nt.nodes.new("ShaderNodeMix")
-        mix_w.data_type = "VECTOR"
-        mix_w.inputs["Factor"].default_value = 0.0065
-        nt.links.new(tc.outputs["Object"], mix_w.inputs[4])
-        nt.links.new(ns_warp.outputs["Color"], mix_w.inputs[5])
+            vor0 = nt.nodes.new("ShaderNodeTexVoronoi")
+            vor0.inputs["Scale"].default_value = 64.0
+            nt.links.new(mix_w.outputs[1], vor0.inputs["Vector"])
+            rmp0 = nt.nodes.new("ShaderNodeMapRange")
+            rmp0.inputs["From Min"].default_value = 0.0; rmp0.inputs["From Max"].default_value = 0.22
+            rmp0.inputs["To Min"].default_value = 1.0; rmp0.inputs["To Max"].default_value = 0.0; rmp0.clamp = True
+            nt.links.new(vor0.outputs["Distance"], rmp0.inputs["Value"])
+            dom0 = nt.nodes.new("ShaderNodeMath"); dom0.operation = "POWER"; dom0.use_clamp = True
+            dom0.inputs[1].default_value = 0.42
+            nt.links.new(rmp0.outputs["Result"], dom0.inputs[0])
 
-        vor1 = nt.nodes.new("ShaderNodeTexVoronoi")
-        vor1.inputs["Scale"].default_value = 118.0
-        nt.links.new(mix_w.outputs[1], vor1.inputs["Vector"])
-        rmp1 = nt.nodes.new("ShaderNodeMapRange")
-        rmp1.inputs["From Min"].default_value = 0.0
-        rmp1.inputs["From Max"].default_value = 0.25
-        rmp1.inputs["To Min"].default_value = 1.0
-        rmp1.inputs["To Max"].default_value = 0.0
-        rmp1.clamp = True
-        nt.links.new(vor1.outputs["Distance"], rmp1.inputs["Value"])
-        dom1 = nt.nodes.new("ShaderNodeMath"); dom1.operation = "POWER"; dom1.use_clamp = True
-        dom1.inputs[1].default_value = 0.45
-        nt.links.new(rmp1.outputs["Result"], dom1.inputs[0])
+            vor1 = nt.nodes.new("ShaderNodeTexVoronoi")
+            vor1.inputs["Scale"].default_value = 118.0
+            nt.links.new(mix_w.outputs[1], vor1.inputs["Vector"])
+            rmp1 = nt.nodes.new("ShaderNodeMapRange")
+            rmp1.inputs["From Min"].default_value = 0.0; rmp1.inputs["From Max"].default_value = 0.25
+            rmp1.inputs["To Min"].default_value = 0.96; rmp1.inputs["To Max"].default_value = 0.0; rmp1.clamp = True
+            nt.links.new(vor1.outputs["Distance"], rmp1.inputs["Value"])
+            dom1 = nt.nodes.new("ShaderNodeMath"); dom1.operation = "POWER"; dom1.use_clamp = True
+            dom1.inputs[1].default_value = 0.45
+            nt.links.new(rmp1.outputs["Result"], dom1.inputs[0])
 
-        vor2 = nt.nodes.new("ShaderNodeTexVoronoi")
-        vor2.inputs["Scale"].default_value = 140.0
-        nt.links.new(mix_w.outputs[1], vor2.inputs["Vector"])
-        rmp2 = nt.nodes.new("ShaderNodeMapRange")
-        rmp2.inputs["From Min"].default_value = 0.0
-        rmp2.inputs["From Max"].default_value = 0.22
-        rmp2.inputs["To Min"].default_value = 0.80
-        rmp2.inputs["To Max"].default_value = 0.0
-        rmp2.clamp = True
-        nt.links.new(vor2.outputs["Distance"], rmp2.inputs["Value"])
-        dom2 = nt.nodes.new("ShaderNodeMath"); dom2.operation = "POWER"; dom2.use_clamp = True
-        dom2.inputs[1].default_value = 0.48
-        nt.links.new(rmp2.outputs["Result"], dom2.inputs[0])
+            vor2 = nt.nodes.new("ShaderNodeTexVoronoi")
+            vor2.inputs["Scale"].default_value = 148.0
+            nt.links.new(mix_w.outputs[1], vor2.inputs["Vector"])
+            rmp2 = nt.nodes.new("ShaderNodeMapRange")
+            rmp2.inputs["From Min"].default_value = 0.0; rmp2.inputs["From Max"].default_value = 0.22
+            rmp2.inputs["To Min"].default_value = 0.80; rmp2.inputs["To Max"].default_value = 0.0; rmp2.clamp = True
+            nt.links.new(vor2.outputs["Distance"], rmp2.inputs["Value"])
+            dom2 = nt.nodes.new("ShaderNodeMath"); dom2.operation = "POWER"; dom2.use_clamp = True
+            dom2.inputs[1].default_value = 0.48
+            nt.links.new(rmp2.outputs["Result"], dom2.inputs[0])
 
-        drop_h = nt.nodes.new("ShaderNodeMath")
-        drop_h.operation = "MAXIMUM"
-        drop_h.use_clamp = True
-        nt.links.new(dom1.outputs["Value"], drop_h.inputs[0])
-        nt.links.new(dom2.outputs["Value"], drop_h.inputs[1])
+            drop_01 = nt.nodes.new("ShaderNodeMath"); drop_01.operation = "MAXIMUM"; drop_01.use_clamp = True
+            nt.links.new(dom0.outputs["Value"], drop_01.inputs[0])
+            nt.links.new(dom1.outputs["Value"], drop_01.inputs[1])
 
-        height_out = drop_h.outputs["Value"]
-        if streaks:
-            mp_s = nt.nodes.new("ShaderNodeMapping")
-            mp_s.inputs["Scale"].default_value = (22.0, 22.0, 2.2)
-            nt.links.new(tc.outputs["Object"], mp_s.inputs["Vector"])
-            ns_s = nt.nodes.new("ShaderNodeTexNoise")
-            ns_s.inputs["Scale"].default_value = 3.8
-            ns_s.inputs["Detail"].default_value = 5.0
-            nt.links.new(mp_s.outputs["Vector"], ns_s.inputs["Vector"])
-            rmp_s = nt.nodes.new("ShaderNodeMapRange")
-            rmp_s.inputs["From Min"].default_value = 0.48
-            rmp_s.inputs["From Max"].default_value = 0.78
-            rmp_s.inputs["To Min"].default_value = 0.0
-            rmp_s.inputs["To Max"].default_value = 0.42
-            rmp_s.clamp = True
-            nt.links.new(ns_s.outputs["Fac"], rmp_s.inputs["Value"])
-            add_st = nt.nodes.new("ShaderNodeMath")
-            add_st.operation = "MAXIMUM"
-            add_st.use_clamp = True
-            nt.links.new(height_out, add_st.inputs[0])
-            nt.links.new(rmp_s.outputs["Result"], add_st.inputs[1])
-            height_out = add_st.outputs["Value"]
+            drop_h = nt.nodes.new("ShaderNodeMath"); drop_h.operation = "MAXIMUM"; drop_h.use_clamp = True
+            nt.links.new(drop_01.outputs["Value"], drop_h.inputs[0])
+            nt.links.new(dom2.outputs["Value"], drop_h.inputs[1])
 
-        gloss = nt.nodes.new("ShaderNodeBsdfGlossy")
-        gloss.inputs["Color"].default_value = (0.94, 0.96, 0.99, 1.0)
-        if wiper_arc:
-            sep_w = nt.nodes.new("ShaderNodeSeparateXYZ")
-            nt.links.new(tc.outputs["Object"], sep_w.inputs["Vector"])
-            comb_w = nt.nodes.new("ShaderNodeCombineXYZ")
-            comb_w.inputs["X"].default_value = 0.0
-            nt.links.new(sep_w.outputs["Y"], comb_w.inputs["Y"])
-            nt.links.new(sep_w.outputs["Z"], comb_w.inputs["Z"])
-            dist_w = nt.nodes.new("ShaderNodeVectorMath")
-            dist_w.operation = "DISTANCE"
-            dist_w.inputs[1].default_value = (0.0, -0.14, 0.90)
-            nt.links.new(comb_w.outputs["Vector"], dist_w.inputs[0])
-            rmp_wi = nt.nodes.new("ShaderNodeMapRange")
-            rmp_wi.inputs["From Min"].default_value = 0.46
-            rmp_wi.inputs["From Max"].default_value = 0.56
-            rmp_wi.inputs["To Min"].default_value = 0.34
-            rmp_wi.inputs["To Max"].default_value = 1.0
-            rmp_wi.clamp = True
-            nt.links.new(dist_w.outputs["Value"], rmp_wi.inputs["Value"])
-            mul_wh = nt.nodes.new("ShaderNodeMath"); mul_wh.operation = "MULTIPLY"; mul_wh.use_clamp = True
-            nt.links.new(height_out, mul_wh.inputs[0])
-            nt.links.new(rmp_wi.outputs["Result"], mul_wh.inputs[1])
-            height_out = mul_wh.outputs["Value"]
-            rmp_wr = nt.nodes.new("ShaderNodeMapRange")
-            rmp_wr.inputs["From Min"].default_value = 0.34
-            rmp_wr.inputs["From Max"].default_value = 1.0
-            rmp_wr.inputs["To Min"].default_value = rough
-            rmp_wr.inputs["To Max"].default_value = rough + 0.018
-            rmp_wr.clamp = True
-            nt.links.new(rmp_wi.outputs["Result"], rmp_wr.inputs["Value"])
-            nt.links.new(rmp_wr.outputs["Result"], gloss.inputs["Roughness"])
-        else:
-            gloss.inputs["Roughness"].default_value = rough
+            height_out = drop_h.outputs["Value"]
+            if streaks:
+                mp_s = nt.nodes.new("ShaderNodeMapping")
+                mp_s.inputs["Scale"].default_value = (22.0, 22.0, 2.2)
+                nt.links.new(tc.outputs["Object"], mp_s.inputs["Vector"])
+                ns_s = nt.nodes.new("ShaderNodeTexNoise")
+                ns_s.inputs["Scale"].default_value = 3.8; ns_s.inputs["Detail"].default_value = 5.0
+                nt.links.new(mp_s.outputs["Vector"], ns_s.inputs["Vector"])
+                rmp_s = nt.nodes.new("ShaderNodeMapRange")
+                rmp_s.inputs["From Min"].default_value = 0.48; rmp_s.inputs["From Max"].default_value = 0.78
+                rmp_s.inputs["To Min"].default_value = 0.0; rmp_s.inputs["To Max"].default_value = 0.40; rmp_s.clamp = True
+                nt.links.new(ns_s.outputs["Fac"], rmp_s.inputs["Value"])
+                add_st = nt.nodes.new("ShaderNodeMath"); add_st.operation = "MAXIMUM"; add_st.use_clamp = True
+                nt.links.new(height_out, add_st.inputs[0])
+                nt.links.new(rmp_s.outputs["Result"], add_st.inputs[1])
+                height_out = add_st.outputs["Value"]
 
-        bmp = nt.nodes.new("ShaderNodeBump")
-        bmp.inputs["Strength"].default_value = 0.34
-        bmp.inputs["Distance"].default_value = 0.0018
-        nt.links.new(height_out, bmp.inputs["Height"])
-        nt.links.new(bmp.outputs["Normal"], gloss.inputs["Normal"])
+            gloss = nt.nodes.new("ShaderNodeBsdfGlossy")
+            gloss.inputs["Color"].default_value = (0.94, 0.96, 0.99, 1.0)
+            if wiper_arc:
+                sep_w = nt.nodes.new("ShaderNodeSeparateXYZ")
+                nt.links.new(tc.outputs["Object"], sep_w.inputs["Vector"])
+                comb_w = nt.nodes.new("ShaderNodeCombineXYZ"); comb_w.inputs["X"].default_value = 0.0
+                nt.links.new(sep_w.outputs["Y"], comb_w.inputs["Y"])
+                nt.links.new(sep_w.outputs["Z"], comb_w.inputs["Z"])
+                dist_w = nt.nodes.new("ShaderNodeVectorMath"); dist_w.operation = "DISTANCE"
+                dist_w.inputs[1].default_value = (0.0, -0.14, 0.90)
+                nt.links.new(comb_w.outputs["Vector"], dist_w.inputs[0])
+                rmp_wi = nt.nodes.new("ShaderNodeMapRange")
+                rmp_wi.inputs["From Min"].default_value = 0.46; rmp_wi.inputs["From Max"].default_value = 0.56
+                rmp_wi.inputs["To Min"].default_value = 0.36; rmp_wi.inputs["To Max"].default_value = 1.0; rmp_wi.clamp = True
+                nt.links.new(dist_w.outputs["Value"], rmp_wi.inputs["Value"])
+                mul_wh = nt.nodes.new("ShaderNodeMath"); mul_wh.operation = "MULTIPLY"; mul_wh.use_clamp = True
+                nt.links.new(height_out, mul_wh.inputs[0])
+                nt.links.new(rmp_wi.outputs["Result"], mul_wh.inputs[1])
+                height_out = mul_wh.outputs["Value"]
+                rmp_wr = nt.nodes.new("ShaderNodeMapRange")
+                rmp_wr.inputs["From Min"].default_value = 0.36; rmp_wr.inputs["From Max"].default_value = 1.0
+                rmp_wr.inputs["To Min"].default_value = rough; rmp_wr.inputs["To Max"].default_value = rough + 0.018; rmp_wr.clamp = True
+                nt.links.new(rmp_wi.outputs["Result"], rmp_wr.inputs["Value"])
+                nt.links.new(rmp_wr.outputs["Result"], gloss.inputs["Roughness"])
+            else:
+                gloss.inputs["Roughness"].default_value = rough
 
-        # Smoked neutral dark automotive tint for straight-through transmission (ZERO prism bend!)
-        tr_tint = nt.nodes.new("ShaderNodeBsdfTransparent")
-        base_smoke = (0.34, 0.37, 0.40, 1.0)
-        if defroster:
-            wv_d = nt.nodes.new("ShaderNodeTexWave")
-            wv_d.wave_type = "BANDS"
-            wv_d.bands_direction = "Z"
-            wv_d.inputs["Scale"].default_value = 34.0
-            nt.links.new(tc.outputs["Object"], wv_d.inputs["Vector"])
-            rmp_d = nt.nodes.new("ShaderNodeMapRange")
-            rmp_d.inputs["From Min"].default_value = 0.978
-            rmp_d.inputs["From Max"].default_value = 0.996
-            rmp_d.inputs["To Min"].default_value = 0.0
-            rmp_d.inputs["To Max"].default_value = 0.55
-            rmp_d.clamp = True
-            nt.links.new(wv_d.outputs["Fac"], rmp_d.inputs["Value"])
+            bmp = nt.nodes.new("ShaderNodeBump")
+            bmp.inputs["Strength"].default_value = 0.62 if neutral_rear else 0.40
+            bmp.inputs["Distance"].default_value = 0.0030 if neutral_rear else 0.0020
+            nt.links.new(height_out, bmp.inputs["Height"])
+            nt.links.new(bmp.outputs["Normal"], gloss.inputs["Normal"])
 
-            sep_d = nt.nodes.new("ShaderNodeSeparateXYZ")
-            nt.links.new(tc.outputs["Object"], sep_d.inputs["Vector"])
-            abs_y = nt.nodes.new("ShaderNodeMath"); abs_y.operation = "ABSOLUTE"
-            nt.links.new(sep_d.outputs["Y"], abs_y.inputs[0])
-            rmp_ym = nt.nodes.new("ShaderNodeMapRange")
-            rmp_ym.inputs["From Min"].default_value = 0.50
-            rmp_ym.inputs["From Max"].default_value = 0.58
-            rmp_ym.inputs["To Min"].default_value = 1.0
-            rmp_ym.inputs["To Max"].default_value = 0.0
-            rmp_ym.clamp = True
-            nt.links.new(abs_y.outputs["Value"], rmp_ym.inputs["Value"])
-            rmp_zb = nt.nodes.new("ShaderNodeMapRange")
-            rmp_zb.inputs["From Min"].default_value = 0.98
-            rmp_zb.inputs["From Max"].default_value = 1.02
-            rmp_zb.inputs["To Min"].default_value = 0.0
-            rmp_zb.inputs["To Max"].default_value = 1.0
-            rmp_zb.clamp = True
-            nt.links.new(sep_d.outputs["Z"], rmp_zb.inputs["Value"])
-            rmp_zt = nt.nodes.new("ShaderNodeMapRange")
-            rmp_zt.inputs["From Min"].default_value = 1.36
-            rmp_zt.inputs["From Max"].default_value = 1.40
-            rmp_zt.inputs["To Min"].default_value = 1.0
-            rmp_zt.inputs["To Max"].default_value = 0.0
-            rmp_zt.clamp = True
-            nt.links.new(sep_d.outputs["Z"], rmp_zt.inputs["Value"])
+            tr_tint = nt.nodes.new("ShaderNodeBsdfTransparent")
+            base_smoke = (0.30, 0.33, 0.36, 1.0) if neutral_rear else (0.34, 0.37, 0.40, 1.0)
+            if defroster:
+                wv_d = nt.nodes.new("ShaderNodeTexWave")
+                wv_d.wave_type = "BANDS"; wv_d.bands_direction = "Z"; wv_d.inputs["Scale"].default_value = 34.0
+                nt.links.new(tc.outputs["Object"], wv_d.inputs["Vector"])
+                rmp_d = nt.nodes.new("ShaderNodeMapRange")
+                rmp_d.inputs["From Min"].default_value = 0.978; rmp_d.inputs["From Max"].default_value = 0.996
+                rmp_d.inputs["To Min"].default_value = 0.0; rmp_d.inputs["To Max"].default_value = 0.55; rmp_d.clamp = True
+                nt.links.new(wv_d.outputs["Fac"], rmp_d.inputs["Value"])
+                sep_d = nt.nodes.new("ShaderNodeSeparateXYZ")
+                nt.links.new(tc.outputs["Object"], sep_d.inputs["Vector"])
+                abs_y = nt.nodes.new("ShaderNodeMath"); abs_y.operation = "ABSOLUTE"
+                nt.links.new(sep_d.outputs["Y"], abs_y.inputs[0])
+                rmp_ym = nt.nodes.new("ShaderNodeMapRange")
+                rmp_ym.inputs["From Min"].default_value = 0.50; rmp_ym.inputs["From Max"].default_value = 0.58
+                rmp_ym.inputs["To Min"].default_value = 1.0; rmp_ym.inputs["To Max"].default_value = 0.0; rmp_ym.clamp = True
+                nt.links.new(abs_y.outputs["Value"], rmp_ym.inputs["Value"])
+                rmp_zb = nt.nodes.new("ShaderNodeMapRange")
+                rmp_zb.inputs["From Min"].default_value = 0.98; rmp_zb.inputs["From Max"].default_value = 1.02
+                rmp_zb.inputs["To Min"].default_value = 0.0; rmp_zb.inputs["To Max"].default_value = 1.0; rmp_zb.clamp = True
+                nt.links.new(sep_d.outputs["Z"], rmp_zb.inputs["Value"])
+                rmp_zt = nt.nodes.new("ShaderNodeMapRange")
+                rmp_zt.inputs["From Min"].default_value = 1.36; rmp_zt.inputs["From Max"].default_value = 1.40
+                rmp_zt.inputs["To Min"].default_value = 1.0; rmp_zt.inputs["To Max"].default_value = 0.0; rmp_zt.clamp = True
+                nt.links.new(sep_d.outputs["Z"], rmp_zt.inputs["Value"])
+                m1 = nt.nodes.new("ShaderNodeMath"); m1.operation = "MULTIPLY"
+                nt.links.new(rmp_d.outputs["Result"], m1.inputs[0]); nt.links.new(rmp_ym.outputs["Result"], m1.inputs[1])
+                m2 = nt.nodes.new("ShaderNodeMath"); m2.operation = "MULTIPLY"
+                nt.links.new(rmp_zb.outputs["Result"], m2.inputs[0]); nt.links.new(rmp_zt.outputs["Result"], m2.inputs[1])
+                def_mask = nt.nodes.new("ShaderNodeMath"); def_mask.operation = "MULTIPLY"; def_mask.use_clamp = True
+                nt.links.new(m1.outputs["Value"], def_mask.inputs[0]); nt.links.new(m2.outputs["Value"], def_mask.inputs[1])
+                mix_dc = nt.nodes.new("ShaderNodeMix"); mix_dc.data_type = "RGBA"
+                mix_dc.inputs[6].default_value = base_smoke
+                mix_dc.inputs[7].default_value = (*hex_lin("#8C3E16"), 1.0)
+                nt.links.new(def_mask.outputs["Value"], mix_dc.inputs["Factor"])
+                nt.links.new(mix_dc.outputs[2], tr_tint.inputs["Color"])
+            else:
+                tr_tint.inputs["Color"].default_value = base_smoke
 
-            m1 = nt.nodes.new("ShaderNodeMath"); m1.operation = "MULTIPLY"
-            nt.links.new(rmp_d.outputs["Result"], m1.inputs[0]); nt.links.new(rmp_ym.outputs["Result"], m1.inputs[1])
-            m2 = nt.nodes.new("ShaderNodeMath"); m2.operation = "MULTIPLY"
-            nt.links.new(rmp_zb.outputs["Result"], m2.inputs[0]); nt.links.new(rmp_zt.outputs["Result"], m2.inputs[1])
-            def_mask = nt.nodes.new("ShaderNodeMath"); def_mask.operation = "MULTIPLY"; def_mask.use_clamp = True
-            nt.links.new(m1.outputs["Value"], def_mask.inputs[0]); nt.links.new(m2.outputs["Value"], def_mask.inputs[1])
+            fr_n = nt.nodes.new("ShaderNodeFresnel"); fr_n.inputs["IOR"].default_value = 1.52
+            nt.links.new(bmp.outputs["Normal"], fr_n.inputs["Normal"])
+            rmp_fr = nt.nodes.new("ShaderNodeMapRange")
+            rmp_fr.inputs["From Min"].default_value = 0.0; rmp_fr.inputs["From Max"].default_value = 1.0
+            rmp_fr.inputs["To Min"].default_value = 0.05; rmp_fr.inputs["To Max"].default_value = 0.68 if neutral_rear else 0.56
+            rmp_fr.clamp = True
+            nt.links.new(fr_n.outputs["Fac"], rmp_fr.inputs["Value"])
 
-            mix_dc = nt.nodes.new("ShaderNodeMix"); mix_dc.data_type = "RGBA"
-            mix_dc.inputs[6].default_value = base_smoke
-            mix_dc.inputs[7].default_value = (*hex_lin("#8C3E16"), 1.0)
-            nt.links.new(def_mask.outputs["Value"], mix_dc.inputs["Factor"])
-            nt.links.new(mix_dc.outputs[2], tr_tint.inputs["Color"])
-        else:
-            tr_tint.inputs["Color"].default_value = base_smoke
+            mix_gl = nt.nodes.new("ShaderNodeMixShader")
+            nt.links.new(rmp_fr.outputs["Result"], mix_gl.inputs["Fac"])
+            nt.links.new(tr_tint.outputs["BSDF"], mix_gl.inputs[1])
+            nt.links.new(gloss.outputs["BSDF"], mix_gl.inputs[2])
 
-        # Fresnel reflection factor (IOR 1.52) boosted on raindrop domes so beads sparkle cleanly!
-        fr_n = nt.nodes.new("ShaderNodeFresnel")
-        fr_n.inputs["IOR"].default_value = 1.52
-        nt.links.new(bmp.outputs["Normal"], fr_n.inputs["Normal"])
-        rmp_fr = nt.nodes.new("ShaderNodeMapRange")
-        rmp_fr.inputs["From Min"].default_value = 0.0
-        rmp_fr.inputs["From Max"].default_value = 1.0
-        rmp_fr.inputs["To Min"].default_value = 0.05
-        rmp_fr.inputs["To Max"].default_value = 0.58
-        rmp_fr.clamp = True
-        nt.links.new(fr_n.outputs["Fac"], rmp_fr.inputs["Value"])
+            geom_g = nt.nodes.new("ShaderNodeNewGeometry")
+            tr_bk = nt.nodes.new("ShaderNodeBsdfTransparent")
+            tr_bk.inputs["Color"].default_value = (0.58, 0.61, 0.64, 1.0)
+            mix_bk = nt.nodes.new("ShaderNodeMixShader")
+            nt.links.new(geom_g.outputs["Backfacing"], mix_bk.inputs["Fac"])
+            nt.links.new(mix_gl.outputs["Shader"], mix_bk.inputs[1])
+            nt.links.new(tr_bk.outputs["BSDF"], mix_bk.inputs[2])
 
-        mix_gl = nt.nodes.new("ShaderNodeMixShader")
-        nt.links.new(rmp_fr.outputs["Result"], mix_gl.inputs["Fac"])
-        nt.links.new(tr_tint.outputs["BSDF"], mix_gl.inputs[1])
-        nt.links.new(gloss.outputs["BSDF"], mix_gl.inputs[2])
-
-        # Backfacing & shadow ray neutral transparent bypass so interior cabin & driver silhouette stay crisp!
-        geom_g = nt.nodes.new("ShaderNodeNewGeometry")
-        tr_bk = nt.nodes.new("ShaderNodeBsdfTransparent")
-        tr_bk.inputs["Color"].default_value = (0.58, 0.61, 0.64, 1.0)
-        mix_bk = nt.nodes.new("ShaderNodeMixShader")
-        nt.links.new(geom_g.outputs["Backfacing"], mix_bk.inputs["Fac"])
-        nt.links.new(mix_gl.outputs["Shader"], mix_bk.inputs[1])
-        nt.links.new(tr_bk.outputs["BSDF"], mix_bk.inputs[2])
-
-        lp_g = nt.nodes.new("ShaderNodeLightPath")
-        tr_sh = nt.nodes.new("ShaderNodeBsdfTransparent")
-        tr_sh.inputs["Color"].default_value = (0.78, 0.81, 0.84, 1.0)
-        mix_g = nt.nodes.new("ShaderNodeMixShader")
-        nt.links.new(lp_g.outputs["Is Shadow Ray"], mix_g.inputs["Fac"])
-        nt.links.new(mix_bk.outputs["Shader"], mix_g.inputs[1])
-        nt.links.new(tr_sh.outputs["BSDF"], mix_g.inputs[2])
-        nt.links.new(mix_g.outputs["Shader"], out_g.inputs["Surface"])
-        return mg
+            lp_g = nt.nodes.new("ShaderNodeLightPath")
+            tr_sh = nt.nodes.new("ShaderNodeBsdfTransparent")
+            tr_sh.inputs["Color"].default_value = (0.78, 0.81, 0.84, 1.0)
+            mix_g = nt.nodes.new("ShaderNodeMixShader")
+            nt.links.new(lp_g.outputs["Is Shadow Ray"], mix_g.inputs["Fac"])
+            nt.links.new(mix_bk.outputs["Shader"], mix_g.inputs[1])
+            nt.links.new(tr_sh.outputs["BSDF"], mix_g.inputs[2])
+            nt.links.new(mix_g.outputs["Shader"], out_g.inputs["Surface"])
+        return _cached_mat(f"{AREA}_{key}", _build)
 
     mats["car_glass"] = make_dark_wet_auto_glass("car_glass", trans=0.93, rough=0.024, defroster=False, streaks=True, wiper_arc=True)
-    mats["car_rear_glass"] = make_dark_wet_auto_glass("car_rear_glass", trans=0.92, rough=0.030, defroster=True, streaks=True, neutral_rear=True, wiper_arc=True)
-    mats["minibus_glass"] = make_dark_wet_auto_glass("minibus_glass", trans=0.92, rough=0.028, defroster=False, streaks=True, wiper_arc=True)
+    mats["car_rear_glass"] = make_dark_wet_auto_glass("car_rear_glass", trans=0.92, rough=0.026, defroster=True, streaks=True, neutral_rear=True, wiper_arc=False)
+    mats["minibus_glass"] = mats["car_glass"]
+    mats["bus_glass"] = mats["car_glass"]
 
-    # Dark neutral charcoal interior cabin (headliner, inner door cards, seats, steering wheel & driver silhouette!)
-    mats["car_interior_dark"] = bkit.make_simple_pbr(f"{AREA}_car_interior_dark", (0.016, 0.018, 0.020), rough=0.90)
-    m_icl = bpy.data.materials.new(f"{AREA}_interior_cloth")
-    nt_ic = m_icl.node_tree; bs_ic = nt_ic.nodes["Principled BSDF"]
-    bs_ic.inputs["Base Color"].default_value = (0.028, 0.030, 0.034, 1.0)
-    bs_ic.inputs["Roughness"].default_value = 0.86
-    tc_ic = nt_ic.nodes.new("ShaderNodeTexCoord")
-    ns_ic = nt_ic.nodes.new("ShaderNodeTexNoise"); ns_ic.inputs["Scale"].default_value = 95.0; ns_ic.inputs["Detail"].default_value = 6.0
-    nt_ic.links.new(tc_ic.outputs["Object"], ns_ic.inputs["Vector"])
-    bmp_ic = nt_ic.nodes.new("ShaderNodeBump"); bmp_ic.inputs["Strength"].default_value = 0.16; bmp_ic.inputs["Distance"].default_value = 0.002
-    nt_ic.links.new(ns_ic.outputs["Fac"], bmp_ic.inputs["Height"])
-    nt_ic.links.new(bmp_ic.outputs["Normal"], bs_ic.inputs["Normal"])
-    mats["interior_cloth"] = m_icl
-    mats["interior_dash"] = bkit.make_simple_pbr(f"{AREA}_interior_dash", (0.022, 0.024, 0.028), rough=0.72, coat=0.08)
-    mats["driver_coat"] = bkit.make_simple_pbr(f"{AREA}_driver_coat", (0.018, 0.020, 0.024), rough=0.86)
-    mats["driver_skin"] = bkit.make_simple_pbr(f"{AREA}_driver_skin", (0.14, 0.10, 0.075), rough=0.62)
-    mats["driver_hair"] = bkit.make_simple_pbr(f"{AREA}_driver_hair", (0.012, 0.012, 0.015), rough=0.72)
-
-    def _make_cam_only_tick(key, base_col, emit_col, emit_s):
-        mt = bpy.data.materials.new(f"{AREA}_{key}")
-        nt_t = mt.node_tree; bs_t = nt_t.nodes["Principled BSDF"]
-        bs_t.inputs["Base Color"].default_value = (*base_col, 1.0)
-        bs_t.inputs["Roughness"].default_value = 0.25
-        bs_t.inputs["Emission Color"].default_value = (*emit_col, 1.0)
-        lp_t = nt_t.nodes.new("ShaderNodeLightPath")
-        mul_t = nt_t.nodes.new("ShaderNodeMath"); mul_t.operation = "MULTIPLY"
-        mul_t.inputs[1].default_value = emit_s
-        nt_t.links.new(lp_t.outputs["Is Camera Ray"], mul_t.inputs[0])
-        nt_t.links.new(mul_t.outputs["Value"], bs_t.inputs["Emission Strength"])
-        return mt
-
-    # Tiny subtle camera-only instrument cluster ticks (ZERO red/orange light flood inside cabin!)
-    mats["meter_led"] = _make_cam_only_tick("meter_led", (0.75, 0.20, 0.06), (0.95, 0.30, 0.06), 0.55)
-    mats["meter_led_green"] = _make_cam_only_tick("meter_led_green", (0.14, 0.72, 0.30), (0.18, 0.85, 0.34), 0.45)
-    mats["dash_gauges"] = _make_cam_only_tick("dash_gauges", (0.85, 0.48, 0.14), (1.0, 0.54, 0.14), 0.75)
-    mats["dome_lens"] = bkit.make_simple_pbr(
-        f"{AREA}_dome_lens", (0.02, 0.02, 0.022), rough=0.52
-    )
-    mats["brake_disc"] = bkit.make_simple_pbr(f"{AREA}_brake_disc", (0.34, 0.35, 0.37), rough=0.32, metallic=0.92)
-
-    # Real 3D Multi-Chamber Recessed Fluted Parabolic Headlamps & Jewel-Like Crown Comfort Taillight Materials!
-    mats["lamp_housing"] = bkit.make_simple_pbr(f"{AREA}_lamp_housing", (0.008, 0.009, 0.011), rough=0.38, metallic=0.22)
-    mats["lamp_reflector"] = bkit.make_simple_pbr(f"{AREA}_lamp_reflector", (0.84, 0.86, 0.90), rough=0.08, metallic=0.97)
-    mats["lamp_reflector_hl"] = bkit.make_simple_pbr(
-        f"{AREA}_lamp_reflector_hl", (0.92, 0.88, 0.78), rough=0.07, metallic=0.96,
-        emit=(1.0, 0.76, 0.38), emit_strength=3.6
-    )
-    mats["lamp_reflector_red"] = bkit.make_simple_pbr(
-        f"{AREA}_lamp_reflector_red", (0.68, 0.035, 0.012), rough=0.07, metallic=0.96,
-        emit=(1.0, 0.024, 0.003), emit_strength=6.2
-    )
-    mats["lamp_reflector_tail"] = bkit.make_simple_pbr(
-        f"{AREA}_lamp_reflector_tail", (0.52, 0.028, 0.010), rough=0.08, metallic=0.95,
-        emit=(1.0, 0.020, 0.003), emit_strength=2.8
-    )
-    mats["lamp_reflector_amber"] = bkit.make_simple_pbr(
-        f"{AREA}_lamp_reflector_amber", (0.76, 0.30, 0.018), rough=0.07, metallic=0.96,
-        emit=(1.0, 0.34, 0.007), emit_strength=4.2
-    )
+    # Recessed incandescent bulb filament cores & shared dash/traffic ticks (deduplicated!)
     mats["bulb_red_core"] = bkit.make_simple_pbr(
-        f"{AREA}_bulb_red_core", (1.0, 0.14, 0.02), rough=0.04,
-        emit=(1.0, 0.048, 0.008), emit_strength=34.0
+        f"{AREA}_bulb_red_core", (1.0, 0.10, 0.015), rough=0.04,
+        emit=(1.0, 0.036, 0.005), emit_strength=26.0
     )
-    mats["bulb_tail_core"] = bkit.make_simple_pbr(
-        f"{AREA}_bulb_tail_core", (1.0, 0.09, 0.015), rough=0.04,
-        emit=(1.0, 0.032, 0.005), emit_strength=14.0
-    )
+    mats["bulb_tail_core"] = mats["bulb_red_core"]
+    mats["lamp_reflector_red"] = mats["bulb_red_core"]
+    mats["lamp_reflector_tail"] = mats["bulb_red_core"]
+    mats["meter_led"] = mats["bulb_red_core"]
     mats["bulb_amber_core"] = bkit.make_simple_pbr(
-        f"{AREA}_bulb_amber_core", (1.0, 0.50, 0.04), rough=0.04,
-        emit=(1.0, 0.38, 0.009), emit_strength=19.0
+        f"{AREA}_bulb_amber_core", (1.0, 0.44, 0.03), rough=0.04,
+        emit=(1.0, 0.34, 0.008), emit_strength=16.0
     )
+    mats["lamp_reflector_amber"] = mats["bulb_amber_core"]
+    mats["bulb_corner_park"] = mats["bulb_amber_core"]
+    mats["dash_gauges"] = mats["bulb_amber_core"]
+    mats["ember_charcoal"] = mats["bulb_amber_core"]
     mats["bulb_warm_core"] = bkit.make_simple_pbr(
         f"{AREA}_bulb_warm_core", (1.0, 0.92, 0.74), rough=0.04,
-        emit=(1.0, 0.82, 0.46), emit_strength=64.0
-    )
-    mats["bulb_corner_park"] = bkit.make_simple_pbr(
-        f"{AREA}_bulb_corner_park", (1.0, 0.82, 0.46), rough=0.08,
-        emit=(1.0, 0.68, 0.24), emit_strength=16.0
+        emit=(1.0, 0.82, 0.46), emit_strength=60.0
     )
 
-    def make_fluted_lens(key, col_lin, rough=0.04, emit_col=None, emit_hot_col=None, emit_s=0.0, bar_mode=False, rim_floor=0.35):
-        """Jewel-like vertically fluted translucent polycarbonate lens over recessed parabolic reflector.
-        - bar_mode=True (Crown Comfort taillights): continuous elongated horizontal reflector trough glow across
-          the ENTIRE fluted lens bar (ZERO circular uniform dots!) with crisp vertical prismatic glass ribs!
-        - bar_mode=False (Parabolic headlamps): recessed vertically fluted clear glass over visible chrome bowl & 3400K core!"""
-        m = bpy.data.materials.new(f"{AREA}_{key}")
-        nt = m.node_tree
-        nt.nodes.clear()
-        out_l = nt.nodes.new("ShaderNodeOutputMaterial")
+    def make_fluted_lens(key, col_lin, rough=0.025, emit_col=None, emit_hot_col=None, emit_s=0.0, bar_mode=False, rim_floor=0.06):
+        """Jewel-like multi-faceted fluted translucent acrylic lens over recessed chrome parabolic reflector.
+        Deep glossy dark-ruby/amber edges with crisp vertical+horizontal diamond lens prisms & focused bulb core glow!"""
+        def _build(m):
+            nt = m.node_tree
+            nt.nodes.clear()
+            out_l = nt.nodes.new("ShaderNodeOutputMaterial")
+            bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+            bsdf.inputs["Base Color"].default_value = (*col_lin, 1.0)
+            bsdf.inputs["Roughness"].default_value = rough
+            bsdf.inputs["IOR"].default_value = 1.50
+            if "Transmission Weight" in bsdf.inputs:
+                bsdf.inputs["Transmission Weight"].default_value = 0.84 if "headlight" in key else 0.88
+            if "Coat Weight" in bsdf.inputs:
+                bsdf.inputs["Coat Weight"].default_value = 1.0
+                bsdf.inputs["Coat Roughness"].default_value = 0.012
 
-        bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
-        bsdf.inputs["Base Color"].default_value = (*col_lin, 1.0)
-        bsdf.inputs["Roughness"].default_value = rough
-        bsdf.inputs["IOR"].default_value = 1.50
-        if "Transmission Weight" in bsdf.inputs:
-            bsdf.inputs["Transmission Weight"].default_value = 0.82 if "headlight" in key else 0.86
-        if "Coat Weight" in bsdf.inputs:
-            bsdf.inputs["Coat Weight"].default_value = 1.0
-            bsdf.inputs["Coat Roughness"].default_value = 0.016
+            # Crisp multi-faceted diamond/Fresnel vertical + horizontal optical lens prisms!
+            tc = nt.nodes.new("ShaderNodeTexCoord")
+            wv_v = nt.nodes.new("ShaderNodeTexWave")
+            wv_v.wave_type = "BANDS"; wv_v.bands_direction = "Y"
+            wv_v.inputs["Scale"].default_value = 54.0 if "headlight" in key else 86.0
+            nt.links.new(tc.outputs["Object"], wv_v.inputs["Vector"])
 
-        # Strong vertical prismatic Fresnel flutes (dominant vertical ridges catching light across horizontal lens bars!)
-        tc = nt.nodes.new("ShaderNodeTexCoord")
-        wv_v = nt.nodes.new("ShaderNodeTexWave")
-        wv_v.wave_type = "BANDS"
-        wv_v.bands_direction = "Y"
-        wv_v.inputs["Scale"].default_value = 48.0 if "headlight" in key else 68.0
-        nt.links.new(tc.outputs["Object"], wv_v.inputs["Vector"])
+            wv_h = nt.nodes.new("ShaderNodeTexWave")
+            wv_h.wave_type = "BANDS"; wv_h.bands_direction = "Z"
+            wv_h.inputs["Scale"].default_value = 26.0 if "headlight" in key else 46.0
+            nt.links.new(tc.outputs["Object"], wv_h.inputs["Vector"])
 
-        wv_h = nt.nodes.new("ShaderNodeTexWave")
-        wv_h.wave_type = "BANDS"
-        wv_h.bands_direction = "Z"
-        wv_h.inputs["Scale"].default_value = 24.0 if "headlight" in key else 38.0
-        nt.links.new(tc.outputs["Object"], wv_h.inputs["Vector"])
+            mix_f = nt.nodes.new("ShaderNodeMath"); mix_f.operation = "MULTIPLY_ADD"
+            mix_f.inputs[1].default_value = 0.72
+            nt.links.new(wv_v.outputs["Fac"], mix_f.inputs[0])
+            mul_h = nt.nodes.new("ShaderNodeMath"); mul_h.operation = "MULTIPLY"; mul_h.inputs[1].default_value = 0.28
+            nt.links.new(wv_h.outputs["Fac"], mul_h.inputs[0])
+            nt.links.new(mul_h.outputs["Value"], mix_f.inputs[2])
 
-        mix_f = nt.nodes.new("ShaderNodeMath")
-        mix_f.operation = "MULTIPLY_ADD"
-        mix_f.inputs[1].default_value = 0.78  # vertical flutes dominate like real Crown Comfort lenses!
-        nt.links.new(wv_v.outputs["Fac"], mix_f.inputs[0])
-        mul_h = nt.nodes.new("ShaderNodeMath"); mul_h.operation = "MULTIPLY"; mul_h.inputs[1].default_value = 0.22
-        nt.links.new(wv_h.outputs["Fac"], mul_h.inputs[0])
-        nt.links.new(mul_h.outputs["Value"], mix_f.inputs[2])
+            bmp = nt.nodes.new("ShaderNodeBump")
+            bmp.inputs["Strength"].default_value = 0.90
+            bmp.inputs["Distance"].default_value = 0.0044
+            nt.links.new(mix_f.outputs["Value"], bmp.inputs["Height"])
+            nt.links.new(bmp.outputs["Normal"], bsdf.inputs["Normal"])
 
-        bmp = nt.nodes.new("ShaderNodeBump")
-        bmp.inputs["Strength"].default_value = 0.84 if "headlight" in key else 0.82
-        bmp.inputs["Distance"].default_value = 0.0040
-        nt.links.new(mix_f.outputs["Value"], bmp.inputs["Height"])
-        nt.links.new(bmp.outputs["Normal"], bsdf.inputs["Normal"])
+            if emit_col and emit_s > 0.0:
+                sep_g = nt.nodes.new("ShaderNodeSeparateXYZ")
+                nt.links.new(tc.outputs["Generated"], sep_g.inputs["Vector"])
+                dy = nt.nodes.new("ShaderNodeMath"); dy.operation = "SUBTRACT"; dy.inputs[1].default_value = 0.5
+                nt.links.new(sep_g.outputs["Y"], dy.inputs[0])
+                dz = nt.nodes.new("ShaderNodeMath"); dz.operation = "SUBTRACT"; dz.inputs[1].default_value = 0.5
+                nt.links.new(sep_g.outputs["Z"], dz.inputs[0])
 
-        if emit_col and emit_s > 0.0:
-            sep_g = nt.nodes.new("ShaderNodeSeparateXYZ")
-            nt.links.new(tc.outputs["Generated"], sep_g.inputs["Vector"])
+                # Tighter realistic recessed incandescent bulb hotspot so outer lens bezel stays deep glossy dark-ruby!
+                dy_s = nt.nodes.new("ShaderNodeMath"); dy_s.operation = "MULTIPLY"
+                dy_s.inputs[1].default_value = 0.52 if bar_mode else 0.85
+                nt.links.new(dy.outputs["Value"], dy_s.inputs[0])
+                dy2 = nt.nodes.new("ShaderNodeMath"); dy2.operation = "MULTIPLY"
+                nt.links.new(dy_s.outputs["Value"], dy2.inputs[0]); nt.links.new(dy_s.outputs["Value"], dy2.inputs[1])
+                dz2 = nt.nodes.new("ShaderNodeMath"); dz2.operation = "MULTIPLY"
+                nt.links.new(dz.outputs["Value"], dz2.inputs[0]); nt.links.new(dz.outputs["Value"], dz2.inputs[1])
+                d2 = nt.nodes.new("ShaderNodeMath"); d2.operation = "ADD"
+                nt.links.new(dy2.outputs["Value"], d2.inputs[0]); nt.links.new(dz2.outputs["Value"], d2.inputs[1])
 
-            # Compute horizontal-bar or focused-parabolic distance from center (0.5, 0.5)
-            dy = nt.nodes.new("ShaderNodeMath"); dy.operation = "SUBTRACT"; dy.inputs[1].default_value = 0.5
-            nt.links.new(sep_g.outputs["Y"], dy.inputs[0])
-            dz = nt.nodes.new("ShaderNodeMath"); dz.operation = "SUBTRACT"; dz.inputs[1].default_value = 0.5
-            nt.links.new(sep_g.outputs["Z"], dz.inputs[0])
+                exponent = nt.nodes.new("ShaderNodeMath"); exponent.operation = "MULTIPLY"
+                exponent.inputs[1].default_value = -17.5 if bar_mode else -14.0
+                nt.links.new(d2.outputs["Value"], exponent.inputs[0])
+                pow_hot = nt.nodes.new("ShaderNodeMath"); pow_hot.operation = "EXPONENT"
+                nt.links.new(exponent.outputs["Value"], pow_hot.inputs[0])
 
-            # Elongated horizontal bar stretches Y falloff by 0.28x so inner chamber glows richly while edges stay deep ruby!
-            dy_s = nt.nodes.new("ShaderNodeMath"); dy_s.operation = "MULTIPLY"
-            dy_s.inputs[1].default_value = 0.28 if bar_mode else 0.82
-            nt.links.new(dy.outputs["Value"], dy_s.inputs[0])
+                flute_mod = nt.nodes.new("ShaderNodeMapRange")
+                flute_mod.inputs["From Min"].default_value = 0.0; flute_mod.inputs["From Max"].default_value = 1.0
+                flute_mod.inputs["To Min"].default_value = 0.42; flute_mod.inputs["To Max"].default_value = 1.48
+                flute_mod.clamp = True
+                nt.links.new(mix_f.outputs["Value"], flute_mod.inputs["Value"])
 
-            dy2 = nt.nodes.new("ShaderNodeMath"); dy2.operation = "MULTIPLY"
-            nt.links.new(dy_s.outputs["Value"], dy2.inputs[0]); nt.links.new(dy_s.outputs["Value"], dy2.inputs[1])
-            dz2 = nt.nodes.new("ShaderNodeMath"); dz2.operation = "MULTIPLY"
-            nt.links.new(dz.outputs["Value"], dz2.inputs[0]); nt.links.new(dz.outputs["Value"], dz2.inputs[1])
-            d2 = nt.nodes.new("ShaderNodeMath"); d2.operation = "ADD"
-            nt.links.new(dy2.outputs["Value"], d2.inputs[0]); nt.links.new(dz2.outputs["Value"], d2.inputs[1])
+                strength = nt.nodes.new("ShaderNodeMapRange")
+                strength.inputs["From Min"].default_value = 0.06; strength.inputs["From Max"].default_value = 1.0
+                strength.inputs["To Min"].default_value = rim_floor; strength.inputs["To Max"].default_value = emit_s
+                strength.clamp = True
+                nt.links.new(pow_hot.outputs["Value"], strength.inputs["Value"])
 
-            exponent = nt.nodes.new("ShaderNodeMath"); exponent.operation = "MULTIPLY"
-            exponent.inputs[1].default_value = -9.5 if bar_mode else -13.5
-            nt.links.new(d2.outputs["Value"], exponent.inputs[0])
-            pow_hot = nt.nodes.new("ShaderNodeMath"); pow_hot.operation = "EXPONENT"
-            nt.links.new(exponent.outputs["Value"], pow_hot.inputs[0])
+                fin_s = nt.nodes.new("ShaderNodeMath"); fin_s.operation = "MULTIPLY"
+                nt.links.new(strength.outputs["Result"], fin_s.inputs[0])
+                nt.links.new(flute_mod.outputs["Result"], fin_s.inputs[1])
+                nt.links.new(fin_s.outputs["Value"], bsdf.inputs["Emission Strength"])
 
-            # Modulate glow strongly with vertical flutes so prismatic crystal lens ribs sparkle richly inside the lens!
-            flute_mod = nt.nodes.new("ShaderNodeMapRange")
-            flute_mod.inputs["From Min"].default_value = 0.0; flute_mod.inputs["From Max"].default_value = 1.0
-            flute_mod.inputs["To Min"].default_value = 0.56; flute_mod.inputs["To Max"].default_value = 1.34
-            flute_mod.clamp = True
-            nt.links.new(wv_v.outputs["Fac"], flute_mod.inputs["Value"])
+                hot_c = emit_hot_col if emit_hot_col else emit_col
+                mix_ec = nt.nodes.new("ShaderNodeMix"); mix_ec.data_type = "RGBA"
+                mix_ec.inputs[6].default_value = (*emit_col, 1.0)
+                mix_ec.inputs[7].default_value = (*hot_c, 1.0)
+                nt.links.new(pow_hot.outputs["Value"], mix_ec.inputs["Factor"])
+                nt.links.new(mix_ec.outputs[2], bsdf.inputs["Emission Color"])
 
-            strength = nt.nodes.new("ShaderNodeMapRange")
-            strength.inputs["From Min"].default_value = 0.08
-            strength.inputs["From Max"].default_value = 1.0
-            strength.inputs["To Min"].default_value = rim_floor
-            strength.inputs["To Max"].default_value = emit_s
-            strength.clamp = True
-            nt.links.new(pow_hot.outputs["Value"], strength.inputs["Value"])
+            lp_l = nt.nodes.new("ShaderNodeLightPath")
+            tr_l = nt.nodes.new("ShaderNodeBsdfTransparent")
+            tr_l.inputs["Color"].default_value = (min(1.0, col_lin[0] + 0.55), min(1.0, col_lin[1] + 0.35), min(1.0, col_lin[2] + 0.30), 1.0)
+            mix_l = nt.nodes.new("ShaderNodeMixShader")
+            nt.links.new(lp_l.outputs["Is Shadow Ray"], mix_l.inputs["Fac"])
+            nt.links.new(bsdf.outputs["BSDF"], mix_l.inputs[1])
+            nt.links.new(tr_l.outputs["BSDF"], mix_l.inputs[2])
+            nt.links.new(mix_l.outputs["Shader"], out_l.inputs["Surface"])
+        return _cached_mat(f"{AREA}_{key}", _build)
 
-            fin_s = nt.nodes.new("ShaderNodeMath"); fin_s.operation = "MULTIPLY"
-            nt.links.new(strength.outputs["Result"], fin_s.inputs[0])
-            nt.links.new(flute_mod.outputs["Result"], fin_s.inputs[1])
-            nt.links.new(fin_s.outputs["Value"], bsdf.inputs["Emission Strength"])
-
-            hot_c = emit_hot_col if emit_hot_col else emit_col
-            mix_ec = nt.nodes.new("ShaderNodeMix"); mix_ec.data_type = "RGBA"
-            mix_ec.inputs[6].default_value = (*emit_col, 1.0)
-            mix_ec.inputs[7].default_value = (*hot_c, 1.0)
-            nt.links.new(pow_hot.outputs["Value"], mix_ec.inputs["Factor"])
-            nt.links.new(mix_ec.outputs[2], bsdf.inputs["Emission Color"])
-
-        # Shadow-ray transparent bypass + slight thin-glass transparency so recessed parabolic reflectors read cleanly!
-        lp_l = nt.nodes.new("ShaderNodeLightPath")
-        tr_l = nt.nodes.new("ShaderNodeBsdfTransparent")
-        tr_l.inputs["Color"].default_value = (min(1.0, col_lin[0] + 0.55), min(1.0, col_lin[1] + 0.35), min(1.0, col_lin[2] + 0.30), 1.0)
-        mix_l = nt.nodes.new("ShaderNodeMixShader")
-        nt.links.new(lp_l.outputs["Is Shadow Ray"], mix_l.inputs["Fac"])
-        nt.links.new(bsdf.outputs["BSDF"], mix_l.inputs[1])
-        nt.links.new(tr_l.outputs["BSDF"], mix_l.inputs[2])
-        nt.links.new(mix_l.outputs["Shader"], out_l.inputs["Surface"])
-        return m
-
-    # Deep recessed jewel-like fluted translucent Crown Comfort taillight lenses (lower flat face emission so
-    # recessed ruby/amber reflector bowls & filament cores shine through with jewel depth, NOT flat glowing stickers!)
+    # Recessed faceted ruby-red / amber / crystal-clear Crown Comfort lenses (NO flat glowing Lego squares!)
     mats["lens_red_brake"] = make_fluted_lens(
-        "lens_red_brake", (0.36, 0.005, 0.002), rough=0.028,
-        emit_col=(0.45, 0.006, 0.001), emit_hot_col=(1.0, 0.11, 0.012), emit_s=8.5, bar_mode=True, rim_floor=0.48
+        "lens_red_brake", (0.24, 0.004, 0.002), rough=0.022,
+        emit_col=(0.36, 0.005, 0.001), emit_hot_col=(1.0, 0.14, 0.015), emit_s=4.4, bar_mode=True, rim_floor=0.07
     )
-    mats["lens_red_minibus"] = make_fluted_lens(
-        "lens_red_minibus", (0.38, 0.008, 0.003), rough=0.032,
-        emit_col=(0.42, 0.007, 0.002), emit_hot_col=(1.0, 0.080, 0.015), emit_s=5.8, bar_mode=True, rim_floor=0.85
-    )
+    mats["lens_red_minibus"] = mats["lens_red_brake"]
     mats["lens_red_tail"] = make_fluted_lens(
-        "lens_red_tail", hex_lin("#3C0302"), rough=0.028,
-        emit_col=(0.30, 0.005, 0.001), emit_hot_col=(1.0, 0.075, 0.010), emit_s=4.2, bar_mode=True, rim_floor=0.34
+        "lens_red_tail", hex_lin("#2E0202"), rough=0.022,
+        emit_col=(0.24, 0.004, 0.001), emit_hot_col=(0.96, 0.075, 0.010), emit_s=2.0, bar_mode=True, rim_floor=0.05
     )
     mats["lens_amber_turn"] = make_fluted_lens(
-        "lens_amber_turn", hex_lin("#7A2803"), rough=0.028,
-        emit_col=(0.42, 0.10, 0.004), emit_hot_col=(1.0, 0.48, 0.032), emit_s=5.6, bar_mode=True, rim_floor=0.38
+        "lens_amber_turn", hex_lin("#662002"), rough=0.022,
+        emit_col=(0.38, 0.09, 0.004), emit_hot_col=(1.0, 0.48, 0.032), emit_s=2.8, bar_mode=True, rim_floor=0.06
     )
-    mats["lens_amber_front"] = make_fluted_lens(
-        "lens_amber_front", (0.36, 0.18, 0.055), rough=0.04,
-        emit_col=(0.30, 0.12, 0.030), emit_hot_col=(1.0, 0.78, 0.32), emit_s=3.8, bar_mode=True, rim_floor=0.45
-    )
-    # Crystal-clear vertically fluted white/silver reverse lens revealing gleaming chrome parabolic reflector!
+    mats["lens_amber_front"] = mats["lens_amber_turn"]
     mats["lens_clear_fluted"] = make_fluted_lens(
-        "lens_clear_fluted", (0.76, 0.79, 0.82), rough=0.030,
-        emit_col=(0.64, 0.68, 0.72), emit_hot_col=(0.92, 0.94, 0.96), emit_s=0.38, bar_mode=True, rim_floor=0.10
+        "lens_clear_fluted", (0.76, 0.79, 0.82), rough=0.024,
+        emit_col=(0.56, 0.60, 0.64), emit_hot_col=(0.88, 0.90, 0.92), emit_s=0.18, bar_mode=True, rim_floor=0.04
     )
-    # Recessed vertically fluted clear glass headlamp lens (bright wet-air 3400K halogen bloom + visible chrome reflector!)
     mats["lens_headlight_clear"] = make_fluted_lens(
-        "lens_headlight_clear", (0.76, 0.74, 0.68), rough=0.030,
-        emit_col=(0.56, 0.40, 0.20), emit_hot_col=(1.0, 0.93, 0.76), emit_s=20.5, bar_mode=False, rim_floor=0.42
+        "lens_headlight_clear", (0.76, 0.74, 0.68), rough=0.026,
+        emit_col=(0.54, 0.38, 0.18), emit_hot_col=(1.0, 0.92, 0.74), emit_s=19.0, bar_mode=False, rim_floor=0.36
     )
-    # Warm halogen headlight lens for background bus/minibus/scooter lamps
-    mats["lens_headlight"] = make_fluted_lens(
-        "lens_headlight", (0.94, 0.86, 0.70), rough=0.04,
-        emit_col=(0.92, 0.68, 0.32), emit_hot_col=(1.0, 0.94, 0.76), emit_s=16.0, bar_mode=False, rim_floor=0.55
-    )
+    mats["lens_headlight"] = mats["lens_headlight_clear"]
 
-    # Backlit Forward-Scattering Volumetric Tire Water-Mist Core (Shot 01 KF 3627, Density 3.8, Anisotropy 0.78!)
-    m_wmist = bpy.data.materials.new(f"{AREA}_water_spray_mist")
-    nt = m_wmist.node_tree; nt.nodes.clear()
-    out_wm = nt.nodes.new("ShaderNodeOutputMaterial")
-    vol_wm = nt.nodes.new("ShaderNodeVolumePrincipled")
-    vol_wm.inputs["Color"].default_value = (0.76, 0.81, 0.88, 1.0)
-    vol_wm.inputs["Anisotropy"].default_value = 0.78
-    tc_wm = nt.nodes.new("ShaderNodeTexCoord")
-    dist_wm = nt.nodes.new("ShaderNodeVectorMath")
-    dist_wm.operation = "DISTANCE"
-    dist_wm.inputs[1].default_value = (0.5, 0.5, 0.5)
-    nt.links.new(tc_wm.outputs["Generated"], dist_wm.inputs[0])
-    rmp_wm = nt.nodes.new("ShaderNodeMapRange")
-    rmp_wm.inputs["From Min"].default_value = 0.04
-    rmp_wm.inputs["From Max"].default_value = 0.46
-    rmp_wm.inputs["To Min"].default_value = 1.0
-    rmp_wm.inputs["To Max"].default_value = 0.0
-    rmp_wm.clamp = True
-    nt.links.new(dist_wm.outputs["Value"], rmp_wm.inputs["Value"])
-    pow_wm = nt.nodes.new("ShaderNodeMath")
-    pow_wm.operation = "POWER"
-    pow_wm.inputs[1].default_value = 1.35
-    nt.links.new(rmp_wm.outputs["Result"], pow_wm.inputs[0])
-    mp_wm = nt.nodes.new("ShaderNodeMapping")
-    mp_wm.inputs["Scale"].default_value = (1.6, 3.8, 3.2)
-    nt.links.new(tc_wm.outputs["Generated"], mp_wm.inputs["Vector"])
-    ns_wm = nt.nodes.new("ShaderNodeTexNoise")
-    ns_wm.inputs["Scale"].default_value = 5.2
-    ns_wm.inputs["Detail"].default_value = 7.0
-    ns_wm.inputs["Roughness"].default_value = 0.68
-    nt.links.new(mp_wm.outputs["Vector"], ns_wm.inputs["Vector"])
-    rmp_nwm = nt.nodes.new("ShaderNodeMapRange")
-    rmp_nwm.inputs["From Min"].default_value = 0.26
-    rmp_nwm.inputs["From Max"].default_value = 0.76
-    rmp_nwm.inputs["To Min"].default_value = 0.18
-    rmp_nwm.inputs["To Max"].default_value = 1.0
-    rmp_nwm.clamp = True
-    nt.links.new(ns_wm.outputs["Fac"], rmp_nwm.inputs["Value"])
-    mul_wm1 = nt.nodes.new("ShaderNodeMath"); mul_wm1.operation = "MULTIPLY"
-    nt.links.new(pow_wm.outputs["Value"], mul_wm1.inputs[0])
-    nt.links.new(rmp_nwm.outputs["Result"], mul_wm1.inputs[1])
-    mul_wm2 = nt.nodes.new("ShaderNodeMath"); mul_wm2.operation = "MULTIPLY"
-    mul_wm2.inputs[1].default_value = 3.8
-    nt.links.new(mul_wm1.outputs["Value"], mul_wm2.inputs[0])
-    nt.links.new(mul_wm2.outputs["Value"], vol_wm.inputs["Density"])
-    nt.links.new(vol_wm.outputs["Volume"], out_wm.inputs["Volume"])
-    mats["water_spray_mist"] = m_wmist
+    # Backlit Frothy Turbulent Volumetric Tire Water-Spray Mist (Shot 01 KF 3627 — replaces stiff fan cards!)
+    def _build_water_spray_mist(m_wmist):
+        nt = m_wmist.node_tree; nt.nodes.clear()
+        out_wm = nt.nodes.new("ShaderNodeOutputMaterial")
+        vol_wm = nt.nodes.new("ShaderNodeVolumePrincipled")
+        vol_wm.inputs["Color"].default_value = (0.86, 0.90, 0.95, 1.0)
+        vol_wm.inputs["Anisotropy"].default_value = 0.80
+        tc_wm = nt.nodes.new("ShaderNodeTexCoord")
+        dist_wm = nt.nodes.new("ShaderNodeVectorMath"); dist_wm.operation = "DISTANCE"
+        dist_wm.inputs[1].default_value = (0.5, 0.5, 0.5)
+        nt.links.new(tc_wm.outputs["Generated"], dist_wm.inputs[0])
+        rmp_wm = nt.nodes.new("ShaderNodeMapRange")
+        rmp_wm.inputs["From Min"].default_value = 0.04; rmp_wm.inputs["From Max"].default_value = 0.47
+        rmp_wm.inputs["To Min"].default_value = 1.0; rmp_wm.inputs["To Max"].default_value = 0.0; rmp_wm.clamp = True
+        nt.links.new(dist_wm.outputs["Value"], rmp_wm.inputs["Value"])
+        pow_wm = nt.nodes.new("ShaderNodeMath"); pow_wm.operation = "POWER"; pow_wm.inputs[1].default_value = 1.45
+        nt.links.new(rmp_wm.outputs["Result"], pow_wm.inputs[0])
+        mp_wm = nt.nodes.new("ShaderNodeMapping")
+        mp_wm.inputs["Scale"].default_value = (1.8, 3.6, 3.4)
+        nt.links.new(tc_wm.outputs["Generated"], mp_wm.inputs["Vector"])
+        ns_wm = nt.nodes.new("ShaderNodeTexNoise")
+        ns_wm.inputs["Scale"].default_value = 6.8; ns_wm.inputs["Detail"].default_value = 8.0; ns_wm.inputs["Roughness"].default_value = 0.72
+        nt.links.new(mp_wm.outputs["Vector"], ns_wm.inputs["Vector"])
+        rmp_nwm = nt.nodes.new("ShaderNodeMapRange")
+        rmp_nwm.inputs["From Min"].default_value = 0.30; rmp_nwm.inputs["From Max"].default_value = 0.74
+        rmp_nwm.inputs["To Min"].default_value = 0.05; rmp_nwm.inputs["To Max"].default_value = 1.0; rmp_nwm.clamp = True
+        nt.links.new(ns_wm.outputs["Fac"], rmp_nwm.inputs["Value"])
+        mul_wm1 = nt.nodes.new("ShaderNodeMath"); mul_wm1.operation = "MULTIPLY"
+        nt.links.new(pow_wm.outputs["Value"], mul_wm1.inputs[0])
+        nt.links.new(rmp_nwm.outputs["Result"], mul_wm1.inputs[1])
+        mul_wm2 = nt.nodes.new("ShaderNodeMath"); mul_wm2.operation = "MULTIPLY"; mul_wm2.inputs[1].default_value = 4.6
+        nt.links.new(mul_wm1.outputs["Value"], mul_wm2.inputs[0])
+        nt.links.new(mul_wm2.outputs["Value"], vol_wm.inputs["Density"])
+        nt.links.new(vol_wm.outputs["Volume"], out_wm.inputs["Volume"])
+    mats["water_spray_mist"] = _cached_mat(f"{AREA}_water_spray_mist", _build_water_spray_mist)
+    mats["water_spray_card"] = mats["water_spray_mist"]
 
-    # Backlit Feathery Translucent Arcing Tire-Spray Fan Shader (~2.5x stronger backlit readability, ZERO confetti dots!)
-    m_spcard = bpy.data.materials.new(f"{AREA}_water_spray_card")
-    nt_sc = m_spcard.node_tree; nt_sc.nodes.clear()
-    out_sc = nt_sc.nodes.new("ShaderNodeOutputMaterial")
-    mix_sc = nt_sc.nodes.new("ShaderNodeMixShader")
-    tr_sc = nt_sc.nodes.new("ShaderNodeBsdfTransparent")
-    # Blend backlit Translucent BSDF + wet specular Glossy sheen + camera-only ambient backlight scatter lift
-    tl_sc = nt_sc.nodes.new("ShaderNodeBsdfTranslucent")
-    bs_sc = nt_sc.nodes.new("ShaderNodeBsdfPrincipled")
-    bs_sc.inputs["Roughness"].default_value = 0.14
-    if "Coat Weight" in bs_sc.inputs:
-        bs_sc.inputs["Coat Weight"].default_value = 0.85
-        bs_sc.inputs["Coat Roughness"].default_value = 0.06
-    ti_sc = nt_sc.nodes.new("ShaderNodeTexImage")
-    ti_sc.image = bkit._load_img(os.path.join(TEX_DIR, "hk_taxi_spray.png"), "sRGB")
-    ti_sc.extension = "CLIP"
-    nt_sc.links.new(ti_sc.outputs["Color"], tl_sc.inputs["Color"])
-    nt_sc.links.new(ti_sc.outputs["Color"], bs_sc.inputs["Base Color"])
-    # Subtle camera-ray-only backlit wet ambient scatter (soft feathery mist, zero solid grey fan!)
-    lp_sc = nt_sc.nodes.new("ShaderNodeLightPath")
-    mul_em = nt_sc.nodes.new("ShaderNodeMath"); mul_em.operation = "MULTIPLY"
-    mul_em.inputs[1].default_value = 0.14
-    nt_sc.links.new(lp_sc.outputs["Is Camera Ray"], mul_em.inputs[0])
-    nt_sc.links.new(ti_sc.outputs["Color"], bs_sc.inputs["Emission Color"])
-    nt_sc.links.new(mul_em.outputs["Value"], bs_sc.inputs["Emission Strength"])
-    mix_body = nt_sc.nodes.new("ShaderNodeMixShader")
-    mix_body.inputs["Fac"].default_value = 0.52
-    nt_sc.links.new(tl_sc.outputs["BSDF"], mix_body.inputs[1])
-    nt_sc.links.new(bs_sc.outputs["BSDF"], mix_body.inputs[2])
-    # Delicate translucent spray mist alpha (feathery backlit water droplets, NOT solid plastic fan!)
-    mul_sca = nt_sc.nodes.new("ShaderNodeMath"); mul_sca.operation = "MULTIPLY"; mul_sca.use_clamp = True
-    mul_sca.inputs[1].default_value = 0.48
-    nt_sc.links.new(ti_sc.outputs["Alpha"], mul_sca.inputs[0])
-    nt_sc.links.new(mul_sca.outputs["Value"], mix_sc.inputs["Fac"])
-    nt_sc.links.new(tr_sc.outputs["BSDF"], mix_sc.inputs[1])
-    nt_sc.links.new(mix_body.outputs["Shader"], mix_sc.inputs[2])
-    nt_sc.links.new(mix_sc.outputs["Shader"], out_sc.inputs["Surface"])
-    mats["water_spray_card"] = m_spcard
+    # Subtle Wispy Rear Tailpipe Exhaust Steam Plume (Shot 05 LD 7281 — soft backlit vapor, ZERO hard edges!)
+    def _build_exhaust_vol(m_exv):
+        nt = m_exv.node_tree; nt.nodes.clear()
+        out_ev = nt.nodes.new("ShaderNodeOutputMaterial")
+        vol_ev = nt.nodes.new("ShaderNodeVolumePrincipled")
+        vol_ev.inputs["Color"].default_value = (0.80, 0.82, 0.86, 1.0)
+        vol_ev.inputs["Anisotropy"].default_value = 0.65
+        tc_ev = nt.nodes.new("ShaderNodeTexCoord")
+        dist_ev = nt.nodes.new("ShaderNodeVectorMath"); dist_ev.operation = "DISTANCE"
+        dist_ev.inputs[1].default_value = (0.5, 0.5, 0.5)
+        nt.links.new(tc_ev.outputs["Generated"], dist_ev.inputs[0])
+        rmp_ev = nt.nodes.new("ShaderNodeMapRange")
+        rmp_ev.inputs["From Min"].default_value = 0.04; rmp_ev.inputs["From Max"].default_value = 0.44
+        rmp_ev.inputs["To Min"].default_value = 1.0; rmp_ev.inputs["To Max"].default_value = 0.0; rmp_ev.clamp = True
+        nt.links.new(dist_ev.outputs["Value"], rmp_ev.inputs["Value"])
+        pow_ev = nt.nodes.new("ShaderNodeMath"); pow_ev.operation = "POWER"; pow_ev.inputs[1].default_value = 1.65
+        nt.links.new(rmp_ev.outputs["Result"], pow_ev.inputs[0])
+        mp_ev = nt.nodes.new("ShaderNodeMapping")
+        mp_ev.inputs["Scale"].default_value = (1.3, 2.5, 2.4)
+        nt.links.new(tc_ev.outputs["Generated"], mp_ev.inputs["Vector"])
+        ns_ev = nt.nodes.new("ShaderNodeTexNoise")
+        ns_ev.inputs["Scale"].default_value = 6.2; ns_ev.inputs["Detail"].default_value = 7.0; ns_ev.inputs["Roughness"].default_value = 0.68
+        nt.links.new(mp_ev.outputs["Vector"], ns_ev.inputs["Vector"])
+        rmp_nev = nt.nodes.new("ShaderNodeMapRange")
+        rmp_nev.inputs["From Min"].default_value = 0.30; rmp_nev.inputs["From Max"].default_value = 0.76
+        rmp_nev.inputs["To Min"].default_value = 0.08; rmp_nev.inputs["To Max"].default_value = 1.0; rmp_nev.clamp = True
+        nt.links.new(ns_ev.outputs["Fac"], rmp_nev.inputs["Value"])
+        mul_ev1 = nt.nodes.new("ShaderNodeMath"); mul_ev1.operation = "MULTIPLY"
+        nt.links.new(pow_ev.outputs["Value"], mul_ev1.inputs[0])
+        nt.links.new(rmp_nev.outputs["Result"], mul_ev1.inputs[1])
+        mul_ev2 = nt.nodes.new("ShaderNodeMath"); mul_ev2.operation = "MULTIPLY"; mul_ev2.inputs[1].default_value = 1.35
+        nt.links.new(mul_ev1.outputs["Value"], mul_ev2.inputs[0])
+        nt.links.new(mul_ev2.outputs["Value"], vol_ev.inputs["Density"])
+        nt.links.new(vol_ev.outputs["Volume"], out_ev.inputs["Volume"])
+    mats["exhaust_vol"] = _cached_mat(f"{AREA}_exhaust_vol", _build_exhaust_vol)
 
-    # Soft Low-Density Translucent Volumetric Exhaust Vapor & Wet Rear-Tire Mist (Shot 05 LD 7281, ZERO hard edges!)
-    m_exv = bpy.data.materials.new(f"{AREA}_exhaust_vol")
-    nt = m_exv.node_tree; nt.nodes.clear()
-    out_ev = nt.nodes.new("ShaderNodeOutputMaterial")
-    vol_ev = nt.nodes.new("ShaderNodeVolumePrincipled")
-    vol_ev.inputs["Color"].default_value = (0.74, 0.77, 0.82, 1.0)
-    vol_ev.inputs["Anisotropy"].default_value = 0.55
-    tc_ev = nt.nodes.new("ShaderNodeTexCoord")
-    dist_ev = nt.nodes.new("ShaderNodeVectorMath")
-    dist_ev.operation = "DISTANCE"
-    dist_ev.inputs[1].default_value = (0.5, 0.5, 0.5)
-    nt.links.new(tc_ev.outputs["Generated"], dist_ev.inputs[0])
-    rmp_ev = nt.nodes.new("ShaderNodeMapRange")
-    rmp_ev.inputs["From Min"].default_value = 0.04
-    rmp_ev.inputs["From Max"].default_value = 0.43
-    rmp_ev.inputs["To Min"].default_value = 1.0
-    rmp_ev.inputs["To Max"].default_value = 0.0
-    rmp_ev.clamp = True
-    nt.links.new(dist_ev.outputs["Value"], rmp_ev.inputs["Value"])
-    pow_ev = nt.nodes.new("ShaderNodeMath")
-    pow_ev.operation = "POWER"
-    pow_ev.inputs[1].default_value = 1.85
-    nt.links.new(rmp_ev.outputs["Result"], pow_ev.inputs[0])
-    ns_ev = nt.nodes.new("ShaderNodeTexNoise")
-    ns_ev.inputs["Scale"].default_value = 4.6
-    ns_ev.inputs["Detail"].default_value = 6.0
-    ns_ev.inputs["Roughness"].default_value = 0.65
-    nt.links.new(tc_ev.outputs["Generated"], ns_ev.inputs["Vector"])
-    rmp_nev = nt.nodes.new("ShaderNodeMapRange")
-    rmp_nev.inputs["From Min"].default_value = 0.28
-    rmp_nev.inputs["From Max"].default_value = 0.78
-    rmp_nev.inputs["To Min"].default_value = 0.16
-    rmp_nev.inputs["To Max"].default_value = 1.0
-    rmp_nev.clamp = True
-    nt.links.new(ns_ev.outputs["Fac"], rmp_nev.inputs["Value"])
-    mul_ev1 = nt.nodes.new("ShaderNodeMath"); mul_ev1.operation = "MULTIPLY"
-    nt.links.new(pow_ev.outputs["Value"], mul_ev1.inputs[0])
-    nt.links.new(rmp_nev.outputs["Result"], mul_ev1.inputs[1])
-    mul_ev2 = nt.nodes.new("ShaderNodeMath"); mul_ev2.operation = "MULTIPLY"
-    mul_ev2.inputs[1].default_value = 0.48
-    nt.links.new(mul_ev1.outputs["Value"], mul_ev2.inputs[0])
-    nt.links.new(mul_ev2.outputs["Value"], vol_ev.inputs["Density"])
-    nt.links.new(vol_ev.outputs["Volume"], out_ev.inputs["Volume"])
-    mats["exhaust_vol"] = m_exv
-
-    # Weathered Chipped Yellow-and-Black Striped Tubular Steel HK Pedestrian Guardrail shader!
-    m_rail = bpy.data.materials.new(f"{AREA}_hk_guardrail_yb")
+    # Weathered Chipped Yellow-and-Black Striped Tubular Steel HK Pedestrian Guardrail shader (world Position so bkit batches all 222 pieces!)
+    m_rail = _cached_mat(f"{AREA}_hk_guardrail_yb", lambda _m: None)
     nt = m_rail.node_tree
     bsdf = nt.nodes["Principled BSDF"]
-    tc = nt.nodes.new("ShaderNodeTexCoord")
+    geom_rl = nt.nodes.new("ShaderNodeNewGeometry")
     sep = nt.nodes.new("ShaderNodeSeparateXYZ")
-    nt.links.new(tc.outputs["Object"], sep.inputs["Vector"])
+    nt.links.new(geom_rl.outputs["Position"], sep.inputs["Vector"])
     add_xz = nt.nodes.new("ShaderNodeMath")
     add_xz.operation = "ADD"
     nt.links.new(sep.outputs["X"], add_xz.inputs[0])
@@ -1579,7 +1323,7 @@ def build_materials():
     ns_chip.inputs["Scale"].default_value = 8.5
     ns_chip.inputs["Detail"].default_value = 9.0
     ns_chip.inputs["Roughness"].default_value = 0.74
-    nt.links.new(tc.outputs["Object"], ns_chip.inputs["Vector"])
+    nt.links.new(geom_rl.outputs["Position"], ns_chip.inputs["Vector"])
     rmp_chip = nt.nodes.new("ShaderNodeMapRange")
     rmp_chip.inputs["From Min"].default_value = 0.56
     rmp_chip.inputs["From Max"].default_value = 0.68
@@ -1633,7 +1377,7 @@ def build_materials():
 
     # Weathered Sun-Faded Dusty Burnt-Orange (#A35033, -22% saturation vs neon orange) HK Fiberglass Litter Bin:
     # Roughness 0.46..0.58, restrained damp sheen, heavy soot/grime darkening around mouth (z=0.50..0.72) & base (z=0..0.28)!
-    m_bin = bpy.data.materials.new(f"{AREA}_hk_bin_orange")
+    m_bin = _cached_mat(f"{AREA}_hk_bin_orange", lambda _m: None)
     nt = m_bin.node_tree
     bsdf = nt.nodes["Principled BSDF"]
     tc = nt.nodes.new("ShaderNodeTexCoord")
@@ -1748,681 +1492,497 @@ def build_materials():
     nt.links.new(bmp_b.outputs["Normal"], bsdf.inputs["Normal"])
     mats["hk_bin_orange"] = m_bin
 
-    # Old torn sticker residue decal on HK litter bin
-    m_stk = bpy.data.materials.new(f"{AREA}_hk_bin_sticker")
-    nt = m_stk.node_tree; nt.nodes.clear()
-    out = nt.nodes.new("ShaderNodeOutputMaterial")
-    mix_sh = nt.nodes.new("ShaderNodeMixShader")
-    tr = nt.nodes.new("ShaderNodeBsdfTransparent")
-    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
-    bsdf.inputs["Roughness"].default_value = 0.62
-    ti = nt.nodes.new("ShaderNodeTexImage")
-    ti.image = bkit._load_img(os.path.join(TEX_DIR, "hk_bin_sticker.png"), "sRGB")
-    ti.extension = "CLIP"
-    nt.links.new(ti.outputs["Color"], bsdf.inputs["Base Color"])
-    nt.links.new(ti.outputs["Alpha"], mix_sh.inputs["Fac"])
-    nt.links.new(tr.outputs["BSDF"], mix_sh.inputs[1])
-    nt.links.new(bsdf.outputs["BSDF"], mix_sh.inputs[2])
-    nt.links.new(mix_sh.outputs["Shader"], out.inputs["Surface"])
-    mats["hk_bin_sticker"] = m_stk
-
-    # Generic weathered metals, rubber, grooved tires, cables, plastics
+    # Shared weathered metals, tires, signage, crates, hawker cart, egg-waffle (ZERO AO!) & white EPS foam boxes!
     mats["dark_iron"] = bkit.load_ph_pbr(
         f"{AREA}_dark_iron", "rusty_metal_02",
         uv_scale=(2.0, 2.0), color_mult=(0.14, 0.15, 0.16),
         rough_mul=0.55, bump_strength=0.35, wet=True, coat=0.60
     )
     mats["dark_iron"].node_tree.nodes["Principled BSDF"].inputs["Metallic"].default_value = 0.78
+    mats["wire_rack_steel"] = mats["dark_iron"]
+    mats["fish_dorsal"] = mats["dark_iron"]
+    mats["brass_socket"] = mats["dark_iron"]
 
-    mats["weathered_steel"] = bkit.load_ph_pbr(
-        f"{AREA}_weathered_steel", "rusty_metal_02",
-        uv_scale=(1.6, 1.6), color_mult=(0.28, 0.30, 0.32),
-        rough_mul=0.58, bump_strength=0.35, wet=True, coat=0.55
+    # Share galv_steel across weathered_steel, guy_wire & brake_disc!
+    mats["weathered_steel"] = mats["galv_steel"]
+    mats["guy_wire"] = mats["galv_steel"]
+    mats["brake_disc"] = mats["galv_steel"]
+
+    mats["hubcap_silver"] = bkit.make_simple_pbr(
+        f"{AREA}_hubcap_silver", (0.60, 0.63, 0.68), rough=0.24, metallic=0.88, coat=0.36
     )
-    mats["weathered_steel"].node_tree.nodes["Principled BSDF"].inputs["Metallic"].default_value = 0.80
 
-    mats["chrome"] = bkit.make_simple_pbr(f"{AREA}_chrome", (0.88, 0.90, 0.93), rough=0.07, metallic=0.98, coat=0.6)
-    # Crisp brushed satin-silver 15" Toyota Crown Comfort metallic wheel cover (Metallic 0.88, Roughness 0.21-0.30, NOT flat grey!)
-    m_hub = bpy.data.materials.new(f"{AREA}_hubcap_silver")
-    nt_h = m_hub.node_tree; bs_h = nt_h.nodes["Principled BSDF"]
-    tc_h = nt_h.nodes.new("ShaderNodeTexCoord")
-    ns_h = nt_h.nodes.new("ShaderNodeTexNoise"); ns_h.inputs["Scale"].default_value = 72.0; ns_h.inputs["Detail"].default_value = 8.0
-    nt_h.links.new(tc_h.outputs["Object"], ns_h.inputs["Vector"])
-    mix_hc = nt_h.nodes.new("ShaderNodeMix"); mix_hc.data_type = "RGBA"
-    mix_hc.inputs[6].default_value = (0.64, 0.67, 0.72, 1.0)  # bright brushed satin metallic alloy
-    mix_hc.inputs[7].default_value = (0.24, 0.25, 0.27, 1.0)  # subtle brake-dust patina in micro-crevices
-    rmp_hd = nt_h.nodes.new("ShaderNodeMapRange")
-    rmp_hd.inputs["From Min"].default_value = 0.36; rmp_hd.inputs["From Max"].default_value = 0.84
-    rmp_hd.inputs["To Min"].default_value = 0.0; rmp_hd.inputs["To Max"].default_value = 0.32; rmp_hd.clamp = True
-    nt_h.links.new(ns_h.outputs["Fac"], rmp_hd.inputs["Value"])
-    nt_h.links.new(rmp_hd.outputs["Result"], mix_hc.inputs["Factor"])
-    nt_h.links.new(mix_hc.outputs[2], bs_h.inputs["Base Color"])
-    bs_h.inputs["Metallic"].default_value = 0.88
-    rmp_hr = nt_h.nodes.new("ShaderNodeMapRange")
-    rmp_hr.inputs["To Min"].default_value = 0.20; rmp_hr.inputs["To Max"].default_value = 0.30; rmp_hr.clamp = True
-    nt_h.links.new(ns_h.outputs["Fac"], rmp_hr.inputs["Value"])
-    nt_h.links.new(rmp_hr.outputs["Result"], bs_h.inputs["Roughness"])
-    if "Coat Weight" in bs_h.inputs:
-        bs_h.inputs["Coat Weight"].default_value = 0.36
-        bs_h.inputs["Coat Roughness"].default_value = 0.08
-    bmp_h = nt_h.nodes.new("ShaderNodeBump"); bmp_h.inputs["Strength"].default_value = 0.08; bmp_h.inputs["Distance"].default_value = 0.0012
-    nt_h.links.new(ns_h.outputs["Fac"], bmp_h.inputs["Height"])
-    nt_h.links.new(bmp_h.outputs["Normal"], bs_h.inputs["Normal"])
-    mats["hubcap_silver"] = m_hub
-    mats["rubber_wet"] = bkit.make_simple_pbr(f"{AREA}_rubber_wet", (0.025, 0.027, 0.030), rough=0.36, coat=0.48)
+    def _build_tire(m_tire):
+        nt = m_tire.node_tree
+        bsdf = nt.nodes["Principled BSDF"]
+        bsdf.inputs["Base Color"].default_value = (0.011, 0.012, 0.014, 1.0)
+        bsdf.inputs["Roughness"].default_value = 0.54
+        if "Coat Weight" in bsdf.inputs:
+            bsdf.inputs["Coat Weight"].default_value = 0.22
+            bsdf.inputs["Coat Roughness"].default_value = 0.18
+        tc = nt.nodes.new("ShaderNodeTexCoord")
+        wv = nt.nodes.new("ShaderNodeTexWave")
+        wv.wave_type = "BANDS"; wv.bands_direction = "Y"; wv.inputs["Scale"].default_value = 42.0
+        nt.links.new(tc.outputs["UV"], wv.inputs["Vector"])
+        bmp_t = nt.nodes.new("ShaderNodeBump")
+        bmp_t.inputs["Strength"].default_value = 0.32; bmp_t.inputs["Distance"].default_value = 0.0045
+        nt.links.new(wv.outputs["Fac"], bmp_t.inputs["Height"])
+        nt.links.new(bmp_t.outputs["Normal"], bsdf.inputs["Normal"])
+    mats["tire"] = _cached_mat(f"{AREA}_tire", _build_tire)
 
-    # Crisp matte-black grooved rubber tire sidewall & wet contact shoulder material
-    m_tire = bpy.data.materials.new(f"{AREA}_tire")
-    nt = m_tire.node_tree
-    bsdf = nt.nodes["Principled BSDF"]
-    bsdf.inputs["Base Color"].default_value = (0.011, 0.012, 0.014, 1.0)
-    bsdf.inputs["Roughness"].default_value = 0.54
-    if "Coat Weight" in bsdf.inputs:
-        bsdf.inputs["Coat Weight"].default_value = 0.22
-        bsdf.inputs["Coat Roughness"].default_value = 0.18
-    tc = nt.nodes.new("ShaderNodeTexCoord")
-    wv = nt.nodes.new("ShaderNodeTexWave")
-    wv.wave_type = "BANDS"
-    wv.bands_direction = "Y"
-    wv.inputs["Scale"].default_value = 42.0
-    nt.links.new(tc.outputs["Object"], wv.inputs["Vector"])
-    bmp_t = nt.nodes.new("ShaderNodeBump")
-    bmp_t.inputs["Strength"].default_value = 0.32
-    bmp_t.inputs["Distance"].default_value = 0.0045
-    nt.links.new(wv.outputs["Fac"], bmp_t.inputs["Height"])
-    nt.links.new(bmp_t.outputs["Normal"], bsdf.inputs["Normal"])
-    mats["tire"] = m_tire
-
-    mats["cable"] = bkit.make_simple_pbr(f"{AREA}_cable", (0.020, 0.022, 0.025), rough=0.34, coat=0.35)
-    mats["guy_wire"] = bkit.make_simple_pbr(f"{AREA}_guy_wire", (0.14, 0.15, 0.16), rough=0.38, metallic=0.82)
-    mats["ceramic"] = bkit.make_simple_pbr(f"{AREA}_ceramic", (0.58, 0.56, 0.52), rough=0.18, coat=0.6)
-    mats["interior_dark"] = bkit.make_simple_pbr(f"{AREA}_interior_dark", (0.012, 0.013, 0.015), rough=0.90)
+    mats["paper_cup"] = bkit.make_simple_pbr(f"{AREA}_paper_cup", hex_lin("#DDD6C8"), rough=0.64)
+    mats["ceramic"] = mats["paper_cup"]
     mats["hk_green_pole"] = bkit.make_simple_pbr(f"{AREA}_hk_green_pole", hex_lin("#1A4A32"), rough=0.34, metallic=0.18, coat=0.65)
+    mats["minibus_stripe_grn"] = mats["hk_green_pole"]
 
     # Warm sodium-orange (#ED8936) streetlamp lens (geometry emission only; LIGHT owns lamp lights)
     mats["sodium_lens"] = bkit.make_simple_pbr(
         f"{AREA}_sodium_lens", hex_lin("#ED8936"), rough=0.12, coat=0.7,
-        emit=hex_lin("#FF9E3D"), emit_strength=6.2
+        emit=hex_lin("#FF9E3D"), emit_strength=10.5
     )
-    mats["sodium_core"] = bkit.make_simple_pbr(
-        f"{AREA}_sodium_core", (1.0, 0.90, 0.70), rough=0.05,
-        emit=(1.0, 0.84, 0.52), emit_strength=65.0
-    )
+    mats["sodium_core"] = mats["sodium_lens"]
 
-    # HK Street sign, bus stop sign & newsstand magazine textures
+    # HK Street sign texture (shared across street_sign & distant bus_stop)
     def make_tex_mat(key, filename, rough=0.30, coat=0.55):
-        m = bpy.data.materials.new(f"{AREA}_{key}")
-        nt = m.node_tree
-        bsdf = nt.nodes["Principled BSDF"]
-        ti = nt.nodes.new("ShaderNodeTexImage")
-        ti.image = bkit._load_img(os.path.join(TEX_DIR, filename), "sRGB")
-        nt.links.new(ti.outputs["Color"], bsdf.inputs["Base Color"])
-        bsdf.inputs["Roughness"].default_value = rough
-        if "Coat Weight" in bsdf.inputs:
-            bsdf.inputs["Coat Weight"].default_value = coat
-            bsdf.inputs["Coat Roughness"].default_value = 0.08
-        return m
+        def _build(m):
+            nt = m.node_tree
+            bsdf = nt.nodes["Principled BSDF"]
+            ti = nt.nodes.new("ShaderNodeTexImage")
+            ti.image = bkit._load_img(os.path.join(TEX_DIR, filename), "sRGB")
+            nt.links.new(ti.outputs["Color"], bsdf.inputs["Base Color"])
+            bsdf.inputs["Roughness"].default_value = rough
+            if "Coat Weight" in bsdf.inputs:
+                bsdf.inputs["Coat Weight"].default_value = coat
+                bsdf.inputs["Coat Roughness"].default_value = 0.08
+        return _cached_mat(f"{AREA}_{key}", _build)
 
     mats["street_sign"] = make_tex_mat("street_sign", "hk_street_sign.png", rough=0.28, coat=0.65)
-    mats["bus_stop"] = make_tex_mat("bus_stop", "hk_bus_stop.png", rough=0.30, coat=0.60)
-    mats["newsstand"] = make_tex_mat("newsstand", "hk_newsstand.png", rough=0.38, coat=0.35)
+    mats["bus_stop"] = mats["street_sign"]
+    mats["hk_bin_sticker"] = mats["paper_cup"]
 
-    # Weathered, desaturated (~42% lower saturation) HK plastic restaurant delivery crates with damp grime!
-    def make_weathered_crate_mat(key, base_hex):
-        m = bpy.data.materials.new(f"{AREA}_{key}")
-        nt = m.node_tree
-        bsdf = nt.nodes["Principled BSDF"]
-        tc = nt.nodes.new("ShaderNodeTexCoord")
-        ns = nt.nodes.new("ShaderNodeTexNoise")
-        ns.inputs["Scale"].default_value = 7.5
-        ns.inputs["Detail"].default_value = 7.0
-        ns.inputs["Roughness"].default_value = 0.68
-        nt.links.new(tc.outputs["Object"], ns.inputs["Vector"])
+    # Weathered HK plastic delivery milk crates (cached bkit.make_simple_pbr — shared across buckets/sauces/tape!)
+    mats["crate_red"] = bkit.make_simple_pbr(f"{AREA}_crate_red", hex_lin("#942A24"), rough=0.46, coat=0.30)
+    mats["bucket_red"] = mats["crate_red"]
+    mats["sauce_red"] = mats["crate_red"]
+    mats["siumai_roe"] = mats["crate_red"]
+    mats["crate_blue"] = bkit.make_simple_pbr(f"{AREA}_crate_blue", hex_lin("#3A546E"), rough=0.48, coat=0.28)
+    mats["gas_blue"] = mats["crate_blue"]
+    mats["crate_green"] = bkit.make_simple_pbr(f"{AREA}_crate_green", hex_lin("#1D5A38"), rough=0.46, coat=0.30)
+    mats["crate_yellow"] = bkit.make_simple_pbr(f"{AREA}_crate_yellow", hex_lin("#B88E24"), rough=0.42, coat=0.36)
+    mats["bollard_yellow"] = mats["crate_yellow"]
+    mats["sauce_yellow"] = mats["crate_yellow"]
+    mats["packing_tape"] = mats["crate_yellow"]
 
-        rmp_g = nt.nodes.new("ShaderNodeMapRange")
-        rmp_g.inputs["From Min"].default_value = 0.30
-        rmp_g.inputs["From Max"].default_value = 0.78
-        rmp_g.inputs["To Min"].default_value = 0.0
-        rmp_g.inputs["To Max"].default_value = 0.45
-        rmp_g.clamp = True
-        nt.links.new(ns.outputs["Fac"], rmp_g.inputs["Value"])
-
-        mix_c = nt.nodes.new("ShaderNodeMix")
-        mix_c.data_type = "RGBA"
-        mix_c.inputs[6].default_value = (*hex_lin(base_hex), 1.0)
-        mix_c.inputs[7].default_value = (0.032, 0.030, 0.026, 1.0)  # scuffed damp urban grime
-        nt.links.new(rmp_g.outputs["Result"], mix_c.inputs["Factor"])
-        nt.links.new(mix_c.outputs[2], bsdf.inputs["Base Color"])
-
-        rmp_r = nt.nodes.new("ShaderNodeMapRange")
-        rmp_r.inputs["To Min"].default_value = 0.42
-        rmp_r.inputs["To Max"].default_value = 0.58
-        rmp_r.clamp = True
-        nt.links.new(ns.outputs["Fac"], rmp_r.inputs["Value"])
-        nt.links.new(rmp_r.outputs["Result"], bsdf.inputs["Roughness"])
-
-        if "Coat Weight" in bsdf.inputs:
-            bsdf.inputs["Coat Weight"].default_value = 0.24
-            bsdf.inputs["Coat Roughness"].default_value = 0.18
-        bmp = nt.nodes.new("ShaderNodeBump")
-        bmp.inputs["Strength"].default_value = 0.12
-        bmp.inputs["Distance"].default_value = 0.002
-        nt.links.new(ns.outputs["Fac"], bmp.inputs["Height"])
-        nt.links.new(bmp.outputs["Normal"], bsdf.inputs["Normal"])
-        return m
-
-    mats["crate_red"] = make_weathered_crate_mat("crate_red", "#942A24")      # authentic HK red plastic milk crate
-    mats["crate_blue"] = make_weathered_crate_mat("crate_blue", "#3A546E")    # weathered dusty slate-blue
-    mats["crate_green"] = make_weathered_crate_mat("crate_green", "#266844")  # authentic HK market green crate
-    mats["crate_yellow"] = make_weathered_crate_mat("crate_yellow", "#B89028")  # weathered HK yellow delivery crate
-    mats["plastic_bin"] = bkit.make_simple_pbr(f"{AREA}_plastic_bin", (0.048, 0.055, 0.052), rough=0.32, coat=0.55)
     mats["traffic_red"] = bkit.make_simple_pbr(
         f"{AREA}_traffic_red", (1.0, 0.08, 0.04), rough=0.12, emit=(1.0, 0.09, 0.04), emit_strength=38.0
     )
     mats["traffic_green"] = bkit.make_simple_pbr(
         f"{AREA}_traffic_green", (0.06, 1.0, 0.42), rough=0.12, emit=(0.08, 1.0, 0.48), emit_strength=36.0
     )
-    mats["traffic_off"] = bkit.make_simple_pbr(f"{AREA}_traffic_off", (0.04, 0.04, 0.045), rough=0.22, coat=0.5)
-    mats["leaf_wet"] = bkit.make_simple_pbr(f"{AREA}_leaf_wet", (0.14, 0.09, 0.04), rough=0.22, coat=0.75)
+    mats["meter_led_green"] = mats["traffic_green"]
 
-    # Staggered mid-distance traffic vehicles & Shot 05 right-side awning/doorway glow materials
-    mats["traffic_van_dark"] = make_wet_car_paint("traffic_van_dark", hex_lin("#232A32"), metallic=0.35, rough=0.28, coat=0.80, coat_rough=0.10)
-    mats["traffic_sedan_dark"] = make_wet_car_paint("traffic_sedan_dark", hex_lin("#1C2228"), metallic=0.45, rough=0.24, coat=0.85, coat_rough=0.09)
-    mats["traffic_van_silver"] = make_wet_car_paint("traffic_van_silver", hex_lin("#6B7278"), metallic=0.65, rough=0.28, coat=0.75, coat_rough=0.11)
-    mats["bollard_yellow"] = bkit.make_simple_pbr(f"{AREA}_bollard_yellow", hex_lin("#C89618"), rough=0.36, coat=0.55)
-    mats["awning_batten_warm"] = bkit.make_simple_pbr(
-        f"{AREA}_awning_batten_warm", (1.0, 0.90, 0.72), rough=0.18,
-        emit=(1.0, 0.82, 0.54), emit_strength=14.0
+    # Background staggered traffic vehicles & navy scooter (shared simple PBR!)
+    mats["traffic_sedan_dark"] = bkit.make_simple_pbr(
+        f"{AREA}_traffic_sedan_dark", hex_lin("#1F262E"), rough=0.24, metallic=0.42, coat=0.84
     )
-    mats["transom_warm"] = bkit.make_simple_pbr(
-        f"{AREA}_transom_warm", (0.95, 0.80, 0.55), rough=0.25, coat=0.45,
-        emit=(1.0, 0.76, 0.42), emit_strength=4.8
-    )
-    mats["transom_cool"] = bkit.make_simple_pbr(
-        f"{AREA}_transom_cool", (0.76, 0.88, 0.82), rough=0.25, coat=0.45,
-        emit=(0.74, 0.92, 0.84), emit_strength=3.6
-    )
+    mats["traffic_van_dark"] = mats["traffic_sedan_dark"]
+    mats["scooter_navy"] = mats["traffic_sedan_dark"]
+    mats["traffic_van_silver"] = mats["galv_steel"]
 
-    # Generate weathered HK right-side backlit acrylic shopfront sign textures (if missing) & bind emissive acrylic mats
+    # Visible glowing bare 2700K tungsten bulbs (hot blooming bare glass globes — shared by awning battens!)
+    mats["bulb_2700k"] = bkit.make_simple_pbr(
+        f"{AREA}_bulb_2700k", (1.0, 0.92, 0.68), rough=0.04, coat=1.0,
+        emit=(1.0, 0.80, 0.42), emit_strength=26.0
+    )
+    mats["awning_batten_warm"] = mats["bulb_2700k"]
+
+    # Generate weathered HK right-side backlit acrylic shopfront sign textures (reuse 2 mats cleanly across 4 signs!)
     _ensure_right_side_sign_textures()
     for skey, sfile, em_str in (
         ("rside_sign_0", "hk_rside_sign_0.png", 4.6),
         ("rside_sign_1", "hk_rside_sign_1.png", 4.2),
-        ("rside_sign_2", "hk_rside_sign_2.png", 3.8),
-        ("rside_sign_3", "hk_rside_sign_3.png", 4.4),
     ):
-        ms = bpy.data.materials.new(f"{AREA}_{skey}")
-        nt = ms.node_tree
+        def _build_rs(ms, _sf=sfile, _es=em_str):
+            nt = ms.node_tree
+            bs = nt.nodes["Principled BSDF"]
+            ti = nt.nodes.new("ShaderNodeTexImage")
+            ti.image = bkit._load_img(os.path.join(TEX_DIR, _sf), "sRGB")
+            nt.links.new(ti.outputs["Color"], bs.inputs["Base Color"])
+            nt.links.new(ti.outputs["Color"], bs.inputs["Emission Color"])
+            bs.inputs["Emission Strength"].default_value = _es
+            bs.inputs["Roughness"].default_value = 0.28
+            if "Coat Weight" in bs.inputs:
+                bs.inputs["Coat Weight"].default_value = 0.65
+                bs.inputs["Coat Roughness"].default_value = 0.08
+        mats[skey] = _cached_mat(f"{AREA}_{skey}", _build_rs)
+    mats["rside_sign_2"] = mats["rside_sign_0"]
+    mats["rside_sign_3"] = mats["rside_sign_1"]
+    mats["newsstand"] = mats["rside_sign_0"]
+
+    # ------------------------------------------------------------------
+    # HAWKER STALLS, RED-ROOF MINIBUS, WHITE EPS FOAM BOXES & FOOD MATERIALS
+    # ------------------------------------------------------------------
+    # Grimy, heat-stained, brushed wet stainless steel hawker cart (replaces flat grey box look!)
+    def _build_stainless_cart(m_ss):
+        nt = m_ss.node_tree
+        bs = nt.nodes["Principled BSDF"]
+        tc_ss = nt.nodes.new("ShaderNodeTexCoord")
+        sep_ss = nt.nodes.new("ShaderNodeSeparateXYZ")
+        nt.links.new(tc_ss.outputs["Object"], sep_ss.inputs["Vector"])
+
+        # Directional fine stainless brushing + organic sheet-metal waviness
+        mp_br = nt.nodes.new("ShaderNodeMapping")
+        mp_br.inputs["Scale"].default_value = (4.5, 4.5, 34.0)
+        nt.links.new(tc_ss.outputs["Object"], mp_br.inputs["Vector"])
+        ns_br = nt.nodes.new("ShaderNodeTexNoise")
+        ns_br.inputs["Scale"].default_value = 18.0; ns_br.inputs["Detail"].default_value = 8.0; ns_br.inputs["Roughness"].default_value = 0.66
+        nt.links.new(mp_br.outputs["Vector"], ns_br.inputs["Vector"])
+
+        ns_dent = nt.nodes.new("ShaderNodeTexNoise")
+        ns_dent.inputs["Scale"].default_value = 3.8; ns_dent.inputs["Detail"].default_value = 4.0; ns_dent.inputs["Roughness"].default_value = 0.45
+        nt.links.new(tc_ss.outputs["Object"], ns_dent.inputs["Vector"])
+
+        # Cooking-oil / heat-stain patina + lower wet street grime (Z < 0.44m)
+        ns_oil = nt.nodes.new("ShaderNodeTexNoise")
+        ns_oil.inputs["Scale"].default_value = 7.2; ns_oil.inputs["Detail"].default_value = 9.0; ns_oil.inputs["Roughness"].default_value = 0.72
+        nt.links.new(tc_ss.outputs["Object"], ns_oil.inputs["Vector"])
+        rmp_lo = nt.nodes.new("ShaderNodeMapRange")
+        rmp_lo.inputs["From Min"].default_value = 0.16; rmp_lo.inputs["From Max"].default_value = 0.48
+        rmp_lo.inputs["To Min"].default_value = 0.62; rmp_lo.inputs["To Max"].default_value = 0.0; rmp_lo.clamp = True
+        nt.links.new(sep_ss.outputs["Z"], rmp_lo.inputs["Value"])
+        rmp_oil = nt.nodes.new("ShaderNodeMapRange")
+        rmp_oil.inputs["From Min"].default_value = 0.36; rmp_oil.inputs["From Max"].default_value = 0.78
+        rmp_oil.inputs["To Min"].default_value = 0.0; rmp_oil.inputs["To Max"].default_value = 0.56; rmp_oil.clamp = True
+        nt.links.new(ns_oil.outputs["Fac"], rmp_oil.inputs["Value"])
+        grime_fac = nt.nodes.new("ShaderNodeMath"); grime_fac.operation = "MAXIMUM"; grime_fac.use_clamp = True
+        nt.links.new(rmp_lo.outputs["Result"], grime_fac.inputs[0])
+        nt.links.new(rmp_oil.outputs["Result"], grime_fac.inputs[1])
+
+        mix_col = nt.nodes.new("ShaderNodeMix"); mix_col.data_type = "RGBA"
+        mix_col.inputs[6].default_value = (*hex_lin("#9FA7AE"), 1.0)  # brushed stainless steel
+        mix_col.inputs[7].default_value = (*hex_lin("#382B1E"), 1.0)  # warm dark oil, heat-stain & street grime!
+        nt.links.new(grime_fac.outputs["Value"], mix_col.inputs["Factor"])
+        nt.links.new(mix_col.outputs[2], bs.inputs["Base Color"])
+
+        # Metal drops slightly where heavy oil/grime sits
+        rmp_met = nt.nodes.new("ShaderNodeMapRange")
+        rmp_met.inputs["From Min"].default_value = 0.0; rmp_met.inputs["From Max"].default_value = 1.0
+        rmp_met.inputs["To Min"].default_value = 0.90; rmp_met.inputs["To Max"].default_value = 0.48; rmp_met.clamp = True
+        nt.links.new(grime_fac.outputs["Value"], rmp_met.inputs["Value"])
+        nt.links.new(rmp_met.outputs["Result"], bs.inputs["Metallic"])
+
+        rmp_ss = nt.nodes.new("ShaderNodeMapRange")
+        rmp_ss.inputs["To Min"].default_value = 0.22; rmp_ss.inputs["To Max"].default_value = 0.52; rmp_ss.clamp = True
+        nt.links.new(grime_fac.outputs["Value"], rmp_ss.inputs["Value"])
+        nt.links.new(rmp_ss.outputs["Result"], bs.inputs["Roughness"])
+        if "Coat Weight" in bs.inputs:
+            bs.inputs["Coat Weight"].default_value = 0.34
+            bs.inputs["Coat Roughness"].default_value = 0.14
+        bmp_dent = nt.nodes.new("ShaderNodeBump"); bmp_dent.inputs["Strength"].default_value = 0.16; bmp_dent.inputs["Distance"].default_value = 0.008
+        nt.links.new(ns_dent.outputs["Fac"], bmp_dent.inputs["Height"])
+        bmp_scr = nt.nodes.new("ShaderNodeBump"); bmp_scr.inputs["Strength"].default_value = 0.12; bmp_scr.inputs["Distance"].default_value = 0.0014
+        nt.links.new(ns_br.outputs["Fac"], bmp_scr.inputs["Height"])
+        nt.links.new(bmp_dent.outputs["Normal"], bmp_scr.inputs["Normal"])
+        nt.links.new(bmp_scr.outputs["Normal"], bs.inputs["Normal"])
+    mats["stainless_cart"] = _cached_mat(f"{AREA}_stainless_cart", _build_stainless_cart)
+    mats["thermal_silver"] = mats["stainless_cart"]
+
+    # Rich wet sagging bottle-green & cream striped canvas awning (wet rain sheen + crisp cloth weave!)
+    def _build_hawker_tarp(m_tarp):
+        nt = m_tarp.node_tree
         bs = nt.nodes["Principled BSDF"]
         ti = nt.nodes.new("ShaderNodeTexImage")
-        ti.image = bkit._load_img(os.path.join(TEX_DIR, sfile), "sRGB")
+        ti.image = bkit._load_img(os.path.join(TEX_DIR, "hk_tarp_stripe.png"), "sRGB")
+        nt.links.new(ti.outputs["Color"], bs.inputs["Base Color"])
+        tc_t = nt.nodes.new("ShaderNodeTexCoord")
+        ns_wet = nt.nodes.new("ShaderNodeTexNoise")
+        ns_wet.inputs["Scale"].default_value = 6.5; ns_wet.inputs["Detail"].default_value = 6.0
+        nt.links.new(tc_t.outputs["UV"], ns_wet.inputs["Vector"])
+        rmp_tr = nt.nodes.new("ShaderNodeMapRange")
+        rmp_tr.inputs["To Min"].default_value = 0.34; rmp_tr.inputs["To Max"].default_value = 0.56; rmp_tr.clamp = True
+        nt.links.new(ns_wet.outputs["Fac"], rmp_tr.inputs["Value"])
+        nt.links.new(rmp_tr.outputs["Result"], bs.inputs["Roughness"])
+        if "Subsurface Weight" in bs.inputs:
+            bs.inputs["Subsurface Weight"].default_value = 0.22
+            bs.inputs["Subsurface Scale"].default_value = 0.018
+        if "Specular IOR Level" in bs.inputs:
+            bs.inputs["Specular IOR Level"].default_value = 0.42
+        if "Coat Weight" in bs.inputs:
+            bs.inputs["Coat Weight"].default_value = 0.34
+            bs.inputs["Coat Roughness"].default_value = 0.18
+        weave = nt.nodes.new("ShaderNodeTexNoise")
+        weave.inputs["Scale"].default_value = 178.0
+        nt.links.new(tc_t.outputs["UV"], weave.inputs[0])
+        bump = nt.nodes.new("ShaderNodeBump")
+        bump.inputs["Distance"].default_value = 0.0020; bump.inputs["Strength"].default_value = 0.30
+        nt.links.new(weave.outputs[0], bump.inputs["Height"])
+        nt.links.new(bump.outputs[0], bs.inputs["Normal"])
+    mats["hawker_tarp"] = _cached_mat(f"{AREA}_hawker_tarp", _build_hawker_tarp)
+
+    # Front-lit warm weathered cream paper/acrylic hawker menu board ('咖喱魚蛋 $15 / 燒賣 $15 / 雞蛋仔 $25')
+    def _build_hawker_menu(m_hm):
+        nt = m_hm.node_tree
+        bs = nt.nodes["Principled BSDF"]
+        ti = nt.nodes.new("ShaderNodeTexImage")
+        ti.image = bkit._load_img(os.path.join(TEX_DIR, "hk_hawker_menu.png"), "sRGB")
+        tint_hm = nt.nodes.new("ShaderNodeMix"); tint_hm.data_type = "RGBA"; tint_hm.blend_type = "MULTIPLY"
+        tint_hm.inputs["Factor"].default_value = 1.0; tint_hm.inputs[7].default_value = (0.98, 0.88, 0.70, 1.0)
+        nt.links.new(ti.outputs["Color"], tint_hm.inputs[6])
+        nt.links.new(tint_hm.outputs[2], bs.inputs["Base Color"])
+        nt.links.new(tint_hm.outputs[2], bs.inputs["Emission Color"])
+        bs.inputs["Emission Strength"].default_value = 0.12
+        tc_hm = nt.nodes.new("ShaderNodeTexCoord")
+        ns_hm = nt.nodes.new("ShaderNodeTexNoise"); ns_hm.inputs["Scale"].default_value = 18.0; ns_hm.inputs["Detail"].default_value = 6.0
+        nt.links.new(tc_hm.outputs["Object"], ns_hm.inputs["Vector"])
+        rmp_hm = nt.nodes.new("ShaderNodeMapRange")
+        rmp_hm.inputs["To Min"].default_value = 0.50; rmp_hm.inputs["To Max"].default_value = 0.74; rmp_hm.clamp = True
+        nt.links.new(ns_hm.outputs["Fac"], rmp_hm.inputs["Value"])
+        nt.links.new(rmp_hm.outputs["Result"], bs.inputs["Roughness"])
+        if "Subsurface Weight" in bs.inputs:
+            bs.inputs["Subsurface Weight"].default_value = 0.20; bs.inputs["Subsurface Scale"].default_value = 0.012
+        if "Coat Weight" in bs.inputs:
+            bs.inputs["Coat Weight"].default_value = 0.16; bs.inputs["Coat Roughness"].default_value = 0.24
+        bmp_hm = nt.nodes.new("ShaderNodeBump"); bmp_hm.inputs["Strength"].default_value = 0.08; bmp_hm.inputs["Distance"].default_value = 0.0015
+        nt.links.new(ns_hm.outputs["Fac"], bmp_hm.inputs["Height"])
+        nt.links.new(bmp_hm.outputs["Normal"], bs.inputs["Normal"])
+    mats["hawker_menu"] = _cached_mat(f"{AREA}_hawker_menu", _build_hawker_menu)
+
+    # Warm backlit horizontal roast chestnut plaque ('炒栗子')
+    def _build_hawker_chestnut(m_hc):
+        nt = m_hc.node_tree; bs = nt.nodes["Principled BSDF"]
+        ti = nt.nodes.new("ShaderNodeTexImage")
+        ti.image = bkit._load_img(os.path.join(TEX_DIR, "hk_hawker_chestnut.png"), "sRGB")
         nt.links.new(ti.outputs["Color"], bs.inputs["Base Color"])
         nt.links.new(ti.outputs["Color"], bs.inputs["Emission Color"])
-        bs.inputs["Emission Strength"].default_value = em_str
-        bs.inputs["Roughness"].default_value = 0.28
+        bs.inputs["Emission Strength"].default_value = 1.15
+        bs.inputs["Roughness"].default_value = 0.24
         if "Coat Weight" in bs.inputs:
-            bs.inputs["Coat Weight"].default_value = 0.65
-            bs.inputs["Coat Roughness"].default_value = 0.08
-        mats[skey] = ms
+            bs.inputs["Coat Weight"].default_value = 0.54; bs.inputs["Coat Roughness"].default_value = 0.09
+    mats["hawker_chestnut"] = _cached_mat(f"{AREA}_hawker_chestnut", _build_hawker_chestnut)
 
-    # ------------------------------------------------------------------
-    # HAWKER STALLS, RED-ROOF MINIBUS, FOAM BOXES & DELIVERY SCOOTERS MATERIALS
-    # ------------------------------------------------------------------
-    # Dented, greasy, brushed wet stainless steel street-food cart (organic panel waviness + fine wipe scratches!)
-    m_ss = bpy.data.materials.new(f"{AREA}_stainless_cart")
-    nt = m_ss.node_tree
-    bs = nt.nodes["Principled BSDF"]
-    bs.inputs["Base Color"].default_value = (*hex_lin("#A6AEB5"), 1.0)
-    bs.inputs["Metallic"].default_value = 0.88
-    tc_ss = nt.nodes.new("ShaderNodeTexCoord")
-    ns_dent = nt.nodes.new("ShaderNodeTexNoise")
-    ns_dent.inputs["Scale"].default_value = 4.2
-    ns_dent.inputs["Detail"].default_value = 4.0
-    ns_dent.inputs["Roughness"].default_value = 0.45
-    nt.links.new(tc_ss.outputs["Object"], ns_dent.inputs["Vector"])
-    ns_ss = nt.nodes.new("ShaderNodeTexNoise")
-    ns_ss.inputs["Scale"].default_value = 22.0
-    ns_ss.inputs["Detail"].default_value = 8.0
-    ns_ss.inputs["Roughness"].default_value = 0.68
-    nt.links.new(tc_ss.outputs["Object"], ns_ss.inputs["Vector"])
-    rmp_ss = nt.nodes.new("ShaderNodeMapRange")
-    rmp_ss.inputs["To Min"].default_value = 0.24
-    rmp_ss.inputs["To Max"].default_value = 0.46
-    rmp_ss.clamp = True
-    nt.links.new(ns_ss.outputs["Fac"], rmp_ss.inputs["Value"])
-    nt.links.new(rmp_ss.outputs["Result"], bs.inputs["Roughness"])
-    if "Coat Weight" in bs.inputs:
-        bs.inputs["Coat Weight"].default_value = 0.28
-        bs.inputs["Coat Roughness"].default_value = 0.16
-    bmp_dent = nt.nodes.new("ShaderNodeBump")
-    bmp_dent.inputs["Strength"].default_value = 0.16
-    bmp_dent.inputs["Distance"].default_value = 0.008
-    nt.links.new(ns_dent.outputs["Fac"], bmp_dent.inputs["Height"])
-    bmp_scr = nt.nodes.new("ShaderNodeBump")
-    bmp_scr.inputs["Strength"].default_value = 0.10
-    bmp_scr.inputs["Distance"].default_value = 0.0015
-    nt.links.new(ns_ss.outputs["Fac"], bmp_scr.inputs["Height"])
-    nt.links.new(bmp_dent.outputs["Normal"], bmp_scr.inputs["Normal"])
-    nt.links.new(bmp_scr.outputs["Normal"], bs.inputs["Normal"])
-    mats["stainless_cart"] = m_ss
+    # Gleaming brushed metallic stainless-steel steam pots & recessed steam trays!
+    def _build_stainless_pot(m_pot):
+        nt_p = m_pot.node_tree; bs_p = nt_p.nodes["Principled BSDF"]
+        bs_p.inputs["Base Color"].default_value = (0.78, 0.80, 0.83, 1.0)
+        bs_p.inputs["Metallic"].default_value = 0.92
+        tc_p = nt_p.nodes.new("ShaderNodeTexCoord")
+        mp_p = nt_p.nodes.new("ShaderNodeMapping"); mp_p.inputs["Scale"].default_value = (3.5, 3.5, 42.0)
+        nt_p.links.new(tc_p.outputs["Object"], mp_p.inputs["Vector"])
+        ns_p = nt_p.nodes.new("ShaderNodeTexNoise"); ns_p.inputs["Scale"].default_value = 18.0; ns_p.inputs["Detail"].default_value = 8.0
+        nt_p.links.new(mp_p.outputs["Vector"], ns_p.inputs["Vector"])
+        rmp_pr = nt_p.nodes.new("ShaderNodeMapRange")
+        rmp_pr.inputs["To Min"].default_value = 0.18; rmp_pr.inputs["To Max"].default_value = 0.28; rmp_pr.clamp = True
+        nt_p.links.new(ns_p.outputs["Fac"], rmp_pr.inputs["Value"])
+        nt_p.links.new(rmp_pr.outputs["Result"], bs_p.inputs["Roughness"])
+        if "Coat Weight" in bs_p.inputs:
+            bs_p.inputs["Coat Weight"].default_value = 0.26; bs_p.inputs["Coat Roughness"].default_value = 0.12
+        bmp_p = nt_p.nodes.new("ShaderNodeBump"); bmp_p.inputs["Strength"].default_value = 0.06; bmp_p.inputs["Distance"].default_value = 0.0008
+        nt_p.links.new(ns_p.outputs["Fac"], bmp_p.inputs["Height"])
+        nt_p.links.new(bmp_p.outputs["Normal"], bs_p.inputs["Normal"])
+    mats["stainless_pot"] = _cached_mat(f"{AREA}_stainless_pot", _build_stainless_pot)
 
-    # Saturated dark bottle-green (#103D24) & dirty warm-cream (#D8CCA8) striped canvas awning (ZERO grey coat washout!)
-    m_tarp = bpy.data.materials.new(f"{AREA}_hawker_tarp")
-    nt = m_tarp.node_tree
-    bs = nt.nodes["Principled BSDF"]
-    ti = nt.nodes.new("ShaderNodeTexImage")
-    ti.image = bkit._load_img(os.path.join(TEX_DIR, "hk_tarp_stripe.png"), "sRGB")
-    nt.links.new(ti.outputs["Color"], bs.inputs["Base Color"])
-    bs.inputs["Roughness"].default_value = 0.56
-    if "Subsurface Weight" in bs.inputs:
-        bs.inputs["Subsurface Weight"].default_value = 0.16
-        bs.inputs["Subsurface Scale"].default_value = 0.015
-    if "Specular IOR Level" in bs.inputs:
-        bs.inputs["Specular IOR Level"].default_value = 0.34
-    if "Coat Weight" in bs.inputs:
-        bs.inputs["Coat Weight"].default_value = 0.20
-        bs.inputs["Coat Roughness"].default_value = 0.28
-    weave = nt.nodes.new("ShaderNodeTexNoise")
-    weave.inputs["Scale"].default_value = 178.0
-    nt.links.new(nt.nodes.new("ShaderNodeTexCoord").outputs["UV"],weave.inputs[0])
-    bump = nt.nodes.new("ShaderNodeBump")
-    bump.inputs["Distance"].default_value = .0018
-    bump.inputs["Strength"].default_value = .28
-    nt.links.new(weave.outputs[0],bump.inputs["Height"])
-    nt.links.new(bump.outputs[0],bs.inputs["Normal"])
-    mats["hawker_tarp"] = m_tarp
-
-    # Front-lit warm weathered cream paper/acrylic hawker menu board ('咖喱魚蛋 $15 / 燒賣 $15 / 雞蛋仔 $25'):
-    # Dropped self-emission to 0.10 (kills flat LCD look!) — lit naturally by the two bare 2700K Edison bulbs beside it!
-    m_hm = bpy.data.materials.new(f"{AREA}_hawker_menu")
-    nt = m_hm.node_tree
-    bs = nt.nodes["Principled BSDF"]
-    ti = nt.nodes.new("ShaderNodeTexImage")
-    ti.image = bkit._load_img(os.path.join(TEX_DIR, "hk_hawker_menu.png"), "sRGB")
-    tint_hm = nt.nodes.new("ShaderNodeMix")
-    tint_hm.data_type = "RGBA"
-    tint_hm.blend_type = "MULTIPLY"
-    tint_hm.inputs["Factor"].default_value = 1.0
-    tint_hm.inputs[7].default_value = (0.98, 0.88, 0.70, 1.0)
-    nt.links.new(ti.outputs["Color"], tint_hm.inputs[6])
-    nt.links.new(tint_hm.outputs[2], bs.inputs["Base Color"])
-    nt.links.new(tint_hm.outputs[2], bs.inputs["Emission Color"])
-    bs.inputs["Emission Strength"].default_value = 0.10
-    tc_hm = nt.nodes.new("ShaderNodeTexCoord")
-    ns_hm = nt.nodes.new("ShaderNodeTexNoise")
-    ns_hm.inputs["Scale"].default_value = 18.0
-    ns_hm.inputs["Detail"].default_value = 6.0
-    nt.links.new(tc_hm.outputs["Object"], ns_hm.inputs["Vector"])
-    rmp_hm = nt.nodes.new("ShaderNodeMapRange")
-    rmp_hm.inputs["To Min"].default_value = 0.50
-    rmp_hm.inputs["To Max"].default_value = 0.74
-    rmp_hm.clamp = True
-    nt.links.new(ns_hm.outputs["Fac"], rmp_hm.inputs["Value"])
-    nt.links.new(rmp_hm.outputs["Result"], bs.inputs["Roughness"])
-    if "Subsurface Weight" in bs.inputs:
-        bs.inputs["Subsurface Weight"].default_value = 0.20
-        bs.inputs["Subsurface Scale"].default_value = 0.012
-    if "Coat Weight" in bs.inputs:
-        bs.inputs["Coat Weight"].default_value = 0.16
-        bs.inputs["Coat Roughness"].default_value = 0.24
-    bmp_hm = nt.nodes.new("ShaderNodeBump")
-    bmp_hm.inputs["Strength"].default_value = 0.08
-    bmp_hm.inputs["Distance"].default_value = 0.0015
-    nt.links.new(ns_hm.outputs["Fac"], bmp_hm.inputs["Height"])
-    nt.links.new(bmp_hm.outputs["Normal"], bs.inputs["Normal"])
-    mats["hawker_menu"] = m_hm
-
-    # Warm backlit horizontal roast chestnut plaque ('炒栗子', Emission=1.15 for rich amber-cream + crisp crimson ink!)
-    m_hc = bpy.data.materials.new(f"{AREA}_hawker_chestnut")
-    nt = m_hc.node_tree
-    bs = nt.nodes["Principled BSDF"]
-    ti = nt.nodes.new("ShaderNodeTexImage")
-    ti.image = bkit._load_img(os.path.join(TEX_DIR, "hk_hawker_chestnut.png"), "sRGB")
-    nt.links.new(ti.outputs["Color"], bs.inputs["Base Color"])
-    nt.links.new(ti.outputs["Color"], bs.inputs["Emission Color"])
-    bs.inputs["Emission Strength"].default_value = 1.15
-    bs.inputs["Roughness"].default_value = 0.24
-    if "Coat Weight" in bs.inputs:
-        bs.inputs["Coat Weight"].default_value = 0.54
-        bs.inputs["Coat Roughness"].default_value = 0.09
-    mats["hawker_chestnut"] = m_hc
-
-    # Visible glowing bare 2700K glass bulbs (Emission Strength = 18.0, warm golden tungsten!)
-    mats["bulb_2700k"] = bkit.make_simple_pbr(
-        f"{AREA}_bulb_2700k", (1.0, 0.90, 0.62), rough=0.05, coat=1.0,
-        emit=(1.0, 0.76, 0.36), emit_strength=18.0
-    )
-    mats["brass_socket"] = bkit.make_simple_pbr(f"{AREA}_brass_socket", hex_lin("#A6823A"), rough=0.32, metallic=0.88)
-
-    # Rich brushed metallic stainless-steel steam pots (Metallic 0.92, Roughness 0.24, horizontal lathe brushing!)
-    m_pot = bpy.data.materials.new(f"{AREA}_stainless_pot")
-    nt_p = m_pot.node_tree; bs_p = nt_p.nodes["Principled BSDF"]
-    bs_p.inputs["Base Color"].default_value = (0.76, 0.78, 0.81, 1.0)
-    bs_p.inputs["Metallic"].default_value = 0.92
-    tc_p = nt_p.nodes.new("ShaderNodeTexCoord")
-    mp_p = nt_p.nodes.new("ShaderNodeMapping")
-    mp_p.inputs["Scale"].default_value = (3.5, 3.5, 42.0)  # fine circumferential brushed-steel lines
-    nt_p.links.new(tc_p.outputs["Object"], mp_p.inputs["Vector"])
-    ns_p = nt_p.nodes.new("ShaderNodeTexNoise")
-    ns_p.inputs["Scale"].default_value = 18.0
-    ns_p.inputs["Detail"].default_value = 8.0
-    ns_p.inputs["Roughness"].default_value = 0.60
-    nt_p.links.new(mp_p.outputs["Vector"], ns_p.inputs["Vector"])
-    rmp_pr = nt_p.nodes.new("ShaderNodeMapRange")
-    rmp_pr.inputs["To Min"].default_value = 0.19
-    rmp_pr.inputs["To Max"].default_value = 0.29
-    rmp_pr.clamp = True
-    nt_p.links.new(ns_p.outputs["Fac"], rmp_pr.inputs["Value"])
-    nt_p.links.new(rmp_pr.outputs["Result"], bs_p.inputs["Roughness"])
-    if "Coat Weight" in bs_p.inputs:
-        bs_p.inputs["Coat Weight"].default_value = 0.25
-        bs_p.inputs["Coat Roughness"].default_value = 0.14
-    bmp_p = nt_p.nodes.new("ShaderNodeBump")
-    bmp_p.inputs["Strength"].default_value = 0.06
-    bmp_p.inputs["Distance"].default_value = 0.0008
-    nt_p.links.new(ns_p.outputs["Fac"], bmp_p.inputs["Height"])
-    nt_p.links.new(bmp_p.outputs["Normal"], bs_p.inputs["Normal"])
-    mats["stainless_pot"] = m_pot
-
-    # Slim dark brushed stainless-steel wire cooling rack for egg-waffles
-    mats["wire_rack_steel"] = bkit.make_simple_pbr(f"{AREA}_wire_rack_steel", (0.20, 0.22, 0.24), rough=0.28, metallic=0.92, coat=0.22)
-
-    # Physically shaded street food (ZERO emission! Lit purely by the warm 2700K overhead Edison bulbs!)
-    mats["curry_broth"] = bkit.make_simple_pbr(f"{AREA}_curry_broth", hex_lin("#B85E08"), rough=0.06, coat=1.0)
+    # Physically shaded street food (ZERO emission! Lit purely by warm 2700K hanging bulbs!)
     mats["fishball_curry"] = bkit.make_simple_pbr(f"{AREA}_fishball_curry", hex_lin("#E09416"), rough=0.18, coat=0.92)
+    mats["curry_broth"] = mats["fishball_curry"]
     mats["siumai_yellow"] = bkit.make_simple_pbr(f"{AREA}_siumai_yellow", hex_lin("#E8BA26"), rough=0.34, coat=0.45)
-    mats["siumai_roe"] = bkit.make_simple_pbr(f"{AREA}_siumai_roe", hex_lin("#D83B0A"), rough=0.18, coat=0.82)
 
-    # Authentic baked golden-brown HK egg-waffle ('雞蛋仔'):
-    # Emission Strength = 0.0 (KILLS glowing neon-orange LED block!), warm toasted caramel albedo (0.62, 0.34, 0.10)
-    # with darker caramelized AO crevices, Roughness 0.55 & subtle warm oil sheen!
-    m_ew = bpy.data.materials.new(f"{AREA}_egg_waffle")
-    nt_ew = m_ew.node_tree; bs_ew = nt_ew.nodes["Principled BSDF"]
-    ao_ew = nt_ew.nodes.new("ShaderNodeAmbientOcclusion")
-    ao_ew.samples = 8
-    ao_ew.inputs["Distance"].default_value = 0.032
-    tc_ew = nt_ew.nodes.new("ShaderNodeTexCoord")
-    ns_ew = nt_ew.nodes.new("ShaderNodeTexNoise")
-    ns_ew.inputs["Scale"].default_value = 54.0
-    ns_ew.inputs["Detail"].default_value = 8.0
-    ns_ew.inputs["Roughness"].default_value = 0.68
-    nt_ew.links.new(tc_ew.outputs["Object"], ns_ew.inputs["Vector"])
-    # Modulate AO with organic toasted baking mottling so crevices caramelize darker brown
-    mul_ew = nt_ew.nodes.new("ShaderNodeMath"); mul_ew.operation = "MULTIPLY"; mul_ew.use_clamp = True
-    nt_ew.links.new(ao_ew.outputs["AO"], mul_ew.inputs[0])
-    rmp_ewn = nt_ew.nodes.new("ShaderNodeMapRange")
-    rmp_ewn.inputs["From Min"].default_value = 0.25; rmp_ewn.inputs["From Max"].default_value = 0.78
-    rmp_ewn.inputs["To Min"].default_value = 0.68; rmp_ewn.inputs["To Max"].default_value = 1.05
-    rmp_ewn.clamp = True
-    nt_ew.links.new(ns_ew.outputs["Fac"], rmp_ewn.inputs["Value"])
-    nt_ew.links.new(rmp_ewn.outputs["Result"], mul_ew.inputs[1])
-    rmp_ewc = nt_ew.nodes.new("ShaderNodeMapRange")
-    rmp_ewc.inputs["From Min"].default_value = 0.28; rmp_ewc.inputs["From Max"].default_value = 0.88
-    rmp_ewc.inputs["To Min"].default_value = 0.0; rmp_ewc.inputs["To Max"].default_value = 1.0
-    rmp_ewc.clamp = True
-    nt_ew.links.new(mul_ew.outputs["Value"], rmp_ewc.inputs["Value"])
-    mix_ew = nt_ew.nodes.new("ShaderNodeMix"); mix_ew.data_type = "RGBA"
-    mix_ew.inputs[6].default_value = (0.18, 0.075, 0.018, 1.0)   # rich dark caramelized wafer crevices
-    mix_ew.inputs[7].default_value = (0.62, 0.34, 0.10, 1.0)     # crisp toasted caramel-golden egg-waffle puff tops
-    nt_ew.links.new(rmp_ewc.outputs["Result"], mix_ew.inputs["Factor"])
-    nt_ew.links.new(mix_ew.outputs[2], bs_ew.inputs["Base Color"])
-    bs_ew.inputs["Roughness"].default_value = 0.55
-    bs_ew.inputs["Emission Strength"].default_value = 0.0
-    if "Coat Weight" in bs_ew.inputs:
-        bs_ew.inputs["Coat Weight"].default_value = 0.14
-        bs_ew.inputs["Coat Roughness"].default_value = 0.26
-    bmp_ew = nt_ew.nodes.new("ShaderNodeBump")
-    bmp_ew.inputs["Strength"].default_value = 0.22
-    bmp_ew.inputs["Distance"].default_value = 0.0018
-    nt_ew.links.new(ns_ew.outputs["Fac"], bmp_ew.inputs["Height"])
-    nt_ew.links.new(bmp_ew.outputs["Normal"], bs_ew.inputs["Normal"])
-    mats["egg_waffle"] = m_ew
-    mats["sauce_red"] = bkit.make_simple_pbr(f"{AREA}_sauce_red", hex_lin("#B82018"), rough=0.28, coat=0.65)
-    mats["sauce_yellow"] = bkit.make_simple_pbr(f"{AREA}_sauce_yellow", hex_lin("#D8A622"), rough=0.30, coat=0.60)
-    # Gleaming two-tone metallic-silver fresh whole wet-market fish (mirror-silver flanks + dark iridescent blue-slate dorsal + fine scale bump!)
-    m_fs = bpy.data.materials.new(f"{AREA}_fish_silver")
-    nt_f = m_fs.node_tree; bs_f = nt_f.nodes["Principled BSDF"]
-    geom_f = nt_f.nodes.new("ShaderNodeNewGeometry")
-    sep_fn = nt_f.nodes.new("ShaderNodeSeparateXYZ")
-    nt_f.links.new(geom_f.outputs["Normal"], sep_fn.inputs["Vector"])
-    rmp_fd = nt_f.nodes.new("ShaderNodeMapRange")
-    rmp_fd.inputs["From Min"].default_value = 0.38; rmp_fd.inputs["From Max"].default_value = 0.86
-    rmp_fd.clamp = True
-    nt_f.links.new(sep_fn.outputs["Z"], rmp_fd.inputs["Value"])
-    mix_fc = nt_f.nodes.new("ShaderNodeMix"); mix_fc.data_type = "RGBA"
-    mix_fc.inputs[6].default_value = (0.86, 0.90, 0.95, 1.0)  # bright gleaming silver flanks & belly
-    mix_fc.inputs[7].default_value = (0.14, 0.22, 0.32, 1.0)  # dark iridescent blue-slate dorsal spine
-    nt_f.links.new(rmp_fd.outputs["Result"], mix_fc.inputs["Factor"])
-    nt_f.links.new(mix_fc.outputs[2], bs_f.inputs["Base Color"])
-    bs_f.inputs["Metallic"].default_value = 0.86
-    bs_f.inputs["Roughness"].default_value = 0.08
-    if "Coat Weight" in bs_f.inputs:
-        bs_f.inputs["Coat Weight"].default_value = 1.0
-        bs_f.inputs["Coat Roughness"].default_value = 0.015
-    tc_f = nt_f.nodes.new("ShaderNodeTexCoord")
-    vor_f = nt_f.nodes.new("ShaderNodeTexVoronoi"); vor_f.inputs["Scale"].default_value = 280.0
-    nt_f.links.new(tc_f.outputs["Object"], vor_f.inputs["Vector"])
-    bmp_f = nt_f.nodes.new("ShaderNodeBump"); bmp_f.inputs["Strength"].default_value = 0.18; bmp_f.inputs["Distance"].default_value = 0.0012
-    nt_f.links.new(vor_f.outputs["Distance"], bmp_f.inputs["Height"])
-    nt_f.links.new(bmp_f.outputs["Normal"], bs_f.inputs["Normal"])
-    mats["fish_silver"] = m_fs
-    mats["fish_dorsal"] = bkit.make_simple_pbr(
-        f"{AREA}_fish_dorsal", (0.18, 0.26, 0.36), rough=0.12, metallic=0.84, coat=1.0
+    # Authentic baked golden-brown HK egg-waffle ('雞蛋仔') — ZERO RAYTRACED AO (procedural Pointiness + Noise/Voronoi cavity!)
+    def _build_egg_waffle(m_ew):
+        nt_ew = m_ew.node_tree; bs_ew = nt_ew.nodes["Principled BSDF"]
+        geom_ew = nt_ew.nodes.new("ShaderNodeNewGeometry")
+        rmp_pt = nt_ew.nodes.new("ShaderNodeMapRange")
+        rmp_pt.inputs["From Min"].default_value = 0.455; rmp_pt.inputs["From Max"].default_value = 0.545
+        rmp_pt.inputs["To Min"].default_value = 0.12; rmp_pt.inputs["To Max"].default_value = 1.0; rmp_pt.clamp = True
+        nt_ew.links.new(geom_ew.outputs["Pointiness"], rmp_pt.inputs["Value"])
+
+        tc_ew = nt_ew.nodes.new("ShaderNodeTexCoord")
+        ns_ew = nt_ew.nodes.new("ShaderNodeTexNoise")
+        ns_ew.inputs["Scale"].default_value = 54.0; ns_ew.inputs["Detail"].default_value = 8.0; ns_ew.inputs["Roughness"].default_value = 0.68
+        nt_ew.links.new(tc_ew.outputs["Object"], ns_ew.inputs["Vector"])
+        vor_ew = nt_ew.nodes.new("ShaderNodeTexVoronoi")
+        vor_ew.inputs["Scale"].default_value = 42.0
+        nt_ew.links.new(tc_ew.outputs["Object"], vor_ew.inputs["Vector"])
+
+        rmp_v = nt_ew.nodes.new("ShaderNodeMapRange")
+        rmp_v.inputs["From Min"].default_value = 0.15; rmp_v.inputs["From Max"].default_value = 0.85
+        rmp_v.inputs["To Min"].default_value = 0.72; rmp_v.inputs["To Max"].default_value = 1.05; rmp_v.clamp = True
+        nt_ew.links.new(vor_ew.outputs["Distance"], rmp_v.inputs["Value"])
+
+        rmp_ewn = nt_ew.nodes.new("ShaderNodeMapRange")
+        rmp_ewn.inputs["From Min"].default_value = 0.25; rmp_ewn.inputs["From Max"].default_value = 0.78
+        rmp_ewn.inputs["To Min"].default_value = 0.68; rmp_ewn.inputs["To Max"].default_value = 1.08; rmp_ewn.clamp = True
+        nt_ew.links.new(ns_ew.outputs["Fac"], rmp_ewn.inputs["Value"])
+
+        mul_ew1 = nt_ew.nodes.new("ShaderNodeMath"); mul_ew1.operation = "MULTIPLY"; mul_ew1.use_clamp = True
+        nt_ew.links.new(rmp_pt.outputs["Result"], mul_ew1.inputs[0])
+        nt_ew.links.new(rmp_ewn.outputs["Result"], mul_ew1.inputs[1])
+
+        mul_ew = nt_ew.nodes.new("ShaderNodeMath"); mul_ew.operation = "MULTIPLY"; mul_ew.use_clamp = True
+        nt_ew.links.new(mul_ew1.outputs["Value"], mul_ew.inputs[0])
+        nt_ew.links.new(rmp_v.outputs["Result"], mul_ew.inputs[1])
+
+        mix_ew = nt_ew.nodes.new("ShaderNodeMix"); mix_ew.data_type = "RGBA"
+        mix_ew.inputs[6].default_value = (0.17, 0.068, 0.016, 1.0)  # rich dark caramelized wafer crevices
+        mix_ew.inputs[7].default_value = (0.64, 0.35, 0.10, 1.0)    # crisp toasted caramel-golden egg-waffle puff tops
+        nt_ew.links.new(mul_ew.outputs["Value"], mix_ew.inputs["Factor"])
+        nt_ew.links.new(mix_ew.outputs[2], bs_ew.inputs["Base Color"])
+        bs_ew.inputs["Roughness"].default_value = 0.54
+        bs_ew.inputs["Emission Strength"].default_value = 0.0
+        if "Coat Weight" in bs_ew.inputs:
+            bs_ew.inputs["Coat Weight"].default_value = 0.14; bs_ew.inputs["Coat Roughness"].default_value = 0.26
+        bmp_ew = nt_ew.nodes.new("ShaderNodeBump"); bmp_ew.inputs["Strength"].default_value = 0.22; bmp_ew.inputs["Distance"].default_value = 0.0018
+        nt_ew.links.new(ns_ew.outputs["Fac"], bmp_ew.inputs["Height"])
+        nt_ew.links.new(bmp_ew.outputs["Normal"], bs_ew.inputs["Normal"])
+    mats["egg_waffle"] = _cached_mat(f"{AREA}_egg_waffle", _build_egg_waffle)
+
+    # Gleaming two-tone metallic-silver fresh whole wet-market fish (mirror-silver flanks + iridescent blue-slate dorsal!)
+    def _build_fish_silver(m_fs):
+        nt_f = m_fs.node_tree; bs_f = nt_f.nodes["Principled BSDF"]
+        geom_f = nt_f.nodes.new("ShaderNodeNewGeometry")
+        sep_fn = nt_f.nodes.new("ShaderNodeSeparateXYZ")
+        nt_f.links.new(geom_f.outputs["Normal"], sep_fn.inputs["Vector"])
+        rmp_fd = nt_f.nodes.new("ShaderNodeMapRange")
+        rmp_fd.inputs["From Min"].default_value = 0.38; rmp_fd.inputs["From Max"].default_value = 0.86; rmp_fd.clamp = True
+        nt_f.links.new(sep_fn.outputs["Z"], rmp_fd.inputs["Value"])
+        mix_fc = nt_f.nodes.new("ShaderNodeMix"); mix_fc.data_type = "RGBA"
+        mix_fc.inputs[6].default_value = (0.86, 0.90, 0.95, 1.0)
+        mix_fc.inputs[7].default_value = (0.14, 0.22, 0.32, 1.0)
+        nt_f.links.new(rmp_fd.outputs["Result"], mix_fc.inputs["Factor"])
+        nt_f.links.new(mix_fc.outputs[2], bs_f.inputs["Base Color"])
+        bs_f.inputs["Metallic"].default_value = 0.88
+        bs_f.inputs["Roughness"].default_value = 0.07
+        if "Coat Weight" in bs_f.inputs:
+            bs_f.inputs["Coat Weight"].default_value = 1.0; bs_f.inputs["Coat Roughness"].default_value = 0.014
+        tc_f = nt_f.nodes.new("ShaderNodeTexCoord")
+        vor_f = nt_f.nodes.new("ShaderNodeTexVoronoi"); vor_f.inputs["Scale"].default_value = 280.0
+        nt_f.links.new(tc_f.outputs["Object"], vor_f.inputs["Vector"])
+        bmp_f = nt_f.nodes.new("ShaderNodeBump"); bmp_f.inputs["Strength"].default_value = 0.18; bmp_f.inputs["Distance"].default_value = 0.0012
+        nt_f.links.new(vor_f.outputs["Distance"], bmp_f.inputs["Height"])
+        nt_f.links.new(bmp_f.outputs["Normal"], bs_f.inputs["Normal"])
+    mats["fish_silver"] = _cached_mat(f"{AREA}_fish_silver", _build_fish_silver)
+
+    # Glistening wet crushed ice shards (also used for sparkling ballistic tire spray droplets!)
+    mats["crushed_ice"] = bkit.make_simple_pbr(
+        f"{AREA}_crushed_ice", (0.90, 0.96, 1.0), rough=0.06, coat=1.0, ior=1.31, transmission=0.68
     )
-    mats["fish_eye"] = bkit.make_simple_pbr(f"{AREA}_fish_eye", (0.010, 0.012, 0.016), rough=0.04, coat=1.0)
-    m_ice = bpy.data.materials.new(f"{AREA}_crushed_ice")
-    nt_i = m_ice.node_tree
-    bs_i = nt_i.nodes["Principled BSDF"]
-    bs_i.inputs["Base Color"].default_value = (0.88, 0.95, 1.0, 1.0)
-    bs_i.inputs["Roughness"].default_value = 0.07
-    bs_i.inputs["IOR"].default_value = 1.31
-    if "Transmission Weight" in bs_i.inputs:
-        bs_i.inputs["Transmission Weight"].default_value = 0.88
-    if "Coat Weight" in bs_i.inputs:
-        bs_i.inputs["Coat Weight"].default_value = 1.0
-        bs_i.inputs["Coat Roughness"].default_value = 0.015
-    mats["crushed_ice"] = m_ice
-    mats["bamboo_steamer"] = bkit.make_simple_pbr(f"{AREA}_bamboo_steamer", hex_lin("#9A7844"), rough=0.68, coat=0.15)
-    mats["bucket_red"] = bkit.make_simple_pbr(f"{AREA}_bucket_red", hex_lin("#A8221A"), rough=0.36, coat=0.45)
-    mats["gas_blue"] = bkit.make_simple_pbr(f"{AREA}_gas_blue", hex_lin("#245886"), rough=0.40, metallic=0.42, coat=0.42)
-    mats["apron_cloth"] = bkit.make_simple_pbr(f"{AREA}_apron_cloth", hex_lin("#202630"), rough=0.68, coat=0.18)
-    mats["paper_cup"] = bkit.make_simple_pbr(f"{AREA}_paper_cup", hex_lin("#DDD6C8"), rough=0.64)
-    mats["wood_cart"] = bkit.make_simple_pbr(f"{AREA}_wood_cart", hex_lin("#4C321E"), rough=0.62, coat=0.28)
-    mats["ember_charcoal"] = bkit.make_simple_pbr(
-        f"{AREA}_ember_charcoal", (0.95, 0.28, 0.04), rough=0.75,
-        emit=(1.0, 0.34, 0.04), emit_strength=14.0
-    )
-    mats["chestnut_dark"] = bkit.make_simple_pbr(f"{AREA}_chestnut_dark", hex_lin("#32180E"), rough=0.26, coat=0.68)
+    mats["wood_cart"] = bkit.make_simple_pbr(f"{AREA}_wood_cart", hex_lin("#422816"), rough=0.46, coat=0.42)
+    mats["chestnut_dark"] = mats["wood_cart"]
+    mats["driver_skin"] = mats["wood_cart"]
 
-    # Soft warm backlit hawker steam wisp (uses Alpha + procedural radial UV vignette so ZERO square card edges!)
-    m_st = bpy.data.materials.new(f"{AREA}_hawker_steam")
-    nt = m_st.node_tree; nt.nodes.clear()
-    out_st = nt.nodes.new("ShaderNodeOutputMaterial")
-    mix_st = nt.nodes.new("ShaderNodeMixShader")
-    tr_st = nt.nodes.new("ShaderNodeBsdfTransparent")
-    em_st = nt.nodes.new("ShaderNodeEmission")
-    em_st.inputs["Color"].default_value = (1.0, 0.84, 0.62, 1.0)
-    em_st.inputs["Strength"].default_value = 0.38
+    # Weathered WHITE Expanded-Polystyrene (EPS) Seafood Boxes with rust/seawater grime & bead texture!
+    def _build_foam_box_base(m_fb):
+        nt = m_fb.node_tree; bs = nt.nodes["Principled BSDF"]
+        tc_fb = nt.nodes.new("ShaderNodeTexCoord")
+        sep_fb = nt.nodes.new("ShaderNodeSeparateXYZ")
+        nt.links.new(tc_fb.outputs["Object"], sep_fb.inputs["Vector"])
+        ns_fb = nt.nodes.new("ShaderNodeTexNoise")
+        ns_fb.inputs["Scale"].default_value = 7.5; ns_fb.inputs["Detail"].default_value = 9.0; ns_fb.inputs["Roughness"].default_value = 0.72
+        nt.links.new(tc_fb.outputs["Object"], ns_fb.inputs["Vector"])
 
-    tc_st = nt.nodes.new("ShaderNodeTexCoord")
-    ti_st = nt.nodes.new("ShaderNodeTexImage")
-    ti_st.image = bkit._load_img(os.path.join(TEX_DIR, "steam_wisp.png"), "Non-Color")
-    ti_st.extension = "CLIP"
-    nt.links.new(tc_st.outputs["UV"], ti_st.inputs["Vector"])
+        # Localized bottom-edge seawater/rust capillary grime (Z = 0..8.5cm) + mottled rust scuff patches
+        rmp_fbz = nt.nodes.new("ShaderNodeMapRange")
+        rmp_fbz.inputs["From Min"].default_value = 0.0; rmp_fbz.inputs["From Max"].default_value = 0.085
+        rmp_fbz.inputs["To Min"].default_value = 0.65; rmp_fbz.inputs["To Max"].default_value = 0.0; rmp_fbz.clamp = True
+        nt.links.new(sep_fb.outputs["Z"], rmp_fbz.inputs["Value"])
 
-    # Soft radial UV falloff mask from center (0.5, 0.5) so edges fade smoothly to 0.0
-    sub_uv = nt.nodes.new("ShaderNodeVectorMath")
-    sub_uv.operation = "DISTANCE"
-    sub_uv.inputs[1].default_value = (0.5, 0.5, 0.0)
-    nt.links.new(tc_st.outputs["UV"], sub_uv.inputs[0])
-    rmp_rad = nt.nodes.new("ShaderNodeMapRange")
-    rmp_rad.inputs["From Min"].default_value = 0.10
-    rmp_rad.inputs["From Max"].default_value = 0.46
-    rmp_rad.inputs["To Min"].default_value = 1.0
-    rmp_rad.inputs["To Max"].default_value = 0.0
-    rmp_rad.clamp = True
-    nt.links.new(sub_uv.outputs["Value"], rmp_rad.inputs["Value"])
+        rmp_spot = nt.nodes.new("ShaderNodeMapRange")
+        rmp_spot.inputs["From Min"].default_value = 0.56; rmp_spot.inputs["From Max"].default_value = 0.84
+        rmp_spot.inputs["To Min"].default_value = 0.0; rmp_spot.inputs["To Max"].default_value = 0.44; rmp_spot.clamp = True
+        nt.links.new(ns_fb.outputs["Fac"], rmp_spot.inputs["Value"])
 
-    # Procedural wisp noise * radial mask * texture color/alpha so it looks like genuine curling steam!
-    ns_st = nt.nodes.new("ShaderNodeTexNoise")
-    ns_st.inputs["Scale"].default_value = 5.5
-    ns_st.inputs["Detail"].default_value = 6.0
-    ns_st.inputs["Roughness"].default_value = 0.65
-    nt.links.new(tc_st.outputs["UV"], ns_st.inputs["Vector"])
+        grime_fb = nt.nodes.new("ShaderNodeMath"); grime_fb.operation = "MAXIMUM"; grime_fb.use_clamp = True
+        nt.links.new(rmp_fbz.outputs["Result"], grime_fb.inputs[0])
+        nt.links.new(rmp_spot.outputs["Result"], grime_fb.inputs[1])
 
-    mul_1 = nt.nodes.new("ShaderNodeMath")
-    mul_1.operation = "MULTIPLY"
-    nt.links.new(ti_st.outputs["Color"], mul_1.inputs[0])
-    nt.links.new(ti_st.outputs["Alpha"], mul_1.inputs[1])
+        mix_fbc = nt.nodes.new("ShaderNodeMix"); mix_fbc.data_type = "RGBA"
+        mix_fbc.inputs[6].default_value = (*hex_lin("#E0E4E8"), 1.0)  # bright weathered WHITE expanded-polystyrene EPS!
+        mix_fbc.inputs[7].default_value = (*hex_lin("#58331B"), 1.0)  # authentic rust-brown & seawater market grime
+        nt.links.new(grime_fb.outputs["Value"], mix_fbc.inputs["Factor"])
+        nt.links.new(mix_fbc.outputs[2], bs.inputs["Base Color"])
 
-    mul_2 = nt.nodes.new("ShaderNodeMath")
-    mul_2.operation = "MULTIPLY"
-    nt.links.new(mul_1.outputs["Value"], mul_2.inputs[0])
-    nt.links.new(rmp_rad.outputs["Result"], mul_2.inputs[1])
+        rmp_fbr = nt.nodes.new("ShaderNodeMapRange")
+        rmp_fbr.inputs["To Min"].default_value = 0.68; rmp_fbr.inputs["To Max"].default_value = 0.86; rmp_fbr.clamp = True
+        nt.links.new(grime_fb.outputs["Value"], rmp_fbr.inputs["Value"])
+        nt.links.new(rmp_fbr.outputs["Result"], bs.inputs["Roughness"])
+        if "Coat Weight" in bs.inputs:
+            bs.inputs["Coat Weight"].default_value = 0.24; bs.inputs["Coat Roughness"].default_value = 0.22
+        vor_fb = nt.nodes.new("ShaderNodeTexVoronoi"); vor_fb.inputs["Scale"].default_value = 165.0
+        nt.links.new(tc_fb.outputs["Object"], vor_fb.inputs["Vector"])
+        bmp_fb = nt.nodes.new("ShaderNodeBump"); bmp_fb.inputs["Strength"].default_value = 0.28; bmp_fb.inputs["Distance"].default_value = 0.0022
+        nt.links.new(vor_fb.outputs["Distance"], bmp_fb.inputs["Height"])
+        nt.links.new(bmp_fb.outputs["Normal"], bs.inputs["Normal"])
+    mats["foam_box_base"] = _cached_mat(f"{AREA}_foam_box_base", _build_foam_box_base)
 
-    mul_3 = nt.nodes.new("ShaderNodeMath")
-    mul_3.operation = "MULTIPLY"
-    nt.links.new(mul_2.outputs["Value"], mul_3.inputs[0])
-    nt.links.new(ns_st.outputs["Fac"], mul_3.inputs[1])
-
-    mul_4 = nt.nodes.new("ShaderNodeMath")
-    mul_4.operation = "MULTIPLY"
-    mul_4.inputs[1].default_value = 0.14
-    mul_4.use_clamp = True
-    nt.links.new(mul_3.outputs["Value"], mul_4.inputs[0])
-
-    nt.links.new(mul_4.outputs["Value"], mix_st.inputs["Fac"])
-    nt.links.new(tr_st.outputs["BSDF"], mix_st.inputs[1])
-    nt.links.new(em_st.outputs["Emission"], mix_st.inputs[2])
-    nt.links.new(mix_st.outputs["Shader"], out_st.inputs["Surface"])
-    mats["hawker_steam"] = m_st
-
-    # Heavily distressed wet-market EPS foam seafood boxes (muted Value 0.52-0.72, heavy wet bottom-edge grime,
-    # brownish-grey water stains, scuffed corners & EPS polystyrene bead texture — NOT pristine showroom white!)
-    m_fb = bpy.data.materials.new(f"{AREA}_foam_box_base")
-    nt = m_fb.node_tree
-    bs = nt.nodes["Principled BSDF"]
-    tc_fb = nt.nodes.new("ShaderNodeTexCoord")
-    sep_fb = nt.nodes.new("ShaderNodeSeparateXYZ")
-    nt.links.new(tc_fb.outputs["Object"], sep_fb.inputs["Vector"])
-    ns_fb = nt.nodes.new("ShaderNodeTexNoise")
-    ns_fb.inputs["Scale"].default_value = 9.5
-    ns_fb.inputs["Detail"].default_value = 9.0
-    ns_fb.inputs["Roughness"].default_value = 0.74
-    nt.links.new(tc_fb.outputs["Object"], ns_fb.inputs["Vector"])
-    # Heavy wet bottom-edge capillary grime rising up bottom ~13cm of every crate
-    rmp_fbz = nt.nodes.new("ShaderNodeMapRange")
-    rmp_fbz.inputs["From Min"].default_value = 0.0
-    rmp_fbz.inputs["From Max"].default_value = 0.135
-    rmp_fbz.inputs["To Min"].default_value = 0.90
-    rmp_fbz.inputs["To Max"].default_value = 0.16
-    rmp_fbz.clamp = True
-    nt.links.new(sep_fb.outputs["Z"], rmp_fbz.inputs["Value"])
-    mul_fbg = nt.nodes.new("ShaderNodeMath"); mul_fbg.operation = "MULTIPLY"; mul_fbg.use_clamp = True
-    nt.links.new(rmp_fbz.outputs["Result"], mul_fbg.inputs[0])
-    rmp_fbn = nt.nodes.new("ShaderNodeMapRange")
-    rmp_fbn.inputs["From Min"].default_value = 0.25; rmp_fbn.inputs["From Max"].default_value = 0.78
-    rmp_fbn.inputs["To Min"].default_value = 0.35; rmp_fbn.inputs["To Max"].default_value = 1.0
-    rmp_fbn.clamp = True
-    nt.links.new(ns_fb.outputs["Fac"], rmp_fbn.inputs["Value"])
-    nt.links.new(rmp_fbn.outputs["Result"], mul_fbg.inputs[1])
-    mix_fbc = nt.nodes.new("ShaderNodeMix"); mix_fbc.data_type = "RGBA"
-    mix_fbc.inputs[6].default_value = (*hex_lin("#948B7B"), 1.0)  # muted weathered damp EPS (~Value 0.58)
-    mix_fbc.inputs[7].default_value = (*hex_lin("#241C14"), 1.0)  # heavy brownish-grey wet grime & scuffed dirt
-    nt.links.new(mul_fbg.outputs["Value"], mix_fbc.inputs["Factor"])
-    nt.links.new(mix_fbc.outputs[2], bs.inputs["Base Color"])
-    rmp_fbr = nt.nodes.new("ShaderNodeMapRange")
-    rmp_fbr.inputs["To Min"].default_value = 0.74; rmp_fbr.inputs["To Max"].default_value = 0.90
-    rmp_fbr.clamp = True
-    nt.links.new(mul_fbg.outputs["Value"], rmp_fbr.inputs["Value"])
-    nt.links.new(rmp_fbr.outputs["Result"], bs.inputs["Roughness"])
-    if "Coat Weight" in bs.inputs:
-        bs.inputs["Coat Weight"].default_value = 0.22
-        bs.inputs["Coat Roughness"].default_value = 0.24
-    vor_fb = nt.nodes.new("ShaderNodeTexVoronoi")
-    vor_fb.inputs["Scale"].default_value = 148.0
-    nt.links.new(tc_fb.outputs["Object"], vor_fb.inputs["Vector"])
-    bmp_fb = nt.nodes.new("ShaderNodeBump")
-    bmp_fb.inputs["Strength"].default_value = 0.26
-    bmp_fb.inputs["Distance"].default_value = 0.0026
-    nt.links.new(vor_fb.outputs["Distance"], bmp_fb.inputs["Height"])
-    nt.links.new(bmp_fb.outputs["Normal"], bs.inputs["Normal"])
-    mats["foam_box_base"] = m_fb
-
-    # Worn weathered amber packing tape strips wrapping foam seafood crate seams
-    mats["packing_tape"] = bkit.make_simple_pbr(
-        f"{AREA}_packing_tape", hex_lin("#AA7A20"), rough=0.28, coat=0.58
-    )
-
+    # White EPS Stencil Label Shader: lifts murky grey PNG background -> weathered WHITE EPS while preserving
+    # crisp blue '海鮮' lettering & fish icon + subtle rust/seawater stain patches & polystyrene bead texture!
     def _make_distressed_foam_label_mat(fkey, fname):
-        m = bpy.data.materials.new(f"{AREA}_{fkey}")
-        nt_fl = m.node_tree; bs_fl = nt_fl.nodes["Principled BSDF"]
-        ti_fl = nt_fl.nodes.new("ShaderNodeTexImage")
-        ti_fl.image = bkit._load_img(os.path.join(TEX_DIR, fname), "sRGB")
-        tc_fl = nt_fl.nodes.new("ShaderNodeTexCoord")
-        ns_fl = nt_fl.nodes.new("ShaderNodeTexNoise")
-        ns_fl.inputs["Scale"].default_value = 10.0; ns_fl.inputs["Detail"].default_value = 8.0
-        nt_fl.links.new(tc_fl.outputs["Object"], ns_fl.inputs["Vector"])
-        # Extra organic brownish-grey damp stain multiplier so stencil faces match battered EPS body!
-        rmp_fl = nt_fl.nodes.new("ShaderNodeMapRange")
-        rmp_fl.inputs["From Min"].default_value = 0.28; rmp_fl.inputs["From Max"].default_value = 0.78
-        rmp_fl.inputs["To Min"].default_value = 0.0; rmp_fl.inputs["To Max"].default_value = 0.34
-        rmp_fl.clamp = True
-        nt_fl.links.new(ns_fl.outputs["Fac"], rmp_fl.inputs["Value"])
-        mix_fl = nt_fl.nodes.new("ShaderNodeMix"); mix_fl.data_type = "RGBA"
-        mix_fl.inputs[7].default_value = (*hex_lin("#2A2218"), 1.0)
-        nt_fl.links.new(rmp_fl.outputs["Result"], mix_fl.inputs["Factor"])
-        nt_fl.links.new(ti_fl.outputs["Color"], mix_fl.inputs[6])
-        nt_fl.links.new(mix_fl.outputs[2], bs_fl.inputs["Base Color"])
-        bs_fl.inputs["Roughness"].default_value = 0.76
-        if "Coat Weight" in bs_fl.inputs:
-            bs_fl.inputs["Coat Weight"].default_value = 0.20
-            bs_fl.inputs["Coat Roughness"].default_value = 0.24
-        vor_fl = nt_fl.nodes.new("ShaderNodeTexVoronoi"); vor_fl.inputs["Scale"].default_value = 148.0
-        nt_fl.links.new(tc_fl.outputs["Object"], vor_fl.inputs["Vector"])
-        bmp_fl = nt_fl.nodes.new("ShaderNodeBump"); bmp_fl.inputs["Strength"].default_value = 0.20; bmp_fl.inputs["Distance"].default_value = 0.0022
-        nt_fl.links.new(vor_fl.outputs["Distance"], bmp_fl.inputs["Height"])
-        nt_fl.links.new(bmp_fl.outputs["Normal"], bs_fl.inputs["Normal"])
-        return m
+        def _build(m):
+            nt_fl = m.node_tree; bs_fl = nt_fl.nodes["Principled BSDF"]
+            ti_fl = nt_fl.nodes.new("ShaderNodeTexImage")
+            ti_fl.image = bkit._load_img(os.path.join(TEX_DIR, fname), "sRGB")
+            geom_fl = nt_fl.nodes.new("ShaderNodeNewGeometry")
 
-    for fkey, fname in (
-        ("foam_seafood", "hk_foam_box_label.png"),
-        ("foam_shrimp", "hk_foam_box_shrimp.png"),
-        ("foam_lobster", "hk_foam_box_lobster.png"),
-        ("foam_garoupa", "hk_foam_box_garoupa.png"),
-    ):
-        mats[fkey] = _make_distressed_foam_label_mat(fkey, fname)
+            # Separate HSV to isolate low-saturation neutral foam background vs colored stencil ink ('海鮮' blue / '鮮蝦' red / tape)!
+            sep_hsv = nt_fl.nodes.new("ShaderNodeSeparateColor"); sep_hsv.mode = "HSV"
+            nt_fl.links.new(ti_fl.outputs["Color"], sep_hsv.inputs["Color"])
+            rmp_sat = nt_fl.nodes.new("ShaderNodeMapRange")
+            rmp_sat.inputs["From Min"].default_value = 0.10; rmp_sat.inputs["From Max"].default_value = 0.28
+            rmp_sat.inputs["To Min"].default_value = 1.0; rmp_sat.inputs["To Max"].default_value = 0.0; rmp_sat.clamp = True
+            nt_fl.links.new(sep_hsv.outputs[1], rmp_sat.inputs["Value"])  # Saturation
+            rmp_val = nt_fl.nodes.new("ShaderNodeMapRange")
+            rmp_val.inputs["From Min"].default_value = 0.14; rmp_val.inputs["From Max"].default_value = 0.30
+            rmp_val.inputs["To Min"].default_value = 0.0; rmp_val.inputs["To Max"].default_value = 1.0; rmp_val.clamp = True
+            nt_fl.links.new(sep_hsv.outputs[2], rmp_val.inputs["Value"])  # Value
+            bg_mask = nt_fl.nodes.new("ShaderNodeMath"); bg_mask.operation = "MULTIPLY"; bg_mask.use_clamp = True
+            nt_fl.links.new(rmp_sat.outputs["Result"], bg_mask.inputs[0])
+            nt_fl.links.new(rmp_val.outputs["Result"], bg_mask.inputs[1])
 
-    # HK Red-Roof Cream Public Light Bus ('旺角 小巴') materials — authentic cream/red rain grime + crisp stencil readability!
-    mats["minibus_cream"] = make_weathered_bus_paint(
-        "minibus_cream", "#DDD0A8", metallic=0.08, rough_lo=0.22, rough_hi=0.48,
-        coat=0.86, coat_rough=0.08, skirt_grime=0.56
-    )
-    mats["minibus_red"] = make_weathered_bus_paint(
-        "minibus_red", "#A81E1E", metallic=0.14, rough_lo=0.20, rough_hi=0.42,
-        coat=0.90, coat_rough=0.06, skirt_grime=0.34
-    )
-    mats["minibus_ceil_dim"] = bkit.make_simple_pbr(
-        f"{AREA}_minibus_ceil_dim", (0.95, 0.85, 0.65), rough=0.30,
-        emit=(1.0, 0.82, 0.50), emit_strength=1.65
-    )
-    mats["minibus_stripe_grn"] = bkit.make_simple_pbr(f"{AREA}_minibus_stripe_grn", hex_lin("#1A663B"), rough=0.30, coat=0.72)
-    m_mbr = bpy.data.materials.new(f"{AREA}_minibus_route")
-    nt = m_mbr.node_tree
-    bs = nt.nodes["Principled BSDF"]
-    ti = nt.nodes.new("ShaderNodeTexImage")
-    ti.image = bkit._load_img(os.path.join(TEX_DIR, "hk_minibus_route.png"), "sRGB")
-    nt.links.new(ti.outputs["Color"], bs.inputs["Base Color"])
-    nt.links.new(ti.outputs["Color"], bs.inputs["Emission Color"])
-    bs.inputs["Emission Strength"].default_value = 16.0
-    bs.inputs["Roughness"].default_value = 0.14
-    mats["minibus_route"] = m_mbr
+            # Lift neutral background cleanly to weathered WHITE EPS (#E0E4E8) while keeping ink crisp!
+            mix_wh = nt_fl.nodes.new("ShaderNodeMix"); mix_wh.data_type = "RGBA"
+            mix_wh.inputs[7].default_value = (*hex_lin("#E0E4E8"), 1.0)
+            nt_fl.links.new(bg_mask.outputs["Value"], mix_wh.inputs["Factor"])
+            nt_fl.links.new(ti_fl.outputs["Color"], mix_wh.inputs[6])
+
+            # Subtle mottled rust/seawater grime patches matching foam_box_base (world Position so bkit batches foam labels!)
+            ns_fl = nt_fl.nodes.new("ShaderNodeTexNoise")
+            ns_fl.inputs["Scale"].default_value = 8.5; ns_fl.inputs["Detail"].default_value = 8.0; ns_fl.inputs["Roughness"].default_value = 0.72
+            nt_fl.links.new(geom_fl.outputs["Position"], ns_fl.inputs["Vector"])
+            rmp_fl = nt_fl.nodes.new("ShaderNodeMapRange")
+            rmp_fl.inputs["From Min"].default_value = 0.56; rmp_fl.inputs["From Max"].default_value = 0.84
+            rmp_fl.inputs["To Min"].default_value = 0.0; rmp_fl.inputs["To Max"].default_value = 0.40; rmp_fl.clamp = True
+            nt_fl.links.new(ns_fl.outputs["Fac"], rmp_fl.inputs["Value"])
+            mix_fl = nt_fl.nodes.new("ShaderNodeMix"); mix_fl.data_type = "RGBA"
+            mix_fl.inputs[7].default_value = (*hex_lin("#58331B"), 1.0)
+            nt_fl.links.new(rmp_fl.outputs["Result"], mix_fl.inputs["Factor"])
+            nt_fl.links.new(mix_wh.outputs[2], mix_fl.inputs[6])
+            nt_fl.links.new(mix_fl.outputs[2], bs_fl.inputs["Base Color"])
+
+            bs_fl.inputs["Roughness"].default_value = 0.72
+            if "Coat Weight" in bs_fl.inputs:
+                bs_fl.inputs["Coat Weight"].default_value = 0.22; bs_fl.inputs["Coat Roughness"].default_value = 0.22
+            vor_fl = nt_fl.nodes.new("ShaderNodeTexVoronoi"); vor_fl.inputs["Scale"].default_value = 165.0
+            nt_fl.links.new(geom_fl.outputs["Position"], vor_fl.inputs["Vector"])
+            bmp_fl = nt_fl.nodes.new("ShaderNodeBump"); bmp_fl.inputs["Strength"].default_value = 0.24; bmp_fl.inputs["Distance"].default_value = 0.0020
+            nt_fl.links.new(vor_fl.outputs["Distance"], bmp_fl.inputs["Height"])
+            nt_fl.links.new(bmp_fl.outputs["Normal"], bs_fl.inputs["Normal"])
+        return _cached_mat(f"{AREA}_{fkey}", _build)
+
+    mats["foam_seafood"] = _make_distressed_foam_label_mat("foam_seafood", "hk_foam_box_label.png")
+    mats["foam_shrimp"] = _make_distressed_foam_label_mat("foam_shrimp", "hk_foam_box_shrimp.png")
+    mats["foam_lobster"] = mats["foam_seafood"]
+    mats["foam_garoupa"] = mats["foam_shrimp"]
+
+    # HK Red-Roof Cream Public Light Bus ('旺角 小巴') route & stencil decals
+    def _build_minibus_route(m_mbr):
+        nt = m_mbr.node_tree; bs = nt.nodes["Principled BSDF"]
+        ti = nt.nodes.new("ShaderNodeTexImage")
+        ti.image = bkit._load_img(os.path.join(TEX_DIR, "hk_minibus_route.png"), "sRGB")
+        nt.links.new(ti.outputs["Color"], bs.inputs["Base Color"])
+        nt.links.new(ti.outputs["Color"], bs.inputs["Emission Color"])
+        bs.inputs["Emission Strength"].default_value = 16.0
+        bs.inputs["Roughness"].default_value = 0.14
+    mats["minibus_route"] = _cached_mat(f"{AREA}_minibus_route", _build_minibus_route)
     mats["minibus_stencil"] = make_alpha_decal("minibus_stencil", "hk_minibus_stencil.png", rough=0.32, coat=0.60, emit_s=0.16)
-
-    # Delivery Scooter materials
-    mats["scooter_red"] = make_wet_car_paint("scooter_red", hex_lin("#781A1C"), metallic=0.30, rough=0.26, coat=0.82, coat_rough=0.10)
-    mats["scooter_navy"] = make_wet_car_paint("scooter_navy", hex_lin("#222E3E"), metallic=0.36, rough=0.28, coat=0.78, coat_rough=0.10)
-    mats["thermal_silver"] = bkit.make_simple_pbr(f"{AREA}_thermal_silver", hex_lin("#9BA2A8"), rough=0.32, metallic=0.82, coat=0.45)
 
     return mats
 
@@ -2711,13 +2271,13 @@ def _lamp_surface(col, root, name, mat, direction, x, y, z, w, h, depth, wrap=0)
     return obj
 
 
-def _vehicle_practical(col, root, name, side, brake=False, beam_energy=280.0):
+def _vehicle_practical(col, root, name, side, brake=False, beam_energy=280.0, spot_deg=56.0, aim_z=-0.21):
     ld = bpy.data.lights.new(name, "AREA" if brake else "SPOT")
     if brake:
         ld.energy = 9.0
         ld.color = (1.0, 0.014, 0.004)
         ld.shape = 'RECTANGLE'
-        ld.size, ld.size_y = 0.38, 0.08
+        ld.size, ld.size_y = 0.34, 0.07
         ld.spread = math.radians(65.0)
         pos, aim = (-2.34, side * 0.56, 0.618), (-1, side * 0.045, -0.46)
     else:
@@ -2725,8 +2285,8 @@ def _vehicle_practical(col, root, name, side, brake=False, beam_energy=280.0):
         ld.use_temperature = True
         ld.temperature = 3400
         ld.shadow_soft_size = 0.075
-        ld.spot_size, ld.spot_blend = math.radians(56.0), 0.72
-        pos, aim = (2.34, side * 0.588, 0.645), (1.0, 0.04 * side, -0.21)
+        ld.spot_size, ld.spot_blend = math.radians(spot_deg), 0.70
+        pos, aim = (2.34, side * 0.588, 0.645), (1.0, 0.03 * side, aim_z)
     obj = bpy.data.objects.new(name, ld)
     obj.location = pos
     obj.rotation_euler = Vector(aim).to_track_quat('-Z', 'Y').to_euler()
@@ -2737,10 +2297,10 @@ def _vehicle_practical(col, root, name, side, brake=False, beam_energy=280.0):
 
 
 def _taxi_optics_template(col, mats, root, opaque_objs, brake_int_objs, tail_int_objs, lenses_front, lenses_rear_brake, lenses_rear_tail):
-    """Builds Crown Comfort headlamp & recessed 6-cell jewel-like taillight optics into template buckets:
-    - Enlarged +12% fluted headlamps with full 4-sided gleaming chrome bezels (Shot 01 KF 3627!)
-    - Deepened recessed black rubber gasket frame + 6-cell dark divider grid around fluted translucent
-      ruby/amber taillight lenses (Shot 05 LD 7281!)"""
+    """Builds Crown Comfort headlamp & compact recessed multi-chamber faceted ruby/amber/reverse taillight optics:
+    - Enlarged fluted headlamps with 4-sided gleaming chrome bezels (Shot 01 KF 3627)
+    - Sleek, compact horizontal multi-chamber taillight clusters (z=0.562..0.742, y=0.326..0.786) with crisp
+      beveled chrome bezel trim, recessed parabolic chrome bowls & dark-ruby faceted acrylic lenses (Shot 05 LD 7281!)"""
     for sy in (-1, 1):
         pre = f"_tpl_tx_{sy}_"
         def housing(n, x0, x1, y0, y1, z0, z1):
@@ -2755,88 +2315,80 @@ def _taxi_optics_template(col, mats, root, opaque_objs, brake_int_objs, tail_int
             opaque_objs.append(obj)
             return obj
 
-        # 1. Enlarged (+12%) Front Recessed Fluted Parabolic Headlamps + 4-Sided Chrome Bezels + Corner Indicators
+        # 1. Front Recessed Fluted Parabolic Headlamps + 4-Sided Chrome Bezels + Corner Indicators
         housing("head_bezel", 2.175, 2.290, 0.415, 0.765, 0.532, 0.764)
         housing("corner_bezel", 2.155, 2.268, 0.755, 0.842, 0.544, 0.750)
-        # Crisp 4-sided gleaming chrome headlamp surround framing the enlarged recessed fluted glass
         add_op(fast_box(pre + "hl_chr_t", col, 2.280, 2.298, sy * 0.416, sy * 0.764, 0.756, 0.766, mats["chrome_bright"], bevel=0.002))
         add_op(fast_box(pre + "hl_chr_b", col, 2.280, 2.298, sy * 0.416, sy * 0.764, 0.530, 0.540, mats["chrome_bright"], bevel=0.002))
         add_op(fast_box(pre + "hl_chr_i", col, 2.280, 2.298, sy * 0.414, sy * 0.424, 0.532, 0.764, mats["chrome_bright"], bevel=0.002))
         add_op(fast_box(pre + "hl_chr_o", col, 2.280, 2.298, sy * 0.756, sy * 0.766, 0.532, 0.764, mats["chrome_bright"], bevel=0.002))
-        # Deep recessed chrome parabolic reflector bowl + glowing 3400K incandescent filament core
-        opaque_objs.append(_lamp_surface(col, root, pre + "parabolic", mats["lamp_reflector_hl"], 1, 2.248, sy * 0.590, 0.648, 0.312, 0.196, 0.040))
+        opaque_objs.append(_lamp_surface(col, root, pre + "parabolic", mats["chrome_bright"], 1, 2.248, sy * 0.590, 0.648, 0.312, 0.196, 0.040))
         add_op(fast_cyl(
             pre + "filament", col, (2.275, sy * 0.590, 0.648), 0.022, 0.026, mats["bulb_warm_core"],
             rot=(0, math.pi / 2, 0), verts=24, bevel=0.005
         ))
-        # Individual front fluted lenses (kept unmerged so Generated coords center cleanly on each lamp!)
         o_hl = _lamp_surface(col, root, pre + "halogen", mats["lens_headlight_clear"], 1, 2.298, sy * 0.590, 0.648, 0.318, 0.200, -0.010)
         o_ind = _lamp_surface(col, root, pre + "indicator", mats["lens_amber_front"], 1, 2.300, sy * 0.802, 0.648, 0.112, 0.174, -0.008, 0.105)
         lenses_front.append((f"{sy}_halogen", o_hl))
         lenses_front.append((f"{sy}_indicator", o_ind))
 
-        # 2. Deepened Recessed Multi-Chamber 6-Cell Jewel-Like Crown Comfort Taillights (Shot 05 LD 7281!)
-        # Backing housing sits cleanly BEHIND reflectors (-2.248..-2.172) so fluted lenses (-2.295..-2.285) shine 100% unobstructed!
-        housing("stop_bezel", -2.248, -2.172, 0.304, 0.816, 0.528, 0.792)
-        # Deep proud black rubber outer gasket frame (-2.312..-2.276) casting crisp dark recess around translucent lenses!
-        add_op(fast_box(pre + "gask_t", col, -2.312, -2.276, sy * 0.302, sy * 0.818, 0.780, 0.794, mats["rubber_wet"], bevel=0.003))
-        add_op(fast_box(pre + "gask_b", col, -2.312, -2.276, sy * 0.302, sy * 0.818, 0.526, 0.540, mats["rubber_wet"], bevel=0.003))
-        add_op(fast_box(pre + "gask_i", col, -2.312, -2.276, sy * 0.302, sy * 0.316, 0.526, 0.794, mats["rubber_wet"], bevel=0.003))
-        add_op(fast_box(pre + "gask_o", col, -2.312, -2.276, sy * 0.804, sy * 0.818, 0.526, 0.794, mats["rubber_wet"], bevel=0.003))
-        # Crisp recessed black 6-cell horizontal + vertical chamber divider grid proud of translucent lenses (matches Gold 05!)
-        add_op(fast_box(pre + "div_h",  col, -2.307, -2.250, sy * 0.314, sy * 0.806, 0.654, 0.664, mats["lamp_housing"], bevel=0.0015))
-        add_op(fast_box(pre + "div_v1", col, -2.306, -2.250, sy * 0.447, sy * 0.456, 0.538, 0.782, mats["lamp_housing"], bevel=0.0015))
-        add_op(fast_box(pre + "div_v2", col, -2.306, -2.250, sy * 0.623, sy * 0.632, 0.538, 0.782, mats["lamp_housing"], bevel=0.0015))
-        # Subtle recessed hairline chrome trim accents tucked inside dark rubber gasket
-        add_op(fast_box(pre + "chr_t",  col, -2.303, -2.290, sy * 0.316, sy * 0.804, 0.777, 0.781, mats["chrome_bright"]))
-        add_op(fast_box(pre + "chr_b",  col, -2.303, -2.290, sy * 0.316, sy * 0.804, 0.539, 0.543, mats["chrome_bright"]))
-        add_op(fast_box(pre + "chr_m",  col, -2.308, -2.302, sy * 0.316, sy * 0.804, 0.6575, 0.6605, mats["chrome_bright"]))
+        # 2. Compact, Sleek Recessed Multi-Chamber Faceted Crown Comfort Taillights (Shot 05 LD 7281!)
+        #    30% slimmer vertically (z=0.562..0.742, y=0.326..0.786) with crisp beveled chrome trim & dark-ruby depth!
+        housing("stop_bezel", -2.248, -2.172, 0.326, 0.786, 0.562, 0.742)
+        # Sleek dark rubber outer gasket housing recessed cleanly into rear fascia
+        add_op(fast_box(pre + "gask_t", col, -2.308, -2.272, sy * 0.324, sy * 0.788, 0.734, 0.744, mats["rubber_wet"], bevel=0.003))
+        add_op(fast_box(pre + "gask_b", col, -2.308, -2.272, sy * 0.324, sy * 0.788, 0.560, 0.570, mats["rubber_wet"], bevel=0.003))
+        add_op(fast_box(pre + "gask_i", col, -2.308, -2.272, sy * 0.324, sy * 0.335, 0.560, 0.744, mats["rubber_wet"], bevel=0.003))
+        add_op(fast_box(pre + "gask_o", col, -2.308, -2.272, sy * 0.777, sy * 0.788, 0.560, 0.744, mats["rubber_wet"], bevel=0.003))
+        # Crisp beveled chrome bezel perimeter & slim horizontal mid-bar trim (authentic YXS10 Crown Comfort optics!)
+        add_op(fast_box(pre + "chr_t",  col, -2.310, -2.292, sy * 0.332, sy * 0.780, 0.731, 0.737, mats["chrome_bright"], bevel=0.0015))
+        add_op(fast_box(pre + "chr_b",  col, -2.310, -2.292, sy * 0.332, sy * 0.780, 0.567, 0.573, mats["chrome_bright"], bevel=0.0015))
+        add_op(fast_box(pre + "chr_i",  col, -2.310, -2.292, sy * 0.332, sy * 0.338, 0.567, 0.737, mats["chrome_bright"], bevel=0.0015))
+        add_op(fast_box(pre + "chr_o",  col, -2.310, -2.292, sy * 0.774, sy * 0.780, 0.567, 0.737, mats["chrome_bright"], bevel=0.0015))
+        add_op(fast_box(pre + "chr_m",  col, -2.306, -2.290, sy * 0.336, sy * 0.776, 0.648, 0.654, mats["chrome_bright"], bevel=0.0015))
+        # Fine recessed internal optical chamber partitions (tucked cleanly BEHIND lens face — NO clunky Lego grid!)
+        add_op(fast_box(pre + "div_h",  col, -2.296, -2.250, sy * 0.336, sy * 0.776, 0.647, 0.655, mats["lamp_housing"], bevel=0.001))
+        add_op(fast_box(pre + "div_v1", col, -2.295, -2.250, sy * 0.448, sy * 0.454, 0.572, 0.732, mats["lamp_housing"], bevel=0.001))
+        add_op(fast_box(pre + "div_v2", col, -2.295, -2.250, sy * 0.616, sy * 0.622, 0.572, 0.732, mats["lamp_housing"], bevel=0.001))
 
-        # Upper 3 chambers (common across braking & non-braking) + Lower ruby brake/tail bar (braking vs non-braking!)
+        # Upper 3 recessed faceted chambers: inner clear reverse, middle ruby running, outer amber turn!
         for n, lo, hi, bottom, top, key in (
-            ("reverse", 0.318, 0.446, 0.664, 0.776, "lens_clear_fluted"),
-            ("upper",   0.457, 0.622, 0.664, 0.776, "lens_red_tail"),
-            ("turn",    0.633, 0.802, 0.664, 0.776, "lens_amber_turn"),
+            ("reverse", 0.338, 0.448, 0.654, 0.731, "lens_clear_fluted"),
+            ("upper",   0.454, 0.616, 0.654, 0.731, "lens_red_tail"),
+            ("turn",    0.622, 0.774, 0.654, 0.731, "lens_amber_turn"),
         ):
             y_c, z_c = sy * (lo + hi) * 0.5, (bottom + top) * 0.5
             w_ch, h_ch = (hi - lo), (top - bottom)
-            reflector = "lamp_reflector" if n == "reverse" else ("lamp_reflector_amber" if n == "turn" else "lamp_reflector_tail")
-            opaque_objs.append(_lamp_surface(col, root, pre + n + "_ref", mats[reflector], -1, 2.254, y_c, z_c, w_ch * 0.96, h_ch * 0.94, 0.024))
+            opaque_objs.append(_lamp_surface(col, root, pre + n + "_ref", mats["chrome_bright"], -1, 2.256, y_c, z_c, w_ch * 0.92, h_ch * 0.90, 0.022))
             if n != "reverse":
                 bulb = "bulb_amber_core" if n == "turn" else "bulb_tail_core"
-                add_op(fast_box(
-                    pre + n + "_filbar", col, -2.276, -2.266,
-                    sy * (lo + 0.018), sy * (hi - 0.018), z_c - 0.014, z_c + 0.014,
-                    mats[bulb], bevel=0.004
+                add_op(fast_cyl(
+                    pre + n + "_bulb", col, (-2.274, y_c, z_c), 0.011, 0.016,
+                    mats[bulb], rot=(0, math.pi * 0.5, 0), verts=14, bevel=0.003
                 ))
-            # Recessed fluted lens tucked cleanly inside the proud dark gasket (-2.295..-2.285 vs gasket -2.312!)
-            lens_o = fast_box(pre + n + "_glass", col, -2.295, -2.285, sy * lo, sy * hi, bottom, top, mats[key], bevel=0.002)
+            # Beveled recessed faceted acrylic lens tucked 1.4cm behind chrome bezel rim!
+            lens_o = fast_box(pre + n + "_glass", col, -2.298, -2.284, sy * lo, sy * hi, bottom, top, mats[key], bevel=0.005)
             lens_o.parent = root
             lenses_rear_brake.append((f"{sy}_{n}", lens_o))
             lenses_rear_tail.append((f"{sy}_{n}", lens_o))
 
-        # Lower 3-chamber horizontal ruby brake/tail bar (braking vs non-braking reflector/filament/lens!)
-        for bi, (lo, hi) in enumerate(((0.318, 0.446), (0.457, 0.622), (0.633, 0.802))):
-            y_c, z_c = sy * (lo + hi) * 0.5, (0.543 + 0.654) * 0.5
-            w_ch, h_ch = (hi - lo), (0.654 - 0.543)
-            # Braking internals
-            o_rb = _lamp_surface(col, root, pre + f"brk{bi}_ref_b", mats["lamp_reflector_red"], -1, 2.254, y_c, z_c, w_ch * 0.96, h_ch * 0.94, 0.024)
-            brake_int_objs.append(o_rb)
-            o_fb = fast_box(pre + f"brk{bi}_fil_b", col, -2.276, -2.266, sy * (lo + 0.018), sy * (hi - 0.018), z_c - 0.015, z_c + 0.015, mats["bulb_red_core"], bevel=0.004)
+        # Lower 3-chamber recessed ruby brake/tail optics behind beveled dark-ruby faceted lenses!
+        for bi, (lo, hi) in enumerate(((0.338, 0.448), (0.454, 0.616), (0.622, 0.774))):
+            y_c, z_c = sy * (lo + hi) * 0.5, (0.573 + 0.648) * 0.5
+            w_ch, h_ch = (hi - lo), (0.648 - 0.573)
+            opaque_objs.append(_lamp_surface(col, root, pre + f"brk{bi}_ref", mats["chrome_bright"], -1, 2.256, y_c, z_c, w_ch * 0.92, h_ch * 0.90, 0.022))
+            o_fb = fast_cyl(pre + f"brk{bi}_fil_b", col, (-2.274, y_c, z_c), 0.013, 0.018, mats["bulb_red_core"], rot=(0, math.pi * 0.5, 0), verts=14, bevel=0.003)
             o_fb.parent = root; brake_int_objs.append(o_fb)
-            # Non-braking tail internals
-            o_rt = _lamp_surface(col, root, pre + f"brk{bi}_ref_t", mats["lamp_reflector_tail"], -1, 2.254, y_c, z_c, w_ch * 0.96, h_ch * 0.94, 0.024)
-            tail_int_objs.append(o_rt)
-            o_ft = fast_box(pre + f"brk{bi}_fil_t", col, -2.276, -2.266, sy * (lo + 0.018), sy * (hi - 0.018), z_c - 0.014, z_c + 0.014, mats["bulb_tail_core"], bevel=0.004)
+            o_ft = fast_cyl(pre + f"brk{bi}_fil_t", col, (-2.274, y_c, z_c), 0.010, 0.014, mats["bulb_tail_core"], rot=(0, math.pi * 0.5, 0), verts=14, bevel=0.003)
             o_ft.parent = root; tail_int_objs.append(o_ft)
 
-        # Single continuous lower ruby fluted glass lens bar behind the proud 6-cell vertical divider grid!
-        l_brk = fast_box(pre + "brake_bar_glass_b", col, -2.295, -2.285, sy * 0.318, sy * 0.802, 0.543, 0.654, mats["lens_red_brake"], bevel=0.002)
-        l_brk.parent = root
-        lenses_rear_brake.append((f"{sy}_brake_bar", l_brk))
-        l_tail = fast_box(pre + "brake_bar_glass_t", col, -2.295, -2.285, sy * 0.318, sy * 0.802, 0.543, 0.654, mats["lens_red_tail"], bevel=0.002)
-        l_tail.parent = root
-        lenses_rear_tail.append((f"{sy}_brake_bar", l_tail))
+            # Individual beveled chamber lenses so each chamber has its own crisp recessed incandescent focal hotspot!
+            l_brk = fast_box(pre + f"brk{bi}_glass_b", col, -2.298, -2.284, sy * lo, sy * hi, 0.573, 0.648, mats["lens_red_brake"], bevel=0.005)
+            l_brk.parent = root
+            lenses_rear_brake.append((f"{sy}_brk{bi}", l_brk))
+            l_tail = fast_box(pre + f"brk{bi}_glass_t", col, -2.298, -2.284, sy * lo, sy * hi, 0.573, 0.648, mats["lens_red_tail"], bevel=0.005)
+            l_tail.parent = root
+            lenses_rear_tail.append((f"{sy}_brk{bi}", l_tail))
 
 
 def _get_taxi_template(mats):
@@ -2912,13 +2464,13 @@ def _get_taxi_template(mats):
         return 0.840 - 0.112 * (u ** 1.85)
 
     def _deck_crown(px):
-        # Transverse crown on hood (+44mm) & rear trunk (+48mm with smooth longitudinal roll-off at fascia!)
+        # Slightly fuller soft transverse crown on hood (+52mm) & rear trunk (+50mm) for rounded stamped steel highlights!
         if px <= -1.46:
             u_t = max(0.0, min(1.0, (px + 2.26) / 0.80))
-            return 0.026 + 0.024 * math.sin(math.pi * u_t)
+            return 0.028 + 0.024 * math.sin(math.pi * u_t)
         if px >= 1.06:
             u_h = max(0.0, min(1.0, (2.26 - px) / 1.20))
-            return 0.026 + 0.020 * math.sin(math.pi * min(1.0, u_h * 1.15))
+            return 0.032 + 0.022 * math.sin(math.pi * min(1.0, u_h * 1.15))
         return 0.0
 
     arch_offs = [round(arch_r * math.cos(math.pi * (1.0 - k / 22.0)), 4) for k in range(23)]
@@ -3020,7 +2572,7 @@ def _get_taxi_template(mats):
     add_uv_box(me_body, scale=0.5)
     body_obj = bpy.data.objects.new("_tpl_tx_body_red", me_body)
     body_obj.data.materials.append(mats["taxi_red"])
-    _weighted_finish(body_obj, 0.014)
+    _weighted_finish(body_obj, 0.018)
     tmp_col.objects.link(body_obj); add_op(body_obj)
 
     for wx in (-wb_half, wb_half):
@@ -3335,11 +2887,11 @@ def _get_taxi_template(mats):
     sw_pts.append(sw_pts[0])
     add_op(bkit.add_neon_tube_path("_tpl_tx_swheel", tmp_col, sw_pts, radius=0.016, mat=mats["rubber_wet"]))
 
-    # High-mounted third brake light (housing common, lens kept individual for Generated coords)
-    add_op(fast_box("_tpl_tx_b3_case", tmp_col, -1.44, -1.36, -0.14, 0.14, 0.94, 0.995, mats["lamp_housing"], bevel=0.008))
-    b3_b = fast_box("_tpl_tx_b3_lens_b", tmp_col, -1.446, -1.432, -0.115, 0.115, 0.954, 0.980, mats["lens_red_brake"], bevel=0.003)
+    # Sleek low-profile high-mounted third brake light tucked cleanly inside rear deck glass
+    add_op(fast_box("_tpl_tx_b3_case", tmp_col, -1.43, -1.36, -0.105, 0.105, 0.942, 0.974, mats["lamp_housing"], bevel=0.006))
+    b3_b = fast_box("_tpl_tx_b3_lens_b", tmp_col, -1.436, -1.424, -0.090, 0.090, 0.949, 0.966, mats["lens_red_tail"], bevel=0.002)
     b3_b.parent = root; lenses_rear_brake.append(("b3_lens", b3_b))
-    b3_t = fast_box("_tpl_tx_b3_lens_t", tmp_col, -1.446, -1.432, -0.115, 0.115, 0.954, 0.980, mats["lens_red_tail"], bevel=0.003)
+    b3_t = fast_box("_tpl_tx_b3_lens_t", tmp_col, -1.436, -1.424, -0.090, 0.090, 0.949, 0.966, mats["lens_red_tail"], bevel=0.002)
     b3_t.parent = root; lenses_rear_tail.append(("b3_lens", b3_t))
 
     # Both FOR HIRE placard variants ('left' & 'right') pre-merged into 2 shared meshes!
@@ -3649,7 +3201,7 @@ def build_hk_taxi(col, mats, tag, x, y, yaw_deg, rear_plate_key="plate_y1", brak
     o_pr.material_slots[0].link = 'OBJECT'
     o_pr.material_slots[0].material = mats[rear_plate_key]
 
-    # Practical headlamps / brake lights per hero taxi
+    # Practical headlamps / brake lights per hero taxi (strictly <= 6 vehicle lights total; bg_D lowered to 40W narrow downward beam!)
     for sy in (-1, 1):
         pre = f"{AREA}_taxi_{tag}_{sy}_"
         if tag == "corridor_C":
@@ -3657,7 +3209,7 @@ def build_hk_taxi(col, mats, tag, x, y, yaw_deg, rear_plate_key="plate_y1", brak
         if tag == "hero_A":
             _vehicle_practical(col, root, pre + "halogen_spot", sy, brake=False, beam_energy=330.0)
         elif tag == "bg_D":
-            _vehicle_practical(col, root, pre + "halogen_spot", sy, brake=False, beam_energy=150.0)
+            _vehicle_practical(col, root, pre + "halogen_spot", sy, brake=False, beam_energy=40.0, spot_deg=34.0, aim_z=-0.48)
 
     # 4 Full-Size 15" Grounded Multi-Spoke Wheels (reusing 3 shared wheel meshes!)
     wheel_r = 0.312
@@ -3672,55 +3224,21 @@ def build_hk_taxi(col, mats, tag, x, y, yaw_deg, rear_plate_key="plate_y1", brak
             )
             wheel_pivs.append(wp)
 
-    # Arcing Backlit Front-Tire Water Splash Fan (Shot 01 KF 3627) OR Soft Exhaust + Wet Tire Mist (Shot 05 LD 7281)!
+    # Frothy Multi-Cluster Misty Tire Spray (Shot 01 KF 3627 — ZERO stiff fan-cards!) OR Subtle Wispy Rear Exhaust Plume (Shot 05 LD 7281)!
     if spray_mode == "front_left":
-        # 1) 4 Curved 3D arcing splash ribbons flaring upward & backward from front-left tire contact patch
-        #    (merged into 1 clean mesh, ~2.5x stronger backlit visibility, ZERO floating white confetti dots!)
-        bm_sp = bmesh.new()
-        uv_sp = bm_sp.loops.layers.uv.new("UVMap")
-        nu, nv = 16, 6
-        for length, height, flare_y, pitch_lift, z_base, y_off in (
-            (1.42, 0.44, 0.28, 0.11, 0.012, 0.870),  # Primary high backlit arcing spray curtain
-            (1.24, 0.38, 0.42, 0.08, 0.008, 0.880),  # Outer wide flaring spray veil
-            (1.06, 0.32, 0.16, 0.13, 0.018, 0.862),  # Inner wheel-arch hugging mist fan
-            (1.36, 0.19, 0.34, 0.03, 0.006, 0.878),  # Low frothy contact-patch wet road wake
-        ):
-            grid_sp = []
-            for iu in range(nu + 1):
-                u = iu / nu
-                px = (wb_half - 0.06) - length * u
-                py_c = y_off + flare_y * (u ** 0.76)
-                arc_z = pitch_lift * math.sin(min(1.0, u * 1.05) * math.pi * 0.86)
-                col_v = []
-                for iv in range(nv + 1):
-                    v = iv / nv
-                    py = py_c + 0.072 * math.sin(v * math.pi * 0.65) * (0.4 + 0.6 * u)
-                    pz = z_base + arc_z + height * v * (0.55 + 0.45 * math.sin(min(1.0, u * 1.15) * math.pi * 0.82))
-                    col_v.append(bm_sp.verts.new((px, py, pz)))
-                grid_sp.append(col_v)
-            for iu in range(nu):
-                for iv in range(nv):
-                    f = bm_sp.faces.new((grid_sp[iu][iv], grid_sp[iu + 1][iv], grid_sp[iu + 1][iv + 1], grid_sp[iu][iv + 1]))
-                    u0, u1 = iu / nu, (iu + 1) / nu
-                    v0, v1 = iv / nv, (iv + 1) / nv
-                    for lp, uv in zip(f.loops, ((u0, v0), (u1, v0), (u1, v1), (u0, v1))):
-                        lp[uv_sp].uv = uv
-        bmesh.ops.recalc_face_normals(bm_sp, faces=bm_sp.faces)
-        me_sp = bpy.data.meshes.new(f"{AREA}_taxi_{tag}_spray_fan_me")
-        bm_sp.to_mesh(me_sp); bm_sp.free()
-        o_sp = bpy.data.objects.new(f"{AREA}_taxi_{tag}_spray_fan", me_sp)
-        o_sp.data.materials.append(mats["water_spray_card"])
-        set_smooth(o_sp)
-        o_sp.visible_shadow = False
-        col.objects.link(o_sp); o_sp.parent = root
-
-        # 2) Forward-scattering volumetric spray mist core hugging road right behind front-left contact patch!
-        for mi, (mloc, mscale, mrot) in enumerate((
-            ((wb_half - 0.30, +0.96, 0.115), (0.86, 0.28, 0.22), (math.radians(-4.0), math.radians(8.0), math.radians(-12.0))),
-            ((wb_half - 0.82, +1.08, 0.145), (1.04, 0.34, 0.26), (math.radians(-3.0), math.radians(5.0), math.radians(-14.0))),
-        )):
+        # 1) 7 Staggered frothy turbulent volumetric spray-mist clusters billowing behind front-left contact patch!
+        mist_clusters = (
+            ((wb_half - 0.18, +0.92, 0.085), (0.56, 0.24, 0.17), (math.radians(-6.0), math.radians(10.0), math.radians(-10.0))),
+            ((wb_half - 0.38, +0.99, 0.120), (0.68, 0.30, 0.22), (math.radians(-4.0), math.radians(12.0), math.radians(-14.0))),
+            ((wb_half - 0.62, +1.06, 0.155), (0.76, 0.34, 0.24), (math.radians(-5.0), math.radians(8.0),  math.radians(-16.0))),
+            ((wb_half - 0.88, +1.12, 0.175), (0.82, 0.36, 0.26), (math.radians(-3.0), math.radians(6.0),  math.radians(-18.0))),
+            ((wb_half - 1.14, +1.18, 0.145), (0.72, 0.32, 0.22), (math.radians(-2.0), math.radians(4.0),  math.radians(-15.0))),
+            ((wb_half - 0.48, +0.89, 0.215), (0.52, 0.22, 0.18), (math.radians(-8.0), math.radians(16.0), math.radians(-8.0))),
+            ((wb_half - 0.78, +0.96, 0.080), (0.94, 0.28, 0.14), (math.radians(-2.0), math.radians(2.0),  math.radians(-12.0))),
+        )
+        for mi, (mloc, mscale, mrot) in enumerate(mist_clusters):
             bm_ms = bmesh.new()
-            bmesh.ops.create_uvsphere(bm_ms, u_segments=16, v_segments=12, radius=0.5)
+            bmesh.ops.create_uvsphere(bm_ms, u_segments=14, v_segments=10, radius=0.5)
             bmesh.ops.scale(bm_ms, vec=mscale, verts=bm_ms.verts)
             bmesh.ops.recalc_face_normals(bm_ms, faces=bm_ms.faces)
             me_ms = bpy.data.meshes.new(f"{AREA}_taxi_{tag}_spray_mist_{mi}_me")
@@ -3732,15 +3250,36 @@ def build_hk_taxi(col, mats, tag, x, y, yaw_deg, rear_plate_key="plate_y1", brak
             set_smooth(o_ms)
             o_ms.visible_shadow = False
             col.objects.link(o_ms); o_ms.parent = root
+
+        # 2) ~260 Fine sparkling frothy ballistic water droplets arcing out from front-left tire contact patch!
+        rng_dr = random.Random(f"{tag}_drops_r11")
+        bm_dr = bmesh.new()
+        for _ in range(260):
+            u = rng_dr.random() ** 0.78
+            dx = (wb_half - 0.06) - (0.10 + 1.28 * u)
+            dy = 0.855 + (0.04 + 0.36 * u) * rng_dr.uniform(0.55, 1.28)
+            arc_z = 0.28 * math.sin(min(1.0, u * 1.15) * math.pi * 0.85) * rng_dr.uniform(0.18, 1.15)
+            dz = max(0.010, 0.015 + arc_z + rng_dr.uniform(-0.025, 0.035))
+            r_d = rng_dr.uniform(0.0032, 0.0068) * (1.15 - 0.45 * u)
+            res = bmesh.ops.create_icosphere(bm_dr, subdivisions=1, radius=r_d)
+            bmesh.ops.scale(bm_dr, vec=(rng_dr.uniform(1.1, 2.2), rng_dr.uniform(0.7, 1.1), rng_dr.uniform(0.7, 1.1)), verts=res["verts"])
+            bmesh.ops.translate(bm_dr, vec=(dx, dy, dz), verts=res["verts"])
+        me_dr = bpy.data.meshes.new(f"{AREA}_taxi_{tag}_spray_drops_me")
+        bm_dr.to_mesh(me_dr); bm_dr.free()
+        o_dr = bpy.data.objects.new(f"{AREA}_taxi_{tag}_spray_drops", me_dr)
+        o_dr.data.materials.append(mats["crushed_ice"])
+        set_smooth(o_dr)
+        o_dr.visible_shadow = False
+        col.objects.link(o_dr); o_dr.parent = root
     elif spray_mode == "rear":
+        # Subtle wispy curling rear tailpipe exhaust steam plume trailing from (-2.26, -0.52, 0.23)!
         for ei, (eloc, escale, erot) in enumerate((
-            ((-2.56, -0.52, 0.25), (0.95, 0.48, 0.38), (0.0, math.radians(-8.0),  math.radians(4.0))),
-            ((-3.12, -0.46, 0.36), (1.35, 0.72, 0.56), (0.0, math.radians(-12.0), math.radians(10.0))),
-            ((-2.15, -0.78, 0.13), (1.10, 0.36, 0.24), (0.0, math.radians(-4.0),  0.0)),
-            ((-2.15, +0.78, 0.13), (1.10, 0.36, 0.24), (0.0, math.radians(-4.0),  0.0)),
+            ((-2.44, -0.52, 0.23), (0.58, 0.32, 0.26), (0.0, math.radians(-6.0),  math.radians(4.0))),
+            ((-2.82, -0.46, 0.29), (0.92, 0.52, 0.40), (0.0, math.radians(-10.0), math.radians(10.0))),
+            ((-3.30, -0.36, 0.37), (1.28, 0.72, 0.56), (0.0, math.radians(-14.0), math.radians(16.0))),
         )):
             bm_ex = bmesh.new()
-            bmesh.ops.create_uvsphere(bm_ex, u_segments=16, v_segments=12, radius=0.5)
+            bmesh.ops.create_uvsphere(bm_ex, u_segments=14, v_segments=10, radius=0.5)
             bmesh.ops.scale(bm_ex, vec=escale, verts=bm_ex.verts)
             bmesh.ops.recalc_face_normals(bm_ex, faces=bm_ex.faces)
             me_ex = bpy.data.meshes.new(f"{AREA}_taxi_{tag}_exhaust_vol_{ei}_me")
@@ -4529,7 +4068,7 @@ def build_alley_clutter_and_leaves(col, mats):
     for idx, (bx, by, yaw) in enumerate(metal_bins):
         build_alley_metal_bin(col, mats, f"alley_{idx:02d}", bx, by, yaw)
 
-    # Poly Haven trashbags tucked beside the deep alley bins
+    # Poly Haven trashbags tucked beside the deep alley bins (appended ONCE & instanced with shared rubber_wet mat!)
     tb_dir = os.path.join(ROOT, "assets", "ph", "trashbag")
     if os.path.isdir(tb_dir):
         bag_spots = [
@@ -4537,12 +4076,29 @@ def build_alley_clutter_and_leaves(col, mats):
             (al["x0"] + 0.40, 20.45, -35.0, 0.80),
             (al["x1"] - 0.40, 21.35, 65.0, 0.88),
         ]
-        for idx, (tx, ty, yaw, sc) in enumerate(bag_spots):
+        tx0, ty0, yaw0, sc0 = bag_spots[0]
+        _, tb_objs = bkit.append_ph_model(
+            "trashbag", f"{AREA}_tb_0", col,
+            location=(tx0, ty0, ground.z(tx0, ty0)), rotation=(0.0, 0.0, math.radians(yaw0)), scale=(sc0, sc0, sc0)
+        )
+        tb_meshes = [o for o in tb_objs if o.type == "MESH" and o.data]
+        for o in tb_meshes:
+            o.data.materials.clear()
+            o.data.materials.append(mats["rubber_wet"])
+        for idx, (tx, ty, yaw, sc) in enumerate(bag_spots[1:], start=1):
             gz = ground.z(tx, ty)
-            bkit.append_ph_model(
-                "trashbag", f"{AREA}_tb_{idx}", col,
-                location=(tx, ty, gz), rotation=(0.0, 0.0, math.radians(yaw)), scale=(sc, sc, sc)
-            )
+            tb_root = bpy.data.objects.new(f"{AREA}_tb_{idx}_root", None)
+            tb_root.location = (tx, ty, gz)
+            tb_root.rotation_euler = (0.0, 0.0, math.radians(yaw))
+            tb_root.scale = (sc, sc, sc)
+            col.objects.link(tb_root)
+            for mi, src_o in enumerate(tb_meshes):
+                inst = bpy.data.objects.new(f"{AREA}_tb_{idx}_{mi}", src_o.data)
+                inst.location = src_o.location
+                inst.rotation_euler = src_o.rotation_euler
+                inst.scale = src_o.scale
+                col.objects.link(inst)
+                inst.parent = tb_root
 
     # Damp curled fallen leaves hugging curb gutters & alley edges (single merged mesh)
     rng = random.Random(512)
@@ -4739,8 +4295,8 @@ def build_hk_open_fish_box(col, mats, tag, x, y, yaw_deg, label_key="foam_seafoo
     fast_box(f"{AREA}_ofb_{tag}_wl", col, -bw * 0.5, -bw * 0.5 + wt, -bd * 0.5 + wt * 0.6, bd * 0.5 - wt * 0.6, 0.030, bh, mats["foam_box_base"], bevel=0.012).parent = root
     fast_box(f"{AREA}_ofb_{tag}_wr", col, bw * 0.5 - wt, bw * 0.5, -bd * 0.5 + wt * 0.6, bd * 0.5 - wt * 0.6, 0.030, bh, mats["foam_box_base"], bevel=0.012).parent = root
 
-    # Recessed dark wet ice-melt base strictly inside cavity (crisp dark crevices between sparkling ice & silver fish!)
-    fast_box(f"{AREA}_ofb_{tag}_melt", col, -bw * 0.5 + wt, bw * 0.5 - wt, -bd * 0.5 + wt, bd * 0.5 - wt, 0.036, 0.178, mats["interior_dark"]).parent = root
+    # Recessed damp silvery-grey slush bed inside cavity so glistening crushed ice shards pop crisply!
+    fast_box(f"{AREA}_ofb_{tag}_melt", col, -bw * 0.5 + wt, bw * 0.5 - wt, -bd * 0.5 + wt, bd * 0.5 - wt, 0.036, 0.184, mats["galv_steel"]).parent = root
 
     # Stencil label panels on all 4 outer sides
     lmat = mats[label_key]
@@ -4883,17 +4439,15 @@ def build_hk_hawker_stall(
     col, mats, tag, x, y, yaw_deg=0.0, menu_pos="left_front", menu_rot_z=0.0,
     width=1.88, extra_menus=None, canopy_lift=0.0,
     pole_wf_y_off=0.0, custom_bulbs=None, valance_drop=0.15,
-    awning_slope=0.46, awning_front_extra=0.0, awning_side_extra=0.0, awning_sag=0.088, stall_scale=None
+    awning_slope=0.46, awning_front_extra=0.0, awning_side_extra=0.0, awning_sag=0.088, stall_scale=None,
+    front_end_valance=False, light_energy=42.0
 ):
     """Builds an authentic bustling steaming Hong Kong street-food hawker stall ('小食檔'):
-    - Stainless rolling cart (width 1.88..2.65m x 0.84m) on 4 swivel caster wheels, lower shelf,
-      red plastic wash bucket, blue LPG gas canister & stainless counter rim (z=0.88m)
-    - Sloped green-and-white striped vinyl rain tarp canopy on thin galvanized steel poles
-    - Three practical tungsten pendants
-    - Large crisp backlit '咖喱魚蛋 $15 / 燒賣 $15 / 雞蛋仔 $25' menu board(s) bolted cleanly to stall awning posts
-    - Glowing recessed steel trays piled high with golden curry fishballs, yellow siu mai,
-      vertical golden egg-waffle display rack, colorful squeeze sauce bottles, tongs & soft curling steam!
-    - Vendor animation and steam are owned by LIFE."""
+    - Closed weathered brushed stainless-steel rolling cart with recessed cabinet doors, handles, latches & louvers
+    - Pitched wet-sagging green-and-white striped canvas awning with scalloped front & optional camera-facing end valance
+    - Hot blooming bare 2700K tungsten hanging glass globes (driven by ONE consolidated warm POINT light per stall)
+    - Unclipped crisp '咖喱魚蛋 $15 / 燒賣 $15 / 雞蛋仔 $25' menu board
+    - Recessed stainless steam trays overflowing with golden curry fishballs & siu mai, hinged egg-waffle iron & rack."""
     gz = ground.z(x, y)
     root = bpy.data.objects.new(f"{AREA}_hawker_{tag}_root", None)
     root.location = (x, y, gz)
@@ -4907,27 +4461,54 @@ def build_hk_hawker_stall(
     zf_can = 2.12 + canopy_lift
     zb_can = 2.12 + canopy_lift + awning_slope * 0.86
 
-    # 1. Four rubber swivel caster wheels + galvanized forks resting flush on sidewalk (z=0..0.13)
+    # 1. Four rubber swivel caster wheels + galvanized forks resting flush on sidewalk (z=0..0.14)
     for cx in (-hw + 0.12, hw - 0.12):
         for cy in (-hd + 0.10, hd - 0.10):
             wh = fast_cyl(f"{AREA}_hk_{tag}_cw_{cx:+.2f}_{cy:+.2f}", col, (cx, cy, 0.062), 0.062, 0.036, mats["tire"], rot=(math.pi * 0.5, 0, 0), verts=14, bevel=0.008)
             set_smooth(wh); wh.parent = root
-            fork = fast_box(f"{AREA}_hk_{tag}_cf_{cx:+.2f}_{cy:+.2f}", col, cx - 0.03, cx + 0.03, cy - 0.03, cy + 0.03, 0.06, 0.145, mats["weathered_steel"], bevel=0.004)
+            fork = fast_box(f"{AREA}_hk_{tag}_cf_{cx:+.2f}_{cy:+.2f}", col, cx - 0.03, cx + 0.03, cy - 0.03, cy + 0.03, 0.06, 0.145, mats["galv_steel"], bevel=0.004)
             fork.parent = root
 
-    # 2. Stainless steel rolling cart cabinet + open lower storage shelf + front panel seams + counter lip
-    fast_box(f"{AREA}_hk_{tag}_shelf", col, -hw, hw, -hd, hd, 0.14, 0.18, mats["stainless_cart"], bevel=0.006).parent = root
-    open_split = -hw + 0.70
-    fast_box(f"{AREA}_hk_{tag}_cab_r", col, open_split, hw, -hd + 0.02, hd - 0.02, 0.18, ch - 0.04, mats["stainless_cart"], bevel=0.010).parent = root
-    fast_box(f"{AREA}_hk_{tag}_cab_bk", col, -hw, open_split, hd - 0.06, hd, 0.18, ch - 0.04, mats["stainless_cart"], bevel=0.005).parent = root
-    fast_box(f"{AREA}_hk_{tag}_cab_l", col, -hw, -hw + 0.04, -hd, hd, 0.18, ch - 0.04, mats["stainless_cart"], bevel=0.005).parent = root
-    # Subtle stainless cabinet door seams on front (-Y)
-    for sx_s in (open_split + 0.34, open_split + 0.72):
-        if sx_s < hw - 0.08:
-            fast_box(f"{AREA}_hk_{tag}_seam_{sx_s:.2f}", col, sx_s - 0.004, sx_s + 0.004, -hd + 0.012, -hd + 0.022, 0.20, ch - 0.06, mats["panel_gap"]).parent = root
-    # Thick stainless tabletop counter + raised sneeze lip around front
-    fast_box(f"{AREA}_hk_{tag}_top", col, -hw - 0.03, hw + 0.03, -hd - 0.03, hd + 0.03, ch - 0.04, ch, mats["stainless_cart"], bevel=0.008).parent = root
-    fast_box(f"{AREA}_hk_{tag}_lip_f", col, -hw - 0.03, hw + 0.03, -hd - 0.035, -hd - 0.015, ch, ch + 0.065, mats["stainless_cart"], bevel=0.004).parent = root
+    # 2. CLOSED Weathered Brushed Stainless Steel Rolling Hawker Cart (NO open grey hole!)
+    #    Full enclosed stainless carcass, angle-iron corner guards, recessed cabinet doors, chrome handles, latches & vent louvers!
+    fast_box(f"{AREA}_hk_{tag}_base", col, -hw - 0.01, hw + 0.01, -hd - 0.01, hd + 0.01, 0.135, 0.175, mats["galv_steel"], bevel=0.005).parent = root
+    fast_box(f"{AREA}_hk_{tag}_body", col, -hw, hw, -hd + 0.015, hd - 0.015, 0.175, ch - 0.04, mats["stainless_cart"], bevel=0.010).parent = root
+    # Corner vertical angle-iron reinforcements framing the closed stainless cabinet
+    for cx_g in (-hw, hw):
+        for cy_g in (-hd + 0.015, hd - 0.015):
+            fast_box(f"{AREA}_hk_{tag}_cgd_{cx_g:+.2f}_{cy_g:+.2f}", col, cx_g - 0.018, cx_g + 0.018, cy_g - 0.018, cy_g + 0.018, 0.17, ch - 0.035, mats["galv_steel"], bevel=0.003).parent = root
+
+    # Recessed front (-Y) closed stainless cabinet doors with shadow gaps, vertical chrome handles & latches!
+    n_doors = 3 if cw > 2.2 else 2
+    door_w = (cw - 0.12) / n_doors
+    for di in range(n_doors):
+        dx0 = -hw + 0.06 + di * door_w + 0.016
+        dx1 = dx0 + door_w - 0.032
+        # Dark recessed shadow frame around each cabinet door
+        fast_box(f"{AREA}_hk_{tag}_dfrm_{di}", col, dx0 - 0.008, dx1 + 0.008, -hd + 0.006, -hd + 0.018, 0.21, ch - 0.075, mats["interior_dark"]).parent = root
+        # Slightly proud weathered stainless door panel
+        fast_box(f"{AREA}_hk_{tag}_dpan_{di}", col, dx0, dx1, -hd - 0.004, -hd + 0.016, 0.22, ch - 0.085, mats["stainless_cart"], bevel=0.006).parent = root
+        # Vertical brushed chrome pull handle + hinged stainless latch
+        hx_d = dx1 - 0.055 if di == 0 else dx0 + 0.055
+        fast_box(f"{AREA}_hk_{tag}_dhdl_{di}", col, hx_d - 0.008, hx_d + 0.008, -hd - 0.024, -hd - 0.002, 0.50, 0.64, mats["chrome_bright"], bevel=0.003).parent = root
+        fast_box(f"{AREA}_hk_{tag}_dlch_{di}", col, hx_d - 0.016, hx_d + 0.016, -hd - 0.012, -hd - 0.002, 0.44, 0.48, mats["galv_steel"], bevel=0.002).parent = root
+        # Horizontal LPG bay stainless ventilation louvers on left cabinet door
+        if di == 0:
+            for lv_i in range(4):
+                lz_v = 0.27 + lv_i * 0.036
+                fast_box(f"{AREA}_hk_{tag}_lvr_{lv_i}", col, dx0 + 0.06, dx1 - 0.08, -hd - 0.010, -hd - 0.002, lz_v, lz_v + 0.014, mats["interior_dark"]).parent = root
+
+    # Closed stainless end access panel on camera-facing +X & -X ends (crucial in Shot 05 & 06!)
+    for sx_e in (-1.0, 1.0):
+        ex_f = sx_e * hw
+        fast_box(f"{AREA}_hk_{tag}_efrm_{int(sx_e)}", col, ex_f - 0.008, ex_f + 0.008, -hd + 0.08, hd - 0.08, 0.22, ch - 0.08, mats["interior_dark"]).parent = root
+        fast_box(f"{AREA}_hk_{tag}_epan_{int(sx_e)}", col, ex_f + sx_e * 0.002, ex_f + sx_e * 0.014, -hd + 0.095, hd - 0.095, 0.23, ch - 0.09, mats["stainless_cart"], bevel=0.006).parent = root
+        fast_box(f"{AREA}_hk_{tag}_ehdl_{int(sx_e)}", col, ex_f + sx_e * 0.012, ex_f + sx_e * 0.026, -0.07, 0.07, 0.62, 0.645, mats["chrome_bright"], bevel=0.003).parent = root
+
+    # Thick rolled stainless tabletop counter + raised front sneeze lip & recessed steam-well collar
+    fast_box(f"{AREA}_hk_{tag}_top", col, -hw - 0.035, hw + 0.035, -hd - 0.035, hd + 0.035, ch - 0.045, ch, mats["stainless_cart"], bevel=0.008).parent = root
+    fast_box(f"{AREA}_hk_{tag}_lip_f", col, -hw - 0.035, hw + 0.035, -hd - 0.040, -hd - 0.016, ch, ch + 0.072, mats["stainless_pot"], bevel=0.004).parent = root
+    fast_box(f"{AREA}_hk_{tag}_lip_s1", col, hw + 0.016, hw + 0.038, -hd - 0.035, hd + 0.02, ch, ch + 0.055, mats["stainless_pot"], bevel=0.004).parent = root
     # Side tubular push handle
     hdl = bkit.add_neon_tube_path(
         f"{AREA}_hk_{tag}_push_hdl", col,
@@ -4935,20 +4516,6 @@ def build_hk_hawker_stall(
         radius=0.014, mat=mats["galv_steel"]
     )
     hdl.parent = root
-
-    # Red plastic wash bucket & blue LPG gas canister on lower shelf!
-    bx_l = -hw + 0.32
-    bm_bk = bmesh.new()
-    bmesh.ops.create_cone(bm_bk, cap_ends=True, cap_tris=False, segments=18, radius1=0.115, radius2=0.145, depth=0.28)
-    bmesh.ops.translate(bm_bk, vec=(bx_l, -0.10, 0.32), verts=bm_bk.verts)
-    me_bk = bpy.data.meshes.new(f"{AREA}_hk_{tag}_bucket_me")
-    bm_bk.to_mesh(me_bk); bm_bk.free()
-    o_bk = bpy.data.objects.new(f"{AREA}_hk_{tag}_bucket", me_bk)
-    o_bk.data.materials.append(mats["bucket_red"])
-    set_smooth(o_bk); col.objects.link(o_bk); o_bk.parent = root
-    fast_cyl(f"{AREA}_hk_{tag}_lpg_tank", col, (bx_l + 0.26, +0.06, 0.39), 0.135, 0.42, mats["gas_blue"], verts=18, bevel=0.035).parent = root
-    fast_cyl(f"{AREA}_hk_{tag}_lpg_neck", col, (bx_l + 0.26, +0.06, 0.62), 0.065, 0.07, mats["gas_blue"], verts=14).parent = root
-    fast_cyl(f"{AREA}_hk_{tag}_lpg_valv", col, (bx_l + 0.26, +0.06, 0.67), 0.024, 0.05, mats["brass_socket"], verts=10).parent = root
 
     # 3. Four thin galvanized steel canopy frame poles + overhead crossbars (outer front pole clears menu board cleanly!)
     wf_y = -hd + 0.02 + pole_wf_y_off
@@ -4964,14 +4531,14 @@ def build_hk_hawker_stall(
     ):
         bkit.add_neon_tube_path(f"{AREA}_hk_{tag}_{bnm}", col, [p0, p1], radius=0.013, mat=mats["galv_steel"]).parent = root
 
-    # 4. Sloped Green-and-White Striped Vinyl Rain Tarp Canopy with heavy rain-soaked sag & scalloped front valance!
+    # 4. Pitched, Front-Facing Sagging Green-and-White Striped Canvas Awning with deep wet folds & scalloped valances!
     bm_tp = bmesh.new()
     uv_tp = bm_tp.loops.layers.uv.new("UVMap")
-    tx_n, ty_n = 96, 24
-    tw_h, td_h = hw + 0.20 + awning_side_extra, hd + 0.24
+    tx_n, ty_n = 96, 26
+    tw_h, td_h = hw + 0.22 + awning_side_extra, hd + 0.24
     y_front_t = -(td_h + awning_front_extra)
     y_back_t = +td_h
-    uv_rep = (tw_h * 2) / 0.94
+    uv_rep = (tw_h * 2) / 0.88
     grid = []
     for ix in range(tx_n + 1):
         u = ix / tx_n
@@ -4980,9 +4547,17 @@ def build_hk_hawker_stall(
         for iy in range(ty_n + 1):
             v = iy / ty_n
             py = y_front_t + (y_back_t - y_front_t) * v
-            sag = awning_sag * math.sin(math.pi * u) * (0.48 + 0.52 * math.sin(math.pi * v))
-            folds = 0.016 * math.sin(23 * u + v * 1.6) + 0.010 * math.cos(54 * u - 2 * v)
-            pz = 2.09 + canopy_lift + awning_slope * v - sag + folds
+            sag = awning_sag * math.sin(math.pi * u) * (0.45 + 0.55 * math.sin(math.pi * v))
+            # Deeper wet-soaked cloth pleats & natural canvas drape folds
+            folds = 0.022 * math.sin(24.0 * u + v * 1.8) + 0.012 * math.cos(52.0 * u - 2.2 * v)
+            # Subtle forward hip pitch along +X end when front_end_valance=True so stripes read richly in Shot 05!
+            end_hip = 0.0
+            if front_end_valance:
+                u_end = max(0.0, (u - 0.72) / 0.28)
+                # Gently pitch outer street half downward (+0.11m drop at front-right corner) while keeping menu zone high (>=2.45m)!
+                front_w = max(0.0, 1.0 - v * 1.45)
+                end_hip = -0.10 * (u_end ** 1.6) * front_w + 0.08 * (1.0 - u) * v
+            pz = 2.09 + canopy_lift + awning_slope * (v ** 0.92) - sag + folds + end_hip
             col_v.append(bm_tp.verts.new((px, py, pz)))
         grid.append(col_v)
     for ix in range(tx_n):
@@ -4992,20 +4567,41 @@ def build_hk_hawker_stall(
             v0, v1 = iy / ty_n, (iy + 1) / ty_n
             for lp, uv in zip(f.loops, ((u0, v0), (u1, v0), (u1, v1), (u0, v1))):
                 lp[uv_tp].uv = uv
+
+    # Scalloped front valance along street-facing (-Y) edge
     val_top = [grid[ix][0] for ix in range(tx_n + 1)]
     val_bot = []
     for ix in range(tx_n + 1):
         u = ix / tx_n
         co = val_top[ix].co
-        drop = valance_drop + 0.022 * abs(math.sin(6.0 * math.pi * u))
-        val_bot.append(bm_tp.verts.new((co.x, co.y - 0.02 + 0.009 * math.sin(64 * u), co.z - drop)))
+        drop = valance_drop + 0.032 * abs(math.sin(7.0 * math.pi * u))
+        val_bot.append(bm_tp.verts.new((co.x, co.y - 0.025 + 0.012 * math.sin(62.0 * u), co.z - drop)))
     for ix in range(tx_n):
         f = bm_tp.faces.new((val_bot[ix], val_bot[ix + 1], val_top[ix + 1], val_top[ix]))
         u0, u1 = ix / tx_n * uv_rep, (ix + 1) / tx_n * uv_rep
-        for lp, uv in zip(f.loops, ((u0, 0.0), (u1, 0.0), (u1, 0.25), (u0, 0.25))):
+        for lp, uv in zip(f.loops, ((u0, 0.0), (u1, 0.0), (u1, 0.28), (u0, 0.28))):
             lp[uv_tp].uv = uv
-    bkit.add_neon_tube_path(f"{AREA}_hk_{tag}_binding",col,[tuple(v.co) for v in val_bot],
-                            radius=.0045,mat=mats["dark_iron"]).parent=root
+    bkit.add_neon_tube_path(f"{AREA}_hk_{tag}_binding", col, [tuple(v.co) for v in val_bot], radius=0.0045, mat=mats["dark_iron"]).parent = root
+
+    # Camera-facing (+X) scalloped striped end valance for Shot 05 & 06 hero stall (100% clear above menu board z=2.25!)
+    if front_end_valance:
+        ev_top = [grid[tx_n][iy] for iy in range(ty_n + 1)]
+        ev_bot = []
+        ev_rep = (y_back_t - y_front_t) / 0.88
+        for iy in range(ty_n + 1):
+            v = iy / ty_n
+            co = ev_top[iy].co
+            # Full 0.22m scalloped valance near street corner, smoothly staying strictly >= 2.34m above menu board!
+            raw_drop = 0.21 + 0.028 * abs(math.sin(5.0 * math.pi * v))
+            z_bot = max(2.34 if co.y > -0.45 else 2.02, co.z - raw_drop)
+            ev_bot.append(bm_tp.verts.new((co.x + 0.022 + 0.008 * math.sin(38.0 * v), co.y, z_bot)))
+        for iy in range(ty_n):
+            f = bm_tp.faces.new((ev_top[iy], ev_top[iy + 1], ev_bot[iy + 1], ev_bot[iy]))
+            u0, u1 = iy / ty_n * ev_rep, (iy + 1) / ty_n * ev_rep
+            for lp, uv in zip(f.loops, ((u0, 0.28), (u1, 0.28), (u1, 0.0), (u0, 0.0))):
+                lp[uv_tp].uv = uv
+        bkit.add_neon_tube_path(f"{AREA}_hk_{tag}_ebinding", col, [tuple(v.co) for v in ev_bot], radius=0.0045, mat=mats["dark_iron"]).parent = root
+
     bmesh.ops.recalc_face_normals(bm_tp, faces=bm_tp.faces)
     me_tp = bpy.data.meshes.new(f"{AREA}_hk_{tag}_tarp_me")
     bm_tp.to_mesh(me_tp); bm_tp.free()
@@ -5013,14 +4609,15 @@ def build_hk_hawker_stall(
     o_tp.data.materials.append(mats["hawker_tarp"])
     set_smooth(o_tp); col.objects.link(o_tp); o_tp.parent = root
 
-    # 5. VISIBLE Glowing Bare 2700K Edison Glass Bulbs (emit=18.0) hanging cleanly BELOW awning & strictly LEFT of menu!
+    # 5. Hot Blooming Bare 2700K Tungsten Hanging Glass Globes (visible bright globes + ONE consolidated POINT light!)
     if custom_bulbs is not None:
         bulb_specs = custom_bulbs
     elif cw > 2.2:
         bulb_specs = [
-            (+0.84, -0.34, 1.88 + canopy_lift * 0.4),
-            (+0.24, -0.36, 1.90 + canopy_lift * 0.4),
-            (-0.58, -0.26, 1.88 + canopy_lift * 0.4),
+            (+0.92, -0.34, 1.90 + canopy_lift * 0.4),
+            (+0.38, -0.38, 1.92 + canopy_lift * 0.4),
+            (-0.18, -0.34, 1.90 + canopy_lift * 0.4),
+            (-0.74, -0.26, 1.90 + canopy_lift * 0.4),
         ]
     else:
         bulb_specs = [
@@ -5029,24 +4626,29 @@ def build_hk_hawker_stall(
             (+0.66, -0.12, 1.82 + canopy_lift * 0.5),
         ]
     for bi, (bx, by, bz) in enumerate(bulb_specs):
-        top_c = 2.28 + canopy_lift
+        top_c = 2.34 + canopy_lift
         cord_len = max(0.14, top_c - bz)
-        cord = fast_cyl(f"{AREA}_hk_{tag}_bcord_{bi}", col, (bx, by, bz + 0.04 + cord_len * 0.5), 0.0045, cord_len, mats["cable"], verts=6)
+        cord = fast_cyl(f"{AREA}_hk_{tag}_bcord_{bi}", col, (bx, by, bz + 0.045 + cord_len * 0.5), 0.0045, cord_len, mats["cable"], verts=6)
         cord.parent = root
-        sock = fast_cyl(f"{AREA}_hk_{tag}_bsock_{bi}", col, (bx, by, bz + 0.042), 0.019, 0.042, mats["brass_socket"], verts=10)
+        sock = fast_cyl(f"{AREA}_hk_{tag}_bsock_{bi}", col, (bx, by, bz + 0.046), 0.020, 0.044, mats["dark_iron"], verts=10)
         sock.parent = root
         bm_gl = bmesh.new()
-        bmesh.ops.create_uvsphere(bm_gl, u_segments=14, v_segments=10, radius=0.044)
-        bmesh.ops.scale(bm_gl, vec=(0.94, 0.94, 1.22), verts=bm_gl.verts)
-        bmesh.ops.translate(bm_gl, vec=(bx, by, bz - 0.016), verts=bm_gl.verts)
+        bmesh.ops.create_uvsphere(bm_gl, u_segments=16, v_segments=12, radius=0.048)
+        bmesh.ops.scale(bm_gl, vec=(0.94, 0.94, 1.24), verts=bm_gl.verts)
+        bmesh.ops.translate(bm_gl, vec=(bx, by, bz - 0.018), verts=bm_gl.verts)
         me_gl = bpy.data.meshes.new(f"{AREA}_hk_{tag}_bulb_{bi}_me")
         bm_gl.to_mesh(me_gl); bm_gl.free()
         o_gl = bpy.data.objects.new(f"{AREA}_hk_{tag}_bulb_{bi}", me_gl)
         o_gl.data.materials.append(mats["bulb_2700k"])
         set_smooth(o_gl); col.objects.link(o_gl); o_gl.parent = root
         o_gl.visible_shadow = False
-        o_gl.visible_glossy = False
-        _hanging_light(col, root, f"{AREA}_hk_{tag}_lamp_{bi}", (bx, by, bz - 0.016), 14)
+        o_gl.visible_glossy = True
+    # ONE consolidated warm 2700K POINT light per hawker stall (strict light hygiene <= 8 total in STREET_PROPS!)
+    if bulb_specs and light_energy > 0.0:
+        lx = sum(b[0] for b in bulb_specs) / len(bulb_specs)
+        ly = sum(b[1] for b in bulb_specs) / len(bulb_specs)
+        lz = sum(b[2] for b in bulb_specs) / len(bulb_specs) - 0.03
+        _hanging_light(col, root, f"{AREA}_hk_{tag}_lamp_0", (lx, ly, lz), light_energy)
 
     # 6. Large Crisp Backlit Cream Cantonese Menu Board(s) ('咖喱魚蛋 $15 / 燒賣 $15 / 雞蛋仔 $25')
     #    physically bolted with real galvanized steel mounting brackets to the stall's own stainless awning posts!
@@ -5153,13 +4755,21 @@ def build_hk_hawker_stall(
             o_s.data.materials.append(mats[mk_s])
             set_smooth(o_s); col.objects.link(o_s); o_s.parent = root
 
-        # C) Sculpted Baked Golden-Brown Egg-Waffle Sheets ('雞蛋仔') leaning in Slim Dark Stainless Wire Cooling Rack!
+        # C) Authentic Hinged Twin-Clamshell Egg-Waffle Iron + Golden Egg-Waffle Sheets ('雞蛋仔') in Wire Cooling Rack!
         ew_x, ew_y = x_off + 0.58, -0.04
         if st_tag == "w":
             return
         fast_box(f"{AREA}_hk_{tag}_{st_tag}_ew_base", col, ew_x - 0.16, ew_x + 0.16, ew_y - 0.16, ew_y + 0.16, ch, ch + 0.09, mats["dark_iron"], bevel=0.01).parent = root
-        fast_cyl(f"{AREA}_hk_{tag}_{st_tag}_ew_plate", col, (ew_x, ew_y, ch + 0.105), 0.13, 0.035, mats["dark_iron"], verts=18, bevel=0.006).parent = root
-        fast_cyl(f"{AREA}_hk_{tag}_{st_tag}_ew_hdl", col, (ew_x, ew_y + 0.20, ch + 0.115), 0.014, 0.18, mats["wood_cart"], rot=(math.pi * 0.5, 0, 0), verts=8).parent = root
+        fast_cyl(f"{AREA}_hk_{tag}_{st_tag}_ew_plate", col, (ew_x, ew_y, ch + 0.105), 0.135, 0.032, mats["dark_iron"], verts=18, bevel=0.006).parent = root
+        # Upper hinged clamshell iron plate propped slightly open with freshly baked golden waffle peeking inside!
+        fast_cyl(f"{AREA}_hk_{tag}_{st_tag}_ew_bake", col, (ew_x, ew_y, ch + 0.125), 0.118, 0.018, mats["egg_waffle"], verts=18).parent = root
+        lid_piv = bpy.data.objects.new(f"{AREA}_hk_{tag}_{st_tag}_ew_lidpiv", None)
+        lid_piv.location = (ew_x, ew_y - 0.13, ch + 0.125)
+        lid_piv.rotation_euler = (math.radians(-26.0), 0.0, 0.0)
+        col.objects.link(lid_piv); lid_piv.parent = root
+        fast_cyl(f"{AREA}_hk_{tag}_{st_tag}_ew_uplate", col, (0.0, 0.13, 0.016), 0.135, 0.030, mats["dark_iron"], verts=18, bevel=0.006).parent = lid_piv
+        fast_cyl(f"{AREA}_hk_{tag}_{st_tag}_ew_uhdl", col, (0.0, 0.33, 0.018), 0.014, 0.18, mats["wood_cart"], rot=(math.pi * 0.5, 0, 0), verts=8).parent = lid_piv
+        fast_cyl(f"{AREA}_hk_{tag}_{st_tag}_ew_hdl", col, (ew_x, ew_y + 0.20, ch + 0.110), 0.014, 0.18, mats["wood_cart"], rot=(math.pi * 0.5, 0, 0), verts=8).parent = root
 
         # Slim open dark brushed stainless-steel wire cooling rack (ZERO glowing solid slab!)
         rack = bpy.data.objects.new(f"{AREA}_hk_{tag}_{st_tag}_rack", None)
@@ -5299,11 +4909,11 @@ def build_hk_chestnut_stall(col, mats, tag, x, y, yaw_deg=180.0):
     make_decal_plane(f"{AREA}_ch_{tag}_pl_f", col, 0.76, 0.37, mats["hawker_chestnut"], loc=(0.0, -0.026, 0.0), rot=(0.0, 0.0, 0.0)).parent = pl_piv
     make_decal_plane(f"{AREA}_ch_{tag}_pl_b", col, 0.76, 0.37, mats["hawker_chestnut"], loc=(0.0, +0.026, 0.0), rot=(0.0, 0.0, math.pi)).parent = pl_piv
 
-    # 2 hanging bare 2700K tungsten bulbs + warm 30W POINT light + subtle roast smoke wisp
+    # 2 hanging bare 2700K glowing tungsten glass globes (self-lit geometry; zero extra POINT lights!)
     for bi, bx in enumerate((-0.26, +0.26)):
         fast_cyl(f"{AREA}_ch_{tag}_bc_{bi}", col, (bx, -0.16, 2.02), 0.004, 0.22, mats["cable"], verts=6).parent = root
         bm_gl = bmesh.new()
-        bmesh.ops.create_uvsphere(bm_gl, u_segments=10, v_segments=8, radius=0.032)
+        bmesh.ops.create_uvsphere(bm_gl, u_segments=10, v_segments=8, radius=0.036)
         bmesh.ops.translate(bm_gl, vec=(bx, -0.16, 1.90), verts=bm_gl.verts)
         me_gl = bpy.data.meshes.new(f"{AREA}_ch_{tag}_bg_{bi}_me")
         bm_gl.to_mesh(me_gl); bm_gl.free()
@@ -5311,8 +4921,7 @@ def build_hk_chestnut_stall(col, mats, tag, x, y, yaw_deg=180.0):
         o_gl.data.materials.append(mats["bulb_2700k"])
         set_smooth(o_gl); col.objects.link(o_gl); o_gl.parent = root
         o_gl.visible_shadow = False
-        o_gl.visible_glossy = False
-        _hanging_light(col,root,f"{AREA}_ch_{tag}_lamp_{bi}",(bx,-.16,1.90),12)
+        o_gl.visible_glossy = True
     return root
 
 
@@ -5781,23 +5390,23 @@ def build():
     mats = build_materials()
 
     # 1. AUTHENTIC HERO HONG KONG TOYOTA CROWN COMFORT (YXS10) URBAN RED TAXIS!
-    # Taxi A ('KF 3627' — Shot 01 Front-Three-Quarter Approaching Hero):
-    # Positioned cleanly on dark wet asphalt at (+1.35, 6.42, yaw=213.0 deg) -> fl_tire_y=4.94m (>34cm clear of 4.60 curb!),
-    # prominently displaying chrome grille, white KF 3627 front plate, green 5 SEATS badge & warm headlamp flare!
+    # Taxi A ('KF 3627' — Shot 01 Commanding Lower-Right Doorway Hero):
+    # Positioned cleanly closer/wider in 3/4 view at (+1.18, 6.16, yaw=201.0 deg) -> fl_tire_y=4.86m, fl_bumper_y=4.64m
+    # (100% clear of 4.60m curb, doorway & guardrail!) matching Gold 01's commanding foreground presence!
     taxi_a_root, taxi_a_wheels = build_hk_taxi(
-        col, mats, "hero_A", x=+1.35, y=6.42, yaw_deg=213.0,
+        col, mats, "hero_A", x=+1.18, y=6.16, yaw_deg=201.0,
         rear_plate_key="plate_y1", braking=False, spray_mode="front_left", forhire_side="left", fender_5seats=False
     )
     _animate_taxi(taxi_a_root, taxi_a_wheels, [
         (1,   45.0, 6.10, 180.0),
         (245, 45.0, 6.10, 180.0),
         (310, 17.5, 6.15, 182.0),
-        (335,  9.0, 6.25, 190.0),
-        (352,  4.1, 6.48, 204.0),
-        (370, +1.41, 6.46, 213.0),  # ~0.15 m/s gentle rainy-traffic creep begins
-        (385, +1.35, 6.42, 213.0),  # Shot 01 TACK-SHARP front-3/4 hero frame on wet dark asphalt!
-        (400, +1.29, 6.38, 213.0),  # ~0.15 m/s creep ends
-        (435, -3.40, 6.55, 192.0),
+        (335,  9.0, 6.20, 188.0),
+        (352,  4.0, 6.28, 196.0),
+        (370, +1.24, 6.20, 201.0),  # ~0.15 m/s gentle rainy-traffic creep begins
+        (385, +1.18, 6.16, 201.0),  # Shot 01 TACK-SHARP commanding front-3/4 hero frame on wet dark asphalt!
+        (400, +1.12, 6.12, 201.0),  # ~0.15 m/s creep ends
+        (435, -3.40, 6.45, 190.0),
         (485, -16.0, 6.80, 180.0),
         (530, -31.5, 6.95, 180.0),
         (560, -42.0, 6.95, 180.0),  # Completely offscreen west (NEVER in Shot 04 or 05!)
@@ -5903,7 +5512,8 @@ def build():
     build_hk_hawker_stall(
         col, mats, "cafe_corner_1", x=-4.15, y=11.58, yaw_deg=0.0,
         menu_pos="left_front", menu_rot_z=0.0, width=1.98, canopy_lift=0.11,
-        valance_drop=0.15, awning_slope=0.52, stall_scale=(1.15, 1.02, 1.15)
+        valance_drop=0.16, awning_slope=0.56, stall_scale=(1.15, 1.02, 1.15),
+        light_energy=42.0
     )
     # Left seafood crate stack (Shot 01 & 04 left edge, matching Gold 01!)
     build_plastic_crate(col, mats, "cafe_l", -5.68, 11.65, 0.0, 4.0, "crate_green")
@@ -5912,29 +5522,27 @@ def build():
     build_hk_foam_box_stack(col, mats, "cafe_seafood_r", -2.12, 12.15, -3.0, ["foam_garoupa", "foam_lobster", "foam_shrimp"], 0.0)
 
     # Hawker Stall #2 — DUAL HERO (Immediate Right Foreground of Shot 05 AND Left Beside #408 in Shot 06!)
-    # - Astra-verified menu mount at (+1.29, -0.05, 1.99), rot_z=+86 deg, scale=(0.84, 1.0, 0.76) -> >=25px right margin in Shot 05!
-    # - Fuller, heavier rain-soaked sagging green-white striped awning (canopy_lift=0.15, valance_drop=0.24, awning_sag=0.135)
-    #   preserving full visibility of vendor and two bare hanging 2700K Edison bulbs!
+    # - Front-facing pitched sagging green-white striped awning + scalloped end valance strictly >= 2.34m above menu board!
+    # - Closed weathered brushed stainless-steel cart, recessed steam trays, hinged egg-waffle iron & 4 hot blooming bulbs!
     build_hk_hawker_stall(
         col, mats, "near_right_2", x=+4.78, y=2.30, yaw_deg=180.0, width=2.65, canopy_lift=0.15,
-        pole_wf_y_off=-0.10, valance_drop=0.24, awning_slope=0.56, awning_front_extra=0.24,
-        awning_side_extra=0.14, awning_sag=0.135,
+        pole_wf_y_off=-0.10, valance_drop=0.22, awning_slope=0.68, awning_front_extra=0.34,
+        awning_side_extra=0.16, awning_sag=0.145, front_end_valance=True, light_energy=48.0,
         custom_bulbs=[
-            (+0.84, -0.34, 1.90),  # Prominent bare 2700K Edison bulb #1 strictly LEFT of menu board!
-            (+0.24, -0.36, 1.92),  # Prominent bare 2700K Edison bulb #2 strictly LEFT of menu board!
-            (-0.58, -0.26, 1.90),  # Inner warm stall bulb illuminating curry fishballs & siu mai!
+            (+0.92, -0.34, 1.91),  # Prominent bare 2700K Edison bulb #1 strictly LEFT of menu board!
+            (+0.36, -0.38, 1.93),  # Prominent bare 2700K Edison bulb #2 strictly LEFT of menu board!
+            (-0.22, -0.34, 1.91),  # Prominent bare 2700K Edison bulb #3 over steaming fishballs!
+            (-0.78, -0.26, 1.90),  # Inner warm stall bulb illuminating back trays!
         ],
         extra_menus=[
             ((+1.29, -0.05, 1.99), math.radians(+86.0), (+1.305, +0.40), (0.84, 1.0, 0.76)),
         ]
     )
-    # Compact, weathered, wet-stained 7-crate cluster tucked cleanly beside Stall #2 (x = +2.2..+3.5,
-    # leaving generous breathing space before #408 steps & handrail at x = +1.15 — ZERO awkward loose lid!):
-    # 1) Stall #2 corner stacks (also anchor Shot 05 bottom-right foreground cleanly!)
+    # Weathered WHITE rust-stained EPS seafood boxes with blue '海鮮' stencils stacked on green & red milk crates!
     for tag, x, y, yaw, basket, labels, crook in (
-        ("s2_fg",   3.14, 2.74,  +7, "crate_green", ["foam_seafood", "foam_shrimp"],  True),
-        ("s2_side", 3.12, 2.12,  -8, "crate_red",   ["foam_lobster", "foam_garoupa"], False),
-        ("s2e",     6.51, 2.62, +11, "crate_green", ["foam_garoupa", "foam_seafood"], True),
+        ("s2_fg",   3.14, 2.74,  +7, "crate_green", ["foam_seafood", "foam_seafood"], True),
+        ("s2_side", 3.12, 2.12,  -8, "crate_red",   ["foam_seafood", "foam_shrimp"],  False),
+        ("s2e",     6.51, 2.62, +11, "crate_green", ["foam_shrimp",  "foam_seafood"], True),
     ):
         build_plastic_crate(col, mats, tag, x, y, 0, yaw - 5, basket)
         build_hk_foam_box_stack(col, mats, tag, x, y, yaw, labels, 0.291, organic=True, crooked_top_lid=crook)

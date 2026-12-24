@@ -51,9 +51,11 @@ def main():
     for m in mats:
         if m.node_tree:
             ao_nodes += sum(1 for n in m.node_tree.nodes if n.type == "AMBIENT_OCCLUSION")
+    size_mb = os.path.getsize(path) / 1e6
     print(
         f"CHECK {area}: {len(obs)} objects ({uniq_meshes} uniq meshes, {len(mats)} mats, "
-        f"{len(lights)} lights, drivers={drivers}, shader_ao={ao_nodes}), ~{tris} polys, world={bool(world)}"
+        f"{len(lights)} lights, drivers={drivers}, shader_ao={ao_nodes}), ~{tris} polys, "
+        f"size={size_mb:.2f}MB, world={bool(world)}"
     )
     fails = []
     if len(obs) == 0:
@@ -64,6 +66,14 @@ def main():
         fails.append(f"stray SUN lights: {suns}")
     if drivers > 0:
         fails.append(f"non-zero drivers: {drivers}")
+    if ao_nodes > 0:
+        fails.append(f"raytraced ShaderNodeAmbientOcclusion budget exceeded: {ao_nodes} (must be 0)")
+    if size_mb > 22.0:
+        fails.append(f".blend size budget exceeded: {size_mb:.2f} MB > 22.0 MB")
+    if area != "LIGHT" and len(lights) > 12:
+        fails.append(f"non-LIGHT module light budget exceeded: {len(lights)} > 12 (centralize in LIGHT)")
+    if len(mats) > 110:
+        fails.append(f"per-area material budget exceeded: {len(mats)} > 110")
     if miss:
         fails.append(f"missing textures: {miss[:6]}")
     if fails:

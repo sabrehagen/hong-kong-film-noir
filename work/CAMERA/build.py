@@ -198,35 +198,36 @@ def generate():
         (649 / fps, 0.15, 3.96, 1.26,  2.0, -66.8, -2.0,  1.38, -0.24),
         (23.35,  0.15,  3.96, 1.26,    2.0, -66.3, -2.0,  1.38, -0.25),
 
-        # Lift from the curb to the canopy, then step back for Shot 04 crossing panorama.
-        (24.75, 0.17, 3.72, 1.68, -1.5, 4.0, 0.8, 12.0, -0.38),
-        (26.35, 0.18, 3.65, 1.68, -5.8, 32.5, 2.8, 14.0, -0.42),
-        (28.25, 0.18, 3.65, 1.68, -6.5, 38.8, 4.2, 13.0, -0.44),
-        (859 / fps, 0.18, 3.65, 1.68, -6.5, 38.8, 4.2, 13.0, -0.44),
-        (29.00, 0.18, 3.65, 1.68, -6.5, 38.8, 4.2, 13.0, -0.44),
-        (30.90, 0.16, 3.04, 1.68, -3.5, 28.5, 1.4, 14.0, -0.44),
+        # Lift from the curb to the canopy (R11 telephoto framing: smooth HFOV 76->63.5 deg), then step back for Shot 04 crossing panorama.
+        (24.75, 0.14, 3.74, 1.68, -1.5,  4.0, 0.8, 12.0, -0.38),
+        (26.35, 0.10, 3.68, 1.68, -5.2, 30.5, 2.4, 14.0, -0.42),
+        (28.25, 0.08, 3.68, 1.68, -6.0, 35.8, 3.2, 13.0, -0.44),
+        (859 / fps, 0.08, 3.68, 1.68, -6.0, 35.8, 3.2, 13.0, -0.44),
+        (29.00, 0.08, 3.68, 1.68, -6.0, 35.8, 3.2, 13.0, -0.44),
+        (30.90, 0.12, 3.04, 1.68, -3.5, 26.5, 1.4, 14.0, -0.44),
         (32.80, 0.15, 2.08, 1.67, -2.2, 16.5, 0.2, 12.0, -0.42),
-        (33.90, 0.15, 1.70, 1.66, -1.9, 8.0, 0.0, 10.0, -0.39),
-        (34.95, 0.15, 1.70, 1.64, -1.5, 4.0, 0.0, 8.0, -0.38),
-        (35.30, 0.15, 1.70, 1.64, -1.5, 4.0, 0.0, 8.0, -0.38),
-        (35.65, 0.15, 1.70, 1.64, -1.5, 4.0, 0.0, 8.0, -0.38),
+        (33.90, 0.15, 1.70, 1.66, -1.9,  8.0, 0.0, 10.0, -0.39),
+        (34.95, 0.15, 1.70, 1.64, -1.5,  4.0, 0.0,  8.0, -0.38),
+        (35.30, 0.15, 1.70, 1.64, -1.5,  4.0, 0.0,  8.0, -0.38),
+        (35.65, 0.15, 1.70, 1.64, -1.5,  4.0, 0.0,  8.0, -0.38),
 
         # Dolly to Shot 05 (-0.60, 4.30, yaw=-84, pitch=+1.5), tack-sharp hold, then step clear of STREETLIGHT_L (-4.8, 4.25)
-        # to R10 Shot 06 (-4.40, 5.60, yaw=-123.5, pitch=+2.2) opening left wet red lane + Taxi D + #408 + WIN_LIVING lamp & plant!
-        (36.75, -0.24, 3.10, 1.66, -46.0, 2.8, 0.0, 8.0, -0.36),
-        (37.65, -0.60, 4.30, 1.66, -84.0, 1.5, 0.0, 8.0, -0.35),
-        (37.95, -0.60, 4.30, 1.66, -84.0, 1.5, 0.0, 8.0, -0.35),
-        (38.30, -0.60, 4.30, 1.66, -84.0, 1.5, 0.0, 8.0, -0.35),
-        (38.75, -0.60, 4.30, 1.66, -84.0, 1.5, 0.0, 8.0, -0.35),
-        (39.75, -1.95, 4.82, 1.65, -97.0, 2.0, 0.0, 6.8, -0.31),
-        (40.75, -3.25, 5.25, 1.65, -112.0, 2.2, 0.0, 6.0, -0.28),
-        (41.60, -4.40, 5.60, 1.64, -123.5, 2.2, 0.0, 5.8, -0.25),
-        (1259 / fps, -4.40, 5.60, 1.64, -123.5, 2.2, 0.0, 5.8, -0.24),
-        (43.35, -4.40, 5.60, 1.64, -123.5, -0.5, 0.0, 5.8, -0.20),
+        # to R11 Shot 06 frontal lookback (-2.40, 5.85, yaw=-140.5, pitch=+1.6): opens up #408 doorway, peeling-green door leaf,
+        # warm deep corridor, unobstructed 408 numerals, bold foreground wet stone steps, fishball stall + iced fish crates, & WIN_LIVING!
+        (36.75, -0.24, 3.10, 1.66,  -46.0, 2.8, 0.0, 8.0, -0.36),
+        (37.65, -0.60, 4.30, 1.66,  -84.0, 1.5, 0.0, 8.0, -0.35),
+        (37.95, -0.60, 4.30, 1.66,  -84.0, 1.5, 0.0, 8.0, -0.35),
+        (38.30, -0.60, 4.30, 1.66,  -84.0, 1.5, 0.0, 8.0, -0.35),
+        (38.75, -0.60, 4.30, 1.66,  -84.0, 1.5, 0.0, 8.0, -0.35),
+        (39.75, -1.30, 5.05, 1.64, -104.0, 1.8, 0.0, 6.8, -0.31),
+        (40.75, -1.92, 5.58, 1.63, -124.0, 1.7, 0.0, 6.0, -0.28),
+        (41.60, -2.40, 5.85, 1.62, -140.5, 1.6, 0.0, 5.8, -0.25),
+        (1259 / fps, -2.40, 5.85, 1.62, -140.5, 1.6, 0.0, 5.8, -0.24),
+        (43.35, -2.40, 5.85, 1.62, -140.5, -0.5, 0.0, 5.8, -0.20),
 
-        # Walk smoothly back from (-4.40, 5.60) onto sidewalk clear of streetlight & fish crates to stoop (0.0, 1.85) (f1310..f1545)
-        (44.75, -2.85,  3.95, 1.68, -140.0,  -7.5,  0.0,  4.8, -0.15),
-        (46.15, -1.20,  2.55, 1.68, -158.0, -10.5,  0.0,  3.8, -0.08),
+        # Walk smoothly back from (-2.40, 5.85) onto sidewalk clear of streetlight & fish crates to stoop (0.0, 1.85) (f1310..f1545)
+        (44.75, -1.55,  4.10, 1.67, -152.0,  -7.5,  0.0,  4.8, -0.15),
+        (46.15, -0.65,  2.65, 1.68, -165.0, -10.5,  0.0,  3.8, -0.08),
         (47.45, -0.05,  1.85, 1.68, -173.0, -12.5,  0.0,  2.8, -0.02),
         (48.75, -0.01,  1.12, 1.68, -178.5,  -8.0,  0.0,  2.8,  0.12),
         (50.10,  0.00,  0.22, 1.68, -179.0,  -5.0,  0.0,  3.2,  0.35),
@@ -249,6 +250,22 @@ def generate():
     base_roll = pchip_eval(kt, [k[6] for k in keys], t_arr)
     base_foc = pchip_eval(kt, [k[7] for k in keys], t_arr)
     base_ev = pchip_eval(kt, [k[8] for k in keys], t_arr)
+
+    # Smooth per-frame HFOV curve: stays at 76.0 deg wide-street documentary lens across Shots 01,02,04,05,06
+    # and smoothly tightens to 63.5 deg around Shot 03 overhead canopy (f0860) so hero_seafood fills >=44% W unclipped!
+    hfov_keys = [
+        (0.00, HFOV_DEG),
+        (24.75, HFOV_DEG),
+        (26.35, 66.5),
+        (28.25, 63.5),
+        (859 / fps, 63.5),
+        (29.00, 63.5),
+        (30.90, 69.5),
+        (32.80, HFOV_DEG),
+        (60.00, HFOV_DEG),
+    ]
+    final_hfov = pchip_eval([k[0] for k in hfov_keys], [k[1] for k in hfov_keys], t_arr)
+    final_hfov = gaussian_smooth(final_hfov, 3.0)
 
     # Gentle Gaussian smoothing on yaw/pitch/x/y to remove any C2 curvature kinks
     base_yaw = gaussian_smooth(base_yaw, 3.0)
@@ -420,13 +437,14 @@ def generate():
 
     # ------------------------------------------------------------------
     # A smooth settle removes residual bob, breathing and spline drift at the six marks.
+    hfov_targets = {385: HFOV_DEG, 650: HFOV_DEG, 860: 63.5, 1060: HFOV_DEG, 1150: HFOV_DEG, 1260: HFOV_DEG}
     for frame in (385, 650, 860, 1060, 1150, 1260):
         mark = next(key for key in keys if round(key[0] * fps) == frame - 1)
         x, y, h, yaw, pitch, roll = mark[1:7]
         u = np.clip(np.abs(np.arange(N) - (frame - 1)) / 9, 0, 1)
         w = 1 - u * u * (3 - 2 * u)
-        for track, value in zip((final_x, final_y, final_z, final_yaw, final_pitch, final_roll),
-                                (x, y, ground.z(x, y) + h, yaw, pitch, roll)):
+        for track, value in zip((final_x, final_y, final_z, final_yaw, final_pitch, final_roll, final_hfov),
+                                (x, y, ground.z(x, y) + h, yaw, pitch, roll, hfov_targets[frame])):
             track += w * (value - track[frame - 1])
 
     # 4. GAZE LEADS HEAD BY ~0.18s (+ subtle micro-saccades)
@@ -514,7 +532,7 @@ def generate():
             round(float(q[1]), 6),
             round(float(q[2]), 6),
             round(float(q[3]), 6),
-            HFOV_DEG,
+            round(float(final_hfov[i]), 3),
             round(float(base_foc[i]), 3),
             round(float(base_ev[i]), 3),
             round(float(b), 4),
@@ -589,10 +607,10 @@ def generate():
                     pts.append((cx + lx * c - ly * s, cy + lx * s + ly * c, cz + lz))
         return pts
 
-    def project_bbox(cam_p, q, pts):
+    def project_bbox(cam_p, q, pts, hfov_deg=HFOV_DEG):
         xs, ys, ds = [], [], []
         for p in pts:
-            nx, ny, dz = project_point(cam_p, q, HFOV_DEG, p)
+            nx, ny, dz = project_point(cam_p, q, hfov_deg, p)
             xs.append(nx); ys.append(ny); ds.append(dz)
         return (min(xs), max(xs), min(ys), max(ys), min(ds))
 
@@ -600,7 +618,7 @@ def generate():
     hero_sf_pts = sign_corners(3.45, 13.00, 5.40, 5.02, 1.64, 0.26, "Y", -16.0)
     def check_frame(frame, label, pts):
         k = frame - 1
-        box = project_bbox(data[k][:3], quats[k], pts)
+        box = project_bbox(data[k][:3], quats[k], pts, data[k][7])
         x0, x1, y0, y1, depth = box
         inside = max(-x0, x1, -y0, y1) <= 1.0 and depth > 0
         print(f"f{frame:04d} {label:18s} x=[{x0:+.3f},{x1:+.3f}] ({(x0+1)*50:4.1f}%..{(x1+1)*50:4.1f}% W) "
@@ -643,8 +661,10 @@ def generate():
             f"FAIL: hero_seafood clipped in f{fr:04d}: {box_sf}"
         )
         if fr == 860:
+            sf_w_pct = (box_sf[1] - box_sf[0]) * 50.0
             sf_bot_px_810 = (box_sf[2] + 1.0) * 0.5 * 810.0
-            print(f"  f0860 hero_seafood bottom margin = {sf_bot_px_810:.1f} px @ 1440x810 ({(box_sf[2] + 1.0) * 0.5 * 1080.0:.1f} px @ 1080p)")
+            print(f"  f0860 hero_seafood width = {sf_w_pct:.1f}% W, bottom margin = {sf_bot_px_810:.1f} px @ 1440x810 ({(box_sf[2] + 1.0) * 0.5 * 1080.0:.1f} px @ 1080p)")
+            assert sf_w_pct >= 42.0, f"FAIL: f0860 hero_seafood width {sf_w_pct:.1f}% W < 42.0%!"
             assert sf_bot_px_810 >= 15.0, f"FAIL: f0860 hero_seafood bottom margin {sf_bot_px_810:.1f}px < 15px!"
 
     # Synced pawn_hero_center (-0.05, 14.15, 6.02, scale=0.96) — 100% inside Shots 01, 03, 04!
@@ -733,12 +753,14 @@ def generate():
     print(f"  f1150 Stall #2 menu right-edge margin = {s2_menu_rmargin_px:.1f} px @ 1440x810")
     assert s2_menu_rmargin_px >= 25.0, f"FAIL: f1150 Stall #2 menu right-edge margin {s2_menu_rmargin_px:.1f}px < 25px!"
 
-    # Shot 06 (f1260) Taxi D (+12.2, 5.75, yaw=180 deg) framing verification (left 0..12% W, ctr u ~ 0.05..0.11!)
-    taxi_d_pts = sign_corners(12.2, 5.75, ground.z(12.2, 5.75) + 0.76, 4.62, 1.52, 1.72, "Y", 180.0)
-    box_td_s6 = check_frame(1260, "taxi_D_bbox", taxi_d_pts)
-    box_td_ctr = check_frame(1260, "taxi_D_ctr", [(12.2, 5.75, ground.z(12.2, 5.75) + 0.76)])
-    td_ctr_u = (box_td_ctr[0] + 1.0) * 0.5
-    assert 0.045 <= td_ctr_u <= 0.115 and box_td_s6[0] >= -1.02, f"FAIL: f1260 Taxi D u={td_ctr_u:.3f} outside 0.05..0.11 target!"
+    # Shot 06 (f1260) R11 more-frontal #408 apartment lookback framing verification:
+    # Fishball stall + iced fish crates on left, 明華賓館 overhead, unobstructed 408 + wide #408 doorway + open peeling-green door leaf
+    # + warm deep corridor + right apartment lamp/plant window + bold foreground wet stone steps!
+    box_s6_dl = check_frame(1260, "408_door_L", [(0.46, 0.0, 1.15)])
+    box_s6_dr = check_frame(1260, "408_door_R", [(-0.46, 0.0, 1.15)])
+    s6_door_w_pct = (box_s6_dr[0] - box_s6_dl[0]) * 50.0
+    print(f"  f1260 #408 doorway visible width = {s6_door_w_pct:.1f}% W (target >= 8.5% W frontal opening!)")
+    assert s6_door_w_pct >= 8.5, f"FAIL: f1260 #408 doorway too foreshortened ({s6_door_w_pct:.1f}%W < 8.5%W)!"
 
     for fr, label, point in [
         (1150, "taxi_LD7281_ctr", (5.75, 6.85, .4)),
@@ -749,8 +771,8 @@ def generate():
         (1150, "stall2_ctr", (4.78, 2.30, 1.0)),
         (1150, "stall2_fg_crate", (3.11, 2.78, 0.2)),
         (1260, "408_door", (0., 0., 1.25)),
-        (1260, "408_numerals", (0.76, 0.06, 1.66)),
-        (1260, "408_sconce", (0.76, 0.18, 2.02)),
+        (1260, "408_numerals", (0.94, 0.06, 1.66)),
+        (1260, "408_sconce", (0.94, 0.18, 2.05)),
         (1260, "408_hall_deep", (0.0, -2.20, 1.25)),
         (1260, "WIN_LIVING_L", (-1.425, 0., 1.35)),
         (1260, "WIN_LIVING_lamp", (-1.52, -0.74, 1.02)),
@@ -763,13 +785,16 @@ def generate():
         box_pt = check_frame(fr, label, [point])
         if fr == 1260 and label == "408_door":
             d408_pct = (box_pt[0] + 1.0) * 50.0
-            assert 66.0 <= d408_pct <= 74.0, f"FAIL: f1260 408_door at {d408_pct:.1f}%W outside 66..74%W!"
+            assert 62.0 <= d408_pct <= 73.0, f"FAIL: f1260 408_door at {d408_pct:.1f}%W outside 62..73%W!"
         if fr == 1260 and label == "WIN_LIVING_lamp":
             wl_pct = (box_pt[0] + 1.0) * 50.0
-            assert 86.0 <= wl_pct <= 96.0, f"FAIL: f1260 WIN_LIVING_lamp at {wl_pct:.1f}%W outside 86..96%W!"
+            assert 84.0 <= wl_pct <= 95.0, f"FAIL: f1260 WIN_LIVING_lamp at {wl_pct:.1f}%W outside 84..95%W!"
         if fr == 1260 and label == "WIN_LIVING_plant":
             wp_pct = (box_pt[0] + 1.0) * 50.0
             assert 88.0 <= wp_pct <= 98.5, f"FAIL: f1260 WIN_LIVING_plant at {wp_pct:.1f}%W outside 88..98.5%W!"
+        if fr == 1260 and label == "stall2_ctr":
+            st_pct = (box_pt[0] + 1.0) * 50.0
+            assert 12.0 <= st_pct <= 36.0, f"FAIL: f1260 stall2_ctr at {st_pct:.1f}%W outside 12..36%W!"
     speed_1150 = math.dist(data[1148][:2], data[1149][:2]) * fps
     print(f"f1150 speed={speed_1150:.4f} m/s")
     assert speed_1150 == 0
@@ -777,13 +802,13 @@ def generate():
     min_lamp_d = min(math.hypot(final_x[i] - L.STREETLIGHT_L["x"], final_y[i] - L.STREETLIGHT_L["y"]) for i in range(1149, 1420))
     print(f"SHOT05->06->RETURN min clearance to STREETLIGHT_L(-4.8,4.25) = {min_lamp_d:.3f}m")
     assert min_lamp_d > 0.75, f"FAIL: camera came too close to STREETLIGHT_L ({min_lamp_d:.3f}m)!"
-    assert min(final_y[1149:1260]) >= 2.80 and max(final_y[1149:1260]) <= 5.65
+    assert min(final_y[1149:1260]) >= 2.80 and max(final_y[1149:1260]) <= 6.10
 
     # Print exact 6 hero shot camera poses for verification
     print("--- HERO 6-SHOT CAMERA POSES ---")
     for fr, tag in [(385, "01_doorway"), (650, "02_shoes"), (860, "03_canopy"), (1060, "04_panorama"), (1150, "05_corridor"), (1260, "06_lookback408")]:
         k = fr - 1
-        print(f"  f{fr:04d} ({tag:14s}, t={t_arr[k]:5.2f}s): pos=({final_x[k]:+.3f}, {final_y[k]:+.3f}, {final_z[k]:+.3f}) eye_h={base_h[k]:.3f} yaw={final_yaw[k]:+7.2f} pitch={final_pitch[k]:+6.2f} roll={final_roll[k]:+5.2f}")
+        print(f"  f{fr:04d} ({tag:14s}, t={t_arr[k]:5.2f}s): pos=({final_x[k]:+.3f}, {final_y[k]:+.3f}, {final_z[k]:+.3f}) eye_h={base_h[k]:.3f} hfov={final_hfov[k]:.2f} yaw={final_yaw[k]:+7.2f} pitch={final_pitch[k]:+6.2f} roll={final_roll[k]:+5.2f}")
 
     # ------------------------------------------------------------------
     # 7. WRITE OUTPUT JSONS

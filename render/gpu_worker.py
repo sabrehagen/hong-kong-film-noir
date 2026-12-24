@@ -1,51 +1,18 @@
 """High-throughput Cycles OptiX GPU worker for dual RTX 4090 parallel rendering.
 Uses FULL 2K textures, GPU-accelerated OpenImageDenoise, persistent BVH/texture cache,
-and atomic per-frame lock files so multiple GPU workers across GPU 0 & GPU 1 (+ optional CPU)
-can chew through disjoint slices of the 1800-frame film at maximum speed!
+unified core/manifest.py provenance + full EXR decode verification, and POSIX-atomic
+per-frame lock files so multiple GPU workers across GPU 0 & GPU 1 can render disjoint
+slices of the 1800-frame film safely at maximum throughput.
 
 Usage:
   CUDA_VISIBLE_DEVICES=0 ./tools/blender/blender -b -Y --factory-startup --python render/gpu_worker.py -- \
       --out render/frames --frames 847,848,... --spp 32 --tag gpu0_w0
 """
-import bpy, sys, os, time, json, hashlib, subprocess
+import bpy, sys, os, time, subprocess
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "core"))
-import assemble, settings
-
-EXR_MAGIC = b"\x76\x2f\x31\x01"
-
-
-def is_valid_exr(path):
-    if not os.path.isfile(path) or os.path.getsize(path) <= 10000:
-        return False
-    try:
-        with open(path, "rb") as fh:
-            return fh.read(4) == EXR_MAGIC
-    except OSError:
-        return False
-
-
-def compute_build_manifest(spp, scale, device_mode):
-    h = hashlib.sha256()
-    files = sorted(
-        [os.path.join(ROOT, "publish", f) for f in os.listdir(os.path.join(ROOT, "publish")) if f.endswith(".blend")]
-        + [os.path.join(ROOT, "core", f) for f in ("camera.json", "settings.py", "assemble.py", "luminance.json")]
-    )
-    entries = {}
-    for p in files:
-        if os.path.isfile(p):
-            st = os.stat(p)
-            fh_h = hashlib.sha256()
-            with open(p, "rb") as fh:
-                for chunk in iter(lambda: fh.read(1 << 20), b""):
-                    fh_h.update(chunk)
-            digest = fh_h.hexdigest()[:16]
-            rel = os.path.relpath(p, ROOT)
-            entries[rel] = {"size": st.st_size, "sha256_16": digest}
-            h.update(f"{rel}:{st.st_size}:{digest}\n".encode())
-    h.update(f"spp={spp}|scale={scale}|device={device_mode}\n".encode())
-    return {"hash": h.hexdigest()[:24], "spp": spp, "scale": scale, "device": device_mode, "files": entries}
+import assemble, settings, manifest
 
 
 def query_gpu_vram_mib():
@@ -58,15 +25,6 @@ def query_gpu_vram_mib():
     except Exception:
         return "n/a"
 
-
-def lock_is_stale(lock_p):
-    try:
-        txt = open(lock_p).read().strip()
-        pid = int(txt.split(":")[-1])
-        os.kill(pid, 0)
-        return False
-    except (OSError, ValueError):
-        return True
 
 av = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 def opt(n, d=None): return av[av.index("--" + n) + 1] if "--" + n in av else d
@@ -87,8 +45,13 @@ tag = opt("tag", "gpu")
 gpu_denoise = opt("gpu_denoise", "1") != "0"
 device_mode = opt("device", "gpu").lower()
 cpu_threads = int(opt("threads", 42 if device_mode == "cpu" else 8))
+managed = "--managed" in av
 
 os.makedirs(out_dir, exist_ok=True)
+if not managed:
+    manifest.ensure_manifest(out_dir, spp, scale, device_mode, purge_on_mismatch=True)
+    manifest.cleanup_stale_locks_and_temps(out_dir)
+
 t0 = time.time()
 sc, cam = assemble.build()
 settings.apply(sc, "final", spp=spp, blur=True, threads=cpu_threads)
@@ -116,26 +79,26 @@ sc.render.resolution_percentage = scale
 sc.render.use_persistent_data = True
 settings.exr(sc, layers=False)
 
-print(f"[{tag}] {device_mode.upper()} ready ({used}) in {time.time()-t0:.1f}s | gpu_oidn={sc.cycles.denoising_use_gpu} | {len(frames)} target frames", flush=True)
+exp_w = int(round(sc.render.resolution_x * scale / 100.0))
+exp_h = int(round(sc.render.resolution_y * scale / 100.0))
+expected_shape = (exp_h, exp_w)
+
+print(f"[{tag}] {device_mode.upper()} ready ({used}) in {time.time()-t0:.1f}s | gpu_oidn={sc.cycles.denoising_use_gpu} | {len(frames)} target frames ({exp_w}x{exp_h})", flush=True)
 
 done_cnt = 0
 t_run = time.time()
 dg = bpy.context.evaluated_depsgraph_get()
 for f in frames:
     dst = os.path.join(out_dir, f"f{f:04d}.exr")
-    if is_valid_exr(dst):
+    if manifest.is_valid_exr(dst, verify_decode=False):
         continue
     lock_p = os.path.join(out_dir, f".lock_f{f:04d}")
-    if os.path.exists(lock_p) and lock_is_stale(lock_p):
+    if os.path.exists(lock_p) and manifest.lock_is_stale(lock_p):
         try:
             os.remove(lock_p)
         except OSError:
             pass
-    try:
-        fd = os.open(lock_p, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-        os.write(fd, f"{tag}:{os.getpid()}\n".encode())
-        os.close(fd)
-    except FileExistsError:
+    if not manifest.acquire_lock(lock_p, tag):
         continue
 
     tmp = os.path.join(out_dir, f".tmp_{tag}_f{f:04d}.exr")
@@ -149,8 +112,8 @@ for f in frames:
         tr = time.time()
         bpy.ops.render.render(write_still=True)
         render_s = time.time() - tr
-        if not is_valid_exr(tmp):
-            raise RuntimeError(f"[{tag}] f{f:04d} invalid EXR output")
+        if not manifest.is_valid_exr(tmp, verify_decode=True, expected_shape=expected_shape):
+            raise RuntimeError(f"[{tag}] f{f:04d} failed OpenImageIO EXR decode validation ({expected_shape})")
         os.replace(tmp, dst)
         done_cnt += 1
         dt = sync_s + render_s

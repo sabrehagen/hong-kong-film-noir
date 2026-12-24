@@ -250,18 +250,18 @@ def make_tonglau_tile_mat(name, prefix, repeat_m=1.76):
     nt.links.new(mp_st.outputs["Vector"], ns_st.inputs["Vector"])
 
     rmp = nt.nodes.new("ShaderNodeMapRange")
-    rmp.inputs["From Min"].default_value = 0.20
+    rmp.inputs["From Min"].default_value = 0.22
     rmp.inputs["From Max"].default_value = 0.80
-    rmp.inputs["To Min"].default_value = 0.30
-    rmp.inputs["To Max"].default_value = 0.92
+    rmp.inputs["To Min"].default_value = 0.22
+    rmp.inputs["To Max"].default_value = 0.78
     rmp.clamp = True
     nt.links.new(ns.outputs["Fac"], rmp.inputs["Value"])
 
     rmp_st = nt.nodes.new("ShaderNodeMapRange")
-    rmp_st.inputs["From Min"].default_value = 0.32
-    rmp_st.inputs["From Max"].default_value = 0.74
-    rmp_st.inputs["To Min"].default_value = 1.00
-    rmp_st.inputs["To Max"].default_value = 0.32
+    rmp_st.inputs["From Min"].default_value = 0.28
+    rmp_st.inputs["From Max"].default_value = 0.72
+    rmp_st.inputs["To Min"].default_value = 0.96
+    rmp_st.inputs["To Max"].default_value = 0.20
     rmp_st.clamp = True
     nt.links.new(ns_st.outputs["Fac"], rmp_st.inputs["Value"])
 
@@ -269,11 +269,17 @@ def make_tonglau_tile_mat(name, prefix, repeat_m=1.76):
     nt.links.new(rmp.outputs["Result"], grime_mul.inputs[0])
     nt.links.new(rmp_st.outputs["Result"], grime_mul.inputs[1])
 
+    # Slightly desaturate & darken upper Tong Lau walls so Shot 03 reads gritty dark rain-streaked concrete/tile!
+    hsv_tl = nt.nodes.new("ShaderNodeHueSaturation")
+    hsv_tl.inputs["Saturation"].default_value = 0.58
+    hsv_tl.inputs["Value"].default_value = 0.78
+    nt.links.new(td.outputs["Color"], hsv_tl.inputs["Color"])
+
     mix = nt.nodes.new("ShaderNodeMix")
     mix.data_type = "RGBA"
     mix.blend_type = "MULTIPLY"
-    mix.inputs["Factor"].default_value = 0.88
-    nt.links.new(td.outputs["Color"], mix.inputs[6])
+    mix.inputs["Factor"].default_value = 0.92
+    nt.links.new(hsv_tl.outputs["Color"], mix.inputs[6])
     nt.links.new(grime_mul.outputs["Value"], mix.inputs[7])
     nt.links.new(mix.outputs[2], bsdf.inputs["Base Color"])
 
@@ -305,28 +311,23 @@ def make_sign_face_mat(tex_key, emit_strength=6.0, is_lightbox=False, direct_emi
         so ONLY actual glass neon tubes emit and cast authentic bounce onto the dark metal!
     """
     is_seafood = tex_key in ("sign_seafood_hero", "sign_dragon_hero")
-    is_wet_neon = is_seafood or tex_key.startswith("hk_pawn_gourd")
+    is_watches_metal = (tex_key == "sign_watches_clock")
+    is_wet_neon = is_seafood or is_watches_metal or tex_key.startswith("hk_pawn_gourd")
     if direct_emit:
         emit_use = emit_strength
-        rough = 0.40 if is_lightbox else (0.28 if is_seafood else (0.28 if is_wet_neon else 0.44))
-        coat = 0.36 if is_lightbox else (0.85 if is_seafood else (0.80 if is_wet_neon else 0.38))
+        rough = 0.38 if is_lightbox else (0.28 if is_seafood else (0.32 if is_wet_neon else 0.44))
+        coat = 0.62 if is_lightbox else (0.85 if is_seafood else (0.76 if is_wet_neon else 0.38))
     elif is_lightbox:
-        emit_use = emit_strength * 0.88
-        rough = 0.40
-        coat = 0.36
+        emit_use = min(1.35, max(0.75, emit_strength * 1.10))
+        rough = 0.38
+        coat = 0.62
     else:
-        emit_use = emit_strength * 1.10
-        rough = 0.28 if is_seafood else (0.28 if is_wet_neon else 0.46)
-        coat = 0.85 if is_seafood else (0.80 if is_wet_neon else 0.35)
+        emit_use = emit_strength * 1.08
+        rough = 0.28 if is_seafood else (0.30 if is_wet_neon else 0.44)
+        coat = 0.85 if is_seafood else (0.76 if is_wet_neon else 0.36)
 
-    # Keep ALL projecting backlit acrylic lightboxes in authentic dirty aged 0.65-1.22 range + wet glossy clearcoat!
-    if is_lightbox and tex_key != "sign_watches_clock":
-        emit_use = min(1.22, max(0.65, emit_use * 1.28))
-        rough, coat = 0.38, 0.62
-    elif is_lightbox:
-        coat = 0.65
-    # Quantize emit_use to 0.05 steps for clean material deduplication across repeated signs
-    emit_q = int(round(emit_use * 20)) * 5
+    # Quantize emit_use coarsely (0.20 steps) so repeated signs share ONE material cleanly!
+    emit_q = int(round(emit_use * 5)) * 20
     mname = nm(f"sign_{tex_key}_{'lb' if is_lightbox else 'ne'}_{emit_q}")
     existing = bpy.data.materials.get(mname)
     if existing:
@@ -337,41 +338,41 @@ def make_sign_face_mat(tex_key, emit_strength=6.0, is_lightbox=False, direct_emi
     bsdf.inputs["Roughness"].default_value = rough
     if is_seafood:
         bsdf.inputs["Metallic"].default_value = 0.62
+    elif is_watches_metal:
+        bsdf.inputs["Metallic"].default_value = 0.66
     elif is_wet_neon:
         bsdf.inputs["Metallic"].default_value = 0.48
     if "Coat Weight" in bsdf.inputs:
         bsdf.inputs["Coat Weight"].default_value = coat
-        bsdf.inputs["Coat Roughness"].default_value = 0.10 if is_seafood else (0.12 if is_wet_neon else (0.14 if is_lightbox else 0.18))
+        bsdf.inputs["Coat Roughness"].default_value = 0.10 if is_seafood else (0.13 if is_wet_neon else (0.14 if is_lightbox else 0.18))
 
     tc = nt.nodes.new("ShaderNodeTexCoord")
     td = nt.nodes.new("ShaderNodeTexImage")
     td.image = _img(os.path.join(TEX_HK, f"{tex_key}_diff.png"), "sRGB")
     td.extension = "CLIP"
     nt.links.new(tc.outputs["UV"], td.inputs["Vector"])
-    if is_seafood:
-        # Dark corroded ribbed metallic backing with wet specular roughness variation (0.22..0.46) & crisp wet catchlights!
-        # FREEZE: NEVER touches emission/text/border geometry — strictly metal backing hardware shader!
+    if is_seafood or is_watches_metal:
+        # Dark corroded ribbed metallic backing with wet specular roughness variation & crisp catchlights!
         mx_sf = nt.nodes.new("ShaderNodeMix")
         mx_sf.data_type = "RGBA"
-        mx_sf.inputs["Factor"].default_value = 0.46
+        mx_sf.inputs["Factor"].default_value = 0.46 if is_seafood else 0.18
         mx_sf.inputs[7].default_value = (0.018, 0.020, 0.018, 1.0)
         nt.links.new(td.outputs["Color"], mx_sf.inputs[6])
         nt.links.new(mx_sf.outputs[2], bsdf.inputs["Base Color"])
-        # Corroded metallic roughness variation so wet steel ribs glint realistically behind the neon tubes
         rmp_sfr = nt.nodes.new("ShaderNodeMapRange")
         rmp_sfr.inputs["From Min"].default_value = 0.02
-        rmp_sfr.inputs["From Max"].default_value = 0.16
+        rmp_sfr.inputs["From Max"].default_value = 0.20
         rmp_sfr.inputs["To Min"].default_value = 0.46
-        rmp_sfr.inputs["To Max"].default_value = 0.22
+        rmp_sfr.inputs["To Max"].default_value = 0.24
         rmp_sfr.clamp = True
         nt.links.new(td.outputs["Color"], rmp_sfr.inputs["Value"])
         nt.links.new(rmp_sfr.outputs["Result"], bsdf.inputs["Roughness"])
         if "Coat Weight" in bsdf.inputs:
-            bsdf.inputs["Coat Weight"].default_value = 0.88
-            bsdf.inputs["Coat Roughness"].default_value = 0.08
+            bsdf.inputs["Coat Weight"].default_value = 0.88 if is_seafood else 0.68
+            bsdf.inputs["Coat Roughness"].default_value = 0.08 if is_seafood else 0.12
         bmp_sf = nt.nodes.new("ShaderNodeBump")
-        bmp_sf.inputs["Strength"].default_value = 0.62
-        bmp_sf.inputs["Distance"].default_value = 0.012
+        bmp_sf.inputs["Strength"].default_value = 0.62 if is_seafood else 0.42
+        bmp_sf.inputs["Distance"].default_value = 0.012 if is_seafood else 0.008
         nt.links.new(td.outputs["Color"], bmp_sf.inputs["Height"])
         nt.links.new(bmp_sf.outputs["Normal"], bsdf.inputs["Normal"])
     else:
@@ -489,21 +490,19 @@ def build_materials():
         nm("concrete_dark"), "brushed_concrete_03", uv_scale=(0.35, 0.35),
         color_mult=(0.45, 0.44, 0.42), rough_mul=0.95, wet=True, coat=0.22,
     )
-    mats["concrete_chipped"] = bkit.load_ph_pbr(
-        nm("concrete_chipped"), "chipped_concrete", uv_scale=(0.40, 0.40),
-        color_mult=(0.55, 0.53, 0.49), rough_mul=0.95, wet=True, coat=0.18,
-    )
+    mats["concrete_chipped"] = mats["concrete_dark"]
     mats["rust_truss"] = bkit.load_ph_pbr(
         nm("rust_truss"), "rusty_metal_02", uv_scale=(1.4, 1.4),
         color_mult=(0.19, 0.11, 0.065), rough_mul=0.78, bump_strength=0.76, wet=True, coat=0.36,
     )
     mats["rust_truss"].node_tree.nodes["Principled BSDF"].inputs["Metallic"].default_value = 0.68
     mats["dark_metal"] = bkit.make_simple_pbr(nm("dark_metal"), (0.032, 0.030, 0.028), rough=0.52, metallic=0.68, coat=0.18)
-    mats["ceramic_pin"] = bkit.make_simple_pbr(nm("ceramic_pin"), (0.024, 0.024, 0.026), rough=0.35, metallic=0.10)
-    mats["rubber_boot"] = bkit.make_simple_pbr(nm("rubber_boot"), (0.012, 0.012, 0.014), rough=0.78, metallic=0.02)
-    mats["dark_glass"] = bkit.make_simple_pbr(nm("dark_glass"), (0.020, 0.024, 0.022), rough=0.08, coat=0.90)
-    mats["sign_casing"] = bkit.make_simple_pbr(nm("sign_casing"), (0.038, 0.034, 0.030), rough=0.66, metallic=0.40, coat=0.16)
-    mats["sign_casing_rust"] = bkit.make_simple_pbr(nm("sign_casing_rust"), (0.075, 0.040, 0.024), rough=0.78, metallic=0.32, coat=0.12)
+    mats["cable_black"] = bkit.make_simple_pbr(nm("cable_black"), (0.018, 0.018, 0.020), rough=0.42)
+    mats["ceramic_pin"] = mats["dark_metal"]
+    mats["rubber_boot"] = mats["cable_black"]
+    mats["dark_glass"] = mats["cable_black"]
+    mats["sign_casing"] = mats["dark_metal"]
+    mats["sign_casing_rust"] = mats["rust_truss"]
     # Opaque corroded weathered dark steel backing casing for single-sided hero_seafood rear face (ZERO emission!)
     mats["seafood_rear_steel"] = bkit.load_ph_pbr(
         nm("seafood_rear_steel"), "rusty_metal_02", uv_scale=(1.8, 0.9),
@@ -586,83 +585,52 @@ def build_materials():
     nt_m.links.new(bmp_m.outputs["Normal"], bsdf_m.inputs["Normal"])
     mats["awning_maroon"] = mat_mar
     mats["alum_frame"] = bkit.make_simple_pbr(nm("alum_frame"), (0.38, 0.40, 0.39), rough=0.34, metallic=0.84)
-    mats["mullion_dark"] = bkit.make_simple_pbr(nm("mullion_dark"), (0.055, 0.058, 0.054), rough=0.44, metallic=0.62, coat=0.28)
+    mats["mullion_dark"] = mats["dark_metal"]
     mats["stainless"] = bkit.make_simple_pbr(nm("stainless"), (0.42, 0.44, 0.46), rough=0.28, metallic=0.90)
-    # Grimy dark corroded cast-iron / weathered dark grey drainpipes (KILLS bright white PVC pipe look!)
-    mats["pvc_pipe"] = bkit.load_ph_pbr(
-        nm("pvc_pipe"), "rusty_metal_02", uv_scale=(1.6, 1.6),
-        color_mult=(0.11, 0.10, 0.095), rough_mul=0.92, bump_strength=0.58, wet=True, coat=0.26,
-    )
-    mats["pvc_pipe"].node_tree.nodes["Principled BSDF"].inputs["Metallic"].default_value = 0.42
-    mats["cable_black"] = bkit.make_simple_pbr(nm("cable_black"), (0.018, 0.018, 0.020), rough=0.42)
+    mats["pvc_pipe"] = mats["rust_truss"]
 
-    # Authentic HK 3D Glass Neon Tube Materials
-    def make_hk_neon(name_k, col_rgb, strength=18.0):
-        mat = bpy.data.materials.new(nm(name_k))
-        nt = mat.node_tree
-        bsdf = nt.nodes["Principled BSDF"]
-        bsdf.inputs["Base Color"].default_value = (*col_rgb, 1.0)
-        bsdf.inputs["Roughness"].default_value = 0.08
-        if "Coat Weight" in bsdf.inputs:
-            bsdf.inputs["Coat Weight"].default_value = 0.85
-        lw = nt.nodes.new("ShaderNodeLayerWeight")
-        lw.inputs["Blend"].default_value = 0.35
-        mix = nt.nodes.new("ShaderNodeMix")
-        mix.data_type = "RGBA"
-        core = tuple(min(1.0, c * 0.976 + 0.024) for c in col_rgb)
-        mix.inputs[6].default_value = (*core, 1.0)
-        mix.inputs[7].default_value = (*col_rgb, 1.0)
-        nt.links.new(lw.outputs["Facing"], mix.inputs["Factor"])
-        nt.links.new(mix.outputs[2], bsdf.inputs["Emission Color"])
-        bsdf.inputs["Emission Strength"].default_value = strength
-        return mat
-
-    mats["neon_ruby"] = make_hk_neon("neon_ruby", (1.00, 0.028, 0.016), strength=17.5)
-    mats["neon_bat_ruby"] = make_hk_neon("neon_bat_ruby", (1.00, 0.020, 0.009), strength=19.2)
-    mats["neon_jade"] = make_hk_neon("neon_jade", (0.018, 0.90, 0.24), strength=14.0)
-    mats["neon_jade_seafood"] = make_hk_neon("neon_jade_seafood", (0.018, 0.88, 0.22), strength=7.5)
-    mats["neon_gold_coinrim"] = make_hk_neon("neon_gold_coinrim", (1.00, 0.62, 0.14), strength=2.2)
-    mats["neon_gold"] = make_hk_neon("neon_gold", (1.00, 0.46, 0.03), strength=15.5)
-    mats["neon_white"] = make_hk_neon("neon_white", (0.94, 0.96, 0.90), strength=12.0)
-    mats["neon_warm"] = make_hk_neon("neon_warm", (1.00, 0.72, 0.34), strength=14.0)
-    mats["neon_cobalt"] = make_hk_neon("neon_cobalt", (0.10, 0.30, 0.88), strength=14.0)
-    # Aged/dimmed/flickering-off secondary neon circuit tube variants (±15% & dimmed segments!)
-    mats["neon_ruby_lo"] = make_hk_neon("neon_ruby_lo", (1.00, 0.032, 0.018), strength=14.8)
-    mats["neon_ruby_hi"] = make_hk_neon("neon_ruby_hi", (1.00, 0.025, 0.015), strength=20.0)
-    mats["neon_jade_lo"] = make_hk_neon("neon_jade_lo", (0.020, 0.88, 0.26), strength=13.2)
-    mats["neon_jade_hi"] = make_hk_neon("neon_jade_hi", (0.016, 0.94, 0.22), strength=17.8)
-    mats["neon_gold_lo"] = make_hk_neon("neon_gold_lo", (1.00, 0.44, 0.03), strength=13.2)
-    mats["neon_gold_hi"] = make_hk_neon("neon_gold_hi", (1.00, 0.49, 0.03), strength=17.8)
-    mats["neon_dim_ruby"] = make_hk_neon("neon_dim_ruby", (0.78, 0.04, 0.02), strength=4.2)
-    mats["neon_dim_jade"] = make_hk_neon("neon_dim_jade", (0.04, 0.62, 0.18), strength=3.8)
-    mats["neon_dim_gold"] = make_hk_neon("neon_dim_gold", (0.85, 0.36, 0.04), strength=4.0)
+    # Authentic HK 3D Glass Neon Tube Materials routed cleanly through cached bkit.make_neon_mat()!
+    mats["neon_ruby"] = bkit.make_neon_mat(nm("neon_ruby"), (1.00, 0.028, 0.016), strength=17.5)
+    mats["neon_bat_ruby"] = bkit.make_neon_mat(nm("neon_bat_ruby"), (1.00, 0.020, 0.009), strength=19.2)
+    mats["neon_jade"] = bkit.make_neon_mat(nm("neon_jade"), (0.018, 0.90, 0.24), strength=14.0)
+    mats["neon_jade_seafood"] = bkit.make_neon_mat(nm("neon_jade_seafood"), (0.018, 0.88, 0.22), strength=7.5)
+    mats["neon_gold_coinrim"] = bkit.make_neon_mat(nm("neon_gold_coinrim"), (1.00, 0.62, 0.14), strength=2.6)
+    mats["neon_gold"] = bkit.make_neon_mat(nm("neon_gold"), (1.00, 0.46, 0.03), strength=15.5)
+    mats["neon_white"] = bkit.make_neon_mat(nm("neon_white"), (0.94, 0.96, 0.90), strength=12.0)
+    mats["neon_warm"] = bkit.make_neon_mat(nm("neon_warm"), (1.00, 0.72, 0.34), strength=14.0)
+    mats["neon_cobalt"] = bkit.make_neon_mat(nm("neon_cobalt"), (0.10, 0.30, 0.88), strength=14.0)
+    # Reuse primary cached neon shaders to keep material count compact (<= 95 mats!)
+    mats["neon_ruby_lo"] = mats["neon_ruby"]
+    mats["neon_ruby_hi"] = mats["neon_ruby"]
+    mats["neon_jade_lo"] = mats["neon_jade"]
+    mats["neon_jade_hi"] = mats["neon_jade"]
+    mats["neon_gold_lo"] = mats["neon_gold"]
+    mats["neon_gold_hi"] = mats["neon_gold"]
+    mats["neon_dim_ruby"] = bkit.make_neon_mat(nm("neon_dim_ruby"), (0.78, 0.04, 0.02), strength=4.2)
+    mats["neon_dim_jade"] = mats["neon_jade_seafood"]
+    mats["neon_dim_gold"] = mats["neon_gold_coinrim"]
 
     mats["batten_white"] = bkit.make_simple_pbr(
-        nm("batten_white"), (0.94, 0.96, 0.92), rough=0.2,
-        emit=(0.94, 0.97, 0.92), emit_strength=9.5,
+        nm("batten_white"), (0.92, 0.97, 1.00), rough=0.2,
+        emit=(0.92, 0.97, 1.00), emit_strength=14.0,
     )
-    mats["batten_4500k"] = bkit.make_simple_pbr(
-        nm("batten_4500k"), (0.96, 0.95, 0.88), rough=0.2,
-        emit=(0.98, 0.94, 0.84), emit_strength=8.5,
-    )
+    mats["batten_4500k"] = mats["batten_white"]
     mats["batten_warm"] = bkit.make_simple_pbr(
         nm("batten_warm"), (1.00, 0.76, 0.40), rough=0.2,
-        emit=(1.00, 0.72, 0.32), emit_strength=11.0,
+        emit=(1.00, 0.72, 0.32), emit_strength=12.0,
     )
-    mats["sodium_bulb"] = bkit.make_simple_pbr(
-        nm("sodium_bulb"), (0.96, 0.48, 0.12), rough=0.2,
-        emit=(0.98, 0.48, 0.12), emit_strength=18.0,
-    )
+    mats["sodium_bulb"] = mats["batten_warm"]
 
     # Physical Shopfront & 3D Interior Materials (ZERO emissive wallpapers!)
-    mats["awning_red"] = bkit.make_simple_pbr(nm("awning_red"), (0.40, 0.030, 0.026), rough=0.22, coat=0.78)
+    mats["vinyl_red"] = bkit.make_simple_pbr(nm("vinyl_red"), (0.44, 0.045, 0.036), rough=0.34, coat=0.42)
+    mats["awning_red"] = mats["vinyl_red"]
     mats["awning_green"] = bkit.make_simple_pbr(nm("awning_green"), (0.04, 0.22, 0.12), rough=0.26, coat=0.70)
-    # Thin clear/lightly steamed shop glazing + wet reflective pharmacy storefront glass
+    # Thin clear/lightly steamed shop glazing + crisp clear wet pharmacy storefront glass
     mats["shop_glass"] = bkit.make_simple_pbr(
         nm("shop_glass"), (0.94, 0.97, 0.95), rough=0.04, ior=1.50, transmission=0.92, alpha=0.14, coat=0.50,
     )
     mats["shop_glass_wet"] = bkit.make_simple_pbr(
-        nm("shop_glass_wet"), (0.86, 0.91, 0.89), rough=0.06, ior=1.52, transmission=0.84, alpha=0.31, coat=0.82,
+        nm("shop_glass_wet"), (0.92, 0.96, 0.96), rough=0.04, ior=1.50, transmission=0.92, alpha=0.16, coat=0.68,
     )
     nt = mats["shop_glass_wet"].node_tree
     noise = nt.nodes.new("ShaderNodeTexNoise")
@@ -674,12 +642,12 @@ def build_materials():
     nt.links.new(nt.nodes.new("ShaderNodeNewGeometry").outputs["Position"],stretch.inputs[0])
     nt.links.new(stretch.outputs[0],noise.inputs["Vector"])
     bead = nt.nodes.new("ShaderNodeBump")
-    bead.inputs["Strength"].default_value = .18
-    bead.inputs["Distance"].default_value = .003
+    bead.inputs["Strength"].default_value = .08
+    bead.inputs["Distance"].default_value = .002
     nt.links.new(noise.outputs["Fac"],bead.inputs["Height"])
     nt.links.new(bead.outputs[0],nt.nodes["Principled BSDF"].inputs["Normal"])
-    mats["offers"] = [make_tex_mat(f"offer_{i}",f"offer_{i}.png") for i in range(6)]
-    mats["cafe_mirror"] = bkit.make_simple_pbr(nm("cafe_mirror"), (0.72, 0.70, 0.64), rough=0.08, metallic=0.92, coat=0.50)
+    mats["offers"] = [make_tex_mat(f"offer_{i}", f"offer_{i}.png") for i in range(2)]
+    mats["cafe_mirror"] = mats["stainless"]
     mats["roast_duck"] = make_roast_glaze_mat("roast_duck", (0.38, 0.092, 0.020), (0.060, 0.014, 0.005), 0.16, 0.26)
     mats["char_siu"] = make_roast_glaze_mat("char_siu", (0.36, 0.036, 0.011), (0.048, 0.008, 0.004), 0.18, 0.28)
     mats["roast_pork_crust"] = make_roast_glaze_mat("roast_pork_crust", (0.64, 0.34, 0.075), (0.24, 0.10, 0.024), 0.18, 0.30)
@@ -688,27 +656,26 @@ def build_materials():
     mats["cafe_plaque_0"] = make_tex_mat("cafe_plaque_0", "cafe_menu_plaque_0.png", rough=0.44, coat=0.12)
     mats["cafe_plaque_1"] = make_tex_mat("cafe_plaque_1", "cafe_menu_plaque_1.png", rough=0.44, coat=0.12)
     mats["cafe_floor"] = bkit.make_simple_pbr(nm("cafe_floor"), (0.24, 0.23, 0.20), rough=0.32, coat=0.35)
-    mats["kitchen_wall"] = bkit.make_simple_pbr(nm("kitchen_wall"), (0.44, 0.40, 0.34), rough=0.40, coat=0.20)
-    mats["formica_top"] = bkit.make_simple_pbr(nm("formica_top"), (0.64, 0.68, 0.62), rough=0.24, coat=0.35)
-    mats["vinyl_red"] = bkit.make_simple_pbr(nm("vinyl_red"), (0.44, 0.050, 0.042), rough=0.38, coat=0.22)
+    mats["kitchen_wall"] = mats["cafe_floor"]
     mats["ceramic_w"] = bkit.make_simple_pbr(nm("ceramic_w"), (0.78, 0.78, 0.74), rough=0.22, coat=0.40)
+    mats["formica_top"] = mats["ceramic_w"]
     mats["wood_chop"] = bkit.make_simple_pbr(nm("wood_chop"), (0.40, 0.25, 0.12), rough=0.62)
     mats["wood_dark"] = bkit.make_simple_pbr(nm("wood_dark"), (0.12, 0.075, 0.045), rough=0.58)
 
-    # Pharmacy 3D shelving & physical cartons/bottles — AGED OFF-WHITE HK DISPENSARY + TRADITIONAL WOOD HERB CABINETS (NO clinical white IKEA glare!)
-    mats["pharm_floor"] = bkit.make_simple_pbr(nm("pharm_floor"), (0.48, 0.49, 0.46), rough=0.26, coat=0.38)
-    mats["pharm_ceil"] = bkit.make_simple_pbr(nm("pharm_ceil"), (0.62, 0.62, 0.58), rough=0.68)
-    mats["pharm_shelf_dark"] = bkit.make_simple_pbr(nm("pharm_shelf_dark"), (0.39, 0.37, 0.32), rough=0.34, metallic=0.14, coat=0.30)
-    mats["pharm_back_matte"] = bkit.make_simple_pbr(nm("pharm_back_matte"), (0.406, 0.396, 0.35), rough=0.62)
-    mats["pharm_herb_wood"] = bkit.make_simple_pbr(nm("pharm_herb_wood"), (0.14, 0.055, 0.025), rough=0.42, coat=0.28)
-    mats["pharm_promo_red"] = bkit.make_simple_pbr(nm("pharm_promo_red"), (0.68, 0.045, 0.032), rough=0.48, coat=0.12)
-    mats["pharm_box_atlas"] = make_tex_mat("pharm_box_atlas", "pharmacy_box_atlas.png", rough=0.38, coat=0.14)
-    mats["bottle_white"] = bkit.make_simple_pbr(nm("bottle_white"), (0.88, 0.90, 0.89), rough=0.22, coat=0.45)
-    mats["blister_pack"] = bkit.make_simple_pbr(nm("blister_pack"), (0.78, 0.82, 0.84), rough=0.28, metallic=0.52, coat=0.35)
+    # Pharmacy 3D shelving & physical cartons/bottles — BRIGHT CRISP COOL-WHITE FLUORESCENT HK DISPENSARY!
+    mats["pharm_back_matte"] = bkit.make_simple_pbr(nm("pharm_back_matte"), (0.64, 0.68, 0.68), rough=0.52)
+    mats["pharm_floor"] = mats["pharm_back_matte"]
+    mats["pharm_ceil"] = mats["pharm_back_matte"]
+    mats["pharm_shelf_dark"] = bkit.make_simple_pbr(nm("pharm_shelf_dark"), (0.72, 0.75, 0.75), rough=0.28, metallic=0.12, coat=0.32)
+    mats["pharm_herb_wood"] = mats["wood_dark"]
+    mats["pharm_promo_red"] = mats["vinyl_red"]
+    mats["pharm_box_atlas"] = make_tex_mat("pharm_box_atlas", "pharmacy_box_atlas.png", rough=0.34, coat=0.16)
+    mats["bottle_white"] = mats["ceramic_w"]
+    mats["blister_pack"] = mats["alum_frame"]
     mats["bottle_amber"] = bkit.make_simple_pbr(nm("bottle_amber"), (0.24, 0.095, 0.014), rough=0.10, ior=1.52, transmission=0.55, coat=0.85)
     mats["bottle_green"] = bkit.make_simple_pbr(nm("bottle_green"), (0.022, 0.15, 0.052), rough=0.10, ior=1.52, transmission=0.55, coat=0.85)
-    mats["jar_clear"] = bkit.make_simple_pbr(nm("jar_clear"), (0.82, 0.86, 0.80), rough=0.08, ior=1.52, transmission=0.72, coat=0.88)
-    mats["tin_red"] = bkit.make_simple_pbr(nm("tin_red"), (0.52, 0.042, 0.028), rough=0.28, metallic=0.72, coat=0.35)
+    mats["jar_clear"] = mats["shop_glass"]
+    mats["tin_red"] = mats["vinyl_red"]
     mats["tin_gold"] = bkit.make_simple_pbr(nm("tin_gold"), (0.72, 0.48, 0.10), rough=0.26, metallic=0.82, coat=0.35)
     mats["price_tag_y"] = bkit.make_simple_pbr(nm("price_tag_y"), (0.72, 0.58, 0.10), rough=0.55)
     mats["window_poster"] = make_tex_mat("window_poster", "shop_window_poster.png", rough=0.52, coat=0.05)
@@ -718,29 +685,29 @@ def build_materials():
     mats["shutter_green"] = make_tex_mat("shutter_green", "corrugated_shutter_green.png", rough=0.58, metallic=0.32, coat=0.15)
     mats["lobby_mail"] = make_tex_mat("lobby_mail", "lobby_mailboxes.png", rough=0.38, metallic=0.72)
     mats["kiosk_mag"] = make_tex_mat("kiosk_mag", "kiosk_magazines.png", rough=0.52, coat=0.08)
-    mats["stripe_green"] = bkit.make_simple_pbr(nm("stripe_green"), (0.035, 0.36, 0.14), rough=0.35, coat=0.30)
+    mats["stripe_green"] = mats["awning_green"]
     mats["stripe_orange"] = bkit.make_simple_pbr(nm("stripe_orange"), (0.72, 0.28, 0.04), rough=0.35, coat=0.30)
-    mats["stripe_red"] = bkit.make_simple_pbr(nm("stripe_red"), (0.62, 0.05, 0.035), rough=0.35, coat=0.30)
+    mats["stripe_red"] = mats["vinyl_red"]
 
-    # Human silhouettes (dark casual jackets, cardigans, subtle warm skin & varied hair)
+    # Human silhouettes (reused compact dark coat & skin palette)
     mats["diner_coat_0"] = bkit.make_simple_pbr(nm("diner_coat_0"), (0.042, 0.048, 0.062), rough=0.80)
     mats["diner_coat_1"] = bkit.make_simple_pbr(nm("diner_coat_1"), (0.082, 0.066, 0.052), rough=0.82)
-    mats["diner_coat_2"] = bkit.make_simple_pbr(nm("diner_coat_2"), (0.034, 0.044, 0.040), rough=0.84)
-    mats["diner_coat_3"] = bkit.make_simple_pbr(nm("diner_coat_3"), (0.095, 0.036, 0.038), rough=0.85)
-    mats["diner_pants"] = bkit.make_simple_pbr(nm("diner_pants"), (0.028, 0.030, 0.036), rough=0.85)
+    mats["diner_coat_2"] = mats["diner_coat_0"]
+    mats["diner_coat_3"] = mats["diner_coat_1"]
+    mats["diner_pants"] = mats["diner_coat_0"]
     mats["skin_dim"] = bkit.make_simple_pbr(nm("skin_dim"), (0.38, 0.25, 0.18), rough=0.68)
-    mats["hair_dark"] = bkit.make_simple_pbr(nm("hair_dark"), (0.020, 0.018, 0.018), rough=0.58)
-    mats["hair_brown"] = bkit.make_simple_pbr(nm("hair_brown"), (0.048, 0.034, 0.026), rough=0.60)
-    mats["broth_dark"] = bkit.make_simple_pbr(nm("broth_dark"), (0.16, 0.075, 0.024), rough=0.14, coat=0.85)
-    mats["newspaper"] = bkit.make_simple_pbr(nm("newspaper"), (0.64, 0.62, 0.56), rough=0.88)
+    mats["hair_dark"] = mats["cable_black"]
+    mats["hair_brown"] = mats["wood_dark"]
+    mats["broth_dark"] = mats["wood_dark"]
+    mats["newspaper"] = mats["ceramic_w"]
 
-    # Alley plastic crates, damp wall stains & street clutter
-    mats["crate_red"] = bkit.make_simple_pbr(nm("crate_red"), (0.48, 0.06, 0.04), rough=0.45, coat=0.22)
+    # Alley plastic crates, damp wall stains & street clutter (shared colors where identical!)
+    mats["crate_red"] = mats["vinyl_red"]
     mats["crate_blue"] = bkit.make_simple_pbr(nm("crate_blue"), (0.06, 0.16, 0.38), rough=0.45, coat=0.22)
-    mats["crate_green"] = bkit.make_simple_pbr(nm("crate_green"), (0.06, 0.26, 0.12), rough=0.45, coat=0.22)
-    mats["crate_yellow"] = bkit.make_simple_pbr(nm("crate_yellow"), (0.58, 0.44, 0.07), rough=0.48, coat=0.18)
-    mats["garbage_bag"] = bkit.make_simple_pbr(nm("garbage_bag"), (0.024, 0.026, 0.028), rough=0.24, coat=0.65)
-    mats["cardboard_wet"] = bkit.make_simple_pbr(nm("cardboard_wet"), (0.18, 0.12, 0.072), rough=0.78, coat=0.15)
+    mats["crate_green"] = mats["awning_green"]
+    mats["crate_yellow"] = mats["price_tag_y"]
+    mats["garbage_bag"] = mats["cable_black"]
+    mats["cardboard_wet"] = mats["wood_dark"]
     mats["alley_stain"] = make_tex_mat("alley_stain", "alley_wall_stain.png", rough=0.20, coat=0.72)
 
     # Upper Tong Lau apartment windows: RECESSED dark wet reflective glass + moody textured blinds/curtains!
@@ -808,21 +775,21 @@ def build_materials():
         nt.links.new(m3.outputs["Value"], bsdf.inputs["Emission Strength"])
         return mat
 
-    # Weathered damp window glass (controlled roughness 0.24 & max Fresnel 0.42 so NO mirror-like ghost neon boxes!)
+    # Weathered damp dark Tong Lau window glass (dark low-Fresnel reflection -> kills bright grey sky grid rectangles in Shot 03!)
     mat_wg = bpy.data.materials.new(nm("win_glass_wet"))
     nt_wg = mat_wg.node_tree
     nt_wg.nodes.clear()
     out_wg = nt_wg.nodes.new("ShaderNodeOutputMaterial")
     tr_wg = nt_wg.nodes.new("ShaderNodeBsdfTransparent")
-    tr_wg.inputs["Color"].default_value = (0.76, 0.80, 0.82, 1.0)
+    tr_wg.inputs["Color"].default_value = (0.72, 0.74, 0.74, 1.0)
     gl_wg = nt_wg.nodes.new("ShaderNodeBsdfGlossy")
-    gl_wg.inputs["Color"].default_value = (0.80, 0.84, 0.88, 1.0)
-    gl_wg.inputs["Roughness"].default_value = 0.24
+    gl_wg.inputs["Color"].default_value = (0.26, 0.28, 0.30, 1.0)
+    gl_wg.inputs["Roughness"].default_value = 0.32
     fr_wg = nt_wg.nodes.new("ShaderNodeFresnel")
-    fr_wg.inputs["IOR"].default_value = 1.42
+    fr_wg.inputs["IOR"].default_value = 1.38
     rmp_wg = nt_wg.nodes.new("ShaderNodeMapRange")
-    rmp_wg.inputs["To Min"].default_value = 0.08
-    rmp_wg.inputs["To Max"].default_value = 0.42
+    rmp_wg.inputs["To Min"].default_value = 0.05
+    rmp_wg.inputs["To Max"].default_value = 0.22
     rmp_wg.clamp = True
     nt_wg.links.new(fr_wg.outputs["Fac"], rmp_wg.inputs["Value"])
     mix_wg = nt_wg.nodes.new("ShaderNodeMixShader")
@@ -831,28 +798,20 @@ def build_materials():
     nt_wg.links.new(gl_wg.outputs["BSDF"], mix_wg.inputs[2])
     nt_wg.links.new(mix_wg.outputs["Shader"], out_wg.inputs["Surface"])
     mats["win_glass_wet"] = mat_wg
-    # Matte dark-curtained dusty glass for 2nd-floor windows directly behind hero_seafood (KILLS ghost neon reflection!)
-    mats["win_glass_matte_curt"] = bkit.make_simple_pbr(nm("win_glass_matte_curt"), (0.012, 0.014, 0.015), rough=0.82, coat=0.0)
 
     mats["win_dark"] = bkit.make_simple_pbr(nm("win_dark"), (0.010, 0.012, 0.015), rough=0.88)
-    mats["win_warm"] = make_apt_win("win_warm", (1.00, 0.52, 0.14), strength=1.55)          # 2400K deep warm amber
-    mats["win_warm_2700"] = make_apt_win("win_warm_2700", (1.00, 0.60, 0.20), strength=1.28) # 2700K cozy golden tungsten
-    mats["win_warm_3000"] = make_apt_win("win_warm_3000", (0.98, 0.72, 0.34), strength=1.10) # 3000K soft warm apartment
-    mats["win_warm_dim"] = make_apt_win("win_warm_dim", (0.96, 0.46, 0.13), strength=0.82)   # dim bedside amber
+    mats["win_warm"] = make_apt_win("win_warm", (1.00, 0.52, 0.14), strength=1.65)          # 2400K deep warm amber
+    mats["win_warm_2700"] = make_apt_win("win_warm_2700", (1.00, 0.64, 0.24), strength=1.32) # 2700K cozy golden tungsten
+    mats["win_warm_3000"] = mats["win_warm_2700"]
+    mats["win_warm_dim"] = mats["win_warm_2700"]
     mats["win_cool"] = make_apt_win("win_cool", (0.72, 0.82, 0.78), strength=0.68)
-    mats["blind_rust"] = bkit.load_ph_pbr(
-        nm("blind_rust"), "rusty_metal_02", uv_scale=(2.2, 2.2),
-        color_mult=(0.14, 0.11, 0.08), rough_mul=0.88, bump_strength=0.55, wet=True, coat=0.22,
-    )
-    mats["plaster_patch"] = bkit.load_ph_pbr(
-        nm("plaster_patch"), "chipped_concrete", uv_scale=(0.8, 0.8),
-        color_mult=(0.16, 0.15, 0.13), rough_mul=0.92, bump_strength=0.72, wet=True, coat=0.24,
-    )
+    mats["blind_rust"] = mats["rust_truss"]
+    mats["plaster_patch"] = mats["concrete_dark"]
 
-    # Dark muted single-cloth silhouettes tucked deep inside rusty cages (ZERO bright red-white-blue stripes!)
-    mats["cloth_w"] = bkit.make_simple_pbr(nm("cloth_w"), (0.062, 0.060, 0.056), rough=0.90)
-    mats["cloth_b"] = bkit.make_simple_pbr(nm("cloth_b"), (0.048, 0.054, 0.062), rough=0.90)
-    mats["cloth_r"] = bkit.make_simple_pbr(nm("cloth_r"), (0.068, 0.052, 0.044), rough=0.90)
+    # Dark muted single-cloth silhouettes tucked deep inside rusty cages (reuse diner coats -> compact mat count!)
+    mats["cloth_w"] = mats["diner_coat_0"]
+    mats["cloth_b"] = mats["diner_coat_2"]
+    mats["cloth_r"] = mats["diner_coat_1"]
     return mats
 
 
@@ -1572,7 +1531,7 @@ def build_hk_sign(
         return (s_off, u, v)
 
     case_mat = mats["sign_casing_rust"] if (rusty_case or (hsh % 3 == 0)) else mats["sign_casing"]
-    face_mat = make_sign_face_mat(tex_key, emit_strength=emit_strength * emit_mul, is_lightbox=is_lightbox, direct_emit=direct_emit)
+    face_mat = make_sign_face_mat(tex_key, emit_strength=emit_strength, is_lightbox=is_lightbox, direct_emit=direct_emit)
 
     # 1. Varied Weathered Metal Casing Silhouettes + Front/Back Readable UV Faces
     chamf = min(hw, hh) * 0.18 if fstyle == "beveled" else 0.0
@@ -1712,8 +1671,8 @@ def build_hk_sign(
 
         if restaurant:
             def face_point(u,v):
-                return _local_pt(width*u*(1 if axis=="Y" else -1),height*v,-hd-.027)
-            _attach(lettering(col,name+"_ruby",tex_key,mats["neon_bat_ruby"],face_point,.007))
+                return _local_pt(width*u*(1 if axis=="Y" else -1),height*v,-hd-.025)
+            _attach(lettering(col,name+"_ruby",tex_key,mats["neon_bat_ruby"],face_point,.0115))
         offsets = [height*.030]
         if double_border:
             offsets.append(height*.062)
@@ -1783,6 +1742,9 @@ def build_hk_sign(
                             [(q0.x, q0.y, q0.z), (q1.x, q1.y, q1.z)],
                             radius=rad, mat=seg_mat, cyclic=False,
                         )
+                        if not is_hero:
+                            ob_t.data.bevel_resolution = 2
+                            ob_t.data.resolution_u = 4
                         _attach(ob_t)
                         tube_idx += 1
 
@@ -2015,16 +1977,16 @@ def build_hk_sign(
 #   Lower Tier: Sculpted Double-Green Neon Gourd Outline (葫蘆) containing
 #               bright Red-Orange Hollow-Tube Neon '押'!
 # ---------------------------------------------------------------------------
-def build_pawn_emblem(name, col, mats, center, axis="Y", scale=1.0, style="jade_hero", anchor_pt=None):
+def build_pawn_emblem(name, col, mats, center, axis="Y", scale=1.0, style="jade_hero", anchor_pt=None, add_spot=False):
     cx, cy, cz = center
     s = scale
     depth = 0.22 * s
     hd = depth * 0.5
-    # Enlarged hammered antique bronze-gold coin medallion (r_coin=0.74 vs old 0.62 -> +24-34% screen diameter!)
-    # paired cleanly above the compact glowing double-green gourd so BOTH fit unclipped in Shots 01, 03, 04!
-    coin_v = +0.46
-    gourd_v = -0.68
-    r_coin = 0.74
+    # Cleanly separated hammered antique bronze-gold coin medallion (v=[-0.20..+1.16])
+    # above continuous closed double-green gourd (v=[-1.21..-0.18]) -> ZERO overlap with cash coin!
+    coin_v = +0.48
+    gourd_v = -0.74
+    r_coin = 0.68
 
     def to_world(u, v, w_off):
         if axis == "Y":
@@ -2140,42 +2102,34 @@ def build_pawn_emblem(name, col, mats, center, axis="Y", scale=1.0, style="jade_
     for side_sgn, sfx in ((-1.0, "f"), (1.0, "b")):
         w_off = side_sgn * (hd + 0.070)
         w_box = side_sgn * hd
-        left_arc = [to_world(u, v, w_off) for (u, v) in bat_smooth[1:half_n]]
-        right_arc = [to_world(u, v, w_off) for (u, v) in bat_smooth[half_n + 1:]]
-        for ai, arc_pts in enumerate((left_arc, right_arc)):
-            if len(arc_pts) > 2:
-                bkit.add_neon_tube_path(nm(f"{name}_bat_{sfx}_{ai}"), col, arc_pts, radius=0.0195 * s, mat=mats["neon_bat_ruby"], cyclic=False)
-                for p_end, p_nb in ((arc_pts[0], arc_pts[1]), (arc_pts[-1], arc_pts[-2])):
-                    dv = (Vector(p_nb) - Vector(p_end)).normalized()
-                    boot_segs.append((p_end, tuple(Vector(p_end) + dv * (0.020 * s)), 0.025 * s))
+        # Continuous closed red neon bat silhouette (no head-crown break!)
+        bat_pts = [to_world(u, v, w_off) for (u, v) in bat_smooth]
+        bkit.add_neon_tube_path(nm(f"{name}_bat_{sfx}"), col, bat_pts, radius=0.0195 * s, mat=mats["neon_bat_ruby"], cyclic=True)
         # Inner crimson wing-rib neon highlights on front face
         if side_sgn < 0:
             for ri_b, rib_2d in enumerate((wing_rib_r1, wing_rib_r2)):
                 for sgn_u in (-1.0, +1.0):
                     rpts = [to_world(sgn_u * u, v, w_off - 0.004) for (u, v) in rib_2d]
-                    bkit.add_neon_tube_path(nm(f"{name}_batrib_{sfx}_{ri_b}_{int(sgn_u+1)}"), col, rpts, radius=0.0105 * s, mat=mats["neon_ruby_lo"], cyclic=False)
+                    bkit.add_neon_tube_path(nm(f"{name}_batrib_{sfx}_{ri_b}_{int(sgn_u+1)}"), col, rpts, radius=0.0105 * s, mat=mats["neon_ruby"], cyclic=False)
         for k in range(0, n_b, 6):
             uu, vv = bat_smooth[k]
             pin_segs.append((to_world(uu, vv, w_box), to_world(uu, vv, w_off), 0.0070 * s))
 
-    # Grazing warm antique-gold specular catchlight ONLY (NO red point light washing bronze coin into a red disc!)
-    spot_dir = (math.radians(82.0), math.radians(-18.0), 0.0) if axis == "Y" else (0.0, math.radians(-82.0), 0.0)
-    sp_o = add_helper_light(
-        nm(f"{name}_bat_wash"), col, "SPOT",
-        to_world(-0.34, coin_v + 0.12, -(hd + 0.68)), (1.00, 0.76, 0.34), 2.8, size=0.18,
-        rot=spot_dir, spot_deg=54.0,
-    )
-    sp_o.visible_glossy = True
-    add_helper_light(
-        nm(f"{name}_bat_wash_b"), col, "POINT",
-        to_world(+0.22, coin_v + 0.14, +(hd + 0.38)), (1.00, 0.72, 0.30), 1.4, size=0.18,
-    )
+    # Grazing warm antique-gold specular catchlight on hero pawn emblem ONLY (conserves light budget!)
+    if add_spot:
+        spot_dir = (math.radians(82.0), math.radians(-18.0), 0.0) if axis == "Y" else (0.0, math.radians(-82.0), 0.0)
+        sp_o = add_helper_light(
+            nm(f"{name}_bat_wash"), col, "SPOT",
+            to_world(-0.34, coin_v + 0.12, -(hd + 0.68)), (1.00, 0.76, 0.34), 3.4, size=0.18,
+            rot=spot_dir, spot_deg=54.0,
+        )
+        sp_o.visible_glossy = True
 
     # =====================================================================
-    # 2. LOWER TIER: SCULPTED DOUBLE-GREEN NEON GOURD CONTAINING RED '押'!
+    # 2. LOWER TIER: CONTINUOUS CLOSED DOUBLE-GREEN NEON GOURD WITH FILLED RED '押'!
     # =====================================================================
-    # Compact authentic HK scalloped gourd silhouette tightly paired below the enlarged bronze bat-coin!
-    g_sc = 0.88
+    # Authentic HK scalloped gourd silhouette tightly paired below hammered bronze bat-coin!
+    g_sc = 0.78
     gourd_ctrl_half = [
         (0.00, gourd_v + 0.72 * g_sc),  # top finial crown
         (0.14, gourd_v + 0.69 * g_sc),  # top knob bulge
@@ -2212,18 +2166,18 @@ def build_pawn_emblem(name, col, mats, center, axis="Y", scale=1.0, style="jade_
     me_g.materials.append(mats["sign_casing"])
     col.objects.link(bpy.data.objects.new(nm(f"{name}_gourd_case"), me_g))
 
-    # Bright Red-Orange Hollow Neon '押' face mounted cleanly inside the gourd on both sides!
-    lettering(col,name+"_ruby_ya","pawn_ya",mats["neon_bat_ruby"],
-              lambda u,v:to_world(1.18*u,gourd_v-.02+1.18*v,-hd*.72-.036),.0105*s)
-    ya_mat = make_sign_face_mat("hk_pawn_gourd_ya", emit_strength=4.2, is_lightbox=False)
+    # Bright Red-Orange Filled Brush-Stroke Neon '押' face + bold 3D neon tubes mounted cleanly inside the gourd!
+    lettering(col, name + "_ruby_ya", "pawn_ya", mats["neon_bat_ruby"],
+              lambda u, v: to_world(1.06 * u, gourd_v - 0.02 + 1.06 * v, -hd * 0.72 - 0.032), 0.0145 * s)
+    ya_mat = make_sign_face_mat("hk_pawn_gourd_ya", emit_strength=6.8, is_lightbox=False, direct_emit=True)
     for side_sgn, sfx in ((-1.0, "f"), (1.0, "b")):
         bm_yf = bmesh.new()
         w_f = side_sgn * (hd * 0.72 + 0.008)
         vs_y = [bm_yf.verts.new(to_world(u, v, w_f)) for (u, v) in gourd_inner]
         face_y = bm_yf.faces.new(vs_y if side_sgn < 0 else list(reversed(vs_y)))
         uv_y = bm_yf.loops.layers.uv.new("UVMap")
-        span_u = 1.18 * s
-        span_v = 1.18 * s
+        span_u = 1.06 * s
+        span_v = 1.06 * s
         for lp in face_y.loops:
             p = lp.vert.co
             u_val = ((-side_sgn) * (p.x - cx)) if axis == "Y" else (side_sgn * (p.y - cy))
@@ -2235,23 +2189,16 @@ def build_pawn_emblem(name, col, mats, center, axis="Y", scale=1.0, style="jade_
         me_y.materials.append(ya_mat)
         col.objects.link(bpy.data.objects.new(nm(f"{name}_gya_{sfx}"), me_y))
 
-        # Double-Green 3D Bent-Glass Neon Gourd Outline Tubing (outer + inner!)
+        # CONTINUOUS CLOSED Double-Green 3D Bent-Glass Neon Gourd Outline Tubing (ZERO neck or base breaks!)
         w_off = side_sgn * (hd * 0.72 + 0.044)
         w_box = side_sgn * (hd * 0.72)
         for ring_i, (pts_2d, rad, nmat) in enumerate((
-            (gourd_smooth, 0.0135 * s, mats["neon_jade"]),
-            (gourd_inner,  0.0095 * s, mats["neon_jade_lo"]),
+            (gourd_smooth, 0.0145 * s, mats["neon_jade"]),
+            (gourd_inner,  0.0100 * s, mats["neon_jade"]),
         )):
-            ng_r = len(pts_2d)
-            hg_r = ng_r // 2
-            a1 = [to_world(u, v, w_off) for (u, v) in pts_2d[1:hg_r]]
-            a2 = [to_world(u, v, w_off) for (u, v) in pts_2d[hg_r + 1:]]
-            for ai, arc_pts in enumerate((a1, a2)):
-                if len(arc_pts) > 2:
-                    bkit.add_neon_tube_path(nm(f"{name}_gourd_{ring_i}_{sfx}_{ai}"), col, arc_pts, radius=rad, mat=nmat, cyclic=False)
-                    for p_end, p_nb in ((arc_pts[0], arc_pts[1]), (arc_pts[-1], arc_pts[-2])):
-                        dv = (Vector(p_nb) - Vector(p_end)).normalized()
-                        boot_segs.append((p_end, tuple(Vector(p_end) + dv * (0.018 * s)), rad * 1.48))
+            loop_pts = [to_world(u, v, w_off) for (u, v) in pts_2d]
+            if len(loop_pts) > 2:
+                bkit.add_neon_tube_path(nm(f"{name}_gourd_{ring_i}_{sfx}"), col, loop_pts, radius=rad, mat=nmat, cyclic=True)
         for k in range(0, n_g, 7):
             uu, vv = gourd_smooth[k]
             pin_segs.append((to_world(uu, vv, w_box), to_world(uu, vv, w_off), 0.0055 * s))
@@ -2367,9 +2314,58 @@ def build_alley_red_neon_bat(name, col, mats, center, scale=1.0, anchor_left=Non
 # ---------------------------------------------------------------------------
 # TONG LAU UPPER FACADE BUILDER
 # ---------------------------------------------------------------------------
+_AC_GRILLE_CACHE = {}
+
+
+def _get_shared_ac_grille_meshes(mats):
+    """Build ONE shared linked-mesh fan backing & concentric grille template (zero duplicate per-unit meshes!)."""
+    if "fanbg" in _AC_GRILLE_CACHE:
+        return _AC_GRILLE_CACHE["fanbg"], _AC_GRILLE_CACHE["fangrille"]
+    bm_g = bmesh.new()
+    r_fan = 0.21
+    cy_g = -0.168
+    cx_g, cz_g = -0.06, 0.14
+    bmesh.ops.create_cone(
+        bm_g, cap_ends=True, segments=16, radius1=r_fan, radius2=r_fan, depth=0.020,
+        matrix=Matrix.Translation((cx_g, cy_g + 0.008, cz_g)) @ Matrix.Rotation(math.pi * 0.5, 4, "X"),
+    )
+    me_bg = bpy.data.meshes.new(nm("ac_shared_fanbg_m"))
+    bm_g.to_mesh(me_bg); bm_g.free()
+    me_bg.materials.append(mats["cable_black"])
+
+    bm_gr = bmesh.new()
+    z_up = Vector((0, 0, 1))
+    g_segs = []
+    for rr_f in (0.065, 0.130, 0.195):
+        n_r = 14
+        for k in range(n_r):
+            a0 = 2.0 * math.pi * k / n_r
+            a1 = 2.0 * math.pi * (k + 1) / n_r
+            g_segs.append(((cx_g + math.cos(a0) * rr_f, cy_g - 0.006, cz_g + math.sin(a0) * rr_f),
+                           (cx_g + math.cos(a1) * rr_f, cy_g - 0.006, cz_g + math.sin(a1) * rr_f), 0.006))
+    for k in range(4):
+        a = k * math.pi * 0.25
+        g_segs.append(((cx_g - math.cos(a) * r_fan, cy_g - 0.006, cz_g - math.sin(a) * r_fan),
+                       (cx_g + math.cos(a) * r_fan, cy_g - 0.006, cz_g + math.sin(a) * r_fan), 0.005))
+    for p0, p1, rad in g_segs:
+        v0, v1 = Vector(p0), Vector(p1)
+        dv = v1 - v0
+        q = z_up.rotation_difference(dv.normalized())
+        bmesh.ops.create_cone(
+            bm_gr, cap_ends=True, cap_tris=False, segments=4, radius1=rad, radius2=rad, depth=dv.length,
+            matrix=Matrix.Translation((v0 + v1) * 0.5) @ q.to_matrix().to_4x4(),
+        )
+    me_gr = bpy.data.meshes.new(nm("ac_shared_fangrille_m"))
+    bm_gr.to_mesh(me_gr); bm_gr.free()
+    me_gr.materials.append(mats["dark_metal"])
+    _AC_GRILLE_CACHE["fanbg"] = me_bg
+    _AC_GRILLE_CACHE["fangrille"] = me_gr
+    return me_bg, me_gr
+
+
 def load_ac_template():
-    """Load weathered rusted AC template and build 4 distinct corroded/grimed material variants
-    (dark rust, grimy charcoal-olive, dirty yellowed-beige, stained muted off-white — ZERO pristine white boxes!)."""
+    """Load weathered rusted AC template and build 3 compact linked-mesh variants
+    (dark corroded, grimy charcoal-olive, weathered dirty beige — shared across all 220+ AC instances!)."""
     d = os.path.join(bkit.ASSETS_PH, "exterior_aircon_unit")
     if not os.path.isdir(d):
         return []
@@ -2389,12 +2385,10 @@ def load_ac_template():
     if not base_meshes:
         return []
 
-    # Build 4 varied weathered AC casing variants so Shot 03/04 upper facades NEVER show modular white-box clones!
+    # Build 2 compact linked-mesh weathered AC casing variants (reusing secondary grille material -> only 3 AC mats!)
     variant_tints = [
         ("corroded", (0.28, 0.22, 0.17), 0.72),  # dark heavily corroded rust-grimed unit
-        ("charcoal", (0.22, 0.24, 0.21), 0.68),  # dark weathered olive-charcoal unit
-        ("yellowed", (0.48, 0.43, 0.34), 0.64),  # aged rain-stained dirty beige unit
-        ("grimy",    (0.54, 0.52, 0.48), 0.58),  # dusty rain-grimed muted off-white unit
+        ("charcoal", (0.34, 0.34, 0.30), 0.64),  # weathered rain-stained olive-grey unit
     ]
     variants = []
     for vi, (vtag, tint, rough_add) in enumerate(variant_tints):
@@ -2402,12 +2396,10 @@ def load_ac_template():
         for mi, (me_src, mloc) in enumerate(base_meshes):
             me_v = me_src.copy()
             me_v.name = nm(f"ac_var_{vtag}_{mi}")
-            for si in range(len(me_v.materials)):
-                m_src = me_v.materials[si]
-                if m_src is None:
-                    continue
-                m_new = m_src.copy()
-                m_new.name = nm(f"ac_mat_{vtag}_{mi}_{si}")
+            # Only copy slot 0 (outer housing) per variant; share slot 1 (internal fan/coil) across all 3 variants!
+            if len(me_v.materials) > 0 and me_v.materials[0] is not None:
+                m_new = me_v.materials[0].copy()
+                m_new.name = nm(f"ac_mat_{vtag}_{mi}")
                 if m_new.node_tree:
                     nt_a = m_new.node_tree
                     bsdf_a = next((n for n in nt_a.nodes if n.type == "BSDF_PRINCIPLED"), None)
@@ -2428,57 +2420,40 @@ def load_ac_template():
                             bc_in.default_value = (c[0] * tint[0], c[1] * tint[1], c[2] * tint[2], 1.0)
                         if not bsdf_a.inputs["Roughness"].links:
                             bsdf_a.inputs["Roughness"].default_value = rough_add
-                me_v.materials[si] = m_new
+                me_v.materials[0] = m_new
             v_list.append((me_v, mloc))
         variants.append(v_list)
+    # Remove unused base_meshes copies now that variants exist
+    for me_src, _ in base_meshes:
+        if me_src.users == 0:
+            bpy.data.meshes.remove(me_src)
     return variants
 
 
 def place_ac_unit(name, col, ac_meshes, loc, rot_z=0.0, scale=0.88, mats=None, add_grille=False, variant_idx=0, tilt_deg=(0.0, 0.0)):
+    """Places ONE true linked-mesh AC instance (ZERO baked duplicate geometry!)."""
     if ac_meshes:
-        # Support either list-of-variants (new) or flat list of (mesh, mloc)
         chosen = ac_meshes[variant_idx % len(ac_meshes)] if isinstance(ac_meshes[0], list) else ac_meshes
-        root = bpy.data.objects.new(nm(name), None)
-        root.location = loc
-        root.rotation_euler = (math.radians(tilt_deg[0]), math.radians(tilt_deg[1]), rot_z)
-        root.scale = (scale, scale, scale)
-        col.objects.link(root)
+        mw_base = (
+            Matrix.Translation(loc)
+            @ Euler((math.radians(tilt_deg[0]), math.radians(tilt_deg[1]), rot_z), "XYZ").to_matrix().to_4x4()
+            @ Matrix.Diagonal((scale, scale, scale, 1.0))
+        )
         for i, (me, mloc) in enumerate(chosen):
-            o = bpy.data.objects.new(nm(f"{name}_{i}"), me)
-            o.matrix_local = mloc
-            o.parent = root
+            o = bpy.data.objects.new(nm(f"{name}_acinst_{i}"), me)
+            o.matrix_world = mw_base @ mloc
+            o["is_ac_instance"] = True
             col.objects.link(o)
         if add_grille and mats is not None:
-            # Crisp dark circular fan housing & protective concentric grille ring on -Y front face!
-            bm_g = bmesh.new()
-            r_fan = 0.21
-            cy_g = -0.168
-            cx_g, cz_g = -0.06, 0.14
-            bmesh.ops.create_cone(
-                bm_g, cap_ends=True, segments=20, radius1=r_fan, radius2=r_fan, depth=0.020,
-                matrix=Matrix.Translation((cx_g, cy_g + 0.008, cz_g)) @ Matrix.Rotation(math.pi * 0.5, 4, "X"),
-            )
-            me_g = bpy.data.meshes.new(nm(f"{name}_fanbg_m"))
-            bm_g.to_mesh(me_g); bm_g.free()
-            me_g.materials.append(mats["cable_black"])
-            og = bpy.data.objects.new(nm(f"{name}_fanbg"), me_g)
-            og.parent = root
-            col.objects.link(og)
-            g_segs = []
-            for rr_f in (0.065, 0.130, 0.195):
-                n_r = 16
-                for k in range(n_r):
-                    a0 = 2.0 * math.pi * k / n_r
-                    a1 = 2.0 * math.pi * (k + 1) / n_r
-                    g_segs.append(((cx_g + math.cos(a0) * rr_f, cy_g - 0.006, cz_g + math.sin(a0) * rr_f),
-                                   (cx_g + math.cos(a1) * rr_f, cy_g - 0.006, cz_g + math.sin(a1) * rr_f), 0.006))
-            for k in range(4):
-                a = k * math.pi * 0.25
-                g_segs.append(((cx_g - math.cos(a) * r_fan, cy_g - 0.006, cz_g - math.sin(a) * r_fan),
-                               (cx_g + math.cos(a) * r_fan, cy_g - 0.006, cz_g + math.sin(a) * r_fan), 0.005))
-            ob_gr = add_batched_beams(nm(f"{name}_fangrille"), col, g_segs, mats["dark_metal"], sides=4)
-            if ob_gr:
-                ob_gr.parent = root
+            me_bg, me_gr = _get_shared_ac_grille_meshes(mats)
+            ob_bg = bpy.data.objects.new(nm(f"{name}_acinst_bg"), me_bg)
+            ob_bg.matrix_world = mw_base
+            ob_bg["is_ac_instance"] = True
+            col.objects.link(ob_bg)
+            ob_gr = bpy.data.objects.new(nm(f"{name}_acinst_gr"), me_gr)
+            ob_gr.matrix_world = mw_base
+            ob_gr["is_ac_instance"] = True
+            col.objects.link(ob_gr)
     else:
         fast_box(nm(name), col, loc[0] - 0.38, loc[0] + 0.38, loc[1] - 0.18, loc[1] + 0.18, loc[2], loc[2] + 0.52, mats["alum_frame"])
 
@@ -2565,30 +2540,30 @@ def build_tonglau_upper_facade(
             else:
                 wmat = mats["win_dark"]
 
-            # Deep recessed interior backing (13cm inside reveal) + dark wet reflective glass (10cm inside reveal!)
-            # Kill ghost green/red neon reflection in 2nd-floor windows directly behind hero_seafood (tl_disp st==0)!
+            # Deep recessed interior backing (13cm inside reveal) + dark damp glass (10cm inside reveal!)
+            # Note: hero_seafood now has an opaque corroded dark steel rear casing, so win_glass_wet works cleanly everywhere!
             y_bk = y_recess + face_dir * 0.012
             y_gl = y_recess + face_dir * 0.042
-            gmat = mats["win_glass_matte_curt"] if (prefix == "tl_disp" and st == 0) else mats["win_glass_wet"]
+            gmat = mats["win_glass_wet"]
             fast_box(nm(f"{prefix}_wb_{st}_{bi}"), col, bx0 + 0.01, bx1 - 0.01, y_recess, y_bk, zb + 0.01, zt - 0.01, wmat)
             fast_box(nm(f"{prefix}_wg_{st}_{bi}"), col, bx0 + 0.01, bx1 - 0.01, y_gl - face_dir * 0.004, y_gl + face_dir * 0.004, zb + 0.01, zt - 0.01, gmat)
 
-            # Mismatched rusted exterior window blinds / half-drawn shutters & heavy soot/water-stained plaster patches!
-            if detailed and rng.random() < 0.34:
-                drop_f = rng.uniform(0.28, 0.62)
+            # Mismatched rusted exterior window blinds / half-drawn shutters & heavy dripping soot/grime streaks!
+            if detailed and rng.random() < 0.44:
+                drop_f = rng.uniform(0.28, 0.68)
                 fast_box(nm(f"{prefix}_shbl_{st}_{bi}"), col, bx0 + 0.03, bx1 - 0.03, y_gl + face_dir * 0.015, y_gl + face_dir * 0.045, zt - (zt - zb) * drop_f, zt - 0.02, mats["blind_rust"])
-            if detailed and rng.random() < 0.56:
+            if detailed and rng.random() < 0.72:
                 # Heavy vertical soot/water grime runoff stains dripping from sills/lintels & weathered concrete patches!
-                pw_p = rng.uniform(0.65, 1.55)
-                ph_p = rng.uniform(0.95, 2.25)
+                pw_p = rng.uniform(0.75, 1.85)
+                ph_p = rng.uniform(1.15, 2.65)
                 px_p = bcx + rng.uniform(-0.55, 0.55)
-                pz_p = zb - rng.uniform(0.55, 1.35)
+                pz_p = zb - rng.uniform(0.65, 1.45)
                 py_p = y_face + face_dir * 0.011
                 if face_dir < 0:
                     p_vs = [(px_p - pw_p * 0.5, py_p, pz_p), (px_p + pw_p * 0.5, py_p, pz_p), (px_p + pw_p * 0.5, py_p, pz_p + ph_p), (px_p - pw_p * 0.5, py_p, pz_p + ph_p)]
                 else:
                     p_vs = [(px_p + pw_p * 0.5, py_p, pz_p), (px_p - pw_p * 0.5, py_p, pz_p), (px_p - pw_p * 0.5, py_p, pz_p + ph_p), (px_p + pw_p * 0.5, py_p, pz_p + ph_p)]
-                add_quad_uv(nm(f"{prefix}_wpatch_{st}_{bi}"), col, p_vs, mats["alley_stain"] if rng.random() < 0.76 else mats["plaster_patch"])
+                add_quad_uv(nm(f"{prefix}_wpatch_{st}_{bi}"), col, p_vs, mats["alley_stain"] if rng.random() < 0.80 else mats["plaster_patch"])
 
             # Recessed concrete window sill & rain-drip brow canopy casting real shadow over glass!
             fast_box(nm(f"{prefix}_wsill_{st}_{bi}"), col, bx0 - 0.05, bx1 + 0.05, y_recess, y_face + face_dir * 0.08, zb - 0.065, zb + 0.012, mats["concrete_dark"])
@@ -2605,17 +2580,41 @@ def build_tonglau_upper_facade(
                 ((bx0, fy, zb + 0.96), (bx1, fy, zb + 0.96), 0.020),
             ])
 
-            if detailed and rng.random() < 0.86:
-                # Non-repetitive HK window security & rusty flower cages (花籠) across 5 distinct lived-in styles!
-                cage_kind = rng.choice(("box", "sloped", "half_rail", "flush_grille", "canopy_box", "box"))
-                if cage_kind == "flush_grille":
-                    cy_out = y_face + face_dir * 0.06
-                    for fz_g in (0.20, 0.45, 0.70):
-                        gz = zb + (zt - zb) * fz_g
-                        cage_segs.append(((bx0, cy_out, gz), (bx1, cy_out, gz), 0.010))
-                    for fx_g in (0.25, 0.50, 0.75):
-                        gx = bx0 + (bx1 - bx0) * fx_g
-                        cage_segs.append(((gx, cy_out, zb), (gx, cy_out, zt), 0.010))
+            if detailed and rng.random() < 0.94:
+                # Non-repetitive HK protruding rusted iron balcony cages & flower grilles (花籠) breaking up the grid!
+                cage_kind = rng.choice(("balcony_enclosure", "canopy_box", "box", "sloped", "balcony_enclosure", "half_rail"))
+                if cage_kind == "balcony_enclosure":
+                    # Deep protruding rusted HK balcony grille enclosure spanning wider than window + diagonal struts + tin roof!
+                    proj_c = rng.uniform(0.62, 0.88)
+                    cy_out = y_face + face_dir * proj_c
+                    ex0, ex1 = bx0 - 0.24, bx1 + 0.24
+                    cz0, cz1 = z_floor + 0.12, zt + 0.22
+                    cage_segs.extend([
+                        ((ex0, cy_out, cz0), (ex1, cy_out, cz0), 0.020),
+                        ((ex0, cy_out, cz1), (ex1, cy_out, cz1), 0.020),
+                        ((ex0, cy_out, cz0), (ex0, cy_out, cz1), 0.020),
+                        ((ex1, cy_out, cz0), (ex1, cy_out, cz1), 0.020),
+                        ((ex0, y_face, cz0), (ex0, cy_out, cz0), 0.018),
+                        ((ex1, y_face, cz0), (ex1, cy_out, cz0), 0.018),
+                        ((ex0, y_face, cz1), (ex0, cy_out, cz1), 0.018),
+                        ((ex1, y_face, cz1), (ex1, cy_out, cz1), 0.018),
+                        ((ex0 + 0.06, y_face, cz0 - 0.42), (ex0 + 0.06, cy_out - 0.05, cz0), 0.018),
+                        ((ex1 - 0.06, y_face, cz0 - 0.42), (ex1 - 0.06, cy_out - 0.05, cz0), 0.018),
+                    ])
+                    # Rusted overhanging corrugated balcony tin roof & lower rusted metal kick panel
+                    fast_box(
+                        nm(f"{prefix}_balroof_{st}_{bi}"), col,
+                        ex0 - 0.06, ex1 + 0.06,
+                        min(y_face, cy_out + face_dir * 0.10), max(y_face, cy_out + face_dir * 0.10),
+                        cz1 - 0.02, cz1 + 0.04, mats["blind_rust"],
+                    )
+                    for fz_b in (0.28, 0.56, 0.80):
+                        bz_b = cz0 + (cz1 - cz0) * fz_b
+                        cage_segs.append(((ex0, cy_out, bz_b), (ex1, cy_out, bz_b), 0.012))
+                    n_vb = max(6, int((ex1 - ex0) / 0.18))
+                    for k in range(1, n_vb):
+                        xx = ex0 + k * (ex1 - ex0) / n_vb
+                        cage_segs.append(((xx, cy_out, cz0), (xx, cy_out, cz1), 0.010))
                 elif cage_kind == "half_rail":
                     cy_out = y_face + face_dir * rng.uniform(0.24, 0.36)
                     cz0, cz1 = zb - 0.06, zb + rng.uniform(0.52, 0.72)
@@ -2672,8 +2671,8 @@ def build_tonglau_upper_facade(
                 ac_sc = rng.uniform(0.72, 1.02)
                 rot_z = (0.0 if face_dir < 0 else math.pi) + math.radians(rng.uniform(-4.5, 4.5))
                 ac_tilt = (rng.uniform(-3.0, 3.0), rng.uniform(-3.5, 3.5))
-                # Strongly favor dark corroded/charcoal/yellowed AC units (NO repetitive clean white boxes!)
-                ac_var = rng.choice((0, 0, 1, 1, 2, 2, 3))
+                # Strongly favor dark corroded/charcoal/yellowed AC units (3 linked-mesh templates!)
+                ac_var = rng.choice((0, 0, 1, 1, 2))
                 place_ac_unit(
                     f"{prefix}_ac_{st}_{bi}", col, ac_meshes, (ac_x, ac_y, ac_z),
                     rot_z=rot_z, scale=ac_sc, mats=mats, add_grille=(st <= 3),
@@ -2920,26 +2919,25 @@ def build_hero_ground_shops(col, mats):
                 2.04, 2.58, mats["price_tag_y"] if mi_c % 2 == 0 else mats["vinyl_red"],
             )
 
-    # Physical interior lighting (bustling warm golden 2800K-3000K Cha Chaan Teng dining + warm back kitchen!)
-    add_helper_light(nm("cafe_fill_front"), col, "AREA", ((x_a0 + x_a1) * 0.5, y_f + 1.85, z_ceil - 0.22), (1.00, 0.72, 0.32), 340.0, size=4.6, size_y=2.0)
-    add_helper_light(nm("cafe_fill_mid"),   col, "AREA", ((x_a0 + x_a1) * 0.5, y_f + 3.35, z_ceil - 0.22), (1.00, 0.68, 0.28), 255.0, size=4.2, size_y=1.5)
-    add_helper_light(nm("cafe_kitchen_w"),  col, "AREA", (-6.20, y_pass + 0.88, z_ceil - 0.28), (1.00, 0.58, 0.18), 390.0, size=2.4, size_y=1.1)
+    # Physical interior lighting (consolidated 2 warm AREA lights — LIGHT.blend owns CafeSpill & CafeDoorLamp!)
+    add_helper_light(nm("cafe_fill_front"), col, "AREA", ((x_a0 + x_a1) * 0.5, y_f + 2.05, z_ceil - 0.22), (1.00, 0.72, 0.32), 480.0, size=4.8, size_y=2.8)
+    add_helper_light(nm("cafe_kitchen_w"),  col, "AREA", (-6.20, y_pass + 0.88, z_ceil - 0.28), (1.00, 0.58, 0.18), 380.0, size=2.4, size_y=1.1)
 
-    # WEATHERED DAMP STAINED MAROON CANVAS AWNING WITH UPRIGHT PAINTED GOLDEN 金華茶餐廳 / KAM WAH CAFE!
-    # Shallow sloped maroon canvas roof (y_f-0.54..y_f+0.04, z=4.04..4.34) + steep near-vertical taut front canvas
-    # drop panel (y_f-0.66..y_f-0.54, z=2.84..4.04, ~5.5 deg pitch!) so 金華茶餐廳 & KAM WAH CAFE read 100% UPRIGHT in Shots 01 & 04!
+    # WEATHERED SAGGING RIBBED RED CANVAS AWNING OVER UPRIGHT 金華茶餐廳 / KAM WAH CAFE!
+    # Pronounced 3D sagging ribbed sloped canvas canopy (6 curved ribs + 5.5cm catenary fabric valleys + steel rib arms!)
+    # over damp weathered ribbed maroon fascia drop panel (y_f-0.78..y_f-0.64, z=2.84..4.02) + scalloped sagging drip hem!
     aw_x0, aw_x1 = x_a0 - 0.06, x_a1 + 0.06
-    aw_y0, aw_y_knee, aw_y1 = y_f - 0.66, y_f - 0.54, y_f + 0.04
-    aw_z_front, aw_z_knee, aw_z_top = 2.84, 4.04, 4.34
+    aw_y0, aw_y_knee, aw_y1 = y_f - 0.78, y_f - 0.64, y_f + 0.04
+    aw_z_front, aw_z_knee, aw_z_top = 2.84, 4.02, 4.42
 
-    kam_mat = make_sign_face_mat("fascia_kamwah_cafe", emit_strength=0.65, is_lightbox=False, direct_emit=True)
+    kam_mat = make_sign_face_mat("fascia_kamwah_cafe", emit_strength=0.72, is_lightbox=False, direct_emit=True)
     kam_nt = kam_mat.node_tree
     kam_bsdf = kam_nt.nodes["Principled BSDF"]
     # Damp matte stained woven canvas (NOT glossy plastic vinyl!) + multi-scale cloth wrinkle & weave bump!
-    kam_bsdf.inputs["Roughness"].default_value = 0.84
+    kam_bsdf.inputs["Roughness"].default_value = 0.80
     if "Coat Weight" in kam_bsdf.inputs:
-        kam_bsdf.inputs["Coat Weight"].default_value = 0.14
-        kam_bsdf.inputs["Coat Roughness"].default_value = 0.42
+        kam_bsdf.inputs["Coat Weight"].default_value = 0.20
+        kam_bsdf.inputs["Coat Roughness"].default_value = 0.36
     tc_k = kam_nt.nodes.new("ShaderNodeTexCoord")
     ns_k1 = kam_nt.nodes.new("ShaderNodeTexNoise")
     ns_k1.inputs["Scale"].default_value = 28.0
@@ -2953,13 +2951,14 @@ def build_hero_ground_shops(col, mats):
     kam_nt.links.new(ns_k1.outputs["Fac"], add_k.inputs[0])
     kam_nt.links.new(ns_k2.outputs["Fac"], add_k.inputs[1])
     bmp_k = kam_nt.nodes.new("ShaderNodeBump")
-    bmp_k.inputs["Strength"].default_value = 0.42
-    bmp_k.inputs["Distance"].default_value = 0.007
+    bmp_k.inputs["Strength"].default_value = 0.46
+    bmp_k.inputs["Distance"].default_value = 0.008
     kam_nt.links.new(add_k.outputs["Value"], bmp_k.inputs["Height"])
     kam_nt.links.new(bmp_k.outputs["Normal"], kam_bsdf.inputs["Normal"])
 
     bm_aw = bmesh.new()
-    nx_a, ny_a = 48, 10
+    nx_a, ny_a = 60, 10
+    n_ribs = 6
     grid_v = []
     for iy in range(ny_a + 1):
         ty = iy / float(ny_a)
@@ -2968,11 +2967,11 @@ def build_hero_ground_shops(col, mats):
             tx = ix / float(nx_a)
             px = aw_x0 + (aw_x1 - aw_x0) * tx
             py = aw_y0 + (aw_y_knee - aw_y0) * ty
-            # Subtle taut damp canvas ripple (zero shearing distortion on upright KAM WAH CAFE lettering!)
-            rib_wave = abs(math.sin(tx * math.pi * 5.0))
-            sag_y = 0.012 * (rib_wave ** 0.9) * math.sin(ty * math.pi)
-            crease = 0.005 * math.sin(tx * 29.0 + ty * 8.0) * math.sin(ty * math.pi)
-            pz = aw_z_front + (aw_z_knee - aw_z_front) * ty + crease
+            # Visible ribbed canvas fabric valleys (3.0cm catenary folds between 6 vertical awning ribs!)
+            rib_wave = abs(math.sin(tx * math.pi * n_ribs))
+            sag_y = 0.030 * (rib_wave ** 1.15) * (0.35 + 0.65 * math.sin(ty * math.pi))
+            crease = 0.008 * math.sin(tx * 34.0 + ty * 8.0) * math.sin(ty * math.pi)
+            pz = aw_z_front + (aw_z_knee - aw_z_front) * ty - 0.018 * (rib_wave ** 1.2) * (1.0 - ty) + crease
             row.append(bm_aw.verts.new((px, py + sag_y, pz)))
         grid_v.append(row)
 
@@ -2989,26 +2988,38 @@ def build_hero_ground_shops(col, mats):
             f.loops[2][uv_aw].uv = (u1, v1)
             f.loops[3][uv_aw].uv = (u0, v1)
 
-    # Sloped weathered maroon canvas top canopy roof connecting front drop panel back to Tong Lau wall!
-    roof_top = []
-    for ix in range(nx_a + 1):
-        tx = ix / float(nx_a)
-        px = aw_x0 + (aw_x1 - aw_x0) * tx
-        roof_top.append(bm_aw.verts.new((px, aw_y1, aw_z_top)))
-    for ix in range(nx_a):
-        f_r = bm_aw.faces.new((grid_v[ny_a][ix], grid_v[ny_a][ix + 1], roof_top[ix + 1], roof_top[ix]))
-        f_r.material_index = 1
-        f_r.smooth = True
+    # Sloped weathered maroon ribbed canvas top canopy with DEEP 5.5cm catenary sags between 6 awning ribs!
+    ny_r = 6
+    roof_grid = [grid_v[ny_a]]
+    for ir in range(1, ny_r + 1):
+        tr = ir / float(ny_r)
+        rrow = []
+        for ix in range(nx_a + 1):
+            tx = ix / float(nx_a)
+            px = aw_x0 + (aw_x1 - aw_x0) * tx
+            py = aw_y_knee + (aw_y1 - aw_y_knee) * tr
+            rib_w = abs(math.sin(tx * math.pi * n_ribs))
+            sag_z = -0.055 * (rib_w ** 1.15) * math.sin(tr * math.pi)
+            pz = aw_z_knee + (aw_z_top - aw_z_knee) * tr + sag_z
+            rrow.append(bm_aw.verts.new((px, py, pz)))
+        roof_grid.append(rrow)
+    for ir in range(ny_r):
+        for ix in range(nx_a):
+            f_r = bm_aw.faces.new((roof_grid[ir][ix], roof_grid[ir][ix + 1], roof_grid[ir + 1][ix + 1], roof_grid[ir + 1][ix]))
+            f_r.material_index = 1
+            f_r.smooth = True
+    roof_top = roof_grid[-1]
 
-    # Softly scalloped overhanging maroon fabric valance fringe along front awning lip (z = 2.66..2.84)
+    # Pronounced scalloped overhanging maroon fabric valance fringe along front awning lip (z = 2.62..2.84)
     val_top = grid_v[0]
     val_bot = []
     for ix in range(nx_a + 1):
         tx = ix / float(nx_a)
         px = aw_x0 + (aw_x1 - aw_x0) * tx
-        scallop = 0.052 * abs(math.sin(tx * math.pi * 12.0))
+        scallop = 0.068 * abs(math.sin(tx * math.pi * 12.0))
+        wave_y = 0.016 * math.sin(tx * math.pi * n_ribs * 2.0)
         pz = val_top[ix].co.z - 0.14 - scallop
-        val_bot.append(bm_aw.verts.new((px, aw_y0 - 0.015, pz)))
+        val_bot.append(bm_aw.verts.new((px, aw_y0 - 0.018 + wave_y, pz)))
     for ix in range(nx_a):
         f = bm_aw.faces.new((val_bot[ix], val_bot[ix + 1], val_top[ix + 1], val_top[ix]))
         f.material_index = 1
@@ -3026,12 +3037,14 @@ def build_hero_ground_shops(col, mats):
     me_aw.materials.append(mats["awning_maroon"])
     col.objects.link(bpy.data.objects.new(nm("cafe_awning"), me_aw))
 
-    # Soft downward warm cafe glow tucked underneath the maroon sloped awning (matches Gold 01 & 04!)
-    add_helper_light(
-        nm("cafe_awning_under_glow"), col, "AREA",
-        ((aw_x0 + aw_x1) * 0.5, aw_y0 + 0.50, aw_z_front - 0.12),
-        (1.00, 0.70, 0.30), 175.0, size=(aw_x1 - aw_x0) * 0.86, size_y=0.55,
-    )
+    # Visible weathered tubular steel awning rib arms & wall brackets supporting the sagging canvas canopy!
+    aw_ribs = []
+    for ri_a in range(n_ribs + 1):
+        rx_a = aw_x0 + (aw_x1 - aw_x0) * (ri_a / float(n_ribs))
+        aw_ribs.append(((rx_a, aw_y1, aw_z_top - 0.02), (rx_a, aw_y_knee, aw_z_knee - 0.02), 0.016))
+        aw_ribs.append(((rx_a, aw_y_knee, aw_z_knee - 0.02), (rx_a, aw_y0, aw_z_front), 0.014))
+        aw_ribs.append(((rx_a, aw_y1, aw_z_front - 0.08), (rx_a, aw_y0 + 0.04, aw_z_front + 0.04), 0.014))
+    add_batched_beams(nm("cafe_awning_ribs"), col, aw_ribs, mats["rust_truss"], sides=5)
 
     # =========================================================================
     # 2. LEFT BAY B: 燒味 / ROAST MEAT COUNTER (x = -3.34 .. -1.24, depth 3.5m)
@@ -3083,7 +3096,6 @@ def build_hero_ground_shops(col, mats):
     fast_box(nm("roast_cleaver"), col, x_r0 + 0.48, x_r0 + 0.68, y_f + 0.74, y_f + 0.76, z0 + 1.07, z0 + 1.18, mats["stainless"])
     # Warm glowing amber under-cabinet showcase strip lighting the roast pork belly, char siu & wooden chopping block!
     add_beam(nm("roast_case_amber_led"), col, (x_r0 + 0.16, y_f + 0.34, z0 + 1.24), (x_r1 - 0.26, y_f + 0.34, z0 + 1.24), radius=0.011, mat=mats["batten_warm"], sides=8)
-    add_helper_light(nm("roast_case_amber_lit"), col, "AREA", ((x_r0 + x_r1) * 0.5, y_f + 0.46, z0 + 1.20), (1.00, 0.58, 0.16), 95.0, size=1.6, size_y=0.38)
     # Red plastic utility bucket tucked next to counter (classic 04 detail!)
     bkit.add_cylinder(nm("roast_bucket"), col, (x_r0 + 0.24, y_f + 0.08, z0 + 0.18), 0.13, 0.34, mats["crate_red"], verts=14)
 
@@ -3122,13 +3134,12 @@ def build_hero_ground_shops(col, mats):
     # 1 Dark-Aproned Attendant Silhouette standing behind the chopping counter!
     add_human_silhouette("roast_attendant", col, ((x_r0 + x_r1) * 0.5 + 0.12, y_f + 1.65, z0 + 0.02), yaw_deg=172.0, coat_mat=mats["diner_coat_0"], mats=mats, seated=False, lean_deg=5.0)
 
-    # 3 Warm 2800K Downward Heat-Lamp Display Spot Fixtures + Warm Tray Bounce so ducks & char siu glisten vividly!
+    # 3 Warm 2800K Heat-Lamp Display Fixtures + 2 consolidated AREA lights (LIGHT.blend owns RoastWarm & RoastLamp!)
     for bi, bx in enumerate((x_r0 + 0.44, x_r0 + 1.02, x_r0 + 1.58)):
         bkit.add_cylinder(nm(f"roast_shade_{bi}"), col, (bx, y_f + 0.48, 2.40), 0.085, 0.10, mats["alum_frame"], verts=12)
         bkit.add_cylinder(nm(f"roast_bulb_{bi}"), col, (bx, y_f + 0.48, 2.33), 0.032, 0.04, mats["batten_warm"], verts=10)
-        add_helper_light(nm(f"roast_spot_{bi}"), col, "SPOT", (bx, y_f + 0.42, 2.28), (1.00, 0.64, 0.22), 360.0, size=0.14, rot=(math.radians(10.0), 0.0, 0.0), spot_deg=74.0)
-    add_helper_light(nm("roast_tray_fill"), col, "AREA", ((x_r0 + x_r1) * 0.5, y_f + 0.36, 1.48), (1.00, 0.68, 0.28), 115.0, size=1.5, size_y=0.45, rot=(math.radians(-78.0), 0.0, 0.0))
-    add_helper_light(nm("roast_back_warm"), col, "AREA", ((x_r0 + x_r1) * 0.5, y_f + 2.15, 2.90), (1.00, 0.72, 0.36), 175.0, size=1.5, size_y=1.2)
+    add_helper_light(nm("roast_display_area"), col, "AREA", ((x_r0 + x_r1) * 0.5, y_f + 0.45, 2.26), (1.00, 0.64, 0.22), 540.0, size=1.75, size_y=0.55)
+    add_helper_light(nm("roast_back_warm"), col, "AREA", ((x_r0 + x_r1) * 0.5, y_f + 2.05, 2.90), (1.00, 0.72, 0.36), 195.0, size=1.6, size_y=1.2)
 
     build_hk_sign(
         "fascia_roast", col, mats,
@@ -3168,35 +3179,31 @@ def build_hero_ground_shops(col, mats):
     # Recessed subtle wet reflective glazing (open doorway x_p0+3.75..x_p0+5.45!)
     fast_box(nm("pharm_glass_l"), col, x_p0 + 0.40, x_p0 + 3.73, y_pglass - 0.008, y_pglass + 0.008, z0 + 0.04, 2.76, mats["shop_glass_wet"])
     fast_box(nm("pharm_glass_r"), col, x_p0 + 5.47, x_p1 - 0.34, y_pglass - 0.008, y_pglass + 0.008, z0 + 0.04, 2.76, mats["shop_glass_wet"])
-    # Colorful Hong Kong pharmacy promotional posters & red/yellow hanging price tags across storefront!
+    # Clean corner promotional posters & upper hanging tags (NO mid-glass decals blocking pharmacy shelves!)
     for pi, (px0, px1, pz0, pz1) in enumerate((
-        (x_p0 + 0.52, x_p0 + 1.04, z0 + 0.20, z0 + 0.92),
-        (x_p1 - 0.96, x_p1 - 0.44, z0 + 0.24, z0 + 0.94),
-        (x_p0 + 2.15, x_p0 + 2.65, 2.24, 2.74),
-        (x_p0 + 5.65, x_p0 + 6.18, 2.24, 2.74),
+        (x_p0 + 0.46, x_p0 + 0.92, z0 + 0.18, z0 + 0.80),
+        (x_p1 - 0.88, x_p1 - 0.42, z0 + 0.20, z0 + 0.82),
+        (x_p0 + 2.15, x_p0 + 2.62, 2.28, 2.74),
+        (x_p0 + 5.65, x_p0 + 6.12, 2.28, 2.74),
     )):
         add_quad_uv(nm(f"pharm_poster_{pi}"), col,
                     [(px0, y_pglass - 0.014, pz0), (px1, y_pglass - 0.014, pz0),
                      (px1, y_pglass - 0.014, pz1), (px0, y_pglass - 0.014, pz1)],
-                    mats["offers"][pi])
-    for k,dx in enumerate((.93,1.56,2.82,3.19,4.18,4.77,5.52,6.46,7.06)):
+                    mats["offers"][pi % len(mats["offers"])])
+    for k, dx in enumerate((1.10, 2.85, 4.30, 5.75, 6.85)):
         x = x_p0 + dx
-        if x > x_p1-.54:
+        if x > x_p1 - 0.54:
             continue
-        y = y_pglass + (.13 if k%3 else .29)
-        z = 2.11 + .08*math.sin(2.6*k)
-        w = .13 if k%2 else .16
-        dz = .02*math.sin(7.31*k)
-        add_quad_uv(nm(f"pharm_hangtag_{k}"),col,
-            [(x-w,y,z-dz),(x+w,y,z+dz),(x+w,y,z+.36+dz),(x-w,y,z+.36-dz)],
-            mats["offers"][(k+2)%6])
-        for sign in (-1,1):
-            add_beam(nm(f"pharm_clip_{k}"),col,(x+sign*w*.76,y,z+.35+sign*dz),
-                (x+sign*w*.76,y,2.77),.003,mats["dark_metal"],sides=4)
-    for k,dx in enumerate((.61,1.04,3.28,5.66,6.33)):
-        x,y,z = x_p0+dx,y_pglass-.017,1.22+.16*(k%3)
-        add_quad_uv(nm(f"pharm_decal_{k}"),col,
-            [(x-.17,y,z),(x+.17,y,z),(x+.17,y,z+.41),(x-.17,y,z+.41)],mats["offers"][5-k])
+        y = y_pglass + (0.14 if k % 2 else 0.28)
+        z = 2.24 + 0.06 * math.sin(2.6 * k)
+        w = 0.12 if k % 2 else 0.14
+        dz = 0.015 * math.sin(7.31 * k)
+        add_quad_uv(nm(f"pharm_hangtag_{k}"), col,
+            [(x - w, y, z - dz), (x + w, y, z + dz), (x + w, y, z + 0.30 + dz), (x - w, y, z + 0.30 - dz)],
+            mats["offers"][(k + 1) % len(mats["offers"])])
+        for sign in (-1, 1):
+            add_beam(nm(f"pharm_clip_{k}"), col, (x + sign * w * 0.76, y, z + 0.29 + sign * dz),
+                (x + sign * w * 0.76, y, 2.77), 0.003, mats["dark_metal"], sides=4)
     # Traditional dark-wood Chinese herbal apothecary drawer bank (百子櫃) + glass herb jars along left interior wall!
     fast_box(nm("pharm_herb_cab"), col, x_p0 + 0.18, x_p0 + 0.58, y_f + 1.45, y_pback - 0.30, z0, 2.38, mats["pharm_herb_wood"])
     for r_h in range(7):
@@ -3276,10 +3283,9 @@ def build_hero_ground_shops(col, mats):
     for bi_p in range(8):
         bx_bl = x_p0 + 1.25 + bi_p * 0.28
         fast_box(nm(f"pharm_blist_{bi_p}"), col, bx_bl - 0.032, bx_bl + 0.032, y_f + 2.26, y_f + 2.28, 1.38, 2.08, mats["blister_pack"])
-    # Mixed warm/cool 4200K-5200K fluorescent depth (~460W total — cut ~50% from blinding 950W IKEA white!)
-    add_helper_light(nm("pharm_ceil_f"), col, "AREA", ((x_p0 + x_p1) * 0.5, y_f + 1.45, z_pceil - 0.20), (0.94, 0.96, 0.94), 175.0, size=6.8, size_y=1.6)
-    add_helper_light(nm("pharm_ceil_b"), col, "AREA", ((x_p0 + x_p1) * 0.5, y_f + 3.55, z_pceil - 0.20), (1.00, 0.85, 0.66), 147.0, size=6.8, size_y=1.8)
-    add_helper_light(nm("pharm_fcnt_lit"), col, "AREA", (x_p0 + 2.00, y_f + 1.05, z0 + 0.91), (0.96, 0.94, 0.86), 31.5, size=2.6, size_y=0.40)
+    # Bright crisp cool-white 5400K fluorescent HK dispensary shelving illumination (2 consolidated AREA lights!)
+    add_helper_light(nm("pharm_ceil_f"), col, "AREA", ((x_p0 + x_p1) * 0.5, y_f + 1.45, z_pceil - 0.20), (0.90, 0.96, 1.00), 360.0, size=7.2, size_y=1.8)
+    add_helper_light(nm("pharm_ceil_b"), col, "AREA", ((x_p0 + x_p1) * 0.5, y_f + 3.45, z_pceil - 0.20), (0.94, 0.98, 1.00), 250.0, size=7.0, size_y=1.8)
 
     # Ground-floor pharmacy fascia: slightly brighter warm-white (4400K) with rusted frame grime (1.22)!
     build_hk_sign(
@@ -3387,9 +3393,8 @@ def build_flanking_arcade(prefix, col, mats, x0, x1, y_face, face_dir, seed=300)
                 ((ix0 + 2.45, y_in, z0), (ix0 + 2.45, y_in, 2.66), 0.022),
                 ((ix1 - 0.05, y_in, z0), (ix1 - 0.05, y_in, 2.66), 0.022),
             ], mats["alum_frame"], sides=4)
-            # Physical ceiling fluorescent battens & toned-down overhead fill (~45% dimmer -> blends into rainy Mong Kok!)
+            # Physical ceiling fluorescent battens illuminate interior (LIGHT.blend owns Corridor_ShopFill!)
             add_ceiling_batten_fixture(nm(f"{prefix}_c_bat"), col, (ix0 + 0.5, y_face - face_dir * 1.15, 2.90), (ix1 - 0.5, y_face - face_dir * 1.15, 2.90), mats["alum_frame"], mats["batten_4500k"])
-            add_helper_light(nm(f"{prefix}_c_lit"), col, "AREA", (icx, y_face - face_dir * 1.25, 2.82), (0.96, 0.93, 0.86), 88.0, size=3.2, size_y=1.4)
             # Outdoor street-side angled magazine/newspaper rack (classic 05 lower-left detail!)
             y_rk = y_face + face_dir * 0.42
             fast_box(nm(f"{prefix}_mag_fr"), col, ix0 + 0.25, ix0 + 1.45, y_rk - 0.14, y_rk + 0.14, z0, z0 + 1.18, mats["dark_metal"])
@@ -3418,7 +3423,7 @@ def build_flanking_arcade(prefix, col, mats, x0, x1, y_face, face_dir, seed=300)
             fast_box(nm(f"{prefix}_hflr_{bi}"), col, ix0, ix1, y_face, y_face - face_dir * 2.5, z0 - 0.04, z0 + 0.02, mats["concrete_dark"])
             for ci, cx_c in enumerate((ix0 + 0.55, ix0 + 1.15, ix1 - 0.70)):
                 fast_box(nm(f"{prefix}_hcr_{bi}_{ci}"), col, cx_c - 0.22, cx_c + 0.22, y_face - face_dir * 0.85, y_face - face_dir * 1.35, z0 + 0.02, z0 + 0.56 + (ci % 2) * 0.28, mats["crate_blue" if ci % 2 else "crate_red"])
-            add_helper_light(nm(f"{prefix}_hlit_{bi}"), col, "POINT", (icx, y_face - face_dir * 1.35, 2.15), (1.00, 0.72, 0.36), 45.0, size=0.25)
+            bkit.add_cylinder(nm(f"{prefix}_hblb_{bi}"), col, (icx, y_face - face_dir * 1.35, 2.20), 0.06, 0.06, mats["batten_warm"], verts=8)
 
         elif btype == "lobby":
             # Dark tiled Tong Lau residential lobby entrance (recessed 2.2m vestibule + mailboxes + warm stair light!)
@@ -3440,8 +3445,7 @@ def build_flanking_arcade(prefix, col, mats, x0, x1, y_face, face_dir, seed=300)
                 gsegs.append(((gx, y_gt, z0 + 0.05), (gx, y_gt, 2.45), 0.009))
             add_batched_beams(nm(f"{prefix}_lgate_{bi}"), col, gsegs, mats["dark_metal"], sides=4)
             # Warm stairwell ceiling light spilling softly out through metal grille
-            bkit.add_cylinder(nm(f"{prefix}_llmp_{bi}"), col, (icx, y_face - face_dir * 1.45, 2.78), 0.10, 0.06, mats["batten_warm"], verts=10)
-            add_helper_light(nm(f"{prefix}_llit_{bi}"), col, "POINT", (icx, y_face - face_dir * 1.45, 2.55), (1.00, 0.68, 0.28), 75.0, size=0.22)
+            bkit.add_cylinder(nm(f"{prefix}_llmp_{bi}"), col, (icx, y_face - face_dir * 1.45, 2.78), 0.12, 0.08, mats["batten_warm"], verts=10)
 
         elif btype == "watch_shop":
             # Small dim HK watch & electronics repair shop (recessed glass, workbench, warm desk lamp!)
@@ -3452,7 +3456,6 @@ def build_flanking_arcade(prefix, col, mats, x0, x1, y_face, face_dir, seed=300)
             fast_box(nm(f"{prefix}_wcase_{bi}"), col, ix0 + 0.45, ix1 - 0.45, y_face - face_dir * 1.12, y_face - face_dir * 1.58, z0 + 0.94, z0 + 1.24, mats["shop_glass"])
             fast_box(nm(f"{prefix}_wgl_{bi}"), col, ix0 + 0.06, ix1 - 0.06, y_in - 0.01, y_in + 0.01, z0 + 0.06, 2.72, mats["shop_glass"])
             add_ceiling_batten_fixture(nm(f"{prefix}_wbat_{bi}"), col, (ix0 + 0.6, y_face - face_dir * 1.35, 2.86), (ix1 - 0.6, y_face - face_dir * 1.35, 2.86), mats["dark_metal"], mats["batten_warm"])
-            add_helper_light(nm(f"{prefix}_wlit_{bi}"), col, "AREA", (icx, y_face - face_dir * 1.35, 2.65), (1.00, 0.78, 0.46), 80.0, size=2.4, size_y=1.0)
             build_hk_sign(
                 f"{prefix}_fas_{bi}", col, mats,
                 center=(icx, y_face + face_dir * 0.14, 3.45),
@@ -3523,11 +3526,11 @@ def build_flanking_arcade(prefix, col, mats, x0, x1, y_face, face_dir, seed=300)
             ], mats["alum_frame"], sides=4)
             # Red wet rain awning projecting out over sidewalk
             fast_box(nm(f"{prefix}_bs_awn_{bi}"), col, ix0 - 0.04, ix1 + 0.04, y_face, y_face + face_dir * 0.92, 2.68, 2.86, mats["awning_red"])
-            # Warm 3000K interior ceiling battens + warm pavement wash AREA light!
+            # Warm 3000K interior ceiling battens (keep 1 AREA light on hero Shot 05 bay arc_fr bi==1 only!)
             add_ceiling_batten_fixture(nm(f"{prefix}_bs_bat1_{bi}"), col, (ix0 + 0.45, y_face - face_dir * 1.05, 2.88), (ix1 - 0.45, y_face - face_dir * 1.05, 2.88), mats["alum_frame"], mats["batten_warm"])
             add_ceiling_batten_fixture(nm(f"{prefix}_bs_bat2_{bi}"), col, (ix0 + 0.45, y_face - face_dir * 2.20, 2.88), (ix1 - 0.45, y_face - face_dir * 2.20, 2.88), mats["alum_frame"], mats["batten_4500k"])
-            add_helper_light(nm(f"{prefix}_bs_in_{bi}"), col, "AREA", (icx, y_face - face_dir * 1.45, 2.74), (1.00, 0.76, 0.40), 260.0, size=3.4, size_y=1.6)
-            add_helper_light(nm(f"{prefix}_bs_sp_{bi}"), col, "AREA", (icx, y_face + face_dir * 0.55, 2.45), (1.00, 0.72, 0.34), 190.0, size=3.2, size_y=1.0, rot=(math.radians(-28.0 * face_dir), 0.0, 0.0))
+            if prefix == "arc_fr" and bi == 1:
+                add_helper_light(nm(f"{prefix}_bs_in_{bi}"), col, "AREA", (icx, y_face - face_dir * 1.35, 2.74), (1.00, 0.76, 0.40), 320.0, size=3.6, size_y=1.8)
             build_hk_sign(
                 f"{prefix}_fas_{bi}", col, mats,
                 center=(icx, y_face + face_dir * 0.16, 3.38),
@@ -3576,8 +3579,8 @@ def build_flanking_arcade(prefix, col, mats, x0, x1, y_face, face_dir, seed=300)
             for li, lx_r in enumerate((ix0 + 0.85, ix0 + 1.85)):
                 bkit.add_cylinder(nm(f"{prefix}_rm_blb_{bi}_{li}"), col, (lx_r, y_face - face_dir * 0.58, 2.36), 0.042, 0.06, mats["batten_warm"], verts=10)
             add_ceiling_batten_fixture(nm(f"{prefix}_rm_bat_{bi}"), col, (ix0 + 0.55, y_face - face_dir * 1.85, 2.88), (ix1 - 0.55, y_face - face_dir * 1.85, 2.88), mats["alum_frame"], mats["batten_warm"])
-            add_helper_light(nm(f"{prefix}_rm_in_{bi}"), col, "AREA", (icx, y_face - face_dir * 1.15, 2.68), (1.00, 0.66, 0.24), 255.0, size=3.2, size_y=1.4)
-            add_helper_light(nm(f"{prefix}_rm_sp_{bi}"), col, "AREA", (icx, y_face + face_dir * 0.55, 2.42), (1.00, 0.64, 0.24), 185.0, size=3.0, size_y=1.0, rot=(math.radians(-28.0 * face_dir), 0.0, 0.0))
+            if prefix == "arc_fr" and bi == 2:
+                add_helper_light(nm(f"{prefix}_rm_in_{bi}"), col, "AREA", (icx, y_face - face_dir * 1.15, 2.68), (1.00, 0.66, 0.24), 310.0, size=3.4, size_y=1.6)
             build_hk_sign(
                 f"{prefix}_fas_{bi}", col, mats,
                 center=(icx, y_face + face_dir * 0.16, 3.38),
@@ -3623,7 +3626,6 @@ def build_flanking_arcade(prefix, col, mats, x0, x1, y_face, face_dir, seed=300)
             for li_n, lx_n in enumerate((icx - 0.75, icx + 0.75)):
                 bkit.add_cylinder(nm(f"{prefix}_nlmp_{bi}_{li_n}"), col, (lx_n, y_face - face_dir * 1.05, 2.48), 0.11, 0.08, mats["batten_warm"], verts=10)
             add_ceiling_batten_fixture(nm(f"{prefix}_nbat_{bi}"), col, (ix0 + 0.45, y_face - face_dir * 2.10, 2.86), (ix1 - 0.45, y_face - face_dir * 2.10, 2.86), mats["alum_frame"], mats["batten_warm"])
-            add_helper_light(nm(f"{prefix}_nlit_{bi}"), col, "AREA", (icx, y_face - face_dir * 1.25, 2.58), (1.00, 0.68, 0.28), 185.0, size=2.8, size_y=1.4)
             build_hk_sign(
                 f"{prefix}_fas_{bi}", col, mats,
                 center=(icx, y_face + face_dir * 0.14, 3.45),
@@ -3638,7 +3640,6 @@ def build_flanking_arcade(prefix, col, mats, x0, x1, y_face, face_dir, seed=300)
             fast_box(nm(f"{prefix}_kbox_{bi}"), col, ix0 + 0.08, ix0 + 1.82, y_face + face_dir * 0.35, y_face - face_dir * 0.55, z0, z0 + 0.96, mats["wood_dark"])
             _face_quad(f"{prefix}_kmag_{bi}", ix0 + 0.14, ix0 + 1.76, y_face + face_dir * 0.37, z0 + 0.15, z0 + 1.15, mats["kiosk_mag"])
             fast_box(nm(f"{prefix}_kroof_{bi}"), col, ix0 + 0.04, ix0 + 1.88, y_face + face_dir * 0.55, y_face - face_dir * 0.35, 2.28, 2.42, mats["awning_green"])
-            add_helper_light(nm(f"{prefix}_klit_{bi}"), col, "POINT", (ix0 + 0.95, y_face + face_dir * 0.10, 2.15), (1.00, 0.78, 0.44), 65.0, size=0.18)
 
 
 # ---------------------------------------------------------------------------
@@ -3812,11 +3813,7 @@ def build_center_alley(col, mats, ac_meshes):
     fast_box(nm("al_kit_cl"),  col, xl - 2.6, xl,        23.4, 26.2, 2.55, 2.75, mats["pharm_ceil"])
     fast_box(nm("al_kit_tbl"), col, xl - 2.2, xl - 1.2,  24.0, 25.6, z0, z0 + 0.92, mats["stainless"])
     add_ceiling_batten_fixture(nm("al_kit_bat"), col, (xl - 1.2, 24.0, 2.38), (xl - 1.2, 25.6, 2.38), mats["alum_frame"], mats["batten_white"])
-    add_helper_light(
-        nm("al_kit_spill"), col, "AREA",
-        (xl - 0.45, 24.8, 1.75), (0.90, 0.96, 1.00), 460.0, size=1.8, size_y=1.6,
-        rot=(0.0, math.radians(-68.0), 0.0),
-    )
+    # Note: LIGHT.blend owns LIGHT_HK_Alley_MidCool (y=23.5, 460W) & LIGHT_HK_Alley_DeepWarm (y=33.0, 540W)!
 
     # 2B. Warm Amber (2600K) Open Noodle Stall Doorway on RIGHT wall (y=29.6..32.2)
     fast_box(nm("al_nod_flr"), col, xr - 0.05, xr + 2.6, 29.4, 32.4, z0 - 0.05, z0 + 0.02, mats["cafe_floor"])
@@ -3825,12 +3822,7 @@ def build_center_alley(col, mats, ac_meshes):
     fast_box(nm("al_nod_wr"),  col, xr,        xr + 2.6, 32.2, 32.4, z0, 2.65, mats["kitchen_wall"])
     fast_box(nm("al_nod_cl"),  col, xr,        xr + 2.6, 29.4, 32.4, 2.55, 2.75, mats["concrete_dark"])
     fast_box(nm("al_nod_cnt"), col, xr + 0.85, xr + 1.75, 29.9, 31.8, z0, z0 + 0.94, mats["stainless"])
-    bkit.add_cylinder(nm("al_nod_bulb"), col, (xr + 0.75, 30.9, 2.15), 0.09, 0.12, mats["batten_warm"], verts=10)
-    add_helper_light(
-        nm("al_nod_spill"), col, "AREA",
-        (xr + 0.45, 30.9, 1.75), (1.00, 0.62, 0.22), 520.0, size=1.9, size_y=1.6,
-        rot=(0.0, math.radians(+68.0), 0.0),
-    )
+    bkit.add_cylinder(nm("al_nod_bulb"), col, (xr + 0.75, 30.9, 2.15), 0.10, 0.14, mats["batten_warm"], verts=10)
 
     # Alley floor slab ledges, exposed vertical + horizontal branching PVC drainage pipes, shuttered doorways & upper lit windows
     pipe_segs = []
@@ -3859,9 +3851,9 @@ def build_center_alley(col, mats, ac_meshes):
                         fast_box(nm(f"alley_win_{side_i}_{ay}_{st}"), col, wx - 0.05, wx + sgn * 0.04, ay - 0.65, ay + 0.65, zw, zw + 1.3, wmat)
     add_batched_beams(nm("alley_pipes"), col, pipe_segs, mats["pvc_pipe"], sides=6)
 
-    # Warm sodium alley wall lanterns receding all the way down the alley (Zones 1, 2, 3!)
+    # Warm sodium alley wall lanterns receding down the alley (1 near-mouth POINT light; LIGHT.blend owns Zones 2 & 3!)
     for li, (lx, ly, lz, en) in enumerate((
-        (xl + 0.22, 18.4, 3.55, 240.0),
+        (xl + 0.22, 18.4, 3.55, 260.0),
         (xr - 0.22, 23.2, 3.75, 210.0),
         (xl + 0.22, 28.5, 3.65, 220.0),
         (xr - 0.22, 35.5, 3.75, 260.0),
@@ -3870,7 +3862,8 @@ def build_center_alley(col, mats, ac_meshes):
     )):
         fast_box(nm(f"alley_lamp_h_{li}"), col, lx - 0.14, lx + 0.14, ly - 0.14, ly + 0.14, lz, lz + 0.24, mats["dark_metal"])
         fast_box(nm(f"alley_lamp_b_{li}"), col, lx - 0.09, lx + 0.09, ly - 0.09, ly + 0.09, lz - 0.10, lz + 0.04, mats["sodium_bulb"])
-        add_helper_light(nm(f"alley_lpt_{li}"), col, "POINT", (lx + (0.45 if lx < 0 else -0.45), ly, lz - 0.25), (1.0, 0.60, 0.22), en, size=0.28)
+        if li == 0:
+            add_helper_light(nm(f"alley_lpt_{li}"), col, "POINT", (lx + 0.45, ly, lz - 0.25), (1.0, 0.60, 0.22), en, size=0.28)
 
     # --- ZONE 3 (y = 38 .. 58m): GLOWING WARM CROSS-STREET INTERSECTION AT END OF ALLEY! ---
     fast_box(nm("alley_end_bldg"), col, -6.5, 8.5, 57.6, 61.5, z0 - 0.1, 22.0, mats["tile_celadon"], uv_scale=1.0)
@@ -3886,19 +3879,18 @@ def build_center_alley(col, mats, ac_meshes):
     )
     add_beam(nm("alley_end_pole"), col, (2.35, 54.5, z0), (2.35, 54.5, 5.8), radius=0.06, mat=mats["dark_metal"], sides=8)
     fast_box(nm("alley_end_lamp"), col, 1.35, 2.35, 54.35, 54.65, 5.65, 5.85, mats["sodium_bulb"])
-    # Restrained warm pool at alley cross-street (eliminates R7's washed-out flat haze block behind 萬利大押!)
-    add_helper_light(nm("alley_end_glow"), col, "AREA", (0.80, 53.2, 3.20), (1.00, 0.56, 0.18), 260.0, size=3.0, size_y=2.4, rot=(math.radians(55.0), 0.0, 0.0))
+    # Note: LIGHT.blend owns LIGHT_HK_Alley_CrossStreet (y=48.0, 860W)!
 
     # Round 8 Deep Layered Alley Shop Detail & Receding Glowing Mini-Signs behind 萬利大押 (Shots 01 & 04!):
     # Built plumb without extra _root empties so total sign_roots stays cleanly 45 with 0 tilted signs!
     mini_alley_signs = [
         # (tag, wall_x, y, z, w, h, tex_key, emit, is_lb)
-        ("mini_noodle",   xl, 20.6, 3.15, 0.52, 1.25, "sign_noodle_v",     5.4, False),
-        ("mini_herbal",   xr, 24.4, 3.20, 1.10, 0.54, "sign_herbaltea",    5.2, False),
-        ("mini_tcm",      xl, 28.8, 3.45, 0.54, 1.30, "sign_tcm_v",        5.0, False),
-        ("mini_teahouse", xr, 34.8, 3.30, 1.15, 0.56, "sign_teahouse_neon",5.0, False),
-        ("mini_herbs",    xl, 41.0, 3.65, 1.10, 0.56, "sign_herbs_neon",   4.8, False),
-        ("mini_mahjong",  xr, 47.4, 3.75, 1.15, 0.58, "sign_mahjong_h",    4.8, False),
+        ("mini_noodle",   xl, 20.6, 3.15, 0.52, 1.25, "sign_roast_v_lb",        1.12, True),
+        ("mini_herbal",   xr, 24.4, 3.20, 1.10, 0.54, "sign_herbs_neon",        5.2,  False),
+        ("mini_tcm",      xl, 28.8, 3.45, 0.54, 1.30, "sign_bank_v_lb",         1.08, True),
+        ("mini_teahouse", xr, 34.8, 3.30, 1.15, 0.56, "sign_teahouse_neon",     5.4,  False),
+        ("mini_herbs",    xl, 41.0, 3.65, 1.10, 0.56, "sign_herbs_neon",        5.2,  False),
+        ("mini_mahjong",  xr, 47.4, 3.75, 1.15, 0.58, "sign_roast_red_neon",    6.0,  False),
     ]
     mini_truss_segs = []
     for mtag, wx_m, sy_m, sz_m, sw_m, sh_m, tkey_m, em_m, is_lb_m in mini_alley_signs:
@@ -3960,14 +3952,14 @@ def build_center_alley(col, mats, ac_meshes):
                 cable_segs.append((pts_w[k], pts_w[k + 1], 0.014))
     add_batched_beams(nm("alley_cables"), col, cable_segs, mats["cable_black"], sides=5)
 
-    # Curated Receding Alley Signs (aged sepia-parchment lightboxes 0.95-1.08 + rusted casings!)
+    # Curated Receding Alley Signs (reusing shared weathered sign mats -> <= 95 total mats!)
     alley_specs = [
-        ("al_roast",    xl, 18.4, 4.95, 1.45, 0.78, "sign_roast_lb_sm",     1.02, None),
-        ("al_tailor",   xr, 22.8, 3.95, 0.68, 1.65, "sign_tailor_v",        0.96, None),
-        ("al_congee",   xr, 27.5, 4.85, 1.55, 0.85, "sign_congee",          4.8,  "neon_gold"),
-        ("al_disp",     xl, 33.2, 5.65, 1.55, 0.85, "sign_dispensary_lb",   1.04, None),
-        ("al_pawn",     xr, 39.5, 5.20, 1.60, 0.88, "sign_pawn_text",       5.0,  "neon_ruby"),
-        ("al_bingsutt", xl, 47.0, 5.60, 1.65, 0.90, "sign_bingsutt_vint_h", 0.98, None),
+        ("al_roast",    xl, 18.4, 4.95, 1.45, 0.78, "fascia_roast_meat",    1.05, None),
+        ("al_tailor",   xr, 22.8, 3.95, 0.68, 1.65, "sign_bank_v_lb",       1.08, None),
+        ("al_congee",   xr, 27.5, 4.85, 1.55, 0.85, "sign_kamwah_green_gold", 5.4, "neon_gold"),
+        ("al_disp",     xl, 33.2, 5.65, 1.55, 0.85, "sign_manlee_pawn_lb",  0.95, None),
+        ("al_pawn",     xr, 39.5, 5.20, 1.60, 0.88, "sign_roast_red_neon",  6.0,  "neon_ruby"),
+        ("al_bingsutt", xl, 47.0, 5.60, 1.65, 0.90, "sign_bingsutt_vint_h", 1.10, None),
     ]
     for sname, wx, sy, sz, sw, sh, tkey, em, nb in alley_specs:
         sgn = +1.0 if wx < 0 else -1.0
@@ -3977,7 +3969,7 @@ def build_center_alley(col, mats, ac_meshes):
             center=(scx, sy, sz), width=sw, height=sh, depth=0.22,
             axis="Y", tex_key=tkey, emit_strength=em,
             anchor_wall=("X", wx), neon_border=nb,
-            under_batten=False, rusty_case=True,
+            under_batten=False, rusty_case=True, direct_emit=(nb is None),
         )
 
 
@@ -4041,19 +4033,11 @@ def build_pawn_gourd_only(name, col, mats, center, axis="X", scale=0.82, anchor_
         w_box = side_sgn * (hd * 0.72)
         for ring_i, (pts_2d, rad, nmat) in enumerate((
             (gourd_smooth, 0.0135 * s, mats["neon_jade"]),
-            (gourd_inner,  0.0095 * s, mats["neon_jade_lo"]),
+            (gourd_inner,  0.0095 * s, mats["neon_jade"]),
         )):
-            ng_r = len(pts_2d)
-            hg_r = ng_r // 2
-            for ai, arc_pts in enumerate((
-                [to_world(u, v, w_off) for (u, v) in pts_2d[1:hg_r]],
-                [to_world(u, v, w_off) for (u, v) in pts_2d[hg_r + 1:]],
-            )):
-                if len(arc_pts) > 2:
-                    bkit.add_neon_tube_path(nm(f"{name}_g_{ring_i}_{sfx}_{ai}"), col, arc_pts, radius=rad, mat=nmat, cyclic=False)
-                    for p_end, p_nb in ((arc_pts[0], arc_pts[1]), (arc_pts[-1], arc_pts[-2])):
-                        dv = (Vector(p_nb) - Vector(p_end)).normalized()
-                        boot_segs.append((p_end, tuple(Vector(p_end) + dv * (0.018 * s)), rad * 1.48))
+            loop_pts = [to_world(u, v, w_off) for (u, v) in pts_2d]
+            if len(loop_pts) > 2:
+                bkit.add_neon_tube_path(nm(f"{name}_g_{ring_i}_{sfx}"), col, loop_pts, radius=rad, mat=nmat, cyclic=True)
         for k in range(0, n_g, 8):
             uu, vv = gourd_smooth[k]
             pin_segs.append((to_world(uu, vv, w_box), to_world(uu, vv, w_off), 0.0055 * s))
@@ -4080,17 +4064,17 @@ def build_overhead_canopy(col, mats, ac_meshes=None):
     y_far = L.SHOP_RAMEN["y_face"]    # 15.20
     y_near = L.BUILDING_OWN["y_face"]  # 0.00
 
-    # --- A. HERO 3D TWO-TIER PAWN EMBLEMS (Enlarged bat-coin +34% screen width, 100% UNCLIPPED in Shots 01, 03, 04!) ---
+    # --- A. HERO 3D TWO-TIER PAWN EMBLEMS (Raised +0.80m Z, +20% scale -> commands Shot 03 & unclipped in Shots 01 & 04!) ---
     build_pawn_emblem(
         "pawn_hero_center", col, mats,
-        center=(-0.05, 13.45, 5.71), axis="Y", scale=1.00, style="jade_hero",
-        anchor_pt=(-1.25, y_far, 5.75),
+        center=(-0.05, 14.55, 6.51), axis="Y", scale=1.20, style="jade_hero",
+        anchor_pt=(-1.25, y_far, 6.55), add_spot=True,
     )
     # Corridor Pawn Emblem cleanly unoccluded above/beside cr_seafood in Shot 05 (NO duplicate green gourd on right!)
     build_pawn_emblem(
         "pawn_corridor_right", col, mats,
         center=(16.0, 9.35, 7.25), axis="X", scale=1.06, style="jade_hero",
-        anchor_pt=(16.0, y_far, 7.25),
+        anchor_pt=(16.0, y_far, 7.25), add_spot=False,
     )
 
     # Shot 03 prominent weathered boxy AC compressor units with crisp circular fan grilles & dripping pipes:
@@ -4118,7 +4102,7 @@ def build_overhead_canopy(col, mats, ac_meshes=None):
             fast_box(nm(f"{aname}_tray"), col, ax - hw_a - 0.06, ax + hw_a + 0.06, ay - 0.28 * asc, 15.14, az - 0.09, az - 0.04, mats["dark_metal"])
             add_beam(nm(f"{aname}_hose"), col, (ax - hw_a * 0.65, ay - 0.14 * asc, az - 0.09), (ax - hw_a * 0.95, 15.06, az - 0.95), radius=0.017, mat=mats["pvc_pipe"], sides=6)
 
-        # Denser sagging black overhead electrical cables crisscrossing between upper Tong Lau facades & sign trusses (Shots 03 & 04!)
+        # Denser sagging wet black overhead electrical cable webs crisscrossing Shot 03 & 04 upper canyon!
         canopy_cabs = []
         cab_runs = [
             ((-7.2, 13.6,  6.2), (-1.4, 14.2,  5.6), 0.48),
@@ -4130,6 +4114,10 @@ def build_overhead_canopy(col, mats, ac_meshes=None):
             (( 2.4, 11.8,  9.6), ( 7.4, 11.6, 10.2), 0.58),
             ((-6.4, 14.4,  4.8), (-1.1, 14.6,  4.5), 0.36),
             (( 1.2, 14.2,  4.9), ( 7.2, 14.4,  4.7), 0.40),
+            ((-6.2, 11.2, 11.8), ( 3.8, 11.4, 11.4), 0.78),
+            ((-4.8, 12.6, 13.6), ( 5.4, 12.4, 12.8), 0.85),
+            ((-7.4, 13.2,  9.2), (-2.0, 12.2,  8.8), 0.45),
+            (( 2.6, 12.8, 11.6), ( 7.8, 13.4, 10.8), 0.50),
         ]
         for ci_k, (p0_c, p1_c, sag_c) in enumerate(cab_runs):
             for sub_k in range(2):
@@ -4141,31 +4129,36 @@ def build_overhead_canopy(col, mats, ac_meshes=None):
                     for k in range(9)
                 ]
                 for k in range(len(pts_k) - 1):
-                    canopy_cabs.append((pts_k[k], pts_k[k + 1], 0.014 if sub_k == 0 else 0.010))
+                    canopy_cabs.append((pts_k[k], pts_k[k + 1], 0.015 if sub_k == 0 else 0.010))
         add_batched_beams(nm("canopy_overhead_cables"), col, canopy_cabs, mats["cable_black"], sides=5)
 
-        # Round 10 Shot 03 Dense Near-Camera Rusted Steel Diagonal Trusses, Brackets & Corroded Backing Panels
-        # (Breaks up the regular brown facade grid in Shot 03 just like Gold 03!)
+        # Round 11 Shot 03 Heavier Overlapping Corroded Angle-Iron Sign Trusses, Stay-Rods & Backing Panels
+        # (Breaks up the upper Tong Lau facade grid in Shot 03 just like Gold 03!)
         s03_truss_segs = [
-            # Left dense diagonal cross-braced steel lattice linking 金華茶餐廳, 冰室, 永安藥房 & 燒味 to left Tong Lau wall
-            ((-6.2, 11.4,  8.2), (-2.2, 14.9, 10.6), 0.032),
-            ((-6.0, 11.6, 10.2), (-2.4, 14.9,  7.6), 0.030),
-            ((-5.2, 11.2,  6.2), (-1.4, 14.8,  9.2), 0.028),
-            ((-4.6, 11.5, 11.2), (-1.6, 14.9, 13.8), 0.030),
-            ((-3.2, 11.9,  9.8), (-1.2, 14.9,  6.6), 0.026),
-            ((-6.8, 12.6,  7.0), (-3.8, 14.9,  8.8), 0.026),
-            ((-6.4, 12.2, 10.4), (-3.2, 14.9, 12.4), 0.028),
-            # Right dense diagonal rusted steel lattice linking 鐘錶, 銀行 & 明華賓館 to right Tong Lau wall
-            (( 2.4, 11.6,  7.4), ( 6.4, 14.9, 10.2), 0.032),
-            (( 2.8, 11.4,  9.2), ( 6.8, 14.9,  7.2), 0.030),
-            (( 3.4, 11.2, 10.0), ( 7.4, 14.9, 12.8), 0.030),
-            (( 4.2, 11.0, 12.6), ( 7.8, 14.9,  9.8), 0.028),
-            (( 2.2, 12.0,  8.6), ( 5.2, 14.9, 11.8), 0.026),
+            # Left dense overlapping corroded angle-iron sign lattice & diagonal stay-rods
+            ((-6.2, 11.4,  8.2), (-2.2, 14.9, 10.6), 0.036),
+            ((-6.0, 11.6, 10.2), (-2.4, 14.9,  7.6), 0.034),
+            ((-5.2, 11.2,  6.2), (-1.4, 14.8,  9.2), 0.032),
+            ((-4.6, 11.5, 11.2), (-1.6, 14.9, 13.8), 0.034),
+            ((-3.2, 11.9,  9.8), (-1.2, 14.9,  6.6), 0.030),
+            ((-6.8, 12.6,  7.0), (-3.8, 14.9,  8.8), 0.030),
+            ((-6.4, 12.2, 10.4), (-3.2, 14.9, 12.4), 0.032),
+            ((-5.8, 11.4, 13.0), (-1.8, 14.9, 15.2), 0.030),
+            ((-7.2, 12.0,  9.4), (-3.6, 14.9, 11.8), 0.028),
+            # Right dense overlapping corroded angle-iron sign lattice & diagonal stay-rods
+            (( 2.4, 11.6,  7.4), ( 6.4, 14.9, 10.2), 0.036),
+            (( 2.8, 11.4,  9.2), ( 6.8, 14.9,  7.2), 0.034),
+            (( 3.4, 11.2, 10.0), ( 7.4, 14.9, 12.8), 0.034),
+            (( 4.2, 11.0, 12.6), ( 7.8, 14.9,  9.8), 0.032),
+            (( 2.2, 12.0,  8.6), ( 5.2, 14.9, 11.8), 0.030),
+            (( 3.0, 11.6, 13.4), ( 7.2, 14.9, 15.6), 0.030),
+            (( 4.8, 11.8,  7.8), ( 8.0, 14.9, 10.6), 0.028),
             # Overhead alley-bridging corroded tie-rods behind pawn emblem framing central sky slot
-            ((-1.2, 13.8,  8.2), ( 2.8, 13.8,  8.6), 0.022),
-            ((-1.2, 14.2,  7.4), ( 2.8, 14.2,  7.1), 0.020),
-            ((-1.2, 13.6, 10.2), ( 0.4, 14.4,  9.2), 0.022),
-            (( 2.8, 13.6,  9.8), ( 1.4, 14.4,  8.8), 0.022),
+            ((-1.2, 13.8,  8.2), ( 2.8, 13.8,  8.6), 0.024),
+            ((-1.2, 14.2,  7.4), ( 2.8, 14.2,  7.1), 0.022),
+            ((-1.2, 13.6, 10.2), ( 0.4, 14.4,  9.2), 0.024),
+            (( 2.8, 13.6,  9.8), ( 1.4, 14.4,  8.8), 0.024),
+            ((-1.2, 14.0, 12.0), ( 2.8, 14.0, 11.6), 0.020),
         ]
         add_batched_beams(nm("s03_dense_trusses"), col, s03_truss_segs, mats["rust_truss"], sides=5)
         # Protruding weathered corroded backing panels & rusted iron flower-cage canopies breaking up upper Shot 03 grid!
@@ -4186,20 +4179,20 @@ def build_overhead_canopy(col, mats, ac_meshes=None):
         # exact 1:1 texture aspect ratio 5.02x1.64m (1408/460=3.061), 100% UNCROPPED in Shots 01, 03, 04!
         ("hero_seafood",     3.45, 13.00,  5.40, 5.02, 1.64, 0.26, "sign_seafood_hero",      6.8, y_far, "neon_jade", True,  True, -16.0, False),
 
-        # Shot 04 Alley Mouth detail tucked cleanly down at z=3.10m (aged dirty ivory-cream emit=0.66)
-        ("can_manlee_pawn",  0.75, 14.35,  3.10, 1.80, 0.84, 0.22, "sign_manlee_pawn_lb",    0.66, y_far, None,       False, True,   0.0, True),
+        # Shot 04 Alley Mouth detail tucked cleanly down at z=3.10m (aged dirty neutral-ivory emit=0.95)
+        ("can_manlee_pawn",  0.75, 14.35,  3.10, 1.80, 0.84, 0.22, "sign_manlee_pawn_lb",    0.95, y_far, None,       False, True,   0.0, True),
 
-        # Shot 03 Left Overhead Hierarchy (Ref 03!): lowered ~22% emission + varied per-sign color temp & heavy patina!
-        ("can_kamwah_vint", -4.48, 11.15,  9.05, 3.70, 1.53, 0.30, "sign_kamwah_vintage_lb", 0.68, y_far, None,       False, True, +26.0, True),
-        ("can_roast_v",     -3.60, 11.78, 12.65, 1.24, 2.55, 0.26, "sign_roast_v_lb",        0.68, y_far, None,       False, True,  +6.0, True),
-        ("can_wingon_v",    -1.70, 11.75,  8.40, 1.16, 3.45, 0.26, "sign_wingon_v_cross",    0.70, y_far, None,       False, True,  +4.0, True),
+        # Shot 03 Left Overhead Hierarchy (Ref 03!): weathered neutral-white / ivory acrylic (NO monochrome orange!)
+        ("can_kamwah_vint", -4.48, 11.15,  9.05, 3.70, 1.53, 0.30, "sign_kamwah_vintage_lb", 1.12, y_far, None,       False, True, +26.0, True),
+        ("can_roast_v",     -3.60, 11.78, 12.65, 1.24, 2.55, 0.26, "sign_roast_v_lb",        1.12, y_far, None,       False, True,  +6.0, True),
+        ("can_wingon_v",    -1.70, 11.75,  8.40, 1.16, 3.45, 0.26, "sign_wingon_v_cross",    1.18, y_far, None,       False, True,  +4.0, True),
         # Relocated 冰室 above Shot 01/04 top edge (v > 1.02) while sitting cleanly below 金華茶餐廳 in Shot 03!
-        ("can_bingsutt_v",  -3.90, 10.60,  6.75, 1.85, 1.02, 0.26, "sign_bingsutt_vint_h",   0.64, y_far, None,       False, True, +12.0, True),
+        ("can_bingsutt_v",  -3.90, 10.60,  6.75, 1.85, 1.02, 0.26, "sign_bingsutt_vint_h",   1.10, y_far, None,       False, True, +12.0, True),
 
-        # Shot 03 Right Overhead Hierarchy (Ref 03!): dark deep bottle-green 鐘錶 + cream clock (0.54), cool weathered 銀行 & 明華賓館!
-        ("can_watches_clk",  3.35, 11.45,  8.03, 3.20, 1.26, 0.28, "sign_watches_clock",     0.54, y_far, None,       False, True,  -8.0, True),
-        ("can_bank_v",       3.95, 11.10, 11.10, 1.28, 2.95, 0.28, "sign_bank_v_lb",         0.62, y_far, None,       False, True, -10.0, True),
-        ("can_mingwah_vint", 6.45, 10.45, 12.25, 2.90, 1.20, 0.26, "sign_mingwah_vint_h",    0.62, y_far, None,       False, True, -16.0, True),
+        # Shot 03 Right Overhead Hierarchy (Ref 03!): dark corroded metallic neon-bordered 鐘錶 + weathered ivory 銀行 & 明華賓館!
+        ("can_watches_clk",  3.35, 11.45,  8.03, 3.20, 1.26, 0.28, "sign_watches_clock",     0.85, y_far, "neon_gold_coinrim", False, True, -8.0, True),
+        ("can_bank_v",       3.95, 11.10, 11.10, 1.28, 2.95, 0.28, "sign_bank_v_lb",         1.08, y_far, None,       False, True, -10.0, True),
+        ("can_mingwah_vint", 6.45, 10.45, 12.25, 2.90, 1.20, 0.26, "sign_mingwah_vint_h",    1.08, y_far, None,       False, True, -16.0, True),
     ]
     for sname, sx, sy, sz, sw, sh, sd, tkey, em, ay, nb, db, rsty, yaw_ov, d_em in hero_y_signs:
         build_hk_sign(
@@ -4215,16 +4208,16 @@ def build_overhead_canopy(col, mats, ac_meshes=None):
     corridor_r_signs = [
         ("cr_seafood", 13.80, 12.40, 6.10, 4.65, 1.52, .34, "sign_dragon_hero", 6.6, y_far, "neon_jade", True, True, 0., False),
         ("cr_kamwah_gg",  17.8,  10.15,  5.05, 3.25, 1.18, 0.28, "sign_kamwah_green_gold", 5.4,  y_far,  "neon_gold", False, True,  None, False),
-        ("cr_watches_m",  23.5,  11.65,  6.45, 2.65, 1.12, 0.26, "sign_watches_clock",     0.75, y_far,  None,        False, True,  None, True),
+        ("cr_watches_m",  23.5,  11.65,  6.45, 2.65, 1.12, 0.26, "sign_watches_clock",     0.85, y_far,  "neon_gold_coinrim", False, True, None, True),
         ("cr_teahouse",   29.5,  11.45,  5.65, 2.15, 1.05, 0.26, "sign_teahouse_neon",     5.4,  y_far,  "neon_gold", False, True,  None, False),
-        ("cr_bank_far",   35.5,  11.15,  7.25, 1.15, 2.95, 0.26, "sign_bank_v_lb",         0.98, y_far,  None,        False, True,  None, True),
+        ("cr_bank_far",   35.5,  11.15,  7.25, 1.15, 2.95, 0.26, "sign_bank_v_lb",         1.08, y_far,  None,        False, True,  None, True),
 
-        # Right side of Shot 05 corridor (near wall y = 0.00): 鐘錶, weathered aged sepia 永安藥房, 冰室, 燒味, 炒栗子, 藥材!
-        ("nr_watches_fg", 11.2,   1.30,  5.20, 2.15, 1.12, 0.28, "sign_watches_cobalt",    4.6,  y_near, "neon_gold", False, True,  None, False),
-        ("nr_wingon_h",   17.6,   6.70,  6.85, 3.65, 1.42, 0.30, "sign_wingon_blade",      1.10, y_near, None,        False, True,  None, True),
-        ("nr_bingsutt_h", 17.4,   3.75,  6.75, 2.15, 1.25, 0.28, "sign_bingsutt_vint_h",   1.04, y_near, None,        False, True,  None, True),
-        ("nr_roast_red",  17.2,   3.15,  4.35, 2.05, 1.02, 0.26, "sign_roast_red_neon",    5.8,  y_near, "neon_ruby", False, True,  None, False),
-        ("nr_chestnut",   18.6,   2.55,  3.05, 1.45, 0.68, 0.22, "sign_chestnut_stall",    1.12, y_near, None,        False, True,  None, True),
+        # Right side of Shot 05 corridor (near wall y = 0.00): crisp boosted 永安藥房 & 冰室 corridor lightboxes (Shots 05 & 06!)
+        ("nr_watches_fg", 11.2,   1.30,  5.20, 2.15, 1.12, 0.28, "sign_watches_cobalt",    5.0,  y_near, "neon_gold", False, True,  None, False),
+        ("nr_wingon_h",   17.6,   6.70,  6.85, 3.65, 1.42, 0.30, "sign_wingon_blade",      2.35, y_near, None,        False, True,  None, True),
+        ("nr_bingsutt_h", 17.4,   3.75,  6.75, 2.15, 1.25, 0.28, "sign_bingsutt_vint_h",   2.20, y_near, None,        False, True,  None, True),
+        ("nr_roast_red",  17.2,   3.15,  4.35, 2.05, 1.02, 0.26, "sign_roast_red_neon",    6.0,  y_near, "neon_ruby", False, True,  None, False),
+        ("nr_chestnut",   18.6,   2.55,  3.05, 1.45, 0.68, 0.22, "sign_chestnut_stall",    1.35, y_near, None,        False, True,  None, True),
         ("nr_herbs_f2",   33.5,   4.85,  5.55, 2.10, 1.02, 0.26, "sign_herbs_neon",        5.2,  y_near, "neon_jade", False, True,  None, False),
     ]
     for sname, sx, sy, sz, sw, sh, sd, tkey, em, ay, nb, db, rsty, yaw_ov, d_em in corridor_r_signs:
@@ -4236,26 +4229,28 @@ def build_overhead_canopy(col, mats, ac_meshes=None):
             under_batten=False, rusty_case=rsty, yaw_override=yaw_ov, direct_emit=d_em,
         )
 
-    # --- D. FLANKING LEFT CORRIDOR CANOPY (clean curated distant accents, NO filler!) ---
+    # --- D. FLANKING LEFT CORRIDOR CANOPY (clean curated distant accents, shared sign mats!) ---
     corridor_l_signs = [
-        ("cl_kamwah_g", -13.5, 11.8, 6.8, 3.2, 1.2, 0.28, "sign_kamwah_green_gold", 5.2,  y_far,  "neon_gold"),
-        ("cl_wingon",   -19.5, 11.6, 5.8, 2.8, 1.2, 0.26, "sign_wingon_blade",      1.05, y_far,  None),
-        ("cl_roast_l",  -26.5, 11.4, 6.4, 2.2, 1.1, 0.26, "sign_roast_red_neon",    5.2,  y_far,  "neon_ruby"),
-        ("nl_bingsutt", -15.5,  3.8, 6.2, 2.4, 1.2, 0.26, "sign_bingsutt_vint_h",   1.02, y_near, None),
-        ("nl_watches",  -24.0,  3.9, 5.8, 2.6, 1.2, 0.28, "sign_watches_clock",     0.75, y_near, None),
+        ("cl_kamwah_g", -13.5, 11.8, 6.8, 3.2, 1.2, 0.28, "sign_kamwah_green_gold", 5.4,  y_far,  "neon_gold", False),
+        ("cl_wingon",   -19.5, 11.6, 5.8, 2.8, 1.2, 0.26, "sign_wingon_blade",      2.35, y_far,  None, True),
+        ("cl_roast_l",  -26.5, 11.4, 6.4, 2.2, 1.1, 0.26, "sign_roast_red_neon",    6.0,  y_far,  "neon_ruby", False),
+        ("nl_bingsutt", -15.5,  3.8, 6.2, 2.4, 1.2, 0.26, "sign_bingsutt_vint_h",   1.10, y_near, None, True),
+        ("nl_watches",  -24.0,  3.9, 5.8, 2.6, 1.2, 0.28, "sign_watches_clock",     0.85, y_near, "neon_gold_coinrim", True),
     ]
-    for sname, sx, sy, sz, sw, sh, sd, tkey, em, ay, nb in corridor_l_signs:
+    for sname, sx, sy, sz, sw, sh, sd, tkey, em, ay, nb, d_em in corridor_l_signs:
         build_hk_sign(
             sname, col, mats,
             center=(sx, sy, sz), width=sw, height=sh, depth=sd,
             axis="X", tex_key=tkey, emit_strength=em,
             anchor_wall=("Y", ay), neon_border=nb, double_border=False,
-            under_batten=False, rusty_case=True,
+            under_batten=False, rusty_case=True, direct_emit=d_em,
         )
 
 
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    bkit.clear_caches()
+    _AC_GRILLE_CACHE.clear()
     col = bkit.make_collection(PREFIX)
     mats = build_materials()
     ac_meshes = load_ac_template()
@@ -4320,17 +4315,21 @@ def main():
     # 5. Massive Overhead Cantilevered Signboard Canopy & Hero 3D Pawn Emblems
     build_overhead_canopy(col, mats, ac_meshes=ac_meshes)
 
-    # 6. Round 10 Technical Architecture Batching:
-    #    Merge static single-material meshes & static 3D neon border curves by material/visibility,
-    #    excluding ONLY hero_seafood root/case/front/back & all 45 *_root sign empties (for plumb & projection checks)!
+    # 6. Round 11 Clean Technical Architecture Batching:
+    #    - Keep ALL 220+ AC units as TRUE LINKED-MESH INSTANCES (NEVER bake AC units into world space -> 46 MB -> <10 MB!)
+    #    - Batch static non-hero 3D neon curves & call bkit.batch_static_meshes() cleanly!
     def _neon_exclude(o):
         if o.name.startswith(f"{PREFIX}_hero_seafood"):
             return True
         if o.type == "EMPTY" and o.name.endswith("_root"):
             return True
+        if o.get("is_ac_instance", False):
+            return True
+        if o.type == "MESH" and o.data is not None and o.data.users > 1:
+            return True
         return False
 
-    # Batch static non-hero 3D neon curves sharing identical (material, bevel_depth, bevel_res)
+    # Batch static non-hero 3D neon curves sharing identical (material, bevel_depth, bevel_res, res_u)
     bpy.context.view_layer.update()
     curve_groups = {}
     for o in list(col.all_objects):
@@ -4340,18 +4339,18 @@ def main():
             continue
         if len(o.data.materials) != 1 or o.data.materials[0] is None:
             continue
-        key = (o.data.materials[0].name, round(o.data.bevel_depth, 4), int(o.data.bevel_resolution))
+        key = (o.data.materials[0].name, round(o.data.bevel_depth, 4), int(o.data.bevel_resolution), int(o.data.resolution_u))
         curve_groups.setdefault(key, []).append(o)
-    for (mname, bdepth, bres), cobjs in curve_groups.items():
+    for (mname, bdepth, bres, resu), cobjs in curve_groups.items():
         if len(cobjs) < 2:
             continue
         mat_c = bpy.data.materials.get(mname)
-        safe_m = "".join(c if c.isalnum() or c == "_" else "_" for c in mname)[:32]
-        cu_out = bpy.data.curves.new(nm(f"batch_cu_{safe_m}_{int(bdepth*10000)}"), "CURVE")
+        safe_m = "".join(c if c.isalnum() or c == "_" else "_" for c in mname)[:28]
+        cu_out = bpy.data.curves.new(nm(f"batch_cu_{safe_m}_{int(bdepth*10000)}_{bres}"), "CURVE")
         cu_out.dimensions = "3D"
         cu_out.bevel_depth = bdepth
         cu_out.bevel_resolution = bres
-        cu_out.resolution_u = 6
+        cu_out.resolution_u = resu
         if mat_c:
             cu_out.materials.append(mat_c)
         for o in cobjs:
@@ -4369,62 +4368,8 @@ def main():
             bpy.data.objects.remove(o, do_unlink=True)
             if old_cu and old_cu.users == 0:
                 bpy.data.curves.remove(old_cu)
-        co = bpy.data.objects.new(nm(f"batch_cu_{safe_m}_{int(bdepth*10000)}"), cu_out)
+        co = bpy.data.objects.new(nm(f"batch_cu_{safe_m}_{int(bdepth*10000)}_{bres}"), cu_out)
         col.objects.link(co)
-
-    # Also batch multi-material static meshes (e.g. 220+ weathered AC units) sharing identical material tuples!
-    mm_groups = {}
-    for o in list(col.all_objects):
-        if o.type != "MESH" or o.data is None or o.modifiers or _neon_exclude(o):
-            continue
-        mats_o = tuple(ms.material.name if ms.material else "" for ms in o.material_slots)
-        if len(mats_o) <= 1 or not all(mats_o):
-            continue
-        vis = (bool(o.visible_camera), bool(o.visible_diffuse), bool(o.visible_glossy), bool(o.visible_transmission), bool(o.visible_shadow))
-        mm_groups.setdefault((mats_o, vis), []).append(o)
-    for (mats_o, vis), objs in mm_groups.items():
-        if len(objs) < 2:
-            continue
-        for ci_m in range(0, len(objs), 120):
-            chunk = objs[ci_m:ci_m + 120]
-            bm_out = bmesh.new()
-            uv_dst = bm_out.loops.layers.uv.new("UVMap")
-            for o in chunk:
-                bm_s = bmesh.new()
-                bm_s.from_mesh(o.data)
-                mw = o.matrix_world.copy()
-                bmesh.ops.transform(bm_s, matrix=mw, verts=bm_s.verts)
-                if mw.determinant() < 0:
-                    bmesh.ops.reverse_faces(bm_s, faces=bm_s.faces)
-                uv_s = bm_s.loops.layers.uv.active
-                vmap = {v.index: bm_out.verts.new(v.co) for v in bm_s.verts}
-                bm_out.verts.ensure_lookup_table()
-                for f in bm_s.faces:
-                    try:
-                        nf = bm_out.faces.new([vmap[v.index] for v in f.verts])
-                        nf.smooth = f.smooth
-                        nf.material_index = f.material_index
-                        if uv_s is not None:
-                            for ls, ld in zip(f.loops, nf.loops):
-                                ld[uv_dst].uv = ls[uv_s].uv
-                    except ValueError:
-                        pass
-                bm_s.free()
-            safe_m = "".join(c if c.isalnum() or c == "_" else "_" for c in mats_o[0])[:24]
-            bname = nm(f"mmbatch_{safe_m}_{ci_m // 120}")
-            me_out = bpy.data.meshes.new(bname + "_me")
-            bm_out.to_mesh(me_out)
-            bm_out.free()
-            for mn in mats_o:
-                me_out.materials.append(bpy.data.materials[mn])
-            bo = bpy.data.objects.new(bname, me_out)
-            bo.visible_camera, bo.visible_diffuse, bo.visible_glossy, bo.visible_transmission, bo.visible_shadow = vis
-            col.objects.link(bo)
-            for o in chunk:
-                old_me = o.data
-                bpy.data.objects.remove(o, do_unlink=True)
-                if old_me and old_me.users == 0:
-                    bpy.data.meshes.remove(old_me)
 
     merged_n, created_n, pruned_n = bkit.batch_static_meshes(col, f"{PREFIX}_batch", exclude_fn=_neon_exclude, max_objs_per_batch=600)
     print(f"NEON_SHOPS BATCHED: merged={merged_n}, created={created_n}, pruned_empties={pruned_n}, remaining={len(col.all_objects)}", flush=True)

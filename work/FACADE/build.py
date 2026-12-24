@@ -455,24 +455,39 @@ def make_hk_tile_facade_mat(name):
     brick_mask.clamp = True
     nt.links.new(sdf_noisy.outputs["Value"], brick_mask.inputs["Value"])
 
-    # Richly varied weathered olive-jade (#466052) 2cm x 2cm ceramic mosaic tiles + smooth spall perimeter feathering
-    # (crumbling pale lime-plaster dust & dark damp stain halo around the 4 brick cavities — ZERO hard cutout edge!)
+    # Round 11: Muted weathered PALE CELADON / SAGE GREY-GREEN 2cm x 2cm ceramic mosaic tiles (Gold 06 match!)
+    # Desaturate & lift away from dark mossy forest-emerald; preserve crisp dark wet grout contrast via t_bump!
     hsv_t = nt.nodes.new("ShaderNodeHueSaturation")
-    hsv_t.inputs["Saturation"].default_value = 0.84
-    hsv_t.inputs["Value"].default_value = 0.90
+    hsv_t.inputs["Hue"].default_value = 0.486
+    hsv_t.inputs["Saturation"].default_value = 0.44
+    hsv_t.inputs["Value"].default_value = 1.54
     nt.links.new(t_diff.outputs["Color"], hsv_t.inputs["Color"])
 
     mul_t = nt.nodes.new("ShaderNodeMix"); mul_t.data_type = "RGBA"; mul_t.blend_type = "MULTIPLY"
     mul_t.inputs["Factor"].default_value = 1.0
-    mul_t.inputs[7].default_value = (0.82, 0.88, 0.78, 1.0)
+    mul_t.inputs[7].default_value = (1.08, 1.04, 0.90, 1.0)
     nt.links.new(hsv_t.outputs["Color"], mul_t.inputs[6])
+
+    # Crisp dark wet grout recess contrast driven directly from t_bump (grout < 0.34 darkens cleanly!)
+    grout_m = nt.nodes.new("ShaderNodeMapRange")
+    grout_m.inputs["From Min"].default_value = 0.18
+    grout_m.inputs["From Max"].default_value = 0.42
+    grout_m.inputs["To Min"].default_value = 0.58
+    grout_m.inputs["To Max"].default_value = 0.0
+    grout_m.clamp = True
+    nt.links.new(t_bump.outputs["Color"], grout_m.inputs["Value"])
+
+    mix_grout_c = nt.nodes.new("ShaderNodeMix"); mix_grout_c.data_type = "RGBA"
+    mix_grout_c.inputs[7].default_value = (0.018, 0.020, 0.016, 1.0)
+    nt.links.new(grout_m.outputs["Result"], mix_grout_c.inputs["Factor"])
+    nt.links.new(mul_t.outputs[2], mix_grout_c.inputs[6])
 
     # Smooth damp stain halo & crumbling lime-plaster dust ring extending ~14cm around the 4 spall openings!
     spall_halo_m = nt.nodes.new("ShaderNodeMapRange")
     spall_halo_m.inputs["From Min"].default_value = 0.20
     spall_halo_m.inputs["From Max"].default_value = -0.02
     spall_halo_m.inputs["To Min"].default_value = 0.0
-    spall_halo_m.inputs["To Max"].default_value = 0.54
+    spall_halo_m.inputs["To Max"].default_value = 0.36
     spall_halo_m.clamp = True
     nt.links.new(sdf_noisy.outputs["Value"], spall_halo_m.inputs["Value"])
 
@@ -480,14 +495,14 @@ def make_hk_tile_facade_mat(name):
     spall_dust_m.inputs["From Min"].default_value = 0.09
     spall_dust_m.inputs["From Max"].default_value = -0.04
     spall_dust_m.inputs["To Min"].default_value = 0.0
-    spall_dust_m.inputs["To Max"].default_value = 0.42
+    spall_dust_m.inputs["To Max"].default_value = 0.38
     spall_dust_m.clamp = True
     nt.links.new(sdf_noisy.outputs["Value"], spall_dust_m.inputs["Value"])
 
     mix_shalo = nt.nodes.new("ShaderNodeMix"); mix_shalo.data_type = "RGBA"
-    mix_shalo.inputs[7].default_value = (0.022, 0.032, 0.020, 1.0)  # damp dark moisture ring around chipped brick patch
+    mix_shalo.inputs[7].default_value = (0.042, 0.044, 0.036, 1.0)  # subtle damp moisture ring around chipped brick patch
     nt.links.new(spall_halo_m.outputs["Result"], mix_shalo.inputs["Factor"])
-    nt.links.new(mul_t.outputs[2], mix_shalo.inputs[6])
+    nt.links.new(mix_grout_c.outputs[2], mix_shalo.inputs[6])
 
     mix_tmb = nt.nodes.new("ShaderNodeMix"); mix_tmb.data_type = "RGBA"
     mix_tmb.inputs[7].default_value = (0.19, 0.185, 0.165, 1.0)    # crumbling pale lime plaster dust feathering into tiles
@@ -548,11 +563,11 @@ def make_hk_tile_facade_mat(name):
     splash_raw.clamp = True
     nt.links.new(z_ratio.outputs["Value"], splash_raw.inputs["Value"])
 
-    # Heavy blackened damp moss & algae splash along the lower 0.8m wall base (z = -0.36..+0.52m, tapering to +0.85m)!
+    # Subtle damp splash strictly along bottom 0.26m wall base (z = -0.36..+0.26m — keeps upper tiles pale celadon!)
     base_moss_z = nt.nodes.new("ShaderNodeMapRange")
     base_moss_z.inputs["From Min"].default_value = -0.36
-    base_moss_z.inputs["From Max"].default_value = 0.56
-    base_moss_z.inputs["To Min"].default_value = 1.0
+    base_moss_z.inputs["From Max"].default_value = 0.26
+    base_moss_z.inputs["To Min"].default_value = 0.85
     base_moss_z.inputs["To Max"].default_value = 0.0
     base_moss_z.clamp = True
     nt.links.new(z_jit.outputs["Value"], base_moss_z.inputs["Value"])
@@ -651,15 +666,15 @@ def make_hk_tile_facade_mat(name):
         nt.links.new(zm.outputs["Value"], tot.inputs[1])
         return tot.outputs["Value"]
 
-    # A. Pronounced vertical dark rainwater & moss/algae grime streaks beneath AC unit, WIN_LIVING sill, pipes & 明華賓館 bracket!
+    # A. Restrained vertical rainwater & damp soot runoff streaks strictly under hardware (NEVER dark mossy green wash!)
     water_zones = [
-        make_drip_zone(-3.22, -1.30, 0.72, 1.35, 1.00),  # heavy dark-green moss & black rainwater runoff under WIN_LIVING sill!
-        make_drip_zone(-2.85, -1.35, 2.38, 2.75, 1.00),  # pronounced dark rainwater/moss drip trails under AC unit!
-        make_drip_zone(-1.22, +1.42, 3.16, 2.55, 0.96),  # pronounced dark rain-grime streaks under 明華賓館 bracket & sign!
-        make_drip_zone(-10.0, +12.0, 2.82, 1.25, 0.86),  # damp moss drip line under 2nd-floor concrete slab band
-        make_drip_zone(-1.04, -0.54, 3.30, 3.75, 1.00),  # heavy dark rainwater runoff behind right drainpipe!
-        make_drip_zone(+0.84, +1.34, 3.30, 3.75, 1.00),  # heavy dark rainwater runoff behind left drainpipe!
-        make_drip_zone(+1.55, +4.20, 2.95, 2.85, 0.88),  # rainwater runoff streaks on left facade under 鐘錶 sign & eaves!
+        make_drip_zone(-3.22, -1.30, 0.72, 1.15, 0.50),  # damp rainwater runoff under WIN_LIVING sill
+        make_drip_zone(-2.85, -1.35, 2.38, 2.15, 0.48),  # rainwater drip trails under AC unit
+        make_drip_zone(-1.22, +1.42, 3.16, 2.05, 0.44),  # rain-grime streaks under 明華賓館 bracket & sign
+        make_drip_zone(-10.0, +12.0, 2.82, 0.85, 0.36),  # light damp drip line under 2nd-floor concrete slab band
+        make_drip_zone(-1.04, -0.54, 3.30, 3.55, 0.54),  # rainwater runoff behind right drainpipe
+        make_drip_zone(+0.84, +1.34, 3.30, 3.55, 0.54),  # rainwater runoff behind left drainpipe
+        make_drip_zone(+1.55, +4.20, 2.95, 2.25, 0.40),  # rainwater runoff streaks on left facade under 鐘錶 sign & eaves
     ]
     water_env = water_zones[0]
     for dz in water_zones[1:]:
@@ -691,19 +706,19 @@ def make_hk_tile_facade_mat(name):
     nt.links.new(rust_env, rust_streaks.inputs[0])
     nt.links.new(drip_pattern.outputs["Result"], rust_streaks.inputs[1])
 
-    # Layer pronounced vertical dark rain-moss & blackened base algae (crisp 2cm grout relief still reads through!)
+    # Layer restrained neutral damp soot/rainwater grime (reduced moss so pale weathered celadon mosaic shines!)
     grime_f = nt.nodes.new("ShaderNodeMath"); grime_f.operation = "MAXIMUM"; grime_f.use_clamp = True
     nt.links.new(splash_z.outputs["Value"], grime_f.inputs[0])
     nt.links.new(water_streaks.outputs["Value"], grime_f.inputs[1])
-    grime_cap = nt.nodes.new("ShaderNodeMath"); grime_cap.operation = "MULTIPLY"; grime_cap.inputs[1].default_value = 0.94; grime_cap.use_clamp = True
+    grime_cap = nt.nodes.new("ShaderNodeMath"); grime_cap.operation = "MULTIPLY"; grime_cap.inputs[1].default_value = 0.44; grime_cap.use_clamp = True
     nt.links.new(grime_f.outputs["Value"], grime_cap.inputs[0])
 
     mix_grime = nt.nodes.new("ShaderNodeMix"); mix_grime.data_type = "RGBA"
-    mix_grime.inputs[7].default_value = (0.006, 0.016, 0.006, 1.0)  # thick wet dark-green/black algae moss & rain grime!
+    mix_grime.inputs[7].default_value = (0.026, 0.028, 0.022, 1.0)  # neutral damp grey-olive soot (NOT forest emerald moss!)
     nt.links.new(grime_cap.outputs["Value"], mix_grime.inputs["Factor"])
     nt.links.new(mix_tmb.outputs[2], mix_grime.inputs[6])
 
-    rust_cap = nt.nodes.new("ShaderNodeMath"); rust_cap.operation = "MULTIPLY"; rust_cap.inputs[1].default_value = 0.68; rust_cap.use_clamp = True
+    rust_cap = nt.nodes.new("ShaderNodeMath"); rust_cap.operation = "MULTIPLY"; rust_cap.inputs[1].default_value = 0.42; rust_cap.use_clamp = True
     nt.links.new(rust_streaks.outputs["Value"], rust_cap.inputs[0])
 
     mix_rust_st = nt.nodes.new("ShaderNodeMix"); mix_rust_st.data_type = "RGBA"
@@ -760,9 +775,9 @@ def make_hk_tile_facade_mat(name):
         nt.links.new(coat_f.outputs["Result"], bsdf.inputs["Coat Weight"])
         nt.links.new(coat_r_f.outputs["Result"], bsdf.inputs["Coat Roughness"])
 
-    # --- 5. STRONG CRISP 2cm MOSAIC GROUT NORMAL BUMP (0.72) ---
+    # --- 5. SHARP CRISP 2cm MOSAIC GROUT NORMAL BUMP (0.82) ---
     bump_tile = nt.nodes.new("ShaderNodeBump")
-    bump_tile.inputs["Strength"].default_value = 0.72
+    bump_tile.inputs["Strength"].default_value = 0.82
     bump_tile.inputs["Distance"].default_value = 0.006
     nt.links.new(t_bump.outputs["Color"], bump_tile.inputs["Height"])
     nt.links.new(bump_tile.outputs["Normal"], bsdf.inputs["Normal"])
@@ -1644,10 +1659,10 @@ def build_door_surround_and_408(col, mat_green, mat_brass, mat_iron, mat_mbox, m
             for a in (-70, -45, -20, 0, 20, 45, 70)
         ]
         bkit.add_neon_tube_path(f"FACADE_rev_sc_band_{int(cz_r*100)}", col, pts_hr, radius=0.0032, mat=mat_iron, cyclic=False)
-    # Warm subtle amber bulb + local glow grazing reveal '408', green mosaic corner & rusty mailboxes (Shot 01!)
+    # Subtle warm amber reveal sconce grazing Shot 01 reveal '408' & mailboxes (sole FACADE light; LIGHT owns EntrySconce!)
     bkit.add_cylinder("FACADE_rev_sconce_bulb", col, (+0.466, rl_y, rl_z), 0.014, 0.036, mat_bulb, verts=10)
     lp_r = bpy.data.lights.new("FACADE_rev_sconce_light", "POINT")
-    lp_r.energy = 8.5
+    lp_r.energy = 7.0
     lp_r.color = (1.0, 0.50, 0.14)
     lp_r.shadow_soft_size = 0.06
     lo_r = bpy.data.objects.new("FACADE_rev_sconce_light", lp_r)
@@ -1797,16 +1812,7 @@ def build_door_surround_and_408(col, mat_green, mat_brass, mat_iron, mat_mbox, m
     bulb.data.materials.append(mat_bulb)
     bulb.visible_glossy = False
     bkit.link_obj(bulb, col)
-
-    # Rich 2300K warm amber entry bulkhead light grazing tarnished brass '408', 4 rusty mailboxes & wet stoop!
-    lp = bpy.data.lights.new("FACADE_sconce_light", "POINT")
-    lp.energy = 86.0
-    lp.color = (1.0, 0.48, 0.12)
-    lp.shadow_soft_size = 0.11
-    lo = bpy.data.objects.new("FACADE_sconce_light", lp)
-    lo.location = (px_408, 0.22, 1.93)
-    lo.visible_glossy = False
-    col.objects.link(lo)
+    # Round 11: FACADE_sconce_light REMOVED — LIGHT.blend is the single authoritative owner of LIGHT_EntrySconce!
 
 
 def build_pvc_pipe_run(col, prefix, pts, radius, mat_pvc, mat_iron, strap_zs=()):
@@ -2060,42 +2066,7 @@ def build_hk_angled_sign(
             lo.visible_glossy = False
             col.objects.link(lo)
 
-    if add_bounce_lights:
-        # Rich localized crimson neon spill onto wet glazed green mosaic tiles & rusted X-bracket right beneath 明華賓館!
-        mid = a.lerp(b, 0.50) + n_front * (ht + 0.08)
-        lr = bpy.data.lights.new(f"{prefix}_ruby_glow", "POINT")
-        lr.energy = 36.0
-        lr.color = (1.0, 0.06, 0.035)
-        lr.shadow_soft_size = 0.28
-        lro = bpy.data.objects.new(f"{prefix}_ruby_glow", lr)
-        lro.location = (mid.x, mid.y, 0.5 * (z0 + z1))
-        lro.visible_camera = False
-        lro.visible_glossy = False
-        col.objects.link(lro)
-        # Wide soft downward-angled crimson neon reflection strip so wet Coat=0.85 ceramic mosaic glistens crimson!
-        ls = bpy.data.lights.new(f"{prefix}_ruby_wet_sheen", "AREA")
-        ls.shape = "RECTANGLE"
-        ls.size = (b - a).length * 0.92
-        ls.size_y = 0.38
-        ls.energy = 34.0
-        ls.color = (1.0, 0.055, 0.030)
-        lso = bpy.data.objects.new(f"{prefix}_ruby_wet_sheen", ls)
-        lso.location = (mid.x, max(0.18, mid.y - 0.10), z0 - 0.04)
-        lso.rotation_euler = Euler((math.radians(-42.0), 0.0, math.atan2(t_dir.y, t_dir.x)), "XYZ")
-        lso.visible_camera = False
-        lso.visible_glossy = True
-        col.objects.link(lso)
-        if lat_truss_wall_x is not None:
-            # Localized crimson wall-graze light right inside/beneath the X-bracket onto the wet tiles!
-            lxb = bpy.data.lights.new(f"{prefix}_xbracket_crimson", "POINT")
-            lxb.energy = 48.0
-            lxb.color = (1.0, 0.05, 0.03)
-            lxb.shadow_soft_size = 0.22
-            lxbo = bpy.data.objects.new(f"{prefix}_xbracket_crimson", lxb)
-            lxbo.location = (lat_truss_wall_x + 0.56, 0.24, z0 + 0.22)
-            lxbo.visible_camera = False
-            lxbo.visible_glossy = False
-            col.objects.link(lxbo)
+    # Round 11: Duplicate Ming Wah sign bounce lights REMOVED — LIGHT.blend owns LIGHT_HK_OwnCanopy_Ruby!
 
     # --- 3D RUSTED STEEL CANTILEVER BRACKETS & WALL ANCHOR PLATES WITH VISIBLE BOLTS ---
     def add_bolted_wallplate(wtag, wx, wz, pw=0.18, ph=0.16):
@@ -2549,11 +2520,22 @@ def build():
     if "Coat Weight" in bsdf_b4.inputs:
         bsdf_b4.inputs["Coat Weight"].default_value = 0.32
         bsdf_b4.inputs["Coat Roughness"].default_value = 0.16
-    mat_label = bkit.make_simple_pbr(
-        "FACADE_mbox_label",
-        color=(0.64, 0.60, 0.49),
-        rough=0.58, metallic=0.0,
-    )
+    # Aged stained cream paper mailbox labels (NEVER clipped white under Shot 01 sconce; luma <= 140!)
+    mat_label = bpy.data.materials.new("FACADE_mbox_label")
+    nt_lb = mat_label.node_tree
+    bsdf_lb = nt_lb.nodes["Principled BSDF"]
+    g_lb = nt_lb.nodes.new("ShaderNodeNewGeometry")
+    ns_lb = nt_lb.nodes.new("ShaderNodeTexNoise")
+    ns_lb.inputs["Scale"].default_value = 42.0
+    ns_lb.inputs["Detail"].default_value = 6.0
+    nt_lb.links.new(g_lb.outputs["Position"], ns_lb.inputs["Vector"])
+    mx_lb = nt_lb.nodes.new("ShaderNodeMix"); mx_lb.data_type = "RGBA"
+    mx_lb.inputs[6].default_value = (0.125, 0.105, 0.072, 1.0)  # damp stained aged paper
+    mx_lb.inputs[7].default_value = (0.215, 0.180, 0.128, 1.0)  # aged warm cream paper (luma <= 140!)
+    nt_lb.links.new(ns_lb.outputs["Fac"], mx_lb.inputs["Factor"])
+    nt_lb.links.new(mx_lb.outputs[2], bsdf_lb.inputs["Base Color"])
+    bsdf_lb.inputs["Roughness"].default_value = 0.80
+    bsdf_lb.inputs["Metallic"].default_value = 0.0
     mat_tape = bkit.make_simple_pbr(
         "FACADE_masking_tape",
         color=(0.66, 0.60, 0.44),
@@ -2783,7 +2765,7 @@ def build():
         mat_case=mat_case_burgundy, mat_face=mat_mingwah, mat_rust=mat_rust, mat_cable=mat_cable, mat_iron=mat_iron,
         border_neon_mat=mat_neon_ruby, under_batten_mat=None,
         lat_truss_wall_x=-1.04,
-        add_bounce_lights=True,
+        add_bounce_lights=False,
     )
 
     # 2) Weathered vintage 鐘錶 / WATCHES & CLOCKS lightbox (with 10:10 analog clock face!) tucked neatly

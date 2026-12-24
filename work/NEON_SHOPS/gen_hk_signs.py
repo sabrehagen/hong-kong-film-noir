@@ -451,9 +451,9 @@ def _apply_weathering_frame(arr_rgb, seed, grime_amt=0.44, rust_amt=0.58, edge_d
     dark = 1.0 - np.clip(grime_amt * (0.28 * n + 0.42 * st + 0.14 * n_fine) + edge * (edge_dark * 0.85), 0.0, 0.54)
     out = arr_rgb * dark[:, :, None]
 
-    # Aged dirty smoky-parchment grime patina (warm dusty sepia-taupe dirt, NEVER flat peach-orange or black smoke!)
+    # Aged dirty smoky-taupe grime patina (neutral rainy soot/water-stain, NEVER flat orange!)
     sepia_pat = np.clip((0.46 * n + 0.56 * st - 0.26) * 1.35, 0.0, 1.0) * min(0.42, grime_amt * 0.72)
-    sepia_col = np.array([134.0, 108.0, 74.0], dtype=np.float32)
+    sepia_col = np.array([96.0, 94.0, 86.0], dtype=np.float32)
     out = out * (1.0 - sepia_pat[:, :, None] * 0.52) + sepia_col[None, None, :] * (sepia_pat[:, :, None] * 0.48)
 
     # Sharp crusty rust specks & peeling frame paint right along metal frame seam + narrow vertical streaks
@@ -567,28 +567,28 @@ def acrylic(
     bot_bleed = np.power(bot_bleed, 1.85) * (0.30 if warm_white else 0.62)
     rust_bleed = np.clip(np.maximum.reduce((frame_bleed * (0.48 if warm_white else 0.80), top_bleed, bot_bleed)), 0.0, 1.0)
 
-    # Authentic 40-58% dingy corner grime vignette (darkened weathered corners, uneven worn fluorescent!)
+    # Authentic 24-36% dingy corner grime vignette (keeps center & lettering bright crisp dirty ivory, darkens outer corners!)
     yn = (yy / max(1.0, float(h - 1))) * 2.0 - 1.0
     xn = (xx / max(1.0, float(w - 1))) * 2.0 - 1.0
-    corner_vig = np.clip((xn * xn * 0.65 + yn * yn * 0.65) - 0.32, 0.0, 1.0)
-    corner_vig = np.power(corner_vig, 1.28) * (0.22 if warm_white else min(0.68, 0.48 * corner_grime_boost))
+    corner_vig = np.clip((xn * xn * 0.65 + yn * yn * 0.65) - 0.46, 0.0, 1.0)
+    corner_vig = np.power(corner_vig, 1.45) * (0.18 if warm_white else min(0.46, 0.34 * corner_grime_boost))
 
-    # Uneven horizontal fluorescent tube dimming (brighter center bands, darker dingy corners & ballast ends!)
+    # Uneven horizontal fluorescent tube dimming (brighter center bands, subtle corner & ballast falloff!)
     axis = xx / max(1.0, float(w)) if vertical else yy / max(1.0, float(h))
     cross_axis = yy / max(1.0, float(h)) if vertical else xx / max(1.0, float(w))
-    center_boost = 0.78 + 0.26 * np.exp(-((axis - 0.50) ** 2) / 0.115)
-    tube_bands = (0.74 + 0.28 * np.sin(axis * 2.0 * math.pi * 2.0 - math.pi * 0.5)) * center_boost
-    burnt_end = np.exp(-((cross_axis - (0.11 if seed % 2 == 0 else 0.89)) ** 2) / 0.052) * (0.34 if not warm_white else 0.12)
+    center_boost = 0.88 + 0.16 * np.exp(-((axis - 0.50) ** 2) / 0.16)
+    tube_bands = (0.84 + 0.18 * np.sin(axis * 2.0 * math.pi * 2.0 - math.pi * 0.5)) * center_boost
+    burnt_end = np.exp(-((cross_axis - (0.11 if seed % 2 == 0 else 0.89)) ** 2) / 0.045) * (0.20 if not warm_white else 0.08)
     tube_bands *= (1.0 - burnt_end)
     if dim_tube_idx is not None:
         tube_dim = np.exp(-((axis - (0.28 if dim_tube_idx == 0 else 0.72)) ** 2) / 0.048)
-        tube_bands *= (1.0 - 0.42 * tube_dim)
-    dirty_spots = np.clip((blotch - 0.48) * 2.7, 0.0, 1.0) * (0.18 if warm_white else 0.42)
+        tube_bands *= (1.0 - 0.24 * tube_dim)
+    dirty_spots = np.clip((blotch - 0.54) * 2.4, 0.0, 1.0) * (0.14 if warm_white else 0.28)
 
     trans = np.clip((aged.mean(2) + 1.0) / (raw.mean(2) + 1.0), 0.0, 1.0)
-    light = tube_bands * (1.0 - 0.30 * stain - dirty_spots * 0.68) + 0.08 * (grains - 0.5)
-    light *= (1.0 - 0.44 * rust_bleed - 0.66 * corner_vig - 0.40 * np.maximum(0.0, 0.84 - trans))
-    light = np.clip(light, 0.22 if warm_white else 0.18, 1.00) * emit_scale
+    light = tube_bands * (1.0 - 0.18 * stain - dirty_spots * 0.36) + 0.06 * (grains - 0.5)
+    light *= (1.0 - 0.28 * rust_bleed - 0.36 * corner_vig - 0.24 * np.maximum(0.0, 0.84 - trans))
+    light = np.clip(light, 0.32 if warm_white else 0.26, 1.00) * emit_scale
 
     # Paint/ink transmission mask: dark calligraphy stays crisp & opaque; red ink glows deep crimson!
     lum = raw.mean(2)
@@ -596,15 +596,21 @@ def acrylic(
     if tint_rgb is not None:
         parchment_rgb = np.array(tint_rgb, dtype=np.float32)
     else:
-        parchment_rgb = np.array([244.0, 232.0, 206.0], dtype=np.float32) if warm_white else np.array([234.0, 222.0, 192.0], dtype=np.float32)
-    rust_stain_rgb = np.array([86.0, 42.0, 18.0], dtype=np.float32)
-    dirty_corner_rgb = np.array([116.0, 100.0, 74.0], dtype=np.float32)
-    soot_spot_rgb = np.array([98.0, 86.0, 68.0], dtype=np.float32)
+        parchment_rgb = np.array([248.0, 242.0, 226.0], dtype=np.float32) if warm_white else np.array([244.0, 238.0, 218.0], dtype=np.float32)
+    rust_stain_rgb = np.array([82.0, 48.0, 26.0], dtype=np.float32)
+    dirty_corner_rgb = np.array([116.0, 114.0, 102.0], dtype=np.float32)
+    soot_spot_rgb = np.array([104.0, 104.0, 94.0], dtype=np.float32)
 
-    # Rich rainwater rust bleed + dirty corners & water-stain blotches!
-    acrylic_col = parchment_rgb[None, None, :] * (1.0 - rust_bleed[..., None] * 0.72) + rust_stain_rgb[None, None, :] * (rust_bleed[..., None] * 0.72)
-    acrylic_col = acrylic_col * (1.0 - corner_vig[..., None] * 0.54) + dirty_corner_rgb[None, None, :] * (corner_vig[..., None] * 0.44)
-    acrylic_col = acrylic_col * (1.0 - dirty_spots[..., None] * 0.48) + soot_spot_rgb[None, None, :] * (dirty_spots[..., None] * 0.44)
+    # Tight top/bottom rainwater grime water-stain gradient along corroded frame lips (keeps lettering bright & readable!)
+    top_grime_g = np.power(np.clip((0.14 - top_d) / 0.14, 0.0, 1.0), 1.65) * (0.16 if warm_white else 0.34)
+    bot_grime_g = np.power(np.clip((0.12 - bot_d) / 0.12, 0.0, 1.0), 1.70) * (0.14 if warm_white else 0.30)
+    water_edge_g = np.clip((top_grime_g + bot_grime_g) * (0.55 + 0.45 * stain), 0.0, 0.52)
+
+    # Crisp weathered off-white/ivory acrylic with rusted steel edge bleed & subtle grime blotches!
+    acrylic_col = parchment_rgb[None, None, :] * (1.0 - rust_bleed[..., None] * 0.44) + rust_stain_rgb[None, None, :] * (rust_bleed[..., None] * 0.44)
+    acrylic_col = acrylic_col * (1.0 - corner_vig[..., None] * 0.34) + dirty_corner_rgb[None, None, :] * (corner_vig[..., None] * 0.28)
+    acrylic_col = acrylic_col * (1.0 - dirty_spots[..., None] * 0.28) + soot_spot_rgb[None, None, :] * (dirty_spots[..., None] * 0.24)
+    acrylic_col = acrylic_col * (1.0 - water_edge_g[..., None] * 0.38) + soot_spot_rgb[None, None, :] * (water_edge_g[..., None] * 0.20)
 
     # Red ink transmits rich dark backlit crimson (~0.45), black ink stays crisp dark (~0.13)
     redness = np.clip((raw[:, :, 0] - np.maximum(raw[:, :, 1], raw[:, :, 2])) / 110.0, 0.0, 1.0)[..., None]
@@ -926,57 +932,72 @@ def make_neon_sign(
         band(eng_raw, 0.675, 0.830)
         write_contours(name, cjk_raw)
 
-    # 3. Extract AUTHENTIC HOLLOW / DOUBLE-OUTLINE GLASS NEON TUBING!
-    # Tube thickness scales cleanly with sign pixel size (~3-5px crisp tube wall -> dark interior!)
+    # 3. Build RICH FILLED BRUSH-STROKE GLASS NEON TUBING (Gold 03 — kills hollow serif double-outlines!)
+    # Thick lush filled brush-stroke neon for CJK calligraphy with luminous centerline core & subtle electrode caps!
     tube_px = max(3, min(6, int(min(w, h) * 0.0105)))
-    cjk_tube, cjk_solid, boot_arr = _hollow_neon_tubing(cjk_raw, tube_px=tube_px, seed=seed, punch_gaps=True)
+    cjk_bin = cjk_raw.point(lambda p: 255 if p > 96 else 0)
+    # Slightly plump brush-stroke weight (1-pass 3x3 MaxFilter on large signs) so strokes read as rich bent glass neon
+    cjk_filled = cjk_bin.filter(ImageFilter.MaxFilter(size=3)) if min(w, h) >= 340 else cjk_bin
+    boot_arr = np.zeros((h, w), dtype=np.float32)
+    # Keep crisp slender English neon tubing (critical: JENEY LOBSTER SEAFOOD stays razor-sharp & unclipped!)
     eng_tube, eng_solid = _thin_single_neon_tube(eng_raw, erode_steps=max(2, tube_px - 1), seed=seed + 17)
+    if name in ("sign_seafood_hero", "sign_dragon_hero"):
+        # Use clean filled English glyph strokes (NOT hollow!) for ultra-legible JENEY LOBSTER SEAFOOD / GOLDEN DRAGON
+        eng_tube = eng_raw.point(lambda p: 255 if p > 110 else 0)
 
     # Cast realistic standoff drop-shadow of glass tubes onto dark weathered steel backing!
     sh_dx, sh_dy = max(4, w // 180), max(5, h // 85)
-    shad_c = ImageChops.offset(cjk_tube, sh_dx, sh_dy).filter(ImageFilter.GaussianBlur(radius=3.0))
+    shad_c = ImageChops.offset(cjk_filled, sh_dx, sh_dy).filter(ImageFilter.GaussianBlur(radius=3.5))
     shad_arr = np.asarray(shad_c, dtype=np.float32) / 255.0
-    diff_arr *= (1.0 - shad_arr[:, :, None] * 0.55)
+    diff_arr *= (1.0 - shad_arr[:, :, None] * 0.58)
 
-    # Subtle unlit glass/black-electrode path + dark black rubber electrode boot caps on metal backing
-    tube_m = np.asarray(cjk_tube, dtype=np.float32) / 255.0
-    diff_arr = diff_arr * (1.0 - tube_m[:, :, None] * 0.25) + np.array(cjk_neon_rgb, dtype=np.float32)[None, None, :] * (tube_m[:, :, None] * 0.20)
-    diff_arr *= (1.0 - boot_arr[:, :, None] * 0.78)
+    # Subtle unlit glass/painted backing trace directly under filled neon brush strokes
+    tube_m = np.asarray(cjk_filled, dtype=np.float32) / 255.0
+    diff_arr = diff_arr * (1.0 - tube_m[:, :, None] * 0.25) + np.array(cjk_neon_rgb, dtype=np.float32)[None, None, :] * (tube_m[:, :, None] * 0.24)
 
-    # 4. Build crisp glowing glass tube emission map (hot narrow plasma core + saturated rim + tight plate halo!)
-    def glass_tube_glow(tube_im, rgb, halo_r=14, halo_amt=0.075):
-        # Smooth glass tube body
-        body = np.asarray(tube_im.filter(ImageFilter.GaussianBlur(radius=0.85)), dtype=np.float32) / 255.0
-        # Hot narrow plasma centerline core
-        core_im = tube_im.filter(ImageFilter.MinFilter(size=3))
-        core = np.asarray(core_im.filter(ImageFilter.GaussianBlur(radius=0.6)), dtype=np.float32) / 255.0
-        # Restrained halo on the dark rusted backing plate (keeps 65-75% of sign face genuinely dark!)
-        halo = np.asarray(tube_im.filter(ImageFilter.GaussianBlur(radius=halo_r)), dtype=np.float32) / 255.0
+    # 4. Build rich FILLED brush-stroke glowing glass neon emission (hot centerline plasma core + rich internal spill!)
+    def glass_brush_glow(stroke_im, rgb, halo_r=22, halo_amt=0.22):
+        # Lush filled glass neon stroke body
+        body = np.asarray(stroke_im.filter(ImageFilter.GaussianBlur(radius=1.15)), dtype=np.float32) / 255.0
+        # Luminous hot plasma centerline core running down the middle of every thick brush stroke!
+        core_im = stroke_im.filter(ImageFilter.MinFilter(size=3))
+        if min(w, h) >= 420:
+            core_im = core_im.filter(ImageFilter.MinFilter(size=3))
+        core = np.asarray(core_im.filter(ImageFilter.GaussianBlur(radius=1.35)), dtype=np.float32) / 255.0
+        # Rich luminous red/gold spill onto the dark corroded steel backing!
+        halo_tight = np.asarray(stroke_im.filter(ImageFilter.GaussianBlur(radius=max(5, halo_r // 3))), dtype=np.float32) / 255.0
+        halo_wide = np.asarray(stroke_im.filter(ImageFilter.GaussianBlur(radius=halo_r)), dtype=np.float32) / 255.0
         col = np.array(rgb, dtype=np.float32)[None, None, :]
-        hot = np.clip(col * 0.68 + 255.0 * 0.32, 0, 255)
-        out = col * (body[:, :, None] * 1.00 + halo[:, :, None] * halo_amt) + (hot - col) * (core[:, :, None] * 0.55)
+        hot = np.clip(col * 0.62 + 255.0 * 0.38, 0, 255)
+        out = (
+            col * (body[:, :, None] * 1.00 + halo_tight[:, :, None] * (halo_amt * 0.95) + halo_wide[:, :, None] * halo_amt)
+            + (hot - col) * (core[:, :, None] * 0.68)
+        )
         return out
 
     emit = np.zeros((h, w, 3), dtype=np.float32)
     if name in ("sign_seafood_hero", "sign_dragon_hero"):
-        # TRUE DARK-BACKED GLASS NEON: ZERO blurry plate wash / green halo on metal backing!
-        # ONLY the actual hollow glass neon tubes of 海鮮酒家 & razor-sharp JENEY LOBSTER SEAFOOD emit!
-        emit += glass_tube_glow(cjk_tube, cjk_neon_rgb, halo_r=4, halo_amt=0.0)
+        # RICH FILLED BRUSH-STROKE RED NEON 海鮮酒家 + luminous red spill onto dark corrugated steel backing,
+        # strictly masked above y=0.635*h so ZERO red spill touches emerald JENEY LOBSTER SEAFOOD!
+        cjk_glow = glass_brush_glow(cjk_filled, cjk_neon_rgb, halo_r=24, halo_amt=0.22)
+        yy_m = np.linspace(0.0, 1.0, h, dtype=np.float32)[:, None]
+        cjk_zone_mask = np.clip((0.640 - yy_m) / 0.045, 0.0, 1.0)
+        emit += cjk_glow * cjk_zone_mask[:, :, None]
         if eng:
-            # Razor-sharp emerald-green neon lettering for JENEY LOBSTER SEAFOOD (ZERO halo bleed!)
+            # Razor-sharp emerald-green neon lettering for JENEY LOBSTER SEAFOOD (ZERO halo bleed below baseline!)
             eng_body = np.asarray(eng_tube.filter(ImageFilter.GaussianBlur(radius=0.55)), dtype=np.float32) / 255.0
             eng_core = np.asarray(eng_tube.filter(ImageFilter.MinFilter(size=3)).filter(ImageFilter.GaussianBlur(radius=0.45)), dtype=np.float32) / 255.0
             e_col = np.array(eng_neon_rgb, dtype=np.float32)[None, None, :]
-            e_hot = np.clip(e_col * 0.78 + 255.0 * 0.22, 0, 255)
-            emit += e_col * (eng_body[:, :, None] * 1.00) + (e_hot - e_col) * (eng_core[:, :, None] * 0.42)
+            e_hot = np.clip(e_col * 0.72 + 255.0 * 0.28, 0, 255)
+            emit += e_col * (eng_body[:, :, None] * 1.00) + (e_hot - e_col) * (eng_core[:, :, None] * 0.48)
         assert not emit[int(0.855 * h):].any(), "English below protected baseline"
         # Main border is real 3D bent glass neon tubing in build.py -> ZERO flat green border emission on backing!
     else:
-        emit += glass_tube_glow(cjk_tube, cjk_neon_rgb, halo_r=max(8, min(w, h) // 32), halo_amt=0.045)
+        emit += glass_brush_glow(cjk_filled, cjk_neon_rgb, halo_r=max(14, min(w, h) // 20), halo_amt=0.18)
         if eng:
-            emit += glass_tube_glow(eng_tube, eng_neon_rgb, halo_r=max(6, min(w, h) // 40), halo_amt=0.035)
+            emit += glass_brush_glow(eng_tube, eng_neon_rgb, halo_r=max(8, min(w, h) // 34), halo_amt=0.08)
         if border_neon_rgb is not None:
-            emit += glass_tube_glow(brd_mask, border_neon_rgb, halo_r=max(6, min(w, h) // 36), halo_amt=0.03) * 0.35
+            emit += glass_brush_glow(brd_mask, border_neon_rgb, halo_r=max(8, min(w, h) // 32), halo_amt=0.06) * 0.42
 
     Image.fromarray(np.clip(diff_arr, 0, 255).astype(np.uint8)).save(os.path.join(OUT_DIR, f"{name}_diff.png"))
     Image.fromarray(np.clip(emit, 0, 255).astype(np.uint8)).save(os.path.join(OUT_DIR, f"{name}_emit.png"))
@@ -1093,11 +1114,19 @@ def make_kamwah_maroon_fascia(name="fascia_kamwah_cafe", w=1408, h=420):
     water_blotch = np.clip((n - 0.45) * 2.2, 0.0, 1.0) * 0.28
     dark = 1.0 - np.clip(0.28 * n + 0.42 * st + hem_dark + water_blotch + 0.12 * (1.0 - n_wrink), 0.0, 0.74)
     base *= dark[:, :, None]
-    # Vertical stitched awning canvas panel seams + darker crease shadows along ribs
-    for sx in range(w // 5, w, w // 5):
-        base[:, max(0, sx - 4):min(w, sx + 4), :] *= 0.56
-        base[:, max(0, sx - 1):min(w, sx + 1), :] *= 0.65
-    base[-14:, :, :] *= 0.48
+    # Vertical stitched awning canvas panel seams + pronounced ribbed canvas fold valleys & rainwater grime!
+    rib_phase = np.sin(xx * (2.0 * math.pi * 6.0 / float(w)))
+    fold_shade = 0.76 + 0.24 * np.power(0.5 + 0.5 * rib_phase, 0.75)
+    base *= fold_shade[:, :, None]
+    for sx in range(w // 6, w, w // 6):
+        base[:, max(0, sx - 6):min(w, sx + 6), :] *= 0.50
+        base[:, max(0, sx - 2):min(w, sx + 2), :] *= 0.58
+    base[-18:, :, :] *= 0.42
+    # Crisp antique-gold painted border trim framing 金華茶餐廳 / KAM WAH CAFE (Gold 01!)
+    m_brd = Image.new("L", (w, h), 0)
+    db_k = ImageDraw.Draw(m_brd)
+    db_k.rectangle([22, 20, w - 22, h - 22], outline=210, width=5)
+    brd_k = np.asarray(m_brd, dtype=np.float32) / 255.0
 
     # Warm antique golden-yellow painted lettering directly on damp weathered cloth awning
     m_cjk = Image.new("L", (w, h), 0)
@@ -1112,7 +1141,7 @@ def make_kamwah_maroon_fascia(name="fascia_kamwah_cafe", w=1408, h=420):
 
     cjk_a = np.asarray(m_cjk, dtype=np.float32) / 255.0
     eng_a = np.asarray(m_eng, dtype=np.float32) / 255.0
-    txt_a = np.clip(cjk_a + eng_a, 0.0, 1.0)
+    txt_a = np.clip(cjk_a + eng_a + brd_k * 0.72, 0.0, 1.0)
     # Realistic flaking/weather wear & rain-drip darkening across painted gold letters
     txt_wear = 1.0 - np.clip(0.24 * st + 0.16 * (1.0 - n_wrink), 0.0, 0.40)
 
@@ -1120,7 +1149,7 @@ def make_kamwah_maroon_fascia(name="fascia_kamwah_cafe", w=1408, h=420):
     diff = base * (1.0 - txt_a[:, :, None]) + (gold_col * txt_wear[:, :, None]) * txt_a[:, :, None]
 
     # Subtle restrained painted-cloth spill illumination (NO plastic backlit glow!)
-    emit = (gold_col * txt_wear[:, :, None]) * (cjk_a[:, :, None] * 0.36 + eng_a[:, :, None] * 0.30)
+    emit = (gold_col * txt_wear[:, :, None]) * (cjk_a[:, :, None] * 0.40 + eng_a[:, :, None] * 0.34 + brd_k[:, :, None] * 0.18)
 
     Image.fromarray(np.clip(diff, 0, 255).astype(np.uint8)).save(os.path.join(OUT_DIR, f"{name}_diff.png"))
     Image.fromarray(np.clip(emit, 0, 255).astype(np.uint8)).save(os.path.join(OUT_DIR, f"{name}_emit.png"))
@@ -1218,8 +1247,8 @@ def make_wingon_v_cross(name="sign_wingon_v_cross", w=384, h=1152):
     mdr.rectangle([cx - hs + pad_c, cy - arm_h, cx + hs - pad_c, cy + arm_h], fill=245)
 
     diff_arr, emit_arr = acrylic(
-        base, 333, vertical=True, warm_white=False, grime_amt=0.68, rust_amt=0.92,
-        tint_rgb=(232, 228, 212), top_streak_boost=1.68, corner_grime_boost=1.25, emit_scale=0.80,
+        base, 333, vertical=True, warm_white=False, grime_amt=0.62, rust_amt=0.88,
+        tint_rgb=(238, 236, 222), top_streak_boost=1.55, corner_grime_boost=1.22, emit_scale=0.86,
     )
     Image.fromarray(np.clip(diff_arr, 0, 255).astype(np.uint8)).save(os.path.join(OUT_DIR, f"{name}_diff.png"))
     Image.fromarray(np.clip(emit_arr, 0, 255).astype(np.uint8)).save(os.path.join(OUT_DIR, f"{name}_emit.png"))
@@ -1231,47 +1260,49 @@ def make_watches_clock_sign(name="sign_watches_clock", w=1024, h=420, dark_style
     (lower emissive!) and a detailed recessed antique sepia-cream clock face with crisp Roman numerals,
     railroad tick ring, aged glass patina & dark antique brass bezel!"""
     if dark_style:
-        # Deep dark bottle-green aged metallic fascia (#0A2216) + rich antique gold lettering + crisp cream clock dial (Gold 03!)
-        bg = (10, 34, 22)
-        txt_col = (224, 178, 72)
-        dial_bg = (226, 216, 184)
-        dial_ink = (18, 16, 14)
+        # Dark corroded metallic deep slate-emerald fascia + antique burnished gold lettering + vintage cream clock dial (Gold 03!)
+        bg = (8, 22, 18)
+        txt_col = (218, 172, 68)
+        dial_bg = (206, 194, 158)
+        dial_ink = (16, 14, 12)
     else:
-        bg = (228, 186, 128)
-        txt_col = (30, 24, 18)
-        dial_bg = (228, 188, 128)
-        dial_ink = (20, 16, 13)
+        bg = (232, 224, 202)
+        txt_col = (26, 24, 20)
+        dial_bg = (224, 214, 186)
+        dial_ink = (18, 16, 13)
 
     base = Image.new("RGB", (w, h), bg)
     dr = ImageDraw.Draw(base)
     emit_mask = Image.new("RGB", (w, h), (0, 0, 0))
     edr = ImageDraw.Draw(emit_mask)
 
-    # Worn thin antique gold border pin-stripe
-    dr.rectangle([18, 18, w - 18, h - 18], outline=(146, 114, 46) if dark_style else (64, 58, 48), width=5)
+    # Corroded riveted metallic border trim & subtle antique gold pin-stripe
+    dr.rectangle([18, 18, w - 18, h - 18], outline=(156, 122, 48) if dark_style else (64, 58, 48), width=6)
+    if dark_style:
+        edr.rectangle([20, 20, w - 20, h - 20], outline=(112, 82, 28), width=3)
 
-    # Left ~62%: Worn antique-gold 鐘錶 calligraphy (subtle warm antique glow matching Gold 03!)
+    # Left ~62%: Worn antique-gold 鐘錶 calligraphy (rich glowing gold neon/brass lettering matching Gold 03!)
     if dark_style:
         f_cjk = _fit_font_h("鐘錶", w * 0.52, h * 0.64, serif=True)
         _draw_spaced_horizontal(dr, "鐘錶", f_cjk, w * 0.06, w * 0.60, h * 0.50, txt_col)
-        _draw_spaced_horizontal(edr, "鐘錶", f_cjk, w * 0.06, w * 0.60, h * 0.50, (186, 142, 52))
+        _draw_spaced_horizontal(edr, "鐘錶", f_cjk, w * 0.06, w * 0.60, h * 0.50, (206, 156, 54))
     else:
         f_cjk = _fit_font_h("鐘錶", w * 0.50, h * 0.54, serif=True)
         f_eng = _fit_font_h("WATCHES & CLOCKS", w * 0.52, h * 0.18, serif=False, min_sz=18)
         _draw_spaced_horizontal(dr, "鐘錶", f_cjk, w * 0.06, w * 0.58, h * 0.40, txt_col)
         _draw_text_centered(dr, "WATCHES & CLOCKS", f_eng, w * 0.32, h * 0.77, txt_col)
 
-    # Right ~34%: HIGH-DETAIL Recessed Antique Cream Analog Clock Face (Gold 03 proportions!)
+    # Right ~34%: HIGH-DETAIL Recessed Weathered Vintage Cream Analog Clock Face (Gold 03 proportions!)
     cx, cy = int(w * 0.79), h // 2
     r = int(min(w * 0.146, h * 0.355))
 
     # Multi-ring dark oxidized antique brass bezel (outer deep shadow recess, aged brass, inner shadow lip)
-    dr.ellipse([cx - r - 17, cy - r - 17, cx + r + 17, cy + r + 17], fill=(12, 16, 12), outline=(8, 10, 8), width=5)
-    dr.ellipse([cx - r - 12, cy - r - 12, cx + r + 12, cy + r + 12], fill=(134, 102, 42), outline=(48, 36, 16), width=4)
-    dr.ellipse([cx - r - 5, cy - r - 5, cx + r + 5, cy + r + 5], fill=(28, 22, 12))
-    dr.ellipse([cx - r, cy - r, cx + r, cy + r], fill=dial_bg, outline=dial_ink, width=4)
-    # Recessed cream-ivory clock dial glow (crisp pale antique cream, NOT orange!)
-    edr.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(198, 184, 146))
+    dr.ellipse([cx - r - 19, cy - r - 19, cx + r + 19, cy + r + 19], fill=(10, 14, 11), outline=(6, 8, 6), width=6)
+    dr.ellipse([cx - r - 13, cy - r - 13, cx + r + 13, cy + r + 13], fill=(142, 106, 40), outline=(44, 32, 14), width=5)
+    dr.ellipse([cx - r - 5, cy - r - 5, cx + r + 5, cy + r + 5], fill=(22, 18, 10))
+    dr.ellipse([cx - r, cy - r, cx + r, cy + r], fill=dial_bg, outline=dial_ink, width=5)
+    # Recessed weathered vintage cream clock dial glow (restrained vintage parchment — NEVER a sterile white circle!)
+    edr.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(144, 130, 96))
 
     # Outer railroad minute-track rings + 60 crisp minute/hour ticks
     r_track_out = int(r * 0.94)
@@ -1327,28 +1358,28 @@ def make_watches_clock_sign(name="sign_watches_clock", w=1024, h=420, dark_style
         br_s = half_w * 1.45
         draw_obj.ellipse([bx - br_s, by - br_s, bx + br_s, by + br_s], fill=fill_c)
 
-    for d_cur, c_cur in ((dr, dial_ink), (edr, (14, 10, 8))):
-        _draw_ornate_hand(d_cur, -145.0, 0.54, 6.2, c_cur)  # Hour hand (10:10)
-        _draw_ornate_hand(d_cur,  -30.0, 0.78, 4.6, c_cur)  # Minute hand (10:10)
-        # Delicate vintage second hand at ~25s (+60 deg)
+    for d_cur, c_cur in ((dr, dial_ink), (edr, (12, 9, 6))):
+        _draw_ornate_hand(d_cur, -145.0, 0.56, 8.2, c_cur)  # Bold brass/black hour hand (10:10)
+        _draw_ornate_hand(d_cur,  -30.0, 0.80, 6.2, c_cur)  # Bold brass/black minute hand (10:10)
+        # Delicate antique brass second hand at ~25s (+60 deg)
         a_s = math.radians(60.0)
         d_cur.line([(cx - math.cos(a_s) * r * 0.18, cy - math.sin(a_s) * r * 0.18),
-                    (cx + math.cos(a_s) * r * 0.74, cy + math.sin(a_s) * r * 0.74)], fill=c_cur, width=2)
-        d_cur.ellipse([cx - 10, cy - 10, cx + 10, cy + 10], fill=(138, 102, 38) if d_cur is dr else (18, 14, 10), outline=c_cur, width=2)
+                    (cx + math.cos(a_s) * r * 0.74, cy + math.sin(a_s) * r * 0.74)], fill=(128, 92, 30) if d_cur is dr else (24, 18, 10), width=3)
+        d_cur.ellipse([cx - 12, cy - 12, cx + 12, cy + 12], fill=(154, 114, 42) if d_cur is dr else (18, 14, 10), outline=c_cur, width=3)
 
-    # Subtle aged sepia radial vignette & hairline glass scratches directly across the clock face!
+    # Stronger aged sepia-patina radial vignette & hairline glass scratches across vintage clock face!
     base_arr = np.asarray(base, dtype=np.float32)
     em_raw = np.asarray(emit_mask, dtype=np.float32)
     yy_c, xx_c = np.mgrid[0:h, 0:w].astype(np.float32)
     dist_c = np.sqrt((xx_c - cx) ** 2 + (yy_c - cy) ** 2) / max(1.0, float(r))
     in_dial = (dist_c <= 1.0).astype(np.float32)
     # Aged sepia ring darkening toward brass bezel + glass grime mottle
-    sepia_vig = np.clip(np.power(np.clip(dist_c, 0.0, 1.0), 2.4) * 0.42, 0.0, 0.46) * in_dial
+    sepia_vig = np.clip(np.power(np.clip(dist_c, 0.0, 1.0), 1.9) * 0.54, 0.0, 0.58) * in_dial
     n_dial = fbm_noise(h, w, scales=(8, 24, 64), seed=347)
-    dial_grime = np.clip(sepia_vig + (0.16 * n_dial * in_dial), 0.0, 0.58)
-    sepia_col = np.array([108.0, 74.0, 32.0], dtype=np.float32)[None, None, :]
-    base_arr = base_arr * (1.0 - dial_grime[:, :, None] * 0.75) + sepia_col * (dial_grime[:, :, None] * 0.42)
-    em_raw *= (1.0 - dial_grime[:, :, None] * 0.62)
+    dial_grime = np.clip(sepia_vig + (0.24 * n_dial * in_dial), 0.0, 0.68)
+    sepia_col = np.array([94.0, 68.0, 34.0], dtype=np.float32)[None, None, :]
+    base_arr = base_arr * (1.0 - dial_grime[:, :, None] * 0.78) + sepia_col * (dial_grime[:, :, None] * 0.44)
+    em_raw *= (1.0 - dial_grime[:, :, None] * 0.68)
 
     # Subtle diagonal hairline glass scratches across dial
     rng_sc = random.Random(348)
@@ -1469,16 +1500,19 @@ def make_pawn_gold_coin_and_gourd(size=768):
     Image.fromarray(np.clip(bump * 255, 0, 255).astype(np.uint8)).save(os.path.join(OUT_DIR, "hk_pawn_gold_coin_bump.png"))
     Image.fromarray(np.clip(emit_c, 0, 255).astype(np.uint8)).save(os.path.join(OUT_DIR, "hk_pawn_gold_coin_emit.png"))
 
-    # 2. Bright Red-Orange Hollow Neon '押' for inside Sculpted Green Gourd!
+    # 2. Rich FILLED Brush-Stroke Red-Orange Glowing Neon '押' for inside Sculpted Green Gourd!
     mask_raw = Image.new("L", (size, size), 0)
     dm = ImageDraw.Draw(mask_raw)
     f = get_font(int(size * 0.65), serif=True)
     _draw_text_centered(dm, "押", f, size / 2, size * 0.54, 255)
-    write_contours("pawn_ya",mask_raw)
-    tube_im, _, boot_arr = _hollow_neon_tubing(mask_raw, tube_px=10, seed=788, punch_gaps=True)
-    body = np.asarray(tube_im.filter(ImageFilter.GaussianBlur(radius=1.0)), dtype=np.float32) / 255.0
-    core = np.asarray(tube_im.filter(ImageFilter.MinFilter(size=3)).filter(ImageFilter.GaussianBlur(radius=0.7)), dtype=np.float32) / 255.0
-    halo = np.asarray(tube_im.filter(ImageFilter.GaussianBlur(radius=22)), dtype=np.float32) / 255.0
+    write_contours("pawn_ya", mask_raw)
+    # Thick filled glowing brush-stroke neon (NOT hollow double outline!) with hot plasma centerline & rich red internal spill!
+    ya_fill = mask_raw.point(lambda p: 255 if p > 96 else 0).filter(ImageFilter.MaxFilter(size=5))
+    body = np.asarray(ya_fill.filter(ImageFilter.GaussianBlur(radius=1.4)), dtype=np.float32) / 255.0
+    core_im = ya_fill.filter(ImageFilter.MinFilter(size=5)).filter(ImageFilter.MinFilter(size=3))
+    core = np.asarray(core_im.filter(ImageFilter.GaussianBlur(radius=1.8)), dtype=np.float32) / 255.0
+    halo_t = np.asarray(ya_fill.filter(ImageFilter.GaussianBlur(radius=10)), dtype=np.float32) / 255.0
+    halo_w = np.asarray(ya_fill.filter(ImageFilter.GaussianBlur(radius=34)), dtype=np.float32) / 255.0
 
     # Dark rusted open-mesh backing
     yy_i, xx_i = np.mgrid[0:size, 0:size]
@@ -1487,11 +1521,13 @@ def make_pawn_gold_coin_and_gourd(size=768):
     diff_g[:, :, 0] = 10.0 + mesh * 24.0
     diff_g[:, :, 1] = 16.0 + mesh * 18.0
     diff_g[:, :, 2] = 12.0 + mesh * 12.0
-    diff_g *= (1.0 - boot_arr[:, :, None] * 0.70)
 
-    red_neon = np.array([255.0, 52.0, 20.0], dtype=np.float32)[None, None, :]
-    hot = np.array([255.0, 71.0, 39.0], dtype=np.float32)[None, None, :]
-    emit_g = red_neon * (body[:, :, None] * 1.00 + halo[:, :, None] * 0.14) + (hot - red_neon) * (core[:, :, None] * 0.58)
+    red_neon = np.array([255.0, 44.0, 18.0], dtype=np.float32)[None, None, :]
+    hot = np.array([255.0, 165.0, 118.0], dtype=np.float32)[None, None, :]
+    emit_g = (
+        red_neon * (body[:, :, None] * 1.00 + halo_t[:, :, None] * 0.28 + halo_w[:, :, None] * 0.24)
+        + (hot - red_neon) * (core[:, :, None] * 0.65)
+    )
 
     Image.fromarray(np.clip(diff_g, 0, 255).astype(np.uint8)).save(os.path.join(OUT_DIR, "hk_pawn_gourd_ya_diff.png"))
     Image.fromarray(np.clip(emit_g, 0, 255).astype(np.uint8)).save(os.path.join(OUT_DIR, "hk_pawn_gourd_ya_emit.png"))
@@ -1527,50 +1563,51 @@ def main():
     make_kamwah_maroon_fascia("fascia_kamwah_cafe")
     make_lightbox_sign(
         "fascia_roast_meat", "燒味", "", "H", 768, 384,
-        bg_rgb=(234, 216, 174), cjk_rgb=(156, 20, 16), eng_rgb=INK_DARK, emit_rgb=(248, 218, 156),
-        serif=True, grime=0.38, rust=0.36, bulb_bands=2, seed=102,
+        bg_rgb=(238, 232, 212), cjk_rgb=(156, 20, 16), eng_rgb=INK_DARK, emit_rgb=(244, 234, 208),
+        serif=True, grime=0.40, rust=0.42, bulb_bands=2, emit_scale=0.90, seed=102,
     )
     make_wingon_white_fascia("fascia_wingon_disp")
 
-    # Curated Heavily Weathered Varied-Temperature Overhead Lightboxes (Gold 03 calibrated — breaks uniform peach-orange!)
-    SEPIA_BRIGHT = (234, 222, 194)
+    # Curated Heavily Weathered Neutral-White / Ivory Acrylic Lightboxes (Gold 03 — KILLS MONOCHROME ORANGE!)
+    # Neutral warm-ivory ~(1.0, 0.90, 0.74) linear -> sRGB ~(242, 232, 212) + cool dirty off-white ~(226, 232, 228)!
+    IVORY_CLEAN = (240, 234, 216)
     make_lightbox_sign(
         "sign_kamwah_vintage_lb", "金華茶餐廳", "KAM WAH CAFE", "H", 1408, 460,
-        bg_rgb=(234, 218, 178), cjk_rgb=INK_RED, eng_rgb=INK_DARK, emit_rgb=(234, 214, 168),
-        serif=True, grime=0.72, rust=0.94, bulb_bands=2, aged_yellow=0.35,
-        top_streak_boost=1.45, corner_grime_boost=1.30, emit_scale=0.80, seed=301,
+        bg_rgb=(238, 232, 214), cjk_rgb=INK_RED, eng_rgb=INK_DARK, emit_rgb=(242, 232, 210),
+        serif=True, grime=0.66, rust=0.90, bulb_bands=2, aged_yellow=0.14,
+        top_streak_boost=1.55, corner_grime_boost=1.30, emit_scale=0.88, seed=301,
     )
     make_lightbox_sign(
         "sign_roast_v_lb", "燒味", "", "V", 420, 896,
-        bg_rgb=(236, 210, 158), cjk_rgb=INK_RED, emit_rgb=(238, 198, 138),
-        serif=True, grime=0.68, rust=0.92, bulb_bands=2, aged_yellow=0.38,
-        top_streak_boost=1.35, corner_grime_boost=1.20, emit_scale=0.80, seed=302,
+        bg_rgb=(238, 230, 210), cjk_rgb=INK_RED, emit_rgb=(244, 232, 206),
+        serif=True, grime=0.64, rust=0.88, bulb_bands=2, aged_yellow=0.15,
+        top_streak_boost=1.45, corner_grime_boost=1.22, emit_scale=0.88, seed=302,
     )
     make_wingon_v_cross("sign_wingon_v_cross")
     make_lightbox_sign(
         "sign_bank_v_lb", "銀行", "", "V", 420, 960,
-        bg_rgb=(210, 216, 212), cjk_rgb=INK_DARK, emit_rgb=(202, 212, 210),
-        serif=True, grime=0.76, rust=0.92, bulb_bands=2, aged_yellow=0.12, dim_tube_idx=1,
-        top_streak_boost=1.40, corner_grime_boost=1.40, emit_scale=0.76, seed=303,
+        bg_rgb=(224, 230, 226), cjk_rgb=INK_DARK, emit_rgb=(220, 230, 228),
+        serif=True, grime=0.70, rust=0.88, bulb_bands=2, aged_yellow=0.04, dim_tube_idx=1,
+        top_streak_boost=1.45, corner_grime_boost=1.35, emit_scale=0.86, seed=303,
     )
     make_lightbox_sign(
         "sign_mingwah_vint_h", "明華賓館", "", "H", 960, 420,
-        bg_rgb=(218, 220, 210), cjk_rgb=INK_RED, emit_rgb=(212, 216, 206),
-        serif=True, grime=0.74, rust=0.92, bulb_bands=2, aged_yellow=0.18,
-        top_streak_boost=1.50, corner_grime_boost=1.35, emit_scale=0.76, seed=304,
+        bg_rgb=(228, 232, 226), cjk_rgb=INK_RED, emit_rgb=(228, 232, 224),
+        serif=True, grime=0.68, rust=0.88, bulb_bands=2, aged_yellow=0.06,
+        top_streak_boost=1.55, corner_grime_boost=1.32, emit_scale=0.86, seed=304,
     )
     make_lightbox_sign(
         "sign_bingsutt_vint_h", "冰室", "", "H", 768, 460,
-        bg_rgb=(224, 226, 210), cjk_rgb=INK_DARK, emit_rgb=(218, 222, 204),
-        serif=True, grime=0.76, rust=0.92, bulb_bands=2, aged_yellow=0.20, dim_tube_idx=0,
-        top_streak_boost=1.35, corner_grime_boost=1.55, emit_scale=0.76, seed=305,
+        bg_rgb=(232, 234, 224), cjk_rgb=INK_DARK, emit_rgb=(230, 234, 224),
+        serif=True, grime=0.64, rust=0.86, bulb_bands=2, aged_yellow=0.08, dim_tube_idx=0,
+        top_streak_boost=1.35, corner_grime_boost=1.35, emit_scale=0.92, seed=305,
     )
     make_watches_clock_sign("sign_watches_clock", dark_style=True)
     make_watches_clock_sign("sign_watches_clock_light", dark_style=False)
     make_lightbox_sign(
         "sign_manlee_pawn_lb", "萬利大押", "MAN LEE PAWN SHOP", "H", 896, 460,
-        bg_rgb=SEPIA_BRIGHT, cjk_rgb=(36, 24, 18), eng_rgb=(36, 28, 20), emit_rgb=(235, 185, 125),
-        serif=True, grime=0.58, rust=0.80, bulb_bands=2, aged_yellow=0.35, seed=306,
+        bg_rgb=IVORY_CLEAN, cjk_rgb=(32, 24, 18), eng_rgb=(32, 26, 20), emit_rgb=(238, 228, 204),
+        serif=True, grime=0.54, rust=0.76, bulb_bands=2, aged_yellow=0.14, emit_scale=0.86, seed=306,
     )
     make_neon_sign(
         "sign_kamwah_green_gold", "金華茶餐廳", "", "H", 1152, 420,
@@ -1584,14 +1621,14 @@ def main():
     )
     make_lightbox_sign(
         "sign_chestnut_stall", "炒栗子", "", "H", 640, 320,
-        bg_rgb=(242, 218, 156), cjk_rgb=INK_RED, emit_rgb=(250, 216, 136),
-        serif=True, grime=0.28, rust=0.36, bulb_bands=2, seed=309,
+        bg_rgb=(242, 234, 212), cjk_rgb=INK_RED, emit_rgb=(246, 234, 204),
+        serif=True, grime=0.28, rust=0.36, bulb_bands=2, emit_scale=0.92, seed=309,
     )
 
     make_lightbox_sign(
         "sign_wingon_blade", "永安藥房", "WING ON DISPENSARY", "H", 1152, 460,
-        bg_rgb=SEPIA_BRIGHT, cjk_rgb=INK_RED, eng_rgb=INK_DARK, emit_rgb=(246, 226, 178),
-        serif=True, grime=0.28, rust=0.46, bulb_bands=2, aged_yellow=0.14, seed=104,
+        bg_rgb=(242, 238, 226), cjk_rgb=INK_RED, eng_rgb=INK_DARK, emit_rgb=(246, 242, 226),
+        serif=True, grime=0.26, rust=0.44, bulb_bands=2, aged_yellow=0.06, emit_scale=0.96, seed=104,
     )
     make_lightbox_sign(
         "fascia_bakery", "榮華餅家", "BAKERY", "H", 1024, 320,
@@ -1873,18 +1910,18 @@ def main():
     )
     make_lightbox_sign(
         "fascia_bingsutt_r", "金龍冰室", "KAM LUNG CAFE", "H", 1152, 340,
-        bg_rgb=(232, 216, 178), cjk_rgb=INK_RED, eng_rgb=INK_JADE, emit_rgb=(244, 220, 168),
-        serif=True, grime=0.46, rust=0.42, bulb_bands=2, aged_yellow=0.20, seed=250,
+        bg_rgb=(238, 232, 212), cjk_rgb=INK_RED, eng_rgb=INK_JADE, emit_rgb=(244, 234, 208),
+        serif=True, grime=0.46, rust=0.42, bulb_bands=2, aged_yellow=0.12, seed=250,
     )
     make_lightbox_sign(
         "fascia_roast_r", "明記燒味", "MING KEE ROAST MEAT", "H", 1152, 340,
-        bg_rgb=(230, 212, 174), cjk_rgb=INK_RED, eng_rgb=INK_DARK, emit_rgb=(244, 214, 158),
-        serif=True, grime=0.48, rust=0.44, bulb_bands=2, aged_yellow=0.22, seed=251,
+        bg_rgb=(236, 228, 208), cjk_rgb=INK_RED, eng_rgb=INK_DARK, emit_rgb=(242, 230, 202),
+        serif=True, grime=0.48, rust=0.44, bulb_bands=2, aged_yellow=0.14, seed=251,
     )
     make_lightbox_sign(
         "fascia_teahouse_r", "鴻運茶餐廳", "LUCKY CAFE", "H", 1024, 320,
-        bg_rgb=CREAM, cjk_rgb=INK_RED, eng_rgb=INK_DARK, emit_rgb=(238, 222, 184),
-        serif=True, grime=0.52, rust=0.48, bulb_bands=2, aged_yellow=0.25, seed=252,
+        bg_rgb=IVORY_CLEAN, cjk_rgb=INK_RED, eng_rgb=INK_DARK, emit_rgb=(240, 232, 210),
+        serif=True, grime=0.52, rust=0.48, bulb_bands=2, aged_yellow=0.14, seed=252,
     )
 
     # --- D. ROUND 2 DISTINCT SHOT 05 CORRIDOR SIGNS (NO DUPLICATE 燒味!) & HALLWAY NOTICES ---

@@ -11,17 +11,17 @@ import numpy as np, cv2, scipy.fft as sfft
 LUMA = np.array([0.2126, 0.7152, 0.0722], np.float32)
 
 P = dict(
-    glare=0.34, glare_warm=(1.01, 0.995, 0.97),
+    glare=0.32, glare_warm=(1.00, 1.00, 1.00),
     bloom_thresh=2.3, bloom_strength=0.055,
-    halation_thresh=1.8, halation_strength=0.016,
-    halation_core_tint=(1.26, 0.94, 0.64), halation_air_tint=(1.05, 1.02, 0.93),
+    halation_thresh=1.8, halation_strength=0.015,
+    halation_core_tint=(1.12, 0.98, 0.84), halation_air_tint=(1.00, 1.00, 1.00),
     vignette=0.115, fringe=0.00022,
     blur0=18.0, blur1=48.0, blur=1.12,
     la_hi=0.61, la_lo=0.413, la_a=1.28, la_b=-1.78,
     n=1.135, mid=0.446, black=0.002, white=0.982,
-    inset=0.038, sat=1.075, warm=(1.00, 0.995, 1.015), hi_prot=0.35, hue_mix=0.70,
+    inset=0.038, sat=1.075, warm=(0.990, 1.000, 1.025), hi_prot=0.35, hue_mix=0.70,
     colour_adapt=0.42,                             # Partial white-balance adaptation indoors so warm amber stays genuinely cozy
-    sharp=0.12, detail=0.32, noise=0.0074, chroma=0.30, lid_k=0.22,
+    sharp=0.14, detail=0.36, noise=0.0074, chroma=0.30, lid_k=0.22,
 )
 
 

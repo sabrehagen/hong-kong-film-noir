@@ -153,25 +153,25 @@ def bone_matrix_from_head_tail(head, tail, fwd_hint):
 def build_materials():
     mats = {}
 
-    # 1. Authentic Washed Dark Charcoal Heavyweight Cotton Twill Cargo Trousers (Round 9 Photorealism Upgrade!)
-    # Lifted out of crushed black to true washed dark charcoal denim/canvas (Value 0.075-0.115),
-    # subtle cool slate-charcoal wash fade along knee/thigh wear ridges up to 0.14,
-    # darkened damp lower cuffs (0.045-0.065), and crisp diagonal woven cotton twill micro-texture (Scale 620, Bump 0.68)!
+    # 1. Authentic Washed Dark Charcoal Heavyweight Cotton Twill Cargo Trousers (Round 11 Photorealism Upgrade!)
+    # Raised baked Col_CreaseAO floor (0.64), lifted washed charcoal twill albedo & worn fold-crest highlights
+    # targeting Gold 02 (median 38-44, std >= 14), resolved woven diagonal cotton twill micro-bump,
+    # crisp pocket-flap/vertical-seam wear, and subtle wet raindrop damp speckles on upward-facing thighs/shins!
     mat_cargo = bkit.load_ph_pbr(
         "BODY_Mat_CargoCanvas",
         "denim_fabric",
-        uv_scale=(24.0, 24.0),
+        uv_scale=(14.0, 14.0),
         color_mult=(1.0, 1.0, 1.0),
         rough_mul=0.35,
         rough_add=0.55,
-        bump_strength=0.26,
+        bump_strength=0.30,
     )
     nt = mat_cargo.node_tree
     bsdf = nt.nodes["Principled BSDF"]
     tc = nt.nodes.new("ShaderNodeTexCoord")
     geom = nt.nodes.new("ShaderNodeNewGeometry")
 
-    # Convert loaded 2K fabric diffuse to tight grayscale yarn micro-variation (cool washed charcoal denim grain!)
+    # Convert loaded 2K fabric diffuse to grayscale yarn micro-variation (washed charcoal twill grain!)
     orig_bw_sock = None
     if bsdf.inputs["Base Color"].is_linked:
         orig_sock = bsdf.inputs["Base Color"].links[0].from_socket
@@ -179,28 +179,28 @@ def build_materials():
         nt.links.new(orig_sock, rgb2bw.inputs["Color"])
         orig_bw_sock = rgb2bw.outputs["Val"]
 
-    # Macro enzyme-washed cool slate-charcoal mottling (authentic worn streetwear wash variation!)
+    # Macro enzyme-washed cool slate-charcoal mottling (broad organic vintage wash — zero blotchy camo!)
     ns_wash = nt.nodes.new("ShaderNodeTexNoise")
-    ns_wash.inputs["Scale"].default_value = 7.5
+    ns_wash.inputs["Scale"].default_value = 6.5
     ns_wash.inputs["Detail"].default_value = 10.0
     ns_wash.inputs["Roughness"].default_value = 0.72
     ns_wash.inputs["Distortion"].default_value = 0.55
     nt.links.new(tc.outputs["Generated"], ns_wash.inputs["Vector"])
 
-    # (A) Crisp fine diagonal woven cotton twill micro-texture (Scale = 620 in UV space, Bump Strength = 0.68!)
+    # (A) Resolved diagonal woven cotton twill micro-texture in UV space (crisp fine woven twill rib + yarn micro-grain!)
     w_diag = nt.nodes.new("ShaderNodeTexWave")
     w_diag.wave_type = "BANDS"
     w_diag.bands_direction = "DIAGONAL"
-    w_diag.inputs["Scale"].default_value = 620.0
-    w_diag.inputs["Distortion"].default_value = 0.38
-    w_diag.inputs["Detail"].default_value = 3.0
+    w_diag.inputs["Scale"].default_value = 195.0
+    w_diag.inputs["Distortion"].default_value = 0.35
+    w_diag.inputs["Detail"].default_value = 3.5
     w_diag.inputs["Detail Scale"].default_value = 2.0
     nt.links.new(tc.outputs["UV"], w_diag.inputs["Vector"])
 
     w_warp = nt.nodes.new("ShaderNodeTexWave")
     w_warp.wave_type = "BANDS"
     w_warp.bands_direction = "X"
-    w_warp.inputs["Scale"].default_value = 620.0
+    w_warp.inputs["Scale"].default_value = 175.0
     w_warp.inputs["Distortion"].default_value = 0.22
     w_warp.inputs["Detail"].default_value = 2.0
     nt.links.new(tc.outputs["UV"], w_warp.inputs["Vector"])
@@ -208,97 +208,110 @@ def build_materials():
     w_weft = nt.nodes.new("ShaderNodeTexWave")
     w_weft.wave_type = "BANDS"
     w_weft.bands_direction = "Y"
-    w_weft.inputs["Scale"].default_value = 620.0
+    w_weft.inputs["Scale"].default_value = 175.0
     w_weft.inputs["Distortion"].default_value = 0.22
     w_weft.inputs["Detail"].default_value = 2.0
     nt.links.new(tc.outputs["UV"], w_weft.inputs["Vector"])
 
+    ns_yarn = nt.nodes.new("ShaderNodeTexNoise")
+    ns_yarn.inputs["Scale"].default_value = 320.0
+    ns_yarn.inputs["Detail"].default_value = 8.0
+    ns_yarn.inputs["Roughness"].default_value = 0.76
+    nt.links.new(tc.outputs["UV"], ns_yarn.inputs["Vector"])
+
     m_ww = nt.nodes.new("ShaderNodeMath"); m_ww.operation = "MULTIPLY_ADD"
-    m_ww.inputs[1].default_value = 0.45
+    m_ww.inputs[1].default_value = 0.50
     nt.links.new(w_warp.outputs["Fac"], m_ww.inputs[0])
     nt.links.new(w_weft.outputs["Fac"], m_ww.inputs[2])
 
-    m_twill = nt.nodes.new("ShaderNodeMath"); m_twill.operation = "MULTIPLY_ADD"
-    m_twill.inputs[1].default_value = 0.40
-    nt.links.new(m_ww.outputs["Value"], m_twill.inputs[0])
-    nt.links.new(w_diag.outputs["Fac"], m_twill.inputs[2])
+    m_tw0 = nt.nodes.new("ShaderNodeMath"); m_tw0.operation = "MULTIPLY_ADD"
+    m_tw0.inputs[1].default_value = 0.45
+    nt.links.new(m_ww.outputs["Value"], m_tw0.inputs[0])
+    nt.links.new(w_diag.outputs["Fac"], m_tw0.inputs[2])
 
-    # (B) Medium-scale natural creased cotton-denim cloth wrinkle relief (gives authentic woven fabric folds!)
+    m_twill = nt.nodes.new("ShaderNodeMath"); m_twill.operation = "MULTIPLY_ADD"
+    m_twill.inputs[1].default_value = 0.36
+    nt.links.new(ns_yarn.outputs["Fac"], m_twill.inputs[0])
+    nt.links.new(m_tw0.outputs["Value"], m_twill.inputs[2])
+
+    # (B) Subtle fine cotton-canvas crease grain (crisp fabric tension, zero blobby clay!)
     ns_wrinkle = nt.nodes.new("ShaderNodeTexNoise")
-    ns_wrinkle.inputs["Scale"].default_value = 18.0
+    ns_wrinkle.inputs["Scale"].default_value = 42.0
     ns_wrinkle.inputs["Detail"].default_value = 10.0
-    ns_wrinkle.inputs["Roughness"].default_value = 0.75
-    ns_wrinkle.inputs["Distortion"].default_value = 0.70
+    ns_wrinkle.inputs["Roughness"].default_value = 0.78
+    ns_wrinkle.inputs["Distortion"].default_value = 0.55
     nt.links.new(tc.outputs["Generated"], ns_wrinkle.inputs["Vector"])
 
-    # Chain (1) medium denim crease bump (Strength 0.56) -> (2) crisp woven diagonal cotton twill bump (Strength 0.78)!
+    # Chain (1) subtle fine canvas grain bump -> (2) crisp woven diagonal cotton twill micro-bump (Strength 0.94)!
     bmp_wr = nt.nodes.new("ShaderNodeBump")
-    bmp_wr.inputs["Strength"].default_value = 0.56
-    bmp_wr.inputs["Distance"].default_value = 0.0052
+    bmp_wr.inputs["Strength"].default_value = 0.34
+    bmp_wr.inputs["Distance"].default_value = 0.0036
     nt.links.new(ns_wrinkle.outputs["Fac"], bmp_wr.inputs["Height"])
     if bsdf.inputs["Normal"].is_linked:
         prev_n = bsdf.inputs["Normal"].links[0].from_socket
         nt.links.new(prev_n, bmp_wr.inputs["Normal"])
 
     bmp_wv = nt.nodes.new("ShaderNodeBump")
-    bmp_wv.inputs["Strength"].default_value = 0.78
-    bmp_wv.inputs["Distance"].default_value = 0.0020
+    bmp_wv.inputs["Strength"].default_value = 0.94
+    bmp_wv.inputs["Distance"].default_value = 0.0030
     nt.links.new(m_twill.outputs["Value"], bmp_wv.inputs["Height"])
     nt.links.new(bmp_wr.outputs["Normal"], bmp_wv.inputs["Normal"])
     nt.links.new(bmp_wv.outputs["Normal"], bsdf.inputs["Normal"])
 
     # Baked smooth vertex-color crease AO + fold-crest ridge wear (`Col_CreaseAO` — ZERO raytraced ShaderNodeAmbientOcclusion!)
-    # R channel = smooth baked crease AO (0.15..1.0: dark in deep fold troughs, pocket-seam recesses & ankle cuff interior)
-    # G channel = baked fold-crest & pocket-hem ridge wear (0.0..1.0: drives authentic washed charcoal ridge fade!)
+    # R channel = smooth baked crease AO; G channel = baked fold-crest & pocket-hem ridge wear!
     attr_ao = nt.nodes.new("ShaderNodeAttribute")
     attr_ao.attribute_name = "Col_CreaseAO"
     sep_ao = nt.nodes.new("ShaderNodeSeparateColor")
     nt.links.new(attr_ao.outputs["Color"], sep_ao.inputs["Color"])
 
-    # Un-saturated washed-charcoal base (stays around 0.14..0.44 on mid faces so crests & troughs have rich Gold 02 contrast!)
+    # Full-range AO-driven wash modulation: deep pinched fold valleys drop cleanly into dark charcoal!
     ao_wear = nt.nodes.new("ShaderNodeMapRange")
-    ao_wear.inputs["From Min"].default_value = 0.20
-    ao_wear.inputs["From Max"].default_value = 0.98
-    ao_wear.inputs["To Min"].default_value = 0.05
-    ao_wear.inputs["To Max"].default_value = 0.42
+    ao_wear.inputs["From Min"].default_value = 0.50
+    ao_wear.inputs["From Max"].default_value = 0.94
+    ao_wear.inputs["To Min"].default_value = 0.00
+    ao_wear.inputs["To Max"].default_value = 0.44
     ao_wear.clamp = True
     nt.links.new(sep_ao.outputs["Red"], ao_wear.inputs["Value"])
 
-    # Sculpted fold-crest & sewn pocket-hem wear highlight (directly tracks our 3D cloth ridges, matching Gold 02!)
+    # Strong sculpted fold-crest & sewn pocket-hem chalky wear highlight (tracks 3D cloth ridges, matching Gold 02!)
     ridge_wear = nt.nodes.new("ShaderNodeMapRange")
-    ridge_wear.inputs["From Min"].default_value = 0.12
-    ridge_wear.inputs["From Max"].default_value = 0.88
+    ridge_wear.inputs["From Min"].default_value = 0.14
+    ridge_wear.inputs["From Max"].default_value = 0.72
     ridge_wear.inputs["To Min"].default_value = 0.0
-    ridge_wear.inputs["To Max"].default_value = 0.62
+    ridge_wear.inputs["To Max"].default_value = 0.88
     ridge_wear.clamp = True
     nt.links.new(sep_ao.outputs["Green"], ridge_wear.inputs["Value"])
 
-    # Subtle grazing top highlight (capped at 0.10 so it NEVER saturates broad faces to flat grey!)
+    # Upward-facing crest dust/wash gated strictly by ridge_wear so deep fold valleys stay dark charcoal!
     sep_n_c = nt.nodes.new("ShaderNodeSeparateXYZ")
     nt.links.new(geom.outputs["Normal"], sep_n_c.inputs["Vector"])
     ridge_up = nt.nodes.new("ShaderNodeMapRange")
-    ridge_up.inputs["From Min"].default_value = 0.35
+    ridge_up.inputs["From Min"].default_value = 0.40
     ridge_up.inputs["From Max"].default_value = 0.95
     ridge_up.inputs["To Min"].default_value = 0.0
-    ridge_up.inputs["To Max"].default_value = 0.10
+    ridge_up.inputs["To Max"].default_value = 0.18
     ridge_up.clamp = True
     nt.links.new(sep_n_c.outputs["Z"], ridge_up.inputs["Value"])
+    m_ru = nt.nodes.new("ShaderNodeMath"); m_ru.operation = "MULTIPLY"
+    nt.links.new(ridge_up.outputs["Result"], m_ru.inputs[0])
+    nt.links.new(ridge_wear.outputs["Result"], m_ru.inputs[1])
 
-    # Crisp Pointiness wear strictly along sewn pocket-flap hems & pinched fold crests!
+    # Crisp Pointiness wear strictly along sewn pocket-flap hems, vertical seams & pinched fold crests!
     pt_wear = nt.nodes.new("ShaderNodeMapRange")
-    pt_wear.inputs["From Min"].default_value = 0.506
-    pt_wear.inputs["From Max"].default_value = 0.540
+    pt_wear.inputs["From Min"].default_value = 0.502
+    pt_wear.inputs["From Max"].default_value = 0.532
     pt_wear.inputs["To Min"].default_value = 0.0
-    pt_wear.inputs["To Max"].default_value = 0.48
+    pt_wear.inputs["To Max"].default_value = 0.68
     pt_wear.clamp = True
     nt.links.new(geom.outputs["Pointiness"], pt_wear.inputs["Value"])
 
-    # Enzyme-wash macro contrast (organic washed charcoal-denim mottling!)
+    # Smooth vintage enzyme-wash variation (broad subtle fade, zero camo spots!)
     wash_rmp = nt.nodes.new("ShaderNodeMapRange")
-    wash_rmp.inputs["From Min"].default_value = 0.22
-    wash_rmp.inputs["From Max"].default_value = 0.78
-    wash_rmp.inputs["To Min"].default_value = 0.62
-    wash_rmp.inputs["To Max"].default_value = 1.32
+    wash_rmp.inputs["From Min"].default_value = 0.25
+    wash_rmp.inputs["From Max"].default_value = 0.75
+    wash_rmp.inputs["To Min"].default_value = 0.65
+    wash_rmp.inputs["To Max"].default_value = 1.35
     wash_rmp.clamp = True
     nt.links.new(ns_wash.outputs["Fac"], wash_rmp.inputs["Value"])
 
@@ -316,27 +329,27 @@ def build_materials():
 
     m_fade = nt.nodes.new("ShaderNodeMath"); m_fade.operation = "ADD"; m_fade.use_clamp = True
     nt.links.new(m_w3.outputs["Value"], m_fade.inputs[0])
-    nt.links.new(ridge_up.outputs["Result"], m_fade.inputs[1])
+    nt.links.new(m_ru.outputs["Value"], m_fade.inputs[1])
 
-    # Authentic Gold 02 high-contrast washed dark charcoal-black heavyweight cotton twill!
-    # Deep pinched valleys (0.006) -> dark charcoal cotton body (0.015) -> worn fold crests (0.036) -> enzyme-washed peak ridges (0.058)!
+    # Authentic Gold 02 high-contrast washed charcoal heavyweight cotton twill (targets median 38-44, std >= 14-18 under AgX!)
+    # Deep pinched fold troughs (0.004) -> washed charcoal body (0.024) -> faded drape ridges (0.088) -> chalky worn crests (0.195)!
     cr_col = nt.nodes.new("ShaderNodeValToRGB")
-    cr_col.color_ramp.elements[0].position = 0.08
-    cr_col.color_ramp.elements[0].color = (0.006, 0.0065, 0.008, 1.0)
-    e_mid1 = cr_col.color_ramp.elements.new(0.36)
-    e_mid1.color = (0.015, 0.016, 0.019, 1.0)
-    e_mid2 = cr_col.color_ramp.elements.new(0.68)
-    e_mid2.color = (0.036, 0.039, 0.044, 1.0)
-    cr_col.color_ramp.elements[3].position = 0.94
-    cr_col.color_ramp.elements[3].color = (0.058, 0.062, 0.069, 1.0)
+    cr_col.color_ramp.elements[0].position = 0.16
+    cr_col.color_ramp.elements[0].color = (0.004, 0.0045, 0.0052, 1.0)
+    e_mid1 = cr_col.color_ramp.elements.new(0.42)
+    e_mid1.color = (0.024, 0.0255, 0.0285, 1.0)
+    e_mid2 = cr_col.color_ramp.elements.new(0.70)
+    e_mid2.color = (0.088, 0.092, 0.100, 1.0)
+    cr_col.color_ramp.elements[3].position = 0.92
+    cr_col.color_ramp.elements[3].color = (0.195, 0.202, 0.216, 1.0)
     nt.links.new(m_fade.outputs["Value"], cr_col.inputs["Fac"])
 
-    # Crisp yarn weave albedo modulation (0.68..1.32 so diagonal cotton twill weave reads crisply in Shot 02!)
+    # Tactile yarn weave albedo modulation (0.62..1.38 so diagonal cotton twill weave reads crisply in Shot 02!)
     wv_rmp = nt.nodes.new("ShaderNodeMapRange")
-    wv_rmp.inputs["From Min"].default_value = 0.20
-    wv_rmp.inputs["From Max"].default_value = 1.40
-    wv_rmp.inputs["To Min"].default_value = 0.68
-    wv_rmp.inputs["To Max"].default_value = 1.32
+    wv_rmp.inputs["From Min"].default_value = 0.28
+    wv_rmp.inputs["From Max"].default_value = 1.65
+    wv_rmp.inputs["To Min"].default_value = 0.62
+    wv_rmp.inputs["To Max"].default_value = 1.38
     wv_rmp.clamp = True
     nt.links.new(m_twill.outputs["Value"], wv_rmp.inputs["Value"])
 
@@ -345,8 +358,8 @@ def build_materials():
         bw_rmp = nt.nodes.new("ShaderNodeMapRange")
         bw_rmp.inputs["From Min"].default_value = 0.02
         bw_rmp.inputs["From Max"].default_value = 0.28
-        bw_rmp.inputs["To Min"].default_value = 0.88
-        bw_rmp.inputs["To Max"].default_value = 1.10
+        bw_rmp.inputs["To Min"].default_value = 0.72
+        bw_rmp.inputs["To Max"].default_value = 1.32
         bw_rmp.clamp = True
         nt.links.new(orig_bw_sock, bw_rmp.inputs["Value"])
         m_y = nt.nodes.new("ShaderNodeMath"); m_y.operation = "MULTIPLY"
@@ -354,7 +367,7 @@ def build_materials():
         nt.links.new(bw_rmp.outputs["Result"], m_y.inputs[1])
         yarn_fac_sock = m_y.outputs["Value"]
 
-    # Rain-damp lower cuffs (uneven capillary wicking up bottom ~17cm: darkens base 0.085-0.11 -> 0.045-0.065!)
+    # Rain-damp lower cuffs (uneven capillary wicking up bottom ~17cm: darkens gently to 0.68x without crushing to black!)
     sep_g = nt.nodes.new("ShaderNodeSeparateXYZ")
     nt.links.new(tc.outputs["Generated"], sep_g.inputs["Vector"])
     ns_wet = nt.nodes.new("ShaderNodeTexNoise")
@@ -370,30 +383,109 @@ def build_materials():
     wet_cuff = nt.nodes.new("ShaderNodeMapRange")
     wet_cuff.inputs["From Min"].default_value = 0.02
     wet_cuff.inputs["From Max"].default_value = 0.19
-    wet_cuff.inputs["To Min"].default_value = 1.0  # dark rain-soaked hem cuff (0.045-0.065)
-    wet_cuff.inputs["To Max"].default_value = 0.0  # dry/misty washed charcoal upper leg (0.075-0.115)
+    wet_cuff.inputs["To Min"].default_value = 1.0  # rain-damp hem cuff
+    wet_cuff.inputs["To Max"].default_value = 0.0  # misty washed charcoal upper leg
     wet_cuff.clamp = True
     nt.links.new(z_pert.outputs["Value"], wet_cuff.inputs["Value"])
+
+    # Subtle wet raindrop damp speckles scattered on upward-facing front thighs/shins (darkened absorbed rain spots!)
+    vor_rd1 = nt.nodes.new("ShaderNodeTexVoronoi")
+    vor_rd1.feature = "F1"
+    vor_rd1.inputs["Scale"].default_value = 36.0
+    nt.links.new(tc.outputs["UV"], vor_rd1.inputs["Vector"])
+    rd_spot1 = nt.nodes.new("ShaderNodeMapRange")
+    rd_spot1.interpolation_type = "SMOOTHSTEP"
+    rd_spot1.inputs["From Min"].default_value = 0.0
+    rd_spot1.inputs["From Max"].default_value = 0.17
+    rd_spot1.inputs["To Min"].default_value = 1.0
+    rd_spot1.inputs["To Max"].default_value = 0.0
+    rd_spot1.clamp = True
+    nt.links.new(vor_rd1.outputs["Distance"], rd_spot1.inputs["Value"])
+    rd_id1 = nt.nodes.new("ShaderNodeRGBToBW")
+    nt.links.new(vor_rd1.outputs["Color"], rd_id1.inputs["Color"])
+    rd_g1 = nt.nodes.new("ShaderNodeMapRange")
+    rd_g1.inputs["From Min"].default_value = 0.66
+    rd_g1.inputs["From Max"].default_value = 0.72
+    rd_g1.inputs["To Min"].default_value = 0.0
+    rd_g1.inputs["To Max"].default_value = 1.0
+    rd_g1.clamp = True
+    nt.links.new(rd_id1.outputs["Val"], rd_g1.inputs["Value"])
+    m_rd1 = nt.nodes.new("ShaderNodeMath"); m_rd1.operation = "MULTIPLY"
+    nt.links.new(rd_spot1.outputs["Result"], m_rd1.inputs[0])
+    nt.links.new(rd_g1.outputs["Result"], m_rd1.inputs[1])
+
+    vor_rd2 = nt.nodes.new("ShaderNodeTexVoronoi")
+    vor_rd2.feature = "F1"
+    vor_rd2.inputs["Scale"].default_value = 68.0
+    nt.links.new(tc.outputs["UV"], vor_rd2.inputs["Vector"])
+    rd_spot2 = nt.nodes.new("ShaderNodeMapRange")
+    rd_spot2.interpolation_type = "SMOOTHSTEP"
+    rd_spot2.inputs["From Min"].default_value = 0.0
+    rd_spot2.inputs["From Max"].default_value = 0.16
+    rd_spot2.inputs["To Min"].default_value = 0.85
+    rd_spot2.inputs["To Max"].default_value = 0.0
+    rd_spot2.clamp = True
+    nt.links.new(vor_rd2.outputs["Distance"], rd_spot2.inputs["Value"])
+    rd_id2 = nt.nodes.new("ShaderNodeRGBToBW")
+    nt.links.new(vor_rd2.outputs["Color"], rd_id2.inputs["Color"])
+    rd_g2 = nt.nodes.new("ShaderNodeMapRange")
+    rd_g2.inputs["From Min"].default_value = 0.70
+    rd_g2.inputs["From Max"].default_value = 0.76
+    rd_g2.inputs["To Min"].default_value = 0.0
+    rd_g2.inputs["To Max"].default_value = 1.0
+    rd_g2.clamp = True
+    nt.links.new(rd_id2.outputs["Val"], rd_g2.inputs["Value"])
+    m_rd2 = nt.nodes.new("ShaderNodeMath"); m_rd2.operation = "MULTIPLY"
+    nt.links.new(rd_spot2.outputs["Result"], m_rd2.inputs[0])
+    nt.links.new(rd_g2.outputs["Result"], m_rd2.inputs[1])
+
+    m_rd_raw = nt.nodes.new("ShaderNodeMath"); m_rd_raw.operation = "MAXIMUM"; m_rd_raw.use_clamp = True
+    nt.links.new(m_rd1.outputs["Value"], m_rd_raw.inputs[0])
+    nt.links.new(m_rd2.outputs["Value"], m_rd_raw.inputs[1])
+
+    rd_up = nt.nodes.new("ShaderNodeMapRange")
+    rd_up.inputs["From Min"].default_value = 0.22
+    rd_up.inputs["From Max"].default_value = 0.65
+    rd_up.inputs["To Min"].default_value = 0.0
+    rd_up.inputs["To Max"].default_value = 1.0
+    rd_up.clamp = True
+    nt.links.new(sep_n_c.outputs["Z"], rd_up.inputs["Value"])
+
+    m_rd_mask = nt.nodes.new("ShaderNodeMath"); m_rd_mask.operation = "MULTIPLY"; m_rd_mask.use_clamp = True
+    nt.links.new(m_rd_raw.outputs["Value"], m_rd_mask.inputs[0])
+    nt.links.new(rd_up.outputs["Result"], m_rd_mask.inputs[1])
+
+    rain_dark = nt.nodes.new("ShaderNodeMapRange")
+    rain_dark.inputs["From Min"].default_value = 0.0
+    rain_dark.inputs["From Max"].default_value = 1.0
+    rain_dark.inputs["To Min"].default_value = 1.0
+    rain_dark.inputs["To Max"].default_value = 0.68
+    rain_dark.clamp = True
+    nt.links.new(m_rd_mask.outputs["Value"], rain_dark.inputs["Value"])
 
     cuff_dark = nt.nodes.new("ShaderNodeMapRange")
     cuff_dark.inputs["From Min"].default_value = 0.0
     cuff_dark.inputs["From Max"].default_value = 1.0
     cuff_dark.inputs["To Min"].default_value = 1.0
-    cuff_dark.inputs["To Max"].default_value = 0.56
+    cuff_dark.inputs["To Max"].default_value = 0.68
     cuff_dark.clamp = True
     nt.links.new(wet_cuff.outputs["Result"], cuff_dark.inputs["Value"])
 
-    # Rich baked-vertex crease AO darkening inside deep sculpted cloth valleys & under pocket seams (0.28..1.00!)
+    # Raised baked-vertex crease AO floor (0.62..1.00 — rich sculpted fold modulation WITHOUT crushing to black!)
     ao_dark = nt.nodes.new("ShaderNodeMapRange")
-    ao_dark.inputs["From Min"].default_value = 0.22
+    ao_dark.inputs["From Min"].default_value = 0.28
     ao_dark.inputs["From Max"].default_value = 0.88
-    ao_dark.inputs["To Min"].default_value = 0.28
+    ao_dark.inputs["To Min"].default_value = 0.62
     ao_dark.inputs["To Max"].default_value = 1.00
     ao_dark.clamp = True
     nt.links.new(sep_ao.outputs["Red"], ao_dark.inputs["Value"])
 
+    m_cd0 = nt.nodes.new("ShaderNodeMath"); m_cd0.operation = "MULTIPLY"
+    nt.links.new(cuff_dark.outputs["Result"], m_cd0.inputs[0])
+    nt.links.new(rain_dark.outputs["Result"], m_cd0.inputs[1])
+
     m_cd = nt.nodes.new("ShaderNodeMath"); m_cd.operation = "MULTIPLY"
-    nt.links.new(cuff_dark.outputs["Result"], m_cd.inputs[0])
+    nt.links.new(m_cd0.outputs["Value"], m_cd.inputs[0])
     nt.links.new(ao_dark.outputs["Result"], m_cd.inputs[1])
 
     m_tot = nt.nodes.new("ShaderNodeMath"); m_tot.operation = "MULTIPLY"
@@ -407,63 +499,66 @@ def build_materials():
     nt.links.new(m_tot.outputs["Value"], mix_col.inputs[7])
     nt.links.new(mix_col.outputs[2], bsdf.inputs["Base Color"])
 
-    # Roughness: strictly matte heavyweight cotton twill (0.80..0.90) -> damp darkened lower cuffs (0.56, zero plastic sheen!)
+    # Roughness: authentic matte heavyweight cotton twill (0.82..0.92), subtly damp in raindrop spots & lower cuffs (0.58)
     bsdf.inputs["Metallic"].default_value = 0.0
     if "Specular IOR Level" in bsdf.inputs:
-        bsdf.inputs["Specular IOR Level"].default_value = 0.10
+        bsdf.inputs["Specular IOR Level"].default_value = 0.14
     r_leg = nt.nodes.new("ShaderNodeMapRange")
     r_leg.inputs["From Min"].default_value = 0.15
     r_leg.inputs["From Max"].default_value = 0.85
-    r_leg.inputs["To Min"].default_value = 0.80
-    r_leg.inputs["To Max"].default_value = 0.90
+    r_leg.inputs["To Min"].default_value = 0.82
+    r_leg.inputs["To Max"].default_value = 0.92
     r_leg.clamp = True
     nt.links.new(ns_wrinkle.outputs["Fac"], r_leg.inputs["Value"])
 
+    m_wet_any = nt.nodes.new("ShaderNodeMath"); m_wet_any.operation = "MAXIMUM"; m_wet_any.use_clamp = True
+    nt.links.new(wet_cuff.outputs["Result"], m_wet_any.inputs[0])
+    nt.links.new(m_rd_mask.outputs["Value"], m_wet_any.inputs[1])
+
     r_mix = nt.nodes.new("ShaderNodeMix")
     r_mix.data_type = "FLOAT"
-    r_mix.inputs["B"].default_value = 0.56  # damp cotton cuff (darkened matte-damp, never glossy clay!)
-    nt.links.new(wet_cuff.outputs["Result"], r_mix.inputs["Factor"])
+    r_mix.inputs["B"].default_value = 0.58  # damp cotton cuff & rain speckles (zero clay/neoprene gloss!)
+    nt.links.new(m_wet_any.outputs["Value"], r_mix.inputs["Factor"])
     nt.links.new(r_leg.outputs["Result"], r_mix.inputs["A"])
     nt.links.new(r_mix.outputs["Result"], bsdf.inputs["Roughness"])
 
     if "Coat Weight" in bsdf.inputs:
-        # Zero coat on dry upper/mid leg; ultra-subtle damp hem cap <= 0.03 (ZERO smooth-shaded sheen!)
         m_cw = nt.nodes.new("ShaderNodeMath"); m_cw.operation = "MULTIPLY"
-        m_cw.inputs[1].default_value = 0.03
-        nt.links.new(wet_cuff.outputs["Result"], m_cw.inputs[0])
+        m_cw.inputs[1].default_value = 0.04
+        nt.links.new(m_wet_any.outputs["Value"], m_cw.inputs[0])
         nt.links.new(m_cw.outputs["Value"], bsdf.inputs["Coat Weight"])
-        bsdf.inputs["Coat Roughness"].default_value = 0.34
+        bsdf.inputs["Coat Roughness"].default_value = 0.30
     if "Sheen Weight" in bsdf.inputs:
-        bsdf.inputs["Sheen Weight"].default_value = 0.03  # subtle brushed cotton fuzz without milky grey lift in deep creases!
-        bsdf.inputs["Sheen Roughness"].default_value = 0.80
+        bsdf.inputs["Sheen Weight"].default_value = 0.08  # subtle brushed cotton twill microfiber catch
+        bsdf.inputs["Sheen Roughness"].default_value = 0.72
     if "Sheen Tint" in bsdf.inputs:
         try:
-            bsdf.inputs["Sheen Tint"].default_value = (0.56, 0.59, 0.64, 1.0)
+            bsdf.inputs["Sheen Tint"].default_value = (0.62, 0.65, 0.70, 1.0)
         except Exception:
             pass
     mats["denim"] = mat_cargo
 
-    # 1B. Subtle Tonal Dark-Charcoal Top-Stitching Thread (matches Gold 02 subtle stitched cargo seams, not bright white stripes!)
+    # 1B. Crisp Tonal Washed-Charcoal Heavy-Gauge Double-Needle Top-Stitching Thread (cargo pocket flaps & vertical seams!)
     mat_stitch = bpy.data.materials.new("BODY_Mat_CargoStitch")
     nt_st = mat_stitch.node_tree
     bs_st = nt_st.nodes["Principled BSDF"]
     tc_st = nt_st.nodes.new("ShaderNodeTexCoord")
     w_st = nt_st.nodes.new("ShaderNodeTexWave")
     w_st.wave_type = "BANDS"; w_st.bands_direction = "Z"
-    w_st.inputs["Scale"].default_value = 185.0; w_st.inputs["Distortion"].default_value = 0.10
+    w_st.inputs["Scale"].default_value = 145.0; w_st.inputs["Distortion"].default_value = 0.12
     nt_st.links.new(tc_st.outputs["Generated"], w_st.inputs["Vector"])
     cr_st = nt_st.nodes.new("ShaderNodeValToRGB")
     cr_st.color_ramp.elements[0].position = 0.24
-    cr_st.color_ramp.elements[0].color = (0.014, 0.015, 0.018, 1.0)  # deep needle-hole trough
+    cr_st.color_ramp.elements[0].color = (0.028, 0.030, 0.034, 1.0)  # recessed needle-hole trough
     cr_st.color_ramp.elements[1].position = 0.54
-    cr_st.color_ramp.elements[1].color = (0.072, 0.076, 0.084, 1.0)  # authentic subtle tonal washed-charcoal double-needle top-stitching
+    cr_st.color_ramp.elements[1].color = (0.135, 0.140, 0.150, 1.0)  # crisp readable washed charcoal top-stitching thread
     nt_st.links.new(w_st.outputs["Fac"], cr_st.inputs["Fac"])
     nt_st.links.new(cr_st.outputs["Color"], bs_st.inputs["Base Color"])
-    bs_st.inputs["Roughness"].default_value = 0.84
+    bs_st.inputs["Roughness"].default_value = 0.80
     if "Specular IOR Level" in bs_st.inputs:
-        bs_st.inputs["Specular IOR Level"].default_value = 0.14
+        bs_st.inputs["Specular IOR Level"].default_value = 0.18
     bmp_st = nt_st.nodes.new("ShaderNodeBump")
-    bmp_st.inputs["Strength"].default_value = 0.72; bmp_st.inputs["Distance"].default_value = 0.0014
+    bmp_st.inputs["Strength"].default_value = 0.78; bmp_st.inputs["Distance"].default_value = 0.0018
     nt_st.links.new(w_st.outputs["Fac"], bmp_st.inputs["Height"])
     nt_st.links.new(bmp_st.outputs["Normal"], bs_st.inputs["Normal"])
     mats["stitch"] = mat_stitch
@@ -477,8 +572,9 @@ def build_materials():
         dirt_col=(0.055, 0.050, 0.044),
         dirt_strength=0.30,
         toe_bias=0.55,
-        spec_ior=0.34,
-        base_coat=0.0,
+        spec_ior=0.45,
+        base_coat=0.72,
+        coat_rough=0.09,
         droplet_strength=1.0,
         droplet_scale=24.0,
         droplet_bump=0.55,
@@ -721,28 +817,44 @@ def build_materials():
         nt.links.new(r_bead.outputs["Result"], bsdf.inputs["Roughness"])
 
         if "Coat Weight" in bsdf.inputs:
-            # Broad damp boot leather stays matte-damp (Coat <= min(0.06, base_coat)),
-            # while ONLY droplet tops get Coat Weight = 1.0 (scaled by droplet_strength) for sharp pinpoint raindrop glints!
+            # Glossy wet rain-sheen across boot leather/rubber (Coat Weight up to base_coat=0.72, Coat Roughness 0.08-0.10),
+            # plus crisp Coat Weight=1.0, Coat Roughness=0.03 pinpoint glints on glistening 1-2.5mm raindrop bead domes!
             ns_damp = nt.nodes.new("ShaderNodeTexNoise")
             ns_damp.inputs["Scale"].default_value = 14.0
             ns_damp.inputs["Detail"].default_value = 6.0
             nt.links.new(gen_u, ns_damp.inputs["Vector"])
             damp_c = nt.nodes.new("ShaderNodeMapRange")
-            damp_c.inputs["From Min"].default_value = 0.30
+            damp_c.inputs["From Min"].default_value = 0.20
             damp_c.inputs["From Max"].default_value = 0.80
-            damp_c.inputs["To Min"].default_value = 0.0
-            damp_c.inputs["To Max"].default_value = min(0.06, max(0.0, base_coat))
+            damp_c.inputs["To Min"].default_value = max(0.0, base_coat * 0.58)
+            damp_c.inputs["To Max"].default_value = max(0.0, base_coat)
             damp_c.clamp = True
             nt.links.new(ns_damp.outputs["Fac"], damp_c.inputs["Value"])
+
+            # Wet film catches light across both top domes AND angled side mudguard/lug bevels!
+            wet_ang = nt.nodes.new("ShaderNodeMapRange")
+            wet_ang.inputs["From Min"].default_value = -0.05
+            wet_ang.inputs["From Max"].default_value = 0.45
+            wet_ang.inputs["To Min"].default_value = 0.55
+            wet_ang.inputs["To Max"].default_value = 1.00
+            wet_ang.clamp = True
+            nt.links.new(sep_n.outputs["Z"], wet_ang.inputs["Value"])
+
             m_dc_up = nt.nodes.new("ShaderNodeMath"); m_dc_up.operation = "MULTIPLY"
             nt.links.new(damp_c.outputs["Result"], m_dc_up.inputs[0])
-            nt.links.new(up_mask.outputs["Result"], m_dc_up.inputs[1])
+            nt.links.new(wet_ang.outputs["Result"], m_dc_up.inputs[1])
 
             m_cw_max = nt.nodes.new("ShaderNodeMath"); m_cw_max.operation = "MAXIMUM"; m_cw_max.use_clamp = True
             nt.links.new(m_dc_up.outputs["Value"], m_cw_max.inputs[0])
             nt.links.new(bead_top.outputs["Result"], m_cw_max.inputs[1])
             nt.links.new(m_cw_max.outputs["Value"], bsdf.inputs["Coat Weight"])
-            bsdf.inputs["Coat Roughness"].default_value = 0.02
+
+            cr_mix = nt.nodes.new("ShaderNodeMix")
+            cr_mix.data_type = "FLOAT"
+            cr_mix.inputs["A"].default_value = coat_rough
+            cr_mix.inputs["B"].default_value = 0.03
+            nt.links.new(bead_top.outputs["Result"], cr_mix.inputs["Factor"])
+            nt.links.new(cr_mix.outputs["Result"], bsdf.inputs["Coat Roughness"])
 
         # Hemispherical dome normal perturbation (Bump = 0.55 on droplet domes!)
         m_dh = nt.nodes.new("ShaderNodeMath"); m_dh.operation = "MULTIPLY"
@@ -784,15 +896,15 @@ def build_materials():
     nt.links.new(pt_s.outputs["Result"], m_sc.inputs[1])
     cr = nt.nodes.new("ShaderNodeValToRGB")
     cr.color_ramp.elements[0].position = 0.22
-    cr.color_ramp.elements[0].color = (0.010, 0.011, 0.013, 1.0)
+    cr.color_ramp.elements[0].color = (0.018, 0.019, 0.022, 1.0)
     cr.color_ramp.elements[1].position = 0.82
-    cr.color_ramp.elements[1].color = (0.022, 0.024, 0.027, 1.0)  # deep wet matte-black Vibram rubber outsole!
+    cr.color_ramp.elements[1].color = (0.048, 0.051, 0.056, 1.0)  # lifted wet charcoal Vibram rubber outsole with crisp lug bevels!
     nt.links.new(m_sc.outputs["Value"], cr.inputs["Fac"])
-    # Strong wet contact-shadow grounding along lowest sole/lug edge (meets 3D Eco-Pavers with deep wet shadow rim!)
+    # Contact-shadow grounding along lowest sole/lug edge (meets 3D Eco-Pavers with grounded shadow rim!)
     sole_gnd = nt.nodes.new("ShaderNodeMapRange")
     sole_gnd.inputs["From Min"].default_value = 0.00
-    sole_gnd.inputs["From Max"].default_value = 0.14
-    sole_gnd.inputs["To Min"].default_value = 0.36
+    sole_gnd.inputs["From Max"].default_value = 0.10
+    sole_gnd.inputs["To Min"].default_value = 0.44
     sole_gnd.inputs["To Max"].default_value = 1.00
     sole_gnd.clamp = True
     nt.links.new(sep_sg.outputs["Z"], sole_gnd.inputs["Value"])
@@ -801,18 +913,18 @@ def build_materials():
     nt.links.new(cr.outputs["Color"], mix_sg.inputs[6])
     nt.links.new(sole_gnd.outputs["Result"], mix_sg.inputs[7])
     bmp_s = nt.nodes.new("ShaderNodeBump")
-    bmp_s.inputs["Strength"].default_value = 0.58; bmp_s.inputs["Distance"].default_value = 0.0020
+    bmp_s.inputs["Strength"].default_value = 0.65; bmp_s.inputs["Distance"].default_value = 0.0022
     nt.links.new(m_sb.outputs["Value"], bmp_s.inputs["Height"])
     add_rain_grit_fx(
         nt, bsdf, tc, mix_sg.outputs[2],
-        rough_dry=0.58, rough_wet=0.44,
-        dirt_col=(0.026, 0.024, 0.021), dirt_strength=0.14, toe_bias=0.50,
-        spec_ior=0.22, base_coat=0.04, droplet_strength=0.55, droplet_scale=28.0, droplet_bump=0.42,
+        rough_dry=0.42, rough_wet=0.26,
+        dirt_col=(0.036, 0.034, 0.030), dirt_strength=0.14, toe_bias=0.50,
+        spec_ior=0.44, base_coat=0.68, coat_rough=0.10, droplet_strength=0.65, droplet_scale=28.0, droplet_bump=0.48,
         prev_normal_sock=bmp_s.outputs["Normal"],
     )
     mats["sole"] = mat_sole
 
-    # 3. Pebbled Wet Leather/Rubber Toe Cap & Bumper Guard (Albedo 0.055-0.075, Roughness 0.22-0.32, dense 0.8-2.5mm raindrop beads!)
+    # 3. Scuffed Pebbled Wet Leather/Rubber Toe Cap & Bumper Guard (lifted out of crushed black + glossy wet rain-beads!)
     mat_toe = bpy.data.materials.new("BODY_Mat_TrailToeGuard")
     nt = mat_toe.node_tree
     bsdf = nt.nodes["Principled BSDF"]
@@ -821,43 +933,43 @@ def build_materials():
     ns_t = nt.nodes.new("ShaderNodeTexNoise")
     ns_t.inputs["Scale"].default_value = 18.0; ns_t.inputs["Detail"].default_value = 9.0; ns_t.inputs["Roughness"].default_value = 0.72
     nt.links.new(tc.outputs["Generated"], ns_t.inputs["Vector"])
-    # Crisp tactile pebbled grain (Scale=145 in UV -> ~1.5mm real pebbled texture, clearly legible in Shot 02!)
+    # Crisp tactile pebbled leather grain (Scale=120 in UV -> clearly legible scuffed leather grain in Shot 02!)
     vor_peb = nt.nodes.new("ShaderNodeTexVoronoi")
-    vor_peb.inputs["Scale"].default_value = 145.0
+    vor_peb.inputs["Scale"].default_value = 120.0
     nt.links.new(tc.outputs["UV"], vor_peb.inputs["Vector"])
     ns_micro = nt.nodes.new("ShaderNodeTexNoise")
-    ns_micro.inputs["Scale"].default_value = 260.0; ns_micro.inputs["Detail"].default_value = 8.0
+    ns_micro.inputs["Scale"].default_value = 210.0; ns_micro.inputs["Detail"].default_value = 8.0
     nt.links.new(tc.outputs["UV"], ns_micro.inputs["Vector"])
     m_tgr = nt.nodes.new("ShaderNodeMath"); m_tgr.operation = "MULTIPLY_ADD"
-    m_tgr.inputs[1].default_value = 0.65
+    m_tgr.inputs[1].default_value = 0.68
     nt.links.new(vor_peb.outputs["Distance"], m_tgr.inputs[0])
     nt.links.new(ns_micro.outputs["Fac"], m_tgr.inputs[2])
     pt_tg = nt.nodes.new("ShaderNodeMapRange")
-    pt_tg.inputs["From Min"].default_value = 0.512; pt_tg.inputs["From Max"].default_value = 0.555
-    pt_tg.inputs["To Min"].default_value = 0.0; pt_tg.inputs["To Max"].default_value = 0.28; pt_tg.clamp = True
+    pt_tg.inputs["From Min"].default_value = 0.506; pt_tg.inputs["From Max"].default_value = 0.545
+    pt_tg.inputs["To Min"].default_value = 0.0; pt_tg.inputs["To Max"].default_value = 0.65; pt_tg.clamp = True
     nt.links.new(geom_tg.outputs["Pointiness"], pt_tg.inputs["Value"])
     m_tgc = nt.nodes.new("ShaderNodeMath"); m_tgc.operation = "MAXIMUM"; m_tgc.use_clamp = True
     nt.links.new(ns_t.outputs["Fac"], m_tgc.inputs[0])
     nt.links.new(pt_tg.outputs["Result"], m_tgc.inputs[1])
     cr_t = nt.nodes.new("ShaderNodeValToRGB")
-    cr_t.color_ramp.elements[0].position = 0.22
-    cr_t.color_ramp.elements[0].color = (0.008, 0.0085, 0.010, 1.0)
-    cr_t.color_ramp.elements[1].position = 0.84
-    cr_t.color_ramp.elements[1].color = (0.016, 0.017, 0.019, 1.0)  # cohesive deep wet matte-black hiking boot toe cap (NO pale nose!)
+    cr_t.color_ramp.elements[0].position = 0.20
+    cr_t.color_ramp.elements[0].color = (0.015, 0.016, 0.018, 1.0)
+    cr_t.color_ramp.elements[1].position = 0.82
+    cr_t.color_ramp.elements[1].color = (0.052, 0.055, 0.060, 1.0)  # scuffed wet charcoal leather toe cap catching night sheen!
     nt.links.new(m_tgc.outputs["Value"], cr_t.inputs["Fac"])
     bmp_t = nt.nodes.new("ShaderNodeBump")
-    bmp_t.inputs["Strength"].default_value = 0.58; bmp_t.inputs["Distance"].default_value = 0.0014
+    bmp_t.inputs["Strength"].default_value = 0.72; bmp_t.inputs["Distance"].default_value = 0.0020
     nt.links.new(m_tgr.outputs["Value"], bmp_t.inputs["Height"])
     add_rain_grit_fx(
         nt, bsdf, tc, cr_t.outputs["Color"],
-        rough_dry=0.54, rough_wet=0.44,
-        dirt_col=(0.016, 0.015, 0.014), dirt_strength=0.06, toe_bias=0.45,
-        spec_ior=0.18, base_coat=0.02, droplet_strength=1.0, droplet_scale=22.0, droplet_bump=0.80,
+        rough_dry=0.38, rough_wet=0.22,
+        dirt_col=(0.028, 0.026, 0.024), dirt_strength=0.08, toe_bias=0.45,
+        spec_ior=0.48, base_coat=0.72, coat_rough=0.08, droplet_strength=1.0, droplet_scale=22.0, droplet_bump=0.92,
         prev_normal_sock=bmp_t.outputs["Normal"],
     )
     mats["toe"] = mat_toe
 
-    # 4. Matte Woven Ballistic Nylon Mesh Panels (Roughness 0.64, crisp woven micro-bump — sharp contrast vs wet leather!)
+    # 4. Matte Woven Ballistic Nylon Mesh Panels (crisp cordura weave contrast against glossy wet leather!)
     mat_mesh = bpy.data.materials.new("BODY_Mat_TrailMesh")
     nt = mat_mesh.node_tree
     bsdf = nt.nodes["Principled BSDF"]
@@ -866,17 +978,17 @@ def build_materials():
     ns_m.inputs["Scale"].default_value = 14.0; ns_m.inputs["Detail"].default_value = 9.0
     nt.links.new(tc.outputs["Generated"], ns_m.inputs["Vector"])
 
-    # Crisp tactical woven ballistic nylon ripstop mesh in UV space (Scale = 175 -> ~1.25mm legible cordura weave!)
+    # Crisp tactical woven ballistic nylon ripstop mesh in UV space (Scale = 135 -> clearly legible cordura weave!)
     wm1 = nt.nodes.new("ShaderNodeTexWave")
     wm1.wave_type = "BANDS"; wm1.bands_direction = "X"
-    wm1.inputs["Scale"].default_value = 175.0; wm1.inputs["Distortion"].default_value = 0.16
+    wm1.inputs["Scale"].default_value = 135.0; wm1.inputs["Distortion"].default_value = 0.16
     nt.links.new(tc.outputs["UV"], wm1.inputs["Vector"])
     wm2 = nt.nodes.new("ShaderNodeTexWave")
     wm2.wave_type = "BANDS"; wm2.bands_direction = "Y"
-    wm2.inputs["Scale"].default_value = 175.0; wm2.inputs["Distortion"].default_value = 0.16
+    wm2.inputs["Scale"].default_value = 135.0; wm2.inputs["Distortion"].default_value = 0.16
     nt.links.new(tc.outputs["UV"], wm2.inputs["Vector"])
     vor_hex = nt.nodes.new("ShaderNodeTexVoronoi")
-    vor_hex.inputs["Scale"].default_value = 175.0
+    vor_hex.inputs["Scale"].default_value = 135.0
     vor_hex.inputs["Randomness"].default_value = 0.06  # crisp regular ballistic nylon mesh pores
     nt.links.new(tc.outputs["UV"], vor_hex.inputs["Vector"])
 
@@ -891,24 +1003,24 @@ def build_materials():
 
     cr_m = nt.nodes.new("ShaderNodeValToRGB")
     cr_m.color_ramp.elements[0].position = 0.22
-    cr_m.color_ramp.elements[0].color = (0.011, 0.012, 0.014, 1.0)
+    cr_m.color_ramp.elements[0].color = (0.018, 0.019, 0.022, 1.0)
     cr_m.color_ramp.elements[1].position = 0.80
-    cr_m.color_ramp.elements[1].color = (0.021, 0.022, 0.025, 1.0)  # deep wet matte-black ballistic nylon mesh!
+    cr_m.color_ramp.elements[1].color = (0.038, 0.040, 0.045, 1.0)  # lifted dark charcoal ballistic nylon mesh!
     nt.links.new(ns_m.outputs["Fac"], cr_m.inputs["Fac"])
 
     bmp_m = nt.nodes.new("ShaderNodeBump")
-    bmp_m.inputs["Strength"].default_value = 0.88; bmp_m.inputs["Distance"].default_value = 0.0022
+    bmp_m.inputs["Strength"].default_value = 0.88; bmp_m.inputs["Distance"].default_value = 0.0024
     nt.links.new(add_m2.outputs["Value"], bmp_m.inputs["Height"])
     add_rain_grit_fx(
         nt, bsdf, tc, cr_m.outputs["Color"],
-        rough_dry=0.70, rough_wet=0.62,
-        dirt_col=(0.022, 0.020, 0.018), dirt_strength=0.08, toe_bias=0.40,
-        spec_ior=0.14, base_coat=0.0, droplet_strength=0.35, droplet_scale=28.0, droplet_bump=0.35,
+        rough_dry=0.64, rough_wet=0.50,
+        dirt_col=(0.032, 0.030, 0.027), dirt_strength=0.08, toe_bias=0.40,
+        spec_ior=0.26, base_coat=0.22, coat_rough=0.14, droplet_strength=0.45, droplet_scale=28.0, droplet_bump=0.40,
         prev_normal_sock=bmp_m.outputs["Normal"],
     )
     mats["canvas"] = mat_mesh
 
-    # 5. Pebbled Wet Leather Mudguard, Heel Panels, Overlays & Tongue Seams (Albedo 0.055-0.075, Roughness 0.22-0.32, dense 0.8-2.5mm raindrop beads!)
+    # 5. Scuffed Pebbled Wet Leather Mudguard, Heel Panels, Overlays & Tongue Seams (Coat Weight 0.72, Coat Roughness 0.08!)
     mat_tpu = bpy.data.materials.new("BODY_Mat_TrailTPU")
     nt = mat_tpu.node_tree
     bsdf = nt.nodes["Principled BSDF"]
@@ -918,79 +1030,79 @@ def build_materials():
     ns_tp.inputs["Scale"].default_value = 42.0; ns_tp.inputs["Detail"].default_value = 10.0; ns_tp.inputs["Roughness"].default_value = 0.72
     nt.links.new(tc.outputs["Generated"], ns_tp.inputs["Vector"])
     vor_lth = nt.nodes.new("ShaderNodeTexVoronoi")
-    vor_lth.inputs["Scale"].default_value = 155.0
+    vor_lth.inputs["Scale"].default_value = 128.0
     nt.links.new(tc.outputs["UV"], vor_lth.inputs["Vector"])
     m_lth = nt.nodes.new("ShaderNodeMath"); m_lth.operation = "MULTIPLY_ADD"
-    m_lth.inputs[1].default_value = 0.62
+    m_lth.inputs[1].default_value = 0.65
     nt.links.new(vor_lth.outputs["Distance"], m_lth.inputs[0])
     nt.links.new(ns_tp.outputs["Fac"], m_lth.inputs[2])
     pt_tp = nt.nodes.new("ShaderNodeMapRange")
-    pt_tp.inputs["From Min"].default_value = 0.510; pt_tp.inputs["From Max"].default_value = 0.550
-    pt_tp.inputs["To Min"].default_value = 0.0; pt_tp.inputs["To Max"].default_value = 0.35; pt_tp.clamp = True
+    pt_tp.inputs["From Min"].default_value = 0.506; pt_tp.inputs["From Max"].default_value = 0.545
+    pt_tp.inputs["To Min"].default_value = 0.0; pt_tp.inputs["To Max"].default_value = 0.68; pt_tp.clamp = True
     nt.links.new(geom_tp.outputs["Pointiness"], pt_tp.inputs["Value"])
     m_tpc = nt.nodes.new("ShaderNodeMath"); m_tpc.operation = "MAXIMUM"; m_tpc.use_clamp = True
     nt.links.new(ns_tp.outputs["Fac"], m_tpc.inputs[0])
     nt.links.new(pt_tp.outputs["Result"], m_tpc.inputs[1])
     cr_tp = nt.nodes.new("ShaderNodeValToRGB")
-    cr_tp.color_ramp.elements[0].position = 0.22
-    cr_tp.color_ramp.elements[0].color = (0.009, 0.010, 0.012, 1.0)
+    cr_tp.color_ramp.elements[0].position = 0.20
+    cr_tp.color_ramp.elements[0].color = (0.024, 0.026, 0.029, 1.0)
     cr_tp.color_ramp.elements[1].position = 0.84
-    cr_tp.color_ramp.elements[1].color = (0.018, 0.019, 0.022, 1.0)  # cohesive deep wet matte-black stitched leather mudguard & seams!
+    cr_tp.color_ramp.elements[1].color = (0.062, 0.066, 0.072, 1.0)  # scuffed wet charcoal stitched leather overlays & seams!
     nt.links.new(m_tpc.outputs["Value"], cr_tp.inputs["Fac"])
     bmp_tp = nt.nodes.new("ShaderNodeBump")
-    bmp_tp.inputs["Strength"].default_value = 0.58; bmp_tp.inputs["Distance"].default_value = 0.0014
+    bmp_tp.inputs["Strength"].default_value = 0.66; bmp_tp.inputs["Distance"].default_value = 0.0018
     nt.links.new(m_lth.outputs["Value"], bmp_tp.inputs["Height"])
     add_rain_grit_fx(
         nt, bsdf, tc, cr_tp.outputs["Color"],
-        rough_dry=0.50, rough_wet=0.40,
-        dirt_col=(0.016, 0.015, 0.014), dirt_strength=0.06, toe_bias=0.45,
-        spec_ior=0.20, base_coat=0.03, droplet_strength=1.0, droplet_scale=23.0, droplet_bump=0.76,
+        rough_dry=0.34, rough_wet=0.18,
+        dirt_col=(0.032, 0.030, 0.027), dirt_strength=0.08, toe_bias=0.45,
+        spec_ior=0.50, base_coat=0.72, coat_rough=0.08, droplet_strength=1.0, droplet_scale=23.0, droplet_bump=0.84,
         prev_normal_sock=bmp_tp.outputs["Normal"],
     )
     mats["tpu"] = mat_tpu
 
-    # 6. Crisp Rounded Braided Trail Shoelaces (deep wet matte-black hiking cord matching Gold 02!)
+    # 6. Crisp Rounded Braided Trail Shoelaces (clearly readable wet charcoal braided cord!)
     mat_lace = bpy.data.materials.new("BODY_Mat_TrailLace")
     nt = mat_lace.node_tree
     bsdf = nt.nodes["Principled BSDF"]
     bsdf.inputs["Metallic"].default_value = 0.0
     if "Specular IOR Level" in bsdf.inputs:
-        bsdf.inputs["Specular IOR Level"].default_value = 0.16
+        bsdf.inputs["Specular IOR Level"].default_value = 0.32
     tc = nt.nodes.new("ShaderNodeTexCoord")
     wl1 = nt.nodes.new("ShaderNodeTexWave")
     wl1.wave_type = "BANDS"; wl1.bands_direction = "DIAGONAL"
-    wl1.inputs["Scale"].default_value = 210.0; wl1.inputs["Distortion"].default_value = 0.30
+    wl1.inputs["Scale"].default_value = 145.0; wl1.inputs["Distortion"].default_value = 0.30
     nt.links.new(tc.outputs["Generated"], wl1.inputs["Vector"])
     wl2 = nt.nodes.new("ShaderNodeTexWave")
     wl2.wave_type = "BANDS"; wl2.bands_direction = "X"
-    wl2.inputs["Scale"].default_value = 180.0; wl2.inputs["Distortion"].default_value = 0.25
+    wl2.inputs["Scale"].default_value = 125.0; wl2.inputs["Distortion"].default_value = 0.25
     nt.links.new(tc.outputs["Generated"], wl2.inputs["Vector"])
     m_br = nt.nodes.new("ShaderNodeMath"); m_br.operation = "MULTIPLY_ADD"
-    m_br.inputs[1].default_value = 0.38
+    m_br.inputs[1].default_value = 0.42
     nt.links.new(wl2.outputs["Fac"], m_br.inputs[0])
     nt.links.new(wl1.outputs["Fac"], m_br.inputs[2])
     cr_l = nt.nodes.new("ShaderNodeValToRGB")
     cr_l.color_ramp.elements[0].position = 0.24
-    cr_l.color_ramp.elements[0].color = (0.010, 0.011, 0.013, 1.0)
+    cr_l.color_ramp.elements[0].color = (0.026, 0.028, 0.032, 1.0)
     cr_l.color_ramp.elements[1].position = 0.78
-    cr_l.color_ramp.elements[1].color = (0.022, 0.023, 0.026, 1.0)  # deep wet matte-black braided hiking laces!
+    cr_l.color_ramp.elements[1].color = (0.062, 0.066, 0.072, 1.0)  # lifted damp braided charcoal hiking laces!
     nt.links.new(m_br.outputs["Value"], cr_l.inputs["Fac"])
     nt.links.new(cr_l.outputs["Color"], bsdf.inputs["Base Color"])
-    bsdf.inputs["Roughness"].default_value = 0.68
+    bsdf.inputs["Roughness"].default_value = 0.52
     if "Sheen Weight" in bsdf.inputs:
-        bsdf.inputs["Sheen Weight"].default_value = 0.08
-        bsdf.inputs["Sheen Roughness"].default_value = 0.70
+        bsdf.inputs["Sheen Weight"].default_value = 0.14
+        bsdf.inputs["Sheen Roughness"].default_value = 0.64
     if "Coat Weight" in bsdf.inputs:
-        bsdf.inputs["Coat Weight"].default_value = 0.02
-        bsdf.inputs["Coat Roughness"].default_value = 0.28
+        bsdf.inputs["Coat Weight"].default_value = 0.28
+        bsdf.inputs["Coat Roughness"].default_value = 0.14
     bl = nt.nodes.new("ShaderNodeBump")
-    bl.inputs["Strength"].default_value = 0.85; bl.inputs["Distance"].default_value = 0.0018
+    bl.inputs["Strength"].default_value = 0.90; bl.inputs["Distance"].default_value = 0.0022
     nt.links.new(m_br.outputs["Value"], bl.inputs["Height"])
     nt.links.new(bl.outputs["Normal"], bsdf.inputs["Normal"])
     mats["lace"] = mat_lace
 
-    # 7. Metallic Dark-Gunmetal Lace Eyelets / Hardware / Cord-Lock (cohesive dark hardware, subtle wet glints!)
-    mats["eyelet"] = bkit.make_simple_pbr("BODY_Mat_TrailHardware", (0.032, 0.035, 0.040), rough=0.28, metallic=0.80, coat=0.0)
+    # 7. Brushed Metallic Dark-Gunmetal Lace Eyelets / Hardware / Cord-Lock (crisp wet specular glints!)
+    mats["eyelet"] = bkit.make_simple_pbr("BODY_Mat_TrailHardware", (0.115, 0.125, 0.138), rough=0.20, metallic=0.88, coat=0.65)
 
     # 8. Dark Wet Charcoal Ribbed Ankle Sock & Padded Waterproof Boot Collar Liner
     mat_sock = bpy.data.materials.new("BODY_Mat_TrailSock")
@@ -1043,7 +1155,7 @@ def build_materials():
 # ----------------------------------------------------------------------
 # MESH BUILDERS
 # ----------------------------------------------------------------------
-def _bake_crease_ao_attribute(bm, me, base_ao_by_idx, base_ridge_by_idx, smooth_iters=2, role_by_idx=None):
+def _bake_crease_ao_attribute(bm, me, base_ao_by_idx, base_ridge_by_idx, smooth_iters=1, role_by_idx=None):
     """Compute smooth vertex-color `Col_CreaseAO` (R=crease AO, G=ridge wear) directly from
     bmesh local mean-curvature concavity + analytical fold depth & seam recess, smoothed cleanly
     across edges so Subsurf shading is C1 smooth with ZERO raytraced ShaderNodeAmbientOcclusion!"""
@@ -1389,8 +1501,8 @@ def build_jeans_mesh(col, mats):
             for k_z in range(28):
                 zq = 0.112 + 0.70 * (k_z / 27.0)
                 ps, ns, _, _, _ = eval_leg_surface(zq, th_outseam + dth_s)
-                seam_pts.append(ps + ns * 0.0014)
-            add_stitch_rail(seam_pts, radius=0.00090)
+                seam_pts.append(ps + ns * 0.0017)
+            add_stitch_rail(seam_pts, radius=0.00115)
 
         # Twin-needle hem top-stitching circling each cuffed ankle hem cleanly above boot collar
         for z_hem in (0.114, 0.120):
@@ -1398,8 +1510,8 @@ def build_jeans_mesh(col, mats):
             for k_h in range(37):
                 th_h = (2.0 * math.pi * k_h) / 36.0
                 ps_h, ns_h, _, _, _ = eval_leg_surface(z_hem, th_h)
-                hem_pts.append(ps_h + ns_h * 0.0011)
-            add_stitch_rail(hem_pts, radius=0.00088)
+                hem_pts.append(ps_h + ns_h * 0.0014)
+            add_stitch_rail(hem_pts, radius=0.00105)
 
         # --- FLUSH-SEWN NON-FIN CARGO POCKET & SOFT DRAPED TOP FLAP (<= 8-10.5mm relief, hugs thigh folds!) ---
         def add_closed_slab_grid(u_vals, v_vals, eval_outer_inner_fn, role_id, u_uv_scale=0.34, v_uv_scale=1.45):
@@ -1516,26 +1628,26 @@ def build_jeans_mesh(col, mats):
             edge_u = min(1.0, min(uu, 1.0 - uu) / 0.08)
             hinge = 1.0 - (vv ** 1.45)
             soft_rip = 0.0014 * ((1.0 - vv) ** 1.4) * math.sin((uu - 0.25) * math.pi * 2.2 + side_sign * 0.8)
-            # Strictly <= 9.8mm max at folded bottom hem, tapering smoothly flush (2.2mm) to stitched top hinge!
-            d_out = (0.0022 + 0.0074 * hinge) * (0.72 + 0.28 * smoothstep(edge_u)) + soft_rip
-            d_in = min(d_out - 0.0028, 0.0052 * hinge) if vv < 0.84 else -0.004
-            hem_edge = (vv <= 0.14 or min(uu, 1.0 - uu) <= 0.07)
-            ao_f = max(0.35, min(1.0, 0.92 - 0.28 * vl_sc + 0.08 * cr_sc))
-            rg_f = max(0.0, min(1.0, 0.65 * cr_sc + (0.78 if hem_edge else 0.0)))
+            # Strictly <= 11.4mm max at folded bottom hem, tapering smoothly flush (2.2mm) to stitched top hinge!
+            d_out = (0.0022 + 0.0092 * hinge) * (0.74 + 0.26 * smoothstep(edge_u)) + soft_rip
+            d_in = min(d_out - 0.0032, 0.0056 * hinge) if vv < 0.84 else -0.004
+            hem_edge = (vv <= 0.16 or min(uu, 1.0 - uu) <= 0.08)
+            ao_f = max(0.38, min(1.0, 0.94 - 0.26 * vl_sc + 0.08 * cr_sc))
+            rg_f = max(0.0, min(1.0, 0.68 * cr_sc + (0.88 if hem_edge else 0.0)))
             return p_base + nrm * d_out, p_base + nrm * d_in, ao_f, rg_f
 
         add_closed_slab_grid(fl_u, fl_v, eval_flap, role_id=2)
 
-        # Subtle flat twin-needle top-stitching framing the flush cargo pocket flap & pouch edges!
+        # Crisp flat twin-needle top-stitching framing the flush cargo pocket flap & pouch edges!
         for fl_v_st in (0.08, 0.17, 0.91):
             fl_pts = [eval_flap(0.05 + 0.90 * (k / 12.0), fl_v_st)[0] for k in range(13)]
-            add_stitch_rail(fl_pts, radius=0.00105)
+            add_stitch_rail(fl_pts, radius=0.00130)
         for fl_u_st in (0.06, 0.94):
             fl_side_pts = [eval_flap(fl_u_st, 0.07 + 0.86 * (k / 8.0))[0] for k in range(9)]
-            add_stitch_rail(fl_side_pts, radius=0.00095)
+            add_stitch_rail(fl_side_pts, radius=0.00118)
         for pk_u_st in (0.06, 0.94):
             pk_side_pts = [eval_pouch(pk_u_st, 0.05 + 0.52 * (k / 8.0))[0] for k in range(9)]
-            add_stitch_rail(pk_side_pts, radius=0.00095)
+            add_stitch_rail(pk_side_pts, radius=0.00118)
 
     add_leg(-1.0)
     add_leg(+1.0)
@@ -1799,10 +1911,10 @@ def _add_webbing_loop_to_bm(bm, center, out_dir, up_dir, mat_idx=3, rivet_mat_id
         c - o * 0.0030 - u * 0.0012,
         c + o * 0.0065 - u * 0.0022,
     ]
-    _add_flat_lace_to_bm(bm, pts, half_w=0.0034, half_t=0.0013, n_seg=6, mat_idx=mat_idx, up_hint=u)
+    _add_flat_lace_to_bm(bm, pts, half_w=0.0036, half_t=0.0014, n_seg=6, mat_idx=mat_idx, up_hint=u)
     _add_torus_to_bm(
-        bm, c + o * 0.0058 + u * 0.0012, (u * 0.85 + o * 0.45).normalized(),
-        0.0026, 0.0010, n_maj=10, n_min=5, mat_idx=rivet_mat_idx, hole_mat_idx=mat_idx,
+        bm, c + o * 0.0056 + u * 0.0016, (u * 0.85 + o * 0.45).normalized(),
+        0.0034, 0.0013, n_maj=12, n_min=6, mat_idx=rivet_mat_idx, hole_mat_idx=mat_idx,
     )
 
 
@@ -1906,6 +2018,20 @@ def build_sneaker_mesh(col, name, bone_name, side_sign, mats):
     f_bot.material_index = 0
     f_top_bed = bm.faces.new(s_rings[-1])
     f_top_bed.material_index = 0
+
+    # --- 1A-b. CRISP STITCHED PERIMETER WELT SEAM AROUND MIDSOLE/UPPER JUNCTION (z = 0.0345) ---
+    welt_pts = []
+    for k in range(n_ring + 1):
+        x, y, u, ang = perim[k % n_ring]
+        welt_pts.append(Vector((cx_rest + x * 1.028, yc + (y - yc) * 1.028, 0.0342)))
+    _add_tube_to_bm(bm, welt_pts, radius=0.0019, n_seg=6, mat_idx=3)
+    # Discrete welt stitch dashes catching subtle wet specular highlights along the perimeter shelf
+    for k in range(0, n_ring, 2):
+        p0 = welt_pts[k] + Vector((0.0, 0.0, 0.0014))
+        p1 = welt_pts[k + 1] + Vector((0.0, 0.0, 0.0014))
+        pm0 = p0.lerp(p1, 0.18)
+        pm1 = p0.lerp(p1, 0.82)
+        _add_tube_to_bm(bm, [pm0, pm1], radius=0.00095, n_seg=5, mat_idx=5)
 
     # --- 1B. REALISTIC TIGHTLY-SPACED VIBRAM-STYLE SCULPTED RUBBER OUTSOLE LUGS (36 smooth lugs, ZERO Lego blocks!) ---
     n_lugs = 36
@@ -2454,8 +2580,8 @@ def build_foot_tracks(cam_data, footsteps):
     # Left boot toe reaches y=4.334 (overlapping tactile row 1, ~37% H); right boot toe reaches y=4.475 (across tactile rows 1-2, ~49% H)!
     ld_L = (0.015, 4.095, ground.z(0.015, 4.095) - 0.0018, 4.8)
     ld_R = (0.265, 4.235, ground.z(0.265, 4.235) + 0.0005, -2.0)
-    sky_L = (.06, 3.65, ground.z(.06,3.65), 1.)
-    sky_R = (.30, 3.65, ground.z(.30,3.65), -9.)
+    sky_L = (-0.04, 3.68, ground.z(-0.04, 3.68), 1.0)
+    sky_R = (+0.20, 3.68, ground.z(+0.20, 3.68), -9.0)
 
     # Standing feet at Shot 04 spot (+0.15, 1.70) facing neon canopy / far shops (yaw = -1.5 deg)
     pan_yaw = math.radians(-1.5)
@@ -2465,13 +2591,13 @@ def build_foot_tracks(cam_data, footsteps):
     pan_L = (pan_Lx, pan_Ly, ground.z(pan_Lx, pan_Ly), +3.2)
     pan_R = (pan_Rx, pan_Ry, ground.z(pan_Rx, pan_Ry), -6.8)
 
-    # Standing feet synced to R10 Shot 06 look-back spot (-4.40, 5.60) facing #408 + Taxi D + WIN_LIVING (yaw = -123.5 deg)
-    tb_yaw = math.radians(-123.5)
+    # Standing feet synced to R11 Shot 06 frontal look-back spot (-2.40, 5.85) facing #408 + fishball stall + WIN_LIVING (yaw = -140.5 deg)
+    tb_yaw = math.radians(-140.5)
     tb_rx, tb_ry = math.cos(tb_yaw), math.sin(tb_yaw)
-    tb_Lx, tb_Ly = -4.40 - 0.12 * tb_rx, 5.60 - 0.12 * tb_ry
-    tb_Rx, tb_Ry = -4.40 + 0.12 * tb_rx, 5.60 + 0.12 * tb_ry
-    tb_L = (tb_Lx, tb_Ly, ground.z(tb_Lx, tb_Ly), -118.0)
-    tb_R = (tb_Rx, tb_Ry, ground.z(tb_Rx, tb_Ry), -129.0)
+    tb_Lx, tb_Ly = -2.40 - 0.12 * tb_rx, 5.85 - 0.12 * tb_ry
+    tb_Rx, tb_Ry = -2.40 + 0.12 * tb_rx, 5.85 + 0.12 * tb_ry
+    tb_L = (tb_Lx, tb_Ly, ground.z(tb_Lx, tb_Ly), -135.0)
+    tb_R = (tb_Rx, tb_Ry, ground.z(tb_Rx, tb_Ry), -146.0)
 
     # Final standing feet inside apartment (f1591..1800)
     end_Lx, end_Ly = -0.14, -1.36
