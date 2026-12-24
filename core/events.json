@@ -1,0 +1,56 @@
+{
+  "seated": [
+    1,
+    85
+  ],
+  "stand_up": [
+    85,
+    165
+  ],
+  "walk_to_door": [
+    165,
+    315
+  ],
+  "open_door": [
+    315,
+    395
+  ],
+  "step_out_stoop": [
+    395,
+    525
+  ],
+  "walk_to_curb": [
+    525,
+    605
+  ],
+  "look_down_shoes": [
+    605,
+    705
+  ],
+  "look_up_neon_canyon": [
+    705,
+    985
+  ],
+  "street_panorama": [
+    985,
+    1215
+  ],
+  "look_back_apartment": [
+    1215,
+    1310
+  ],
+  "walk_back_inside": [
+    1310,
+    1545
+  ],
+  "indoor_adapt_and_end": [
+    1545,
+    1800
+  ],
+  "door_open_start_s": 10.6,
+  "door_open_end_s": 13.0,
+  "final_blink_s": [
+    58.8,
+    59.4
+  ]
+}
