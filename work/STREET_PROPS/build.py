@@ -38,11 +38,38 @@ def ensure_textures():
         "hk_foam_box_label.png", "hk_foam_box_shrimp.png", "hk_foam_box_lobster.png",
         "hk_foam_box_garoupa.png", "hk_minibus_route.png", "hk_minibus_stencil.png",
         "hk_bus_led.png", "hk_bus_windows.png", "hk_bin_sticker.png",
-        "hk_street_sign.png", "hk_bus_stop.png", "hk_newsstand.png",
+        "hk_street_sign.png", "hk_bus_stop.png", "hk_newsstand.png", "hk_taxi_spray.png",
     ]
     if not all(os.path.isfile(os.path.join(TEX_DIR, f)) for f in needed):
         script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gen_textures.py")
         subprocess.run(["python3", script], check=True)
+
+
+_BOX_MESH_CACHE = {}
+_CYL_MESH_CACHE = {}
+_DECAL_MESH_CACHE = {}
+_WHEEL_MESH_CACHE = {}
+_TAXI_TEMPLATE_CACHE = {}
+
+_OBJ_Z_SENSITIVE_MATS = (
+    f"{AREA}_taxi_red",
+    f"{AREA}_taxi_silver",
+    f"{AREA}_bumper_wet_grime",
+    f"{AREA}_bus_gold",
+    f"{AREA}_bus_red",
+    f"{AREA}_bus_cream",
+    f"{AREA}_hk_guardrail_yb",
+    f"{AREA}_hk_bin_orange",
+    f"{AREA}_foam_box_base",
+)
+
+
+def _clear_prop_caches():
+    _BOX_MESH_CACHE.clear()
+    _CYL_MESH_CACHE.clear()
+    _DECAL_MESH_CACHE.clear()
+    _WHEEL_MESH_CACHE.clear()
+    _TAXI_TEMPLATE_CACHE.clear()
 
 
 def set_smooth(obj):
@@ -70,49 +97,74 @@ def add_uv_box(me, scale=1.0):
 
 
 def fast_box(name, col, x0, x1, y0, y1, z0, z1, mat=None, bevel=0.0):
-    """Pure bmesh box builder (O(1), zero bpy.ops depsgraph overhead)."""
+    """Pure bmesh box builder with geometry-keyed mesh caching (O(1), zero bpy.ops overhead)."""
     x0, x1 = sorted((x0, x1)); y0, y1 = sorted((y0, y1)); z0, z1 = sorted((z0, z1))
     cx, cy, cz = 0.5 * (x0 + x1), 0.5 * (y0 + y1), 0.5 * (z0 + z1)
     sx, sy, sz = max(1e-4, x1 - x0), max(1e-4, y1 - y0), max(1e-4, z1 - z0)
-    bm = bmesh.new()
-    m = Matrix.Translation((cx, cy, cz)) @ Matrix.Diagonal((sx, sy, sz, 1.0))
-    bmesh.ops.create_cube(bm, size=1.0, matrix=m)
-    if bevel > 0.0:
-        bw = min(bevel, 0.35 * min(sx, sy, sz))
-        bmesh.ops.bevel(bm, geom=list(bm.edges), offset=bw, segments=2, affect="EDGES", clamp_overlap=True)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    me = bpy.data.meshes.new(name + "_me")
-    bm.to_mesh(me); bm.free()
-    add_uv_box(me)
+    mname = mat.name if mat else None
+    z_sens = mname in _OBJ_Z_SENSITIVE_MATS
+    z_bake = cz if z_sens else 0.0
+    key = (round(sx, 4), round(sy, 4), round(sz, 4), round(bevel, 4), round(z_bake, 4), mname)
+    me = _BOX_MESH_CACHE.get(key)
+    if me is not None:
+        try:
+            _ = me.name
+        except ReferenceError:
+            me = None
+            _BOX_MESH_CACHE.pop(key, None)
+    if me is None:
+        bm = bmesh.new()
+        m = Matrix.Translation((0.0, 0.0, z_bake)) @ Matrix.Diagonal((sx, sy, sz, 1.0))
+        bmesh.ops.create_cube(bm, size=1.0, matrix=m)
+        if bevel > 0.0:
+            bw = min(bevel, 0.35 * min(sx, sy, sz))
+            bmesh.ops.bevel(bm, geom=list(bm.edges), offset=bw, segments=2, affect="EDGES", clamp_overlap=True)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        me = bpy.data.meshes.new(name + "_me")
+        bm.to_mesh(me); bm.free()
+        add_uv_box(me)
+        if mat:
+            me.materials.append(mat)
+        _BOX_MESH_CACHE[key] = me
     o = bpy.data.objects.new(name, me)
-    if mat:
-        o.data.materials.append(mat)
+    o.location = (cx, cy, 0.0 if z_sens else cz)
     col.objects.link(o)
     return o
 
 
 def fast_cyl(name, col, loc, radius, depth, mat=None, rot=(0, 0, 0), verts=16, bevel=0.0):
-    """Pure bmesh cylinder builder (O(1), zero bpy.ops depsgraph overhead)."""
-    bm = bmesh.new()
-    bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=verts, radius1=radius, radius2=radius, depth=depth)
-    if bevel > 0.0:
-        cap_edges = [e for e in bm.edges if abs(e.verts[0].co.z - e.verts[1].co.z) < 1e-4]
-        bmesh.ops.bevel(bm, geom=cap_edges, offset=min(bevel, radius * 0.35, depth * 0.35), segments=2, affect="EDGES", clamp_overlap=True)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    me = bpy.data.meshes.new(name + "_me")
-    bm.to_mesh(me); bm.free()
-    add_uv_box(me)
+    """Pure bmesh cylinder builder with geometry-keyed mesh caching (O(1), zero bpy.ops overhead)."""
+    mname = mat.name if mat else None
+    key = (round(float(radius), 4), round(float(depth), 4), int(verts), round(float(bevel), 4), mname)
+    me = _CYL_MESH_CACHE.get(key)
+    if me is not None:
+        try:
+            _ = me.name
+        except ReferenceError:
+            me = None
+            _CYL_MESH_CACHE.pop(key, None)
+    if me is None:
+        bm = bmesh.new()
+        bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=verts, radius1=radius, radius2=radius, depth=depth)
+        if bevel > 0.0:
+            cap_edges = [e for e in bm.edges if abs(e.verts[0].co.z - e.verts[1].co.z) < 1e-4]
+            bmesh.ops.bevel(bm, geom=cap_edges, offset=min(bevel, radius * 0.35, depth * 0.35), segments=2, affect="EDGES", clamp_overlap=True)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        me = bpy.data.meshes.new(name + "_me")
+        bm.to_mesh(me); bm.free()
+        add_uv_box(me)
+        if mat:
+            me.materials.append(mat)
+        _CYL_MESH_CACHE[key] = me
     o = bpy.data.objects.new(name, me)
     o.location = loc
     o.rotation_euler = rot
-    if mat:
-        o.data.materials.append(mat)
     col.objects.link(o)
     return o
 
 
 def make_decal_plane(name, col, w, h, mat, loc=(0, 0, 0), rot=(0, 0, 0)):
-    """Creates a clean right-reading quad in XZ whose front normal points -Y before rot.
+    """Creates a clean right-reading quad in XZ whose front normal points -Y before rot (mesh-cached).
     When looking toward +Y (at the -Y face): -X is left (u=0), +X is right (u=1), -Z bottom (v=0), +Z top (v=1).
     Orientations via rot_z:
       facing -Y: rot_z = 0
@@ -120,20 +172,157 @@ def make_decal_plane(name, col, w, h, mat, loc=(0, 0, 0), rot=(0, 0, 0)):
       facing +Y: rot_z = pi
       facing -X: rot_z = -pi/2
     """
-    me = bpy.data.meshes.new(name + "_me")
-    hw, hh = w * 0.5, h * 0.5
-    verts = [(-hw, 0.0, -hh), (hw, 0.0, -hh), (hw, 0.0, hh), (-hw, 0.0, hh)]
-    me.from_pydata(verts, [], [(0, 1, 2, 3)])
-    me.uv_layers.new(name="UVMap")
-    uvs = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]
-    for i, u in enumerate(uvs):
-        me.uv_layers.active.data[i].uv = u
-    me.materials.append(mat)
+    mname = mat.name if mat else None
+    key = (round(float(w), 4), round(float(h), 4), mname)
+    me = _DECAL_MESH_CACHE.get(key)
+    if me is not None:
+        try:
+            _ = me.name
+        except ReferenceError:
+            me = None
+            _DECAL_MESH_CACHE.pop(key, None)
+    if me is None:
+        me = bpy.data.meshes.new(name + "_me")
+        hw, hh = w * 0.5, h * 0.5
+        verts = [(-hw, 0.0, -hh), (hw, 0.0, -hh), (hw, 0.0, hh), (-hw, 0.0, hh)]
+        me.from_pydata(verts, [], [(0, 1, 2, 3)])
+        me.uv_layers.new(name="UVMap")
+        uvs = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]
+        for i, u in enumerate(uvs):
+            me.uv_layers.active.data[i].uv = u
+        if mat:
+            me.materials.append(mat)
+        _DECAL_MESH_CACHE[key] = me
     o = bpy.data.objects.new(name, me)
     o.location = loc
     o.rotation_euler = rot
     col.objects.link(o)
     return o
+
+
+def _merge_objs_to_multimat_mesh(objs, mesh_name, rel_inv=None):
+    """Evaluates modifiers & curves and merges a list of objects into ONE multi-material mesh
+    in local space (transformed by rel_inv @ o.matrix_world), preserving UVs & smooth flags."""
+    bpy.context.view_layer.update()
+    deps = bpy.context.evaluated_depsgraph_get()
+    bm_out = bmesh.new()
+    uv_dst = bm_out.loops.layers.uv.new("UVMap")
+    mat_list = []
+    mat_idx_map = {}
+
+    for o in objs:
+        if o.type not in ("MESH", "CURVE") or o.data is None:
+            continue
+        o_eval = o.evaluated_get(deps)
+        me_eval = o_eval.to_mesh()
+        if me_eval is None or len(me_eval.polygons) == 0:
+            if me_eval is not None:
+                o_eval.to_mesh_clear()
+            continue
+        # Map source material slots using ORIGINAL bpy.data.materials (NEVER evaluated depsgraph copies!)
+        slot_map = []
+        for ms in o.material_slots:
+            m = ms.material
+            if m is None:
+                slot_map.append(0)
+                continue
+            m_orig = bpy.data.materials.get(m.name) or m.original
+            if m_orig.name not in mat_idx_map:
+                mat_idx_map[m_orig.name] = len(mat_list)
+                mat_list.append(m_orig)
+            slot_map.append(mat_idx_map[m_orig.name])
+        if not slot_map:
+            slot_map = [0]
+
+        bm_src = bmesh.new()
+        bm_src.from_mesh(me_eval)
+        o_eval.to_mesh_clear()
+
+        xf = (rel_inv @ o.matrix_world) if rel_inv is not None else o.matrix_world.copy()
+        bmesh.ops.transform(bm_src, matrix=xf, verts=bm_src.verts)
+        if xf.determinant() < 0:
+            bmesh.ops.reverse_faces(bm_src, faces=bm_src.faces)
+        uv_src = bm_src.loops.layers.uv.active
+        vmap = {}
+        for v in bm_src.verts:
+            vmap[v.index] = bm_out.verts.new(v.co)
+        bm_out.verts.ensure_lookup_table()
+        for f in bm_src.faces:
+            try:
+                nf = bm_out.faces.new([vmap[v.index] for v in f.verts])
+                nf.smooth = f.smooth
+                mi = f.material_index if f.material_index < len(slot_map) else 0
+                nf.material_index = slot_map[mi]
+                if uv_src is not None:
+                    for lp_s, lp_d in zip(f.loops, nf.loops):
+                        lp_d[uv_dst].uv = lp_s[uv_src].uv
+            except ValueError:
+                pass
+        bm_src.free()
+
+    me_out = bpy.data.meshes.new(mesh_name)
+    bm_out.to_mesh(me_out)
+    bm_out.free()
+    for m in mat_list:
+        me_out.materials.append(m)
+    return me_out
+
+
+def _convert_static_curves_to_meshes(col, exclude_fn=None):
+    """Converts static CURVE objects into MESH objects so bkit.batch_static_meshes can merge them."""
+    bpy.context.view_layer.update()
+    deps = bpy.context.evaluated_depsgraph_get()
+    anim_roots = {
+        o for o in col.all_objects
+        if o.animation_data and (o.animation_data.action or o.animation_data.drivers)
+    }
+
+    def has_anim_anc(obj):
+        cur = obj
+        while cur is not None:
+            if cur in anim_roots:
+                return True
+            cur = cur.parent
+        return False
+
+    converted = 0
+    for o in list(col.all_objects):
+        if o.type != "CURVE" or o.data is None:
+            continue
+        if has_anim_anc(o):
+            continue
+        if exclude_fn and exclude_fn(o):
+            continue
+        o_eval = o.evaluated_get(deps)
+        me_tmp = o_eval.to_mesh()
+        if me_tmp is None or len(me_tmp.polygons) == 0:
+            if me_tmp is not None:
+                o_eval.to_mesh_clear()
+            continue
+        me = me_tmp.copy()
+        me.name = o.name + "_cme"
+        o_eval.to_mesh_clear()
+        # Ensure original bpy.data.materials (NEVER evaluated depsgraph copies!) are assigned
+        me.materials.clear()
+        for ms in o.material_slots:
+            if ms.material is not None:
+                me.materials.append(bpy.data.materials.get(ms.material.name) or ms.material.original)
+        if not me.uv_layers:
+            add_uv_box(me)
+        mo = bpy.data.objects.new(o.name + "_cm", me)
+        mo.matrix_world = o.matrix_world.copy()
+        mo.visible_camera = o.visible_camera
+        mo.visible_diffuse = o.visible_diffuse
+        mo.visible_glossy = o.visible_glossy
+        mo.visible_transmission = o.visible_transmission
+        mo.visible_shadow = o.visible_shadow
+        col.objects.link(mo)
+        old_cu = o.data
+        bpy.data.objects.remove(o, do_unlink=True)
+        if old_cu and old_cu.users == 0:
+            bpy.data.curves.remove(old_cu)
+        converted += 1
+    return converted
 
 
 # ==============================================================================
@@ -192,8 +381,8 @@ def build_materials():
             nt.links.new(bmp.outputs["Normal"], bsdf.inputs["Normal"])
         return m
 
-    # Helper: dense sparkling hemispherical raindrop micro-beads (scale 105-140/m) for automotive paint & roof!
-    def _add_raindrop_beads(nt, tc, scale1=114.0, scale2=138.0, strength_coat=0.92, dist_coat=0.0040):
+    # Helper: dense sparkling hemispherical raindrop micro-beads (multi-scale 56 + 108 + 142/m) for automotive paint & roof!
+    def _add_raindrop_beads(nt, tc, scale1=108.0, scale2=142.0, strength_coat=1.0, dist_coat=0.0052):
         # Slight domain warp so droplets aren't rigid mathematical cells
         ns_w = nt.nodes.new("ShaderNodeTexNoise")
         ns_w.inputs["Scale"].default_value = 38.0
@@ -201,23 +390,38 @@ def build_materials():
         nt.links.new(tc.outputs["Object"], ns_w.inputs["Vector"])
         mix_w = nt.nodes.new("ShaderNodeMix")
         mix_w.data_type = "VECTOR"
-        mix_w.inputs["Factor"].default_value = 0.0055
+        mix_w.inputs["Factor"].default_value = 0.0060
         nt.links.new(tc.outputs["Object"], mix_w.inputs[4])
         nt.links.new(ns_w.outputs["Color"], mix_w.inputs[5])
+
+        # Hero glistening 6-9mm droplets readable unmistakably at full 1920x1080 resolution!
+        vor0 = nt.nodes.new("ShaderNodeTexVoronoi")
+        vor0.inputs["Scale"].default_value = 56.0
+        nt.links.new(mix_w.outputs[1], vor0.inputs["Vector"])
+        rmp0 = nt.nodes.new("ShaderNodeMapRange")
+        rmp0.inputs["From Min"].default_value = 0.0
+        rmp0.inputs["From Max"].default_value = 0.22
+        rmp0.inputs["To Min"].default_value = 1.0
+        rmp0.inputs["To Max"].default_value = 0.0
+        rmp0.clamp = True
+        nt.links.new(vor0.outputs["Distance"], rmp0.inputs["Value"])
+        dom0 = nt.nodes.new("ShaderNodeMath"); dom0.operation = "POWER"; dom0.use_clamp = True
+        dom0.inputs[1].default_value = 0.42
+        nt.links.new(rmp0.outputs["Result"], dom0.inputs[0])
 
         vor1 = nt.nodes.new("ShaderNodeTexVoronoi")
         vor1.inputs["Scale"].default_value = scale1
         nt.links.new(mix_w.outputs[1], vor1.inputs["Vector"])
         rmp1 = nt.nodes.new("ShaderNodeMapRange")
         rmp1.inputs["From Min"].default_value = 0.0
-        rmp1.inputs["From Max"].default_value = 0.25
-        rmp1.inputs["To Min"].default_value = 1.0
+        rmp1.inputs["From Max"].default_value = 0.26
+        rmp1.inputs["To Min"].default_value = 0.96
         rmp1.inputs["To Max"].default_value = 0.0
         rmp1.clamp = True
         nt.links.new(vor1.outputs["Distance"], rmp1.inputs["Value"])
         # Hemispherical dome curvature (x^0.45 gives steep glittering droplet rim!)
         dom1 = nt.nodes.new("ShaderNodeMath"); dom1.operation = "POWER"; dom1.use_clamp = True
-        dom1.inputs[1].default_value = 0.45
+        dom1.inputs[1].default_value = 0.44
         nt.links.new(rmp1.outputs["Result"], dom1.inputs[0])
 
         vor2 = nt.nodes.new("ShaderNodeTexVoronoi")
@@ -225,19 +429,25 @@ def build_materials():
         nt.links.new(mix_w.outputs[1], vor2.inputs["Vector"])
         rmp2 = nt.nodes.new("ShaderNodeMapRange")
         rmp2.inputs["From Min"].default_value = 0.0
-        rmp2.inputs["From Max"].default_value = 0.22
-        rmp2.inputs["To Min"].default_value = 0.82
+        rmp2.inputs["From Max"].default_value = 0.23
+        rmp2.inputs["To Min"].default_value = 0.84
         rmp2.inputs["To Max"].default_value = 0.0
         rmp2.clamp = True
         nt.links.new(vor2.outputs["Distance"], rmp2.inputs["Value"])
         dom2 = nt.nodes.new("ShaderNodeMath"); dom2.operation = "POWER"; dom2.use_clamp = True
-        dom2.inputs[1].default_value = 0.48
+        dom2.inputs[1].default_value = 0.46
         nt.links.new(rmp2.outputs["Result"], dom2.inputs[0])
+
+        max_01 = nt.nodes.new("ShaderNodeMath")
+        max_01.operation = "MAXIMUM"
+        max_01.use_clamp = True
+        nt.links.new(dom0.outputs["Value"], max_01.inputs[0])
+        nt.links.new(dom1.outputs["Value"], max_01.inputs[1])
 
         max_dr = nt.nodes.new("ShaderNodeMath")
         max_dr.operation = "MAXIMUM"
         max_dr.use_clamp = True
-        nt.links.new(dom1.outputs["Value"], max_dr.inputs[0])
+        nt.links.new(max_01.outputs["Value"], max_dr.inputs[0])
         nt.links.new(dom2.outputs["Value"], max_dr.inputs[1])
 
         bmp_c = nt.nodes.new("ShaderNodeBump")
@@ -247,7 +457,7 @@ def build_materials():
         return max_dr.outputs["Value"], bmp_c.outputs["Normal"]
 
     # Authentic glossy wet Kowloon Crown Comfort cherry-crimson paint WITH realistic lower-body wet road-spray mud & grime
-    # (Z < 0.48m along rocker panels, wheel arches, lower door sills & rear bumper) + sparkling 114-138/m raindrop micro-beads!
+    # (Z < 0.56m along rocker panels, wheel arches, lower door sills & rear bumper) + sparkling multi-scale raindrop beading!
     m_tred = bpy.data.materials.new(f"{AREA}_taxi_red")
     nt = m_tred.node_tree
     bsdf = nt.nodes["Principled BSDF"]
@@ -256,20 +466,20 @@ def build_materials():
     sep = nt.nodes.new("ShaderNodeSeparateXYZ")
     nt.links.new(tc.outputs["Object"], sep.inputs["Vector"])
 
-    # Primary Z-gradient road-spray mud & grime band (Z < 0.48m along lower rockers, wheel arches & lower doors!)
+    # Primary Z-gradient road-spray mud & grime band (Z < 0.56m along lower rockers, wheel arches & lower doors!)
     rmp_z = nt.nodes.new("ShaderNodeMapRange")
     rmp_z.inputs["From Min"].default_value = 0.24
-    rmp_z.inputs["From Max"].default_value = 0.50
+    rmp_z.inputs["From Max"].default_value = 0.56
     rmp_z.inputs["To Min"].default_value = 1.0
     rmp_z.inputs["To Max"].default_value = 0.0
     rmp_z.clamp = True
     nt.links.new(sep.outputs["Z"], rmp_z.inputs["Value"])
 
-    # Extra muddy splash height boost around front/rear wheel arches & rear fascia (Z up to 0.64m at arches/rear!)
+    # Extra muddy splash height boost around front/rear wheel arches & rear fascia (Z up to 0.68m at arches/rear!)
     rmp_z_hi = nt.nodes.new("ShaderNodeMapRange")
     rmp_z_hi.inputs["From Min"].default_value = 0.26
-    rmp_z_hi.inputs["From Max"].default_value = 0.64
-    rmp_z_hi.inputs["To Min"].default_value = 0.85
+    rmp_z_hi.inputs["From Max"].default_value = 0.68
+    rmp_z_hi.inputs["To Min"].default_value = 0.92
     rmp_z_hi.inputs["To Max"].default_value = 0.0
     rmp_z_hi.clamp = True
     nt.links.new(sep.outputs["Z"], rmp_z_hi.inputs["Value"])
@@ -310,9 +520,9 @@ def build_materials():
     nt.links.new(vor_sp.outputs["Distance"], rmp_vsp.inputs["Value"])
 
     rmp_sp = nt.nodes.new("ShaderNodeMapRange")
-    rmp_sp.inputs["From Min"].default_value = 0.22
-    rmp_sp.inputs["From Max"].default_value = 0.66
-    rmp_sp.inputs["To Min"].default_value = 0.34
+    rmp_sp.inputs["From Min"].default_value = 0.20
+    rmp_sp.inputs["From Max"].default_value = 0.64
+    rmp_sp.inputs["To Min"].default_value = 0.42
     rmp_sp.inputs["To Max"].default_value = 1.0
     rmp_sp.clamp = True
     nt.links.new(ns_sp.outputs["Fac"], rmp_sp.inputs["Value"])
@@ -328,15 +538,15 @@ def build_materials():
     # Blend matte-wet dark road grime (Value 0.04-0.08) over glossy wet clearcoat cherry-crimson paint!
     mix_col = nt.nodes.new("ShaderNodeMix"); mix_col.data_type = "RGBA"
     mix_col.inputs[6].default_value = (0.33, 0.013, 0.011, 1.0)  # deep wet HK Crown Comfort cherry-crimson
-    mix_col.inputs[7].default_value = (0.036, 0.030, 0.022, 1.0)  # matte-wet dark road-spray mud/grime (Value ~0.05)
+    mix_col.inputs[7].default_value = (0.042, 0.035, 0.025, 1.0)  # richer matte-wet road-spray mud/grime along lower sills!
     nt.links.new(mul_gr.outputs["Value"], mix_col.inputs["Factor"])
     nt.links.new(mix_col.outputs[2], bsdf.inputs["Base Color"])
 
     rmp_rr = nt.nodes.new("ShaderNodeMapRange")
     rmp_rr.inputs["From Min"].default_value = 0.0
-    rmp_rr.inputs["From Max"].default_value = 0.82
-    rmp_rr.inputs["To Min"].default_value = 0.12
-    rmp_rr.inputs["To Max"].default_value = 0.66  # matte-wet grime Roughness 0.48-0.70!
+    rmp_rr.inputs["From Max"].default_value = 0.80
+    rmp_rr.inputs["To Min"].default_value = 0.11
+    rmp_rr.inputs["To Max"].default_value = 0.68  # matte-wet grime Roughness 0.50-0.70!
     rmp_rr.clamp = True
     nt.links.new(mul_gr.outputs["Value"], rmp_rr.inputs["Value"])
     nt.links.new(rmp_rr.outputs["Result"], bsdf.inputs["Roughness"])
@@ -344,9 +554,9 @@ def build_materials():
     if "Coat Weight" in bsdf.inputs:
         rmp_cw = nt.nodes.new("ShaderNodeMapRange")
         rmp_cw.inputs["From Min"].default_value = 0.0
-        rmp_cw.inputs["From Max"].default_value = 0.88
+        rmp_cw.inputs["From Max"].default_value = 0.86
         rmp_cw.inputs["To Min"].default_value = 1.0
-        rmp_cw.inputs["To Max"].default_value = 0.16  # road mud dulls clearcoat along lower rockers!
+        rmp_cw.inputs["To Max"].default_value = 0.14  # road mud dulls clearcoat along lower rockers!
         rmp_cw.clamp = True
         nt.links.new(mul_gr.outputs["Value"], rmp_cw.inputs["Value"])
         nt.links.new(rmp_cw.outputs["Result"], bsdf.inputs["Coat Weight"])
@@ -354,24 +564,24 @@ def build_materials():
         rmp_cr = nt.nodes.new("ShaderNodeMapRange")
         rmp_cr.inputs["From Min"].default_value = 0.0
         rmp_cr.inputs["From Max"].default_value = 0.85
-        rmp_cr.inputs["To Min"].default_value = 0.032
-        rmp_cr.inputs["To Max"].default_value = 0.24
+        rmp_cr.inputs["To Min"].default_value = 0.028
+        rmp_cr.inputs["To Max"].default_value = 0.26
         rmp_cr.clamp = True
         nt.links.new(mul_gr.outputs["Value"], rmp_cr.inputs["Value"])
         nt.links.new(rmp_cr.outputs["Result"], bsdf.inputs["Coat Roughness"])
 
-    drop_val, coat_nrm = _add_raindrop_beads(nt, tc, scale1=114.0, scale2=138.0, strength_coat=0.92, dist_coat=0.0040)
+    drop_val, coat_nrm = _add_raindrop_beads(nt, tc, scale1=108.0, scale2=142.0, strength_coat=1.0, dist_coat=0.0052)
     # Combine raindrop bump with subtle lower-body mud grit bump on base normal
     mul_grit = nt.nodes.new("ShaderNodeMath"); mul_grit.operation = "MULTIPLY"; mul_grit.use_clamp = True
     nt.links.new(mul_gr.outputs["Value"], mul_grit.inputs[0])
     nt.links.new(ns_sp.outputs["Fac"], mul_grit.inputs[1])
     bmp_grit = nt.nodes.new("ShaderNodeBump")
-    bmp_grit.inputs["Strength"].default_value = 0.28
-    bmp_grit.inputs["Distance"].default_value = 0.0025
+    bmp_grit.inputs["Strength"].default_value = 0.34
+    bmp_grit.inputs["Distance"].default_value = 0.0028
     nt.links.new(mul_grit.outputs["Value"], bmp_grit.inputs["Height"])
     bmp_base = nt.nodes.new("ShaderNodeBump")
-    bmp_base.inputs["Strength"].default_value = 0.34
-    bmp_base.inputs["Distance"].default_value = 0.0022
+    bmp_base.inputs["Strength"].default_value = 0.42
+    bmp_base.inputs["Distance"].default_value = 0.0028
     nt.links.new(drop_val, bmp_base.inputs["Height"])
     nt.links.new(bmp_grit.outputs["Normal"], bmp_base.inputs["Normal"])
     if "Coat Normal" in bsdf.inputs:
@@ -440,12 +650,12 @@ def build_materials():
     ns_s.inputs["Detail"].default_value = 8.0
     ns_s.inputs["Roughness"].default_value = 0.70
     nt_s.links.new(tc_s.outputs["Object"], ns_s.inputs["Vector"])
-    # Subtle damp soot/rain-streak patina near beltline & lower pillar bases (Z < 1.06m)
+    # Subtle damp soot/rain-streak patina near beltline & lower pillar bases (Z < 1.08m)
     rmp_sz = nt_s.nodes.new("ShaderNodeMapRange")
     rmp_sz.inputs["From Min"].default_value = 0.88
-    rmp_sz.inputs["From Max"].default_value = 1.08
-    rmp_sz.inputs["To Min"].default_value = 0.32
-    rmp_sz.inputs["To Max"].default_value = 0.04
+    rmp_sz.inputs["From Max"].default_value = 1.10
+    rmp_sz.inputs["To Min"].default_value = 0.40
+    rmp_sz.inputs["To Max"].default_value = 0.05
     rmp_sz.clamp = True
     nt_s.links.new(sep_s.outputs["Z"], rmp_sz.inputs["Value"])
     mul_sg = nt_s.nodes.new("ShaderNodeMath"); mul_sg.operation = "MULTIPLY"; mul_sg.use_clamp = True
@@ -453,22 +663,22 @@ def build_materials():
     nt_s.links.new(ns_s.outputs["Fac"], mul_sg.inputs[1])
     mix_sc = nt_s.nodes.new("ShaderNodeMix"); mix_sc.data_type = "RGBA"
     mix_sc.inputs[6].default_value = (0.62, 0.66, 0.72, 1.0)
-    mix_sc.inputs[7].default_value = (0.16, 0.16, 0.15, 1.0)
+    mix_sc.inputs[7].default_value = (0.14, 0.14, 0.13, 1.0)
     nt_s.links.new(mul_sg.outputs["Value"], mix_sc.inputs["Factor"])
     nt_s.links.new(mix_sc.outputs[2], bs_s.inputs["Base Color"])
     rmp_sr = nt_s.nodes.new("ShaderNodeMapRange")
-    rmp_sr.inputs["To Min"].default_value = 0.18
-    rmp_sr.inputs["To Max"].default_value = 0.42
+    rmp_sr.inputs["To Min"].default_value = 0.17
+    rmp_sr.inputs["To Max"].default_value = 0.44
     rmp_sr.clamp = True
     nt_s.links.new(mul_sg.outputs["Value"], rmp_sr.inputs["Value"])
     nt_s.links.new(rmp_sr.outputs["Result"], bs_s.inputs["Roughness"])
     if "Coat Weight" in bs_s.inputs:
         bs_s.inputs["Coat Weight"].default_value = 1.0
-        bs_s.inputs["Coat Roughness"].default_value = 0.032
-    sdrop_val, scoat_nrm = _add_raindrop_beads(nt_s, tc_s, scale1=118.0, scale2=138.0, strength_coat=0.88, dist_coat=0.0038)
+        bs_s.inputs["Coat Roughness"].default_value = 0.028
+    sdrop_val, scoat_nrm = _add_raindrop_beads(nt_s, tc_s, scale1=112.0, scale2=142.0, strength_coat=0.98, dist_coat=0.0048)
     bmp_sb = nt_s.nodes.new("ShaderNodeBump")
-    bmp_sb.inputs["Strength"].default_value = 0.28
-    bmp_sb.inputs["Distance"].default_value = 0.0020
+    bmp_sb.inputs["Strength"].default_value = 0.36
+    bmp_sb.inputs["Distance"].default_value = 0.0026
     nt_s.links.new(sdrop_val, bmp_sb.inputs["Height"])
     if "Coat Normal" in bs_s.inputs:
         nt_s.links.new(scoat_nrm, bs_s.inputs["Coat Normal"])
@@ -1017,32 +1227,32 @@ def build_materials():
         emit=(1.0, 0.76, 0.38), emit_strength=3.6
     )
     mats["lamp_reflector_red"] = bkit.make_simple_pbr(
-        f"{AREA}_lamp_reflector_red", (0.64, 0.04, 0.015), rough=0.08, metallic=0.96,
-        emit=(1.0, 0.026, 0.004), emit_strength=4.2
+        f"{AREA}_lamp_reflector_red", (0.68, 0.035, 0.012), rough=0.07, metallic=0.96,
+        emit=(1.0, 0.024, 0.003), emit_strength=6.2
     )
     mats["lamp_reflector_tail"] = bkit.make_simple_pbr(
-        f"{AREA}_lamp_reflector_tail", (0.50, 0.03, 0.012), rough=0.09, metallic=0.95,
-        emit=(1.0, 0.022, 0.003), emit_strength=1.9
+        f"{AREA}_lamp_reflector_tail", (0.52, 0.028, 0.010), rough=0.08, metallic=0.95,
+        emit=(1.0, 0.020, 0.003), emit_strength=2.8
     )
     mats["lamp_reflector_amber"] = bkit.make_simple_pbr(
-        f"{AREA}_lamp_reflector_amber", (0.72, 0.28, 0.02), rough=0.08, metallic=0.96,
-        emit=(1.0, 0.34, 0.008), emit_strength=2.8
+        f"{AREA}_lamp_reflector_amber", (0.76, 0.30, 0.018), rough=0.07, metallic=0.96,
+        emit=(1.0, 0.34, 0.007), emit_strength=4.2
     )
     mats["bulb_red_core"] = bkit.make_simple_pbr(
-        f"{AREA}_bulb_red_core", (1.0, 0.12, 0.02), rough=0.05,
-        emit=(1.0, 0.045, 0.008), emit_strength=26.0
+        f"{AREA}_bulb_red_core", (1.0, 0.14, 0.02), rough=0.04,
+        emit=(1.0, 0.048, 0.008), emit_strength=34.0
     )
     mats["bulb_tail_core"] = bkit.make_simple_pbr(
-        f"{AREA}_bulb_tail_core", (1.0, 0.08, 0.015), rough=0.05,
-        emit=(1.0, 0.030, 0.005), emit_strength=11.0
+        f"{AREA}_bulb_tail_core", (1.0, 0.09, 0.015), rough=0.04,
+        emit=(1.0, 0.032, 0.005), emit_strength=14.0
     )
     mats["bulb_amber_core"] = bkit.make_simple_pbr(
-        f"{AREA}_bulb_amber_core", (1.0, 0.48, 0.04), rough=0.05,
-        emit=(1.0, 0.38, 0.010), emit_strength=14.0
+        f"{AREA}_bulb_amber_core", (1.0, 0.50, 0.04), rough=0.04,
+        emit=(1.0, 0.38, 0.009), emit_strength=19.0
     )
     mats["bulb_warm_core"] = bkit.make_simple_pbr(
-        f"{AREA}_bulb_warm_core", (1.0, 0.92, 0.74), rough=0.05,
-        emit=(1.0, 0.80, 0.44), emit_strength=56.0
+        f"{AREA}_bulb_warm_core", (1.0, 0.92, 0.74), rough=0.04,
+        emit=(1.0, 0.82, 0.46), emit_strength=64.0
     )
     mats["bulb_corner_park"] = bkit.make_simple_pbr(
         f"{AREA}_bulb_corner_park", (1.0, 0.82, 0.46), rough=0.08,
@@ -1064,23 +1274,23 @@ def build_materials():
         bsdf.inputs["Roughness"].default_value = rough
         bsdf.inputs["IOR"].default_value = 1.50
         if "Transmission Weight" in bsdf.inputs:
-            bsdf.inputs["Transmission Weight"].default_value = 0.78 if "headlight" in key else 0.72
+            bsdf.inputs["Transmission Weight"].default_value = 0.82 if "headlight" in key else 0.86
         if "Coat Weight" in bsdf.inputs:
             bsdf.inputs["Coat Weight"].default_value = 1.0
-            bsdf.inputs["Coat Roughness"].default_value = 0.018
+            bsdf.inputs["Coat Roughness"].default_value = 0.016
 
         # Strong vertical prismatic Fresnel flutes (dominant vertical ridges catching light across horizontal lens bars!)
         tc = nt.nodes.new("ShaderNodeTexCoord")
         wv_v = nt.nodes.new("ShaderNodeTexWave")
         wv_v.wave_type = "BANDS"
         wv_v.bands_direction = "Y"
-        wv_v.inputs["Scale"].default_value = 46.0 if "headlight" in key else 62.0
+        wv_v.inputs["Scale"].default_value = 48.0 if "headlight" in key else 68.0
         nt.links.new(tc.outputs["Object"], wv_v.inputs["Vector"])
 
         wv_h = nt.nodes.new("ShaderNodeTexWave")
         wv_h.wave_type = "BANDS"
         wv_h.bands_direction = "Z"
-        wv_h.inputs["Scale"].default_value = 24.0 if "headlight" in key else 34.0
+        wv_h.inputs["Scale"].default_value = 24.0 if "headlight" in key else 38.0
         nt.links.new(tc.outputs["Object"], wv_h.inputs["Vector"])
 
         mix_f = nt.nodes.new("ShaderNodeMath")
@@ -1092,8 +1302,8 @@ def build_materials():
         nt.links.new(mul_h.outputs["Value"], mix_f.inputs[2])
 
         bmp = nt.nodes.new("ShaderNodeBump")
-        bmp.inputs["Strength"].default_value = 0.78 if "headlight" in key else 0.68
-        bmp.inputs["Distance"].default_value = 0.0036
+        bmp.inputs["Strength"].default_value = 0.84 if "headlight" in key else 0.82
+        bmp.inputs["Distance"].default_value = 0.0040
         nt.links.new(mix_f.outputs["Value"], bmp.inputs["Height"])
         nt.links.new(bmp.outputs["Normal"], bsdf.inputs["Normal"])
 
@@ -1107,9 +1317,9 @@ def build_materials():
             dz = nt.nodes.new("ShaderNodeMath"); dz.operation = "SUBTRACT"; dz.inputs[1].default_value = 0.5
             nt.links.new(sep_g.outputs["Z"], dz.inputs[0])
 
-            # Elongated horizontal bar stretches Y falloff by 0.24x so ENTIRE horizontal lens glows continuously!
+            # Elongated horizontal bar stretches Y falloff by 0.28x so inner chamber glows richly while edges stay deep ruby!
             dy_s = nt.nodes.new("ShaderNodeMath"); dy_s.operation = "MULTIPLY"
-            dy_s.inputs[1].default_value = 0.24 if bar_mode else 0.85
+            dy_s.inputs[1].default_value = 0.28 if bar_mode else 0.82
             nt.links.new(dy.outputs["Value"], dy_s.inputs[0])
 
             dy2 = nt.nodes.new("ShaderNodeMath"); dy2.operation = "MULTIPLY"
@@ -1120,15 +1330,15 @@ def build_materials():
             nt.links.new(dy2.outputs["Value"], d2.inputs[0]); nt.links.new(dz2.outputs["Value"], d2.inputs[1])
 
             exponent = nt.nodes.new("ShaderNodeMath"); exponent.operation = "MULTIPLY"
-            exponent.inputs[1].default_value = -6.5 if bar_mode else -15.0
+            exponent.inputs[1].default_value = -9.5 if bar_mode else -13.5
             nt.links.new(d2.outputs["Value"], exponent.inputs[0])
             pow_hot = nt.nodes.new("ShaderNodeMath"); pow_hot.operation = "EXPONENT"
             nt.links.new(exponent.outputs["Value"], pow_hot.inputs[0])
 
-            # Modulate glow subtly with vertical flutes so prismatic glass ribs sparkle richly inside the lens!
+            # Modulate glow strongly with vertical flutes so prismatic crystal lens ribs sparkle richly inside the lens!
             flute_mod = nt.nodes.new("ShaderNodeMapRange")
             flute_mod.inputs["From Min"].default_value = 0.0; flute_mod.inputs["From Max"].default_value = 1.0
-            flute_mod.inputs["To Min"].default_value = 0.72; flute_mod.inputs["To Max"].default_value = 1.18
+            flute_mod.inputs["To Min"].default_value = 0.56; flute_mod.inputs["To Max"].default_value = 1.34
             flute_mod.clamp = True
             nt.links.new(wv_v.outputs["Fac"], flute_mod.inputs["Value"])
 
@@ -1163,36 +1373,37 @@ def build_materials():
         nt.links.new(mix_l.outputs["Shader"], out_l.inputs["Surface"])
         return m
 
-    # Jewel-like continuous wide fluted translucent Crown Comfort taillight bars (ZERO 4 circular dots!)
+    # Deep recessed jewel-like fluted translucent Crown Comfort taillight lenses (lower flat face emission so
+    # recessed ruby/amber reflector bowls & filament cores shine through with jewel depth, NOT flat glowing stickers!)
     mats["lens_red_brake"] = make_fluted_lens(
-        "lens_red_brake", (0.42, 0.008, 0.003), rough=0.032,
-        emit_col=(0.48, 0.008, 0.002), emit_hot_col=(1.0, 0.095, 0.014), emit_s=6.8, bar_mode=True, rim_floor=1.65
+        "lens_red_brake", (0.36, 0.005, 0.002), rough=0.028,
+        emit_col=(0.45, 0.006, 0.001), emit_hot_col=(1.0, 0.11, 0.012), emit_s=8.5, bar_mode=True, rim_floor=0.48
     )
     mats["lens_red_minibus"] = make_fluted_lens(
         "lens_red_minibus", (0.38, 0.008, 0.003), rough=0.032,
-        emit_col=(0.42, 0.007, 0.002), emit_hot_col=(1.0, 0.080, 0.015), emit_s=7.2, bar_mode=True, rim_floor=1.40
+        emit_col=(0.42, 0.007, 0.002), emit_hot_col=(1.0, 0.080, 0.015), emit_s=5.8, bar_mode=True, rim_floor=0.85
     )
     mats["lens_red_tail"] = make_fluted_lens(
-        "lens_red_tail", hex_lin("#480403"), rough=0.032,
-        emit_col=(0.28, 0.005, 0.002), emit_hot_col=(0.98, 0.065, 0.010), emit_s=3.6, bar_mode=True, rim_floor=0.85
+        "lens_red_tail", hex_lin("#3C0302"), rough=0.028,
+        emit_col=(0.30, 0.005, 0.001), emit_hot_col=(1.0, 0.075, 0.010), emit_s=4.2, bar_mode=True, rim_floor=0.34
     )
     mats["lens_amber_turn"] = make_fluted_lens(
-        "lens_amber_turn", hex_lin("#8C3204"), rough=0.032,
-        emit_col=(0.46, 0.11, 0.006), emit_hot_col=(1.0, 0.46, 0.035), emit_s=4.4, bar_mode=True, rim_floor=1.15
+        "lens_amber_turn", hex_lin("#7A2803"), rough=0.028,
+        emit_col=(0.42, 0.10, 0.004), emit_hot_col=(1.0, 0.48, 0.032), emit_s=5.6, bar_mode=True, rim_floor=0.38
     )
     mats["lens_amber_front"] = make_fluted_lens(
         "lens_amber_front", (0.36, 0.18, 0.055), rough=0.04,
-        emit_col=(0.30, 0.12, 0.030), emit_hot_col=(1.0, 0.78, 0.32), emit_s=3.4, bar_mode=True, rim_floor=0.45
+        emit_col=(0.30, 0.12, 0.030), emit_hot_col=(1.0, 0.78, 0.32), emit_s=3.8, bar_mode=True, rim_floor=0.45
     )
     # Crystal-clear vertically fluted white/silver reverse lens revealing gleaming chrome parabolic reflector!
     mats["lens_clear_fluted"] = make_fluted_lens(
-        "lens_clear_fluted", (0.76, 0.79, 0.82), rough=0.035,
-        emit_col=(0.68, 0.72, 0.76), emit_hot_col=(0.92, 0.94, 0.96), emit_s=0.42, bar_mode=True, rim_floor=0.14
+        "lens_clear_fluted", (0.76, 0.79, 0.82), rough=0.030,
+        emit_col=(0.64, 0.68, 0.72), emit_hot_col=(0.92, 0.94, 0.96), emit_s=0.38, bar_mode=True, rim_floor=0.10
     )
-    # Recessed vertically fluted clear glass headlamp lens (focused 3400K halogen core bloom + visible chrome reflector, NOT flat white!)
+    # Recessed vertically fluted clear glass headlamp lens (bright wet-air 3400K halogen bloom + visible chrome reflector!)
     mats["lens_headlight_clear"] = make_fluted_lens(
-        "lens_headlight_clear", (0.72, 0.70, 0.66), rough=0.035,
-        emit_col=(0.48, 0.34, 0.18), emit_hot_col=(1.0, 0.92, 0.74), emit_s=17.5, bar_mode=False, rim_floor=0.28
+        "lens_headlight_clear", (0.76, 0.74, 0.68), rough=0.030,
+        emit_col=(0.56, 0.40, 0.20), emit_hot_col=(1.0, 0.93, 0.76), emit_s=20.5, bar_mode=False, rim_floor=0.42
     )
     # Warm halogen headlight lens for background bus/minibus/scooter lamps
     mats["lens_headlight"] = make_fluted_lens(
@@ -1200,13 +1411,13 @@ def build_materials():
         emit_col=(0.92, 0.68, 0.32), emit_hot_col=(1.0, 0.94, 0.76), emit_s=16.0, bar_mode=False, rim_floor=0.55
     )
 
-    # Backlit Forward-Scattering Volumetric Tire Water-Mist Core (Shot 01 KF 3627, Density 1.65, Anisotropy 0.72!)
+    # Backlit Forward-Scattering Volumetric Tire Water-Mist Core (Shot 01 KF 3627, Density 3.8, Anisotropy 0.78!)
     m_wmist = bpy.data.materials.new(f"{AREA}_water_spray_mist")
     nt = m_wmist.node_tree; nt.nodes.clear()
     out_wm = nt.nodes.new("ShaderNodeOutputMaterial")
     vol_wm = nt.nodes.new("ShaderNodeVolumePrincipled")
-    vol_wm.inputs["Color"].default_value = (0.64, 0.68, 0.74, 1.0)
-    vol_wm.inputs["Anisotropy"].default_value = 0.72
+    vol_wm.inputs["Color"].default_value = (0.76, 0.81, 0.88, 1.0)
+    vol_wm.inputs["Anisotropy"].default_value = 0.78
     tc_wm = nt.nodes.new("ShaderNodeTexCoord")
     dist_wm = nt.nodes.new("ShaderNodeVectorMath")
     dist_wm.operation = "DISTANCE"
@@ -1214,14 +1425,14 @@ def build_materials():
     nt.links.new(tc_wm.outputs["Generated"], dist_wm.inputs[0])
     rmp_wm = nt.nodes.new("ShaderNodeMapRange")
     rmp_wm.inputs["From Min"].default_value = 0.04
-    rmp_wm.inputs["From Max"].default_value = 0.44
+    rmp_wm.inputs["From Max"].default_value = 0.46
     rmp_wm.inputs["To Min"].default_value = 1.0
     rmp_wm.inputs["To Max"].default_value = 0.0
     rmp_wm.clamp = True
     nt.links.new(dist_wm.outputs["Value"], rmp_wm.inputs["Value"])
     pow_wm = nt.nodes.new("ShaderNodeMath")
     pow_wm.operation = "POWER"
-    pow_wm.inputs[1].default_value = 1.50
+    pow_wm.inputs[1].default_value = 1.35
     nt.links.new(rmp_wm.outputs["Result"], pow_wm.inputs[0])
     mp_wm = nt.nodes.new("ShaderNodeMapping")
     mp_wm.inputs["Scale"].default_value = (1.6, 3.8, 3.2)
@@ -1232,9 +1443,9 @@ def build_materials():
     ns_wm.inputs["Roughness"].default_value = 0.68
     nt.links.new(mp_wm.outputs["Vector"], ns_wm.inputs["Vector"])
     rmp_nwm = nt.nodes.new("ShaderNodeMapRange")
-    rmp_nwm.inputs["From Min"].default_value = 0.28
-    rmp_nwm.inputs["From Max"].default_value = 0.78
-    rmp_nwm.inputs["To Min"].default_value = 0.12
+    rmp_nwm.inputs["From Min"].default_value = 0.26
+    rmp_nwm.inputs["From Max"].default_value = 0.76
+    rmp_nwm.inputs["To Min"].default_value = 0.18
     rmp_nwm.inputs["To Max"].default_value = 1.0
     rmp_nwm.clamp = True
     nt.links.new(ns_wm.outputs["Fac"], rmp_nwm.inputs["Value"])
@@ -1242,34 +1453,44 @@ def build_materials():
     nt.links.new(pow_wm.outputs["Value"], mul_wm1.inputs[0])
     nt.links.new(rmp_nwm.outputs["Result"], mul_wm1.inputs[1])
     mul_wm2 = nt.nodes.new("ShaderNodeMath"); mul_wm2.operation = "MULTIPLY"
-    mul_wm2.inputs[1].default_value = 1.65
+    mul_wm2.inputs[1].default_value = 3.8
     nt.links.new(mul_wm1.outputs["Value"], mul_wm2.inputs[0])
     nt.links.new(mul_wm2.outputs["Value"], vol_wm.inputs["Density"])
     nt.links.new(vol_wm.outputs["Volume"], out_wm.inputs["Volume"])
     mats["water_spray_mist"] = m_wmist
 
-    # Backlit Feathery Translucent Arcing Tire-Spray Fan Shader (catches ambient/headlight backlight cleanly, ZERO confetti dots!)
+    # Backlit Feathery Translucent Arcing Tire-Spray Fan Shader (~2.5x stronger backlit readability, ZERO confetti dots!)
     m_spcard = bpy.data.materials.new(f"{AREA}_water_spray_card")
     nt_sc = m_spcard.node_tree; nt_sc.nodes.clear()
     out_sc = nt_sc.nodes.new("ShaderNodeOutputMaterial")
     mix_sc = nt_sc.nodes.new("ShaderNodeMixShader")
     tr_sc = nt_sc.nodes.new("ShaderNodeBsdfTransparent")
-    # Blend backlit Translucent BSDF (catches warm streetlamp/headlight glow from behind!) + wet misty Principled BSDF
+    # Blend backlit Translucent BSDF + wet specular Glossy sheen + camera-only ambient backlight scatter lift
     tl_sc = nt_sc.nodes.new("ShaderNodeBsdfTranslucent")
     bs_sc = nt_sc.nodes.new("ShaderNodeBsdfPrincipled")
-    bs_sc.inputs["Roughness"].default_value = 0.22
-    bs_sc.inputs["Emission Strength"].default_value = 0.0
+    bs_sc.inputs["Roughness"].default_value = 0.14
+    if "Coat Weight" in bs_sc.inputs:
+        bs_sc.inputs["Coat Weight"].default_value = 0.85
+        bs_sc.inputs["Coat Roughness"].default_value = 0.06
     ti_sc = nt_sc.nodes.new("ShaderNodeTexImage")
     ti_sc.image = bkit._load_img(os.path.join(TEX_DIR, "hk_taxi_spray.png"), "sRGB")
     ti_sc.extension = "CLIP"
     nt_sc.links.new(ti_sc.outputs["Color"], tl_sc.inputs["Color"])
     nt_sc.links.new(ti_sc.outputs["Color"], bs_sc.inputs["Base Color"])
+    # Subtle camera-ray-only backlit wet ambient scatter (soft feathery mist, zero solid grey fan!)
+    lp_sc = nt_sc.nodes.new("ShaderNodeLightPath")
+    mul_em = nt_sc.nodes.new("ShaderNodeMath"); mul_em.operation = "MULTIPLY"
+    mul_em.inputs[1].default_value = 0.14
+    nt_sc.links.new(lp_sc.outputs["Is Camera Ray"], mul_em.inputs[0])
+    nt_sc.links.new(ti_sc.outputs["Color"], bs_sc.inputs["Emission Color"])
+    nt_sc.links.new(mul_em.outputs["Value"], bs_sc.inputs["Emission Strength"])
     mix_body = nt_sc.nodes.new("ShaderNodeMixShader")
-    mix_body.inputs["Fac"].default_value = 0.42
+    mix_body.inputs["Fac"].default_value = 0.52
     nt_sc.links.new(tl_sc.outputs["BSDF"], mix_body.inputs[1])
     nt_sc.links.new(bs_sc.outputs["BSDF"], mix_body.inputs[2])
+    # Delicate translucent spray mist alpha (feathery backlit water droplets, NOT solid plastic fan!)
     mul_sca = nt_sc.nodes.new("ShaderNodeMath"); mul_sca.operation = "MULTIPLY"; mul_sca.use_clamp = True
-    mul_sca.inputs[1].default_value = 0.88
+    mul_sca.inputs[1].default_value = 0.48
     nt_sc.links.new(ti_sc.outputs["Alpha"], mul_sca.inputs[0])
     nt_sc.links.new(mul_sca.outputs["Value"], mix_sc.inputs["Fac"])
     nt_sc.links.new(tr_sc.outputs["BSDF"], mix_sc.inputs[1])
@@ -1365,10 +1586,10 @@ def build_materials():
     rmp_chip.clamp = True
     nt.links.new(ns_chip.outputs["Fac"], rmp_chip.inputs["Value"])
 
-    # Lower base street grime (z < 0.28)
+    # Lower base street grime (sidewalk z=-0.36..+0.06 world-space when statically batched!)
     rmp_rz = nt.nodes.new("ShaderNodeMapRange")
-    rmp_rz.inputs["From Min"].default_value = 0.0
-    rmp_rz.inputs["From Max"].default_value = 0.30
+    rmp_rz.inputs["From Min"].default_value = -0.36
+    rmp_rz.inputs["From Max"].default_value = -0.06
     rmp_rz.inputs["To Min"].default_value = 0.55
     rmp_rz.inputs["To Max"].default_value = 0.0
     rmp_rz.clamp = True
@@ -2278,168 +2499,176 @@ def _make_thin_glass_pane(name, col, pts4, thickness, mat, parent, center_ref=(0
     return o
 
 
+def _get_wheel_template_meshes(mats, sy, wheel_r=0.315, wheel_w=0.205):
+    """Builds and caches ONE shared tire mesh + ONE merged multi-material rotating hub mesh per (sy, r, w)."""
+    tire_key = ("tire", round(wheel_r, 4), round(wheel_w, 4))
+    me_t = _WHEEL_MESH_CACHE.get(tire_key)
+    if me_t is None:
+        segs = 72
+        hw = wheel_w * 0.5
+        rim_r = wheel_r * 0.60
+        t_prof = [
+            (-hw * 0.84, rim_r),
+            (-hw * 0.98, rim_r + 0.030),
+            (-hw * 1.03, rim_r + 0.068),
+            (-hw * 0.96, wheel_r - 0.018),
+            (-hw * 0.78, wheel_r),
+            (0.0,        wheel_r + 0.003),
+            (+hw * 0.78, wheel_r),
+            (+hw * 0.96, wheel_r - 0.018),
+            (+hw * 1.03, rim_r + 0.068),
+            (+hw * 0.98, rim_r + 0.030),
+            (+hw * 0.84, rim_r),
+        ]
+        bm = bmesh.new()
+        rings = []
+        for py, pr in t_prof:
+            ring = []
+            for s in range(segs):
+                a = 2.0 * math.pi * s / segs
+                ring.append(bm.verts.new((pr * math.cos(a), py, max(-wheel_r, (pr + .009 * (pr / wheel_r) ** 6) * math.sin(a)))))
+            rings.append(ring)
+        for i in range(len(rings) - 1):
+            for s in range(segs):
+                s2 = (s + 1) % segs
+                bm.faces.new((rings[i][s], rings[i][s2], rings[i + 1][s2], rings[i + 1][s]))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        me_t = bpy.data.meshes.new(f"{AREA}_tpl_wheel_tire_me")
+        bm.to_mesh(me_t); bm.free()
+        add_uv_box(me_t, scale=2.0)
+        me_t.materials.append(mats["tire"])
+        me_t.polygons.foreach_set("use_smooth", [True] * len(me_t.polygons))
+        me_t.update()
+        _WHEEL_MESH_CACHE[tire_key] = me_t
+
+    hub_key = ("hub", int(math.copysign(1, sy)), round(wheel_r, 4), round(wheel_w, 4))
+    me_hub = _WHEEL_MESH_CACHE.get(hub_key)
+    if me_hub is None:
+        tmp_col = bpy.data.collections.new("_tmp_wheel_tpl")
+        bpy.context.scene.collection.children.link(tmp_col)
+        tmp_objs = []
+        hw = wheel_w * 0.5
+        rim_r = wheel_r * 0.60
+        sy_s = 1.0 if sy > 0 else -1.0
+
+        tmp_objs.append(fast_cyl("_tw_barrel", tmp_col, (0, -sy_s * 0.010, 0), rim_r * 0.96, wheel_w * 0.56, mats["interior_dark"], rot=(math.pi * 0.5, 0, 0), verts=24))
+        tmp_objs.append(fast_cyl("_tw_disc", tmp_col, (0, sy_s * 0.016, 0), rim_r * 0.78, 0.020, mats["brake_disc"], rot=(math.pi * 0.5, 0, 0), verts=20))
+        tmp_objs.append(fast_box("_tw_calip", tmp_col, 0.08, 0.155, sy_s * 0.002, sy_s * 0.040, -0.055, 0.065, mats["dark_iron"], bevel=0.006))
+
+        bm_r = bmesh.new()
+        y_out = sy_s * (hw * 0.84)
+        y_in = sy_s * (hw * 0.52)
+        r_prof = [
+            (y_in,                 rim_r * 0.88),
+            (y_out - sy_s * 0.004, rim_r * 1.000),
+            (y_out + sy_s * 0.014, rim_r * 0.966),
+            (y_out + sy_s * 0.007, rim_r * 0.892),
+            (y_out - sy_s * 0.015, rim_r * 0.858),
+            (y_out - sy_s * 0.018, rim_r * 0.720),
+            (y_out - sy_s * 0.004, rim_r * 0.675),
+            (y_out - sy_s * 0.018, rim_r * 0.450),
+            (y_out - sy_s * 0.005, rim_r * 0.285),
+            (y_out + sy_s * 0.007, rim_r * 0.165),
+            (y_out + sy_s * 0.010, rim_r * 0.020),
+        ]
+        rrings = []
+        for py, pr in r_prof:
+            rr = [bm_r.verts.new((pr * math.cos(2 * math.pi * s / 56), py, pr * math.sin(2 * math.pi * s / 56))) for s in range(56)]
+            rrings.append(rr)
+        for i in range(len(rrings) - 1):
+            for s in range(56):
+                s2 = (s + 1) % 56
+                bm_r.faces.new((rrings[i][s], rrings[i][s2], rrings[i + 1][s2], rrings[i + 1][s]))
+        bmesh.ops.recalc_face_normals(bm_r, faces=bm_r.faces)
+        me_r = bpy.data.meshes.new("_tw_rim_me")
+        bm_r.to_mesh(me_r); bm_r.free()
+        o_r = bpy.data.objects.new("_tw_rim", me_r)
+        o_r.data.materials.append(mats["hubcap_silver"])
+        set_smooth(o_r); tmp_col.objects.link(o_r); tmp_objs.append(o_r)
+
+        bm_sl = bmesh.new()
+        bm_sp = bmesh.new()
+        for k in range(10):
+            ang = 2.0 * math.pi * k / 10.0
+            a_lo = ang - 0.145
+            a_hi = ang + 0.145
+            r_s0, r_s1 = rim_r * 0.722, rim_r * 0.872
+            pts_sl = [
+                (r_s0 * math.cos(a_lo), y_out - sy_s * 0.012, r_s0 * math.sin(a_lo)),
+                (r_s0 * math.cos(a_hi), y_out - sy_s * 0.012, r_s0 * math.sin(a_hi)),
+                (r_s1 * math.cos(a_hi), y_out - sy_s * 0.008, r_s1 * math.sin(a_hi)),
+                (r_s1 * math.cos(a_lo), y_out - sy_s * 0.008, r_s1 * math.sin(a_lo)),
+            ]
+            v_s = [bm_sl.verts.new(p) for p in pts_sl]
+            bm_sl.faces.new(v_s if sy_s > 0 else v_s[::-1])
+
+            ang_sp = ang + math.pi / 10.0
+            ca_s, sa_s = math.cos(ang_sp), math.sin(ang_sp)
+            tx_s, tz_s = -sa_s, ca_s
+            r_in_s, r_out_s = rim_r * 0.655, rim_r * 0.905
+            hw_sp = 0.0115
+            y_sp_b = y_out - sy_s * 0.014
+            y_sp_f = y_out + sy_s * 0.0055
+            v_box = [
+                bm_sp.verts.new((r_in_s * ca_s - hw_sp * tx_s,  y_sp_b, r_in_s * sa_s - hw_sp * tz_s)),
+                bm_sp.verts.new((r_in_s * ca_s + hw_sp * tx_s,  y_sp_b, r_in_s * sa_s + hw_sp * tz_s)),
+                bm_sp.verts.new((r_out_s * ca_s + hw_sp * tx_s, y_sp_b, r_out_s * sa_s + hw_sp * tz_s)),
+                bm_sp.verts.new((r_out_s * ca_s - hw_sp * tx_s, y_sp_b, r_out_s * sa_s - hw_sp * tz_s)),
+                bm_sp.verts.new((r_in_s * ca_s - hw_sp * 0.78 * tx_s,  y_sp_f, r_in_s * sa_s - hw_sp * 0.78 * tz_s)),
+                bm_sp.verts.new((r_in_s * ca_s + hw_sp * 0.78 * tx_s,  y_sp_f, r_in_s * sa_s + hw_sp * 0.78 * tz_s)),
+                bm_sp.verts.new((r_out_s * ca_s + hw_sp * 0.78 * tx_s, y_sp_f, r_out_s * sa_s + hw_sp * 0.78 * tz_s)),
+                bm_sp.verts.new((r_out_s * ca_s - hw_sp * 0.78 * tx_s, y_sp_f, r_out_s * sa_s - hw_sp * 0.78 * tz_s)),
+            ]
+            for qf in ((4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)):
+                bm_sp.faces.new([v_box[idx] for idx in qf])
+        bmesh.ops.recalc_face_normals(bm_sl, faces=bm_sl.faces)
+        me_sl = bpy.data.meshes.new("_tw_slots_me")
+        bm_sl.to_mesh(me_sl); bm_sl.free()
+        o_sl = bpy.data.objects.new("_tw_slots", me_sl)
+        o_sl.data.materials.append(mats["interior_dark"])
+        tmp_col.objects.link(o_sl); tmp_objs.append(o_sl)
+
+        bmesh.ops.recalc_face_normals(bm_sp, faces=bm_sp.faces)
+        me_sp = bpy.data.meshes.new("_tw_spokes_me")
+        bm_sp.to_mesh(me_sp); bm_sp.free()
+        o_sp = bpy.data.objects.new("_tw_spokes", me_sp)
+        o_sp.data.materials.append(mats["hubcap_silver"])
+        set_smooth(o_sp); tmp_col.objects.link(o_sp); tmp_objs.append(o_sp)
+
+        for lk in range(5):
+            la = 2.0 * math.pi * lk / 5.0
+            lx, lz = rim_r * 0.365 * math.cos(la), rim_r * 0.365 * math.sin(la)
+            tmp_objs.append(fast_cyl(f"_tw_lugw_{lk}", tmp_col, (lx, y_out - sy_s * 0.0155, lz), 0.0135, 0.008, mats["interior_dark"], rot=(math.pi * 0.5, 0, 0), verts=12))
+            tmp_objs.append(fast_cyl(f"_tw_lug_{lk}", tmp_col, (lx, y_out - sy_s * 0.009, lz), 0.0080, 0.014, mats["chrome_bright"], rot=(math.pi * 0.5, 0, 0), verts=6))
+        hub = fast_cyl("_tw_hub", tmp_col, (0, y_out + sy_s * 0.007, 0), rim_r * 0.22, 0.012, mats["hubcap_silver"], rot=(math.pi * 0.5, 0, 0), verts=24, bevel=0.003)
+        set_smooth(hub); tmp_objs.append(hub)
+        tmp_objs.append(fast_cyl("_tw_hub_ring", tmp_col, (0, y_out + sy_s * 0.012, 0), rim_r * 0.14, 0.004, mats["chrome_bright"], rot=(math.pi * 0.5, 0, 0), verts=20))
+
+        me_hub = _merge_objs_to_multimat_mesh(tmp_objs, f"{AREA}_tpl_wheel_hub_{'R' if sy_s > 0 else 'L'}_me")
+        for o in tmp_objs:
+            bpy.data.objects.remove(o, do_unlink=True)
+        bpy.context.scene.collection.children.unlink(tmp_col)
+        bpy.data.collections.remove(tmp_col)
+        _WHEEL_MESH_CACHE[hub_key] = me_hub
+
+    return me_t, me_hub
+
+
 def _make_sculpted_wheel(col, mats, prefix, loc, sy, wheel_r=0.315, wheel_w=0.205, parent=None):
-    """Realistic 630mm wheel: lathed beveled rubber tire sidewall + grooved tread + recessed
-    brake disc & caliper + silver Crown Comfort multi-spoke hubcap & steel rim lip."""
-    piv = bpy.data.objects.new(f"{prefix}_piv", None)
-    piv.location = loc
-    col.objects.link(piv)
-    if parent:
-        piv.parent = parent
-
-    # 1. Lathed rubber tire with rounded sidewall bulge & beveled tread shoulder (axis = Y)
-    segs = 72
-    hw = wheel_w * 0.5
-    rim_r = wheel_r * 0.60  # 189mm rim radius
-    # (y_off, radius) loop profile around tire cross-section
-    t_prof = [
-        (-hw * 0.84, rim_r),
-        (-hw * 0.98, rim_r + 0.030),
-        (-hw * 1.03, rim_r + 0.068),
-        (-hw * 0.96, wheel_r - 0.018),
-        (-hw * 0.78, wheel_r),
-        (0.0,        wheel_r + 0.003),
-        (+hw * 0.78, wheel_r),
-        (+hw * 0.96, wheel_r - 0.018),
-        (+hw * 1.03, rim_r + 0.068),
-        (+hw * 0.98, rim_r + 0.030),
-        (+hw * 0.84, rim_r),
-    ]
-    bm = bmesh.new()
-    rings = []
-    for py, pr in t_prof:
-        ring = []
-        for s in range(segs):
-            a = 2.0 * math.pi * s / segs
-            ring.append(bm.verts.new((pr * math.cos(a), py, max(-wheel_r, (pr+.009*(pr/wheel_r)**6) * math.sin(a)))))
-        rings.append(ring)
-    for i in range(len(rings) - 1):
-        for s in range(segs):
-            s2 = (s + 1) % segs
-            bm.faces.new((rings[i][s], rings[i][s2], rings[i + 1][s2], rings[i + 1][s]))
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    me_t = bpy.data.meshes.new(f"{prefix}_tire_me")
-    bm.to_mesh(me_t); bm.free()
-    add_uv_box(me_t, scale=2.0)
+    """Instances shared 630mm tire mesh (stationary contact patch) + shared merged multi-material rotating hub mesh."""
+    me_t, me_hub = _get_wheel_template_meshes(mats, sy, wheel_r=wheel_r, wheel_w=wheel_w)
     o_t = bpy.data.objects.new(f"{prefix}_tire", me_t)
-    o_t.data.materials.append(mats["tire"])
-    # Contact patch stays down even as the independent hub and spokes rotate.
-    set_smooth(o_t)
-    col.objects.link(o_t)
-    o_t.parent = parent
     o_t.location = loc
+    col.objects.link(o_t)
+    if parent:
+        o_t.parent = parent
 
-    # 2. Dark recessed wheel barrel strictly behind concave silver wheel-cover dish (outer cap at 50.2mm < 68mm < 74.3mm dish!)
-    barrel = fast_cyl(f"{prefix}_barrel", col, (0, -sy * 0.010, 0), rim_r * 0.96, wheel_w * 0.56, mats["interior_dark"], rot=(math.pi * 0.5, 0, 0), verts=24)
-    barrel.parent = piv
-    disc = fast_cyl(f"{prefix}_disc", col, (0, sy * 0.016, 0), rim_r * 0.78, 0.020, mats["brake_disc"], rot=(math.pi * 0.5, 0, 0), verts=20)
-    disc.parent = piv
-    calip = fast_box(f"{prefix}_calip", col, 0.08, 0.155, sy * 0.002, sy * 0.040, -0.055, 0.065, mats["dark_iron"], bevel=0.006)
-    calip.parent = piv
-
-    # 3. Sharpened Brushed Satin-Metallic 15" Toyota Crown Comfort Lugged Wheel Cover:
-    #    gleaming rolled outer rim lip -> genuine 3D recessed dark brake-vent ring bridged by 10 sculpted radial spoke ribs ->
-    #    deeply dished lug bowl with 5 crisp dark-recessed lug pockets & gleaming chrome hex nuts -> contoured center cap!
-    bm_r = bmesh.new()
-    y_out = sy * (hw * 0.84)
-    y_in = sy * (hw * 0.52)
-    r_prof = [
-        (y_in,               rim_r * 0.88),
-        (y_out - sy * 0.004, rim_r * 1.000),  # dark-recessed tire bead lip
-        (y_out + sy * 0.014, rim_r * 0.966),  # crisp rolled satin outer rim lip
-        (y_out + sy * 0.007, rim_r * 0.892),  # outer flange shoulder
-        (y_out - sy * 0.015, rim_r * 0.858),  # recessed outer step into vent channel
-        (y_out - sy * 0.018, rim_r * 0.720),  # recessed vent-ring floor
-        (y_out - sy * 0.004, rim_r * 0.675),  # crisp inner raised lip around concave lug dish
-        (y_out - sy * 0.018, rim_r * 0.450),  # deep concave bowl around 5-lug ring
-        (y_out - sy * 0.005, rim_r * 0.285),  # raised center boss shoulder
-        (y_out + sy * 0.007, rim_r * 0.165),  # domed satin center boss
-        (y_out + sy * 0.010, rim_r * 0.020),
-    ]
-    rrings = []
-    for py, pr in r_prof:
-        rr = [bm_r.verts.new((pr * math.cos(2 * math.pi * s / 56), py, pr * math.sin(2 * math.pi * s / 56))) for s in range(56)]
-        rrings.append(rr)
-    for i in range(len(rrings) - 1):
-        for s in range(56):
-            s2 = (s + 1) % 56
-            bm_r.faces.new((rrings[i][s], rrings[i][s2], rrings[i + 1][s2], rrings[i + 1][s]))
-    bmesh.ops.recalc_face_normals(bm_r, faces=bm_r.faces)
-    me_r = bpy.data.meshes.new(f"{prefix}_rim_me")
-    bm_r.to_mesh(me_r); bm_r.free()
-    o_r = bpy.data.objects.new(f"{prefix}_rim", me_r)
-    o_r.data.materials.append(mats["hubcap_silver"])
-    set_smooth(o_r); col.objects.link(o_r); o_r.parent = piv
-
-    # Deep dark recessed brake-vent channel ring + 10 raised 3D brushed-silver radial spoke ribs (NOT flat grey disc!)
-    bm_sl = bmesh.new()
-    bm_sp = bmesh.new()
-    for k in range(10):
-        ang = 2.0 * math.pi * k / 10.0
-        # Dark recessed vent slot pocket sitting deep inside the outer vent channel
-        a_lo = ang - 0.145
-        a_hi = ang + 0.145
-        r_s0, r_s1 = rim_r * 0.722, rim_r * 0.872
-        pts_sl = [
-            (r_s0 * math.cos(a_lo), y_out - sy * 0.012, r_s0 * math.sin(a_lo)),
-            (r_s0 * math.cos(a_hi), y_out - sy * 0.012, r_s0 * math.sin(a_hi)),
-            (r_s1 * math.cos(a_hi), y_out - sy * 0.008, r_s1 * math.sin(a_hi)),
-            (r_s1 * math.cos(a_lo), y_out - sy * 0.008, r_s1 * math.sin(a_lo)),
-        ]
-        v_s = [bm_sl.verts.new(p) for p in pts_sl]
-        bm_sl.faces.new(v_s if sy > 0 else v_s[::-1])
-
-        # Raised 3D sculpted satin-silver spoke rib between adjacent vent slots!
-        ang_sp = ang + math.pi / 10.0
-        ca_s, sa_s = math.cos(ang_sp), math.sin(ang_sp)
-        tx_s, tz_s = -sa_s, ca_s
-        r_in_s, r_out_s = rim_r * 0.655, rim_r * 0.905
-        hw_sp = 0.0115
-        y_sp_b = y_out - sy * 0.014
-        y_sp_f = y_out + sy * 0.0055
-        v_box = [
-            bm_sp.verts.new((r_in_s * ca_s - hw_sp * tx_s,  y_sp_b, r_in_s * sa_s - hw_sp * tz_s)),
-            bm_sp.verts.new((r_in_s * ca_s + hw_sp * tx_s,  y_sp_b, r_in_s * sa_s + hw_sp * tz_s)),
-            bm_sp.verts.new((r_out_s * ca_s + hw_sp * tx_s, y_sp_b, r_out_s * sa_s + hw_sp * tz_s)),
-            bm_sp.verts.new((r_out_s * ca_s - hw_sp * tx_s, y_sp_b, r_out_s * sa_s - hw_sp * tz_s)),
-            bm_sp.verts.new((r_in_s * ca_s - hw_sp * 0.78 * tx_s,  y_sp_f, r_in_s * sa_s - hw_sp * 0.78 * tz_s)),
-            bm_sp.verts.new((r_in_s * ca_s + hw_sp * 0.78 * tx_s,  y_sp_f, r_in_s * sa_s + hw_sp * 0.78 * tz_s)),
-            bm_sp.verts.new((r_out_s * ca_s + hw_sp * 0.78 * tx_s, y_sp_f, r_out_s * sa_s + hw_sp * 0.78 * tz_s)),
-            bm_sp.verts.new((r_out_s * ca_s - hw_sp * 0.78 * tx_s, y_sp_f, r_out_s * sa_s - hw_sp * 0.78 * tz_s)),
-        ]
-        for qf in ((4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)):
-            bm_sp.faces.new([v_box[idx] for idx in qf])
-    bmesh.ops.recalc_face_normals(bm_sl, faces=bm_sl.faces)
-    me_sl = bpy.data.meshes.new(f"{prefix}_slots_me")
-    bm_sl.to_mesh(me_sl); bm_sl.free()
-    o_sl = bpy.data.objects.new(f"{prefix}_slots", me_sl)
-    o_sl.data.materials.append(mats["interior_dark"])
-    col.objects.link(o_sl); o_sl.parent = piv
-
-    bmesh.ops.recalc_face_normals(bm_sp, faces=bm_sp.faces)
-    me_sp = bpy.data.meshes.new(f"{prefix}_spokes_me")
-    bm_sp.to_mesh(me_sp); bm_sp.free()
-    o_sp = bpy.data.objects.new(f"{prefix}_spokes", me_sp)
-    o_sp.data.materials.append(mats["hubcap_silver"])
-    set_smooth(o_sp); col.objects.link(o_sp); o_sp.parent = piv
-
-    # 5 crisp dark-recessed metallic lug pockets + gleaming chrome hex lug nuts + sculpted domed center hub!
-    for lk in range(5):
-        la = 2.0 * math.pi * lk / 5.0
-        lx, lz = rim_r * 0.365 * math.cos(la), rim_r * 0.365 * math.sin(la)
-        fast_cyl(
-            f"{prefix}_lugw_{lk}", col, (lx, y_out - sy * 0.0155, lz),
-            0.0135, 0.008, mats["interior_dark"], rot=(math.pi * 0.5, 0, 0), verts=12
-        ).parent = piv
-        fast_cyl(
-            f"{prefix}_lug_{lk}", col, (lx, y_out - sy * 0.009, lz),
-            0.0080, 0.014, mats["chrome_bright"], rot=(math.pi * 0.5, 0, 0), verts=6
-        ).parent = piv
-    hub = fast_cyl(f"{prefix}_hub", col, (0, y_out + sy * 0.007, 0), rim_r * 0.22, 0.012, mats["hubcap_silver"], rot=(math.pi * 0.5, 0, 0), verts=24, bevel=0.003)
-    set_smooth(hub); hub.parent = piv
-    hub_ring = fast_cyl(f"{prefix}_hub_ring", col, (0, y_out + sy * 0.012, 0), rim_r * 0.14, 0.004, mats["chrome_bright"], rot=(math.pi * 0.5, 0, 0), verts=20)
-    hub_ring.parent = piv
-    return piv
+    o_hub = bpy.data.objects.new(f"{prefix}_hub", me_hub)
+    o_hub.location = loc
+    col.objects.link(o_hub)
+    if parent:
+        o_hub.parent = parent
+    return o_hub
 
 
 def _weighted_finish(obj, bevel=0):
@@ -2507,131 +2736,153 @@ def _vehicle_practical(col, root, name, side, brake=False, beam_energy=280.0):
     obj.parent = root
 
 
-def _taxi_optics(col, mats, root, tag, braking):
+def _taxi_optics_template(col, mats, root, opaque_objs, brake_int_objs, tail_int_objs, lenses_front, lenses_rear_brake, lenses_rear_tail):
+    """Builds Crown Comfort headlamp & recessed 6-cell jewel-like taillight optics into template buckets:
+    - Enlarged +12% fluted headlamps with full 4-sided gleaming chrome bezels (Shot 01 KF 3627!)
+    - Deepened recessed black rubber gasket frame + 6-cell dark divider grid around fluted translucent
+      ruby/amber taillight lenses (Shot 05 LD 7281!)"""
     for sy in (-1, 1):
-        pre = f"{AREA}_taxi_{tag}_{sy}_"
+        pre = f"_tpl_tx_{sy}_"
         def housing(n, x0, x1, y0, y1, z0, z1):
             obj = fast_box(pre + n, col, x0, x1, sy * y0, sy * y1, z0, z1, mats["lamp_housing"], bevel=0.010)
             _weighted_finish(obj)
             obj.parent = root
-        # 1. Front Recessed Fluted Parabolic Headlamps + Side Corner Indicator Lamps
-        housing("head_bezel", 2.18, 2.288, 0.435, 0.748, 0.545, 0.751)
-        housing("corner_bezel", 2.16, 2.265, 0.736, 0.824, 0.559, 0.738)
-        # Slim chrome headlamp outer trim surround framing the recessed fluted glass
-        fast_box(pre + "hl_chr_t", col, 2.278, 2.294, sy * 0.438, sy * 0.746, 0.744, 0.752, mats["chrome_bright"]).parent = root
-        fast_box(pre + "hl_chr_b", col, 2.278, 2.294, sy * 0.438, sy * 0.746, 0.544, 0.552, mats["chrome_bright"]).parent = root
-        # Deep recessed chrome parabolic reflector bowl + glowing 3400K incandescent filament core + bulb shield
-        _lamp_surface(col, root, pre + "parabolic", mats["lamp_reflector_hl"], 1, 2.248, sy * 0.588, 0.648, 0.276, 0.172, 0.036)
-        fast_cyl(
-            pre + "filament", col, (2.274, sy * 0.588, 0.648), 0.018, 0.022, mats["bulb_warm_core"],
+            opaque_objs.append(obj)
+            return obj
+
+        def add_op(obj):
+            obj.parent = root
+            opaque_objs.append(obj)
+            return obj
+
+        # 1. Enlarged (+12%) Front Recessed Fluted Parabolic Headlamps + 4-Sided Chrome Bezels + Corner Indicators
+        housing("head_bezel", 2.175, 2.290, 0.415, 0.765, 0.532, 0.764)
+        housing("corner_bezel", 2.155, 2.268, 0.755, 0.842, 0.544, 0.750)
+        # Crisp 4-sided gleaming chrome headlamp surround framing the enlarged recessed fluted glass
+        add_op(fast_box(pre + "hl_chr_t", col, 2.280, 2.298, sy * 0.416, sy * 0.764, 0.756, 0.766, mats["chrome_bright"], bevel=0.002))
+        add_op(fast_box(pre + "hl_chr_b", col, 2.280, 2.298, sy * 0.416, sy * 0.764, 0.530, 0.540, mats["chrome_bright"], bevel=0.002))
+        add_op(fast_box(pre + "hl_chr_i", col, 2.280, 2.298, sy * 0.414, sy * 0.424, 0.532, 0.764, mats["chrome_bright"], bevel=0.002))
+        add_op(fast_box(pre + "hl_chr_o", col, 2.280, 2.298, sy * 0.756, sy * 0.766, 0.532, 0.764, mats["chrome_bright"], bevel=0.002))
+        # Deep recessed chrome parabolic reflector bowl + glowing 3400K incandescent filament core
+        opaque_objs.append(_lamp_surface(col, root, pre + "parabolic", mats["lamp_reflector_hl"], 1, 2.248, sy * 0.590, 0.648, 0.312, 0.196, 0.040))
+        add_op(fast_cyl(
+            pre + "filament", col, (2.275, sy * 0.590, 0.648), 0.022, 0.026, mats["bulb_warm_core"],
             rot=(0, math.pi / 2, 0), verts=24, bevel=0.005
-        ).parent = root
-        # Vertically fluted clear glass headlamp lens tucked cleanly inside bezel (NOT a flat white block!)
-        _lamp_surface(col, root, pre + "halogen", mats["lens_headlight_clear"], 1, 2.296, sy * 0.588, 0.648, 0.282, 0.176, -0.008)
-        _lamp_surface(col, root, pre + "indicator", mats["lens_amber_front"], 1, 2.298, sy * 0.792, 0.648, 0.104, 0.160, -0.008, 0.105)
+        ))
+        # Individual front fluted lenses (kept unmerged so Generated coords center cleanly on each lamp!)
+        o_hl = _lamp_surface(col, root, pre + "halogen", mats["lens_headlight_clear"], 1, 2.298, sy * 0.590, 0.648, 0.318, 0.200, -0.010)
+        o_ind = _lamp_surface(col, root, pre + "indicator", mats["lens_amber_front"], 1, 2.300, sy * 0.802, 0.648, 0.112, 0.174, -0.008, 0.105)
+        lenses_front.append((f"{sy}_halogen", o_hl))
+        lenses_front.append((f"{sy}_indicator", o_ind))
 
-        # 2. Rear Jewel-Like Continuous Multi-Chamber Fluted Crown Comfort Taillights (NO 4 circular dots!)
-        housing("stop_bezel", -2.296, -2.175, 0.308, 0.812, 0.532, 0.788)
-        # Sleek dark rubber outer gasket framing the cluster
-        fast_box(pre + "gask_t", col, -2.304, -2.282, sy * 0.306, sy * 0.814, 0.780, 0.790, mats["rubber_wet"], bevel=0.002).parent = root
-        fast_box(pre + "gask_b", col, -2.304, -2.282, sy * 0.306, sy * 0.814, 0.530, 0.540, mats["rubber_wet"], bevel=0.002).parent = root
-        fast_box(pre + "gask_i", col, -2.304, -2.282, sy * 0.306, sy * 0.316, 0.530, 0.790, mats["rubber_wet"], bevel=0.002).parent = root
-        fast_box(pre + "gask_o", col, -2.304, -2.282, sy * 0.802, sy * 0.814, 0.530, 0.790, mats["rubber_wet"], bevel=0.002).parent = root
-        # Slim refined internal chamber baffles + gleaming hairline chrome horizontal/perimeter trim
-        fast_box(pre + "div_h",  col, -2.301, -2.252, sy * 0.316, sy * 0.802, 0.656, 0.662, mats["lamp_housing"]).parent = root
-        fast_box(pre + "div_v1", col, -2.300, -2.252, sy * 0.448, sy * 0.453, 0.662, 0.780, mats["lamp_housing"]).parent = root
-        fast_box(pre + "div_v2", col, -2.300, -2.252, sy * 0.624, sy * 0.629, 0.662, 0.780, mats["lamp_housing"]).parent = root
-        fast_box(pre + "chr_t",  col, -2.301, -2.290, sy * 0.316, sy * 0.802, 0.776, 0.781, mats["chrome_bright"]).parent = root
-        fast_box(pre + "chr_b",  col, -2.301, -2.290, sy * 0.316, sy * 0.802, 0.539, 0.544, mats["chrome_bright"]).parent = root
-        fast_box(pre + "chr_m",  col, -2.303, -2.296, sy * 0.318, sy * 0.800, 0.658, 0.6615, mats["chrome_bright"]).parent = root
+        # 2. Deepened Recessed Multi-Chamber 6-Cell Jewel-Like Crown Comfort Taillights (Shot 05 LD 7281!)
+        # Backing housing sits cleanly BEHIND reflectors (-2.248..-2.172) so fluted lenses (-2.295..-2.285) shine 100% unobstructed!
+        housing("stop_bezel", -2.248, -2.172, 0.304, 0.816, 0.528, 0.792)
+        # Deep proud black rubber outer gasket frame (-2.312..-2.276) casting crisp dark recess around translucent lenses!
+        add_op(fast_box(pre + "gask_t", col, -2.312, -2.276, sy * 0.302, sy * 0.818, 0.780, 0.794, mats["rubber_wet"], bevel=0.003))
+        add_op(fast_box(pre + "gask_b", col, -2.312, -2.276, sy * 0.302, sy * 0.818, 0.526, 0.540, mats["rubber_wet"], bevel=0.003))
+        add_op(fast_box(pre + "gask_i", col, -2.312, -2.276, sy * 0.302, sy * 0.316, 0.526, 0.794, mats["rubber_wet"], bevel=0.003))
+        add_op(fast_box(pre + "gask_o", col, -2.312, -2.276, sy * 0.804, sy * 0.818, 0.526, 0.794, mats["rubber_wet"], bevel=0.003))
+        # Crisp recessed black 6-cell horizontal + vertical chamber divider grid proud of translucent lenses (matches Gold 05!)
+        add_op(fast_box(pre + "div_h",  col, -2.307, -2.250, sy * 0.314, sy * 0.806, 0.654, 0.664, mats["lamp_housing"], bevel=0.0015))
+        add_op(fast_box(pre + "div_v1", col, -2.306, -2.250, sy * 0.447, sy * 0.456, 0.538, 0.782, mats["lamp_housing"], bevel=0.0015))
+        add_op(fast_box(pre + "div_v2", col, -2.306, -2.250, sy * 0.623, sy * 0.632, 0.538, 0.782, mats["lamp_housing"], bevel=0.0015))
+        # Subtle recessed hairline chrome trim accents tucked inside dark rubber gasket
+        add_op(fast_box(pre + "chr_t",  col, -2.303, -2.290, sy * 0.316, sy * 0.804, 0.777, 0.781, mats["chrome_bright"]))
+        add_op(fast_box(pre + "chr_b",  col, -2.303, -2.290, sy * 0.316, sy * 0.804, 0.539, 0.543, mats["chrome_bright"]))
+        add_op(fast_box(pre + "chr_m",  col, -2.308, -2.302, sy * 0.316, sy * 0.804, 0.6575, 0.6605, mats["chrome_bright"]))
 
-        # Continuous wide fluted translucent horizontal lens bars over elongated horizontal reflector troughs:
-        # - Lower full-width continuous ruby-red brake/tail bar (y = 0.318..0.800, z = 0.544..0.656)
-        # - Upper inner crystal-clear white reverse bar (y = 0.318..0.448, z = 0.662..0.776)
-        # - Upper middle continuous ruby-red tail bar   (y = 0.453..0.624, z = 0.662..0.776)
-        # - Upper outer continuous amber turn bar       (y = 0.629..0.800, z = 0.662..0.776)
-        brk_k = "lens_red_brake" if braking else "lens_red_tail"
+        # Upper 3 chambers (common across braking & non-braking) + Lower ruby brake/tail bar (braking vs non-braking!)
         for n, lo, hi, bottom, top, key in (
-            ("reverse",   0.318, 0.448, 0.662, 0.776, "lens_clear_fluted"),
-            ("upper",     0.453, 0.624, 0.662, 0.776, "lens_red_tail"),
-            ("turn",      0.629, 0.800, 0.662, 0.776, "lens_amber_turn"),
-            ("brake_bar", 0.318, 0.800, 0.544, 0.656, brk_k),
+            ("reverse", 0.318, 0.446, 0.664, 0.776, "lens_clear_fluted"),
+            ("upper",   0.457, 0.622, 0.664, 0.776, "lens_red_tail"),
+            ("turn",    0.633, 0.802, 0.664, 0.776, "lens_amber_turn"),
         ):
             y_c, z_c = sy * (lo + hi) * 0.5, (bottom + top) * 0.5
             w_ch, h_ch = (hi - lo), (top - bottom)
-            reflector = (
-                "lamp_reflector" if n == "reverse" else
-                "lamp_reflector_amber" if n == "turn" else
-                "lamp_reflector_red" if "brake" in key else "lamp_reflector_tail"
-            )
-            # Elongated horizontal chrome/ruby/amber parabolic reflector trough behind fluted glass
-            _lamp_surface(col, root, pre + n + "_ref", mats[reflector], -1, 2.256, y_c, z_c, w_ch * 0.96, h_ch * 0.94, 0.022)
+            reflector = "lamp_reflector" if n == "reverse" else ("lamp_reflector_amber" if n == "turn" else "lamp_reflector_tail")
+            opaque_objs.append(_lamp_surface(col, root, pre + n + "_ref", mats[reflector], -1, 2.254, y_c, z_c, w_ch * 0.96, h_ch * 0.94, 0.024))
             if n != "reverse":
-                bulb = "bulb_amber_core" if n == "turn" else "bulb_red_core" if "brake" in key else "bulb_tail_core"
-                # Elongated horizontal incandescent filament strip (illuminates ENTIRE bar continuously!)
-                fast_box(
-                    pre + n + "_filbar", col, -2.278, -2.268,
-                    sy * (lo + 0.020), sy * (hi - 0.020), z_c - 0.012, z_c + 0.012,
+                bulb = "bulb_amber_core" if n == "turn" else "bulb_tail_core"
+                add_op(fast_box(
+                    pre + n + "_filbar", col, -2.276, -2.266,
+                    sy * (lo + 0.018), sy * (hi - 0.018), z_c - 0.014, z_c + 0.014,
                     mats[bulb], bevel=0.004
-                ).parent = root
-            lens_o = fast_box(pre + n + "_glass", col, -2.297, -2.288, sy * lo, sy * hi, bottom, top, mats[key], bevel=0.002)
+                ))
+            # Recessed fluted lens tucked cleanly inside the proud dark gasket (-2.295..-2.285 vs gasket -2.312!)
+            lens_o = fast_box(pre + n + "_glass", col, -2.295, -2.285, sy * lo, sy * hi, bottom, top, mats[key], bevel=0.002)
             lens_o.parent = root
-        if tag == "corridor_C":
-            _vehicle_practical(col, root, pre + "brake_light", sy, brake=True)
-        if tag == "hero_A":
-            _vehicle_practical(col, root, pre + "halogen_spot", sy, brake=False, beam_energy=280.0)
-        elif tag == "bg_D":
-            _vehicle_practical(col, root, pre + "halogen_spot", sy, brake=False, beam_energy=90.0)
+            lenses_rear_brake.append((f"{sy}_{n}", lens_o))
+            lenses_rear_tail.append((f"{sy}_{n}", lens_o))
+
+        # Lower 3-chamber horizontal ruby brake/tail bar (braking vs non-braking reflector/filament/lens!)
+        for bi, (lo, hi) in enumerate(((0.318, 0.446), (0.457, 0.622), (0.633, 0.802))):
+            y_c, z_c = sy * (lo + hi) * 0.5, (0.543 + 0.654) * 0.5
+            w_ch, h_ch = (hi - lo), (0.654 - 0.543)
+            # Braking internals
+            o_rb = _lamp_surface(col, root, pre + f"brk{bi}_ref_b", mats["lamp_reflector_red"], -1, 2.254, y_c, z_c, w_ch * 0.96, h_ch * 0.94, 0.024)
+            brake_int_objs.append(o_rb)
+            o_fb = fast_box(pre + f"brk{bi}_fil_b", col, -2.276, -2.266, sy * (lo + 0.018), sy * (hi - 0.018), z_c - 0.015, z_c + 0.015, mats["bulb_red_core"], bevel=0.004)
+            o_fb.parent = root; brake_int_objs.append(o_fb)
+            # Non-braking tail internals
+            o_rt = _lamp_surface(col, root, pre + f"brk{bi}_ref_t", mats["lamp_reflector_tail"], -1, 2.254, y_c, z_c, w_ch * 0.96, h_ch * 0.94, 0.024)
+            tail_int_objs.append(o_rt)
+            o_ft = fast_box(pre + f"brk{bi}_fil_t", col, -2.276, -2.266, sy * (lo + 0.018), sy * (hi - 0.018), z_c - 0.014, z_c + 0.014, mats["bulb_tail_core"], bevel=0.004)
+            o_ft.parent = root; tail_int_objs.append(o_ft)
+
+        # Single continuous lower ruby fluted glass lens bar behind the proud 6-cell vertical divider grid!
+        l_brk = fast_box(pre + "brake_bar_glass_b", col, -2.295, -2.285, sy * 0.318, sy * 0.802, 0.543, 0.654, mats["lens_red_brake"], bevel=0.002)
+        l_brk.parent = root
+        lenses_rear_brake.append((f"{sy}_brake_bar", l_brk))
+        l_tail = fast_box(pre + "brake_bar_glass_t", col, -2.295, -2.285, sy * 0.318, sy * 0.802, 0.543, 0.654, mats["lens_red_tail"], bevel=0.002)
+        l_tail.parent = root
+        lenses_rear_tail.append((f"{sy}_brake_bar", l_tail))
 
 
-def build_hk_taxi(col, mats, tag, x, y, yaw_deg, rear_plate_key="plate_y1", braking=True, spray_mode=None, forhire_side="left", fender_5seats=True):
-    """Builds a sculpted, automotive-grade Hong Kong Toyota Crown Comfort taxi
-    (L=4.68m, W=1.72m, H=1.50m):
-    - Smooth lofted 3-box body with 55mm rounded shoulders/nose/tail, crowned hood & trunk, tumblehome
-    - Real recessed semicircular wheel-arch cutouts + rolled fender lips + dark wheel-well liners
-    - Recessed dark 4mm door/hood/trunk panel seam lines
-    - Hollow sculpted metallic silver greenhouse (real A/B/C pillars + crowned roof + bright chrome window trim)
-    - Dark tinted rain-beaded wet automotive glass + horizontal orange rear-window defroster lines
-    - Dark silhouette-only interior (ZERO visible bald mannequin drivers!)
-    - Real recessed 3D multi-chamber taillight & headlight housings (dark bezel + reflectors + hot bulb cores + fluted translucent lenses)
-    - Weathered muddy wrap-around bumpers, chrome-surrounded horizontal-slat grille, wipers, chrome fender mirrors & 630mm wheels."""
-    rad = math.radians(yaw_deg)
-    ca, sa = math.cos(rad), math.sin(rad)
+def _get_taxi_template(mats):
+    """Builds and caches ONE shared Crown Comfort YXS10 mesh template (body, silver greenhouse, glass,
+    decals, interior, optics) reused by all hero & background taxis via linked o.data sharing!"""
+    cached = _TAXI_TEMPLATE_CACHE.get("crown_comfort")
+    if cached is not None:
+        return cached
+
+    tmp_col = bpy.data.collections.new("_tmp_taxi_tpl")
+    bpy.context.scene.collection.children.link(tmp_col)
+    root = bpy.data.objects.new("_tpl_taxi_root", None)
+    tmp_col.objects.link(root)
+
+    opaque_objs = []
+    glass_objs = []
+    decals_common_objs = []
+    decals_fender5_objs = []
+    forhire_left_objs = []
+    forhire_right_objs = []
+    brake_int_objs = []
+    tail_int_objs = []
+    lenses_front = []
+    lenses_rear_brake = []
+    lenses_rear_tail = []
+    extra_empties = []
+
+    def add_op(o, parent=root):
+        o.parent = parent
+        opaque_objs.append(o)
+        return o
+
     wb_half = 1.38
-    tw_half = 0.7525
-    # Sample exact ground height at ALL 4 tire contact patches so NO tire ever sinks into road crown!
-    z_fl = ground.z(x + wb_half * ca - tw_half * sa, y + wb_half * sa + tw_half * ca)
-    z_fr = ground.z(x + wb_half * ca + tw_half * sa, y + wb_half * sa - tw_half * ca)
-    z_rl = ground.z(x - wb_half * ca - tw_half * sa, y - wb_half * sa + tw_half * ca)
-    z_rr = ground.z(x - wb_half * ca + tw_half * sa, y - wb_half * sa - tw_half * ca)
-    z_front = 0.5 * (z_fl + z_fr)
-    z_rear = 0.5 * (z_rl + z_rr)
-    z_left = 0.5 * (z_fl + z_rl)
-    z_right = 0.5 * (z_fr + z_rr)
-    z_mid = 0.25 * (z_fl + z_fr + z_rl + z_rr) + 0.004
-    pitch = math.atan2(z_rear - z_front, 2.0 * wb_half)
-    roll = math.atan2(z_left - z_right, 2.0 * tw_half)
-
-    root = bpy.data.objects.new(f"{AREA}_taxi_{tag}_root", None)
-    root.location = (x, y, z_mid)
-    root.rotation_euler = (roll, pitch, rad)
-    col.objects.link(root)
-
-    wheel_r = 0.312
-    wheel_w = 0.215
     arch_r = 0.368
     arch_cz = 0.312
 
     # ------------------------------------------------------------------
-    # A. SCULPTED LOFTED 3-BOX RED BODY WITH 40mm CORNERS & WHEEL ARCHES
+    # A. ROUNDED & SOFTENED LOFTED 3-BOX RED BODY (STAMPED JAPANESE STEEL!)
     # ------------------------------------------------------------------
     def _body_hw(px):
-        # Smooth plan-view corner rounding (~40mm tuck at front/rear ends, full W=1.72m -> hw=0.86m)
+        # Smooth plan-view corner rounding starting cleanly at +-1.78m (soft Crown Comfort nose & trunk corners!)
         ax = abs(px)
-        if ax <= 1.92:
+        if ax <= 1.78:
             return 0.860
-        u = min(1.0, (ax - 1.92) / (2.26 - 1.92))
-        return 0.860 - 0.095 * (u ** 2.4)
+        u = min(1.0, (ax - 1.78) / (2.26 - 1.78))
+        return 0.860 - 0.115 * (u ** 2.15)
 
     def _body_zbot(px):
         base = 0.245 if abs(px) < 1.0 else 0.290
@@ -2643,51 +2894,47 @@ def build_hk_taxi(col, mats, tag, x, y, yaw_deg, rear_plate_key="plate_y1", brak
         return base
 
     def _body_ztop(px):
-        # Authentic Toyota Crown Comfort YXS10 elevation:
-        # Elongated cabin beltline (-1.48..+1.08), smoothly crowned convex trunk deck (breaks flat reflection hotspot!),
-        # sleek tapered hood (+1.08..+2.26) & rounded nose!
-        if px < -2.14:
-            u = (-2.14 - px) / 0.12
-            return 0.870 - 0.072 * (u ** 1.65)
+        # Softly crowned Toyota Crown Comfort YXS10 elevation:
+        # Smoothly rounded rear trunk deck lip (-2.26..-2.02) & rounded front nose roll-off (+1.98..+2.26)!
+        if px < -2.02:
+            u = (-2.02 - px) / 0.24
+            return 0.882 - 0.088 * (u ** 1.85)
         if px < -1.48:
-            u = (px + 2.14) / (2.14 - 1.48)
-            # Gentle convex longitudinal arch on trunk deck so it breaks up flat reflection hotspots!
-            return 0.870 + 0.056 * (u ** 0.72) + 0.012 * math.sin(math.pi * u)
+            u = (px + 2.02) / (2.02 - 1.48)
+            return 0.882 + 0.044 * (u ** 0.78) + 0.014 * math.sin(math.pi * u)
         if px <= 1.08:
             u = (px + 1.48) / (1.08 + 1.48)
             return 0.926 - 0.024 * u
-        if px <= 2.08:
-            u = (px - 1.08) / (2.08 - 1.08)
-            return 0.902 - 0.070 * (u ** 1.18)
-        u = min(1.0, (px - 2.08) / 0.18)
-        return 0.832 - 0.102 * (u ** 1.65)
+        if px <= 1.98:
+            u = (px - 1.08) / (1.98 - 1.08)
+            return 0.902 - 0.062 * (u ** 1.18)
+        u = min(1.0, (px - 1.98) / 0.28)
+        return 0.840 - 0.112 * (u ** 1.85)
 
     def _deck_crown(px):
-        # Transverse crown on hood (+40mm) & rear trunk (+44mm with subtle longitudinal roll)
+        # Transverse crown on hood (+44mm) & rear trunk (+48mm with smooth longitudinal roll-off at fascia!)
         if px <= -1.46:
             u_t = max(0.0, min(1.0, (px + 2.26) / 0.80))
-            return 0.028 + 0.020 * math.sin(math.pi * u_t)
+            return 0.026 + 0.024 * math.sin(math.pi * u_t)
         if px >= 1.06:
-            return 0.040
+            u_h = max(0.0, min(1.0, (2.26 - px) / 1.20))
+            return 0.026 + 0.020 * math.sin(math.pi * min(1.0, u_h * 1.15))
         return 0.0
 
-    # Dense X stations including exact semicircular sampling around both wheel arches
     arch_offs = [round(arch_r * math.cos(math.pi * (1.0 - k / 22.0)), 4) for k in range(23)]
     raw_xs = (
-        [-2.26, -2.23, -2.18, -2.10, -1.96, -1.82]
+        [-2.26, -2.23, -2.18, -2.12, -2.04, -1.94, -1.82]
         + [round(-wb_half + d, 4) for d in arch_offs]
         + [-1.48, -0.96, -0.70, -0.38, -0.08, 0.25, 0.58, 0.92, 1.04, 1.08]
         + [round(+wb_half + d, 4) for d in arch_offs]
-        + [1.82, 1.96, 2.10, 2.18, 2.23, 2.26]
+        + [1.82, 1.94, 2.04, 2.12, 2.18, 2.23, 2.26]
     )
     xs = sorted(set(raw_xs))
 
-    # Build clean symmetric quad shell for lower red body (open top in cabin interior zone!)
     bm = bmesh.new()
-    # Left (-Y) and Right (+Y) 8-row side strips with smooth 55mm rounded fender/hood/trunk shoulders!
     left_grid = []
     right_grid = []
-    mid_grid = []  # top hood/trunk deck cross-verts (3 interior Y columns: -0.46, 0.0, +0.46)
+    mid_grid = []
 
     for px in xs:
         hw = _body_hw(px)
@@ -2695,16 +2942,18 @@ def build_hk_taxi(col, mats, tag, x, y, yaw_deg, rear_plate_key="plate_y1", brak
         zt = _body_ztop(px)
         dz = max(0.08, zt - zb)
         in_arch = any(abs(px - wx) < arch_r - 0.004 for wx in (-wb_half, wb_half))
-        # Subtle tumblehome, refined Crown Comfort flank contour & smooth 55mm rounded shoulder arc!
+        # 10-station rounded Crown Comfort flank & 70mm rolled shoulder arc (eliminates boxy edges!)
         profile_yz = [
-            (hw * (0.985 if in_arch else 0.918), zb),
-            (hw * 0.990, zb + dz * 0.18),
-            (hw * 1.003, zb + dz * 0.48),   # smooth beltline body character curve
-            (hw * 0.995, max(zb + dz * 0.72, zt - 0.095)),
-            (hw * 0.978, max(zb + dz * 0.84, zt - 0.058)),
-            (hw * 0.952, max(zb + dz * 0.91, zt - 0.028)),  # smooth rounded fender/hood/trunk shoulder
-            (hw * 0.922, max(zb + dz * 0.96, zt - 0.010)),
-            (hw * 0.885, zt),
+            (hw * (0.985 if in_arch else 0.912), zb),
+            (hw * 0.988, zb + dz * 0.16),
+            (hw * 1.004, zb + dz * 0.44),
+            (hw * 0.998, max(zb + dz * 0.66, zt - 0.125)),
+            (hw * 0.985, max(zb + dz * 0.77, zt - 0.082)),
+            (hw * 0.965, max(zb + dz * 0.85, zt - 0.048)),
+            (hw * 0.938, max(zb + dz * 0.91, zt - 0.024)),
+            (hw * 0.908, max(zb + dz * 0.96, zt - 0.009)),
+            (hw * 0.878, max(zb + dz * 0.99, zt - 0.002)),
+            (hw * 0.848, zt),
         ]
         l_col = [bm.verts.new((px, -py, pz)) for (py, pz) in profile_yz]
         r_col = [bm.verts.new((px, +py, pz)) for (py, pz) in profile_yz]
@@ -2712,22 +2961,20 @@ def build_hk_taxi(col, mats, tag, x, y, yaw_deg, rear_plate_key="plate_y1", brak
         right_grid.append(r_col)
 
         cr = _deck_crown(px)
-        y_in = hw * 0.48
+        y_in = hw * 0.46
         m_col = [
-            bm.verts.new((px, -y_in, zt + cr * 0.74)),
+            bm.verts.new((px, -y_in, zt + cr * 0.76)),
             bm.verts.new((px,  0.0,  zt + cr)),
-            bm.verts.new((px, +y_in, zt + cr * 0.74)),
+            bm.verts.new((px, +y_in, zt + cr * 0.76)),
         ]
         mid_grid.append(m_col)
 
     nx = len(xs)
-    nv = 8
-    # Side panel quads
+    nv = len(left_grid[0])
     for i in range(nx - 1):
         for j in range(nv - 1):
             bm.faces.new((left_grid[i][j], left_grid[i + 1][j], left_grid[i + 1][j + 1], left_grid[i][j + 1]))
             bm.faces.new((right_grid[i][j], right_grid[i][j + 1], right_grid[i + 1][j + 1], right_grid[i + 1][j]))
-        # Top decklid (trunk x <= -1.42) & hood (x >= +1.04) — leave elongated cabin interior genuinely OPEN!
         x_mid = 0.5 * (xs[i] + xs[i + 1])
         if x_mid <= -1.42 or x_mid >= 1.04:
             row_a = [left_grid[i][nv - 1], mid_grid[i][0], mid_grid[i][1], mid_grid[i][2], right_grid[i][nv - 1]]
@@ -2735,20 +2982,16 @@ def build_hk_taxi(col, mats, tag, x, y, yaw_deg, rear_plate_key="plate_y1", brak
             for k in range(4):
                 bm.faces.new((row_a[k], row_b[k], row_b[k + 1], row_a[k + 1]))
 
-    # Close front (+2.26) & rear (-2.26) fascia with smooth quad grid
     for end_i, flip in ((0, True), (nx - 1, False)):
         px = xs[end_i]
         hw = _body_hw(px)
-        zb = _body_zbot(px)
-        zt = _body_ztop(px)
-        cr = _deck_crown(px)
-        # Create inner fascia columns matching the 6 vertical levels
         cols = [left_grid[end_i]]
-        for yf in (-0.48, 0.0, +0.48):
+        for yf in (-0.46, 0.0, +0.46):
             col_v = []
             for j in range(nv - 1):
                 z_val = left_grid[end_i][j].co.z
-                col_v.append(bm.verts.new((px + (0.018 if not flip else -0.018) * (1.0 - abs(yf)), hw * yf, z_val)))
+                bulge = (0.024 if not flip else -0.024) * (1.0 - abs(yf) * 0.85)
+                col_v.append(bm.verts.new((px + bulge, hw * yf, z_val)))
             col_v.append(mid_grid[end_i][0 if yf < 0 else (1 if yf == 0 else 2)])
             cols.append(col_v)
         cols.append(right_grid[end_i])
@@ -2757,7 +3000,6 @@ def build_hk_taxi(col, mats, tag, x, y, yaw_deg, rear_plate_key="plate_y1", brak
                 q = (cols[c][j], cols[c][j + 1], cols[c + 1][j + 1], cols[c + 1][j])
                 bm.faces.new(q if flip else q[::-1])
 
-    # Extrude wheel-arch bottom edges inward by 0.22m for real recessed semicircular wheel-well lips!
     for side_grid, sy in ((left_grid, -1.0), (right_grid, +1.0)):
         for wx in (-wb_half, wb_half):
             idxs = [i for i, px in enumerate(xs) if abs(px - wx) <= arch_r + 0.005]
@@ -2773,15 +3015,14 @@ def build_hk_taxi(col, mats, tag, x, y, yaw_deg, rear_plate_key="plate_y1", brak
                     bm.faces.new(q if sy > 0 else q[::-1])
 
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    me_body = bpy.data.meshes.new(f"{AREA}_taxi_{tag}_body_red_me")
+    me_body = bpy.data.meshes.new("_tpl_tx_body_red_me")
     bm.to_mesh(me_body); bm.free()
     add_uv_box(me_body, scale=0.5)
-    body_obj = bpy.data.objects.new(f"{AREA}_taxi_{tag}_body_red", me_body)
+    body_obj = bpy.data.objects.new("_tpl_tx_body_red", me_body)
     body_obj.data.materials.append(mats["taxi_red"])
-    _weighted_finish(body_obj,.008)
-    col.objects.link(body_obj); body_obj.parent = root
+    _weighted_finish(body_obj, 0.014)
+    tmp_col.objects.link(body_obj); add_op(body_obj)
 
-    # Clean chamfered/beveled rolled fender wheel-arch flare lips + dark recessed inner wheel-well housings!
     for wx in (-wb_half, wb_half):
         for sy in (-1.0, 1.0):
             bm_lip = bmesh.new()
@@ -2804,34 +3045,28 @@ def build_hk_taxi(col, mats, tag, x, y, yaw_deg, rear_plate_key="plate_y1", brak
                     q = (sec_rings[k][j], sec_rings[k + 1][j], sec_rings[k + 1][j + 1], sec_rings[k][j + 1])
                     bm_lip.faces.new(q if sy > 0 else q[::-1])
             bmesh.ops.recalc_face_normals(bm_lip, faces=bm_lip.faces)
-            me_lip = bpy.data.meshes.new(f"{AREA}_taxi_{tag}_archlip_{wx:.1f}_{int(sy)}_me")
+            me_lip = bpy.data.meshes.new(f"_tpl_tx_archlip_{wx:.1f}_{int(sy)}_me")
             bm_lip.to_mesh(me_lip); bm_lip.free()
             add_uv_box(me_lip, scale=1.0)
-            o_lip = bpy.data.objects.new(f"{AREA}_taxi_{tag}_archlip_{wx:.1f}_{int(sy)}", me_lip)
+            o_lip = bpy.data.objects.new(f"_tpl_tx_archlip_{wx:.1f}_{int(sy)}", me_lip)
             o_lip.data.materials.append(mats["taxi_red"])
-            set_smooth(o_lip); col.objects.link(o_lip); o_lip.parent = root
-            # Dark inner semicircular wheel-well tub behind tire
-            well = fast_cyl(
-                f"{AREA}_taxi_{tag}_well_{wx:.1f}_{int(sy)}", col,
+            set_smooth(o_lip); tmp_col.objects.link(o_lip); add_op(o_lip)
+            add_op(fast_cyl(
+                f"_tpl_tx_well_{wx:.1f}_{int(sy)}", tmp_col,
                 (wx, sy * 0.64, arch_cz), arch_r * 0.94, 0.34, mats["interior_dark"],
                 rot=(math.pi * 0.5, 0.0, 0.0), verts=18
-            )
-            well.parent = root
-            # Authentic black rubber mudflap hanging cleanly behind each wheel arch!
+            ))
             mf_x = wx - arch_r - 0.025
-            fast_box(
-                f"{AREA}_taxi_{tag}_mudflap_{wx:.1f}_{int(sy)}", col,
+            add_op(fast_box(
+                f"_tpl_tx_mudflap_{wx:.1f}_{int(sy)}", tmp_col,
                 mf_x - 0.018, mf_x + 0.014, sy * 0.62, sy * 0.855, 0.115, 0.285,
                 mats["rubber_wet"], bevel=0.004
-            ).parent = root
+            ))
 
-    # Dark chassis underbody & sills (stays below cabin floor z=0.40)
-    under = fast_box(f"{AREA}_taxi_{tag}_under", col, -2.14, 2.14, -0.66, 0.66, 0.23, 0.42, mats["interior_dark"], bevel=0.01)
-    under.parent = root
+    add_op(fast_box("_tpl_tx_under", tmp_col, -2.14, 2.14, -0.66, 0.66, 0.23, 0.42, mats["interior_dark"], bevel=0.01))
 
-    # Recessed dark 4mm curved body panel seam lines (door, hood & trunk shutlines hugging exact contours!)
+    # Recessed dark 4mm curved body panel seam lines
     for sy in (-1.0, 1.0):
-        # Curved vertical door shutlines following exact tumblehome side contour
         for sx_line, z0, z1, nm in ((1.02, 0.27, 0.88, "ds_f"), (-0.08, 0.26, 0.90, "ds_m"), (-1.12, 0.54, 0.90, "ds_r")):
             hw_l = _body_hw(sx_line)
             zb_l, zt_l = _body_zbot(sx_line), _body_ztop(sx_line)
@@ -2842,52 +3077,47 @@ def build_hk_taxi(col, mats, tag, x, y, yaw_deg, rear_plate_key="plate_y1", brak
                 u_v = max(0.0, min(1.0, (zp - zb_l) / dz_l))
                 y_fac = 0.985 + 0.015 * math.sin(math.pi * u_v)
                 pts_d.append((sx_line, sy * (hw_l * y_fac + 0.0014), zp))
-            bkit.add_neon_tube_path(f"{AREA}_taxi_{tag}_{nm}_{int(sy)}", col, pts_d, radius=0.0032, mat=mats["panel_gap"]).parent = root
-        # Lower horizontal rocker sill door-bottom shutline
-        bkit.add_neon_tube_path(
-            f"{AREA}_taxi_{tag}_ds_bot_{int(sy)}", col,
+            add_op(bkit.add_neon_tube_path(f"_tpl_tx_{nm}_{int(sy)}", tmp_col, pts_d, radius=0.0032, mat=mats["panel_gap"]))
+        add_op(bkit.add_neon_tube_path(
+            f"_tpl_tx_ds_bot_{int(sy)}", tmp_col,
             [(-0.96, sy * 0.818, 0.295), (-0.08, sy * 0.818, 0.295), (+0.96, sy * 0.818, 0.295)],
             radius=0.0032, mat=mats["panel_gap"]
-        ).parent = root
-        # Sloped hood shutline hugging exact crowned hood deck (x = +1.08 .. +2.15, y = +-0.64)
+        ))
         hood_pts = []
         for hx in (1.08, 1.32, 1.60, 1.88, 2.08, 2.15):
             zh = _body_ztop(hx) + _deck_crown(hx) * 0.42 + 0.0014
             hood_pts.append((hx, sy * min(0.64, _body_hw(hx) * 0.80), zh))
-        bkit.add_neon_tube_path(f"{AREA}_taxi_{tag}_hs_{int(sy)}", col, hood_pts, radius=0.0032, mat=mats["panel_gap"]).parent = root
-        # Sloped trunk decklid shutline hugging exact curved trunk deck (x = -2.18 .. -1.48, y = +-0.62)
+        add_op(bkit.add_neon_tube_path(f"_tpl_tx_hs_{int(sy)}", tmp_col, hood_pts, radius=0.0032, mat=mats["panel_gap"]))
         trunk_pts = []
         for tx in (-2.18, -2.04, -1.86, -1.66, -1.48):
             zt_p = _body_ztop(tx) + _deck_crown(tx) * 0.44 + 0.0014
             trunk_pts.append((tx, sy * min(0.62, _body_hw(tx) * 0.78), zt_p))
-        bkit.add_neon_tube_path(f"{AREA}_taxi_{tag}_ts_{int(sy)}", col, trunk_pts, radius=0.0032, mat=mats["panel_gap"]).parent = root
-        # Rear trunk vertical shutline drop tucked cleanly beside taillights
-        bkit.add_neon_tube_path(
-            f"{AREA}_taxi_{tag}_tsd_{int(sy)}", col,
+        add_op(bkit.add_neon_tube_path(f"_tpl_tx_ts_{int(sy)}", tmp_col, trunk_pts, radius=0.0032, mat=mats["panel_gap"]))
+        add_op(bkit.add_neon_tube_path(
+            f"_tpl_tx_tsd_{int(sy)}", tmp_col,
             [(-2.266, sy * 0.34, 0.48), (-2.266, sy * 0.34, 0.81), (-2.20, sy * 0.60, 0.875)],
             radius=0.0032, mat=mats["panel_gap"]
-        ).parent = root
+        ))
 
     # ------------------------------------------------------------------
-    # B. ELONGATED HOLLOW METALLIC SILVER GREENHOUSE (+24cm LONGER, -5cm LOWER, CURVED TUMBLEHOME!)
+    # B. SOFTENED ELONGATED METALLIC SILVER GREENHOUSE (SMOOTH ROOF & C-PILLAR TRANSITIONS!)
     # ------------------------------------------------------------------
-    # 1. Smooth curved crowned silver roof panel (elongated -1.19..+0.69, roof apex lowered to z=1.480m!)
     bm_rf = bmesh.new()
-    rx_s = [-1.19, -1.12, -0.92, -0.58, -0.25, 0.10, 0.42, 0.60, 0.69]
-    ry_f = [-0.662, -0.612, -0.49, -0.25, 0.0, 0.25, 0.49, 0.612, 0.662]
+    rx_s = [-1.20, -1.14, -1.04, -0.88, -0.58, -0.25, 0.10, 0.40, 0.56, 0.64, 0.70]
+    ry_f = [-0.664, -0.638, -0.590, -0.48, -0.24, 0.0, 0.24, 0.48, 0.590, 0.638, 0.664]
     top_g, bot_g = [], []
     for rx in rx_s:
-        ux = (rx + 0.25) / 0.94
-        long_drop = 0.036 * (ux * ux)
-        w_taper = 1.0 - 0.062 * (ux * ux)
+        ux = (rx + 0.25) / 0.95
+        long_drop = 0.044 * (ux * ux) + 0.010 * (ux ** 4)
+        w_taper = 1.0 - 0.072 * (ux * ux)
         t_row, b_row = [], []
         for ry in ry_f:
-            uy = abs(ry) / 0.662
-            lat_drop = 0.034 * (uy ** 2.15)
-            zt = 1.480 - long_drop - lat_drop
-            zb = zt - 0.042
+            uy = abs(ry) / 0.664
+            lat_drop = 0.042 * (uy ** 2.10) + 0.012 * (uy ** 4)
+            zt = 1.482 - long_drop - lat_drop
+            zb = zt - 0.040
             t_row.append(bm_rf.verts.new((rx, ry * w_taper, zt)))
-            b_row.append(bm_rf.verts.new((rx, ry * w_taper * 0.955, zb)))
+            b_row.append(bm_rf.verts.new((rx, ry * w_taper * 0.958, zb)))
         top_g.append(t_row); bot_g.append(b_row)
     nrx, nry = len(rx_s), len(ry_f)
     for i in range(nrx - 1):
@@ -2901,24 +3131,25 @@ def build_hk_taxi(col, mats, tag, x, y, yaw_deg, rear_plate_key="plate_y1", brak
         bm_rf.faces.new((top_g[0][j], top_g[0][j + 1], bot_g[0][j + 1], bot_g[0][j]))
         bm_rf.faces.new((bot_g[-1][j], bot_g[-1][j + 1], top_g[-1][j + 1], top_g[-1][j]))
     bmesh.ops.recalc_face_normals(bm_rf, faces=bm_rf.faces)
-    me_rf = bpy.data.meshes.new(f"{AREA}_taxi_{tag}_roof_silver_me")
+    me_rf = bpy.data.meshes.new("_tpl_tx_roof_silver_me")
     bm_rf.to_mesh(me_rf); bm_rf.free()
     add_uv_box(me_rf, scale=0.6)
-    o_rf = bpy.data.objects.new(f"{AREA}_taxi_{tag}_roof_silver", me_rf)
+    o_rf = bpy.data.objects.new("_tpl_tx_roof_silver", me_rf)
     o_rf.data.materials.append(mats["taxi_silver"])
-    _weighted_finish(o_rf,.008); col.objects.link(o_rf); o_rf.parent = root
+    _weighted_finish(o_rf, 0.014); tmp_col.objects.link(o_rf); add_op(o_rf)
 
-    # Helper to build genuine CURVED tumblehome 3D pillar struts (4 curved height stations leaning smoothly inward!)
-    def add_pillar(pname, b_pts, t_pts, mat, bev=0.012, sy_bow=0.0):
+    # Smooth 5-station curved tumblehome 3D pillar struts blending softly into the silver roof cant-rail!
+    def add_pillar(pname, b_pts, t_pts, mat, bev=0.015, sy_bow=0.0):
         bm_p = bmesh.new()
         rings = []
-        for st_t in (0.0, 0.34, 0.68, 1.0):
-            # Subtle convex outward bow along automotive tumblehome arc (+18mm peak at mid-window height!)
-            bow_y = sy_bow * 0.018 * math.sin(math.pi * st_t)
+        for st_t in (0.0, 0.25, 0.52, 0.78, 1.0):
+            bow_y = sy_bow * 0.022 * math.sin(math.pi * st_t)
+            # Smooth inward curve near top (st_t > 0.75) to blend softly into rounded silver roof edge!
+            top_blend = 0.008 * max(0.0, (st_t - 0.70) / 0.30) ** 2
             ring = []
             for pb, pt in zip(b_pts, t_pts):
                 px_i = pb[0] + (pt[0] - pb[0]) * st_t
-                py_i = pb[1] + (pt[1] - pb[1]) * st_t + bow_y
+                py_i = pb[1] + (pt[1] - pb[1]) * st_t + bow_y - sy_bow * top_blend
                 pz_i = pb[2] + (pt[2] - pb[2]) * st_t
                 ring.append(bm_p.verts.new((px_i, py_i, pz_i)))
             rings.append(ring)
@@ -2928,198 +3159,171 @@ def build_hk_taxi(col, mats, tag, x, y, yaw_deg, rear_plate_key="plate_y1", brak
             for k in range(4):
                 k2 = (k + 1) % 4
                 bm_p.faces.new((rings[ri][k], rings[ri][k2], rings[ri + 1][k2], rings[ri + 1][k]))
-        bmesh.ops.bevel(bm_p, geom=list(bm_p.edges), offset=bev, segments=2, affect="EDGES", clamp_overlap=True)
+        bmesh.ops.bevel(bm_p, geom=list(bm_p.edges), offset=bev, segments=3, affect="EDGES", clamp_overlap=True)
         bmesh.ops.recalc_face_normals(bm_p, faces=bm_p.faces)
-        me_p = bpy.data.meshes.new(f"{AREA}_taxi_{tag}_{pname}_me")
+        me_p = bpy.data.meshes.new(f"_tpl_tx_{pname}_me")
         bm_p.to_mesh(me_p); bm_p.free()
         add_uv_box(me_p, scale=0.8)
-        op = bpy.data.objects.new(f"{AREA}_taxi_{tag}_{pname}", me_p)
+        op = bpy.data.objects.new(f"_tpl_tx_{pname}", me_p)
         op.data.materials.append(mat)
-        _weighted_finish(op); col.objects.link(op); op.parent = root
+        _weighted_finish(op); tmp_col.objects.link(op); add_op(op)
         return op
 
     for sy in (-1.0, 1.0):
-        # Sleek curved metallic silver A-pillar (front windshield base +12cm forward to x=1.105, lowered roof z=1.432!)
         y_bo, y_bi = sy * 0.806, sy * 0.712
-        y_to, y_ti = sy * 0.654, sy * 0.568
+        y_to, y_ti = sy * 0.652, sy * 0.566
         b_a = [(1.105, y_bo, 0.89), (0.975, y_bo, 0.89), (0.975, y_bi, 0.89), (1.105, y_bi, 0.89)]
-        t_a = [(0.685, y_to, 1.432), (0.565, y_to, 1.432), (0.565, y_ti, 1.432), (0.685, y_ti, 1.432)]
+        t_a = [(0.685, y_to, 1.430), (0.565, y_to, 1.430), (0.565, y_ti, 1.430), (0.685, y_ti, 1.430)]
         if sy < 0:
             b_a = b_a[::-1]; t_a = t_a[::-1]
-        add_pillar(f"pil_A_{int(sy)}", b_a, t_a, mats["taxi_silver"], bev=0.014, sy_bow=sy)
+        add_pillar(f"pil_A_{int(sy)}", b_a, t_a, mats["taxi_silver"], bev=0.018, sy_bow=sy)
 
-        # Curved metallic silver Center B-pillar + slim dark rubber weatherstrip channel!
         b_bm = [(-0.010, sy * 0.808, 0.90), (-0.162, sy * 0.808, 0.90), (-0.162, sy * 0.714, 0.90), (-0.010, sy * 0.714, 0.90)]
-        t_bm = [(-0.020, sy * 0.660, 1.438), (-0.162, sy * 0.660, 1.438), (-0.162, sy * 0.574, 1.438), (-0.020, sy * 0.574, 1.438)]
+        t_bm = [(-0.020, sy * 0.658, 1.436), (-0.162, sy * 0.658, 1.436), (-0.162, sy * 0.572, 1.436), (-0.020, sy * 0.572, 1.436)]
         if sy < 0:
             b_bm = b_bm[::-1]; t_bm = t_bm[::-1]
-        add_pillar(f"pil_B_silv_{int(sy)}", b_bm, t_bm, mats["taxi_silver"], bev=0.012, sy_bow=sy)
+        add_pillar(f"pil_B_silv_{int(sy)}", b_bm, t_bm, mats["taxi_silver"], bev=0.014, sy_bow=sy)
         b_br = [(-0.078, sy * 0.811, 0.91), (-0.096, sy * 0.811, 0.91), (-0.096, sy * 0.782, 0.91), (-0.078, sy * 0.782, 0.91)]
-        t_br = [(-0.082, sy * 0.663, 1.428), (-0.100, sy * 0.663, 1.428), (-0.100, sy * 0.634, 1.428), (-0.082, sy * 0.634, 1.428)]
+        t_br = [(-0.082, sy * 0.661, 1.426), (-0.100, sy * 0.661, 1.426), (-0.100, sy * 0.632, 1.426), (-0.082, sy * 0.632, 1.426)]
         if sy < 0:
             b_br = b_br[::-1]; t_br = t_br[::-1]
         add_pillar(f"pil_B_rub_{int(sy)}", b_br, t_br, mats["rubber_wet"], bev=0.003, sy_bow=sy)
 
-        # Curved Rear-Door Quarter-Window Mullion (Crown Comfort classic 3-window side divider!)
         b_q = [(-0.845, sy * 0.798, 0.91), (-0.885, sy * 0.798, 0.91), (-0.885, sy * 0.756, 0.91), (-0.845, sy * 0.756, 0.91)]
-        t_q = [(-0.795, sy * 0.650, 1.425), (-0.835, sy * 0.650, 1.425), (-0.835, sy * 0.612, 1.425), (-0.795, sy * 0.612, 1.425)]
+        t_q = [(-0.795, sy * 0.648, 1.424), (-0.835, sy * 0.648, 1.424), (-0.835, sy * 0.610, 1.424), (-0.795, sy * 0.610, 1.424)]
         if sy < 0:
             b_q = b_q[::-1]; t_q = t_q[::-1]
         add_pillar(f"pil_Q_{int(sy)}", b_q, t_q, mats["rubber_wet"], bev=0.004, sy_bow=sy)
 
-        # Iconic broad tapered curved metallic silver C-pillar (rear window base -12cm back to x=-1.50!)
+        # Softened iconic tapered curved metallic silver C-pillar blending cleanly into crowned silver roof!
         b_c = [(-1.13, sy * 0.806, 0.90), (-1.50, sy * 0.806, 0.90), (-1.50, sy * 0.692, 0.90), (-1.13, sy * 0.692, 0.90)]
-        t_c = [(-0.92, sy * 0.656, 1.432), (-1.18, sy * 0.656, 1.432), (-1.18, sy * 0.558, 1.432), (-0.92, sy * 0.558, 1.432)]
+        t_c = [(-0.92, sy * 0.654, 1.430), (-1.18, sy * 0.654, 1.430), (-1.18, sy * 0.556, 1.430), (-0.92, sy * 0.556, 1.430)]
         if sy < 0:
             b_c = b_c[::-1]; t_c = t_c[::-1]
-        add_pillar(f"pil_C_{int(sy)}", b_c, t_c, mats["taxi_silver"], bev=0.018, sy_bow=sy)
-        # Crisp dark rubber leading-edge gasket on C-pillar framing rear quarter glass
+        add_pillar(f"pil_C_{int(sy)}", b_c, t_c, mats["taxi_silver"], bev=0.024, sy_bow=sy)
         b_cg = [(-1.115, sy * 0.800, 0.91), (-1.148, sy * 0.800, 0.91), (-1.148, sy * 0.762, 0.91), (-1.115, sy * 0.762, 0.91)]
-        t_cg = [(-0.912, sy * 0.652, 1.422), (-0.945, sy * 0.652, 1.422), (-0.945, sy * 0.614, 1.422), (-0.912, sy * 0.614, 1.422)]
+        t_cg = [(-0.912, sy * 0.650, 1.420), (-0.945, sy * 0.650, 1.420), (-0.945, sy * 0.612, 1.420), (-0.912, sy * 0.612, 1.420)]
         if sy < 0:
             b_cg = b_cg[::-1]; t_cg = t_cg[::-1]
         add_pillar(f"pil_Cg_{int(sy)}", b_cg, t_cg, mats["rubber_wet"], bev=0.004, sy_bow=sy)
 
-        # Metallic silver horizontal beltline base sill separating silver upper window door frames from red lower body!
-        ws_s = fast_box(f"{AREA}_taxi_{tag}_belt_silv_{int(sy)}", col, -1.48, 1.09, sy * 0.778, sy * 0.828, 0.882, 0.918, mats["taxi_silver"], bevel=0.005)
-        ws_s.parent = root
-        # Black rubber lower window beltline weatherstrip + gleaming full-length chrome beltline molding strip!
-        ws_b = fast_box(f"{AREA}_taxi_{tag}_belt_{int(sy)}", col, -1.46, 1.06, sy * 0.76, sy * 0.816, 0.914, 0.942, mats["rubber_wet"], bevel=0.004)
-        ws_b.parent = root
-        ws_c = fast_box(f"{AREA}_taxi_{tag}_belt_chr_{int(sy)}", col, -1.48, 1.09, sy * 0.806, sy * 0.838, 0.902, 0.927, mats["chrome_bright"], bevel=0.003)
-        ws_c.parent = root
-        # Crisp curved bright chrome vertical window-frame trim accents following tumblehome curve!
-        bkit.add_neon_tube_path(
-            f"{AREA}_taxi_{tag}_chr_a_{int(sy)}", col,
+        add_op(fast_box(f"_tpl_tx_belt_silv_{int(sy)}", tmp_col, -1.48, 1.09, sy * 0.778, sy * 0.828, 0.882, 0.918, mats["taxi_silver"], bevel=0.005))
+        add_op(fast_box(f"_tpl_tx_belt_{int(sy)}", tmp_col, -1.46, 1.06, sy * 0.76, sy * 0.816, 0.914, 0.942, mats["rubber_wet"], bevel=0.004))
+        add_op(fast_box(f"_tpl_tx_belt_chr_{int(sy)}", tmp_col, -1.48, 1.09, sy * 0.806, sy * 0.838, 0.902, 0.927, mats["chrome_bright"], bevel=0.003))
+        add_op(bkit.add_neon_tube_path(
+            f"_tpl_tx_chr_a_{int(sy)}", tmp_col,
             [(0.985, sy * 0.798, 0.92), (0.780, sy * 0.742, 1.17), (0.580, sy * 0.650, 1.418)],
             radius=0.0060, mat=mats["chrome"]
-        ).parent = root
-        bkit.add_neon_tube_path(
-            f"{AREA}_taxi_{tag}_chr_b_{int(sy)}", col,
+        ))
+        add_op(bkit.add_neon_tube_path(
+            f"_tpl_tx_chr_b_{int(sy)}", tmp_col,
             [(-0.082, sy * 0.812, 0.92), (-0.087, sy * 0.752, 1.17), (-0.092, sy * 0.664, 1.418)],
             radius=0.0060, mat=mats["chrome"]
-        ).parent = root
-        bkit.add_neon_tube_path(
-            f"{AREA}_taxi_{tag}_chr_c_{int(sy)}", col,
+        ))
+        add_op(bkit.add_neon_tube_path(
+            f"_tpl_tx_chr_c_{int(sy)}", tmp_col,
             [(-1.128, sy * 0.802, 0.92), (-1.025, sy * 0.744, 1.17), (-0.922, sy * 0.654, 1.418)],
             radius=0.0060, mat=mats["chrome"]
-        ).parent = root
-        # Continuous curved bright silver upper door window-frame arch & bright chrome roof rain-gutter trim!
+        ))
         gutter_pts = []
         for gx in (-1.16, -0.92, -0.60, -0.25, 0.08, 0.38, 0.64):
             ux_g = (gx + 0.25) / 0.93
-            gz_g = 1.438 - 0.030 * (ux_g * ux_g)
-            gy_g = sy * (0.662 * (1.0 - 0.048 * ux_g * ux_g))
+            gz_g = 1.436 - 0.032 * (ux_g * ux_g)
+            gy_g = sy * (0.660 * (1.0 - 0.052 * ux_g * ux_g))
             gutter_pts.append((gx, gy_g, gz_g))
-        sframe = bkit.add_neon_tube_path(f"{AREA}_taxi_{tag}_sframe_{int(sy)}", col, [(p[0], p[1] * 0.99, p[2] - 0.014) for p in gutter_pts], radius=0.021, mat=mats["taxi_silver"])
-        sframe.parent = root
-        gutter = bkit.add_neon_tube_path(f"{AREA}_taxi_{tag}_gutter_{int(sy)}", col, gutter_pts, radius=0.011, mat=mats["chrome"])
-        gutter.parent = root
+        add_op(bkit.add_neon_tube_path(f"_tpl_tx_sframe_{int(sy)}", tmp_col, [(p[0], p[1] * 0.99, p[2] - 0.014) for p in gutter_pts], radius=0.022, mat=mats["taxi_silver"]))
+        add_op(bkit.add_neon_tube_path(f"_tpl_tx_gutter_{int(sy)}", tmp_col, gutter_pts, radius=0.011, mat=mats["chrome"]))
 
-    # Recessed black rubber windshield & rear-window header/sill seals + crisp chrome perimeter bead!
-    fast_box(f"{AREA}_taxi_{tag}_ws_seal_t", col, 0.61, 0.67, -0.63, 0.63, 1.398, 1.425, mats["rubber_wet"], bevel=0.004).parent = root
-    fast_box(f"{AREA}_taxi_{tag}_ws_seal_b", col, 1.03, 1.09, -0.76, 0.76, 0.905, 0.936, mats["rubber_wet"], bevel=0.004).parent = root
-    fast_box(f"{AREA}_taxi_{tag}_rw_seal_t", col, -1.18, -1.11, -0.62, 0.62, 1.398, 1.425, mats["rubber_wet"], bevel=0.004).parent = root
-    fast_box(f"{AREA}_taxi_{tag}_rw_seal_b", col, -1.48, -1.42, -0.75, 0.75, 0.915, 0.945, mats["rubber_wet"], bevel=0.004).parent = root
-    bkit.add_neon_tube_path(
-        f"{AREA}_taxi_{tag}_rw_chr_trim", col,
+    add_op(fast_box("_tpl_tx_ws_seal_t", tmp_col, 0.61, 0.67, -0.63, 0.63, 1.398, 1.425, mats["rubber_wet"], bevel=0.004))
+    add_op(fast_box("_tpl_tx_ws_seal_b", tmp_col, 1.03, 1.09, -0.76, 0.76, 0.905, 0.936, mats["rubber_wet"], bevel=0.004))
+    add_op(fast_box("_tpl_tx_rw_seal_t", tmp_col, -1.18, -1.11, -0.62, 0.62, 1.398, 1.425, mats["rubber_wet"], bevel=0.004))
+    add_op(fast_box("_tpl_tx_rw_seal_b", tmp_col, -1.48, -1.42, -0.75, 0.75, 0.915, 0.945, mats["rubber_wet"], bevel=0.004))
+    add_op(bkit.add_neon_tube_path(
+        "_tpl_tx_rw_chr_trim", tmp_col,
         [(-1.456, -0.725, 0.932), (-1.456, +0.725, 0.932), (-1.148, +0.592, 1.410), (-1.148, -0.592, 1.410), (-1.456, -0.725, 0.932)],
         radius=0.0060, mat=mats["chrome"]
-    ).parent = root
-    bkit.add_neon_tube_path(
-        f"{AREA}_taxi_{tag}_ws_chr_trim", col,
+    ))
+    add_op(bkit.add_neon_tube_path(
+        "_tpl_tx_ws_chr_trim", tmp_col,
         [(1.048, -0.732, 0.924), (1.048, +0.732, 0.924), (0.636, +0.596, 1.410), (0.636, -0.596, 1.410), (1.048, -0.732, 0.924)],
         radius=0.0060, mat=mats["chrome"]
-    ).parent = root
+    ))
 
     # ------------------------------------------------------------------
-    # C. DARK TINTED RAIN-BEADED WET AUTOMOTIVE GLASS + DARK SILHOUETTE INTERIOR!
+    # C. DARK TINTED RAIN-BEADED WET AUTOMOTIVE GLASS + DARK SILHOUETTE INTERIOR
     # ------------------------------------------------------------------
-    # Windshield (elongated +12cm forward, lowered -5cm)
-    _make_thin_glass_pane(
-        f"{AREA}_taxi_{tag}_windshield", col,
+    glass_objs.append(_make_thin_glass_pane(
+        "_tpl_tx_windshield", tmp_col,
         [(1.04, -0.73, 0.92), (1.04, 0.73, 0.92), (0.63, 0.59, 1.404), (0.63, -0.59, 1.404)],
         0.005, mats["car_glass"], root
-    )
-    # Rear window (elongated -12cm back, lowered -5cm, WITH fine horizontal orange defroster lines!)
-    _make_thin_glass_pane(
-        f"{AREA}_taxi_{tag}_rear_glass", col,
+    ))
+    glass_objs.append(_make_thin_glass_pane(
+        "_tpl_tx_rear_glass", tmp_col,
         [(-1.45, 0.72, 0.93), (-1.45, -0.72, 0.93), (-1.14, -0.58, 1.404), (-1.14, 0.58, 1.404)],
         0.005, mats["car_rear_glass"], root
-    )
-    # Side door windows (front + rear, matching elongated greenhouse & tumblehome!)
+    ))
     for sy in (-1.0, 1.0):
         yb_g, yt_g = sy * 0.782, sy * 0.636
         pts_fg = [(0.98, yb_g, 0.925), (-0.04, yb_g, 0.925), (-0.04, yt_g, 1.398), (0.59, yt_g, 1.398)]
         pts_rg = [(-0.14, yb_g, 0.925), (-1.16, yb_g, 0.925), (-0.96, yt_g, 1.398), (-0.14, yt_g, 1.398)]
         if sy < 0:
             pts_fg = pts_fg[::-1]; pts_rg = pts_rg[::-1]
-        _make_thin_glass_pane(f"{AREA}_taxi_{tag}_win_fg_{int(sy)}", col, pts_fg, 0.005, mats["car_glass"], root)
-        _make_thin_glass_pane(f"{AREA}_taxi_{tag}_win_rg_{int(sy)}", col, pts_rg, 0.005, mats["car_glass"], root)
+        glass_objs.append(_make_thin_glass_pane(f"_tpl_tx_win_fg_{int(sy)}", tmp_col, pts_fg, 0.005, mats["car_glass"], root))
+        glass_objs.append(_make_thin_glass_pane(f"_tpl_tx_win_rg_{int(sy)}", tmp_col, pts_rg, 0.005, mats["car_glass"], root))
 
-    # Dark Neutral Charcoal Cabin Interior Liner (kills ALL red exterior/silver roof bounce inside cabin!)
-    fast_box(f"{AREA}_taxi_{tag}_int_floor", col, -1.36, 1.04, -0.76, 0.76, 0.40, 0.46, mats["car_interior_dark"]).parent = root
-    fast_box(f"{AREA}_taxi_{tag}_int_headliner", col, -1.14, 0.63, -0.58, 0.58, 1.396, 1.428, mats["car_interior_dark"]).parent = root
-    fast_box(f"{AREA}_taxi_{tag}_int_firew", col, 0.96, 1.04, -0.78, 0.78, 0.44, 0.90, mats["car_interior_dark"]).parent = root
-    fast_box(f"{AREA}_taxi_{tag}_int_rbulk", col, -1.42, -1.34, -0.78, 0.78, 0.44, 0.90, mats["car_interior_dark"]).parent = root
+    add_op(fast_box("_tpl_tx_int_floor", tmp_col, -1.36, 1.04, -0.76, 0.76, 0.40, 0.46, mats["car_interior_dark"]))
+    add_op(fast_box("_tpl_tx_int_headliner", tmp_col, -1.14, 0.63, -0.58, 0.58, 1.396, 1.428, mats["car_interior_dark"]))
+    add_op(fast_box("_tpl_tx_int_firew", tmp_col, 0.96, 1.04, -0.78, 0.78, 0.44, 0.90, mats["car_interior_dark"]))
+    add_op(fast_box("_tpl_tx_int_rbulk", tmp_col, -1.42, -1.34, -0.78, 0.78, 0.44, 0.90, mats["car_interior_dark"]))
     for sy_d in (-1.0, 1.0):
-        fast_box(f"{AREA}_taxi_{tag}_int_dcard_{int(sy_d)}", col, -1.34, 0.98, sy_d * 0.755, sy_d * 0.798, 0.44, 0.91, mats["car_interior_dark"]).parent = root
-    fast_box(f"{AREA}_taxi_{tag}_int_shelf", col, -1.44, -1.00, -0.74, 0.74, 0.88, 0.95, mats["interior_cloth"], bevel=0.015).parent = root
-    # Classic HK taxi rear parcel-shelf tissue box accent (subtle realistic detail visible through rear window!)
-    fast_box(f"{AREA}_taxi_{tag}_tissue", col, -1.30, -1.16, +0.20, +0.44, 0.95, 1.02, mats["paper_cup"], bevel=0.008).parent = root
-    fast_box(f"{AREA}_taxi_{tag}_int_dash", col, 0.64, 1.06, -0.74, 0.74, 0.66, 0.96, mats["interior_dash"], bevel=0.025).parent = root
-    # Sculpted dashboard instrument binnacle hood over RHD gauges (visible through windshield & side windows!)
-    fast_box(f"{AREA}_taxi_{tag}_dash_hood", col, 0.62, 0.96, -0.58, -0.16, 0.95, 1.05, mats["interior_dash"], bevel=0.025).parent = root
-    fast_box(f"{AREA}_taxi_{tag}_int_console", col, 0.12, 0.72, -0.10, 0.10, 0.45, 0.72, mats["car_interior_dark"], bevel=0.015).parent = root
-    # HK Taxi fare meter box + tiny subtle camera-only instrument cluster ticks (ZERO red/magenta cabin flood!)
-    fast_box(f"{AREA}_taxi_{tag}_meter", col, 0.60, 0.74, -0.08, 0.08, 0.92, 1.01, mats["rubber_wet"], bevel=0.006).parent = root
-    fast_box(f"{AREA}_taxi_{tag}_meter_led", col, 0.594, 0.604, -0.048, -0.006, 0.958, 0.976, mats["meter_led"]).parent = root
-    fast_box(f"{AREA}_taxi_{tag}_meter_grn", col, 0.594, 0.604, 0.014, 0.044, 0.958, 0.976, mats["meter_led_green"]).parent = root
+        add_op(fast_box(f"_tpl_tx_int_dcard_{int(sy_d)}", tmp_col, -1.34, 0.98, sy_d * 0.755, sy_d * 0.798, 0.44, 0.91, mats["car_interior_dark"]))
+    add_op(fast_box("_tpl_tx_int_shelf", tmp_col, -1.44, -1.00, -0.74, 0.74, 0.88, 0.95, mats["interior_cloth"], bevel=0.015))
+    add_op(fast_box("_tpl_tx_tissue", tmp_col, -1.30, -1.16, +0.20, +0.44, 0.95, 1.02, mats["paper_cup"], bevel=0.008))
+    add_op(fast_box("_tpl_tx_int_dash", tmp_col, 0.64, 1.06, -0.74, 0.74, 0.66, 0.96, mats["interior_dash"], bevel=0.025))
+    add_op(fast_box("_tpl_tx_dash_hood", tmp_col, 0.62, 0.96, -0.58, -0.16, 0.95, 1.05, mats["interior_dash"], bevel=0.025))
+    add_op(fast_box("_tpl_tx_int_console", tmp_col, 0.12, 0.72, -0.10, 0.10, 0.45, 0.72, mats["car_interior_dark"], bevel=0.015))
+    add_op(fast_box("_tpl_tx_meter", tmp_col, 0.60, 0.74, -0.08, 0.08, 0.92, 1.01, mats["rubber_wet"], bevel=0.006))
+    add_op(fast_box("_tpl_tx_meter_led", tmp_col, 0.594, 0.604, -0.048, -0.006, 0.958, 0.976, mats["meter_led"]))
+    add_op(fast_box("_tpl_tx_meter_grn", tmp_col, 0.594, 0.604, 0.014, 0.044, 0.958, 0.976, mats["meter_led_green"]))
     for gi, gy_t in enumerate((-0.47, -0.38, -0.29)):
-        fast_box(f"{AREA}_taxi_{tag}_gauge_tick_{gi}", col, 0.642, 0.652, gy_t - 0.022, gy_t + 0.022, 0.934, 0.954, mats["dash_gauges"]).parent = root
-    fast_box(f"{AREA}_taxi_{tag}_dome_lens", col, -0.24, -0.06, -0.07, 0.07, 1.382, 1.396, mats["dome_lens"], bevel=0.004).parent = root
-    fast_box(f"{AREA}_taxi_{tag}_rvm", col, 0.56, 0.62, -0.10, 0.10, 1.28, 1.33, mats["rubber_wet"], bevel=0.006).parent = root
+        add_op(fast_box(f"_tpl_tx_gauge_tick_{gi}", tmp_col, 0.642, 0.652, gy_t - 0.022, gy_t + 0.022, 0.934, 0.954, mats["dash_gauges"]))
+    add_op(fast_box("_tpl_tx_dome_lens", tmp_col, -0.24, -0.06, -0.07, 0.07, 1.382, 1.396, mats["dome_lens"], bevel=0.004))
+    add_op(fast_box("_tpl_tx_rvm", tmp_col, 0.56, 0.62, -0.10, 0.10, 1.28, 1.33, mats["rubber_wet"], bevel=0.006))
 
-    # Front bucket seats + distinct contoured headrests (dark textured charcoal)
     for sy_s, nm in ((-0.38, "drv"), (+0.38, "pas")):
-        fast_box(f"{AREA}_taxi_{tag}_scush_{nm}", col, -0.06, 0.42, sy_s - 0.24, sy_s + 0.24, 0.46, 0.58, mats["interior_cloth"], bevel=0.03).parent = root
-        sb = fast_box(f"{AREA}_taxi_{tag}_sback_{nm}", col, -0.12, +0.02, sy_s - 0.23, sy_s + 0.23, 0.54, 1.06, mats["interior_cloth"], bevel=0.035)
-        sb.rotation_euler = (0.0, math.radians(-12.0), 0.0); sb.parent = root
-        hr = fast_box(f"{AREA}_taxi_{tag}_hrest_{nm}", col, -0.18, -0.05, sy_s - 0.125, sy_s + 0.125, 1.07, 1.23, mats["interior_cloth"], bevel=0.035)
-        hr.parent = root
+        add_op(fast_box(f"_tpl_tx_scush_{nm}", tmp_col, -0.06, 0.42, sy_s - 0.24, sy_s + 0.24, 0.46, 0.58, mats["interior_cloth"], bevel=0.03))
+        sb = fast_box(f"_tpl_tx_sback_{nm}", tmp_col, -0.12, +0.02, sy_s - 0.23, sy_s + 0.23, 0.54, 1.06, mats["interior_cloth"], bevel=0.035)
+        sb.rotation_euler = (0.0, math.radians(-12.0), 0.0); add_op(sb)
+        add_op(fast_box(f"_tpl_tx_hrest_{nm}", tmp_col, -0.18, -0.05, sy_s - 0.125, sy_s + 0.125, 1.07, 1.23, mats["interior_cloth"], bevel=0.035))
 
-    # Believable Dark Driver Silhouette seated at RHD wheel (y=-0.38, head/shoulders/hands gripping steering wheel!)
-    drv_torso = fast_box(f"{AREA}_taxi_{tag}_drv_torso", col, -0.02, 0.22, -0.59, -0.17, 0.60, 1.09, mats["driver_coat"], bevel=0.065)
-    drv_torso.rotation_euler = (0.0, math.radians(-7.0), 0.0); drv_torso.parent = root
-    fast_cyl(f"{AREA}_taxi_{tag}_drv_neck", col, (0.08, -0.38, 1.11), 0.052, 0.09, mats["driver_coat"], verts=12).parent = root
+    drv_torso = fast_box("_tpl_tx_drv_torso", tmp_col, -0.02, 0.22, -0.59, -0.17, 0.60, 1.09, mats["driver_coat"], bevel=0.065)
+    drv_torso.rotation_euler = (0.0, math.radians(-7.0), 0.0); add_op(drv_torso)
+    add_op(fast_cyl("_tpl_tx_drv_neck", tmp_col, (0.08, -0.38, 1.11), 0.052, 0.09, mats["driver_coat"], verts=12))
     bm_dh = bmesh.new()
     bmesh.ops.create_uvsphere(bm_dh, u_segments=16, v_segments=12, radius=0.104)
     bmesh.ops.scale(bm_dh, vec=(1.06, 0.92, 1.18), verts=bm_dh.verts)
     bmesh.ops.translate(bm_dh, vec=(0.08, -0.38, 1.225), verts=bm_dh.verts)
-    me_dh = bpy.data.meshes.new(f"{AREA}_taxi_{tag}_drv_head_me")
+    me_dh = bpy.data.meshes.new("_tpl_tx_drv_head_me")
     bm_dh.to_mesh(me_dh); bm_dh.free()
-    o_dh = bpy.data.objects.new(f"{AREA}_taxi_{tag}_drv_head", me_dh)
+    o_dh = bpy.data.objects.new("_tpl_tx_drv_head", me_dh)
     o_dh.data.materials.append(mats["driver_hair"])
-    set_smooth(o_dh); col.objects.link(o_dh); o_dh.parent = root
+    set_smooth(o_dh); tmp_col.objects.link(o_dh); add_op(o_dh)
     for sy_arm in (-0.56, -0.20):
         hand_y = -0.38 + (0.16 if sy_arm > -0.38 else -0.16)
-        bkit.add_neon_tube_path(
-            f"{AREA}_taxi_{tag}_drv_arm_{sy_arm:+.2f}", col,
+        add_op(bkit.add_neon_tube_path(
+            f"_tpl_tx_drv_arm_{sy_arm:+.2f}", tmp_col,
             [(0.10, sy_arm, 1.00), (0.32, sy_arm * 0.94, 0.93), (0.52, hand_y, 0.95)],
             radius=0.044, mat=mats["driver_coat"]
-        ).parent = root
-        fast_cyl(f"{AREA}_taxi_{tag}_drv_hand_{sy_arm:+.2f}", col, (0.53, hand_y, 0.95), 0.032, 0.05, mats["driver_skin"], verts=10).parent = root
+        ))
+        add_op(fast_cyl(f"_tpl_tx_drv_hand_{sy_arm:+.2f}", tmp_col, (0.53, hand_y, 0.95), 0.032, 0.05, mats["driver_skin"], verts=10))
 
-    # Full rear passenger bench seat + twin headrests (dark textured charcoal)
-    fast_box(f"{AREA}_taxi_{tag}_rbench", col, -0.98, -0.48, -0.68, 0.68, 0.46, 0.59, mats["interior_cloth"], bevel=0.03).parent = root
-    rb = fast_box(f"{AREA}_taxi_{tag}_rback", col, -1.10, -0.94, -0.67, 0.67, 0.55, 1.06, mats["interior_cloth"], bevel=0.04)
-    rb.rotation_euler = (0.0, math.radians(-14.0), 0.0); rb.parent = root
+    add_op(fast_box("_tpl_tx_rbench", tmp_col, -0.98, -0.48, -0.68, 0.68, 0.46, 0.59, mats["interior_cloth"], bevel=0.03))
+    rb = fast_box("_tpl_tx_rback", tmp_col, -1.10, -0.94, -0.67, 0.67, 0.55, 1.06, mats["interior_cloth"], bevel=0.04)
+    rb.rotation_euler = (0.0, math.radians(-14.0), 0.0); add_op(rb)
     for hy_r in (-0.36, +0.36):
-        fast_box(f"{AREA}_taxi_{tag}_rhr_{hy_r:+.1f}", col, -1.14, -1.01, hy_r - 0.13, hy_r + 0.13, 1.06, 1.21, mats["interior_cloth"], bevel=0.035).parent = root
+        add_op(fast_box(f"_tpl_tx_rhr_{hy_r:+.1f}", tmp_col, -1.14, -1.01, hy_r - 0.13, hy_r + 0.13, 1.06, 1.21, mats["interior_cloth"], bevel=0.035))
 
-    # Right-Hand Drive Steering Column & Steering Wheel (y=-0.38, authentic HK RHD!)
-    scol = fast_cyl(f"{AREA}_taxi_{tag}_scol", col, (0.68, -0.38, 0.87), 0.032, 0.28, mats["rubber_wet"], rot=(0, math.radians(66), 0), verts=10)
-    scol.parent = root
+    add_op(fast_cyl("_tpl_tx_scol", tmp_col, (0.68, -0.38, 0.87), 0.032, 0.28, mats["rubber_wet"], rot=(0, math.radians(66), 0), verts=10))
     sw_pts = []
     for k in range(18):
         a = 2.0 * math.pi * k / 18.0
@@ -3129,131 +3333,83 @@ def build_hk_taxi(col, mats, tag, x, y, yaw_deg, rear_plate_key="plate_y1", brak
         pz = 0.92 + lz * math.cos(math.radians(24.0))
         sw_pts.append((px, -0.38 + ly, pz))
     sw_pts.append(sw_pts[0])
-    sw_o = bkit.add_neon_tube_path(f"{AREA}_taxi_{tag}_swheel", col, sw_pts, radius=0.016, mat=mats["rubber_wet"])
-    sw_o.parent = root
+    add_op(bkit.add_neon_tube_path("_tpl_tx_swheel", tmp_col, sw_pts, radius=0.016, mat=mats["rubber_wet"]))
 
-    # Slim recessed high-mounted third brake light at base of rear window
-    fast_box(f"{AREA}_taxi_{tag}_b3_case", col, -1.44, -1.36, -0.14, 0.14, 0.94, 0.995, mats["lamp_housing"], bevel=0.008).parent = root
-    fast_box(f"{AREA}_taxi_{tag}_b3_lens", col, -1.446, -1.432, -0.115, 0.115, 0.954, 0.980, mats["lens_red_brake"] if braking else mats["lens_red_tail"], bevel=0.003).parent = root
+    # High-mounted third brake light (housing common, lens kept individual for Generated coords)
+    add_op(fast_box("_tpl_tx_b3_case", tmp_col, -1.44, -1.36, -0.14, 0.14, 0.94, 0.995, mats["lamp_housing"], bevel=0.008))
+    b3_b = fast_box("_tpl_tx_b3_lens_b", tmp_col, -1.446, -1.432, -0.115, 0.115, 0.954, 0.980, mats["lens_red_brake"], bevel=0.003)
+    b3_b.parent = root; lenses_rear_brake.append(("b3_lens", b3_b))
+    b3_t = fast_box("_tpl_tx_b3_lens_t", tmp_col, -1.446, -1.432, -0.115, 0.115, 0.954, 0.980, mats["lens_red_tail"], bevel=0.003)
+    b3_t.parent = root; lenses_rear_tail.append(("b3_lens", b3_t))
 
-    # Crisp backlit crimson-red 'FOR HIRE / 空車' windshield placard (upright & razor-readable in Shots 01 & 04!)
-    fh_piv = bpy.data.objects.new(f"{AREA}_taxi_{tag}_forhire_piv", None)
-    if forhire_side == "right":
-        fh_piv.location = (0.66, -0.742, 1.046)
-        fh_piv.rotation_euler = (math.radians(-12.0), 0.0, 0.0)
-    else:
-        fh_piv.location = (0.936, +0.44, 1.048)
-        fh_piv.rotation_euler = (math.radians(-24.0), 0.0, math.radians(+90.0))
-    col.objects.link(fh_piv); fh_piv.parent = root
-    fast_box(f"{AREA}_taxi_{tag}_fh_case", col, -0.126, 0.126, -0.005, 0.010, -0.072, 0.072, mats["rubber_wet"], bevel=0.004).parent = fh_piv
-    fh_face = make_decal_plane(
-        f"{AREA}_taxi_{tag}_fh_led", col, 0.240, 0.132, mats["taxi_forhire_led"],
-        loc=(0.0, -0.007, 0.0), rot=(0.0, 0.0, 0.0)
-    )
-    fh_face.visible_shadow = False; fh_face.parent = fh_piv
+    # Both FOR HIRE placard variants ('left' & 'right') pre-merged into 2 shared meshes!
+    for fh_side, fh_bucket in (("left", forhire_left_objs), ("right", forhire_right_objs)):
+        fh_piv = bpy.data.objects.new(f"_tpl_tx_forhire_piv_{fh_side}", None)
+        if fh_side == "right":
+            fh_piv.location = (0.66, -0.742, 1.046)
+            fh_piv.rotation_euler = (math.radians(-12.0), 0.0, 0.0)
+        else:
+            fh_piv.location = (0.936, +0.44, 1.048)
+            fh_piv.rotation_euler = (math.radians(-24.0), 0.0, math.radians(+90.0))
+        tmp_col.objects.link(fh_piv); fh_piv.parent = root; extra_empties.append(fh_piv)
+        fc = fast_box(f"_tpl_tx_fh_case_{fh_side}", tmp_col, -0.126, 0.126, -0.005, 0.010, -0.072, 0.072, mats["rubber_wet"], bevel=0.004)
+        fc.parent = fh_piv; fh_bucket.append(fc)
+        fl = make_decal_plane(f"_tpl_tx_fh_led_{fh_side}", tmp_col, 0.240, 0.132, mats["taxi_forhire_led"], loc=(0.0, -0.007, 0.0), rot=(0.0, 0.0, 0.0))
+        fl.parent = fh_piv; fh_bucket.append(fl)
 
     # ------------------------------------------------------------------
-    # D. ICONIC HK TAXI DECALS ('的士 / TAXI', FARE TABLE, '5 SEATS', TRUNK BADGES)
+    # D. ICONIC HK TAXI DECALS
     # ------------------------------------------------------------------
-    # Positioned cleanly at y = sy * 0.872 (proud of 0.863m flank bulge — ZERO clipped text!)
     for sy in (-1.0, 1.0):
-        # 1. Crisp white '的士 / TAXI' on BOTH rear doors
-        dec = make_decal_plane(
-            f"{AREA}_taxi_{tag}_door_txt_{int(sy)}", col,
-            0.47, 0.29, mats["taxi_door_decal"],
-            loc=(-0.50, sy * 0.872, 0.68),
-            rot=(0.0, 0.0, 0.0 if sy < 0 else math.pi)
-        )
-        dec.visible_shadow = False
-        dec.parent = root
-        # 2. Authentic white-and-black HK Taxi Fare Table sticker ('收費表 FARE') on BOTH front doors!
-        fare = make_decal_plane(
-            f"{AREA}_taxi_{tag}_fare_txt_{int(sy)}", col,
-            0.43, 0.26, mats["taxi_fare_decal"],
-            loc=(+0.42, sy * 0.872, 0.665),
-            rot=(0.0, 0.0, 0.0 if sy < 0 else math.pi)
-        )
-        fare.visible_shadow = False
-        fare.parent = root
-        # 3. Green-and-white oval '5 SEATS' sticker cleanly behind front wheel arch (shown on side-profile taxis like hero_B;
-        #    on Shot 01 hero_A, 5 SEATS sits cleanly on lower front bumper corner next to KF 3627 matching Gold 01!)
-        if fender_5seats:
-            s5 = make_decal_plane(
-                f"{AREA}_taxi_{tag}_5seats_f_{int(sy)}", col,
-                0.20, 0.19, mats["taxi_5seats_decal"],
-                loc=(+1.03, sy * 0.872, 0.685),
-                rot=(0.0, 0.0, 0.0 if sy < 0 else math.pi)
-            )
-            s5.visible_shadow = False
-            s5.parent = root
+        dec = make_decal_plane(f"_tpl_tx_door_txt_{int(sy)}", tmp_col, 0.47, 0.29, mats["taxi_door_decal"], loc=(-0.50, sy * 0.872, 0.68), rot=(0.0, 0.0, 0.0 if sy < 0 else math.pi))
+        dec.parent = root; decals_common_objs.append(dec)
+        fare = make_decal_plane(f"_tpl_tx_fare_txt_{int(sy)}", tmp_col, 0.43, 0.26, mats["taxi_fare_decal"], loc=(+0.42, sy * 0.872, 0.665), rot=(0.0, 0.0, 0.0 if sy < 0 else math.pi))
+        fare.parent = root; decals_common_objs.append(fare)
+        s5 = make_decal_plane(f"_tpl_tx_5seats_f_{int(sy)}", tmp_col, 0.20, 0.19, mats["taxi_5seats_decal"], loc=(+1.03, sy * 0.872, 0.685), rot=(0.0, 0.0, 0.0 if sy < 0 else math.pi))
+        s5.parent = root; decals_fender5_objs.append(s5)
 
-    # Rear left bumper '5 SEATS' oval sticker (+Y is left when facing +X, clearly visible in Shot 05!)
-    s5_r = make_decal_plane(
-        f"{AREA}_taxi_{tag}_5seats_r", col,
-        0.22, 0.16, mats["taxi_5seats_decal"],
-        loc=(-2.312, +0.48, 0.36),
-        rot=(0.0, 0.0, -math.pi * 0.5)
-    )
-    s5_r.visible_shadow = False
-    s5_r.parent = root
+    s5_r = make_decal_plane("_tpl_tx_5seats_r", tmp_col, 0.22, 0.16, mats["taxi_5seats_decal"], loc=(-2.312, +0.48, 0.36), rot=(0.0, 0.0, -math.pi * 0.5))
+    s5_r.parent = root; decals_common_objs.append(s5_r)
+    s5_fr = make_decal_plane("_tpl_tx_5seats_front", tmp_col, 0.245, 0.180, mats["taxi_5seats_decal"], loc=(+2.314, +0.46, 0.358), rot=(0.0, 0.0, +math.pi * 0.5 + math.radians(6.0)))
+    s5_fr.parent = root; decals_common_objs.append(s5_fr)
 
-    # Front left lower bumper corner '5 SEATS' green oval badge cleanly next to white 'KF 3627' plate (matches Gold 01!)
-    s5_fr = make_decal_plane(
-        f"{AREA}_taxi_{tag}_5seats_front", col,
-        0.245, 0.180, mats["taxi_5seats_decal"],
-        loc=(+2.314, +0.46, 0.358),
-        rot=(0.0, 0.0, +math.pi * 0.5 + math.radians(6.0))
-    )
-    s5_fr.visible_shadow = False
-    s5_fr.parent = root
-
-    # Crisp metallic silver rear trunk badges ('TOYOTA', 'CROWN COMFORT', 'YXS10') at x = -2.284 (100% proud of rear fascia!)
     for bnm, bw, bh, bmat, by_pos, bz_pos in (
         ("bdg_toy", 0.24, 0.056, mats["taxi_badge_toyota"], +0.57, 0.818),
         ("bdg_crn", 0.36, 0.054, mats["taxi_badge_crown"],  -0.51, 0.818),
         ("bdg_yxs", 0.16, 0.046, mats["taxi_badge_yxs10"],  -0.58, 0.502),
     ):
-        bd = make_decal_plane(
-            f"{AREA}_taxi_{tag}_{bnm}", col, bw, bh, bmat,
-            loc=(-2.284, by_pos, bz_pos), rot=(0.0, 0.0, -math.pi * 0.5)
-        )
-        bd.visible_shadow = False; bd.parent = root
-    # Sculpted 3D Bright Chrome-Silver Oval Toyota Rear Trunk Emblem (outer ring + inner T-ovals!)
+        bd = make_decal_plane(f"_tpl_tx_{bnm}", tmp_col, bw, bh, bmat, loc=(-2.284, by_pos, bz_pos), rot=(0.0, 0.0, -math.pi * 0.5))
+        bd.parent = root; decals_common_objs.append(bd)
+
     def _add_toyota_emblem(ename, ex, ez, face_sign=-1.0, rx=0.052, rz=0.036):
-        # Dark recessed oval backplate + bright metallic-silver 3D sculpted Toyota triple-oval rings
-        em_bg = fast_cyl(f"{AREA}_taxi_{tag}_{ename}_bg", col, (ex - face_sign * 0.004, 0.0, ez), rz * 0.94, 0.008, mats["lamp_housing"], rot=(0, math.pi * 0.5, 0), verts=18)
-        em_bg.scale = (1.0, rx / rz, 1.0); em_bg.parent = root
+        em_bg = fast_cyl(f"_tpl_tx_{ename}_bg", tmp_col, (ex - face_sign * 0.004, 0.0, ez), rz * 0.94, 0.008, mats["lamp_housing"], rot=(0, math.pi * 0.5, 0), verts=18)
+        em_bg.scale = (1.0, rx / rz, 1.0); add_op(em_bg)
         ring_out = [(ex, rx * math.cos(2.0 * math.pi * k / 20.0), ez + rz * math.sin(2.0 * math.pi * k / 20.0)) for k in range(21)]
-        bkit.add_neon_tube_path(f"{AREA}_taxi_{tag}_{ename}_o", col, ring_out, radius=0.0046, mat=mats["chrome_bright"]).parent = root
+        add_op(bkit.add_neon_tube_path(f"_tpl_tx_{ename}_o", tmp_col, ring_out, radius=0.0046, mat=mats["chrome_bright"]))
         ring_v = [(ex + face_sign * 0.002, (rx * 0.28) * math.cos(2.0 * math.pi * k / 14.0), ez + (rz * 0.90) * math.sin(2.0 * math.pi * k / 14.0)) for k in range(15)]
-        bkit.add_neon_tube_path(f"{AREA}_taxi_{tag}_{ename}_v", col, ring_v, radius=0.0038, mat=mats["chrome_bright"]).parent = root
+        add_op(bkit.add_neon_tube_path(f"_tpl_tx_{ename}_v", tmp_col, ring_v, radius=0.0038, mat=mats["chrome_bright"]))
         ring_h = [(ex + face_sign * 0.002, (rx * 0.76) * math.cos(2.0 * math.pi * k / 14.0), ez + rz * 0.24 + (rz * 0.28) * math.sin(2.0 * math.pi * k / 14.0)) for k in range(15)]
-        bkit.add_neon_tube_path(f"{AREA}_taxi_{tag}_{ename}_h", col, ring_h, radius=0.0038, mat=mats["chrome_bright"]).parent = root
+        add_op(bkit.add_neon_tube_path(f"_tpl_tx_{ename}_h", tmp_col, ring_h, radius=0.0038, mat=mats["chrome_bright"]))
 
     _add_toyota_emblem("rear_emblem", -2.288, 0.818, face_sign=-1.0, rx=0.050, rz=0.034)
 
     # ------------------------------------------------------------------
-    # E. SINGLE CLEAN TRANSLUCENT WHITE HK 'TAXI' ROOF ACRYLIC BOX (NO DOUBLED SIDE PANELS!)
+    # E. SINGLE CLEAN TRANSLUCENT WHITE HK 'TAXI' ROOF ACRYLIC BOX
     # ------------------------------------------------------------------
-    # Dark rubber weather-sealed roof base gasket hugging curved silver roof
-    fast_box(f"{AREA}_taxi_{tag}_roof_pad", col, -0.115, 0.075, -0.275, 0.275, 1.464, 1.498, mats["rubber_wet"], bevel=0.010).parent = root
-    # Slim authentic HK translucent warm-white acrylic dome sign (0.50m wide x 0.15m deep, gently beveled)
-    rf_b = fast_box(f"{AREA}_taxi_{tag}_roof_body", col, -0.095, 0.055, -0.252, 0.252, 1.494, 1.622, mats["taxi_roof_acrylic"], bevel=0.024)
-    set_smooth(rf_b); rf_b.parent = root
-    # Single crisp centered red 'TAXI' lettering on FRONT (+X) and REAR (-X) faces ONLY (zero side duplicates!)
+    add_op(fast_box("_tpl_tx_roof_pad", tmp_col, -0.115, 0.075, -0.275, 0.275, 1.464, 1.498, mats["rubber_wet"], bevel=0.010))
+    rf_b = fast_box("_tpl_tx_roof_body", tmp_col, -0.095, 0.055, -0.252, 0.252, 1.494, 1.622, mats["taxi_roof_acrylic"], bevel=0.024)
+    set_smooth(rf_b); add_op(rf_b)
     for nm, w, h, loc_r, rot_r in (
         ("rf_rear",  0.44, 0.116, (-0.098, 0.0, 1.560), (0.0, 0.0, -math.pi * 0.5)),
         ("rf_front", 0.44, 0.116, (+0.058, 0.0, 1.560), (0.0, 0.0, +math.pi * 0.5)),
     ):
-        make_decal_plane(f"{AREA}_taxi_{tag}_{nm}", col, w, h, mats["taxi_roof_box"], loc=loc_r, rot=rot_r).parent = root
+        add_op(make_decal_plane(f"_tpl_tx_{nm}", tmp_col, w, h, mats["taxi_roof_box"], loc=loc_r, rot=rot_r))
 
     # ------------------------------------------------------------------
-    # F. SCULPTED TRIMMED WRAP-AROUND BUMPERS, SIDE MOLDINGS, HANDLES, WIPERS & SLIM FENDER MIRRORS
+    # F. SCULPTED WRAP-AROUND BUMPERS, SIDE MOLDINGS, HANDLES, WIPERS & FENDER MIRRORS
     # ------------------------------------------------------------------
-    # Sculpted curved wrap-around Crown Comfort bumpers blended smoothly into body flanks (ZERO extruded slabs!)
     def _make_wrap_bumper(bname, x_sign):
         bm_bp = bmesh.new()
-        # Continuous U-shaped planform path from left wheel-arch around nose/tail to right wheel-arch
         plan_pts = [
             (x_sign * 1.76, -0.858),
             (x_sign * 2.02, -0.858),
@@ -3269,7 +3425,6 @@ def build_hk_taxi(col, mats, tag, x, y, yaw_deg, rear_plate_key="plate_y1", brak
             (x_sign * 2.02, +0.858),
             (x_sign * 1.76, +0.858),
         ]
-        # Vertical cross-section profile (outward offset, z): tucked lower valance -> rounded face -> bevel top shelf
         sec_oz = [
             (-0.070, 0.285),
             (-0.024, 0.280),
@@ -3282,13 +3437,12 @@ def build_hk_taxi(col, mats, tag, x, y, yaw_deg, rear_plate_key="plate_y1", brak
         rings = []
         n_p = len(plan_pts)
         for pi, (px, py) in enumerate(plan_pts):
-            # Outward horizontal normal along bumper U-curve
             p_prev = plan_pts[max(0, pi - 1)]
             p_next = plan_pts[min(n_p - 1, pi + 1)]
             tx, ty = p_next[0] - p_prev[0], p_next[1] - p_prev[1]
             tl = max(1e-6, math.hypot(tx, ty))
-            nx, ny = (ty / tl, -tx / tl) if x_sign > 0 else (-ty / tl, tx / tl)
-            ring = [bm_bp.verts.new((px + nx * do, py + ny * do, pz)) for (do, pz) in sec_oz]
+            nx_b, ny_b = (ty / tl, -tx / tl) if x_sign > 0 else (-ty / tl, tx / tl)
+            ring = [bm_bp.verts.new((px + nx_b * do, py + ny_b * do, pz)) for (do, pz) in sec_oz]
             rings.append(ring)
         ns = len(sec_oz)
         for i in range(n_p - 1):
@@ -3298,130 +3452,219 @@ def build_hk_taxi(col, mats, tag, x, y, yaw_deg, rear_plate_key="plate_y1", brak
         bm_bp.faces.new(rings[0][::-1])
         bm_bp.faces.new(rings[-1])
         bmesh.ops.recalc_face_normals(bm_bp, faces=bm_bp.faces)
-        me_bp = bpy.data.meshes.new(f"{AREA}_taxi_{tag}_{bname}_me")
+        me_bp = bpy.data.meshes.new(f"_tpl_tx_{bname}_me")
         bm_bp.to_mesh(me_bp); bm_bp.free()
         add_uv_box(me_bp, scale=1.0)
-        obp = bpy.data.objects.new(f"{AREA}_taxi_{tag}_{bname}", me_bp)
+        obp = bpy.data.objects.new(f"_tpl_tx_{bname}", me_bp)
         obp.data.materials.append(mats["bumper_wet_grime"])
-        set_smooth(obp); col.objects.link(obp); obp.parent = root
-        # Slim wraparound chrome upper bumper accent inlay hugging the curve cleanly
+        set_smooth(obp); tmp_col.objects.link(obp); add_op(obp)
         chr_pts = [(px * 1.001, py * 1.001, 0.422) for (px, py) in plan_pts[1:-1]]
-        bkit.add_neon_tube_path(f"{AREA}_taxi_{tag}_{bname}_chr", col, chr_pts, radius=0.0075, mat=mats["chrome"]).parent = root
+        add_op(bkit.add_neon_tube_path(f"_tpl_tx_{bname}_chr", tmp_col, chr_pts, radius=0.0075, mat=mats["chrome"]))
 
     _make_wrap_bumper("bump_f", +1.0)
     _make_wrap_bumper("bump_r", -1.0)
     for sy in (-1.0, 1.0):
-        # Matte-black lower side body protective rub-strip along doors + gleaming chrome inlay strip!
-        fast_box(f"{AREA}_taxi_{tag}_rub_{int(sy)}", col, -0.98, 0.96, sy * 0.844, sy * 0.876, 0.445, 0.496, mats["rubber_wet"], bevel=0.006).parent = root
-        fast_box(f"{AREA}_taxi_{tag}_rub_chr_{int(sy)}", col, -0.97, 0.95, sy * 0.866, sy * 0.881, 0.468, 0.483, mats["chrome_bright"], bevel=0.002).parent = root
-        fast_box(f"{AREA}_taxi_{tag}_rub_f_{int(sy)}", col, 1.78, 2.16, sy * 0.825, sy * 0.864, 0.445, 0.494, mats["rubber_wet"], bevel=0.006).parent = root
-        fast_box(f"{AREA}_taxi_{tag}_rub_r_{int(sy)}", col, -2.16, -1.78, sy * 0.825, sy * 0.864, 0.445, 0.494, mats["rubber_wet"], bevel=0.006).parent = root
-        # Crisp Sculpted 3D Bright Chrome Door Handles (recessed dark cup + gleaming chrome pull bar!)
+        add_op(fast_box(f"_tpl_tx_rub_{int(sy)}", tmp_col, -0.98, 0.96, sy * 0.844, sy * 0.876, 0.445, 0.496, mats["rubber_wet"], bevel=0.006))
+        add_op(fast_box(f"_tpl_tx_rub_chr_{int(sy)}", tmp_col, -0.97, 0.95, sy * 0.866, sy * 0.881, 0.468, 0.483, mats["chrome_bright"], bevel=0.002))
+        add_op(fast_box(f"_tpl_tx_rub_f_{int(sy)}", tmp_col, 1.78, 2.16, sy * 0.825, sy * 0.864, 0.445, 0.494, mats["rubber_wet"], bevel=0.006))
+        add_op(fast_box(f"_tpl_tx_rub_r_{int(sy)}", tmp_col, -2.16, -1.78, sy * 0.825, sy * 0.864, 0.445, 0.494, mats["rubber_wet"], bevel=0.006))
         for hx in (0.14, -0.72):
-            fast_box(f"{AREA}_taxi_{tag}_hdlc_{int(sy)}_{hx:.1f}", col, hx - 0.066, hx + 0.066, sy * 0.854, sy * 0.870, 0.774, 0.820, mats["lamp_housing"], bevel=0.004).parent = root
-            fast_box(f"{AREA}_taxi_{tag}_hdl_{int(sy)}_{hx:.1f}", col, hx - 0.060, hx + 0.060, sy * 0.868, sy * 0.890, 0.782, 0.814, mats["chrome_bright"], bevel=0.006).parent = root
-        # Iconic Crisply Visible Chrome Stalk HK Crown Comfort Fender Mirrors on BOTH front fenders!
-        fast_cyl(
-            f"{AREA}_taxi_{tag}_fmir_base_{int(sy)}", col,
-            (1.68, sy * 0.74, 0.858), 0.025, 0.022, mats["rubber_wet"], verts=14, bevel=0.004
-        ).parent = root
-        fmir_stalk = bkit.add_neon_tube_path(
-            f"{AREA}_taxi_{tag}_fmir_stalk_{int(sy)}", col,
-            [
-                (1.68, sy * 0.74, 0.862),
-                (1.67, sy * 0.78, 0.945),
-                (1.65, sy * 0.815, 1.022),
-                (1.63, sy * 0.835, 1.062),
-            ],
+            add_op(fast_box(f"_tpl_tx_hdlc_{int(sy)}_{hx:.1f}", tmp_col, hx - 0.066, hx + 0.066, sy * 0.854, sy * 0.870, 0.774, 0.820, mats["lamp_housing"], bevel=0.004))
+            add_op(fast_box(f"_tpl_tx_hdl_{int(sy)}_{hx:.1f}", tmp_col, hx - 0.060, hx + 0.060, sy * 0.868, sy * 0.890, 0.782, 0.814, mats["chrome_bright"], bevel=0.006))
+        add_op(fast_cyl(f"_tpl_tx_fmir_base_{int(sy)}", tmp_col, (1.68, sy * 0.74, 0.858), 0.025, 0.022, mats["rubber_wet"], verts=14, bevel=0.004))
+        add_op(bkit.add_neon_tube_path(
+            f"_tpl_tx_fmir_stalk_{int(sy)}", tmp_col,
+            [(1.68, sy * 0.74, 0.862), (1.67, sy * 0.78, 0.945), (1.65, sy * 0.815, 1.022), (1.63, sy * 0.835, 1.062)],
             radius=0.0125, mat=mats["chrome_bright"]
-        )
-        fmir_stalk.parent = root
-        fmir_piv = bpy.data.objects.new(f"{AREA}_taxi_{tag}_fmir_piv_{int(sy)}", None)
+        ))
+        fmir_piv = bpy.data.objects.new(f"_tpl_tx_fmir_piv_{int(sy)}", None)
         fmir_piv.location = (1.62, sy * 0.84, 1.094)
         fmir_piv.rotation_euler = (0.0, 0.0, sy * math.radians(-16.0))
-        col.objects.link(fmir_piv); fmir_piv.parent = root
-        # Sculpted rounded chrome dome mirror shell catching crisp night highlights!
+        tmp_col.objects.link(fmir_piv); fmir_piv.parent = root; extra_empties.append(fmir_piv)
         bm_fm = bmesh.new()
         bmesh.ops.create_uvsphere(bm_fm, u_segments=20, v_segments=14, radius=1.0)
         for v in bm_fm.verts:
             if v.co.x < 0.0:
-                v.co.x *= 0.25  # flat mirror-glass side facing backward (-X)
+                v.co.x *= 0.25
             v.co.x *= 0.056
             v.co.y *= 0.088
             v.co.z *= 0.054
         bmesh.ops.recalc_face_normals(bm_fm, faces=bm_fm.faces)
-        me_fm = bpy.data.meshes.new(f"{AREA}_taxi_{tag}_fmir_hsg_{int(sy)}_me")
+        me_fm = bpy.data.meshes.new(f"_tpl_tx_fmir_hsg_{int(sy)}_me")
         bm_fm.to_mesh(me_fm); bm_fm.free()
-        o_fm = bpy.data.objects.new(f"{AREA}_taxi_{tag}_fmir_hsg_{int(sy)}", me_fm)
+        o_fm = bpy.data.objects.new(f"_tpl_tx_fmir_hsg_{int(sy)}", me_fm)
         o_fm.data.materials.append(mats["chrome_bright"])
-        set_smooth(o_fm); col.objects.link(o_fm); o_fm.parent = fmir_piv
-        fast_box(f"{AREA}_taxi_{tag}_fmir_rim_{int(sy)}", col, -0.020, -0.010, -0.078, 0.078, -0.044, 0.044, mats["rubber_wet"], bevel=0.004).parent = fmir_piv
-        fast_box(f"{AREA}_taxi_{tag}_fmir_gl_{int(sy)}", col, -0.022, -0.015, -0.070, 0.070, -0.038, 0.038, mats["lamp_reflector"], bevel=0.002).parent = fmir_piv
+        set_smooth(o_fm); tmp_col.objects.link(o_fm); add_op(o_fm, parent=fmir_piv)
+        add_op(fast_box(f"_tpl_tx_fmir_rim_{int(sy)}", tmp_col, -0.020, -0.010, -0.078, 0.078, -0.044, 0.044, mats["rubber_wet"], bevel=0.004), parent=fmir_piv)
+        add_op(fast_box(f"_tpl_tx_fmir_gl_{int(sy)}", tmp_col, -0.022, -0.015, -0.070, 0.070, -0.038, 0.038, mats["lamp_reflector"], bevel=0.002), parent=fmir_piv)
 
-    # Detailed sculpted two-part windshield wiper arms, pivot bosses & rubber blades resting cleanly on glass!
     for wi, (wy0, wy1, wy2) in enumerate(((-0.44, -0.10, +0.20), (+0.12, +0.38, +0.62))):
-        fast_cyl(f"{AREA}_taxi_{tag}_wpiv_{wi}", col, (1.07, wy0, 0.922), 0.014, 0.024, mats["dark_iron"], verts=10).parent = root
-        bkit.add_neon_tube_path(
-            f"{AREA}_taxi_{tag}_warm_{wi}", col,
-            [(1.07, wy0, 0.930), (1.01, wy1, 0.975), (0.955, wy2, 1.028)],
-            radius=0.0075, mat=mats["dark_iron"]
-        ).parent = root
-        bkit.add_neon_tube_path(
-            f"{AREA}_taxi_{tag}_wbld_{wi}", col,
-            [(1.03, wy0 + 0.14, 0.952), (0.98, wy1 + 0.08, 0.992), (0.945, wy2 + 0.04, 1.032)],
-            radius=0.0060, mat=mats["rubber_wet"]
-        ).parent = root
+        add_op(fast_cyl(f"_tpl_tx_wpiv_{wi}", tmp_col, (1.07, wy0, 0.922), 0.014, 0.024, mats["dark_iron"], verts=10))
+        add_op(bkit.add_neon_tube_path(f"_tpl_tx_warm_{wi}", tmp_col, [(1.07, wy0, 0.930), (1.01, wy1, 0.975), (0.955, wy2, 1.028)], radius=0.0075, mat=mats["dark_iron"]))
+        add_op(bkit.add_neon_tube_path(f"_tpl_tx_wbld_{wi}", tmp_col, [(1.03, wy0 + 0.14, 0.952), (0.98, wy1 + 0.08, 0.992), (0.945, wy2 + 0.04, 1.032)], radius=0.0060, mat=mats["rubber_wet"]))
 
-    # Exhaust tailpipe
-    fast_cyl(f"{AREA}_taxi_{tag}_exhaust", col, (-2.26, -0.52, 0.23), 0.026, 0.18, mats["weathered_steel"], rot=(0, math.pi * 0.5, 0), verts=10).parent = root
+    add_op(fast_cyl("_tpl_tx_exhaust", tmp_col, (-2.26, -0.52, 0.23), 0.026, 0.18, mats["weathered_steel"], rot=(0, math.pi * 0.5, 0), verts=10))
 
     # ------------------------------------------------------------------
-    # G. RECESSED HORIZONTAL-SLAT CHROME CROWN COMFORT GRILLE & MULTI-ELEMENT LAMPS!
+    # G. RECESSED HORIZONTAL-SLAT CHROME GRILLE (FITTED CLEANLY BETWEEN ENLARGED HEADLAMPS!)
     # ------------------------------------------------------------------
-    # Recessed dark grille backing + chrome surround frame + 6 crisp HORIZONTAL chrome slats + prominent oval Toyota emblem!
-    fast_box(f"{AREA}_taxi_{tag}_gr_back", col, 2.20, 2.268, -0.43, 0.43, 0.555, 0.745, mats["lamp_housing"], bevel=0.005).parent = root
-    fast_box(f"{AREA}_taxi_{tag}_gr_t", col, 2.24, 2.290, -0.44, 0.44, 0.734, 0.758, mats["chrome"], bevel=0.005).parent = root
-    fast_box(f"{AREA}_taxi_{tag}_gr_b", col, 2.24, 2.290, -0.44, 0.44, 0.542, 0.566, mats["chrome"], bevel=0.005).parent = root
+    add_op(fast_box("_tpl_tx_gr_back", tmp_col, 2.20, 2.268, -0.408, 0.408, 0.548, 0.752, mats["lamp_housing"], bevel=0.005))
+    add_op(fast_box("_tpl_tx_gr_t", tmp_col, 2.24, 2.292, -0.414, 0.414, 0.740, 0.764, mats["chrome"], bevel=0.005))
+    add_op(fast_box("_tpl_tx_gr_b", tmp_col, 2.24, 2.292, -0.414, 0.414, 0.534, 0.558, mats["chrome"], bevel=0.005))
     for sy in (-1.0, 1.0):
-        fast_box(f"{AREA}_taxi_{tag}_gr_s_{int(sy)}", col, 2.24, 2.290, sy * 0.42, sy * 0.442, 0.545, 0.756, mats["chrome"], bevel=0.005).parent = root
-    # 6 crisp horizontal bright chrome Crown Comfort YXS10 grille slats + subtle vertical support ribs
+        add_op(fast_box(f"_tpl_tx_gr_s_{int(sy)}", tmp_col, 2.24, 2.292, sy * 0.396, sy * 0.414, 0.536, 0.762, mats["chrome"], bevel=0.005))
     for k in range(6):
-        gz_s = 0.576 + k * 0.029
-        fast_box(f"{AREA}_taxi_{tag}_hslat_{k:02d}", col, 2.256, 2.288, -0.422, 0.422, gz_s - 0.0055, gz_s + 0.0055, mats["chrome_bright"], bevel=0.002).parent = root
-    for gy_v in (-0.24, 0.0, +0.24):
-        fast_box(f"{AREA}_taxi_{tag}_vrib_{gy_v:+.2f}", col, 2.248, 2.274, gy_v - 0.005, gy_v + 0.005, 0.562, 0.738, mats["dark_iron"]).parent = root
-    # Prominent sculpted 3D oval chrome Toyota center front grille emblem
-    _add_toyota_emblem("front_emblem", 2.294, 0.652, face_sign=+1.0, rx=0.054, rz=0.038)
+        gz_s = 0.572 + k * 0.031
+        add_op(fast_box(f"_tpl_tx_hslat_{k:02d}", tmp_col, 2.256, 2.290, -0.400, 0.400, gz_s - 0.0055, gz_s + 0.0055, mats["chrome_bright"], bevel=0.002))
+    for gy_v in (-0.22, 0.0, +0.22):
+        add_op(fast_box(f"_tpl_tx_vrib_{gy_v:+.2f}", tmp_col, 2.248, 2.274, gy_v - 0.005, gy_v + 0.005, 0.554, 0.744, mats["dark_iron"]))
+    _add_toyota_emblem("front_emblem", 2.296, 0.650, face_sign=+1.0, rx=0.054, rz=0.038)
 
-    # Rear bright chrome trunk garnish bar above license plate
-    fast_box(f"{AREA}_taxi_{tag}_rtrim", col, -2.286, -2.250, -0.38, 0.38, 0.745, 0.775, mats["chrome_bright"], bevel=0.004).parent = root
+    add_op(fast_box("_tpl_tx_rtrim", tmp_col, -2.286, -2.250, -0.38, 0.38, 0.745, 0.775, mats["chrome_bright"], bevel=0.004))
 
-    _taxi_optics(col, mats, root, tag, braking)
+    _taxi_optics_template(tmp_col, mats, root, opaque_objs, brake_int_objs, tail_int_objs, lenses_front, lenses_rear_brake, lenses_rear_tail)
 
-    # ------------------------------------------------------------------
-    # H. ICONIC YELLOW REAR HK LICENSE PLATE ('JW 7283') & WHITE FRONT PLATE
-    # ------------------------------------------------------------------
-    fast_box(f"{AREA}_taxi_{tag}_pr_frame", col, -2.286, -2.255, -0.17, 0.17, 0.545, 0.735, mats["rubber_wet"], bevel=0.005).parent = root
-    make_decal_plane(
-        f"{AREA}_taxi_{tag}_plate_rear", col,
-        0.31, 0.185, mats[rear_plate_key],
-        loc=(-2.290, 0.0, 0.64),
-        rot=(0.0, 0.0, -math.pi * 0.5)
-    ).parent = root
-    make_decal_plane(
-        f"{AREA}_taxi_{tag}_plate_front", col,
-        0.44, 0.115, mats["plate_white"],
-        loc=(2.314, 0.0, 0.355),
-        rot=(0.0, 0.0, +math.pi * 0.5)
-    ).parent = root
+    # Rear license plate frame & white front plate (common across all taxis!)
+    add_op(fast_box("_tpl_tx_pr_frame", tmp_col, -2.286, -2.255, -0.17, 0.17, 0.545, 0.735, mats["rubber_wet"], bevel=0.005))
+    add_op(make_decal_plane("_tpl_tx_plate_front", tmp_col, 0.44, 0.115, mats["plate_white"], loc=(2.314, 0.0, 0.355), rot=(0.0, 0.0, +math.pi * 0.5)))
 
-    # ------------------------------------------------------------------
-    # I. 4 FULL-SIZE 15" GROUNDED MULTI-SPOKE WHEELS WITH BRAKE DISCS & VOLUMETRIC MIST SPRAY!
-    # ------------------------------------------------------------------
+    # Bake merged template meshes (all in taxi-root local space -> 100% exact Object coords!)
+    bpy.context.view_layer.update()
+    rel_inv = root.matrix_world.inverted()
+    me_body_opaque = _merge_objs_to_multimat_mesh(opaque_objs, f"{AREA}_tpl_taxi_body_opaque_me", rel_inv)
+    me_body_glass = _merge_objs_to_multimat_mesh(glass_objs, f"{AREA}_tpl_taxi_body_glass_me", rel_inv)
+    me_decals_common = _merge_objs_to_multimat_mesh(decals_common_objs, f"{AREA}_tpl_taxi_decals_common_me", rel_inv)
+    me_decals_fender5 = _merge_objs_to_multimat_mesh(decals_fender5_objs, f"{AREA}_tpl_taxi_decals_fender5_me", rel_inv)
+    me_forhire_left = _merge_objs_to_multimat_mesh(forhire_left_objs, f"{AREA}_tpl_taxi_forhire_left_me", rel_inv)
+    me_forhire_right = _merge_objs_to_multimat_mesh(forhire_right_objs, f"{AREA}_tpl_taxi_forhire_right_me", rel_inv)
+    me_brake_int = _merge_objs_to_multimat_mesh(brake_int_objs, f"{AREA}_tpl_taxi_brake_int_me", rel_inv)
+    me_tail_int = _merge_objs_to_multimat_mesh(tail_int_objs, f"{AREA}_tpl_taxi_tail_int_me", rel_inv)
+
+    # Extract shared lens specs (mesh, loc, rot) — each lens keeps its own local bounding box for Generated coords!
+    def _extract_lens_specs(pairs):
+        specs = []
+        for sfx, lo in pairs:
+            specs.append((sfx, lo.data, tuple(lo.location), tuple(lo.rotation_euler)))
+        return specs
+
+    front_lens_specs = _extract_lens_specs(lenses_front)
+    rear_brake_specs = _extract_lens_specs(lenses_rear_brake)
+    rear_tail_specs = _extract_lens_specs(lenses_rear_tail)
+
+    # One shared rear license plate quad mesh (material assigned per taxi via object material slot link!)
+    me_plate_rear = bpy.data.meshes.new(f"{AREA}_tpl_taxi_plate_rear_me")
+    hw_p, hh_p = 0.31 * 0.5, 0.185 * 0.5
+    me_plate_rear.from_pydata([(-hw_p, 0.0, -hh_p), (hw_p, 0.0, -hh_p), (hw_p, 0.0, hh_p), (-hw_p, 0.0, hh_p)], [], [(0, 1, 2, 3)])
+    me_plate_rear.uv_layers.new(name="UVMap")
+    for i_u, uv_p in enumerate(((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))):
+        me_plate_rear.uv_layers.active.data[i_u].uv = uv_p
+    me_plate_rear.materials.append(mats["plate_y1"])
+
+    # Cleanly remove temporary template construction objects & collection
+    all_tmp = (
+        opaque_objs + glass_objs + decals_common_objs + decals_fender5_objs
+        + forhire_left_objs + forhire_right_objs + brake_int_objs + tail_int_objs
+        + [o for _, o in lenses_front] + [o for _, o in lenses_rear_brake] + [o for _, o in lenses_rear_tail]
+        + extra_empties + [root]
+    )
+    seen_ids = set()
+    for o in all_tmp:
+        if id(o) in seen_ids:
+            continue
+        seen_ids.add(id(o))
+        bpy.data.objects.remove(o, do_unlink=True)
+    bpy.context.scene.collection.children.unlink(tmp_col)
+    bpy.data.collections.remove(tmp_col)
+
+    tpl = dict(
+        body_opaque=me_body_opaque,
+        body_glass=me_body_glass,
+        decals_common=me_decals_common,
+        decals_fender5=me_decals_fender5,
+        forhire_left=me_forhire_left,
+        forhire_right=me_forhire_right,
+        brake_int=me_brake_int,
+        tail_int=me_tail_int,
+        plate_rear=me_plate_rear,
+        front_lenses=front_lens_specs,
+        rear_brake_lenses=rear_brake_specs,
+        rear_tail_lenses=rear_tail_specs,
+    )
+    _TAXI_TEMPLATE_CACHE["crown_comfort"] = tpl
+    return tpl
+
+
+def build_hk_taxi(col, mats, tag, x, y, yaw_deg, rear_plate_key="plate_y1", braking=True, spray_mode=None, forhire_side="left", fender_5seats=True):
+    """Instances a sculpted, automotive-grade Hong Kong Toyota Crown Comfort taxi from ONE shared
+    template mesh set (slashing 1,415 unique taxi meshes down to < 30 across all 5 taxis!) while keeping
+    per-taxi rear license plate material, wheel rotation, practical lights & rain splash distinct."""
+    rad = math.radians(yaw_deg)
+    ca, sa = math.cos(rad), math.sin(rad)
+    wb_half = 1.38
+    tw_half = 0.7525
+    z_fl = ground.z(x + wb_half * ca - tw_half * sa, y + wb_half * sa + tw_half * ca)
+    z_fr = ground.z(x + wb_half * ca + tw_half * sa, y + wb_half * sa - tw_half * ca)
+    z_rl = ground.z(x - wb_half * ca - tw_half * sa, y - wb_half * sa + tw_half * ca)
+    z_rr = ground.z(x - wb_half * ca + tw_half * sa, y - wb_half * sa - tw_half * ca)
+    z_front = 0.5 * (z_fl + z_fr)
+    z_rear = 0.5 * (z_rl + z_rr)
+    z_left = 0.5 * (z_fl + z_rl)
+    z_right = 0.5 * (z_fr + z_rr)
+    z_mid = 0.25 * (z_fl + z_fr + z_rl + z_rr) + 0.004
+    pitch = math.atan2(z_rear - z_front, 2.0 * wb_half)
+    roll = math.atan2(z_left - z_right, 2.0 * tw_half)
+
+    root = bpy.data.objects.new(f"{AREA}_taxi_{tag}_root", None)
+    root.location = (x, y, z_mid)
+    root.rotation_euler = (roll, pitch, rad)
+    col.objects.link(root)
+
+    tpl = _get_taxi_template(mats)
+
+    def _inst(sfx, me, loc=(0.0, 0.0, 0.0), rot=(0.0, 0.0, 0.0), shadow=True):
+        o = bpy.data.objects.new(f"{AREA}_taxi_{tag}_{sfx}", me)
+        o.location = loc
+        o.rotation_euler = rot
+        o.visible_shadow = shadow
+        col.objects.link(o)
+        o.parent = root
+        return o
+
+    _inst("body_opaque", tpl["body_opaque"])
+    _inst("body_glass", tpl["body_glass"])
+    _inst("decals_common", tpl["decals_common"], shadow=False)
+    if fender_5seats:
+        _inst("decals_fender5", tpl["decals_fender5"], shadow=False)
+    _inst("forhire", tpl["forhire_right"] if forhire_side == "right" else tpl["forhire_left"], shadow=False)
+    _inst("rear_int", tpl["brake_int"] if braking else tpl["tail_int"])
+
+    # Shared fluted lens instances (individual local bounds preserve Generated-coord parabolic falloff!)
+    for sfx, lme, lloc, lrot in tpl["front_lenses"]:
+        _inst(sfx, lme, loc=lloc, rot=lrot)
+    for sfx, lme, lloc, lrot in (tpl["rear_brake_lenses"] if braking else tpl["rear_tail_lenses"]):
+        _inst(sfx, lme, loc=lloc, rot=lrot)
+
+    # Per-taxi yellow rear HK license plate (shares 1 mesh datablock with object-linked material slot!)
+    o_pr = _inst("plate_rear", tpl["plate_rear"], loc=(-2.290, 0.0, 0.64), rot=(0.0, 0.0, -math.pi * 0.5))
+    o_pr.material_slots[0].link = 'OBJECT'
+    o_pr.material_slots[0].material = mats[rear_plate_key]
+
+    # Practical headlamps / brake lights per hero taxi
+    for sy in (-1, 1):
+        pre = f"{AREA}_taxi_{tag}_{sy}_"
+        if tag == "corridor_C":
+            _vehicle_practical(col, root, pre + "brake_light", sy, brake=True)
+        if tag == "hero_A":
+            _vehicle_practical(col, root, pre + "halogen_spot", sy, brake=False, beam_energy=330.0)
+        elif tag == "bg_D":
+            _vehicle_practical(col, root, pre + "halogen_spot", sy, brake=False, beam_energy=150.0)
+
+    # 4 Full-Size 15" Grounded Multi-Spoke Wheels (reusing 3 shared wheel meshes!)
+    wheel_r = 0.312
+    wheel_w = 0.215
     wheel_pivs = []
     for wx in (-wb_half, wb_half):
         for sy in (-1.0, 1.0):
-            # Planted flush Crown Comfort stance (outer tire face at +-0.86m, NOT tucked/recessed!)
             wy = sy * (0.860 - wheel_w * 0.5)
             wp = _make_sculpted_wheel(
                 col, mats, f"{AREA}_taxi_{tag}_w_{wx:.1f}_{int(sy)}",
@@ -3431,29 +3674,28 @@ def build_hk_taxi(col, mats, tag, x, y, yaw_deg, rear_plate_key="plate_y1", brak
 
     # Arcing Backlit Front-Tire Water Splash Fan (Shot 01 KF 3627) OR Soft Exhaust + Wet Tire Mist (Shot 05 LD 7281)!
     if spray_mode == "front_left":
-        # 1) Curved 3D arcing splash ribbons flaring upward & backward from front-left tire contact patch!
-        #    (ZERO flat rectangular cards, ZERO floating white confetti dots!)
-        for ri, (length, height, flare_y, pitch_lift, z_base) in enumerate((
-            (1.28, 0.40, 0.24, 0.09, 0.015),
-            (1.12, 0.34, 0.36, 0.06, 0.010),
-            (0.95, 0.28, 0.14, 0.12, 0.020),
-        )):
-            bm_sp = bmesh.new()
-            uv_sp = bm_sp.loops.layers.uv.new("UVMap")
-            nu, nv = 16, 6
+        # 1) 4 Curved 3D arcing splash ribbons flaring upward & backward from front-left tire contact patch
+        #    (merged into 1 clean mesh, ~2.5x stronger backlit visibility, ZERO floating white confetti dots!)
+        bm_sp = bmesh.new()
+        uv_sp = bm_sp.loops.layers.uv.new("UVMap")
+        nu, nv = 16, 6
+        for length, height, flare_y, pitch_lift, z_base, y_off in (
+            (1.42, 0.44, 0.28, 0.11, 0.012, 0.870),  # Primary high backlit arcing spray curtain
+            (1.24, 0.38, 0.42, 0.08, 0.008, 0.880),  # Outer wide flaring spray veil
+            (1.06, 0.32, 0.16, 0.13, 0.018, 0.862),  # Inner wheel-arch hugging mist fan
+            (1.36, 0.19, 0.34, 0.03, 0.006, 0.878),  # Low frothy contact-patch wet road wake
+        ):
             grid_sp = []
             for iu in range(nu + 1):
                 u = iu / nu
-                # Origin near rolling front-left tire contact patch (wb_half - 0.10, +0.86, z_base), sweeping back (-X)
-                px = (wb_half - 0.10) - length * u
-                py_c = 0.875 + flare_y * (u ** 0.78)
-                arc_z = pitch_lift * math.sin(min(1.0, u * 1.05) * math.pi * 0.85)
+                px = (wb_half - 0.06) - length * u
+                py_c = y_off + flare_y * (u ** 0.76)
+                arc_z = pitch_lift * math.sin(min(1.0, u * 1.05) * math.pi * 0.86)
                 col_v = []
                 for iv in range(nv + 1):
                     v = iv / nv
-                    # Gentle outward curtain curve along height so ribbon wraps naturally in 3D
-                    py = py_c + 0.065 * math.sin(v * math.pi * 0.65) * (0.4 + 0.6 * u)
-                    pz = z_base + arc_z + height * v * (0.55 + 0.45 * math.sin(min(1.0, u * 1.15) * math.pi * 0.8))
+                    py = py_c + 0.072 * math.sin(v * math.pi * 0.65) * (0.4 + 0.6 * u)
+                    pz = z_base + arc_z + height * v * (0.55 + 0.45 * math.sin(min(1.0, u * 1.15) * math.pi * 0.82))
                     col_v.append(bm_sp.verts.new((px, py, pz)))
                 grid_sp.append(col_v)
             for iu in range(nu):
@@ -3463,19 +3705,19 @@ def build_hk_taxi(col, mats, tag, x, y, yaw_deg, rear_plate_key="plate_y1", brak
                     v0, v1 = iv / nv, (iv + 1) / nv
                     for lp, uv in zip(f.loops, ((u0, v0), (u1, v0), (u1, v1), (u0, v1))):
                         lp[uv_sp].uv = uv
-            bmesh.ops.recalc_face_normals(bm_sp, faces=bm_sp.faces)
-            me_sp = bpy.data.meshes.new(f"{AREA}_taxi_{tag}_spray_fan_{ri}_me")
-            bm_sp.to_mesh(me_sp); bm_sp.free()
-            o_sp = bpy.data.objects.new(f"{AREA}_taxi_{tag}_spray_fan_{ri}", me_sp)
-            o_sp.data.materials.append(mats["water_spray_card"])
-            set_smooth(o_sp)
-            o_sp.visible_shadow = False
-            col.objects.link(o_sp); o_sp.parent = root
+        bmesh.ops.recalc_face_normals(bm_sp, faces=bm_sp.faces)
+        me_sp = bpy.data.meshes.new(f"{AREA}_taxi_{tag}_spray_fan_me")
+        bm_sp.to_mesh(me_sp); bm_sp.free()
+        o_sp = bpy.data.objects.new(f"{AREA}_taxi_{tag}_spray_fan", me_sp)
+        o_sp.data.materials.append(mats["water_spray_card"])
+        set_smooth(o_sp)
+        o_sp.visible_shadow = False
+        col.objects.link(o_sp); o_sp.parent = root
 
         # 2) Forward-scattering volumetric spray mist core hugging road right behind front-left contact patch!
         for mi, (mloc, mscale, mrot) in enumerate((
-            ((wb_half - 0.32, +0.94, 0.095), (0.78, 0.24, 0.18), (math.radians(-4.0), math.radians(8.0), math.radians(-12.0))),
-            ((wb_half - 0.78, +1.03, 0.125), (0.94, 0.30, 0.22), (math.radians(-3.0), math.radians(5.0), math.radians(-14.0))),
+            ((wb_half - 0.30, +0.96, 0.115), (0.86, 0.28, 0.22), (math.radians(-4.0), math.radians(8.0), math.radians(-12.0))),
+            ((wb_half - 0.82, +1.08, 0.145), (1.04, 0.34, 0.26), (math.radians(-3.0), math.radians(5.0), math.radians(-14.0))),
         )):
             bm_ms = bmesh.new()
             bmesh.ops.create_uvsphere(bm_ms, u_segments=16, v_segments=12, radius=0.5)
@@ -3491,7 +3733,6 @@ def build_hk_taxi(col, mats, tag, x, y, yaw_deg, rear_plate_key="plate_y1", brak
             o_ms.visible_shadow = False
             col.objects.link(o_ms); o_ms.parent = root
     elif spray_mode == "rear":
-        # Subtle low-density translucent exhaust vapor curling from tailpipe + wet rear-tire road mist behind LD 7281!
         for ei, (eloc, escale, erot) in enumerate((
             ((-2.56, -0.52, 0.25), (0.95, 0.48, 0.38), (0.0, math.radians(-8.0),  math.radians(4.0))),
             ((-3.12, -0.46, 0.36), (1.35, 0.72, 0.56), (0.0, math.radians(-12.0), math.radians(10.0))),
@@ -4841,7 +5082,8 @@ def build_hk_hawker_stall(
             _add_menu_board(f"menu_{mi}", mloc, mrz, clamp_post=cpost, m_scale=msc)
     else:
         if menu_pos == "left_front":
-            m_loc = (-hw + 0.30, -hd - 0.055, 1.65 + canopy_lift)
+            # Lowered 15cm below awning valance so top line ('咖喱魚蛋 $15') + top bezel read 100% unclipped in Shots 01 & 04!
+            m_loc = (-hw + 0.30, -hd - 0.055, 1.50 + canopy_lift)
             cpost = (-hw + 0.02, -hd + 0.02)
         else:
             m_loc = (+hw + 0.045, -0.06, 1.76 + canopy_lift)
@@ -5533,6 +5775,8 @@ def _animate_taxi(root, wheel_pivs, keyframes, wheel_r=0.312):
 def build():
     ensure_textures()
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    bkit.clear_caches()
+    _clear_prop_caches()
     col = bkit.make_collection(AREA)
     mats = build_materials()
 
@@ -5612,23 +5856,23 @@ def build():
         (1800, +56.0, 11.57,  0.0),
     ])
 
-    # Taxi D (Shot 06 Small Front-Facing Red-and-Silver HK Taxi with glowing warm-white headlights facing -X toward #408!):
-    # Hidden far offscreen east during Shots 01, 04 & 05 (f1..f1185), glides cleanly into (+12.2, 5.75, yaw=180 deg)
-    # for f1220..f1320 so Shot 06's far-left wet lane matches Gold 06's small front-facing taxi cleanly!
+    # Taxi D (Shot 06 Front-Facing Red-and-Silver HK Taxi on left wet street u=0.01..0.11 at yaw=-122 deg!):
+    # Hidden far offscreen east during Shots 01, 04 & 05 (f1..f1153 at x=72.0), glides cleanly into (+15.2, 5.58, yaw=180 deg)
+    # for f1220..f1320 so Shot 06's left wet lane displays its glowing warm headlights & wet red Crown Comfort body!
     taxi_d_root, taxi_d_wheels = build_hk_taxi(
-        col, mats, "bg_D", x=+12.2, y=5.75, yaw_deg=180.0,
+        col, mats, "bg_D", x=+15.2, y=5.58, yaw_deg=180.0,
         rear_plate_key="plate_y3", braking=False, spray_mode=None, forhire_side="left", fender_5seats=False
     )
     _animate_taxi(taxi_d_root, taxi_d_wheels, [
-        (1,    67.0, 5.60, 180),
-        (1153, 67.0, 5.60, 180),
-        (1204, 19.5, 5.60, 180),
-        (1220, +12.2,  5.75, 180.0),  # Arrives cleanly on far-left edge of Shot 06 facing -X!
-        (1260, +12.2,  5.75, 180.0),  # Shot 06 TACK-SHARP small front-facing red HK taxi with glowing headlights!
-        (1320, +12.2,  5.75, 180.0),
-        (1460, -18.0,  5.75, 180.0),
-        (1580, -44.0,  5.75, 180.0),
-        (1800, -44.0,  5.75, 180.0),
+        (1,    72.0, 5.60, 180.0),
+        (1153, 72.0, 5.60, 180.0),
+        (1204, 22.0, 5.60, 180.0),
+        (1220, +15.2, 5.58, 180.0),   # Arrives cleanly on left wet street of Shot 06 facing -X!
+        (1260, +15.2, 5.58, 180.0),   # Shot 06 TACK-SHARP red HK taxi with glowing warm headlights (u=0.01..0.11 @ yaw=-122)!
+        (1320, +15.2, 5.58, 180.0),
+        (1460, -18.0, 5.62, 180.0),
+        (1580, -44.0, 5.62, 180.0),
+        (1800, -44.0, 5.62, 180.0),
     ])
 
     # Distant West Street Taxi (far eastbound lane at x=-18.0, collision-free from exiting Taxi A & Taxi B!)
@@ -5658,8 +5902,8 @@ def build():
     # & prominent labeled seafood crates (東星斑 / 龍蝦 / 鮮蝦 stacked cleanly beside patrons in Shot 04!)
     build_hk_hawker_stall(
         col, mats, "cafe_corner_1", x=-4.15, y=11.58, yaw_deg=0.0,
-        menu_pos="left_front", menu_rot_z=0.0, width=1.98, canopy_lift=0.08,
-        valance_drop=0.18, awning_slope=0.52, stall_scale=(1.15, 1.02, 1.15)
+        menu_pos="left_front", menu_rot_z=0.0, width=1.98, canopy_lift=0.11,
+        valance_drop=0.15, awning_slope=0.52, stall_scale=(1.15, 1.02, 1.15)
     )
     # Left seafood crate stack (Shot 01 & 04 left edge, matching Gold 01!)
     build_plastic_crate(col, mats, "cafe_l", -5.68, 11.65, 0.0, 4.0, "crate_green")
@@ -5757,6 +6001,47 @@ def build():
     build_hk_newsstand_rack(col, mats, x=+12.2, y=14.6, yaw_deg=0.0)
     build_alley_clutter_and_leaves(col, mats)
     build_right_side_streetlife(col, mats)
+
+    # 9. Pure-bmesh Static Curve Conversion & Material-Grouped Static Mesh Batching:
+    #    Collapses thousands of static railings, crates, stall struts, bus/scooter/sign parts & cables
+    #    from ~5,771 objects down to < 500 objects while preserving 100% of UVs, ray-visibility flags,
+    #    Generated-coord fluted lenses, local-Z weathered assets & named hero check objects!
+    local_z_keep_mats = {
+        f"{AREA}_hk_bin_orange",
+        f"{AREA}_foam_box_base",
+        f"{AREA}_bus_gold",
+        f"{AREA}_bus_red",
+        f"{AREA}_bus_cream",
+    }
+
+    def _static_exclude(o):
+        nm = o.name
+        if "_taxi_" in nm:
+            return True
+        if "_menu_0" in nm or "_ofb_s6_fish_open_" in nm or "_openfish_s6_fish_open_" in nm:
+            return True
+        if "_bulb_" in nm or "_waffles" in nm or "_tarp" in nm:
+            return True
+        if o.type == "MESH" and o.data:
+            for ms in o.material_slots:
+                m = ms.material
+                if m is None:
+                    continue
+                if "_lens_" in m.name or m.name in local_z_keep_mats:
+                    return True
+        return False
+
+    conv_c = _convert_static_curves_to_meshes(col, exclude_fn=_static_exclude)
+    merged_n, batch_n, pruned_e = bkit.batch_static_meshes(col, f"{AREA}_batch", exclude_fn=_static_exclude)
+    print(f"STREET_PROPS STATIC BATCHING: converted_curves={conv_c}, merged={merged_n}, batches={batch_n}, pruned_empties={pruned_e}", flush=True)
+
+    # Clear Python cache references before purging zero-user orphan datablocks!
+    _clear_prop_caches()
+    bkit.clear_caches()
+    for datablocks in (bpy.data.meshes, bpy.data.curves, bpy.data.materials):
+        for db in list(datablocks):
+            if db.users == 0:
+                datablocks.remove(db)
 
     bkit.publish(AREA, col)
 

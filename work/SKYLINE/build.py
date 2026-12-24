@@ -820,26 +820,30 @@ def main():
     beacon_mat = bkit.make_simple_pbr(nm("beacon_ruby"), (0.90, 0.14, 0.10), rough=0.2, emit=(0.95, 0.14, 0.10), emit_strength=28.0)
 
     # =========================================================================
-    # 0. ROUND 9 UNPLUGGED SHOT 03 CENTRAL SKY CANYON (y = 95..185m)
-    #    STRICTLY CLEAR central sky slot (|x| < 5.5m for ALL y < 90m -> ZERO plugging
-    #    buildings!) AND keep dead-center Shot 03 sightline open to deep dark rainy
-    #    Hong Kong night sky! Slender staggered distant skyscrapers sit far back
-    #    (y = 98..182m), partially flanking the left & right edges of the sky slot
-    #    and fading softly into rainy atmospheric mist (Gold 03 atmospheric vertigo!).
+    # 0. ROUND 10 SHOT 03 CENTRAL SKY-SLOT DISTANT HIGH-RISES (y = 88..172m)
+    #    6 dark slender distant Hong Kong towers mathematically framed into the
+    #    central sky slot (left & right edges + lower-mid center peering subtly
+    #    through rainy night mist, leaving upper-center night sky cleanly open!)
+    #    with tiny crisp warm-lit & cool-lit apartment window pinpricks!
     # =========================================================================
+    sky_slot_mats = [
+        make_hk_tower_mat("tw_slot_0", base_col=(0.022, 0.023, 0.025), win_w=1.45, story_h=2.85, win_density=0.25, win_strength=3.40, refuge_every=14.0, fin_every=5.0, flat_span=2.2, seed_offset=81.3),
+        make_hk_tower_mat("tw_slot_1", base_col=(0.020, 0.022, 0.024), win_w=1.60, story_h=2.95, win_density=0.23, win_strength=3.10, refuge_every=16.0, fin_every=6.0, flat_span=2.6, seed_offset=93.7),
+    ]
     canyon_towers = [
-        # (cx, cy, w, d, h, style, beacon) — ALL strictly y >= 95m and flanking left/right of open center sky!
-        # Left flank of Shot 03 sky canyon (peeking gracefully in from left edge, x_max <= -3.8m)
-        (-10.2, 102.0,  8.2,  9.5, 138.0, "stepped",      True),   # x=[-14.5, -5.9]
-        ( -9.4, 134.0,  9.2, 10.5, 166.0, "recessed_bay", False),  # x=[-14.5, -4.3]
-        (-14.2, 170.0, 10.8, 12.0, 192.0, "stepped",      True),   # x=[-19.9, -8.5]
-        # Right flank of Shot 03 sky canyon (peeking gracefully in from right edge, x_min >= +8.8m)
-        ( 14.0, 104.0,  8.6,  9.8, 148.0, "recessed_bay", False),  # x=[ +9.3, +18.7]
-        ( 17.6, 138.0,  9.8, 11.0, 174.0, "stepped",      True),   # x=[+12.5, +22.7]
-        ( 21.8, 176.0, 11.6, 12.5, 198.0, "cruciform",    True),   # x=[+14.1, +29.5]
+        # (cx, cy, w, d, h, style, beacon) — projected into Shot 03 sky slot (x_ndc in [-0.08, +0.115])!
+        # Left flank towers framing left edge of central sky slot (up to ~85-91% H)
+        ( -8.4,  92.0,  7.6,  8.5, 132.0, "stepped",      True),
+        ( -5.0, 118.0,  7.4,  9.0, 152.0, "recessed_bay", False),
+        # Right flank towers framing right edge of central sky slot (up to ~84-93% H)
+        ( 11.4,  94.0,  8.0,  9.0, 140.0, "recessed_bay", False),
+        (  9.4, 126.0,  8.2,  9.5, 162.0, "stepped",      True),
+        # Distant lower-mid mist-veiled towers peering subtly into lower half of central slot (upper-center OPEN sky!)
+        (  1.6, 138.0,  7.2,  8.5, 108.0, "slab",         False),
+        ( -1.8, 166.0,  8.4,  9.5, 134.0, "stepped",      False),
     ]
     for ci, (cx, cy, w, d, h, sty, bcn) in enumerate(canyon_towers):
-        build_hk_tower(f"canyon_{ci}", col, cx, cy, w, d, h, tower_mats[(ci * 2) % len(tower_mats)], roof_mat, beacon_mat, style=sty, has_beacon=bcn)
+        build_hk_tower(f"canyon_{ci}", col, cx, cy, w, d, h, sky_slot_mats[ci % len(sky_slot_mats)], roof_mat, beacon_mat, style=sty, has_beacon=bcn)
 
     # =========================================================================
     # 1. STAGGERED MULTI-WIDTH HONG KONG HIGH-RISE WALL BEHIND TONG LAU (y = 45..182m)
@@ -1076,6 +1080,10 @@ def main():
     add_haze_card("haze_e_1", col, ( 58.0, -35.0), ( 58.0,  55.0), 18.0, 130.0, haze_cor)
     add_haze_card("haze_e_2", col, ( 92.0, -45.0), ( 92.0,  65.0), 18.0, 165.0, haze_mid)
     add_haze_card("haze_w_1", col, (-62.0, -35.0), (-62.0,  55.0), -1.0, 130.0, haze_near)
+
+    # Round 10 Technical Architecture Batching: collapse ~983 static tower/prop meshes -> < 90 objects!
+    merged_s, created_s, pruned_s = bkit.batch_static_meshes(col, f"{PREFIX}_batch", max_objs_per_batch=500)
+    print(f"SKYLINE BATCHED: merged={merged_s}, created={created_s}, pruned={pruned_s}, remaining={len(col.all_objects)}", flush=True)
 
     bkit.publish(PREFIX, col)
 

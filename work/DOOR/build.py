@@ -103,16 +103,18 @@ def make_chipped_green_wood_mat(name):
     h_wear.clamp = True
     nt.links.new(abs_hz.outputs["Value"], h_wear.inputs["Value"])
 
-    # Panel bevel/molding crevice edge wear boost using local AO inversion!
-    ao_edge = nt.nodes.new("ShaderNodeAmbientOcclusion")
-    ao_edge.inputs["Distance"].default_value = 0.045
+    # Panel bevel/molding crevice edge wear boost using fast procedural micro-noise (shader_ao=0!)
+    ns_edge = nt.nodes.new("ShaderNodeTexNoise")
+    ns_edge.inputs["Scale"].default_value = 26.0
+    ns_edge.inputs["Detail"].default_value = 6.0
+    nt.links.new(w_pos, ns_edge.inputs["Vector"])
     edge_wear = nt.nodes.new("ShaderNodeMapRange")
-    edge_wear.inputs["From Min"].default_value = 0.55
-    edge_wear.inputs["From Max"].default_value = 0.95
-    edge_wear.inputs["To Min"].default_value = 0.09
+    edge_wear.inputs["From Min"].default_value = 0.42
+    edge_wear.inputs["From Max"].default_value = 0.78
+    edge_wear.inputs["To Min"].default_value = 0.08
     edge_wear.inputs["To Max"].default_value = 0.0
     edge_wear.clamp = True
-    nt.links.new(ao_edge.outputs["AO"], edge_wear.inputs["Value"])
+    nt.links.new(ns_edge.outputs["Fac"], edge_wear.inputs["Value"])
 
     wear_b0 = nt.nodes.new("ShaderNodeMath"); wear_b0.operation = "MAXIMUM"
     nt.links.new(z_kick.outputs["Result"], wear_b0.inputs[0])
@@ -199,15 +201,20 @@ def make_chipped_green_wood_mat(name):
     nt.links.new(grime_z.outputs["Result"], grime_mix.inputs["Factor"])
     nt.links.new(col_mix.outputs[2], grime_mix.inputs[6])
 
-    # Crevice AO darkening
-    ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
-    ao.inputs["Distance"].default_value = 0.14
+    # Procedural crevice grime darkening (shader_ao=0!)
+    grime_var = nt.nodes.new("ShaderNodeMapRange")
+    grime_var.inputs["From Min"].default_value = 0.25
+    grime_var.inputs["From Max"].default_value = 0.80
+    grime_var.inputs["To Min"].default_value = 0.68
+    grime_var.inputs["To Max"].default_value = 1.00
+    grime_var.clamp = True
+    nt.links.new(ns_tone.outputs["Fac"], grime_var.inputs["Value"])
     ao_mix = nt.nodes.new("ShaderNodeMix")
     ao_mix.data_type = "RGBA"
     ao_mix.blend_type = "MULTIPLY"
     ao_mix.inputs["Factor"].default_value = 0.48
     nt.links.new(grime_mix.outputs[2], ao_mix.inputs[6])
-    nt.links.new(ao.outputs["Color"], ao_mix.inputs[7])
+    nt.links.new(grime_var.outputs["Result"], ao_mix.inputs[7])
     nt.links.new(ao_mix.outputs[2], bsdf.inputs["Base Color"])
 
     # Roughness: rain-damp satin oil paint with vertical wood-grain sheen breakup (~0.20..0.46),
@@ -276,8 +283,6 @@ def make_aged_brass_mat(name):
     ns.inputs["Roughness"].default_value = 0.65
     nt.links.new(tc.outputs["Object"], ns.inputs["Vector"])
 
-    ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
-    ao.inputs["Distance"].default_value = 0.06
     tarn = nt.nodes.new("ShaderNodeMapRange")
     tarn.inputs["From Min"].default_value = 0.35
     tarn.inputs["From Max"].default_value = 0.72
@@ -289,10 +294,17 @@ def make_aged_brass_mat(name):
     mix_b.inputs[7].default_value = (0.24, 0.18, 0.07, 1.0)  # dark oxidized bronze-brown patina
     nt.links.new(tarn.outputs["Result"], mix_b.inputs["Factor"])
 
+    pat_d = nt.nodes.new("ShaderNodeMapRange")
+    pat_d.inputs["From Min"].default_value = 0.25
+    pat_d.inputs["From Max"].default_value = 0.78
+    pat_d.inputs["To Min"].default_value = 0.72
+    pat_d.inputs["To Max"].default_value = 1.00
+    pat_d.clamp = True
+    nt.links.new(ns.outputs["Fac"], pat_d.inputs["Value"])
     mix_ao = nt.nodes.new("ShaderNodeMix"); mix_ao.data_type = "RGBA"; mix_ao.blend_type = "MULTIPLY"
-    mix_ao.inputs["Factor"].default_value = 0.45
+    mix_ao.inputs["Factor"].default_value = 0.40
     nt.links.new(mix_b.outputs[2], mix_ao.inputs[6])
-    nt.links.new(ao.outputs["Color"], mix_ao.inputs[7])
+    nt.links.new(pat_d.outputs["Result"], mix_ao.inputs[7])
     nt.links.new(mix_ao.outputs[2], bsdf.inputs["Base Color"])
 
     bsdf.inputs["Metallic"].default_value = 0.90
@@ -1130,6 +1142,74 @@ def build():
 
     # --- 5. BAKE SMOOTH INWARD SWING & WRITE core/door.json ---
     bake_door_animation(pivot)
+
+    # --- 6. ROUND 10 TECHNICAL BATCHING: static hallway/frame + rigid per-pivot leaf sub-meshes (< 80 objects!) ---
+    def _batch_rigid_children(parent_obj, prefix_tag):
+        bpy.context.view_layer.update()
+        p_inv = parent_obj.matrix_world.inverted()
+        groups = {}
+        for ch in list(parent_obj.children):
+            if ch.type != "MESH" or ch.data is None or ch.modifiers:
+                continue
+            if ch.animation_data and (ch.animation_data.action or ch.animation_data.drivers):
+                continue
+            mats_c = [ms.material for ms in ch.material_slots]
+            if len(mats_c) != 1 or mats_c[0] is None:
+                continue
+            groups.setdefault(mats_c[0].name, []).append(ch)
+        for mname, objs in groups.items():
+            if len(objs) < 2:
+                continue
+            mat_m = bpy.data.materials.get(mname)
+            bm_out = bmesh.new()
+            uv_dst = bm_out.loops.layers.uv.new("UVMap")
+            for o in objs:
+                bm_s = bmesh.new()
+                bm_s.from_mesh(o.data)
+                mloc = p_inv @ o.matrix_world
+                bmesh.ops.transform(bm_s, matrix=mloc, verts=bm_s.verts)
+                if mloc.determinant() < 0:
+                    bmesh.ops.reverse_faces(bm_s, faces=bm_s.faces)
+                uv_s = bm_s.loops.layers.uv.active
+                vmap = {v.index: bm_out.verts.new(v.co) for v in bm_s.verts}
+                bm_out.verts.ensure_lookup_table()
+                for f in bm_s.faces:
+                    try:
+                        nf = bm_out.faces.new([vmap[v.index] for v in f.verts])
+                        nf.smooth = f.smooth
+                        if uv_s is not None:
+                            for ls, ld in zip(f.loops, nf.loops):
+                                ld[uv_dst].uv = ls[uv_s].uv
+                    except ValueError:
+                        pass
+                bm_s.free()
+            safe_m = "".join(c if c.isalnum() or c == "_" else "_" for c in mname)[:28]
+            bname = f"{prefix_tag}_{safe_m}"
+            me_out = bpy.data.meshes.new(bname + "_me")
+            bm_out.to_mesh(me_out)
+            bm_out.free()
+            if mat_m:
+                me_out.materials.append(mat_m)
+            bo = bpy.data.objects.new(bname, me_out)
+            bo.parent = parent_obj
+            col.objects.link(bo)
+            for o in objs:
+                old_me = o.data
+                bpy.data.objects.remove(o, do_unlink=True)
+                if old_me and old_me.users == 0:
+                    bpy.data.meshes.remove(old_me)
+
+    _batch_rigid_children(pivot, f"{AREA}_leaf_batch")
+    scr_piv = bpy.data.objects.get("DOOR_screen_hinge")
+    if scr_piv:
+        _batch_rigid_children(scr_piv, f"{AREA}_screen_batch")
+
+    merged_d, created_d, pruned_d = bkit.batch_static_meshes(
+        col, f"{AREA}_static_batch",
+        exclude_fn=lambda o: o.name.startswith("DOOR_hinge") or o.name.startswith("DOOR_screen") or (o.parent is not None),
+        max_objs_per_batch=500,
+    )
+    print(f"DOOR BATCHED: static_merged={merged_d}, created={created_d}, pruned={pruned_d}, remaining={len(col.all_objects)}", flush=True)
 
     bkit.publish(AREA, col)
 

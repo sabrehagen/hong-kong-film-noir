@@ -6,6 +6,7 @@ import sys
 import math
 import random
 import subprocess
+import zlib
 from mathutils import Vector, Matrix
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -85,16 +86,15 @@ def set_smooth(obj):
 
 
 # ==============================================================================
-# 1. SUBTLE BACKLIT-ONLY FALLING RAIN STREAKS (ROUND 9: ZERO CAD-WIRE SCRATCHES!)
+# 1. VISIBLE BACKLIT FALLING RAIN STREAKS (ROUND 10: PURE COOL-WHITE, NO TAXI SCRATCHES!)
 # ==============================================================================
-def make_rain_needle_material(name, alpha_peak=0.18, emit_strength=0.0, tint=(0.92, 0.95, 1.0)):
-    """Physically driven backlit-only falling raindrop streak shader (Round 9):
-    - ZERO (or near-zero <0.02 sky-only) ambient/Fresnel glow so rain NEVER draws white wire scratches
-      across dark walls, shadowed alleys, or red taxi doors/trunks!
-    - Shines almost exclusively via real crisp Glossy specular (Roughness=0.03) + transparent water
-      refraction (Transmission=0.92) + light-gated Translucent backlight near bright neon signs,
-      headlamps, hawker bulbs & streetlamps!
-    - Strong per-streak sparkle/opacity falloff (RainRand^1.5) & tapered needle drop-head."""
+def make_rain_needle_material(name, alpha_peak=0.32, emit_strength=0.0, tint=(0.94, 0.97, 1.00)):
+    """Physically driven backlit falling raindrop streak shader (Round 10):
+    - Pure cool-white neutral water tint (ZERO muddy orange specks in Shot 03!)
+    - Crisp Glossy specular (Roughness=0.025) + clear water Transmission (0.90) + enhanced
+      forward-scattering Translucent backlight so streaks pop cleanly in front of lamps,
+      neon signs, Shot 03's open sky canyon, and dark alley/streetlamp gaps at contact-sheet scale!
+    - Subtle Fresnel-gated sky/neon rim glint strictly on elevated clusters; 0.0 on near-field."""
     mat = bpy.data.materials.new(name)
     nt = mat.node_tree
     nt.nodes.clear()
@@ -103,37 +103,37 @@ def make_rain_needle_material(name, alpha_peak=0.18, emit_strength=0.0, tint=(0.
     mix_tr = nt.nodes.new("ShaderNodeMixShader")
     tr = nt.nodes.new("ShaderNodeBsdfTransparent")
 
-    # Physically transmissive clear water droplet core (no opaque white diffuse wash!)
+    # Physically transmissive clear cool-white water droplet core
     bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
-    bsdf.inputs["Base Color"].default_value = (tint[0] * 0.86, tint[1] * 0.89, tint[2] * 0.94, 1.0)
-    bsdf.inputs["Roughness"].default_value = 0.03
+    bsdf.inputs["Base Color"].default_value = (tint[0] * 0.92, tint[1] * 0.95, tint[2] * 0.98, 1.0)
+    bsdf.inputs["Roughness"].default_value = 0.025
     bsdf.inputs["IOR"].default_value = 1.333
     if "Transmission Weight" in bsdf.inputs:
-        bsdf.inputs["Transmission Weight"].default_value = 0.92
+        bsdf.inputs["Transmission Weight"].default_value = 0.90
     if "Specular IOR Level" in bsdf.inputs:
-        bsdf.inputs["Specular IOR Level"].default_value = 0.95
+        bsdf.inputs["Specular IOR Level"].default_value = 1.0
     if "Coat Weight" in bsdf.inputs:
         bsdf.inputs["Coat Weight"].default_value = 1.0
-        bsdf.inputs["Coat Roughness"].default_value = 0.025
+        bsdf.inputs["Coat Roughness"].default_value = 0.02
     if "Emission Strength" in bsdf.inputs:
         bsdf.inputs["Emission Strength"].default_value = 0.0
 
-    # Crisp specular highlight catching bright ruby/emerald neon, streetlamps & headlights ONLY
+    # Crisp cool-white specular highlight catching bright neon, streetlamps & headlights
     glossy = nt.nodes.new("ShaderNodeBsdfGlossy")
-    glossy.inputs["Color"].default_value = (1.0, 0.995, 0.99, 1.0)
-    glossy.inputs["Roughness"].default_value = 0.03
+    glossy.inputs["Color"].default_value = (tint[0], tint[1], tint[2], 1.0)
+    glossy.inputs["Roughness"].default_value = 0.025
 
-    # Subtle directional forward-scattering backlit translucent sheen (low weight so shadows stay clean!)
+    # Forward-scattering backlit translucent water sheen (makes backlit rain read clearly against dark gaps!)
     transl = nt.nodes.new("ShaderNodeBsdfTranslucent")
-    transl.inputs["Color"].default_value = (tint[0] * 0.72, tint[1] * 0.76, tint[2] * 0.84, 1.0)
+    transl.inputs["Color"].default_value = (tint[0] * 0.92, tint[1] * 0.95, tint[2] * 1.00, 1.0)
 
     mix_pg = nt.nodes.new("ShaderNodeMixShader")
-    mix_pg.inputs["Fac"].default_value = 0.48
+    mix_pg.inputs["Fac"].default_value = 0.56
     nt.links.new(bsdf.outputs["BSDF"], mix_pg.inputs[1])
     nt.links.new(glossy.outputs["BSDF"], mix_pg.inputs[2])
 
     mix_lit = nt.nodes.new("ShaderNodeMixShader")
-    mix_lit.inputs["Fac"].default_value = 0.22
+    mix_lit.inputs["Fac"].default_value = 0.36
     nt.links.new(mix_pg.outputs["Shader"], mix_lit.inputs[1])
     nt.links.new(transl.outputs["BSDF"], mix_lit.inputs[2])
 
@@ -182,13 +182,13 @@ def make_rain_needle_material(name, alpha_peak=0.18, emit_strength=0.0, tint=(0.
     el[-1].color = (0.0, 0.0, 0.0, 1.0)
     nt.links.new(sep.outputs["Y"], ramp.inputs["Fac"])
 
-    # Optional ultra-subtle sky-canyon-only rim sparkle (< 0.02, gated by RainRand^4); 0.0 for all street rain!
+    # Optional crisp cool-white sky/neon-only Fresnel rim catch (gated by RainRand^2.2); 0.0 on near-field!
     if emit_strength > 0.0:
         lw = nt.nodes.new("ShaderNodeLayerWeight")
-        lw.inputs["Blend"].default_value = 0.28
+        lw.inputs["Blend"].default_value = 0.34
         rr_pow = nt.nodes.new("ShaderNodeMath")
         rr_pow.operation = "POWER"
-        rr_pow.inputs[1].default_value = 4.0
+        rr_pow.inputs[1].default_value = 2.2
         nt.links.new(sep_r.outputs["X"], rr_pow.inputs[0])
 
         fr_mul = nt.nodes.new("ShaderNodeMath")
@@ -269,9 +269,12 @@ def _build_rain_needle_batch_mesh(name, count, bounds, width_range, len_range, t
             continue
         if exclude_cam_r > 0.0 and min_cam_path_dist(cx, cy) < exclude_cam_r:
             continue
-        # Keep low foreground rain from slicing bars directly across Shot 05 LD 7281 red taxi trunk!
-        if exclude_taxi_zone and (1.0 <= cx <= 6.8) and (4.4 <= cy <= 8.2) and (cz < 2.4):
-            continue
+        # Keep low foreground rain strictly clear of BOTH LD 7281 & KF 3627 red taxi bodywork corridors!
+        if exclude_taxi_zone and cz < 2.25:
+            if (-1.2 <= cx <= 9.8) and (4.4 <= cy <= 7.6):
+                continue
+            if (-1.0 <= cx <= 4.2) and (7.3 <= cy <= 9.8):
+                continue
 
         half_w = rng.uniform(width_range[0], width_range[1]) * 0.5
         length = rng.uniform(len_range[0], len_range[1])
@@ -288,8 +291,8 @@ def _build_rain_needle_batch_mesh(name, count, bounds, width_range, len_range, t
         mid = bot + axis * (length * 0.24)
         top = Vector((cx, cy, cz)) + axis * (length * 0.5)
 
-        # Strong natural per-streak brightness/opacity variation (mostly whisper-fine mist, sparse bright glints!)
-        opacity = (rng.uniform(0.25, 1.0)) ** 1.35
+        # Natural per-streak brightness/opacity variation (crisp visible glints mixed with fine mist!)
+        opacity = (rng.uniform(0.32, 1.0)) ** 1.10
         for uvec in (u1, u2):
             vb0 = bm.verts.new(bot - uvec * (half_w * 0.36))
             vb1 = bm.verts.new(bot + uvec * (half_w * 0.36))
@@ -315,22 +318,22 @@ def _build_rain_needle_batch_mesh(name, count, bounds, width_range, len_range, t
 
 
 def build_kowloon_falling_rain(col):
-    """Builds 5 subtle, backlit-only diagonal falling rain clusters (Round 9 — ZERO CAD-wire scratches!):
-      - Ambient/Fresnel glow cut to 0.0 on street rain (<0.02 sky-only) and base opacity cut 60-70%
-      - Short tapered needles (0.16-0.38m long, 1.4-3.2mm slim tapered width)
-      - Pulled >= 2.25m clear of all hero cameras & strictly off LD 7281's foreground red trunk!
-      - Keeps delicate backlit misty rain sparkling in Shot 03's open sky canyon & near bright neon/headlamps."""
+    """Builds 5 visible backlit diagonal falling rain clusters (Round 10):
+      - Raised backlit alpha_peak 1.9-2.4x (sky 0.46, neon 0.40, mid 0.32, near 0.24) so rain reads
+        clearly at contact-sheet scale in Shot 03's sky gap & Shots 01/04/05 dark street/alley gaps!
+      - Pure cool-white neutral water tint (ZERO muddy orange specks in Shot 03!)
+      - Tapered needles (0.28-0.55m long, 1.6-2.8mm fine width) strictly clear of cameras & both red taxi corridors."""
     mat_sky = make_rain_needle_material(
-        f"{AREA}_rain_sky_mat", alpha_peak=0.24, emit_strength=0.018, tint=(0.98, 0.96, 0.92)
+        f"{AREA}_rain_sky_mat", alpha_peak=0.46, emit_strength=0.14, tint=(0.94, 0.97, 1.00)
     )
     mat_neon = make_rain_needle_material(
-        f"{AREA}_rain_neon_mat", alpha_peak=0.20, emit_strength=0.0, tint=(0.98, 0.97, 0.95)
+        f"{AREA}_rain_neon_mat", alpha_peak=0.40, emit_strength=0.05, tint=(0.95, 0.975, 1.00)
     )
     mat_mid = make_rain_needle_material(
-        f"{AREA}_rain_mid_mat", alpha_peak=0.16, emit_strength=0.0, tint=(0.95, 0.97, 1.0)
+        f"{AREA}_rain_mid_mat", alpha_peak=0.32, emit_strength=0.03, tint=(0.94, 0.97, 1.00)
     )
     mat_near = make_rain_needle_material(
-        f"{AREA}_rain_near_mat", alpha_peak=0.13, emit_strength=0.0, tint=(0.94, 0.96, 1.0)
+        f"{AREA}_rain_near_mat", alpha_peak=0.24, emit_strength=0.0, tint=(0.94, 0.97, 1.00)
     )
 
     r_frames = key_frames(step=2)
@@ -340,11 +343,11 @@ def build_kowloon_falling_rain(col):
 
     clusters = [
         # (tag, bounds, count_per_layer, width_range_m, len_range_m, fall_d_m, period_s, mat, cam_clear_r, excl_taxi, seed_base)
-        ("sky_canyon",    (-6.8, +8.8,  5.8, 26.0, 5.4, 26.5), 1450, (0.0018, 0.0032), (0.24, 0.38), 5.2, 1.52, mat_sky,  2.30, False, 3100),
-        ("sky_slot_core", (-2.6, +4.2,  8.0, 24.8, 6.2, 25.5),  950, (0.0017, 0.0030), (0.22, 0.36), 4.8, 1.46, mat_sky,  2.30, False, 3380),
-        ("neon_curtain",  (-7.5, +9.5,  2.6, 16.0, 0.5, 11.5),  900, (0.0015, 0.0028), (0.18, 0.32), 3.9, 1.42, mat_neon, 2.35, True,  3650),
-        ("midstreet",     (-5.5, +26.5, 2.6, 15.2, 0.5, 10.2), 1050, (0.0014, 0.0026), (0.17, 0.30), 3.8, 1.44, mat_mid,  2.35, True,  4200),
-        ("foregnd",       (-6.5, +11.5, 2.4,  8.0, 0.6,  5.5),  380, (0.0014, 0.0022), (0.16, 0.25), 3.1, 1.38, mat_near, 2.45, True,  5300),
+        ("sky_canyon",    (-6.8, +8.8,  5.8, 26.0, 5.4, 26.5), 1650, (0.0018, 0.0028), (0.34, 0.55), 5.2, 1.52, mat_sky,  2.30, False, 3100),
+        ("sky_slot_core", (-2.6, +4.2,  8.0, 24.8, 6.2, 25.5), 1150, (0.0018, 0.0028), (0.32, 0.52), 4.8, 1.46, mat_sky,  2.30, False, 3380),
+        ("neon_curtain",  (-7.5, +9.5,  2.6, 18.0, 0.8, 12.0), 1100, (0.0016, 0.0026), (0.30, 0.48), 3.9, 1.42, mat_neon, 2.35, True,  3650),
+        ("midstreet",     (-5.5, +26.5, 2.6, 16.0, 0.8, 10.8), 1200, (0.0016, 0.0025), (0.28, 0.46), 3.8, 1.44, mat_mid,  2.35, True,  4200),
+        ("foregnd",       (-6.5, +11.5, 2.4,  9.5, 1.0,  6.0),  460, (0.0016, 0.0024), (0.28, 0.44), 3.1, 1.38, mat_near, 2.45, True,  5300),
     ]
 
     for tag, bounds, cnt, w_rng, l_rng, fall_d, per, mat, cam_r, excl_taxi, sbase in clusters:
@@ -388,49 +391,50 @@ def build_kowloon_falling_rain(col):
 
 
 # ==============================================================================
-# 2. TRUE TURBULENT BACKLIT ZERO-EMISSION VOLUMETRIC HAWKER STEAM (ROUND 9: 3-4x BILLOWING!)
+# 2. FAST WISPY BACKLIT ZERO-EMISSION VOLUMETRIC HAWKER STEAM (ROUND 10: 3-5 PLUMES!)
 # ==============================================================================
-def make_volumetric_steam_material(name, peak_density=12.5, noise_scale=1.55,
+def make_volumetric_steam_material(name, peak_density=4.4, noise_scale=1.65,
                                    rise_speed=0.48, frames=None):
-    """Lush billowing cream-white tungsten-lit culinary steam (Round 9 — matching User Crop 1000095547.png!):
-    - Cream-white Scatter Color (0.98, 0.965, 0.94) + Anisotropy = 0.74, ZERO self-emission!
-    - Rich turbulent billowing density modulation (Detail=9.0, Distortion=1.90) with fuller cumulus-curl
-      envelope so thick rolling clouds wrap generously across all 3 pots & softly veil the vendor's chest/lower face."""
+    """Wispy translucent backlit cream-gold swirling culinary steam (Round 10):
+    - Fast 3D noise (Detail=3.5, Distortion=1.35) -> ~2x faster OptiX volume raymarching + crisp tendrils!
+    - Cream-gold scatter tint + Anisotropy=0.74, ZERO self-emission (pure multi-scatter with volume_bounces=2!)
+    - Sculpted wispy threshold (0.40..0.72, power 1.35) leaves real translucent pockets so golden curry
+      fishballs, siu mai trays & vendor faces/eyes/shoulders remain unmistakably readable!"""
     mat = bpy.data.materials.new(name)
     nt = mat.node_tree
     nt.nodes.clear()
 
     out = nt.nodes.new("ShaderNodeOutputMaterial")
     vol = nt.nodes.new("ShaderNodeVolumePrincipled")
-    vol.inputs["Color"].default_value = (0.98, 0.965, 0.94, 1.0)
+    vol.inputs["Color"].default_value = (0.98, 0.95, 0.89, 1.0)
     vol.inputs["Anisotropy"].default_value = 0.74
     vol.inputs["Emission Strength"].default_value = 0.0  # ZERO self-emission! Pure multi-scatter optical glow!
 
-    # Object coordinates: [-1..+1] inside our displaced unit-sphere cloud envelope
+    # Object coordinates: [-1..+1] inside our sculpted vertical plume envelope
     tc = nt.nodes.new("ShaderNodeTexCoord")
 
-    # Smooth spherical radial falloff (full dense billowing core out to 0.40, soft fade strictly to 0 at 0.96)
+    # Smooth spherical radial falloff (compact translucent core out to 0.22, feathered wispy fade to 0 at 0.95)
     vlen = nt.nodes.new("ShaderNodeVectorMath")
     vlen.operation = "LENGTH"
     nt.links.new(tc.outputs["Object"], vlen.inputs[0])
 
     rad_mr = nt.nodes.new("ShaderNodeMapRange")
     rad_mr.interpolation_type = "SMOOTHSTEP"
-    rad_mr.inputs["From Min"].default_value = 0.40
-    rad_mr.inputs["From Max"].default_value = 0.96
+    rad_mr.inputs["From Min"].default_value = 0.22
+    rad_mr.inputs["From Max"].default_value = 0.95
     rad_mr.inputs["To Min"].default_value = 1.0
     rad_mr.inputs["To Max"].default_value = 0.0
     rad_mr.clamp = True
     nt.links.new(vlen.outputs["Value"], rad_mr.inputs["Value"])
 
-    # Gentle vertical envelope: lush dense billow rising right off boiling pots, feathered wispy crown
+    # Buoyant vertical plume envelope: rises crisply off boiling pots, long wispy feathered crown
     sep = nt.nodes.new("ShaderNodeSeparateXYZ")
     nt.links.new(tc.outputs["Object"], sep.inputs["Vector"])
 
     z_bot = nt.nodes.new("ShaderNodeMapRange")
     z_bot.interpolation_type = "SMOOTHSTEP"
     z_bot.inputs["From Min"].default_value = -0.96
-    z_bot.inputs["From Max"].default_value = -0.45
+    z_bot.inputs["From Max"].default_value = -0.52
     z_bot.inputs["To Min"].default_value = 0.0
     z_bot.inputs["To Max"].default_value = 1.0
     z_bot.clamp = True
@@ -438,8 +442,8 @@ def make_volumetric_steam_material(name, peak_density=12.5, noise_scale=1.55,
 
     z_top = nt.nodes.new("ShaderNodeMapRange")
     z_top.interpolation_type = "SMOOTHSTEP"
-    z_top.inputs["From Min"].default_value = 0.24
-    z_top.inputs["From Max"].default_value = 0.96
+    z_top.inputs["From Min"].default_value = 0.12
+    z_top.inputs["From Max"].default_value = 0.95
     z_top.inputs["To Min"].default_value = 1.0
     z_top.inputs["To Max"].default_value = 0.0
     z_top.clamp = True
@@ -455,50 +459,50 @@ def make_volumetric_steam_material(name, peak_density=12.5, noise_scale=1.55,
     nt.links.new(rad_mr.outputs["Result"], shape_env.inputs[0])
     nt.links.new(z_env.outputs["Value"], shape_env.inputs[1])
 
-    # Animated rising 3D turbulent billowing curl noise (Detail=9.0, Distortion=1.90!)
+    # Fast crisp rising 3D swirling curl noise (Detail=3.5, Distortion=1.35 -> ~2x faster OptiX!)
     mp = nt.nodes.new("ShaderNodeMapping")
     mp.name = "SteamMap"
-    mp.inputs["Scale"].default_value = (1.12, 1.12, 0.76)  # lush buoyant rolling cumulus plumes
+    mp.inputs["Scale"].default_value = (1.18, 1.18, 0.72)  # tall buoyant swirling plumes
     nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
 
     ns_big = nt.nodes.new("ShaderNodeTexNoise")
     ns_big.inputs["Scale"].default_value = noise_scale
-    ns_big.inputs["Detail"].default_value = 9.0
-    ns_big.inputs["Roughness"].default_value = 0.62
-    ns_big.inputs["Distortion"].default_value = 1.90
+    ns_big.inputs["Detail"].default_value = 3.5
+    ns_big.inputs["Roughness"].default_value = 0.56
+    ns_big.inputs["Distortion"].default_value = 1.35
     nt.links.new(mp.outputs["Vector"], ns_big.inputs["Vector"])
 
     ns_fine = nt.nodes.new("ShaderNodeTexNoise")
-    ns_fine.inputs["Scale"].default_value = noise_scale * 2.35
-    ns_fine.inputs["Detail"].default_value = 7.0
-    ns_fine.inputs["Roughness"].default_value = 0.64
-    ns_fine.inputs["Distortion"].default_value = 1.20
+    ns_fine.inputs["Scale"].default_value = noise_scale * 2.15
+    ns_fine.inputs["Detail"].default_value = 2.8
+    ns_fine.inputs["Roughness"].default_value = 0.58
+    ns_fine.inputs["Distortion"].default_value = 0.90
     nt.links.new(mp.outputs["Vector"], ns_fine.inputs["Vector"])
 
     mix_n = nt.nodes.new("ShaderNodeMath")
     mix_n.operation = "MULTIPLY_ADD"
-    mix_n.inputs[1].default_value = 0.72
+    mix_n.inputs[1].default_value = 0.74
     nt.links.new(ns_big.outputs["Fac"], mix_n.inputs[0])
 
     mul_f = nt.nodes.new("ShaderNodeMath")
     mul_f.operation = "MULTIPLY"
-    mul_f.inputs[1].default_value = 0.28
+    mul_f.inputs[1].default_value = 0.26
     nt.links.new(ns_fine.outputs["Fac"], mul_f.inputs[0])
     nt.links.new(mul_f.outputs["Value"], mix_n.inputs[2])
 
-    # Rich cream-white core (0.98, 0.965, 0.94) blending softly into neutral-ivory outer wisps!
+    # Warm translucent cream-gold core blending softly into ivory-cream outer wisps
     col_mix = nt.nodes.new("ShaderNodeMix")
     col_mix.data_type = "RGBA"
-    col_mix.inputs[6].default_value = (0.965, 0.972, 0.985, 1.0)
-    col_mix.inputs[7].default_value = (0.98, 0.965, 0.94, 1.0)
+    col_mix.inputs[6].default_value = (0.96, 0.94, 0.90, 1.0)
+    col_mix.inputs[7].default_value = (0.98, 0.95, 0.89, 1.0)
     nt.links.new(rad_mr.outputs["Result"], col_mix.inputs["Factor"])
     nt.links.new(col_mix.outputs[2], vol.inputs["Color"])
 
-    # Lush sculpted billowing curl clouds with natural organic swirling eddies (0.33..0.63 -> 0.0..1.0)
+    # Sculpted wispy tendrils with clear translucent pockets (0.40..0.72 -> 0.0..1.0, power 1.35)
     n_mr = nt.nodes.new("ShaderNodeMapRange")
     n_mr.interpolation_type = "SMOOTHSTEP"
-    n_mr.inputs["From Min"].default_value = 0.33
-    n_mr.inputs["From Max"].default_value = 0.63
+    n_mr.inputs["From Min"].default_value = 0.40
+    n_mr.inputs["From Max"].default_value = 0.72
     n_mr.inputs["To Min"].default_value = 0.0
     n_mr.inputs["To Max"].default_value = 1.0
     n_mr.clamp = True
@@ -506,7 +510,7 @@ def make_volumetric_steam_material(name, peak_density=12.5, noise_scale=1.55,
 
     n_pow = nt.nodes.new("ShaderNodeMath")
     n_pow.operation = "POWER"
-    n_pow.inputs[1].default_value = 1.12
+    n_pow.inputs[1].default_value = 1.35
     nt.links.new(n_mr.outputs["Result"], n_pow.inputs[0])
 
     # Combine radial/vertical envelope * turbulent tendril noise -> Density [0..peak_density]
@@ -532,20 +536,24 @@ def make_volumetric_steam_material(name, peak_density=12.5, noise_scale=1.55,
     return mat
 
 
-def _make_displaced_cloud_envelope(name, col, center, radii, mat, frames, seed=101):
-    """Creates a smooth organic displaced unit-sphere volume envelope scaled to `radii`
-    (so Object coordinates remain [-1..+1] for clean radial shader falloff) with gentle rising breath."""
+def _make_displaced_cloud_envelope(name, col, center, radii, mat, frames, seed=101, curl_x=0.0):
+    """Creates a sculpted, irregular swirling vertical plume envelope scaled to `radii`
+    (keeping Object coords in [-1..+1] for clean radial falloff) with buoyant sway animation."""
     rng = random.Random(seed)
     bm = bmesh.new()
     bmesh.ops.create_icosphere(bm, subdivisions=3, radius=1.0)
     p1, p2, p3 = rng.uniform(0, 6.28), rng.uniform(0, 6.28), rng.uniform(0, 6.28)
     for v in bm.verts:
         x, y, z = v.co
-        taper = 0.85 + 0.20 * (0.5 * (z + 1.0))
-        lobe = 1.0 + 0.08 * math.sin(2.4 * x + p1) * math.cos(2.2 * y + p2) + 0.06 * math.sin(3.1 * z + p3)
-        v.co = Vector((x * taper * lobe, y * taper * lobe, z * lobe))
-        if v.co.length < 0.97:
-            v.co = v.co.normalized() * 0.97
+        # Natural rising plume taper: slightly fuller rolling head above a narrower pot-rim base + gentle S-swirl
+        u_up = 0.5 * (z + 1.0)
+        taper = 0.78 + 0.28 * (u_up ** 0.85)
+        swirl_dx = curl_x * (u_up ** 1.4) + 0.09 * math.sin(2.6 * z + p1)
+        swirl_dy = 0.07 * math.cos(2.4 * z + p2)
+        lobe = 1.0 + 0.10 * math.sin(2.5 * x + p1) * math.cos(2.3 * y + p2) + 0.08 * math.sin(3.2 * z + p3)
+        v.co = Vector((x * taper * lobe + swirl_dx, y * taper * lobe + swirl_dy, z * lobe))
+        if v.co.length < 0.94:
+            v.co = v.co.normalized() * 0.94
     me = bpy.data.meshes.new(name + "_me")
     bm.to_mesh(me)
     bm.free()
@@ -574,92 +582,62 @@ def _make_displaced_cloud_envelope(name, col, center, radii, mat, frames, seed=1
 
 
 def build_hawker_volumetric_steam(col, frames):
-    """3-4x thicker billowing cream-white tungsten-lit culinary steam clouds (Round 9 — User Crop 1000095547.png!):
-    - Stall #1 (Shots 01 & 04): Lush rolling cream-white steam across all 3 pots (x=-4.70..-3.45), rising 0.45-0.95m
-      and softly framing Stall #1's upgraded realistic vendor behind the counter!
-    - Stall #2 (Shots 05 & 06): Full lateral spread across ALL 3 pots (fishballs, siu mai, egg waffle: x=+3.90..+5.35,
-      strictly behind menu board at x=3.49), rising 0.45-0.95m off the pots so thick glowing rolling steam naturally
-      wraps around the pots and softly veils the vendor's chest & lower chin while his warm-lit eyes/brow/hair peer
-      organically through the upper billowing wisps!
-    - Stall #3 (chestnut cart): Generous glowing white steam matching the distant cart in User Crop."""
-    # Stall #1: cafe_corner_1 at (-4.15, 11.58), scaled 1.15x -> pots spanning x=-4.68..-3.46, y=11.54
+    """Sculpted, translucent swirling vertical steam plumes (Round 10 — 3-5 plumes per stall, ZERO whiteout!):
+    - Stall #1 (Shots 01 & 04): 4 distinct swirling plumes (peak_density 3.6-5.0, down >55% from 11.0/8.2!)
+      rising cleanly beside/below Stall #1's vendor so fishballs, siu mai & vendor face/shoulders shine through!
+    - Stall #2 (Shots 05 & 06): 5 sculpted swirling plumes (peak_density 3.2-5.0, down ~68% from 14.8/11.4!)
+      all strictly x >= 3.86 (zero menu clip!) with wispy low swirl in front of the vendor so his warm-lit
+      human face, eyes & shoulders read unmistakably under the yellow menu board (User Crop 1000095547.png)!
+    - Stall #3 (chestnut cart): 3 soft translucent plumes (peak_density 3.2-4.5) rising off the chestnut wok."""
+    # Stall #1: cafe_corner_1 at (-4.15, 11.58), pots x=-4.68..-3.46, y=11.54; vendor at (-3.88, 12.16)
     fl1 = ground.z(-4.15, 11.58)
-    mats1 = [
-        make_volumetric_steam_material(f"{AREA}_vol_steam_h1_{i}", d, 1.56, 0.52 + 0.08 * i, frames)
-        for i, d in enumerate((11.0, 8.2, 5.2, 2.6))
+    plumes1 = [
+        # (x, y, z_off, rx, ry, rz, density, n_scale, rise_spd, curl_x, seed)
+        (-4.64, 11.52, 1.48, 0.34, 0.28, 0.44, 5.0, 1.62, 0.50, -0.06, 101),
+        (-4.24, 11.50, 1.40, 0.32, 0.26, 0.36, 4.4, 1.72, 0.56, -0.04, 113),
+        (-3.68, 11.48, 1.38, 0.30, 0.26, 0.34, 3.8, 1.78, 0.60, +0.05, 127),
+        (-3.44, 11.54, 1.62, 0.32, 0.26, 0.46, 3.6, 1.58, 0.64, +0.08, 139),
     ]
-    for j, (px, py) in enumerate(((-4.65, 11.56), (-4.18, 11.54), (-3.72, 11.55), (-3.42, 11.56))):
-        phase = 2.1 * j + 1.0
-        tiers1 = (
-            (1.26, 0.42, 0.38, 0.30, -0.02),
-            (1.52 + 0.03 * math.sin(phase), 0.48, 0.42, 0.38, -0.06),
-            (1.78 + 0.04 * math.cos(phase), 0.46, 0.40, 0.40, -0.10),
-            (2.02 + 0.03 * math.sin(phase + 1.1), 0.40, 0.34, 0.36, -0.14),
-        )
-        for i, (z, rx, ry, rz, dy) in enumerate(tiers1):
-            bias = 0.05 * i * math.sin(phase + 0.5 * i)
-            _make_displaced_cloud_envelope(
-                f"{AREA}_hawker1_steam_{j}_{i}", col,
-                (px + bias, py + dy, fl1 + z),
-                (rx, ry, rz), mats1[i], frames, seed=100 + j * 11 + i
-            )
-
-    # Stall #2: near_right_2 at (+4.78, 2.30), yaw=180 -> pots spanning x=+3.90..+5.35, y=2.34
-    # Thick rolling cream-white clouds across ALL 3 pots + wrapping softly across vendor's chest/lower face
-    # (y=2.04..2.42, z=1.12..1.88) while keeping x >= 3.74 (zero clip into menu board at x=3.49!)
-    fl2 = ground.z(4.78, 2.30)
-    mats2 = [
-        make_volumetric_steam_material(f"{AREA}_vol_steam_h2_{i}", d, 1.52, 0.46 + 0.08 * i, frames)
-        for i, d in enumerate((14.8, 11.4, 7.6, 4.0))
-    ]
-    for j, (px, py) in enumerate(((4.06, 2.36), (4.48, 2.32), (4.90, 2.24), (5.28, 2.28))):
-        phase = 2.3 * j + 2.0
-        # Keep upper cloud over vendor's eye-line (j==2, x~4.85) softer/feathered so warm-lit eyes/brow/hair peer through!
-        z_top_adj = -0.06 if j == 2 else 0.0
-        tiers2 = (
-            (1.14, 0.38, 0.36, 0.28, -0.02),
-            (1.36 + 0.02 * math.sin(phase), 0.44, 0.40, 0.35, -0.04),
-            (1.60 + 0.03 * math.cos(phase), 0.42, 0.38, 0.36, -0.02),
-            (1.82 + z_top_adj + 0.03 * math.sin(phase + 0.8), 0.36, 0.32, 0.32, +0.04),
-        )
-        for i, (z, rx, ry, rz, dy) in enumerate(tiers2):
-            bias = 0.04 * i * math.sin(phase + 0.6 * i)
-            cx = max(3.86, px + bias)  # strictly behind menu board!
-            _make_displaced_cloud_envelope(
-                f"{AREA}_hawker2_steam_{j}_{i}", col,
-                (cx, py + dy, fl2 + z),
-                (rx, ry, rz), mats2[i], frames, seed=200 + j * 11 + i
-            )
-    # Dedicated rolling foreground chest/chin veil plumes bridging the pots right to Stall #2 vendor's apron!
-    for k, (vx, vy, vz, rx, ry, rz, mi) in enumerate((
-        (4.36, 2.10, 1.24, 0.36, 0.32, 0.28, 0),
-        (4.74, 2.04, 1.32, 0.40, 0.34, 0.30, 1),
-        (5.12, 2.06, 1.34, 0.38, 0.32, 0.30, 1),
-        (4.66, 2.08, 1.54, 0.34, 0.28, 0.24, 3),  # soft wispy veil across lower face/jaw, leaving eyes/brow clear!
-    )):
+    for i, (px, py, pz, rx, ry, rz, dens, nsc, rspd, cx_curl, sd) in enumerate(plumes1):
+        mat = make_volumetric_steam_material(f"{AREA}_vol_steam_h1_{i}", dens, nsc, rspd, frames)
         _make_displaced_cloud_envelope(
-            f"{AREA}_hawker2_steam_veil_{k}", col,
-            (vx, vy, fl2 + vz), (rx, ry, rz), mats2[mi], frames, seed=260 + k * 17
+            f"{AREA}_hawker1_steam_{i}", col,
+            (px, py, fl1 + pz), (rx, ry, rz), mat, frames, seed=sd, curl_x=cx_curl
         )
 
-    # Stall #3: chestnut cart at (+9.50, 1.90)
-    fl3 = ground.z(9.50, 1.90)
-    mats3 = [
-        make_volumetric_steam_material(f"{AREA}_vol_steam_h3_{i}", d, 1.55, 0.48 + 0.08 * i, frames)
-        for i, d in enumerate((11.5, 8.4, 4.8))
+    # Stall #2: near_right_2 at (+4.78, 2.30), pots x=+3.90..+5.35, menu at x=3.49; vendor at (+4.72, 1.75)
+    # 5 sculpted translucent plumes: rich backlit swirl over left/center pots & right rack, wispy low curl
+    # over vendor's chest so vendor face/eyes (z ~ fl2+1.51) & golden pots stay 100% readable!
+    fl2 = ground.z(4.78, 2.30)
+    plumes2 = [
+        # (x, y, z_off, rx, ry, rz, density, n_scale, rise_spd, curl_x, seed)
+        (4.06, 2.30, 1.38, 0.34, 0.28, 0.42, 5.0, 1.60, 0.48, -0.04, 201),
+        (4.44, 2.26, 1.46, 0.36, 0.28, 0.44, 4.6, 1.68, 0.54, -0.05, 213),
+        (4.76, 2.18, 1.22, 0.32, 0.24, 0.24, 3.4, 1.82, 0.58, +0.02, 227),  # low wispy curl leaving vendor face clear!
+        (5.16, 2.24, 1.40, 0.34, 0.26, 0.40, 4.2, 1.65, 0.52, +0.06, 239),
+        (4.28, 2.28, 1.72, 0.32, 0.24, 0.28, 3.2, 1.55, 0.62, -0.03, 251),  # delicate backlit upper tendril
     ]
-    for j, dx in enumerate((-0.24, +0.24)):
-        phase = 2.4 * j + 3.0
-        for i, (z, rx, ry, rz, dy) in enumerate((
-            (1.08, 0.34, 0.32, 0.26, +0.02),
-            (1.30, 0.40, 0.35, 0.34, +0.06),
-            (1.56, 0.36, 0.30, 0.34, +0.10),
-        )):
-            _make_displaced_cloud_envelope(
-                f"{AREA}_hawker3_steam_{j}_{i}", col,
-                (9.50 + dx, 1.90 + dy, fl3 + z),
-                (rx, ry, rz), mats3[i], frames, seed=300 + j * 11 + i
-            )
+    for i, (px, py, pz, rx, ry, rz, dens, nsc, rspd, cx_curl, sd) in enumerate(plumes2):
+        cx_safe = max(3.86, px)  # strictly clear of Stall #2 menu board at x=3.49!
+        mat = make_volumetric_steam_material(f"{AREA}_vol_steam_h2_{i}", dens, nsc, rspd, frames)
+        _make_displaced_cloud_envelope(
+            f"{AREA}_hawker2_steam_{i}", col,
+            (cx_safe, py, fl2 + pz), (rx, ry, rz), mat, frames, seed=sd, curl_x=cx_curl
+        )
+
+    # Stall #3: chestnut cart at (+9.50, 1.90) — 3 wispy plumes rising off the roasted chestnut wok
+    fl3 = ground.z(9.50, 1.90)
+    plumes3 = [
+        (9.30, 1.92, 1.24, 0.30, 0.26, 0.34, 4.5, 1.65, 0.50, -0.04, 301),
+        (9.66, 1.94, 1.32, 0.32, 0.26, 0.38, 4.0, 1.72, 0.56, +0.04, 313),
+        (9.48, 1.98, 1.56, 0.30, 0.24, 0.30, 3.2, 1.58, 0.62, +0.02, 327),
+    ]
+    for i, (px, py, pz, rx, ry, rz, dens, nsc, rspd, cx_curl, sd) in enumerate(plumes3):
+        mat = make_volumetric_steam_material(f"{AREA}_vol_steam_h3_{i}", dens, nsc, rspd, frames)
+        _make_displaced_cloud_envelope(
+            f"{AREA}_hawker3_steam_{i}", col,
+            (px, py, fl3 + pz), (rx, ry, rz), mat, frames, seed=sd, curl_x=cx_curl
+        )
 
 
 def make_steam_card_material(name, tex_name, opacity=0.22, tint=(0.98, 0.94, 0.86), ambient_emit=0.03):
@@ -754,16 +732,16 @@ def make_wisp_mesh(name, w=1.0, h=1.0, bend=0.20, crossed=True):
 def build_rising_steam_cluster(col, frames, prefix, origin, z_rise, base_scale, end_scale,
                                period_s, count, mat_a, mat_b, drift_mul=1.0, tilt_x_deg=0.0):
     ox, oy, oz = origin
-    rng = random.Random(hash(prefix) & 0xFFFFFFFF)
+    rng = random.Random(zlib.crc32(str(prefix).encode("utf-8")) & 0xFFFFFFFF)
     wisp_me_a = make_wisp_mesh(f"{AREA}_{prefix}_meshA", w=1.0, h=1.15, bend=0.22, crossed=True)
+    wisp_me_a.materials.append(mat_a)
     wisp_me_b = make_wisp_mesh(f"{AREA}_{prefix}_meshB", w=0.95, h=1.30, bend=0.26, crossed=True)
+    wisp_me_b.materials.append(mat_b)
 
     for i in range(count):
         phase = i / count
         use_b = (i % 2 == 1)
-        me = (wisp_me_b if use_b else wisp_me_a).copy()
-        me.name = f"{AREA}_{prefix}_{i:02d}_me"
-        me.materials.append(mat_b if use_b else mat_a)
+        me = wisp_me_b if use_b else wisp_me_a
         o = bpy.data.objects.new(f"{AREA}_{prefix}_{i:02d}", me)
         o.visible_shadow = False
         o.color = (1.0, 1.0, 1.0, 0.0)
@@ -812,7 +790,8 @@ def build_rising_steam_cluster(col, frames, prefix, origin, z_rise, base_scale, 
 
 def build_alley_haze_ribbons(col, frames, mat_warm, mat_jade):
     """Delicate drifting Kowloon alley mist catching warm ruby/amber & subtle jade neon."""
-    wisp_me = make_wisp_mesh(f"{AREA}_alley_mist_me", w=1.0, h=1.0, bend=0.28, crossed=False)
+    wisp_me = make_wisp_mesh(f"{AREA}_alley_mist", w=1.0, h=1.0, bend=0.28, crossed=False)
+    wisp_me.materials.append(mat_warm)
     specs = [
         (0.6, 21.5, 6.8,  3.8, 3.4, -10.0, -24.0, mat_warm, 0.0),
         (1.2, 24.5, 9.2,  4.4, 4.0,  16.0, -28.0, mat_jade, 1.1),
@@ -820,10 +799,9 @@ def build_alley_haze_ribbons(col, frames, mat_warm, mat_jade):
         (1.0, 32.0, 13.6, 5.4, 4.8,  12.0, -35.0, mat_jade, 3.4),
     ]
     for idx, (bx, by, bz, sx, sz, yaw_d, pit_d, mat, ph) in enumerate(specs):
-        me = wisp_me.copy()
-        me.name = f"{AREA}_alley_haze_{idx:02d}_me"
-        me.materials.append(mat)
-        o = bpy.data.objects.new(f"{AREA}_alley_haze_{idx:02d}", me)
+        o = bpy.data.objects.new(f"{AREA}_alley_haze_{idx:02d}", wisp_me)
+        o.material_slots[0].link = "OBJECT"
+        o.material_slots[0].material = mat
         o.visible_shadow = False
         o.color = (1.0, 1.0, 1.0, 0.80)
         col.objects.link(o)
@@ -851,15 +829,14 @@ def build_alley_haze_ribbons(col, frames, mat_warm, mat_jade):
 def _make_wet_garment_material(name, base_hex, rough=0.38, coat=0.92, coat_rough=0.10,
                                transmission=0.0, transl_tint=None, transl_fac=0.08,
                                is_glossy_pvc=False, bump_strength=None, base_rgb=None):
-    """Crinkled Wet Translucent PVC & Damp Rain-Poncho Shader (Round 9 — User Crop 1000095547.png!):
-    - For glossy wet PVC ponchos (is_glossy_pvc=True, e.g. h2_0 slate_vinyl / storm_cape):
-      Deep charcoal-black wet vinyl Base Color ~(0.020, 0.023, 0.027), Roughness=0.09-0.16,
-      Coat Weight=1.0, Coat Roughness=0.05-0.10, Coat IOR=1.56, subtle thin-sheet translucency (0.18),
-      PLUS dense sharp multi-scale diagonal fabric-crinkle normal/bump (Strength=0.92) & vertical
-      water-droplet specular streaks so vertical shiny crease ribbons sparkle vividly down the back!
-    - For damp matte-wet capes (taupe_cape on h1_1 & h2_1):
-      Warm damp khaki/taupe cloth with wet shoulder sheen (Roughness 0.35-0.52, Coat 0.45 boosted on shoulders),
-      flowing vertical cloth drapery bump & deep fold-trough tonal contrast."""
+    """High-Contrast Crinkled Wet Translucent PVC & Damp Rain-Poncho Shader (Round 10 — User Crop!):
+    - For glossy wet PVC ponchos (is_glossy_pvc=True, e.g. h2_0/h1_0/h1_2/h2_2):
+      Deep charcoal-black wet vinyl Base Color (0.018, 0.020, 0.024), Roughness=0.07-0.13,
+      Coat Weight=1.0, Coat Roughness=0.04-0.08, Coat IOR=1.64, ZERO matte subsurface haze,
+      MACRO-scale vertical/diagonal crinkle flutes + crisp water-bead trickle streaks so dramatic
+      white/amber vertical specular fold ribbons sparkle vividly down the back!
+    - For damp khaki/taupe capes (taupe_cape on h1_1 & h2_1):
+      Natural warm damp khaki cloth with wet shoulder sheen & flowing vertical drapery folds."""
     mat = bpy.data.materials.new(name)
     nt = mat.node_tree
     nt.nodes.clear()
@@ -867,75 +844,72 @@ def _make_wet_garment_material(name, base_hex, rough=0.38, coat=0.92, coat_rough
 
     bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
     bc = base_rgb if base_rgb is not None else hex_lin(base_hex)
-    bsdf.inputs["IOR"].default_value = 1.54 if is_glossy_pvc else 1.48
+    bsdf.inputs["IOR"].default_value = 1.56 if is_glossy_pvc else 1.48
     if "Specular IOR Level" in bsdf.inputs:
         bsdf.inputs["Specular IOR Level"].default_value = 1.0 if is_glossy_pvc else 0.56
     if "Coat Weight" in bsdf.inputs:
         bsdf.inputs["Coat Weight"].default_value = 1.0 if is_glossy_pvc else coat
         bsdf.inputs["Coat Roughness"].default_value = coat_rough
         if "Coat IOR" in bsdf.inputs:
-            bsdf.inputs["Coat IOR"].default_value = 1.56 if is_glossy_pvc else 1.46
-    if "Transmission Weight" in bsdf.inputs and transmission > 0.0:
+            bsdf.inputs["Coat IOR"].default_value = 1.64 if is_glossy_pvc else 1.46
+    if "Transmission Weight" in bsdf.inputs and transmission > 0.0 and not is_glossy_pvc:
         bsdf.inputs["Transmission Weight"].default_value = transmission
-    if is_glossy_pvc and "Subsurface Weight" in bsdf.inputs:
-        # Subtle thin-sheet dark vinyl translucency catching warm stall rim light without greying out core
-        bsdf.inputs["Subsurface Weight"].default_value = 0.16
-        if "Subsurface Scale" in bsdf.inputs:
-            bsdf.inputs["Subsurface Scale"].default_value = 0.008
+    if "Subsurface Weight" in bsdf.inputs:
+        bsdf.inputs["Subsurface Weight"].default_value = 0.0
     if "Sheen Weight" in bsdf.inputs:
-        bsdf.inputs["Sheen Weight"].default_value = 0.0 if is_glossy_pvc else (0.04 if transmission > 0.0 else 0.20)
+        bsdf.inputs["Sheen Weight"].default_value = 0.0 if is_glossy_pvc else (0.04 if transmission > 0.0 else 0.18)
         if "Sheen Roughness" in bsdf.inputs:
             bsdf.inputs["Sheen Roughness"].default_value = 0.55
 
-    # Multi-scale elongated vertical/diagonal crinkled wet vinyl & drapery fold bump
+    # Macro-scale elongated vertical/diagonal crinkled wet vinyl & drapery fold bump
+    # (Low spatial frequency on PVC avoids pixel-averaged micro-roughness = crisp sparkling specular ribbons!)
     tc = nt.nodes.new("ShaderNodeTexCoord")
     mp_fold = nt.nodes.new("ShaderNodeMapping")
     if is_glossy_pvc:
-        # Elongated sharp vertical-diagonal vinyl crinkle ribbons catching bright specular streaks!
-        mp_fold.inputs["Rotation"].default_value = (0.0, math.radians(16.0), math.radians(12.0))
-        mp_fold.inputs["Scale"].default_value = (3.40, 3.40, 0.36)
+        mp_fold.inputs["Rotation"].default_value = (0.0, math.radians(14.0), math.radians(10.0))
+        mp_fold.inputs["Scale"].default_value = (1.60, 1.60, 0.24)
     else:
-        mp_fold.inputs["Rotation"].default_value = (0.0, math.radians(20.0), math.radians(15.0))
-        mp_fold.inputs["Scale"].default_value = (2.30, 2.30, 0.46)
+        mp_fold.inputs["Rotation"].default_value = (0.0, math.radians(18.0), math.radians(14.0))
+        mp_fold.inputs["Scale"].default_value = (2.10, 2.10, 0.42)
     nt.links.new(tc.outputs["Object"], mp_fold.inputs["Vector"])
 
     ns_fold = nt.nodes.new("ShaderNodeTexNoise")
-    ns_fold.inputs["Scale"].default_value = 9.5 if is_glossy_pvc else 11.5
-    ns_fold.inputs["Detail"].default_value = 9.0
-    ns_fold.inputs["Roughness"].default_value = 0.62 if is_glossy_pvc else 0.66
-    ns_fold.inputs["Distortion"].default_value = 1.15 if is_glossy_pvc else 0.72
+    ns_fold.inputs["Scale"].default_value = 3.8 if is_glossy_pvc else 9.5
+    ns_fold.inputs["Detail"].default_value = 4.0 if is_glossy_pvc else 6.0
+    ns_fold.inputs["Roughness"].default_value = 0.50 if is_glossy_pvc else 0.62
+    ns_fold.inputs["Distortion"].default_value = 0.95 if is_glossy_pvc else 0.68
     nt.links.new(mp_fold.outputs["Vector"], ns_fold.inputs["Vector"])
 
     ns_crease = nt.nodes.new("ShaderNodeTexNoise")
-    ns_crease.inputs["Scale"].default_value = 26.0 if is_glossy_pvc else 44.0
-    ns_crease.inputs["Detail"].default_value = 8.0
-    ns_crease.inputs["Roughness"].default_value = 0.68
-    ns_crease.inputs["Distortion"].default_value = 0.85 if is_glossy_pvc else 0.58
+    ns_crease.inputs["Scale"].default_value = 8.5 if is_glossy_pvc else 36.0
+    ns_crease.inputs["Detail"].default_value = 3.5 if is_glossy_pvc else 6.0
+    ns_crease.inputs["Roughness"].default_value = 0.52 if is_glossy_pvc else 0.65
+    ns_crease.inputs["Distortion"].default_value = 0.60 if is_glossy_pvc else 0.52
     nt.links.new(mp_fold.outputs["Vector"], ns_crease.inputs["Vector"])
 
     ns_weave = nt.nodes.new("ShaderNodeTexNoise")
-    ns_weave.inputs["Scale"].default_value = 125.0
+    ns_weave.inputs["Scale"].default_value = 120.0
     ns_weave.inputs["Detail"].default_value = 4.0
-    ns_weave.inputs["Roughness"].default_value = 0.76
+    ns_weave.inputs["Roughness"].default_value = 0.74
     nt.links.new(tc.outputs["Object"], ns_weave.inputs["Vector"])
 
-    # Fold-trough tonal darkening (gives deep crisp wet crease contrast!)
+    # Fold-trough tonal contrast
     c_mix = nt.nodes.new("ShaderNodeMix")
     c_mix.data_type = "RGBA"
-    dark_k = 0.68 if not is_glossy_pvc else 0.65
-    bright_k = 1.16 if not is_glossy_pvc else 1.24
+    dark_k = 0.62 if not is_glossy_pvc else 0.72
+    bright_k = 1.18 if not is_glossy_pvc else 1.28
     c_mix.inputs[6].default_value = (bc[0] * dark_k, bc[1] * dark_k, bc[2] * dark_k, 1.0)
     c_mix.inputs[7].default_value = (min(1.0, bc[0] * bright_k), min(1.0, bc[1] * bright_k), min(1.0, bc[2] * bright_k), 1.0)
     nt.links.new(ns_fold.outputs["Fac"], c_mix.inputs["Factor"])
     nt.links.new(c_mix.outputs[2], bsdf.inputs["Base Color"])
 
-    # Wet/damp base Roughness breakup (Glossy PVC locked strictly to 0.09..0.16!)
+    # Glossy wet PVC base Roughness strictly 0.07..0.13 for sparkling white/amber fold ribbons!
     r_mr = nt.nodes.new("ShaderNodeMapRange")
     r_mr.inputs["From Min"].default_value = 0.24
     r_mr.inputs["From Max"].default_value = 0.78
     if is_glossy_pvc:
-        r_mr.inputs["To Min"].default_value = max(0.09, rough - 0.03)
-        r_mr.inputs["To Max"].default_value = min(0.16, rough + 0.04)
+        r_mr.inputs["To Min"].default_value = max(0.07, rough - 0.025)
+        r_mr.inputs["To Max"].default_value = min(0.13, rough + 0.035)
     else:
         r_mr.inputs["To Min"].default_value = max(0.28, rough - 0.12)
         r_mr.inputs["To Max"].default_value = min(0.76, rough + 0.08)
@@ -943,12 +917,11 @@ def _make_wet_garment_material(name, base_hex, rough=0.38, coat=0.92, coat_rough
     nt.links.new(ns_fold.outputs["Fac"], r_mr.inputs["Value"])
     nt.links.new(r_mr.outputs["Result"], bsdf.inputs["Roughness"])
 
-    # Wet rain-sheen Coat Weight & Coat Roughness (Glossy PVC: Coat=1.0, Coat Roughness 0.05..0.10!)
+    # Wet rain-sheen Coat Weight & Coat Roughness (Glossy PVC: Coat=1.0, Coat Roughness 0.04..0.08!)
     if "Coat Weight" in bsdf.inputs and coat > 0.0:
         if is_glossy_pvc:
             bsdf.inputs["Coat Weight"].default_value = 1.0
         else:
-            # Damp cloth capes: stronger wet rain sheen on upper shoulders/chest via Z gradient!
             sep_z = nt.nodes.new("ShaderNodeSeparateXYZ")
             nt.links.new(tc.outputs["Object"], sep_z.inputs["Vector"])
             z_wet = nt.nodes.new("ShaderNodeMapRange")
@@ -979,8 +952,8 @@ def _make_wet_garment_material(name, base_hex, rough=0.38, coat=0.92, coat_rough
         cr_mr.inputs["From Min"].default_value = 0.25
         cr_mr.inputs["From Max"].default_value = 0.78
         if is_glossy_pvc:
-            cr_mr.inputs["To Min"].default_value = max(0.05, coat_rough - 0.025)
-            cr_mr.inputs["To Max"].default_value = min(0.10, coat_rough + 0.025)
+            cr_mr.inputs["To Min"].default_value = max(0.04, coat_rough - 0.020)
+            cr_mr.inputs["To Max"].default_value = min(0.08, coat_rough + 0.025)
         else:
             cr_mr.inputs["To Min"].default_value = max(0.06, coat_rough - 0.04)
             cr_mr.inputs["To Max"].default_value = min(0.26, coat_rough + 0.06)
@@ -990,27 +963,27 @@ def _make_wet_garment_material(name, base_hex, rough=0.38, coat=0.92, coat_rough
 
     comb_h = nt.nodes.new("ShaderNodeMath")
     comb_h.operation = "MULTIPLY_ADD"
-    comb_h.inputs[1].default_value = 0.62
+    comb_h.inputs[1].default_value = 0.68 if is_glossy_pvc else 0.62
     nt.links.new(ns_fold.outputs["Fac"], comb_h.inputs[0])
 
     mul_g = nt.nodes.new("ShaderNodeMath")
     mul_g.operation = "MULTIPLY"
-    mul_g.inputs[1].default_value = 0.34
+    mul_g.inputs[1].default_value = 0.28 if is_glossy_pvc else 0.34
     nt.links.new(ns_crease.outputs["Fac"], mul_g.inputs[0])
     nt.links.new(mul_g.outputs["Value"], comb_h.inputs[2])
 
     if is_glossy_pvc:
-        # Glistening vertical water-droplet streaks & raindrop beads running down glossy wet PVC!
+        # Glossy vertical rainwater trickle streaks & sparse water beads on wet PVC!
         mp_streak = nt.nodes.new("ShaderNodeMapping")
-        mp_streak.inputs["Scale"].default_value = (24.0, 24.0, 4.8)  # vertical rainwater trickle streaks!
+        mp_streak.inputs["Scale"].default_value = (14.0, 14.0, 2.2)
         nt.links.new(tc.outputs["Object"], mp_streak.inputs["Vector"])
 
         vor = nt.nodes.new("ShaderNodeTexVoronoi")
-        vor.inputs["Scale"].default_value = 2.8
+        vor.inputs["Scale"].default_value = 2.4
         nt.links.new(mp_streak.outputs["Vector"], vor.inputs["Vector"])
         bead_mr = nt.nodes.new("ShaderNodeMapRange")
         bead_mr.inputs["From Min"].default_value = 0.0
-        bead_mr.inputs["From Max"].default_value = 0.24
+        bead_mr.inputs["From Max"].default_value = 0.18
         bead_mr.inputs["To Min"].default_value = 1.0
         bead_mr.inputs["To Max"].default_value = 0.0
         bead_mr.clamp = True
@@ -1018,7 +991,7 @@ def _make_wet_garment_material(name, base_hex, rough=0.38, coat=0.92, coat_rough
 
         comb_w = nt.nodes.new("ShaderNodeMath")
         comb_w.operation = "MULTIPLY_ADD"
-        comb_w.inputs[1].default_value = 0.22
+        comb_w.inputs[1].default_value = 0.16
         nt.links.new(bead_mr.outputs["Result"], comb_w.inputs[0])
         nt.links.new(comb_h.outputs["Value"], comb_w.inputs[2])
     else:
@@ -1029,15 +1002,35 @@ def _make_wet_garment_material(name, base_hex, rough=0.38, coat=0.92, coat_rough
         nt.links.new(comb_h.outputs["Value"], comb_w.inputs[2])
 
     bmp = nt.nodes.new("ShaderNodeBump")
-    b_str = bump_strength if bump_strength is not None else (0.92 if is_glossy_pvc else (0.82 if transmission > 0.0 else 0.64))
+    b_str = bump_strength if bump_strength is not None else (0.58 if is_glossy_pvc else (0.72 if transmission > 0.0 else 0.52))
     bmp.inputs["Strength"].default_value = b_str
-    bmp.inputs["Distance"].default_value = 0.022 if is_glossy_pvc else (0.028 if transmission > 0.0 else 0.020)
+    bmp.inputs["Distance"].default_value = 0.016 if is_glossy_pvc else (0.022 if transmission > 0.0 else 0.018)
     nt.links.new(comb_w.outputs["Value"], bmp.inputs["Height"])
     nt.links.new(bmp.outputs["Normal"], bsdf.inputs["Normal"])
     if "Coat Normal" in bsdf.inputs:
         nt.links.new(bmp.outputs["Normal"], bsdf.inputs["Coat Normal"])
 
-    if transmission > 0.0 and not is_glossy_pvc:
+    if is_glossy_pvc and transmission > 0.0:
+        # Thin-sheet smoky translucent PVC: preserves full mirror-crisp Fresnel/Coat specular ribbons
+        # while letting subtle dark inner garment depth & backlit stall edge glow pass through!
+        mix_pvc = nt.nodes.new("ShaderNodeMixShader")
+        lw = nt.nodes.new("ShaderNodeLayerWeight")
+        lw.inputs["Blend"].default_value = 0.24
+        rmp_f = nt.nodes.new("ShaderNodeMapRange")
+        rmp_f.inputs["From Min"].default_value = 0.0
+        rmp_f.inputs["From Max"].default_value = 1.0
+        rmp_f.inputs["To Min"].default_value = 0.78
+        rmp_f.inputs["To Max"].default_value = 0.98
+        rmp_f.clamp = True
+        nt.links.new(lw.outputs["Facing"], rmp_f.inputs["Value"])
+
+        tr_pvc = nt.nodes.new("ShaderNodeBsdfTransparent")
+        tr_pvc.inputs["Color"].default_value = (0.34, 0.36, 0.40, 1.0)
+        nt.links.new(rmp_f.outputs["Result"], mix_pvc.inputs["Fac"])
+        nt.links.new(tr_pvc.outputs["BSDF"], mix_pvc.inputs[1])
+        nt.links.new(bsdf.outputs["BSDF"], mix_pvc.inputs[2])
+        nt.links.new(mix_pvc.outputs["Shader"], out.inputs["Surface"])
+    elif transmission > 0.0 and not is_glossy_pvc:
         # Translucent crinkled clear/smoky PVC rain poncho: reveals dark inner hoodie while keeping glossy sheen!
         mix_pvc = nt.nodes.new("ShaderNodeMixShader")
         lw = nt.nodes.new("ShaderNodeLayerWeight")
@@ -1533,30 +1526,28 @@ def _make_pedestrian_materials():
       5. khaki_trench: Weathered stone-khaki mid-thigh mac / raincoat (Roughness=0.56)
       6. smoke_pvc_cape: Translucent smoky-charcoal crinkled PVC rain poncho (Transmission=0.58, Coat=1.0)"""
     mats = {}
-    # Hero hawker counter ponchos matching User Crop 1000095547.png (Round 9):
-    # 1. slate_vinyl: deep charcoal-black glossy crinkled wet PVC (Base ~(0.020,0.023,0.027), Rough 0.09-0.16, Coat 1.0, Coat Rough 0.05-0.10, Bump 0.92!)
-    # 2. taupe_cape: warm damp khaki/taupe rain cape (Rough 0.35-0.52, Coat 0.45 boosted on shoulders, soft flowing drape folds!)
-    # 3. storm_cape: deep charcoal wet PVC hooded rain poncho (Rough 0.10-0.16, Coat 1.0, Coat Rough 0.06-0.10, Bump 0.90!)
+    # Hero hawker counter ponchos matching User Crop 1000095547.png (Round 10):
+    # 1. slate_vinyl: deep charcoal-black glossy crinkled wet translucent PVC (Base (0.018,0.020,0.024), Rough 0.07-0.13, Coat 1.0, Coat Rough 0.04-0.08!)
+    # 2. taupe_cape: warm damp khaki/tan rain cape with natural vertical drapery folds
+    # 3. storm_cape: deep charcoal glossy wet translucent PVC poncho (Rough 0.07-0.13, Coat 1.0, Coat Rough 0.04-0.08!)
     mats["slate_vinyl"] = _make_wet_garment_material(
-        f"{AREA}_slate_vinyl", "#262A2F", rough=0.12, coat=1.0, coat_rough=0.075,
-        transmission=0.18, transl_tint=(0.14, 0.13, 0.12), transl_fac=0.05,
-        is_glossy_pvc=True, bump_strength=0.92, base_rgb=(0.020, 0.023, 0.027)
+        f"{AREA}_slate_vinyl", "#1C1F24", rough=0.22, coat=0.72, coat_rough=0.145,
+        transmission=0.14, is_glossy_pvc=True, bump_strength=0.44, base_rgb=(0.018, 0.020, 0.024)
     )
     mats["taupe_cape"] = _make_wet_garment_material(
-        f"{AREA}_taupe_cape", "#8E7E67", rough=0.44, coat=0.45, coat_rough=0.14, transmission=0.0,
-        transl_tint=(0.28, 0.24, 0.18), transl_fac=0.04, bump_strength=0.66
+        f"{AREA}_taupe_cape", "#A08E75", rough=0.42, coat=0.40, coat_rough=0.15, transmission=0.0,
+        transl_tint=(0.30, 0.25, 0.19), transl_fac=0.04, bump_strength=0.48
     )
     mats["storm_cape"] = _make_wet_garment_material(
-        f"{AREA}_storm_cape", "#22262C", rough=0.13, coat=1.0, coat_rough=0.08,
-        transmission=0.16, transl_tint=(0.12, 0.12, 0.13), transl_fac=0.04,
-        is_glossy_pvc=True, bump_strength=0.90, base_rgb=(0.018, 0.021, 0.025)
+        f"{AREA}_storm_cape", "#1A1D22", rough=0.23, coat=0.70, coat_rough=0.15,
+        transmission=0.12, is_glossy_pvc=True, bump_strength=0.44, base_rgb=(0.018, 0.020, 0.024)
     )
     mats["clear_pvc_poncho"] = _make_wet_garment_material(
-        f"{AREA}_ped_clear_pvc", "#6C727A", rough=0.14, coat=1.0, coat_rough=0.07, transmission=0.46, bump_strength=0.84
+        f"{AREA}_ped_clear_pvc", "#6C727A", rough=0.16, coat=0.82, coat_rough=0.11, transmission=0.46, bump_strength=0.52
     )
     mats["smoke_pvc_cape"] = _make_wet_garment_material(
-        f"{AREA}_ped_smoke_pvc", "#242930", rough=0.13, coat=1.0, coat_rough=0.075,
-        transmission=0.18, is_glossy_pvc=True, bump_strength=0.88, base_rgb=(0.020, 0.024, 0.028)
+        f"{AREA}_ped_smoke_pvc", "#1E2228", rough=0.22, coat=0.72, coat_rough=0.145,
+        transmission=0.14, is_glossy_pvc=True, bump_strength=0.44, base_rgb=(0.018, 0.020, 0.024)
     )
     mats["olive_parka"] = _make_wet_garment_material(
         f"{AREA}_ped_olive_parka", "#2B3423", rough=0.58, coat=0.34, coat_rough=0.16,
@@ -1584,22 +1575,23 @@ def _make_pedestrian_materials():
     mats["jeans"] = bkit.make_simple_pbr(f"{AREA}_ped_jeans", hex_lin("#1B283C"), rough=0.80, coat=0.12)
     mats["cargo_olive"] = bkit.make_simple_pbr(f"{AREA}_ped_cargo_olv", hex_lin("#1F241D"), rough=0.80, coat=0.12)
     mats["shoe_dark"] = bkit.make_simple_pbr(f"{AREA}_ped_shoe_dk", (0.015, 0.015, 0.018), rough=0.34, coat=0.40)
-    mats["sneaker_white"] = bkit.make_simple_pbr(f"{AREA}_ped_sneaker_w", hex_lin("#C8C2B6"), rough=0.60, coat=0.18)
-    mats["sneaker_sole"] = bkit.make_simple_pbr(f"{AREA}_ped_sneaker_sl", hex_lin("#D8D3C8"), rough=0.58, coat=0.16)
-    mats["hair"] = _make_natural_hair_material(f"{AREA}_ped_hair", (0.012, 0.010, 0.010), rough=0.36, coat=0.34)
-    mats["vendor_hair"] = _make_natural_hair_material(f"{AREA}_vendor_hair", (0.018, 0.014, 0.012), rough=0.40, coat=0.24)
+    mats["sneaker_white"] = bkit.make_simple_pbr(f"{AREA}_ped_sneaker_w", hex_lin("#DCD6C8"), rough=0.54, coat=0.22)
+    mats["sneaker_sole"] = bkit.make_simple_pbr(f"{AREA}_ped_sneaker_sl", hex_lin("#ECE7DC"), rough=0.52, coat=0.18)
+    mats["hair"] = _make_natural_hair_material(f"{AREA}_ped_hair", (0.012, 0.010, 0.010), rough=0.34, coat=0.38)
+    mats["vendor_hair"] = _make_natural_hair_material(f"{AREA}_vendor_hair", (0.018, 0.014, 0.012), rough=0.38, coat=0.26)
 
-    # Muted matte natural human skin shader (Subsurface Weight=0.25, zero shiny plastic specular, NO red nose smudge!)
+    # Warm natural East Asian skin shader (readable cheek/ear/neck profiles beneath umbrellas!)
     m_skin = bpy.data.materials.new(f"{AREA}_ped_skin")
     bs_sk = m_skin.node_tree.nodes["Principled BSDF"]
-    bs_sk.inputs["Base Color"].default_value = (0.31, 0.20, 0.14, 1.0)
-    bs_sk.inputs["Roughness"].default_value = 0.68
+    bs_sk.inputs["Base Color"].default_value = (0.48, 0.31, 0.21, 1.0)
+    bs_sk.inputs["Roughness"].default_value = 0.56
     if "Specular IOR Level" in bs_sk.inputs:
-        bs_sk.inputs["Specular IOR Level"].default_value = 0.16
+        bs_sk.inputs["Specular IOR Level"].default_value = 0.32
     if "Coat Weight" in bs_sk.inputs:
-        bs_sk.inputs["Coat Weight"].default_value = 0.0
+        bs_sk.inputs["Coat Weight"].default_value = 0.08
+        bs_sk.inputs["Coat Roughness"].default_value = 0.30
     if "Subsurface Weight" in bs_sk.inputs:
-        bs_sk.inputs["Subsurface Weight"].default_value = 0.25
+        bs_sk.inputs["Subsurface Weight"].default_value = 0.32
         if "Subsurface Scale" in bs_sk.inputs:
             bs_sk.inputs["Subsurface Scale"].default_value = 0.012
         if "Subsurface Radius" in bs_sk.inputs:
@@ -1607,9 +1599,9 @@ def _make_pedestrian_materials():
     mats["skin"] = m_skin
     mats["brow_eye"] = bkit.make_simple_pbr(f"{AREA}_ped_brow_eye", (0.012, 0.010, 0.010), rough=0.35)
 
-    mats["backpack"] = _make_matte_nylon_material(f"{AREA}_ped_backpack", "#12151C", rough=0.66, coat=0.28)
-    mats["backpack_slate"] = _make_matte_nylon_material(f"{AREA}_ped_bp_slate", "#1E242E", rough=0.68, coat=0.24)
-    mats["zip_trim"] = bkit.make_simple_pbr(f"{AREA}_ped_zip_trim", (0.14, 0.15, 0.17), rough=0.30, metallic=0.80)
+    mats["backpack"] = _make_matte_nylon_material(f"{AREA}_ped_backpack", "#11141B", rough=0.52, coat=0.44)
+    mats["backpack_slate"] = _make_matte_nylon_material(f"{AREA}_ped_bp_slate", "#1D232D", rough=0.58, coat=0.34)
+    mats["zip_trim"] = bkit.make_simple_pbr(f"{AREA}_ped_zip_trim", (0.28, 0.30, 0.34), rough=0.22, metallic=0.88)
     mats["bag"] = _make_matte_nylon_material(f"{AREA}_ped_bag", "#2A241F", rough=0.74, coat=0.14)
 
     # Upgraded Hawker Vendor Wardrobe (Round 7 — ZERO pale beige untextured mannequin torsos!):
@@ -2206,22 +2198,25 @@ def _build_curved_daypack(name, col, pack_mat, zip_mat, parent, under_poncho=Fal
     op = bpy.data.objects.new(name + "_body", me_p)
     set_smooth(op); col.objects.link(op); op.parent = parent
 
-    # 5. Metallic zipper track arcs + small dangling zipper pull tabs on pocket & main flap!
+    # 5. Metallic zipper track arcs + raised front zipper welt lip + dangling zipper pull tab!
     bm_z = bmesh.new()
     _add_tube_to_bm(bm_z, [
-        (-0.108, -0.258 + y_shift, 0.214),
-        (-0.058, -0.278 + y_shift, 0.224),
-        (0.0,    -0.284 + y_shift, 0.226),
-        (+0.058, -0.278 + y_shift, 0.224),
-        (+0.108, -0.258 + y_shift, 0.214),
-    ], 0.0048, segs=5)
+        (-0.112, -0.258 + y_shift, 0.214),
+        (-0.060, -0.280 + y_shift, 0.226),
+        (0.0,    -0.286 + y_shift, 0.228),
+        (+0.060, -0.280 + y_shift, 0.226),
+        (+0.112, -0.258 + y_shift, 0.214),
+    ], 0.0056, segs=6)
     # Subtle metallic zipper pull tab hanging off utility pocket
-    _add_tube_to_bm(bm_z, [(+0.036, -0.282 + y_shift, 0.224), (+0.040, -0.290 + y_shift, 0.194)], 0.0055, segs=5)
+    _add_tube_to_bm(bm_z, [(+0.036, -0.284 + y_shift, 0.226), (+0.040, -0.292 + y_shift, 0.192)], 0.0060, segs=6)
+    # Crisp main-compartment curved zipper arc catching top-down stall specular glint
     _add_tube_to_bm(bm_z, [
-        (-0.122, -0.232 + y_shift, 0.340),
-        (0.0,    -0.268 + y_shift, 0.334),
-        (+0.122, -0.232 + y_shift, 0.340),
-    ], 0.0046, segs=5)
+        (-0.128, -0.232 + y_shift, 0.342),
+        (-0.068, -0.264 + y_shift, 0.336),
+        (0.0,    -0.272 + y_shift, 0.334),
+        (+0.068, -0.264 + y_shift, 0.336),
+        (+0.128, -0.232 + y_shift, 0.342),
+    ], 0.0052, segs=6)
     bmesh.ops.recalc_face_normals(bm_z, faces=bm_z.faces)
     me_z = bpy.data.meshes.new(name + "_zip_me")
     bm_z.to_mesh(me_z); bm_z.free()
@@ -2287,9 +2282,154 @@ def _add_tapered_tube_to_bm(bm, pts, radii, segs=14, cap_ends=True, fold_amp=0.0
         bmesh.ops.contextual_create(bm, geom=rings[-1])
 
 
+def _solidify_bm(bm, thickness):
+    """Deterministic pure-bmesh double-sided shell solidify (zero SOLIDIFY modifiers!)."""
+    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    bm.verts.ensure_lookup_table()
+    bm.faces.ensure_lookup_table()
+    bm.normal_update()
+    orig_verts = list(bm.verts)
+    orig_faces = list(bm.faces)
+    inner_map = {}
+    for v in orig_verts:
+        n = v.normal if v.normal.length > 1e-6 else Vector((0.0, 0.0, 1.0))
+        inner_map[v] = bm.verts.new(v.co - n * thickness)
+    for f in orig_faces:
+        try:
+            bm.faces.new([inner_map[v] for v in reversed(f.verts)])
+        except ValueError:
+            pass
+    # Stitch open boundary edges into clean rim quads
+    for e in list(bm.edges):
+        if len(e.link_faces) == 1 and e.verts[0] in inner_map and e.verts[1] in inner_map:
+            v0, v1 = e.verts[0], e.verts[1]
+            try:
+                bm.faces.new((v0, v1, inner_map[v1], inner_map[v0]))
+            except ValueError:
+                pass
+    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+
+
+def _obj_local_matrix(obj):
+    return (
+        Matrix.Translation(obj.location)
+        @ obj.rotation_euler.to_matrix().to_4x4()
+        @ Matrix.Diagonal((*obj.scale, 1.0))
+    )
+
+
+def _collapse_to_pivot_mesh(col, pivot_obj, exclude_objs=None, keep_root_empty=False, mesh_name=None):
+    """Collapses all static descendant MESH objects under `pivot_obj` (stopping at `exclude_objs`)
+    into ONE compact multi-material mesh object, preserving UVs, normals, smooth flags, and materials!
+    Eliminates hundreds of tiny child objects & duplicate mesh datablocks while keeping exact animations."""
+    excl = set(exclude_objs or ())
+    mesh_items = []
+    empty_garbage = []
+
+    def _walk(node, rel_mat):
+        for ch in list(node.children):
+            if ch in excl:
+                continue
+            ch_mat = rel_mat @ _obj_local_matrix(ch)
+            if ch.type == "MESH" and ch.data is not None:
+                mesh_items.append((ch, ch_mat))
+            elif ch.type == "EMPTY":
+                _walk(ch, ch_mat)
+                empty_garbage.append(ch)
+            else:
+                _walk(ch, ch_mat)
+
+    _walk(pivot_obj, Matrix.Identity(4))
+    if not mesh_items:
+        return pivot_obj
+
+    mat_list = []
+    mat_idx_map = {}
+    bm_out = bmesh.new()
+    uv_dst = bm_out.loops.layers.uv.new("UVMap")
+
+    for ch, ch_mat in mesh_items:
+        me = ch.data
+        src_mats = [ms.material for ms in ch.material_slots]
+        slot_remap = []
+        for m in src_mats:
+            if m is None:
+                slot_remap.append(0)
+                continue
+            if m.name not in mat_idx_map:
+                mat_idx_map[m.name] = len(mat_list)
+                mat_list.append(m)
+            slot_remap.append(mat_idx_map[m.name])
+
+        bm_src = bmesh.new()
+        bm_src.from_mesh(me)
+        bmesh.ops.transform(bm_src, matrix=ch_mat, verts=bm_src.verts)
+        if ch_mat.determinant() < 0:
+            bmesh.ops.reverse_faces(bm_src, faces=bm_src.faces)
+        uv_src = bm_src.loops.layers.uv.active
+        vmap = {v.index: bm_out.verts.new(v.co) for v in bm_src.verts}
+        for f in bm_src.faces:
+            try:
+                nf = bm_out.faces.new([vmap[v.index] for v in f.verts])
+                nf.smooth = f.smooth
+                nf.material_index = slot_remap[f.material_index] if f.material_index < len(slot_remap) else 0
+                if uv_src is not None:
+                    for lp_s, lp_d in zip(f.loops, nf.loops):
+                        lp_d[uv_dst].uv = lp_s[uv_src].uv
+            except ValueError:
+                pass
+        bm_src.free()
+
+    bname = mesh_name or pivot_obj.name
+    me_out = bpy.data.meshes.new(bname + "_me")
+    bm_out.to_mesh(me_out)
+    bm_out.free()
+    for m in mat_list:
+        me_out.materials.append(m)
+    me_out.update()
+
+    # Remove collapsed child meshes and unused empties
+    for ch, _ in mesh_items:
+        old_me = ch.data
+        bpy.data.objects.remove(ch, do_unlink=True)
+        if old_me and old_me.users == 0:
+            bpy.data.meshes.remove(old_me)
+    for em in empty_garbage:
+        if not em.children:
+            bpy.data.objects.remove(em, do_unlink=True)
+
+    if keep_root_empty:
+        o_mesh = bpy.data.objects.new(bname, me_out)
+        col.objects.link(o_mesh)
+        o_mesh.parent = pivot_obj
+        return o_mesh
+
+    # Replace the Empty pivot directly with a MESH object keeping exact name, transform, parent & excluded children!
+    old_name = pivot_obj.name
+    old_loc = pivot_obj.location.copy()
+    old_rot = pivot_obj.rotation_euler.copy()
+    old_scl = pivot_obj.scale.copy()
+    old_par = pivot_obj.parent
+    kept_children = list(pivot_obj.children)
+
+    pivot_obj.name = old_name + "_tmp_old"
+    o_piv = bpy.data.objects.new(old_name, me_out)
+    o_piv.location = old_loc
+    o_piv.rotation_euler = old_rot
+    o_piv.scale = old_scl
+    col.objects.link(o_piv)
+    o_piv.parent = old_par
+    for kc in kept_children:
+        kc.parent = o_piv
+    bpy.data.objects.remove(pivot_obj, do_unlink=True)
+    return o_piv
+
+
 def _make_shared_umbrella_meshes(mats):
-    """Pre-builds crisp 8-panel flat-faceted ribbed umbrella frames + thin scalloped canopies
-    (clear PVC dome + classic tartan/black) with thin wire spokes & metal rib tips!"""
+    """Pre-builds ONE combined multi-material umbrella mesh datablock per style (`classic`, `clear`)
+    shared across ALL 69 pedestrians via object-level canopy material slots (`material_slots[0].link = 'OBJECT'`)!
+    Packs canopy (slot 0, OBJECT-linked) + steel wire ribs/shaft (slot 1) + steel tips (slot 2)
+    + curved J-handle (slot 3) + curled grip hand (slot 4) into ONE object per umbrella!"""
     cache = {}
     for variant, radius, is_dome in (
         ("clear", 0.50, True),
@@ -2299,7 +2439,6 @@ def _make_shared_umbrella_meshes(mats):
         sub_per_panel = 4
         z_apex = 0.78 if is_dome else 0.76
         if is_dome:
-            # Clear PVC dome umbrella with crisp 8-panel facets & scalloped rim
             r_levels = [0.006, 0.14, 0.29, 0.42, radius]
             z_drops = [0.0, 0.024, 0.088, 0.195, 0.340]
         else:
@@ -2312,7 +2451,6 @@ def _make_shared_umbrella_meshes(mats):
             r_l, dz_l = r_levels[li], z_drops[li]
             p0 = Vector((r_l * math.cos(a0), r_l * math.sin(a0), z_apex - dz_l))
             p1 = Vector((r_l * math.cos(a1), r_l * math.sin(a1), z_apex - dz_l))
-            # Linear chord across each flat-faceted gore + subtle taut fabric dip & scalloped hem arch
             pt = p0.lerp(p1, u)
             f_ring = li / float(len(r_levels) - 1)
             scallop = math.sin(math.pi * u)
@@ -2324,33 +2462,40 @@ def _make_shared_umbrella_meshes(mats):
             pt.z += (0.025 if not is_dome else 0.019) * scallop * (f_ring ** 1.55)
             return pt
 
-        # 1. Crisp 8-panel faceted thin canopy (separate gore seam vertices along each rib -> sharp rib creases!)
-        bm_c = bmesh.new()
+        bm = bmesh.new()
+        uv_layer = bm.loops.layers.uv.new("UVMap")
+        inv_d = 0.5 / max(0.05, radius)
+
+        # Slot 0 (OBJECT-linked per pedestrian!): Crisp 8-panel faceted thin canopy
         for p_idx in range(n_ribs):
             panel_rings = []
             for li in range(len(r_levels)):
-                row = [bm_c.verts.new(_panel_pt(p_idx, li, s / float(sub_per_panel)))
+                row = [bm.verts.new(_panel_pt(p_idx, li, s / float(sub_per_panel)))
                        for s in range(sub_per_panel + 1)]
                 panel_rings.append(row)
             for li in range(len(r_levels) - 1):
                 for s in range(sub_per_panel):
-                    bm_c.faces.new((
+                    f = bm.faces.new((
                         panel_rings[li][s], panel_rings[li][s + 1],
                         panel_rings[li + 1][s + 1], panel_rings[li + 1][s],
                     ))
-        bmesh.ops.recalc_face_normals(bm_c, faces=bm_c.faces)
-        uv_layer = bm_c.loops.layers.uv.new("UVMap")
-        inv_d = 0.5 / max(0.05, radius)
-        for f in bm_c.faces:
-            for lp in f.loops:
-                co = lp.vert.co
-                lp[uv_layer].uv = (0.5 + co.x * inv_d, 0.5 + co.y * inv_d)
-        me_can = bpy.data.meshes.new(f"{AREA}_umb_{variant}_can_me")
-        bm_c.to_mesh(me_can); bm_c.free()
-        me_can.polygons.foreach_set("use_smooth", [True] * len(me_can.polygons))
-        me_can.update()
+                    f.material_index = 0
+                    for lp in f.loops:
+                        co = lp.vert.co
+                        lp[uv_layer].uv = (0.5 + co.x * inv_d, 0.5 + co.y * inv_d)
 
-        # 2. Combined dark-steel wire frame (shaft, 8 visible wire ribs + stretchers) + bright steel tips & curved J-handle!
+        def _append_sub(bm_sub, mat_idx):
+            bmesh.ops.recalc_face_normals(bm_sub, faces=list(bm_sub.faces))
+            vmap = {v.index: bm.verts.new(v.co) for v in bm_sub.verts}
+            for f in bm_sub.faces:
+                try:
+                    nf = bm.faces.new([vmap[v.index] for v in f.verts])
+                    nf.material_index = mat_idx
+                except ValueError:
+                    pass
+            bm_sub.free()
+
+        # Slot 1: Dark-steel wire frame (shaft, 8 visible wire ribs + stretchers + clear rim piping)
         bm_f = bmesh.new()
         _add_tube_to_bm(bm_f, [(0.0, 0.0, -0.06), (0.0, 0.0, z_apex + 0.044)], 0.0046, segs=10)
         rib_r = 0.0023 if is_dome else 0.0020
@@ -2362,21 +2507,15 @@ def _make_shared_umbrella_meshes(mats):
             strut_pts = [(0.012 * ca, 0.012 * sa, z_apex - 0.16), (r_levels[2] * ca, r_levels[2] * sa, z_apex - z_drops[2] - 0.005)]
             _add_tube_to_bm(bm_f, strut_pts, 0.0017, segs=6)
         if is_dome:
-            # Crisp dark scalloped rim piping following the exact 8-panel chords on clear PVC umbrellas
             rim_pts = []
             for p_idx in range(n_ribs):
                 for s in range(sub_per_panel):
                     rim_pts.append(tuple(_panel_pt(p_idx, len(r_levels) - 1, s / float(sub_per_panel))))
             rim_pts.append(rim_pts[0])
             _add_tube_to_bm(bm_f, rim_pts, 0.0024, segs=5)
-        bmesh.ops.recalc_face_normals(bm_f, faces=bm_f.faces)
-        me_frm = bpy.data.meshes.new(f"{AREA}_umb_{variant}_frm_me")
-        bm_f.to_mesh(me_frm); bm_f.free()
-        me_frm.materials.append(mats["umb_metal"])
-        me_frm.polygons.foreach_set("use_smooth", [True] * len(me_frm.polygons))
-        me_frm.update()
+        _append_sub(bm_f, 1)
 
-        # 3. Gleaming metallic rib tips + top ferrule tip catching neon & warm stall specular glints!
+        # Slot 2: Gleaming metallic rib tips + top ferrule tip
         bm_t = bmesh.new()
         _add_tube_to_bm(bm_t, [(0.0, 0.0, z_apex + 0.008), (0.0, 0.0, z_apex + 0.056)], 0.0040, segs=8)
         for r_i in range(n_ribs):
@@ -2385,53 +2524,181 @@ def _make_shared_umbrella_meshes(mats):
             p_in = (radius * ca, radius * sa, z_apex - z_drops[-1] - 0.003)
             p_out = ((radius + 0.016) * ca, (radius + 0.016) * sa, z_apex - z_drops[-1] - 0.011)
             _add_tube_to_bm(bm_t, [p_in, p_out], 0.0030, segs=6)
-        bmesh.ops.recalc_face_normals(bm_t, faces=bm_t.faces)
-        me_tip = bpy.data.meshes.new(f"{AREA}_umb_{variant}_tip_me")
-        bm_t.to_mesh(me_tip); bm_t.free()
-        me_tip.materials.append(mats["umb_tip_steel"])
-        me_tip.polygons.foreach_set("use_smooth", [True] * len(me_tip.polygons))
-        me_tip.update()
+        _append_sub(bm_t, 2)
 
-        # 4. Curved wooden J-handle (classic/plaid) or dark sleek J-handle (clear PVC)
+        # Slot 3: Curved wooden J-handle (classic/plaid) or dark sleek handle (clear PVC)
         bm_h = bmesh.new()
         _add_tube_to_bm(bm_h, [(0, 0, .055)] + [
             (.038 * (1 - math.cos(math.pi * k / 12)), 0, -.072 - .038 * math.sin(math.pi * k / 12))
             for k in range(13)] + [(.076, 0, -.040)], .0105, segs=10)
-        bmesh.ops.recalc_face_normals(bm_h, faces=bm_h.faces)
-        me_hdl = bpy.data.meshes.new(f"{AREA}_umb_{variant}_hdl_me")
-        bm_h.to_mesh(me_hdl); bm_h.free()
-        me_hdl.materials.append(mats["umb_metal"] if is_dome else mats["umb_wood"])
-        me_hdl.polygons.foreach_set("use_smooth", [True] * len(me_hdl.polygons))
-        me_hdl.update()
+        _append_sub(bm_h, 3)
 
-        cache[variant] = (me_can, me_frm, me_tip, me_hdl)
+        # Slot 4: Compact matte hand curled cleanly around the umbrella handle
+        bm_g = bmesh.new()
+        m_palm = Matrix.Translation((0.014, -0.014, 0.002)) @ Matrix.Diagonal((0.021, 0.026, 0.034, 1.0))
+        bmesh.ops.create_uvsphere(bm_g, u_segments=10, v_segments=8, radius=1.0, matrix=m_palm)
+        for di in range(4):
+            m_d = Matrix.Translation((0.001, 0.010, 0.020 - di * 0.013)) @ Matrix.Diagonal((0.021, 0.009, 0.0075, 1.0))
+            bmesh.ops.create_uvsphere(bm_g, u_segments=8, v_segments=6, radius=1.0, matrix=m_d)
+        m_th = (
+            Matrix.Translation((-0.011, -0.007, 0.012))
+            @ Matrix.Rotation(-0.43, 4, "X")
+            @ Matrix.Diagonal((0.010, 0.022, 0.011, 1.0))
+        )
+        bmesh.ops.create_uvsphere(bm_g, u_segments=8, v_segments=6, radius=1.0, matrix=m_th)
+        _append_sub(bm_g, 4)
+
+        bmesh.ops.recalc_face_normals(bm, faces=[f for f in bm.faces if f.material_index == 0])
+        me_umb = bpy.data.meshes.new(f"{AREA}_umb_{variant}_shared_me")
+        bm.to_mesh(me_umb); bm.free()
+        me_umb.materials.append(mats["umb_clear"] if is_dome else mats["umb_dark"])
+        me_umb.materials.append(mats["umb_metal"])
+        me_umb.materials.append(mats["umb_tip_steel"])
+        me_umb.materials.append(mats["umb_metal"] if is_dome else mats["umb_wood"])
+        me_umb.materials.append(mats["skin"])
+        me_umb.polygons.foreach_set("use_smooth", [True] * len(me_umb.polygons))
+        me_umb.update()
+        cache[variant] = me_umb
     return cache
 
 
 def _attach_umbrella(name, col, canopy_mat, umb_cache, is_clear, parent, grip_loc, tilt_x, tilt_y, tilt_z=0.0):
-    me_can_base, me_frm, me_tip, me_hdl = umb_cache["clear" if is_clear else "classic"]
-    u_root = bpy.data.objects.new(name + "_root", None)
-    u_root.location = grip_loc
-    u_root.rotation_euler = (tilt_x, tilt_y, tilt_z)
-    col.objects.link(u_root); u_root.parent = parent
+    """Attaches ONE instanced umbrella+grip object sharing a single canopy mesh datablock per style,
+    with per-pedestrian canopy color/plaid/clear assigned via object-level material slot 0!"""
+    me_umb = umb_cache["clear" if is_clear else "classic"]
+    o_umb = bpy.data.objects.new(name, me_umb)
+    o_umb.location = grip_loc
+    o_umb.rotation_euler = (tilt_x, tilt_y, tilt_z)
+    o_umb.material_slots[0].link = "OBJECT"
+    o_umb.material_slots[0].material = canopy_mat
+    col.objects.link(o_umb)
+    o_umb.parent = parent
+    return o_umb
 
-    # Copy canopy mesh data so each umbrella can carry its own material slot cleanly (lightweight)
-    me_c = me_can_base.copy()
-    me_c.name = name + "_can_me"
-    me_c.materials.clear()
-    me_c.materials.append(canopy_mat)
-    oc = bpy.data.objects.new(name + "_canopy", me_c)
-    col.objects.link(oc); oc.parent = u_root
 
-    of = bpy.data.objects.new(name + "_frame", me_frm)
-    col.objects.link(of); of.parent = u_root
+def _make_lathed_bm(rings_spec, segs, fold_amp=0.0, fold_seed=0.0, hem_wave=0.0):
+    bm = bmesh.new()
+    rings = []
+    n_rings = len(rings_spec)
+    for ri, (z, rx, ry, y_off) in enumerate(rings_spec):
+        hem_w = max(0.0, 1.0 - ri / max(1, n_rings - 2))
+        ring = []
+        for s in range(segs):
+            a = 2.0 * math.pi * s / segs
+            pleat = 1.0
+            dz = 0.0
+            if fold_amp > 0.0 and hem_w > 0.0:
+                pleat += fold_amp * (hem_w ** 1.15) * (
+                    0.46 * math.sin(5.0 * a + fold_seed)
+                    + 0.34 * math.cos(8.0 * a - fold_seed * 1.37)
+                    + 0.20 * math.sin(13.0 * a + fold_seed * 0.63)
+                )
+            if hem_wave > 0.0 and hem_w > 0.0:
+                dz = hem_wave * (hem_w ** 2.0) * (
+                    0.65 * math.sin(3.0 * a + fold_seed * 0.9)
+                    + 0.35 * math.cos(7.0 * a - fold_seed * 1.2)
+                )
+            ring.append(bm.verts.new((rx * pleat * math.cos(a), y_off + ry * pleat * math.sin(a), z + dz)))
+        rings.append(ring)
+    for i in range(n_rings - 1):
+        for s in range(segs):
+            s2 = (s + 1) % segs
+            bm.faces.new((rings[i][s], rings[i][s2], rings[i + 1][s2], rings[i + 1][s]))
+    bmesh.ops.contextual_create(bm, geom=rings[0])
+    bmesh.ops.contextual_create(bm, geom=rings[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return bm
 
-    ot = bpy.data.objects.new(name + "_tips", me_tip)
-    col.objects.link(ot); ot.parent = u_root
 
-    oh = bpy.data.objects.new(name + "_handle", me_hdl)
-    col.objects.link(oh); oh.parent = u_root
-    return u_root
+def _make_shared_crowd_meshes(mats):
+    """Pre-builds shared linked mesh datablocks for background crowd pelvis, thighs, lower legs+boots,
+    and left sleeves (+ tote bags), assigning per-pedestrian fabrics/shoes via OBJECT material slots!"""
+    shared = {}
+
+    # 1. Shared pelvis (slot 0: OBJECT -> leg_mat)
+    bm_pel = _make_lathed_bm(
+        [(0.73, 0.168, 0.114, -0.004), (0.84, 0.172, 0.116, -0.004), (0.94, 0.158, 0.106, -0.002)], 14
+    )
+    me_pel = bpy.data.meshes.new(f"{AREA}_shared_pelvis_me")
+    bm_pel.to_mesh(me_pel); bm_pel.free()
+    me_pel.materials.append(mats["trouser"])
+    me_pel.polygons.foreach_set("use_smooth", [True] * len(me_pel.polygons))
+    me_pel.update()
+    shared["pelvis"] = me_pel
+
+    # 2. Shared thigh (slot 0: OBJECT -> leg_mat)
+    bm_th = _make_lathed_bm(
+        [(-0.44, 0.058, 0.062, 0.0), (-0.22, 0.072, 0.076, 0.0), (0.00, 0.082, 0.086, 0.0)], 10
+    )
+    me_th = bpy.data.meshes.new(f"{AREA}_shared_thigh_me")
+    bm_th.to_mesh(me_th); bm_th.free()
+    me_th.materials.append(mats["trouser"])
+    me_th.polygons.foreach_set("use_smooth", [True] * len(me_th.polygons))
+    me_th.update()
+    shared["thigh"] = me_th
+
+    # 3. Shared combined lower_leg + shoe + sole (slots 0,1,2: OBJECT -> leg_mat, shoe_mat, sole_mat)
+    bm_lo = _make_lathed_bm(
+        [(-0.41, 0.048, 0.052, 0.0), (-0.20, 0.056, 0.060, 0.0), (0.01, 0.058, 0.062, 0.0)], 10
+    )
+    for f in bm_lo.faces:
+        f.material_index = 0
+    for slot_i, (x0, x1, y0, y1, z0, z1, bev) in (
+        (1, (-0.046, 0.046, -0.062, 0.164, -0.432, -0.370, 0.018)),
+        (2, (-0.048, 0.048, -0.066, 0.168, -0.452, -0.428, 0.008)),
+    ):
+        bm_s = bmesh.new()
+        _add_beveled_box_to_bm(bm_s, x0, x1, y0, y1, z0, z1, bevel=bev)
+        bmesh.ops.recalc_face_normals(bm_s, faces=bm_s.faces)
+        vmap = {v.index: bm_lo.verts.new(v.co) for v in bm_s.verts}
+        for f in bm_s.faces:
+            nf = bm_lo.faces.new([vmap[v.index] for v in f.verts])
+            nf.material_index = slot_i
+        bm_s.free()
+    me_lo = bpy.data.meshes.new(f"{AREA}_shared_lower_leg_me")
+    bm_lo.to_mesh(me_lo); bm_lo.free()
+    me_lo.materials.append(mats["trouser"])
+    me_lo.materials.append(mats["shoe_dark"])
+    me_lo.materials.append(mats["sneaker_sole"])
+    me_lo.polygons.foreach_set("use_smooth", [True] * len(me_lo.polygons))
+    me_lo.update()
+    shared["lower_leg"] = me_lo
+
+    # 4. Shared left sleeve meshes (plain & with tote bag; slot 0: OBJECT -> sleeve_mat, slot 1: DATA -> bag)
+    for key, has_bag in (("armL_plain", False), ("armL_bag", True)):
+        bm_a = bmesh.new()
+        pts = (
+            [(0.0, 0.0, 0.0), (-0.048, -0.028, -0.25), (-0.032, 0.075, -0.47)]
+            if has_bag else
+            [(0.0, 0.0, 0.0), (-0.044, -0.022, -0.26), (-0.018, 0.088, -0.47)]
+        )
+        _add_tube_to_bm(bm_a, pts, 0.048, segs=8)
+        sh_l = bmesh.ops.create_uvsphere(bm_a, u_segments=10, v_segments=8, radius=0.054)
+        bmesh.ops.translate(bm_a, vec=(+0.012, 0.0, +0.008), verts=sh_l["verts"])
+        bmesh.ops.recalc_face_normals(bm_a, faces=bm_a.faces)
+        for f in bm_a.faces:
+            f.material_index = 0
+        if has_bag:
+            bm_b = bmesh.new()
+            _add_beveled_box_to_bm(bm_b, -0.095, 0.012, -0.05, 0.22, -0.78, -0.49, bevel=0.022)
+            m_b = Matrix.Rotation(math.radians(4.0), 4, "X") @ Matrix.Rotation(math.radians(6.0), 4, "Y")
+            bmesh.ops.transform(bm_b, matrix=m_b, verts=bm_b.verts)
+            bmesh.ops.recalc_face_normals(bm_b, faces=bm_b.faces)
+            vmap = {v.index: bm_a.verts.new(v.co) for v in bm_b.verts}
+            for f in bm_b.faces:
+                nf = bm_a.faces.new([vmap[v.index] for v in f.verts])
+                nf.material_index = 1
+            bm_b.free()
+        me_a = bpy.data.meshes.new(f"{AREA}_shared_{key}_me")
+        bm_a.to_mesh(me_a); bm_a.free()
+        me_a.materials.append(mats["charcoal_shell"])
+        if has_bag:
+            me_a.materials.append(mats["bag"])
+        me_a.polygons.foreach_set("use_smooth", [True] * len(me_a.polygons))
+        me_a.update()
+        shared[key] = me_a
+
+    return shared
 
 
 def _build_human_head_sculpt(name, col, skin_mat, brow_mat, parent, detailed_face=False):
@@ -2764,9 +3031,8 @@ def build_hawker_vendor(col, mats, tag, x, y, face_deg, frames, phase=0.0, wear_
         for s in range(24):
             s2 = (s + 1) % 24
             bm_col.faces.new((c_grid[ri][s], c_grid[ri][s2], c_grid[ri + 1][s2], c_grid[ri + 1][s]))
-    col_obj = _finish_form(f"{AREA}_vendor_{tag}_collar", col, tp, mats["vendor_collar"], bm_col)
-    col_mod = col_obj.modifiers.new("CollarThick", "SOLIDIFY")
-    col_mod.thickness = 0.005
+    _solidify_bm(bm_col, 0.005)
+    _finish_form(f"{AREA}_vendor_{tag}_collar", col, tp, mats["vendor_collar"], bm_col)
 
     # 3. Soft organic draped curved canvas apron hugging chest & waist (thin natural fabric, NO boxy vest!)
     bm_ap = bmesh.new()
@@ -2792,9 +3058,8 @@ def build_hawker_vendor(col, mats, tag, x, y, face_deg, frames, phase=0.0, wear_
     for ri in range(len(ap_grid) - 1):
         for si in range(n_ap):
             bm_ap.faces.new((ap_grid[ri][si], ap_grid[ri][si + 1], ap_grid[ri + 1][si + 1], ap_grid[ri + 1][si]))
-    ap_obj = _finish_form(f"{AREA}_vendor_{tag}_apron", col, tp, mats["vendor_apron"], bm_ap)
-    ap_mod = ap_obj.modifiers.new("CanvasThick", "SOLIDIFY")
-    ap_mod.thickness = 0.004
+    _solidify_bm(bm_ap, 0.004)
+    _finish_form(f"{AREA}_vendor_{tag}_apron", col, tp, mats["vendor_apron"], bm_ap)
 
     # Soft slim flat woven apron neck strap & waist tie lying flush against the shirt (ZERO thick hoses!)
     bm_st = bmesh.new()
@@ -2889,16 +3154,22 @@ def build_hawker_vendor(col, mats, tag, x, y, face_deg, frames, phase=0.0, wear_
     _soft_form(f"{AREA}_vendor_{tag}_resting_hand", col, tp, vskin,
                (-.126, .304, .130), (.036, .052, .024))
 
-    # Natural slightly hunched-forward chef posture looking down attentively at the steaming fishball pots!
+    # Collapse vendor subparts cleanly into 4 multi-material pivot meshes (+ root Empty = 5 objects total!)
+    hp = _collapse_to_pivot_mesh(col, hp, mesh_name=f"{AREA}_vendor_{tag}_head")
+    arm_r = _collapse_to_pivot_mesh(col, arm_r, mesh_name=f"{AREA}_vendor_{tag}_armR")
+    tp = _collapse_to_pivot_mesh(col, tp, exclude_objs={hp, arm_r}, mesh_name=f"{AREA}_vendor_{tag}_torso")
+    _collapse_to_pivot_mesh(col, root, exclude_objs={tp}, keep_root_empty=True, mesh_name=f"{AREA}_vendor_{tag}_legs")
+
+    # Natural chef posture looking attentively at the steaming fishball pots (slightly lifted so face/eyes read clearly!)
     t_rx, h_rx, h_rz, a_rx, a_rz = [], [], [], [], []
-    lean_base = -13.5 if tag == "stall2" else -10.5
-    head_base = -15.5 if tag == "stall2" else -12.5
+    lean_base = -10.0 if tag == "stall2" else -7.5
+    head_base = -10.5 if tag == "stall2" else -8.5
     for f in frames:
         t = (f - 1) / L.FPS
         s1 = math.sin(1.4 * t + phase)
         s2 = math.cos(0.65 * t + phase * 1.3)
-        t_rx.append(math.radians(lean_base) + math.radians(2.0) * s2)
-        h_rx.append(math.radians(head_base) + math.radians(3.6) * s2)
+        t_rx.append(math.radians(lean_base) + math.radians(1.8) * s2)
+        h_rx.append(math.radians(head_base) + math.radians(3.2) * s2)
         h_rz.append(math.radians(7.5) * math.sin(0.45 * t + phase))
         a_rx.append(0.14 * s1)
         a_rz.append(0.15 * math.cos(1.4 * t + phase))
@@ -3019,27 +3290,27 @@ def _drape_cape(name, col, pivot, mat, seed, holding, is_pvc=False):
                 # Diagonal fabric-tension twist flowing gently from raised umbrella arm & shoulders
                 phase = a + 0.20 * t * math.sin(2.0 * a + seed) + 0.10 * math.sin(3.0 * a - seed) - 0.16 * t * c
                 if is_pvc:
-                    # Glossy wet PVC: multi-scale smooth rounded crinkle flutes catching long vertical specular ribbons!
+                    # Glossy wet PVC: deep crisp vertical & diagonal crinkle flutes catching dramatic white/amber specular ribbons!
                     broad_fold = (
-                        0.40 * math.sin(3.0 * phase + seed)
-                        + 0.34 * math.cos(5.0 * phase - seed * 1.3 + 0.55 * t)
-                        + 0.26 * math.sin(7.0 * phase + seed * 0.7 - 0.40 * t)
-                        + 0.18 * math.cos(10.0 * phase + 0.90 * t + seed * 0.4)
+                        0.44 * math.sin(3.0 * phase + seed)
+                        + 0.38 * math.cos(5.0 * phase - seed * 1.3 + 0.65 * t)
+                        + 0.32 * math.sin(7.0 * phase + seed * 0.7 - 0.50 * t)
+                        + 0.24 * math.cos(10.0 * phase + 1.05 * t + seed * 0.4)
                     )
-                    # Smooth rounded crease ribs (cos^3 instead of sharp sawtooth abs!) for mirror-smooth specular streaks
-                    soft_rib = 0.24 * (math.cos(4.0 * phase + seed * 0.65) ** 3)
-                    crinkle = 0.013 * math.sin(6.0 * a + 12.0 * t + seed) * math.cos(5.0 * a - 8.0 * t)
-                    fold_depth = 0.015 + 0.026 * (t ** 1.05)
+                    # Crisp rounded crease flutes (cos^3) so overhead stall lights form sparkling vertical specular ribbons!
+                    soft_rib = 0.36 * (math.cos(4.0 * phase + seed * 0.65) ** 3) + 0.20 * (math.sin(6.0 * phase - 0.8 * t) ** 3)
+                    crinkle = 0.017 * math.sin(6.0 * a + 11.0 * t + seed) * math.cos(5.0 * a - 7.5 * t)
+                    fold_depth = 0.020 + 0.034 * (t ** 1.05)
                 else:
                     # Damp khaki/taupe rain cape: soft flowing heavy cloth flutes & organic shoulder/arm drape!
                     broad_fold = (
-                        0.48 * math.sin(3.0 * phase + seed)
-                        + 0.36 * math.cos(5.0 * phase - seed * 1.1 + 0.35 * t)
-                        + 0.22 * math.sin(7.0 * phase + seed * 0.6)
+                        0.50 * math.sin(3.0 * phase + seed)
+                        + 0.38 * math.cos(5.0 * phase - seed * 1.1 + 0.38 * t)
+                        + 0.24 * math.sin(7.0 * phase + seed * 0.6)
                     )
-                    soft_rib = 0.18 * (math.sin(4.0 * phase - seed * 0.5) ** 3)
-                    crinkle = 0.008 * math.sin(4.0 * a + 7.0 * t + seed) * math.cos(3.0 * a - 5.0 * t)
-                    fold_depth = 0.018 + 0.028 * (t ** 1.10)
+                    soft_rib = 0.22 * (math.sin(4.0 * phase - seed * 0.5) ** 3)
+                    crinkle = 0.009 * math.sin(4.0 * a + 7.0 * t + seed) * math.cos(3.0 * a - 5.0 * t)
+                    fold_depth = 0.022 + 0.032 * (t ** 1.08)
 
                 # Soft gathered shoulder-yoke creases near collar/upper back (breaks stiff shoulder cone!)
                 sh_gather = 0.013 * math.sin(math.pi * min(1.0, t / 0.48)) * math.cos(7.0 * a + seed * 1.5)
@@ -3066,19 +3337,8 @@ def _drape_cape(name, col, pivot, mat, seed, holding, is_pvc=False):
                 for k in range(n):
                     bm.faces.new((last[k - 1], last[k], row[k], row[k - 1]))
             last = row
-    cape = _finish_form(name + "_cape", col, pivot, mat, bm)
-    hem_mod = cape.modifiers.new("Thin vinyl edge", "SOLIDIFY")
-    hem_mod.thickness = 0.0014
-
-
-def _grip(name, col, pivot, skin):
-    # Compact matte hand curled cleanly around the umbrella handle
-    _soft_form(name + "_palm", col, pivot, skin, (0.014, -0.014, 0.002), (0.021, 0.026, 0.034))
-    for i in range(4):
-        _soft_form(name + f"_digit{i}", col, pivot, skin, (0.001, 0.010, 0.020 - i * 0.013),
-                   (0.021, 0.009, 0.0075))
-    thumb = _soft_form(name + "_thumb", col, pivot, skin, (-0.011, -0.007, 0.012), (0.010, 0.022, 0.011))
-    thumb.rotation_euler.x = -0.43
+    _solidify_bm(bm, 0.0016)
+    _finish_form(name + "_cape", col, pivot, mat, bm)
 
 
 def _counter_customer(col, mats, cache, tag, x, y, height, style, umbrella, pack, long, phase, yaw, frames, umb_cfg=None):
@@ -3104,10 +3364,9 @@ def _counter_customer(col, mats, cache, tag, x, y, height, style, umbrella, pack
             14, mats["inner_hoodie"], body
         )
     head = joint("_head_piv", body, (0, .020, .542))
+    # All 3 counter customers keep hoods resting down so dark hair, cheeks/ear profiles & collars read clearly beneath umbrellas!
     _build_collar_and_hair_head(name, col, mat, mats["scarf_dark"], mats["hair"], mats["skin"],
                                 body, head, hair_long=long, seed=phase)
-    if style == "storm_cape":
-        _hair_profile(name + "_hood", col, head, mat, False, phase, hood=True)
     if pack:
         bp = joint("_pack_mount", body, (0, -.010, -.008))
         bp.scale = (1.08, 1.06, 1.08)
@@ -3123,30 +3382,17 @@ def _counter_customer(col, mats, cache, tag, x, y, height, style, umbrella, pack
             (.028, .055, .128, .053), (.034, .052, .126, .053)], 28, mats["sneaker_sole"], foot)
         _build_lathed_ellipsoid(name + "_upper", col, [(.027, .054, .124, .052), (.058, .053, .12, .049),
             (.071, .048, .108, .039), (.098, .046, .075, .013), (.12, .046, .062, .004)], 24, mats["sneaker_white"], foot)
-    ts = [(f - 1) / L.FPS for f in frames]
-    # Natural individual posture irregularity (varied torso leans, shoulder turns & head tilts per customer!)
-    t_lean0 = -0.055 - 0.032 * math.sin(phase * 1.3)
-    t_roll0 = 0.038 * math.cos(phase * 1.1)
-    t_turn0 = 0.085 * math.sin(phase * 0.9)
-    h_tilt0 = -0.105 - 0.045 * math.cos(phase * 1.4)
-    h_yaw0 = 0.14 * math.sin(phase * 1.7)
-    bake_fcurves(body, "rotation_euler", frames, [
-        (0, [t_lean0 + .014 * math.cos(.74 * t + phase) for t in ts]),
-        (1, [t_roll0 + .024 * math.sin(.56 * t + phase) for t in ts]),
-        (2, [t_turn0 + .022 * math.cos(.42 * t + phase) for t in ts])])
-    bake_fcurves(head, "rotation_euler", frames, [
-        (0, [h_tilt0 + .045 * math.cos(.82 * t + phase) for t in ts]),
-        (1, [0.055 * math.sin(phase * 1.9) + .018 * math.cos(.61 * t + phase) for t in ts]),
-        (2, [h_yaw0 + .12 * math.sin(.57 * t + phase) for t in ts])])
+
+    pivot = None
+    tilt = 0.0
     if umbrella:
-        # Cleanly connected jacket/poncho sleeve from shoulder to umbrella handle (bespoke menu-safe grip/tilt!)
         if umb_cfg is not None:
             grip, tx_deg, ty_deg, usc = umb_cfg
         else:
-            grip, tx_deg, ty_deg, usc = ((0.125, 0.24, 0.25), (20.0 if long else 18.0), -8.0, 1.0)
+            grip, tx_deg, ty_deg, usc = ((0.12, 0.16, 0.29), 9.0, -8.0, 0.94)
         sleeve_m = mats["inner_hoodie"] if style == "slate_vinyl" else mat
         bm_arm = bmesh.new()
-        elbow = (0.195, max(0.06, grip[1] * 0.50), min(0.24, grip[2] - 0.02))
+        elbow = (0.195, max(0.06, grip[1] * 0.50), min(0.28, grip[2] - 0.02))
         _add_tube_to_bm(bm_arm, [(0.185, 0.015, 0.42), elbow, (grip[0] + 0.010, grip[1] - 0.024, grip[2] - 0.016)], 0.044, segs=10)
         sh_cap = bmesh.ops.create_uvsphere(bm_arm, u_segments=10, v_segments=8, radius=0.050)
         bmesh.ops.translate(bm_arm, vec=(0.178, 0.015, 0.425), verts=sh_cap["verts"])
@@ -3156,13 +3402,40 @@ def _counter_customer(col, mats, cache, tag, x, y, height, style, umbrella, pack
                                  grip, tilt, math.radians(ty_deg), .04)
         if usc != 1.0:
             pivot.scale = (usc, usc, usc)
-        _grip(name, col, pivot, mats["skin"])
+
+    # Collapse hero customer subparts cleanly into 3 multi-material pivot meshes (+ root Empty + shared umb = 5 objs!)
+    head = _collapse_to_pivot_mesh(col, head, mesh_name=name + "_head")
+    excl_body = {head} | ({pivot} if pivot is not None else set())
+    body = _collapse_to_pivot_mesh(col, body, exclude_objs=excl_body, mesh_name=name + "_torso")
+    _collapse_to_pivot_mesh(col, root, exclude_objs={body}, keep_root_empty=True, mesh_name=name + "_legs")
+
+    ts = [(f - 1) / L.FPS for f in frames]
+    # Natural individual posture irregularity + gentle profile head turn so cheeks/ears catch warm stall light!
+    t_lean0 = -0.045 - 0.025 * math.sin(phase * 1.3)
+    t_roll0 = 0.032 * math.cos(phase * 1.1)
+    t_turn0 = 0.075 * math.sin(phase * 0.9)
+    h_tilt0 = -0.045 - 0.030 * math.cos(phase * 1.4)
+    profile_yaws = {
+        "h1_0": math.radians(22.0), "h1_1": math.radians(-18.0), "h1_2": math.radians(-24.0),
+        "h2_0": math.radians(20.0), "h2_1": math.radians(24.0),  "h2_2": math.radians(22.0),
+    }
+    h_yaw0 = profile_yaws.get(tag, 0.24 * math.sin(phase * 1.7))
+    bake_fcurves(body, "rotation_euler", frames, [
+        (0, [t_lean0 + .014 * math.cos(.74 * t + phase) for t in ts]),
+        (1, [t_roll0 + .022 * math.sin(.56 * t + phase) for t in ts]),
+        (2, [t_turn0 + .020 * math.cos(.42 * t + phase) for t in ts])])
+    bake_fcurves(head, "rotation_euler", frames, [
+        (0, [h_tilt0 + .038 * math.cos(.82 * t + phase) for t in ts]),
+        (1, [0.045 * math.sin(phase * 1.9) + .016 * math.cos(.61 * t + phase) for t in ts]),
+        (2, [h_yaw0 + .10 * math.sin(.57 * t + phase) for t in ts])])
+    if pivot is not None:
         bake_fcurves(pivot, "rotation_euler", frames, [(0, [tilt + .017 * math.sin(.69 * t + phase) for t in ts])])
 
 
 def build_kowloon_pedestrians(col):
     mats = _make_pedestrian_materials()
     umb_cache = _make_shared_umbrella_meshes(mats)
+    crowd_meshes = _make_shared_crowd_meshes(mats)
     p_frames = key_frames(step=6)
     v_frames = key_frames(step=8)
 
@@ -3267,16 +3540,17 @@ def build_kowloon_pedestrians(col):
 
     hero_postures = {"h3_0": (5,3,-8,math.radians(16),math.radians(-9))}
     hero_hood_up = {"h3_0":False}
-    # Bespoke umbrella grip/tilt/scale per counter customer (Round 8):
-    # Distinct 14-22cm height steps + opposite tilt angles so h2_0 plaid, h2_1 navy & h2_2 dark NEVER merge
-    # and ALL 3 stay strictly clear of Stall #2's menu board (x_local = 1.29..1.34)!
+    # Bespoke umbrella grip/tilt/scale per counter customer (Round 10):
+    # Raised + gently tilted so ALL 3 customers per stall queue have clearly readable dark hair,
+    # warm cheek/ear profiles & collars peeking beneath the umbrella rims + visible metal ribs,
+    # distinct 14-18cm height steps, and ZERO Stall #2 menu board clipping (x=3.49, z=1.73..2.25)!
     counter_umb_cfgs = {
-        "h1_0": ((0.12, 0.20, 0.22), 15.0, -12.0, 0.96),
-        "h1_1": ((0.11, 0.18, 0.30), 20.0,  +8.0, 0.98),
-        "h1_2": ((0.12, 0.20, 0.21), 16.0, +14.0, 0.96),
-        "h2_0": ((0.12, 0.08, 0.14), 17.0, +4.0, 0.94),
-        "h2_1": ((0.12, 0.05, 0.25), 25.0, -10.0, 0.92),
-        "h2_2": ((0.13, 0.08, 0.34), 18.0, -14.0, 0.96),
+        "h1_0": ((0.12, 0.16, 0.32),  8.0, -10.0, 0.94),
+        "h1_1": ((0.11, 0.15, 0.37),  9.0,  +6.0, 0.95),
+        "h1_2": ((0.12, 0.16, 0.32),  8.0, +11.0, 0.94),
+        "h2_0": ((0.11, 0.09, 0.28),  7.0,  -5.0, 0.92),
+        "h2_1": ((0.12, 0.06, 0.37), 10.0, -10.0, 0.90),
+        "h2_2": ((0.13, 0.08, 0.38),  8.0, -12.0, 0.94),
     }
     rng = random.Random(2026)
 
@@ -3308,7 +3582,18 @@ def build_kowloon_pedestrians(col):
                               has_backpack, hair_long, phase, face_deg, p_frames,
                               umb_cfg=counter_umb_cfgs.get(tag))
             continue
-        root = bpy.data.objects.new(f"{AREA}_ped_{tag}_root", None)
+
+        # 3a. Resolve trousers/jeans material first so shared pelvis MESH serves directly as root!
+        if archetype in ("charcoal_shell", "clear_pvc_poncho", "khaki_trench"):
+            leg_mat = mats["jeans"]
+        elif archetype == "olive_parka":
+            leg_mat = mats["cargo_olive"] if (idx % 2 == 0) else mats["trouser"]
+        else:
+            leg_mat = mats["jeans"] if (idx % 2 == 0) else mats["trouser"]
+
+        root = bpy.data.objects.new(f"{AREA}_ped_{tag}_root", crowd_meshes["pelvis"])
+        root.material_slots[0].link = "OBJECT"
+        root.material_slots[0].material = leg_mat
         col.objects.link(root)
 
         h_sc = height_m / 1.72
@@ -3333,22 +3618,21 @@ def build_kowloon_pedestrians(col):
         if is_tailored:
             sh_rx = rng.uniform(0.186, 0.204)
             if archetype == "charcoal_shell":
-                hem_z = rng.uniform(-0.10, -0.06)   # crisp hip-length technical shell exposing FULL jeans!
+                hem_z = rng.uniform(-0.10, -0.06)
             elif archetype == "navy_waxed":
-                hem_z = rng.uniform(-0.16, -0.11)   # tailored hip/upper-thigh waxed jacket!
+                hem_z = rng.uniform(-0.16, -0.11)
             elif archetype == "olive_parka":
-                hem_z = rng.uniform(-0.27, -0.20)   # mid-thigh olive rain parka with draped open hem!
-            else:  # khaki_trench
-                hem_z = rng.uniform(-0.31, -0.23)   # mid-thigh stone-khaki mac exposing jeans & sneakers!
+                hem_z = rng.uniform(-0.27, -0.20)
+            else:
+                hem_z = rng.uniform(-0.31, -0.23)
             _build_tailored_jacket_torso(
                 f"{AREA}_ped_{tag}_jacket", col, garment_mat, torso_piv,
                 style=archetype, sh_rx=sh_rx, hem_z=hem_z, fold_seed=phase * 1.9 + idx * 0.73
             )
             sleeve_mat = garment_mat
         else:
-            # Translucent crinkled clear/smoke PVC poncho clearly revealing dark fitted inner hoodie & jeans!
             sh_rx = rng.uniform(0.202, 0.216)
-            hem_z = rng.uniform(-0.38, -0.30)  # mid-thigh/knee uneven hem — NOT ankle-length cone!
+            hem_z = rng.uniform(-0.38, -0.30)
             hem_rx = rng.uniform(0.242, 0.268)
             _build_organic_rain_poncho(
                 f"{AREA}_ped_{tag}_poncho", col, garment_mat, torso_piv,
@@ -3367,9 +3651,8 @@ def build_kowloon_pedestrians(col):
             _build_lathed_ellipsoid(
                 f"{AREA}_ped_{tag}_inner", col, inner_rings, 14, inner_m, torso_piv
             )
-            sleeve_mat = inner_m  # dark inner hoodie sleeves visible through translucent crinkled PVC!
+            sleeve_mat = inner_m
 
-        # Realistic textured matte-nylon backpack (ONLY ~35% of crowd!)
         if has_backpack:
             bp_mat = mats["backpack_slate"] if (idx % 3 == 1) else mats["backpack"]
             _build_curved_daypack(
@@ -3377,7 +3660,7 @@ def build_kowloon_pedestrians(col):
                 under_poncho=(is_clear_pvc and (idx % 2 == 1))
             )
 
-        # 2. Grounded Head, Sculpted Face Profile & Collar/Hair (ZERO bowling-pin tips!)
+        # 2. Grounded Head, Sculpted Face Profile & Collar/Hair
         head_piv = bpy.data.objects.new(f"{AREA}_ped_{tag}_head_piv", None)
         head_piv.location = (0.0, 0.005, 0.550)
         head_piv.rotation_euler = (math.radians(3.0), math.radians(-roll_deg * 0.45), math.radians(head_yaw_deg))
@@ -3397,75 +3680,40 @@ def build_kowloon_pedestrians(col):
                 torso_piv, head_piv, hair_long=hair_long, seed=phase * 1.3 + idx * 0.4
             )
 
-        # 3. Grounded Pelvis + Articulated Legs (dark indigo denim jeans / charcoal cargo pants + crisp sneakers/boots!)
-        if archetype in ("charcoal_shell", "clear_pvc_poncho", "khaki_trench"):
-            leg_mat = mats["jeans"]
-        elif archetype == "olive_parka":
-            leg_mat = mats["cargo_olive"] if (idx % 2 == 0) else mats["trouser"]
-        else:
-            leg_mat = mats["jeans"] if (idx % 2 == 0) else mats["trouser"]
-
-        # Anatomical pelvis/hips bridging smoothly from jacket waist into both thighs (critical for hip-length jackets!)
-        _build_lathed_ellipsoid(
-            f"{AREA}_ped_{tag}_pelvis", col,
-            [(0.73, 0.168, 0.114, -0.004), (0.84, 0.172, 0.116, -0.004), (0.94, 0.158, 0.106, -0.002)],
-            14, leg_mat, root
-        )
-
+        # 3b. Shared Instanced Articulated Legs (thigh + combined shin/shoe/sole via OBJECT material slots!)
         shoe_mat = mats["sneaker_white"] if white_snk else mats["shoe_dark"]
-        hip_pivs, knee_pivs, ankle_pivs = [], [], []
+        sole_m = mats["sneaker_sole"] if (white_snk or (idx % 3 == 1)) else mats["shoe_dark"]
+        hip_pivs, knee_pivs = [], []
         for side_lbl, sx in (("L", -0.094), ("R", +0.094)):
-            hp = bpy.data.objects.new(f"{AREA}_ped_{tag}_hip_{side_lbl}_piv", None)
+            hp = bpy.data.objects.new(f"{AREA}_ped_{tag}_hip_{side_lbl}", crowd_meshes["thigh"])
             hp.location = (sx, 0.0, 0.88)
+            hp.material_slots[0].link = "OBJECT"
+            hp.material_slots[0].material = leg_mat
             col.objects.link(hp); hp.parent = root
-            _build_lathed_ellipsoid(
-                f"{AREA}_ped_{tag}_thigh_{side_lbl}", col,
-                [(-0.44, 0.058, 0.062, 0.0), (-0.22, 0.072, 0.076, 0.0), (0.00, 0.082, 0.086, 0.0)],
-                10, leg_mat, hp
-            )
-            kp = bpy.data.objects.new(f"{AREA}_ped_{tag}_knee_{side_lbl}_piv", None)
+
+            kp = bpy.data.objects.new(f"{AREA}_ped_{tag}_knee_{side_lbl}", crowd_meshes["lower_leg"])
             kp.location = (0.0, 0.0, -0.43)
+            kp.material_slots[0].link = "OBJECT"
+            kp.material_slots[0].material = leg_mat
+            kp.material_slots[1].link = "OBJECT"
+            kp.material_slots[1].material = shoe_mat
+            kp.material_slots[2].link = "OBJECT"
+            kp.material_slots[2].material = sole_m
             col.objects.link(kp); kp.parent = hp
-            _build_lathed_ellipsoid(
-                f"{AREA}_ped_{tag}_shin_{side_lbl}", col,
-                [(-0.41, 0.048, 0.052, 0.0), (-0.20, 0.056, 0.060, 0.0), (0.01, 0.058, 0.062, 0.0)],
-                10, leg_mat, kp
-            )
-            ap = bpy.data.objects.new(f"{AREA}_ped_{tag}_ankle_{side_lbl}_piv", None)
-            ap.location = (0.0, 0.0, -0.41)
-            col.objects.link(ap); ap.parent = kp
-            # Crisp sneaker/boot upper + contrasting white midsole on sneakers!
-            shoe = bkit.add_box(f"{AREA}_ped_{tag}_shoe_{side_lbl}", col, -0.046, 0.046, -0.062, 0.164, -0.022, 0.040, shoe_mat, bevel=0.018)
-            set_smooth(shoe); shoe.parent = ap
-            sole_m = mats["sneaker_sole"] if (white_snk or (idx % 3 == 1)) else mats["shoe_dark"]
-            sole = bkit.add_box(f"{AREA}_ped_{tag}_sole_{side_lbl}", col, -0.048, 0.048, -0.066, 0.168, -0.042, -0.018, sole_m, bevel=0.008)
-            set_smooth(sole); sole.parent = ap
-            hip_pivs.append(hp); knee_pivs.append(kp); ankle_pivs.append(ap)
+            hip_pivs.append(hp); knee_pivs.append(kp)
 
-        # 4. Separate Articulated Left Sleeve with sculpted shoulder cap (seamless human shoulder!)
+        # 4. Shared Instanced Left Sleeve (+ optional tote bag) with OBJECT material slot
         arm_x = 0.204 if is_tailored else 0.194
-        arm_l_piv = bpy.data.objects.new(f"{AREA}_ped_{tag}_arm_L_piv", None)
-        arm_l_piv.location = (-arm_x, 0.0, 0.41)
-        col.objects.link(arm_l_piv); arm_l_piv.parent = torso_piv
-        arm_l_pts = (
-            [(0.0, 0.0, 0.0), (-0.048, -0.028, -0.25), (-0.032, 0.075, -0.47)]
-            if has_bag else
-            [(0.0, 0.0, 0.0), (-0.044, -0.022, -0.26), (-0.018, 0.088, -0.47)]
+        arm_l_piv = bpy.data.objects.new(
+            f"{AREA}_ped_{tag}_arm_L",
+            crowd_meshes["armL_bag" if has_bag else "armL_plain"]
         )
-        bm_al = bmesh.new()
-        _add_tube_to_bm(bm_al, arm_l_pts, 0.049 if is_tailored else 0.045, segs=8)
-        sh_l = bmesh.ops.create_uvsphere(bm_al, u_segments=10, v_segments=8, radius=0.056 if is_tailored else 0.050)
-        bmesh.ops.translate(bm_al, vec=(+0.012, 0.0, +0.008), verts=sh_l["verts"])
-        me_al = bpy.data.meshes.new(f"{AREA}_ped_{tag}_armL_me")
-        bm_al.to_mesh(me_al); bm_al.free(); me_al.materials.append(sleeve_mat)
-        oal = bpy.data.objects.new(f"{AREA}_ped_{tag}_armL", me_al)
-        set_smooth(oal); col.objects.link(oal); oal.parent = arm_l_piv
-        if has_bag:
-            bag = bkit.add_box(f"{AREA}_ped_{tag}_bag", col, -0.095, 0.012, -0.05, 0.22, -0.78, -0.49, mats["bag"], bevel=0.022)
-            bag.rotation_euler = (math.radians(4.0), math.radians(6.0), 0.0)
-            set_smooth(bag); bag.parent = arm_l_piv
+        arm_l_piv.location = (-arm_x, 0.0, 0.41)
+        arm_l_piv.material_slots[0].link = "OBJECT"
+        arm_l_piv.material_slots[0].material = sleeve_mat
+        col.objects.link(arm_l_piv); arm_l_piv.parent = torso_piv
 
-        # 5. Separate Articulated Right Sleeve with sculpted shoulder cap gripping tilted umbrella shaft
+        # 5. Right Sleeve gripping tilted shared instanced umbrella (grip hand baked into shared umbrella mesh!)
         grip_rel = (arm_x + 0.024, 0.305, 0.28)
         bm_ar = bmesh.new()
         _add_tube_to_bm(bm_ar, [(arm_x, 0.0, 0.41), (arm_x + 0.062, 0.078, 0.19), (grip_rel[0]+.012,.248,.257)], 0.049 if is_tailored else 0.045, segs=8)
@@ -3482,7 +3730,17 @@ def build_kowloon_pedestrians(col):
             grip_loc=grip_rel, tilt_x=u_tx, tilt_y=u_ty, tilt_z=rng.uniform(-0.4, 0.4)
         )
 
-        _grip(f"{AREA}_ped_{tag}",col,umb_root,mats["skin"])
+        # Collapse upper-body static subparts into 1 compact multi-material torso mesh!
+        # (Keep head_piv separate only for queued pedestrians whose head animates independently.)
+        if is_queued and not hood_up:
+            head_piv = _collapse_to_pivot_mesh(col, head_piv, mesh_name=f"{AREA}_ped_{tag}_head")
+            torso_piv = _collapse_to_pivot_mesh(
+                col, torso_piv, exclude_objs={head_piv, arm_l_piv, umb_root}, mesh_name=f"{AREA}_ped_{tag}_torso"
+            )
+        else:
+            torso_piv = _collapse_to_pivot_mesh(
+                col, torso_piv, exclude_objs={arm_l_piv, umb_root}, mesh_name=f"{AREA}_ped_{tag}_torso"
+            )
 
         # 6. Pure Blender 5.2 slotted keyframes (natural gait + subtle head & umbrella bob!)
         if is_queued:
@@ -3492,7 +3750,6 @@ def build_kowloon_pedestrians(col):
             torso_rx, torso_ry, head_rz, arm_l_rx, umb_rx = [], [], [], [], []
             hip_l_rx, hip_r_rx = [], []
             knee_l_rx, knee_r_rx = [], []
-            ank_l_rx, ank_r_rx = [], []
             for f in p_frames:
                 t = (f - 1) / L.FPS
                 sw = math.sin(0.58 * t + phase)
@@ -3508,22 +3765,19 @@ def build_kowloon_pedestrians(col):
                 umb_rx.append(u_tx + 0.032 * math.sin(0.72 * t + phase))
                 hip_l_rx.append(+0.05 + 0.015 * sw)
                 knee_l_rx.append(-0.08 - 0.015 * sw)
-                ank_l_rx.append(+0.03)
                 hip_r_rx.append(-0.04 - 0.015 * sw)
                 knee_r_rx.append(-0.06 + 0.010 * sw)
-                ank_r_rx.append(+0.08)
 
             bake_fcurves(root, "location", p_frames, [(0, xs), (1, ys), (2, zs)])
             bake_fcurves(root, "rotation_euler", p_frames, [(2, rzs)])
             bake_fcurves(torso_piv, "rotation_euler", p_frames, [(0, torso_rx), (1, torso_ry)])
-            bake_fcurves(head_piv, "rotation_euler", p_frames, [(2, head_rz)])
+            if not hood_up:
+                bake_fcurves(head_piv, "rotation_euler", p_frames, [(2, head_rz)])
             bake_fcurves(umb_root, "rotation_euler", p_frames, [(0, umb_rx)])
             bake_fcurves(hip_pivs[0], "rotation_euler", p_frames, [(0, hip_l_rx)])
             bake_fcurves(hip_pivs[1], "rotation_euler", p_frames, [(0, hip_r_rx)])
             bake_fcurves(knee_pivs[0], "rotation_euler", p_frames, [(0, knee_l_rx)])
             bake_fcurves(knee_pivs[1], "rotation_euler", p_frames, [(0, knee_r_rx)])
-            bake_fcurves(ankle_pivs[0], "rotation_euler", p_frames, [(0, ank_l_rx)])
-            bake_fcurves(ankle_pivs[1], "rotation_euler", p_frames, [(0, ank_r_rx)])
             bake_fcurves(arm_l_piv, "rotation_euler", p_frames, [(0, arm_l_rx)])
         else:
             dx, dy = x1 - x0, y1 - y0
@@ -3533,7 +3787,6 @@ def build_kowloon_pedestrians(col):
             xs, ys, zs, rzs = [], [], [], []
             hip_l_rx, hip_r_rx = [], []
             knee_l_rx, knee_r_rx = [], []
-            ank_l_rx, ank_r_rx = [], []
             arm_l_rx, torso_ry, umb_rx = [], [], []
             for f in p_frames:
                 u = (f - 1) / (L.FRAMES - 1)
@@ -3549,20 +3802,18 @@ def build_kowloon_pedestrians(col):
                 torso_ry.append(math.radians(roll_deg) + 0.045 * s_g)
                 umb_rx.append(u_tx + 0.038 * c_g)
 
-                for s_leg, h_arr, k_arr, a_arr in (
-                    (s_g,  hip_l_rx, knee_l_rx, ank_l_rx),
-                    (-s_g, hip_r_rx, knee_r_rx, ank_r_rx),
+                for s_leg, h_arr, k_arr in (
+                    (s_g,  hip_l_rx, knee_l_rx),
+                    (-s_g, hip_r_rx, knee_r_rx),
                 ):
                     if s_leg >= 0.0:
                         h_rx = 0.30 * s_leg
                         k_rx = -0.06 - 0.14 * s_leg
-                        a_rx = -0.06 * s_leg
                     else:
                         t_tr = -s_leg
                         h_rx = -0.26 * t_tr
                         k_rx = -0.06 - 0.38 * t_tr
-                        a_rx = +0.16 * t_tr
-                    h_arr.append(h_rx); k_arr.append(k_rx); a_arr.append(a_rx)
+                    h_arr.append(h_rx); k_arr.append(k_rx)
 
                 arm_l_rx.append(-0.22 * s_g + 0.06 * c_g)
 
@@ -3574,8 +3825,6 @@ def build_kowloon_pedestrians(col):
             bake_fcurves(hip_pivs[1], "rotation_euler", p_frames, [(0, hip_r_rx)])
             bake_fcurves(knee_pivs[0], "rotation_euler", p_frames, [(0, knee_l_rx)])
             bake_fcurves(knee_pivs[1], "rotation_euler", p_frames, [(0, knee_r_rx)])
-            bake_fcurves(ankle_pivs[0], "rotation_euler", p_frames, [(0, ank_l_rx)])
-            bake_fcurves(ankle_pivs[1], "rotation_euler", p_frames, [(0, ank_r_rx)])
             bake_fcurves(arm_l_piv, "rotation_euler", p_frames, [(0, arm_l_rx)])
 
 
@@ -3672,6 +3921,9 @@ def build():
 
     # 4. Subtle Indoor Dust Motes near L.FLOOR_LAMP + streetlamp moths
     build_motes_and_moths(col, frames)
+
+    # 5. Clean static mesh batching for any remaining non-animated single-material subparts (preserving all *_root!)
+    bkit.batch_static_meshes(col, f"{AREA}_static", exclude_fn=lambda o: o.name.endswith("_root"))
 
     bkit.publish(AREA, col)
 

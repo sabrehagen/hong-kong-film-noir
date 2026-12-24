@@ -319,13 +319,15 @@ def make_sign_face_mat(tex_key, emit_strength=6.0, is_lightbox=False, direct_emi
         rough = 0.28 if is_seafood else (0.28 if is_wet_neon else 0.46)
         coat = 0.85 if is_seafood else (0.80 if is_wet_neon else 0.35)
 
-    # Keep ALL projecting backlit acrylic lightboxes in authentic dirty aged 0.68-1.08 range + wet glossy clearcoat!
+    # Keep ALL projecting backlit acrylic lightboxes in authentic dirty aged 0.65-1.22 range + wet glossy clearcoat!
     if is_lightbox and tex_key != "sign_watches_clock":
-        emit_use = min(1.08, max(0.68, emit_use))
+        emit_use = min(1.22, max(0.65, emit_use * 1.28))
         rough, coat = 0.38, 0.62
     elif is_lightbox:
         coat = 0.65
-    mname = nm(f"sign_{tex_key}_{'lb' if is_lightbox else 'ne'}_{int(emit_use * 100)}")
+    # Quantize emit_use to 0.05 steps for clean material deduplication across repeated signs
+    emit_q = int(round(emit_use * 20)) * 5
+    mname = nm(f"sign_{tex_key}_{'lb' if is_lightbox else 'ne'}_{emit_q}")
     existing = bpy.data.materials.get(mname)
     if existing:
         return existing
@@ -439,14 +441,17 @@ def make_roast_glaze_mat(name, glaze_col, char_col, rough_lo=0.20, rough_hi=0.32
     ns.inputs["Roughness"].default_value = 0.65
     nt.links.new(tc.outputs["Object"], ns.inputs["Vector"])
 
-    ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
-    ao.inputs["Distance"].default_value = 0.12
+    ns2 = nt.nodes.new("ShaderNodeTexNoise")
+    ns2.inputs["Scale"].default_value = 5.5
+    ns2.inputs["Detail"].default_value = 4.0
+    ns2.inputs["Roughness"].default_value = 0.60
+    nt.links.new(tc.outputs["Object"], ns2.inputs["Vector"])
 
-    # Combine noise & crevices for authentic charred mahogany-amber variation
+    # Combine multi-scale procedural noise for authentic charred mahogany-amber glaze variation (shader_ao=0!)
     mul = nt.nodes.new("ShaderNodeMath")
     mul.operation = "MULTIPLY"
     nt.links.new(ns.outputs["Fac"], mul.inputs[0])
-    nt.links.new(ao.outputs["AO"], mul.inputs[1])
+    nt.links.new(ns2.outputs["Fac"], mul.inputs[1])
 
     rmp_c = nt.nodes.new("ShaderNodeMapRange")
     rmp_c.inputs["From Min"].default_value = 0.22
@@ -499,16 +504,20 @@ def build_materials():
     mats["dark_glass"] = bkit.make_simple_pbr(nm("dark_glass"), (0.020, 0.024, 0.022), rough=0.08, coat=0.90)
     mats["sign_casing"] = bkit.make_simple_pbr(nm("sign_casing"), (0.038, 0.034, 0.030), rough=0.66, metallic=0.40, coat=0.16)
     mats["sign_casing_rust"] = bkit.make_simple_pbr(nm("sign_casing_rust"), (0.075, 0.040, 0.024), rough=0.78, metallic=0.32, coat=0.12)
-    # Round 9 Deep Embossed Hammered Antique-Gold Metallic Coin Material (ZERO glowing orange lollipop!):
-    # Metallic=0.90, dark oxidized bronze dimples (0.055, 0.032, 0.008) vs antique hammered gold (0.52, 0.34, 0.092),
-    # Roughness centered ~0.22 (0.18..0.28), strong hammered relief bump, Emission Strength = 0.10!
+    # Opaque corroded weathered dark steel backing casing for single-sided hero_seafood rear face (ZERO emission!)
+    mats["seafood_rear_steel"] = bkit.load_ph_pbr(
+        nm("seafood_rear_steel"), "rusty_metal_02", uv_scale=(1.8, 0.9),
+        color_mult=(0.075, 0.056, 0.044), rough_mul=0.88, bump_strength=0.78, wet=True, coat=0.22,
+    )
+    mats["seafood_rear_steel"].node_tree.nodes["Principled BSDF"].inputs["Metallic"].default_value = 0.58
+    # Round 10 Deep Embossed Hammered Antique Bronze-Gold Coin Material (Emission=0.04 ONLY — real metallic sheen!):
     mat_gcoin = bpy.data.materials.new(nm("pawn_gold_coin"))
     nt_gc = mat_gcoin.node_tree
     bsdf_gc = nt_gc.nodes["Principled BSDF"]
-    bsdf_gc.inputs["Metallic"].default_value = 0.90
+    bsdf_gc.inputs["Metallic"].default_value = 0.92
     if "Coat Weight" in bsdf_gc.inputs:
-        bsdf_gc.inputs["Coat Weight"].default_value = 0.30
-        bsdf_gc.inputs["Coat Roughness"].default_value = 0.16
+        bsdf_gc.inputs["Coat Weight"].default_value = 0.34
+        bsdf_gc.inputs["Coat Roughness"].default_value = 0.15
     tc_gc = nt_gc.nodes.new("ShaderNodeTexCoord")
     td_gc = nt_gc.nodes.new("ShaderNodeTexImage")
     td_gc.image = _img(os.path.join(TEX_HK, "hk_pawn_gold_coin_diff.png"), "sRGB")
@@ -526,8 +535,8 @@ def build_materials():
     nt_gc.links.new(tb_gc.outputs["Color"], rmp_dim.inputs["Value"])
     mx_gold = nt_gc.nodes.new("ShaderNodeMix")
     mx_gold.data_type = "RGBA"
-    mx_gold.inputs[6].default_value = (0.055, 0.032, 0.008, 1.0)  # deep dark oxidized bronze-gold dimples
-    mx_gold.inputs[7].default_value = (0.52, 0.34, 0.092, 1.0)    # hammered antique bronze-gold peaks
+    mx_gold.inputs[6].default_value = (0.042, 0.024, 0.006, 1.0)  # deep dark oxidized bronze dimples
+    mx_gold.inputs[7].default_value = (0.58, 0.39, 0.11, 1.0)     # burnished antique bronze-gold peaks
     nt_gc.links.new(rmp_dim.outputs["Result"], mx_gold.inputs["Factor"])
     mx_gc = nt_gc.nodes.new("ShaderNodeMix")
     mx_gc.data_type = "RGBA"
@@ -535,17 +544,17 @@ def build_materials():
     nt_gc.links.new(mx_gold.outputs[2], mx_gc.inputs[6])
     nt_gc.links.new(td_gc.outputs["Color"], mx_gc.inputs[7])
     nt_gc.links.new(mx_gc.outputs[2], bsdf_gc.inputs["Base Color"])
-    # Hammered facet roughness centered at 0.22 (0.18 on burnished ridges, 0.28 in oxidized hammer dimples)
+    # Hammered facet roughness (0.16 on burnished ridges, 0.32 in oxidized hammer dimples)
     rmp_gcr = nt_gc.nodes.new("ShaderNodeMapRange")
     rmp_gcr.inputs["From Min"].default_value = 0.15
     rmp_gcr.inputs["From Max"].default_value = 0.85
-    rmp_gcr.inputs["To Min"].default_value = 0.28
-    rmp_gcr.inputs["To Max"].default_value = 0.18
+    rmp_gcr.inputs["To Min"].default_value = 0.32
+    rmp_gcr.inputs["To Max"].default_value = 0.16
     rmp_gcr.clamp = True
     nt_gc.links.new(tb_gc.outputs["Color"], rmp_gcr.inputs["Value"])
     nt_gc.links.new(rmp_gcr.outputs["Result"], bsdf_gc.inputs["Roughness"])
     nt_gc.links.new(te_gc.outputs["Color"], bsdf_gc.inputs["Emission Color"])
-    bsdf_gc.inputs["Emission Strength"].default_value = 0.10  # Round 9: dropped 0.24 -> 0.10 (kills orange lollipop!)
+    bsdf_gc.inputs["Emission Strength"].default_value = 0.04  # Round 10: Emission=0.04 ONLY (real metallic sheen!)
     bmp_gc = nt_gc.nodes.new("ShaderNodeBump")
     bmp_gc.inputs["Strength"].default_value = 1.00
     bmp_gc.inputs["Distance"].default_value = 0.026
@@ -612,7 +621,7 @@ def build_materials():
     mats["neon_bat_ruby"] = make_hk_neon("neon_bat_ruby", (1.00, 0.020, 0.009), strength=19.2)
     mats["neon_jade"] = make_hk_neon("neon_jade", (0.018, 0.90, 0.24), strength=14.0)
     mats["neon_jade_seafood"] = make_hk_neon("neon_jade_seafood", (0.018, 0.88, 0.22), strength=7.5)
-    mats["neon_gold_coinrim"] = make_hk_neon("neon_gold_coinrim", (1.00, 0.62, 0.14), strength=3.4)
+    mats["neon_gold_coinrim"] = make_hk_neon("neon_gold_coinrim", (1.00, 0.62, 0.14), strength=2.2)
     mats["neon_gold"] = make_hk_neon("neon_gold", (1.00, 0.46, 0.03), strength=15.5)
     mats["neon_white"] = make_hk_neon("neon_white", (0.94, 0.96, 0.90), strength=12.0)
     mats["neon_warm"] = make_hk_neon("neon_warm", (1.00, 0.72, 0.34), strength=14.0)
@@ -1329,14 +1338,14 @@ def add_3d_pharmacy_shelf_unit(
                 )
                 u_cur += w_slot + rng.uniform(0.008, 0.024)
             else:
-                # 3D rectangular medicine carton mapped to one of 16 atlas cells
-                bw = rng.uniform(0.062, 0.148)
-                bh = rng.uniform(0.10, min(0.24, tier_h * 0.80))
-                bd = rng.uniform(0.055, min(0.13, depth * 0.48))
+                # 3D colorful stacked HK OTC medicine boxes (horizontal/compact cartons stacked 2-high, NEVER tall bookshop spines!)
+                bw = rng.uniform(0.095, 0.175)
+                bh = rng.uniform(0.062, min(0.118, tier_h * 0.42))
+                bd = rng.uniform(0.058, min(0.125, depth * 0.48))
                 if u_cur + bw > u_end:
                     break
-                setback = rng.uniform(0.018, min(0.080, max(0.022, depth - bd - 0.04)))
-                yaw = math.radians(rng.uniform(-6.0, 6.0))
+                setback = rng.uniform(0.016, min(0.072, max(0.020, depth - bd - 0.04)))
+                yaw = math.radians(rng.uniform(-7.0, 7.0))
                 u_mid = u_cur + bw * 0.5
                 if face_axis == "Y":
                     bx = x0 + u_mid
@@ -1346,36 +1355,53 @@ def add_3d_pharmacy_shelf_unit(
                     bx = (x0 + bd * 0.5 + setback) if face_sign < 0 else (x1 - bd * 0.5 - setback)
                     by = y0 + u_mid
                     sx, sy = bd, bw
-                bz = zs + bh * 0.5
-                mx = Matrix.Translation((bx, by, bz)) @ Matrix.Rotation(yaw, 4, "Z") @ Matrix.Diagonal((sx, sy, bh, 1.0))
-                res_c = bmesh.ops.create_cube(bm_box, size=1.0, matrix=mx)
-                cell_idx = rng.randrange(16)
-                cr, cc = cell_idx // 4, cell_idx % 4
-                u0, u1 = cc * 0.25 + 0.008, (cc + 1) * 0.25 - 0.008
-                v0, v1 = 1.0 - (cr + 1) * 0.25 + 0.008, 1.0 - cr * 0.25 - 0.008
-                uv_corners = [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]
-                vset = set(res_c["verts"])
-                for f in bm_box.faces:
-                    if f.verts[0] in vset:
-                        for lp, uv in zip(f.loops, uv_corners):
-                            lp[uv_box].uv = uv
+                # Stack 1 or 2 colorful OTC cartons vertically (varied brands per box for unmistakable HK dispensary look!)
+                n_stack = 2 if (tier_h > 0.24 and rng.random() < 0.72) else 1
+                z_cur = zs
+                for st_i in range(n_stack):
+                    cur_bh = bh * (1.0 if st_i == 0 else rng.uniform(0.75, 1.05))
+                    cur_sx = sx * (1.0 if st_i == 0 else rng.uniform(0.84, 0.98))
+                    cur_sy = sy * (1.0 if st_i == 0 else rng.uniform(0.84, 0.98))
+                    if z_cur + cur_bh > zs + tier_h * 0.86:
+                        break
+                    bz = z_cur + cur_bh * 0.5
+                    st_yaw = yaw + (0.0 if st_i == 0 else math.radians(rng.uniform(-8.0, 8.0)))
+                    mx = Matrix.Translation((bx, by, bz)) @ Matrix.Rotation(st_yaw, 4, "Z") @ Matrix.Diagonal((cur_sx, cur_sy, cur_bh, 1.0))
+                    res_c = bmesh.ops.create_cube(bm_box, size=1.0, matrix=mx)
+                    cell_idx = rng.randrange(16)
+                    cr, cc = cell_idx // 4, cell_idx % 4
+                    u0, u1 = cc * 0.25 + 0.008, (cc + 1) * 0.25 - 0.008
+                    v0, v1 = 1.0 - (cr + 1) * 0.25 + 0.008, 1.0 - cr * 0.25 - 0.008
+                    uv_corners = [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]
+                    vset = set(res_c["verts"])
+                    for f in bm_box.faces:
+                        if f.verts[0] in vset:
+                            for lp, uv in zip(f.loops, uv_corners):
+                                lp[uv_box].uv = uv
+                    z_cur += cur_bh + 0.002
                 # Second row carton stacked behind for deep parallax!
                 if depth > 0.26 and rng.random() < 0.55:
-                    bz2 = zs + bh * 0.54
+                    bh2 = bh * rng.uniform(1.05, 1.45)
+                    bz2 = zs + bh2 * 0.5
                     if face_axis == "Y":
                         by2 = (y0 + bd * 1.45 + setback) if face_sign < 0 else (y1 - bd * 1.45 - setback)
                         bx2 = bx
                     else:
                         bx2 = (x0 + bd * 1.45 + setback) if face_sign < 0 else (x1 - bd * 1.45 - setback)
                         by2 = by
-                    mx2 = Matrix.Translation((bx2, by2, bz2)) @ Matrix.Diagonal((sx * 0.92, sy * 0.90, bh * 1.06, 1.0))
+                    mx2 = Matrix.Translation((bx2, by2, bz2)) @ Matrix.Diagonal((sx * 0.92, sy * 0.90, bh2, 1.0))
                     res_c2 = bmesh.ops.create_cube(bm_box, size=1.0, matrix=mx2)
+                    c2_idx = rng.randrange(16)
+                    cr2, cc2 = c2_idx // 4, c2_idx % 4
+                    u0b, u1b = cc2 * 0.25 + 0.008, (cc2 + 1) * 0.25 - 0.008
+                    v0b, v1b = 1.0 - (cr2 + 1) * 0.25 + 0.008, 1.0 - cr2 * 0.25 - 0.008
+                    uv_c2 = [(u0b, v0b), (u1b, v0b), (u1b, v1b), (u0b, v1b)]
                     vset2 = set(res_c2["verts"])
                     for f in bm_box.faces:
                         if f.verts[0] in vset2:
-                            for lp, uv in zip(f.loops, uv_corners):
+                            for lp, uv in zip(f.loops, uv_c2):
                                 lp[uv_box].uv = uv
-                u_cur += bw + rng.uniform(0.008, 0.028)
+                u_cur += bw + rng.uniform(0.008, 0.024)
 
     for sfx, bm_m, mat_m in (
         ("boxes", bm_box, mats["pharm_box_atlas"]),
@@ -1605,9 +1631,11 @@ def build_hk_sign(
                 [(-hw, y_f, -hh), (hw, y_f, -hh), (hw, y_f, hh), (-hw, y_f, hh)], face_mat,
             ))
             y_b = hd + 0.008
+            # IRONCLAD R10 SINGLE-SIDED FIX: hero_seafood rear face is opaque corroded weathered dark steel casing!
+            back_mat = mats["seafood_rear_steel"] if name == "hero_seafood" else face_mat
             _attach(add_quad_uv(
                 nm(f"{name}_back"), col,
-                [(hw, y_b, -hh), (-hw, y_b, -hh), (-hw, y_b, hh), (hw, y_b, hh)], face_mat,
+                [(hw, y_b, -hh), (-hw, y_b, -hh), (-hw, y_b, hh), (hw, y_b, hh)], back_mat,
             ))
             if fstyle == "rain_hood":
                 # Overhanging weathered sheet-metal rain hood visor along top edge
@@ -1712,7 +1740,9 @@ def build_hk_sign(
                 loop_2d = [(-iw, -ih), (iw, -ih), (iw, ih), (-iw, ih)]
 
             n_edges = len(loop_2d)
-            for side_i, sgn in enumerate((-1.0, 1.0)):
+            # Single-sided neon border on hero_seafood (front -Y face ONLY; rear is corroded weathered steel!)
+            side_signs = (-1.0,) if name == "hero_seafood" else (-1.0, 1.0)
+            for side_i, sgn in enumerate(side_signs):
                 s_off = sgn * standoff
                 s_box = sgn * hd
 
@@ -1988,11 +2018,13 @@ def build_hk_sign(
 def build_pawn_emblem(name, col, mats, center, axis="Y", scale=1.0, style="jade_hero", anchor_pt=None):
     cx, cy, cz = center
     s = scale
-    depth = 0.20 * s
+    depth = 0.22 * s
     hd = depth * 0.5
-    coin_v = +0.58
-    gourd_v = -0.76
-    r_coin = 0.62
+    # Enlarged hammered antique bronze-gold coin medallion (r_coin=0.74 vs old 0.62 -> +24-34% screen diameter!)
+    # paired cleanly above the compact glowing double-green gourd so BOTH fit unclipped in Shots 01, 03, 04!
+    coin_v = +0.46
+    gourd_v = -0.68
+    r_coin = 0.74
 
     def to_world(u, v, w_off):
         if axis == "Y":
@@ -2003,9 +2035,9 @@ def build_pawn_emblem(name, col, mats, center, axis="Y", scale=1.0, style="jade_
     boot_segs = []
 
     # =====================================================================
-    # 1. UPPER TIER: HAMMERED METALLIC-GOLD CIRCULAR COIN MEDALLION + RED BAT
+    # 1. UPPER TIER: HAMMERED ANTIQUE BRONZE-GOLD COIN MEDALLION + BOLD RED BAT
     # =====================================================================
-    # Closed annulus. Rays from the little cash coin centre meet a square
+    # Closed annulus. Rays from the little cash coin centre meet a crisp dark square
     # bore on the inside and the circular medallion on the outside.
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new("UVMap")
@@ -2017,7 +2049,7 @@ def build_pawn_emblem(name, col, mats, center, axis="Y", scale=1.0, style="jade_
         for i in range(n):
             a = 2*math.pi*i/n
             dx,dz = math.cos(a),math.sin(a)
-            near = .105*r_coin/max(abs(dx),abs(dz))
+            near = .115*r_coin/max(abs(dx),abs(dz))
             far = math.sqrt(r_coin**2-hole_z**2*dx**2)-hole_z*dz
             for ring,dist in ((inner,near),(outer,far)):
                 ring.append(bm.verts.new(to_world(dist*dx,coin_v+hole_z+dist*dz,side*hd)))
@@ -2041,114 +2073,122 @@ def build_pawn_emblem(name, col, mats, center, axis="Y", scale=1.0, style="jade_
     me.materials.append(mats["pawn_gold_coin"])
     me.materials.append(mats["sign_casing_rust"])
     col.objects.link(bpy.data.objects.new(nm(name+"_coin"),me))
-    brass = bkit.make_simple_pbr(nm(name+"_brass"),(.48,.28,.075),rough=.26,metallic=.90)
-    dark_bore = bkit.make_simple_pbr(nm(name+"_bore_dark"),(.022,.016,.010),rough=.62,metallic=.55)
+    brass = bkit.make_simple_pbr(nm("pawn_coin_brass"),(.54,.33,.085),rough=.24,metallic=.92,reuse=True)
+    dark_bore = bkit.make_simple_pbr(nm("pawn_coin_bore_dark"),(.015,.011,.008),rough=.68,metallic=.45,reuse=True)
     for side_sgn,sfx in ((-1,"f"),(1,"b")):
         relief = lettering(col,name+"_relief_"+sfx,"pawn_relief",brass,
-                            lambda u,v:(-side_sgn*u*2*r_coin*s,v*2*r_coin*s,0),.0016,True)
+                            lambda u,v:(-side_sgn*u*2*r_coin*s,v*2*r_coin*s,0),.0018,True)
         relief.rotation_euler = (math.pi/2,0,0 if axis=="Y" else -math.pi/2)
-        relief.location = to_world(0,coin_v,side_sgn*(hd+.007))
-        for k,(offset,rad,thick) in enumerate(((0,.936,.012),(hole_z,.366,.009))):
+        relief.location = to_world(0,coin_v,side_sgn*(hd+.008))
+        for k,(offset,rad,thick) in enumerate(((0,.942,.016),(0,.870,.008),(hole_z,.375,.011))):
             pts = [to_world(rad*r_coin*math.cos(math.tau*i/80),
-                   coin_v+offset+rad*r_coin*math.sin(math.tau*i/80),side_sgn*(hd+.004)) for i in range(80)]
+                   coin_v+offset+rad*r_coin*math.sin(math.tau*i/80),side_sgn*(hd+.005)) for i in range(80)]
             bkit.add_neon_tube_path(nm(f"{name}_bezel_{sfx}_{k}"),col,pts,radius=thick,mat=brass,cyclic=True)
-        bore = .123*r_coin
-        pts = [to_world(u,coin_v+hole_z+v,side_sgn*(hd+.006))
+        bore = .130*r_coin
+        pts = [to_world(u,coin_v+hole_z+v,side_sgn*(hd+.007))
                for u,v in ((-bore,-bore),(bore,-bore),(bore,bore),(-bore,bore))]
-        bkit.add_neon_tube_path(nm(f"{name}_bore_{sfx}"),col,pts,radius=.0105,mat=brass,cyclic=True)
-        bore_in = .102*r_coin
+        bkit.add_neon_tube_path(nm(f"{name}_bore_{sfx}"),col,pts,radius=.012,mat=brass,cyclic=True)
+        bore_in = .106*r_coin
         pts_in = [to_world(u,coin_v+hole_z+v,side_sgn*(hd-.004))
                   for u,v in ((-bore_in,-bore_in),(bore_in,-bore_in),(bore_in,bore_in),(-bore_in,bore_in))]
-        bkit.add_neon_tube_path(nm(f"{name}_bore_in_{sfx}"),col,pts_in,radius=.008,mat=dark_bore,cyclic=True)
+        bkit.add_neon_tube_path(nm(f"{name}_bore_in_{sfx}"),col,pts_in,radius=.009,mat=dark_bore,cyclic=True)
 
-        # Crisp golden outer rim neon tube framing the dark hammered antique-gold coin!
-        w_off = side_sgn * (hd + 0.026)
-        w_box = side_sgn * hd
+        # Subtle antique-gold rim highlight tube framing the hammered bronze coin (never overpowers bat!)
+        w_off = side_sgn * (hd + 0.024)
         for arc_i, (a_start, a_end) in enumerate(((100.0, 266.0), (274.0, 440.0))):
             n_a = 24
             pts = [
-                to_world(math.cos(math.radians(a_start + k * ((a_end - a_start) / (n_a - 1)))) * (r_coin + 0.020),
-                         coin_v + math.sin(math.radians(a_start + k * ((a_end - a_start) / (n_a - 1)))) * (r_coin + 0.020),
+                to_world(math.cos(math.radians(a_start + k * ((a_end - a_start) / (n_a - 1)))) * (r_coin + 0.018),
+                         coin_v + math.sin(math.radians(a_start + k * ((a_end - a_start) / (n_a - 1)))) * (r_coin + 0.018),
                          w_off)
                 for k in range(n_a)
             ]
-            bkit.add_neon_tube_path(nm(f"{name}_cring_{sfx}_{arc_i}"), col, pts, radius=0.0080 * s, mat=mats["neon_gold_coinrim"], cyclic=False)
+            bkit.add_neon_tube_path(nm(f"{name}_cring_{sfx}_{arc_i}"), col, pts, radius=0.0075 * s, mat=mats["neon_gold_coinrim"], cyclic=False)
             for p_end, p_nb in ((pts[0], pts[1]), (pts[-1], pts[-2])):
                 dv = (Vector(p_nb) - Vector(p_end)).normalized()
                 boot_segs.append((p_end, tuple(Vector(p_end) + dv * (0.016 * s)), 0.013 * s))
 
-    # Bold Crisp Vivid Crimson-Red Neon Bat Silhouette mounted cleanly proud of the dark hammered antique-gold coin!
+    # BOLD, UNMISTAKABLY READABLE WINGED BAT NEON SILHOUETTE (thick glowing crimson-red tubes + pointed ears + scalloped wingtips!)
+    # Wide sweeping wingspan across 88% of coin diameter on dark standoffs proud over dark bronze coin (Gold 03!)
     bat_ctrl_half = [
-        (0.00, coin_v + 0.31),   # top crown between ears
-        (0.035, coin_v + 0.35),
-        (0.068, coin_v + 0.44),  # sharp pointed ear tip
-        (0.105, coin_v + 0.33),
-        (0.24, coin_v + 0.40),   # wide sweeping upper wing arch
-        (0.44, coin_v + 0.45),
-        (0.61, coin_v + 0.35),   # crisp outer wingtip inside gold coin rim
-        (0.54, coin_v + 0.21),
-        (0.46, coin_v + 0.14),   # 1st sharp scallop cusp
-        (0.37, coin_v + 0.21),
-        (0.29, coin_v + 0.13),   # 2nd sharp scallop cusp
-        (0.20, coin_v + 0.20),
-        (0.12, coin_v + 0.11),   # inner wing clasp
-        (0.055, coin_v + 0.16),
-        (0.00, coin_v + 0.07),   # bat lower torso tip cleanly above embossed square-hole coin!
+        (0.00,  coin_v + 0.34),  # head crown between pointed ears
+        (0.042, coin_v + 0.38),
+        (0.088, coin_v + 0.50),  # tall sharp pointed bat ear tip!
+        (0.125, coin_v + 0.35),  # outer ear base
+        (0.24,  coin_v + 0.44),  # sweeping upper wing shoulder arch
+        (0.45,  coin_v + 0.49),  # bold wing elbow peak
+        (0.65,  coin_v + 0.36),  # wide outer wingtip reaching near coin rim!
+        (0.71,  coin_v + 0.24),  # crisp pointed outer tip
+        (0.58,  coin_v + 0.21),  # 1st scalloped arch
+        (0.50,  coin_v + 0.09),  # 1st sharp scallop cusp
+        (0.40,  coin_v + 0.20),  # 2nd scalloped arch
+        (0.30,  coin_v + 0.08),  # 2nd sharp scallop cusp
+        (0.20,  coin_v + 0.19),  # 3rd inner wing arch
+        (0.11,  coin_v + 0.07),  # inner wing clasp beside torso
+        (0.045, coin_v + 0.11),
+        (0.00,  coin_v + 0.01),  # crisp lower bat body/tail tip cleanly above cash coin!
     ]
     bat_ctrl = bat_ctrl_half + [(-u, v) for u, v in reversed(bat_ctrl_half[1:-1])]
     bat_smooth = _catmull_rom_closed(bat_ctrl, sub=3)
     n_b = len(bat_smooth)
     half_n = n_b // 2
 
+    # Subtle inner scalloped wing-finger neon rib strokes (signature Gold 03 bat detail!)
+    wing_rib_r1 = [(0.16, coin_v + 0.30), (0.34, coin_v + 0.36), (0.50, coin_v + 0.13)]
+    wing_rib_r2 = [(0.15, coin_v + 0.26), (0.28, coin_v + 0.28), (0.31, coin_v + 0.11)]
+
     for side_sgn, sfx in ((-1.0, "f"), (1.0, "b")):
-        w_off = side_sgn * (hd + 0.056)
+        w_off = side_sgn * (hd + 0.070)
         w_box = side_sgn * hd
         left_arc = [to_world(u, v, w_off) for (u, v) in bat_smooth[1:half_n]]
         right_arc = [to_world(u, v, w_off) for (u, v) in bat_smooth[half_n + 1:]]
         for ai, arc_pts in enumerate((left_arc, right_arc)):
             if len(arc_pts) > 2:
-                bkit.add_neon_tube_path(nm(f"{name}_bat_{sfx}_{ai}"), col, arc_pts, radius=0.0135 * s, mat=mats["neon_bat_ruby"], cyclic=False)
+                bkit.add_neon_tube_path(nm(f"{name}_bat_{sfx}_{ai}"), col, arc_pts, radius=0.0195 * s, mat=mats["neon_bat_ruby"], cyclic=False)
                 for p_end, p_nb in ((arc_pts[0], arc_pts[1]), (arc_pts[-1], arc_pts[-2])):
                     dv = (Vector(p_nb) - Vector(p_end)).normalized()
-                    boot_segs.append((p_end, tuple(Vector(p_end) + dv * (0.018 * s)), 0.019 * s))
-        for k in range(0, n_b, 8):
+                    boot_segs.append((p_end, tuple(Vector(p_end) + dv * (0.020 * s)), 0.025 * s))
+        # Inner crimson wing-rib neon highlights on front face
+        if side_sgn < 0:
+            for ri_b, rib_2d in enumerate((wing_rib_r1, wing_rib_r2)):
+                for sgn_u in (-1.0, +1.0):
+                    rpts = [to_world(sgn_u * u, v, w_off - 0.004) for (u, v) in rib_2d]
+                    bkit.add_neon_tube_path(nm(f"{name}_batrib_{sfx}_{ri_b}_{int(sgn_u+1)}"), col, rpts, radius=0.0105 * s, mat=mats["neon_ruby_lo"], cyclic=False)
+        for k in range(0, n_b, 6):
             uu, vv = bat_smooth[k]
-            pin_segs.append((to_world(uu, vv, w_box), to_world(uu, vv, w_off), 0.0055 * s))
+            pin_segs.append((to_world(uu, vv, w_box), to_world(uu, vv, w_off), 0.0070 * s))
 
-    # Subtle grazing metallic catchlights (Round 9: pulled down so ZERO glowing orange halo washes over the crimson neon bat!)
-    add_helper_light(
-        nm(f"{name}_bat_crimson"), col, "POINT",
-        to_world(0.0, coin_v + 0.16, -(hd + 0.24)), (1.00, 0.035, 0.012), 2.0, size=0.14,
-    )
-    spot_dir = (math.radians(88.0), 0.0, 0.0) if axis == "Y" else (0.0, math.radians(-88.0), 0.0)
+    # Grazing warm antique-gold specular catchlight ONLY (NO red point light washing bronze coin into a red disc!)
+    spot_dir = (math.radians(82.0), math.radians(-18.0), 0.0) if axis == "Y" else (0.0, math.radians(-82.0), 0.0)
     sp_o = add_helper_light(
         nm(f"{name}_bat_wash"), col, "SPOT",
-        to_world(-0.18, coin_v - 0.10, -(hd + 0.58)), (1.00, 0.72, 0.28), 2.2, size=0.22,
-        rot=spot_dir, spot_deg=62.0,
+        to_world(-0.34, coin_v + 0.12, -(hd + 0.68)), (1.00, 0.76, 0.34), 2.8, size=0.18,
+        rot=spot_dir, spot_deg=54.0,
     )
-    sp_o.visible_glossy = False
+    sp_o.visible_glossy = True
     add_helper_light(
         nm(f"{name}_bat_wash_b"), col, "POINT",
-        to_world(+0.16, coin_v + 0.10, +(hd + 0.34)), (1.00, 0.70, 0.28), 1.6, size=0.20,
+        to_world(+0.22, coin_v + 0.14, +(hd + 0.38)), (1.00, 0.72, 0.30), 1.4, size=0.18,
     )
 
     # =====================================================================
     # 2. LOWER TIER: SCULPTED DOUBLE-GREEN NEON GOURD CONTAINING RED '押'!
     # =====================================================================
-    # Authentic HK scalloped gourd silhouette (rounded top knob, pinched waist, wide billowing lobed belly!)
+    # Compact authentic HK scalloped gourd silhouette tightly paired below the enlarged bronze bat-coin!
+    g_sc = 0.88
     gourd_ctrl_half = [
-        (0.00, gourd_v + 0.78),  # top finial crown
-        (0.14, gourd_v + 0.75),  # top knob bulge
-        (0.17, gourd_v + 0.62),  # top knob lower curve
-        (0.14, gourd_v + 0.50),  # pinched gourd neck
-        (0.32, gourd_v + 0.44),  # upper shoulder flaring out
-        (0.54, gourd_v + 0.40),  # upper-side scallop lobe
-        (0.68, gourd_v + 0.24),  # wide upper belly
-        (0.64, gourd_v + 0.04),  # subtle waist indentation
-        (0.60, gourd_v - 0.18),  # lower belly lobe
-        (0.46, gourd_v - 0.44),  # bottom curve
-        (0.24, gourd_v - 0.58),
-        (0.00, gourd_v - 0.62),  # bottom center
+        (0.00, gourd_v + 0.72 * g_sc),  # top finial crown
+        (0.14, gourd_v + 0.69 * g_sc),  # top knob bulge
+        (0.17, gourd_v + 0.58 * g_sc),  # top knob lower curve
+        (0.14, gourd_v + 0.46 * g_sc),  # pinched gourd neck
+        (0.32, gourd_v + 0.41 * g_sc),  # upper shoulder flaring out
+        (0.54, gourd_v + 0.37 * g_sc),  # upper-side scallop lobe
+        (0.68, gourd_v + 0.22 * g_sc),  # wide upper belly
+        (0.64, gourd_v + 0.03 * g_sc),  # subtle waist indentation
+        (0.60, gourd_v - 0.18 * g_sc),  # lower belly lobe
+        (0.46, gourd_v - 0.42 * g_sc),  # bottom curve
+        (0.24, gourd_v - 0.56 * g_sc),
+        (0.00, gourd_v - 0.60 * g_sc),  # bottom center
     ]
     gourd_ctrl = gourd_ctrl_half + [(-u, v) for u, v in reversed(gourd_ctrl_half[1:-1])]
     gourd_smooth = _catmull_rom_closed(gourd_ctrl, sub=3)
@@ -2885,10 +2925,12 @@ def build_hero_ground_shops(col, mats):
     add_helper_light(nm("cafe_fill_mid"),   col, "AREA", ((x_a0 + x_a1) * 0.5, y_f + 3.35, z_ceil - 0.22), (1.00, 0.68, 0.28), 255.0, size=4.2, size_y=1.5)
     add_helper_light(nm("cafe_kitchen_w"),  col, "AREA", (-6.20, y_pass + 0.88, z_ceil - 0.28), (1.00, 0.58, 0.18), 390.0, size=2.4, size_y=1.1)
 
-    # WEATHERED DAMP STAINED CREASED MAROON CANVAS AWNING WITH PAINTED GOLDEN 金華茶餐廳 / KAM WAH CAFE!
+    # WEATHERED DAMP STAINED MAROON CANVAS AWNING WITH UPRIGHT PAINTED GOLDEN 金華茶餐廳 / KAM WAH CAFE!
+    # Shallow sloped maroon canvas roof (y_f-0.54..y_f+0.04, z=4.04..4.34) + steep near-vertical taut front canvas
+    # drop panel (y_f-0.66..y_f-0.54, z=2.84..4.04, ~5.5 deg pitch!) so 金華茶餐廳 & KAM WAH CAFE read 100% UPRIGHT in Shots 01 & 04!
     aw_x0, aw_x1 = x_a0 - 0.06, x_a1 + 0.06
-    aw_y0, aw_y1 = y_f - 1.18, y_f + 0.04
-    aw_z_front, aw_z_top = 2.86, 4.24
+    aw_y0, aw_y_knee, aw_y1 = y_f - 0.66, y_f - 0.54, y_f + 0.04
+    aw_z_front, aw_z_knee, aw_z_top = 2.84, 4.04, 4.34
 
     kam_mat = make_sign_face_mat("fascia_kamwah_cafe", emit_strength=0.65, is_lightbox=False, direct_emit=True)
     kam_nt = kam_mat.node_tree
@@ -2911,13 +2953,13 @@ def build_hero_ground_shops(col, mats):
     kam_nt.links.new(ns_k1.outputs["Fac"], add_k.inputs[0])
     kam_nt.links.new(ns_k2.outputs["Fac"], add_k.inputs[1])
     bmp_k = kam_nt.nodes.new("ShaderNodeBump")
-    bmp_k.inputs["Strength"].default_value = 0.46
-    bmp_k.inputs["Distance"].default_value = 0.008
+    bmp_k.inputs["Strength"].default_value = 0.42
+    bmp_k.inputs["Distance"].default_value = 0.007
     kam_nt.links.new(add_k.outputs["Value"], bmp_k.inputs["Height"])
     kam_nt.links.new(bmp_k.outputs["Normal"], kam_bsdf.inputs["Normal"])
 
     bm_aw = bmesh.new()
-    nx_a, ny_a = 48, 12
+    nx_a, ny_a = 48, 10
     grid_v = []
     for iy in range(ny_a + 1):
         ty = iy / float(ny_a)
@@ -2925,13 +2967,13 @@ def build_hero_ground_shops(col, mats):
         for ix in range(nx_a + 1):
             tx = ix / float(nx_a)
             px = aw_x0 + (aw_x1 - aw_x0) * tx
-            py = aw_y0 + (aw_y1 - aw_y0) * ty
-            # Authentic sagging damp canvas bays between 5 iron ribs + organic diagonal cloth creases & wrinkles!
+            py = aw_y0 + (aw_y_knee - aw_y0) * ty
+            # Subtle taut damp canvas ripple (zero shearing distortion on upright KAM WAH CAFE lettering!)
             rib_wave = abs(math.sin(tx * math.pi * 5.0))
-            sag = -0.056 * (rib_wave ** 0.85) * math.sin(ty * math.pi) - 0.026 * math.sin(tx * math.pi) * (1.0 - ty)
-            crease = 0.011 * math.sin(tx * 29.0 + ty * 9.5) * math.sin(ty * math.pi) + 0.007 * math.cos(tx * 47.0 - ty * 14.0)
-            pz = aw_z_front + (aw_z_top - aw_z_front) * ty + sag + crease
-            row.append(bm_aw.verts.new((px, py, pz)))
+            sag_y = 0.012 * (rib_wave ** 0.9) * math.sin(ty * math.pi)
+            crease = 0.005 * math.sin(tx * 29.0 + ty * 8.0) * math.sin(ty * math.pi)
+            pz = aw_z_front + (aw_z_knee - aw_z_front) * ty + crease
+            row.append(bm_aw.verts.new((px, py + sag_y, pz)))
         grid_v.append(row)
 
     uv_aw = bm_aw.loops.layers.uv.new("UVMap")
@@ -2947,15 +2989,26 @@ def build_hero_ground_shops(col, mats):
             f.loops[2][uv_aw].uv = (u1, v1)
             f.loops[3][uv_aw].uv = (u0, v1)
 
-    # Softly scalloped overhanging maroon fabric valance fringe along front awning lip (z = 2.66..2.86)
+    # Sloped weathered maroon canvas top canopy roof connecting front drop panel back to Tong Lau wall!
+    roof_top = []
+    for ix in range(nx_a + 1):
+        tx = ix / float(nx_a)
+        px = aw_x0 + (aw_x1 - aw_x0) * tx
+        roof_top.append(bm_aw.verts.new((px, aw_y1, aw_z_top)))
+    for ix in range(nx_a):
+        f_r = bm_aw.faces.new((grid_v[ny_a][ix], grid_v[ny_a][ix + 1], roof_top[ix + 1], roof_top[ix]))
+        f_r.material_index = 1
+        f_r.smooth = True
+
+    # Softly scalloped overhanging maroon fabric valance fringe along front awning lip (z = 2.66..2.84)
     val_top = grid_v[0]
     val_bot = []
     for ix in range(nx_a + 1):
         tx = ix / float(nx_a)
         px = aw_x0 + (aw_x1 - aw_x0) * tx
-        scallop = 0.055 * abs(math.sin(tx * math.pi * 12.0))
-        pz = val_top[ix].co.z - 0.16 - scallop
-        val_bot.append(bm_aw.verts.new((px, aw_y0 - 0.02, pz)))
+        scallop = 0.052 * abs(math.sin(tx * math.pi * 12.0))
+        pz = val_top[ix].co.z - 0.14 - scallop
+        val_bot.append(bm_aw.verts.new((px, aw_y0 - 0.015, pz)))
     for ix in range(nx_a):
         f = bm_aw.faces.new((val_bot[ix], val_bot[ix + 1], val_top[ix + 1], val_top[ix]))
         f.material_index = 1
@@ -2963,8 +3016,8 @@ def build_hero_ground_shops(col, mats):
     # Closed maroon side fabric end-cheeks
     vl_b = bm_aw.verts.new((aw_x0, aw_y1, aw_z_front - 0.14))
     vr_b = bm_aw.verts.new((aw_x1, aw_y1, aw_z_front - 0.14))
-    fl_s = bm_aw.faces.new((val_bot[0], val_top[0], grid_v[ny_a][0], vl_b)); fl_s.material_index = 1
-    fr_s = bm_aw.faces.new((val_bot[nx_a], vr_b, grid_v[ny_a][nx_a], val_top[nx_a])); fr_s.material_index = 1
+    fl_s = bm_aw.faces.new((val_bot[0], val_top[0], grid_v[ny_a][0], roof_top[0], vl_b)); fl_s.material_index = 1
+    fr_s = bm_aw.faces.new((val_bot[nx_a], vr_b, roof_top[nx_a], grid_v[ny_a][nx_a], val_top[nx_a])); fr_s.material_index = 1
     bmesh.ops.recalc_face_normals(bm_aw, faces=bm_aw.faces)
     me_aw = bpy.data.meshes.new(nm("cafe_awning_m"))
     bm_aw.to_mesh(me_aw)
@@ -4027,11 +4080,11 @@ def build_overhead_canopy(col, mats, ac_meshes=None):
     y_far = L.SHOP_RAMEN["y_face"]    # 15.20
     y_near = L.BUILDING_OWN["y_face"]  # 0.00
 
-    # --- A. HERO 3D TWO-TIER PAWN EMBLEMS (100% UNCLIPPED in Shot 04 pitch=+4.0 deg, Shot 01 & boldly centered in Shot 03!) ---
+    # --- A. HERO 3D TWO-TIER PAWN EMBLEMS (Enlarged bat-coin +34% screen width, 100% UNCLIPPED in Shots 01, 03, 04!) ---
     build_pawn_emblem(
         "pawn_hero_center", col, mats,
-        center=(-0.05, 14.15, 6.02), axis="Y", scale=0.96, style="jade_hero",
-        anchor_pt=(-1.25, y_far, 5.95),
+        center=(-0.05, 13.45, 5.71), axis="Y", scale=1.00, style="jade_hero",
+        anchor_pt=(-1.25, y_far, 5.75),
     )
     # Corridor Pawn Emblem cleanly unoccluded above/beside cr_seafood in Shot 05 (NO duplicate green gourd on right!)
     build_pawn_emblem(
@@ -4091,6 +4144,41 @@ def build_overhead_canopy(col, mats, ac_meshes=None):
                     canopy_cabs.append((pts_k[k], pts_k[k + 1], 0.014 if sub_k == 0 else 0.010))
         add_batched_beams(nm("canopy_overhead_cables"), col, canopy_cabs, mats["cable_black"], sides=5)
 
+        # Round 10 Shot 03 Dense Near-Camera Rusted Steel Diagonal Trusses, Brackets & Corroded Backing Panels
+        # (Breaks up the regular brown facade grid in Shot 03 just like Gold 03!)
+        s03_truss_segs = [
+            # Left dense diagonal cross-braced steel lattice linking 金華茶餐廳, 冰室, 永安藥房 & 燒味 to left Tong Lau wall
+            ((-6.2, 11.4,  8.2), (-2.2, 14.9, 10.6), 0.032),
+            ((-6.0, 11.6, 10.2), (-2.4, 14.9,  7.6), 0.030),
+            ((-5.2, 11.2,  6.2), (-1.4, 14.8,  9.2), 0.028),
+            ((-4.6, 11.5, 11.2), (-1.6, 14.9, 13.8), 0.030),
+            ((-3.2, 11.9,  9.8), (-1.2, 14.9,  6.6), 0.026),
+            ((-6.8, 12.6,  7.0), (-3.8, 14.9,  8.8), 0.026),
+            ((-6.4, 12.2, 10.4), (-3.2, 14.9, 12.4), 0.028),
+            # Right dense diagonal rusted steel lattice linking 鐘錶, 銀行 & 明華賓館 to right Tong Lau wall
+            (( 2.4, 11.6,  7.4), ( 6.4, 14.9, 10.2), 0.032),
+            (( 2.8, 11.4,  9.2), ( 6.8, 14.9,  7.2), 0.030),
+            (( 3.4, 11.2, 10.0), ( 7.4, 14.9, 12.8), 0.030),
+            (( 4.2, 11.0, 12.6), ( 7.8, 14.9,  9.8), 0.028),
+            (( 2.2, 12.0,  8.6), ( 5.2, 14.9, 11.8), 0.026),
+            # Overhead alley-bridging corroded tie-rods behind pawn emblem framing central sky slot
+            ((-1.2, 13.8,  8.2), ( 2.8, 13.8,  8.6), 0.022),
+            ((-1.2, 14.2,  7.4), ( 2.8, 14.2,  7.1), 0.020),
+            ((-1.2, 13.6, 10.2), ( 0.4, 14.4,  9.2), 0.022),
+            (( 2.8, 13.6,  9.8), ( 1.4, 14.4,  8.8), 0.022),
+        ]
+        add_batched_beams(nm("s03_dense_trusses"), col, s03_truss_segs, mats["rust_truss"], sides=5)
+        # Protruding weathered corroded backing panels & rusted iron flower-cage canopies breaking up upper Shot 03 grid!
+        for pi_b, (bx0, bx1, by0, by1, bz0, bz1) in enumerate((
+            (-5.8, -4.4, 14.55, 15.18,  7.4,  7.48),
+            (-3.4, -2.0, 14.62, 15.18, 10.6, 10.68),
+            ( 3.2,  4.8, 14.58, 15.18,  9.4,  9.48),
+            ( 5.4,  6.8, 14.55, 15.18, 12.2, 12.28),
+            (-6.4, -5.2, 14.88, 15.16, 10.8, 12.2),
+            ( 4.6,  5.8, 14.88, 15.16,  7.2,  8.5),
+        )):
+            fast_box(nm(f"s03_corr_panel_{pi_b}"), col, bx0, bx1, by0, by1, bz0, bz1, mats["seafood_rear_steel"])
+
     # --- B. CURATED CENTRAL & OVERHEAD CANOPY (Shots 01, 03, 04 — ZERO CLIPPING ON JENEY LOBSTER SEAFOOD!) ---
     # Format: (name, x, y, z, w, h, d, tex_key, emit, anchor_y, neon_border, double_border, rusty_case, yaw_override, direct_emit)
     hero_y_signs = [
@@ -4098,20 +4186,20 @@ def build_overhead_canopy(col, mats, ac_meshes=None):
         # exact 1:1 texture aspect ratio 5.02x1.64m (1408/460=3.061), 100% UNCROPPED in Shots 01, 03, 04!
         ("hero_seafood",     3.45, 13.00,  5.40, 5.02, 1.64, 0.26, "sign_seafood_hero",      6.8, y_far, "neon_jade", True,  True, -16.0, False),
 
-        # Shot 04 Alley Mouth detail tucked cleanly down at z=3.10m (aged dirty ivory-cream emit=0.84)
-        ("can_manlee_pawn",  0.75, 14.35,  3.10, 1.80, 0.84, 0.22, "sign_manlee_pawn_lb",    0.84, y_far, None,       False, True,   0.0, True),
+        # Shot 04 Alley Mouth detail tucked cleanly down at z=3.10m (aged dirty ivory-cream emit=0.66)
+        ("can_manlee_pawn",  0.75, 14.35,  3.10, 1.80, 0.84, 0.22, "sign_manlee_pawn_lb",    0.66, y_far, None,       False, True,   0.0, True),
 
-        # Shot 03 Left Overhead Hierarchy (Ref 03!): weathered dirty ivory-cream parchment (0.82-0.92), ZERO photobombing!
-        ("can_kamwah_vint", -4.48, 11.15,  9.05, 3.70, 1.53, 0.30, "sign_kamwah_vintage_lb", 0.90, y_far, None,       False, True, +26.0, True),
-        ("can_roast_v",     -3.60, 11.78, 12.65, 1.24, 2.55, 0.26, "sign_roast_v_lb",        0.88, y_far, None,       False, True,  +6.0, True),
-        ("can_wingon_v",    -1.70, 11.75,  8.40, 1.16, 3.45, 0.26, "sign_wingon_v_cross",    0.92, y_far, None,       False, True,  +4.0, True),
+        # Shot 03 Left Overhead Hierarchy (Ref 03!): lowered ~22% emission + varied per-sign color temp & heavy patina!
+        ("can_kamwah_vint", -4.48, 11.15,  9.05, 3.70, 1.53, 0.30, "sign_kamwah_vintage_lb", 0.68, y_far, None,       False, True, +26.0, True),
+        ("can_roast_v",     -3.60, 11.78, 12.65, 1.24, 2.55, 0.26, "sign_roast_v_lb",        0.68, y_far, None,       False, True,  +6.0, True),
+        ("can_wingon_v",    -1.70, 11.75,  8.40, 1.16, 3.45, 0.26, "sign_wingon_v_cross",    0.70, y_far, None,       False, True,  +4.0, True),
         # Relocated 冰室 above Shot 01/04 top edge (v > 1.02) while sitting cleanly below 金華茶餐廳 in Shot 03!
-        ("can_bingsutt_v",  -3.90, 10.60,  6.75, 1.85, 1.02, 0.26, "sign_bingsutt_vint_h",   0.86, y_far, None,       False, True, +12.0, True),
+        ("can_bingsutt_v",  -3.90, 10.60,  6.75, 1.85, 1.02, 0.26, "sign_bingsutt_vint_h",   0.64, y_far, None,       False, True, +12.0, True),
 
-        # Shot 03 Right Overhead Hierarchy (Ref 03!): dark bottle-green/gold 鐘錶 + sepia clock (0.72), weathered dirty cream 銀行 & 明華賓館!
-        ("can_watches_clk",  3.35, 11.45,  8.03, 3.20, 1.26, 0.28, "sign_watches_clock",     0.72, y_far, None,       False, True,  -8.0, True),
-        ("can_bank_v",       3.95, 11.10, 11.10, 1.28, 2.95, 0.28, "sign_bank_v_lb",         0.86, y_far, None,       False, True, -10.0, True),
-        ("can_mingwah_vint", 6.45, 10.45, 12.25, 2.90, 1.20, 0.26, "sign_mingwah_vint_h",    0.84, y_far, None,       False, True, -16.0, True),
+        # Shot 03 Right Overhead Hierarchy (Ref 03!): dark deep bottle-green 鐘錶 + cream clock (0.54), cool weathered 銀行 & 明華賓館!
+        ("can_watches_clk",  3.35, 11.45,  8.03, 3.20, 1.26, 0.28, "sign_watches_clock",     0.54, y_far, None,       False, True,  -8.0, True),
+        ("can_bank_v",       3.95, 11.10, 11.10, 1.28, 2.95, 0.28, "sign_bank_v_lb",         0.62, y_far, None,       False, True, -10.0, True),
+        ("can_mingwah_vint", 6.45, 10.45, 12.25, 2.90, 1.20, 0.26, "sign_mingwah_vint_h",    0.62, y_far, None,       False, True, -16.0, True),
     ]
     for sname, sx, sy, sz, sw, sh, sd, tkey, em, ay, nb, db, rsty, yaw_ov, d_em in hero_y_signs:
         build_hk_sign(
@@ -4231,6 +4319,115 @@ def main():
 
     # 5. Massive Overhead Cantilevered Signboard Canopy & Hero 3D Pawn Emblems
     build_overhead_canopy(col, mats, ac_meshes=ac_meshes)
+
+    # 6. Round 10 Technical Architecture Batching:
+    #    Merge static single-material meshes & static 3D neon border curves by material/visibility,
+    #    excluding ONLY hero_seafood root/case/front/back & all 45 *_root sign empties (for plumb & projection checks)!
+    def _neon_exclude(o):
+        if o.name.startswith(f"{PREFIX}_hero_seafood"):
+            return True
+        if o.type == "EMPTY" and o.name.endswith("_root"):
+            return True
+        return False
+
+    # Batch static non-hero 3D neon curves sharing identical (material, bevel_depth, bevel_res)
+    bpy.context.view_layer.update()
+    curve_groups = {}
+    for o in list(col.all_objects):
+        if o.type != "CURVE" or o.data is None or o.data.dimensions != "3D" or o.data.extrude > 0.0:
+            continue
+        if _neon_exclude(o):
+            continue
+        if len(o.data.materials) != 1 or o.data.materials[0] is None:
+            continue
+        key = (o.data.materials[0].name, round(o.data.bevel_depth, 4), int(o.data.bevel_resolution))
+        curve_groups.setdefault(key, []).append(o)
+    for (mname, bdepth, bres), cobjs in curve_groups.items():
+        if len(cobjs) < 2:
+            continue
+        mat_c = bpy.data.materials.get(mname)
+        safe_m = "".join(c if c.isalnum() or c == "_" else "_" for c in mname)[:32]
+        cu_out = bpy.data.curves.new(nm(f"batch_cu_{safe_m}_{int(bdepth*10000)}"), "CURVE")
+        cu_out.dimensions = "3D"
+        cu_out.bevel_depth = bdepth
+        cu_out.bevel_resolution = bres
+        cu_out.resolution_u = 6
+        if mat_c:
+            cu_out.materials.append(mat_c)
+        for o in cobjs:
+            mw = o.matrix_world.copy()
+            for sp in o.data.splines:
+                if sp.type != "POLY" or len(sp.points) < 2:
+                    continue
+                nsp = cu_out.splines.new("POLY")
+                nsp.points.add(len(sp.points) - 1)
+                for i, pt in enumerate(sp.points):
+                    wp = mw @ Vector((pt.co.x, pt.co.y, pt.co.z))
+                    nsp.points[i].co = (wp.x, wp.y, wp.z, 1.0)
+                nsp.use_cyclic_u = sp.use_cyclic_u
+            old_cu = o.data
+            bpy.data.objects.remove(o, do_unlink=True)
+            if old_cu and old_cu.users == 0:
+                bpy.data.curves.remove(old_cu)
+        co = bpy.data.objects.new(nm(f"batch_cu_{safe_m}_{int(bdepth*10000)}"), cu_out)
+        col.objects.link(co)
+
+    # Also batch multi-material static meshes (e.g. 220+ weathered AC units) sharing identical material tuples!
+    mm_groups = {}
+    for o in list(col.all_objects):
+        if o.type != "MESH" or o.data is None or o.modifiers or _neon_exclude(o):
+            continue
+        mats_o = tuple(ms.material.name if ms.material else "" for ms in o.material_slots)
+        if len(mats_o) <= 1 or not all(mats_o):
+            continue
+        vis = (bool(o.visible_camera), bool(o.visible_diffuse), bool(o.visible_glossy), bool(o.visible_transmission), bool(o.visible_shadow))
+        mm_groups.setdefault((mats_o, vis), []).append(o)
+    for (mats_o, vis), objs in mm_groups.items():
+        if len(objs) < 2:
+            continue
+        for ci_m in range(0, len(objs), 120):
+            chunk = objs[ci_m:ci_m + 120]
+            bm_out = bmesh.new()
+            uv_dst = bm_out.loops.layers.uv.new("UVMap")
+            for o in chunk:
+                bm_s = bmesh.new()
+                bm_s.from_mesh(o.data)
+                mw = o.matrix_world.copy()
+                bmesh.ops.transform(bm_s, matrix=mw, verts=bm_s.verts)
+                if mw.determinant() < 0:
+                    bmesh.ops.reverse_faces(bm_s, faces=bm_s.faces)
+                uv_s = bm_s.loops.layers.uv.active
+                vmap = {v.index: bm_out.verts.new(v.co) for v in bm_s.verts}
+                bm_out.verts.ensure_lookup_table()
+                for f in bm_s.faces:
+                    try:
+                        nf = bm_out.faces.new([vmap[v.index] for v in f.verts])
+                        nf.smooth = f.smooth
+                        nf.material_index = f.material_index
+                        if uv_s is not None:
+                            for ls, ld in zip(f.loops, nf.loops):
+                                ld[uv_dst].uv = ls[uv_s].uv
+                    except ValueError:
+                        pass
+                bm_s.free()
+            safe_m = "".join(c if c.isalnum() or c == "_" else "_" for c in mats_o[0])[:24]
+            bname = nm(f"mmbatch_{safe_m}_{ci_m // 120}")
+            me_out = bpy.data.meshes.new(bname + "_me")
+            bm_out.to_mesh(me_out)
+            bm_out.free()
+            for mn in mats_o:
+                me_out.materials.append(bpy.data.materials[mn])
+            bo = bpy.data.objects.new(bname, me_out)
+            bo.visible_camera, bo.visible_diffuse, bo.visible_glossy, bo.visible_transmission, bo.visible_shadow = vis
+            col.objects.link(bo)
+            for o in chunk:
+                old_me = o.data
+                bpy.data.objects.remove(o, do_unlink=True)
+                if old_me and old_me.users == 0:
+                    bpy.data.meshes.remove(old_me)
+
+    merged_n, created_n, pruned_n = bkit.batch_static_meshes(col, f"{PREFIX}_batch", exclude_fn=_neon_exclude, max_objs_per_batch=600)
+    print(f"NEON_SHOPS BATCHED: merged={merged_n}, created={created_n}, pruned_empties={pruned_n}, remaining={len(col.all_objects)}", flush=True)
 
     bkit.publish(PREFIX, col)
 

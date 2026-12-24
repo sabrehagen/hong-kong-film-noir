@@ -257,30 +257,30 @@ def make_hk_drain_dsd():
     cavities = np.clip((.415 - n_fine - .65 * sand_pit) * 8., 0., 1.) * (.5 + .5 * rust_m)
     rust_pop = np.maximum(cavities, np.maximum(iron_pits, rust_speck))
 
-    # Deep dark corroded charcoal cast-iron plate background (sRGB ~0.16..0.19 -> linear ~0.022..0.028!)
+    # Deep dark corroded charcoal cast-iron plate background (sRGB ~0.22..0.26 -> linear ~0.042..0.055!)
     bg_rgb = np.zeros((H, W, 3), dtype=np.float32)
-    bg_rgb[..., 0] = 0.168 + 0.014 * (n_fine - 0.5) + 0.008 * rust_m
-    bg_rgb[..., 1] = 0.165 + 0.013 * (n_fine - 0.5) + 0.004 * rust_m
-    bg_rgb[..., 2] = 0.162 + 0.012 * (n_fine - 0.5)
-    bg_rgb = np.clip(bg_rgb * (1.0 + 0.75 * sand_pit[..., None]), 0.06, 0.24)
+    bg_rgb[..., 0] = 0.242 + 0.016 * (n_fine - 0.5) + 0.008 * rust_m
+    bg_rgb[..., 1] = 0.236 + 0.015 * (n_fine - 0.5) + 0.004 * rust_m
+    bg_rgb[..., 2] = 0.228 + 0.014 * (n_fine - 0.5)
+    bg_rgb = np.clip(bg_rgb * (1.0 + 0.65 * sand_pit[..., None]), 0.10, 0.30)
 
     # Very subtle dark corroded iron-oxide strictly inside deep pits (never copper/orange!)
     rust_col = np.zeros((H, W, 3), dtype=np.float32)
     rust_col[..., 0] = np.clip(0.18 + 0.03 * n_med, 0.09, 0.22)
     rust_col[..., 1] = np.clip(0.14 + 0.02 * n_med, 0.07, 0.17)
     rust_col[..., 2] = np.clip(0.11 + 0.02 * n_fine, 0.05, 0.14)
-    bg_rgb = bg_rgb * (1.0 - 0.35 * rust_pop[..., None]) + rust_col * (0.35 * rust_pop[..., None])
+    bg_rgb = bg_rgb * (1.0 - 0.32 * rust_pop[..., None]) + rust_col * (0.32 * rust_pop[..., None])
 
-    # Raised embossed '渠務署 DSD' & border top faces: crisp worn dark-graphite iron (strong contrast against dark plate!)
-    top_v = np.clip((0.46 + 0.05 * n_med + 0.04 * (n_fine - 0.5)) * (1.0 + 0.30 * sand_pit), 0.34, 0.56)
-    top_rgb = np.stack([top_v * 1.00, top_v * 0.99, top_v * 0.98], axis=-1)
-    top_rgb = top_rgb * (1.0 - 0.46 * rust_pop[..., None]) + rust_col * (0.46 * rust_pop[..., None])
+    # Raised embossed '渠務署 DSD' & border top faces: dark wet worn cast-iron (sRGB ~0.30..0.34 -> linear ~0.075..0.092, NEVER bright silver!)
+    top_v = np.clip((0.315 + 0.038 * n_med + 0.032 * (n_fine - 0.5)) * (1.0 + 0.28 * sand_pit), 0.24, 0.38)
+    top_rgb = np.stack([top_v * 1.00, top_v * 0.985, top_v * 0.96], axis=-1)
+    top_rgb = top_rgb * (1.0 - 0.38 * rust_pop[..., None]) + rust_col * (0.38 * rust_pop[..., None])
 
     rgb = bg_rgb * (1.0 - emboss_h[..., None]) + top_rgb * emboss_h[..., None]
     # Pitch-dark soot crevice fillet hugging every raised letter stroke for crisp readability!
-    crevice_dark = np.array([0.035, 0.034, 0.033], dtype=np.float32)
-    rgb = rgb * (1.0 - 0.82 * crevice_ao[..., None]) + crevice_dark[None, None, :] * (0.25 * crevice_ao[..., None])
-    rgb = np.clip(rgb * (1.0 - .52 * cavities[..., None]), 0.02, 0.56)
+    crevice_dark = np.array([0.040, 0.038, 0.036], dtype=np.float32)
+    rgb = rgb * (1.0 - 0.80 * crevice_ao[..., None]) + crevice_dark[None, None, :] * (0.25 * crevice_ao[..., None])
+    rgb = np.clip(rgb * (1.0 - .48 * cavities[..., None]), 0.03, 0.38)
 
     # 3) Roughness: corroded dark cast iron (0.48..0.64 pits vs 0.24..0.34 crisp specular raised letter tops!)
     rough_bg = 0.52 + 0.09 * n_fine + 0.07 * rust_pop + 0.06 * crevice_ao
@@ -499,9 +499,9 @@ def make_hk_ecopaver():
 
     rng = np.random.default_rng(202604)
 
-    # Strong per-brick tonal, warmth, settlement & roughness variation (breaks up sterile flat uniformity!)
-    block_lum = rng.uniform(0.64, 1.32, (NY, NX)).astype(np.float32)
-    block_warm = rng.uniform(-0.012, 0.012, (NY, NX)).astype(np.float32)
+    # Strong per-brick tonal, warmth, settlement & roughness variation (tight dark rain-soaked range, zero pale pink blocks!)
+    block_lum = rng.uniform(0.76, 1.18, (NY, NX)).astype(np.float32)
+    block_warm = rng.uniform(-0.008, 0.010, (NY, NX)).astype(np.float32)
     block_h_jit = rng.uniform(-0.145, 0.145, (NY, NX)).astype(np.float32)
     block_tilt_x = rng.uniform(-0.105, 0.105, (NY, NX)).astype(np.float32)
     block_tilt_y = rng.uniform(-0.105, 0.105, (NY, NX)).astype(np.float32)
@@ -566,21 +566,22 @@ def make_hk_ecopaver():
         crk = np.clip((w_crk - d_line) / 0.85, 0.0, 1.0) * len_fade * in_b
         crack_mask = np.maximum(crack_mask, crk)
 
-    # COARSE PITTED SPECKLED DARK RAIN-SOAKED SLATE/CHARCOAL-BROWN GRANITE ALBEDO (~45% linear albedo drop!)
+    # COARSE PITTED SPECKLED DARK RAIN-SOAKED NEUTRAL CHARCOAL-GREY-BROWN CONCRETE (linear Value ~0.055..0.105!)
     n_pebble = _fbm_tileable(S, S, freqs=(128, 256, 512), seed=819, persistence=0.72)
-    grit = rng.normal(0.0, 0.205, (S, S)).astype(np.float32)
-    quartz = (rng.random((S, S)).astype(np.float32) > 0.785).astype(np.float32) * rng.uniform(0.07, 0.22, (S, S)).astype(np.float32)
-    dark_speck = (rng.random((S, S)).astype(np.float32) > 0.765).astype(np.float32) * rng.uniform(0.07, 0.19, (S, S)).astype(np.float32)
+    grit = rng.normal(0.0, 0.195, (S, S)).astype(np.float32)
+    quartz = (rng.random((S, S)).astype(np.float32) > 0.795).astype(np.float32) * rng.uniform(0.05, 0.16, (S, S)).astype(np.float32)
+    dark_speck = (rng.random((S, S)).astype(np.float32) > 0.760).astype(np.float32) * rng.uniform(0.06, 0.17, (S, S)).astype(np.float32)
     pits = np.clip((0.42 - n_micro) * 4.4, 0.0, 1.0) * np.clip((0.56 - n_fine) * 2.8, 0.0, 1.0)
 
-    tex_v = 0.310 * (0.74 + 0.28 * n_fine + 0.22 * n_micro + 0.48 * (n_pebble - 0.5))
+    tex_v = 0.285 * (0.76 + 0.26 * n_fine + 0.20 * n_micro + 0.44 * (n_pebble - 0.5))
     tex_v *= block_lum[ry, rx]
-    tex_v = np.clip(tex_v * (1.0 + grit) + quartz - dark_speck - 0.14 * pits, 0.05, 0.62)
+    tex_v = np.clip(tex_v * (1.0 + grit) + quartz - dark_speck - 0.13 * pits, 0.05, 0.46)
 
+    # Neutral charcoal-grey-brown concrete (warm-neutral stone, zero pale pink/blue cast!)
     brick_rgb = np.zeros((S, S, 3), dtype=np.float32)
-    brick_rgb[..., 0] = np.clip(tex_v * 0.975 + block_warm[ry, rx] * 1.15, 0.04, 0.62)
-    brick_rgb[..., 1] = np.clip(tex_v * 0.985 + block_warm[ry, rx] * 0.50, 0.04, 0.60)
-    brick_rgb[..., 2] = np.clip(tex_v * 1.015 - block_warm[ry, rx] * 0.55, 0.035, 0.58)
+    brick_rgb[..., 0] = np.clip(tex_v * 1.015 + block_warm[ry, rx] * 0.90, 0.04, 0.45)
+    brick_rgb[..., 1] = np.clip(tex_v * 0.995 + block_warm[ry, rx] * 0.45, 0.04, 0.44)
+    brick_rgb[..., 2] = np.clip(tex_v * 0.955 - block_warm[ry, rx] * 0.40, 0.035, 0.42)
 
     # Capillary wet-edge darkening along the recessed 4.8mm mortar shoulders
     damp_rim = np.clip((8.5 - dist_mm) / 6.0, 0.0, 1.0) * block_mask * (0.45 + 0.55 * n_fine)

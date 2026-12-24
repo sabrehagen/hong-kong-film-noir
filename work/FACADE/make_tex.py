@@ -137,20 +137,20 @@ def make_hk_facade_tile():
     # Weathered grime & rainwater mottle across ceramic glaze (preserves crisp 2cm square grid!)
     tile_rgb *= (0.78 + 0.28 * n_grime[..., None])
 
-    # Deeply discolored gritty dark recessed grout (#131715) — unmistakably weathered micro-mosaic grid!
-    grit = 0.70 + 0.46 * n_fine
+    # Deeply discolored gritty dark recessed grout (#0E1210) — unmistakably weathered micro-mosaic grid!
+    grit = 0.65 + 0.48 * n_fine
     mortar_rgb = np.zeros((S, S, 3), dtype=np.float32)
-    mortar_rgb[..., 0] = 0.064 * grit
-    mortar_rgb[..., 1] = 0.078 * grit
-    mortar_rgb[..., 2] = 0.068 * grit
+    mortar_rgb[..., 0] = 0.048 * grit
+    mortar_rgb[..., 1] = 0.062 * grit
+    mortar_rgb[..., 2] = 0.052 * grit
 
     rgb = mortar_rgb * (1.0 - tile_mask[..., None]) + tile_rgb * tile_mask[..., None]
 
     # Pronounced vertical rainwater & dark moss/algae grime streaks (reinforced by targeted world-space runoff in FACADE/build.py!)
-    streak_dark = np.clip((n_streak - 0.36) * 2.15, 0.0, 1.0)
-    rgb[..., 0] *= (1.0 - 0.66 * streak_dark)
-    rgb[..., 1] *= (1.0 - 0.52 * streak_dark)
-    rgb[..., 2] *= (1.0 - 0.68 * streak_dark)
+    streak_dark = np.clip((n_streak - 0.32) * 2.35, 0.0, 1.0)
+    rgb[..., 0] *= (1.0 - 0.72 * streak_dark)
+    rgb[..., 1] *= (1.0 - 0.56 * streak_dark)
+    rgb[..., 2] *= (1.0 - 0.74 * streak_dark)
 
     # Roughness: wet glistening glazed ceramic tiles 0.10..0.24 catching crisp amber/crimson neon spill vs matte dark grout 0.82..0.95
     tile_r = np.clip(0.10 + 0.11 * n_grime + 0.04 * (1.0 - np.clip(tile_bright[tj, ti] - 0.75, 0.0, 0.45) / 0.45) - 0.03 * streak_dark, 0.09, 0.25)

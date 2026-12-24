@@ -160,16 +160,16 @@ def make_peeling_cast_iron_pipe_mat(name):
     rust_mask.clamp = True
     nt.links.new(f_comb.outputs["Value"], rust_mask.inputs["Value"])
 
-    # Peeling weathered off-white/grey paint (muted rain-grimed tone, NEVER clean bright white!)
+    # Peeling weathered grime-streaked off-white/grey paint (darker damp patina, NEVER clean bright white!)
     paint_col = nt.nodes.new("ShaderNodeMix"); paint_col.data_type = "RGBA"
-    paint_col.inputs[6].default_value = (0.20, 0.195, 0.170, 1.0)
-    paint_col.inputs[7].default_value = (0.34, 0.325, 0.285, 1.0)
+    paint_col.inputs[6].default_value = (0.145, 0.142, 0.122, 1.0)
+    paint_col.inputs[7].default_value = (0.265, 0.252, 0.218, 1.0)
     nt.links.new(n_fine.outputs["Fac"], paint_col.inputs["Factor"])
 
     # Dark corroded rust-umber / iron-oxide patches
     rust_col = nt.nodes.new("ShaderNodeMix"); rust_col.data_type = "RGBA"
-    rust_col.inputs[6].default_value = (0.048, 0.020, 0.010, 1.0)
-    rust_col.inputs[7].default_value = (0.145, 0.052, 0.020, 1.0)
+    rust_col.inputs[6].default_value = (0.038, 0.015, 0.008, 1.0)
+    rust_col.inputs[7].default_value = (0.135, 0.048, 0.018, 1.0)
     nt.links.new(n_fine.outputs["Fac"], rust_col.inputs["Factor"])
 
     mix_pr = nt.nodes.new("ShaderNodeMix"); mix_pr.data_type = "RGBA"
@@ -177,12 +177,18 @@ def make_peeling_cast_iron_pipe_mat(name):
     nt.links.new(paint_col.outputs[2], mix_pr.inputs[6])
     nt.links.new(rust_col.outputs[2], mix_pr.inputs[7])
 
-    # Crevice & clamp-joint AO darkening
-    ao = nt.nodes.new("ShaderNodeAmbientOcclusion"); ao.inputs["Distance"].default_value = 0.14
+    # Procedural vertical grime darkening (shader_ao=0!)
+    grime_p = nt.nodes.new("ShaderNodeMapRange")
+    grime_p.inputs["From Min"].default_value = 0.20
+    grime_p.inputs["From Max"].default_value = 0.80
+    grime_p.inputs["To Min"].default_value = 0.55
+    grime_p.inputs["To Max"].default_value = 1.00
+    grime_p.clamp = True
+    nt.links.new(n_flake.outputs["Fac"], grime_p.inputs["Value"])
     mix_ao = nt.nodes.new("ShaderNodeMix"); mix_ao.data_type = "RGBA"; mix_ao.blend_type = "MULTIPLY"
-    mix_ao.inputs["Factor"].default_value = 0.62
+    mix_ao.inputs["Factor"].default_value = 0.65
     nt.links.new(mix_pr.outputs[2], mix_ao.inputs[6])
-    nt.links.new(ao.outputs["Color"], mix_ao.inputs[7])
+    nt.links.new(grime_p.outputs["Result"], mix_ao.inputs[7])
     nt.links.new(mix_ao.outputs[2], bsdf.inputs["Base Color"])
 
     mix_m = nt.nodes.new("ShaderNodeMix"); mix_m.data_type = "FLOAT"
@@ -689,15 +695,15 @@ def make_hk_tile_facade_mat(name):
     grime_f = nt.nodes.new("ShaderNodeMath"); grime_f.operation = "MAXIMUM"; grime_f.use_clamp = True
     nt.links.new(splash_z.outputs["Value"], grime_f.inputs[0])
     nt.links.new(water_streaks.outputs["Value"], grime_f.inputs[1])
-    grime_cap = nt.nodes.new("ShaderNodeMath"); grime_cap.operation = "MULTIPLY"; grime_cap.inputs[1].default_value = 0.88; grime_cap.use_clamp = True
+    grime_cap = nt.nodes.new("ShaderNodeMath"); grime_cap.operation = "MULTIPLY"; grime_cap.inputs[1].default_value = 0.94; grime_cap.use_clamp = True
     nt.links.new(grime_f.outputs["Value"], grime_cap.inputs[0])
 
     mix_grime = nt.nodes.new("ShaderNodeMix"); mix_grime.data_type = "RGBA"
-    mix_grime.inputs[7].default_value = (0.009, 0.020, 0.008, 1.0)  # thick wet dark-green/black algae moss & rain grime!
+    mix_grime.inputs[7].default_value = (0.006, 0.016, 0.006, 1.0)  # thick wet dark-green/black algae moss & rain grime!
     nt.links.new(grime_cap.outputs["Value"], mix_grime.inputs["Factor"])
     nt.links.new(mix_tmb.outputs[2], mix_grime.inputs[6])
 
-    rust_cap = nt.nodes.new("ShaderNodeMath"); rust_cap.operation = "MULTIPLY"; rust_cap.inputs[1].default_value = 0.62; rust_cap.use_clamp = True
+    rust_cap = nt.nodes.new("ShaderNodeMath"); rust_cap.operation = "MULTIPLY"; rust_cap.inputs[1].default_value = 0.68; rust_cap.use_clamp = True
     nt.links.new(rust_streaks.outputs["Value"], rust_cap.inputs[0])
 
     mix_rust_st = nt.nodes.new("ShaderNodeMix"); mix_rust_st.data_type = "RGBA"
@@ -1162,24 +1168,24 @@ def _add_weathered_step_slab(name, col, x0, x1, y0, y1, z0, z1, mat, seed=101):
     long_edges = [e for e in bm.edges if abs(e.verts[0].co.x - e.verts[1].co.x) > 0.35]
     if long_edges:
         bmesh.ops.subdivide_edges(bm, edges=long_edges, cuts=26, use_grid_fill=True)
-    # Place 10 crisp rough broken concrete chip pockets along the front nosing + sharpened rough corner spalls!
-    chip_xs = [x0 + 0.032, x1 - 0.032] + [rng.uniform(x0 + 0.08, x1 - 0.08) for _ in range(8)]
+    # Place 14 crisp rough broken stone/concrete chip pockets along the front nosing + sharpened rough corner spalls!
+    chip_xs = [x0 + 0.032, x1 - 0.032] + [rng.uniform(x0 + 0.06, x1 - 0.06) for _ in range(12)]
     for v in bm.verts:
-        near_front = (v.co.y > y1 - 0.072)
-        near_top = (v.co.z > z1 - 0.030)
-        near_side = (v.co.x < x0 + 0.070 or v.co.x > x1 - 0.070)
+        near_front = (v.co.y > y1 - 0.078)
+        near_top = (v.co.z > z1 - 0.034)
+        near_side = (v.co.x < x0 + 0.072 or v.co.x > x1 - 0.072)
         if near_front and near_top:
-            # Localized rough broken concrete spall chips along front nosing & outer corners!
-            pocket = max((max(0.0, 1.0 - abs(v.co.x - cx) / 0.082) for cx in chip_xs), default=0.0)
-            corner_boost = 1.48 if near_side else 1.0
-            dz_chip = -0.024 * corner_boost * (pocket ** 1.08) - rng.uniform(0.0020, 0.0065)
-            dy_chip = -0.026 * corner_boost * (pocket ** 1.05) - rng.uniform(0.0025, 0.0075)
+            # Localized rough broken concrete/stone spall chips along front nosing & outer corners!
+            pocket = max((max(0.0, 1.0 - abs(v.co.x - cx) / 0.078) for cx in chip_xs), default=0.0)
+            corner_boost = 1.55 if near_side else 1.0
+            dz_chip = -0.028 * corner_boost * (pocket ** 1.05) - rng.uniform(0.0025, 0.0075)
+            dy_chip = -0.030 * corner_boost * (pocket ** 1.02) - rng.uniform(0.0030, 0.0085)
             v.co.z += dz_chip
             v.co.y += dy_chip
         elif near_front:
-            v.co.y += rng.uniform(-0.010, 0.0025)
+            v.co.y += rng.uniform(-0.012, 0.003)
         elif near_side and near_top:
-            v.co.z -= rng.uniform(0.0025, 0.013)
+            v.co.z -= rng.uniform(0.003, 0.014)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     uvl = bm.loops.layers.uv.new("UVMap")
     for f in bm.faces:
@@ -1289,13 +1295,13 @@ def build_3d_brick_spall_patches(col, mat_brick, mat_mortar, mat_plaster_lip, ma
     """
     import random
     rng = random.Random(4097)
-    # Expanded bounding boxes include the outer scattered missing-tile fade halo (still strictly clear of WIN_LIVING/door/pipes!)
+    # Expanded bounding boxes include the outer scattered missing-tile fade halo (strictly clear of WIN_LIVING/door/pier/pipes!)
     patches = [
         # (tag, x0, x1, z0, z1, core_rx, core_rz, diag_skew)
         ("spall_win_bot", -2.36, -1.28, -0.10, 0.62, 0.34, 0.23, +0.36),  # hero eroded patch below WIN_LIVING (Gold 06!)
         ("spall_mid_r",   -1.36, -0.88, 0.84,  1.38, 0.14, 0.16, -0.26),  # eroded spall between WIN_LIVING & right pipe
-        ("spall_408_sub", +0.55, +0.98, 0.72,  1.02, 0.14, 0.09, +0.20),  # organic crumbling patch under mailboxes / 408
-        ("spall_stoop_l", +1.18, +1.62, -0.04, 0.38, 0.14, 0.12, -0.22),  # damp base spall beside left stoop rail
+        ("spall_408_sub", +0.74, +1.18, 0.70,  1.00, 0.14, 0.09, +0.20),  # organic crumbling patch under mailboxes / 408
+        ("spall_stoop_l", +1.36, +1.80, -0.04, 0.38, 0.14, 0.12, -0.22),  # damp base spall beside left drainpipe
     ]
     openings = [(x0, x1, z0, z1) for _, x0, x1, z0, z1, _, _, _ in patches]
     mortar_boxes = []
@@ -1517,101 +1523,27 @@ def build_hk_mailboxes(col, mat_alum, mat_iron, mat_brass, mat_label):
             bkit.add_box(f"{tag}_label", col, x0 + 0.028, x0 + 0.095, y1 + 0.006, y1 + 0.011, z0 + 0.036, z0 + 0.064, mat_label)
 
 
-def build_door_surround_and_408(col, mat_green, mat_brass, mat_iron, mat_mbox, mat_util, mat_label):
-    """Weathered dark-green HK Tong Lau door surround, 1.35x larger tarnished brass '408', glowing hooded/caged
-    warm brass wall sconce & 4 crisp weathered dark-grey metal apartment mailboxes on right pier (x=+0.58..+0.92)!"""
+def build_door_surround_and_408(col, mat_green, mat_brass, mat_iron, mat_mbox, mat_util, mat_label, mat_tile=None):
+    """Weathered dark-green HK Tong Lau door surround, Shot 01 right #408 tiled exterior reveal pier
+    (x=+0.46..+0.68, y=-0.04..+0.24 carrying green mosaic corner, reveal brass '408', warm caged amber
+    lantern sconce & rusty mailboxes), AND unoccluded Shot 06 front-face brass '408', hooded amber
+    sconce & 2x2 rusty mailboxes on pier (x=+0.94)!"""
     dw = L.DOOR["w"] / 2.0  # 0.46
     dh = L.DOOR["h"]        # 2.08
     lz = L.STOOP["landing_z"]
 
-    # Slimmer weathered dark heritage forest-green HK door casing (0.072m -> leaves wide clean pier for 408 & mailboxes!)
-    for side, x0, x1 in (("L", -dw - 0.072, -dw), ("R", dw, dw + 0.072)):
-        bkit.add_box(f"FACADE_dsur_{side}_main", col, x0, x1, -0.02, 0.088, lz, dh + 0.08, mat_green, bevel=0.005)
-        ix0 = x1 - 0.026 if side == "L" else x0
-        ix1 = x1 if side == "L" else x0 + 0.026
-        bkit.add_box(f"FACADE_dsur_{side}_inner", col, ix0, ix1, -0.06, 0.056, lz, dh, mat_green, bevel=0.003)
-        bkit.add_box(f"FACADE_dsur_{side}_plinth", col, x0 - 0.008, x1 + 0.004, -0.02, 0.098, lz, lz + 0.22, mat_green, bevel=0.004)
+    # Weathered dark heritage forest-green HK door casing on left (-X) & slim inner frame on right (+X)
+    bkit.add_box("FACADE_dsur_L_main", col, -dw - 0.072, -dw, -0.02, 0.088, lz, dh + 0.08, mat_green, bevel=0.005)
+    bkit.add_box("FACADE_dsur_L_inner", col, -dw - 0.026, -dw, -0.06, 0.056, lz, dh, mat_green, bevel=0.003)
+    bkit.add_box("FACADE_dsur_L_plinth", col, -dw - 0.080, -dw + 0.004, -0.02, 0.098, lz, lz + 0.22, mat_green, bevel=0.004)
+    # Right side inner door stop sits flush at y=-0.06..0.00 so the #408 green-mosaic tiled reveal pier cleanly wraps y=-0.04..+0.24!
+    bkit.add_box("FACADE_dsur_R_inner", col, dw, dw + 0.024, -0.06, -0.02, lz, dh, mat_green, bevel=0.003)
 
     # Simple stepped Tong Lau door header beam
     bkit.add_box("FACADE_dsur_header", col, -dw - 0.085, dw + 0.085, -0.04, 0.098, dh, dh + 0.11, mat_green, bevel=0.005)
     bkit.add_box("FACADE_dsur_drip", col, -dw - 0.11, dw + 0.11, -0.02, 0.128, dh + 0.105, dh + 0.155, mat_green, bevel=0.005)
 
-    # LARGER & crisper tarnished 3D Brass house numerals '408' (clear in BOTH Shot 06 & Shot 01 right edge!)
-    px_408 = +0.76
-    fc = bpy.data.curves.new("FACADE_408_cu", "FONT")
-    fc.body = "408"
-    fc.align_x = "CENTER"
-    fc.align_y = "CENTER"
-    fc.size = 0.242  # bold crisp tarnished brass house numerals!
-    fc.space_character = 1.05
-    fc.extrude = 0.019
-    fc.bevel_depth = 0.0042
-    fc.bevel_resolution = 2
-    fo = bpy.data.objects.new("FACADE_408_text", fc)
-    col.objects.link(fo)
-    fo.location = (px_408, 0.060, 1.66)
-    fo.rotation_euler = Euler((math.pi / 2.0, 0.0, math.pi), "XYZ")
-    bpy.context.view_layer.objects.active = fo
-    fo.select_set(True)
-    bpy.ops.object.convert(target="MESH")
-    fo = bpy.context.active_object
-    fo.name = "FACADE_408_numerals"
-    fo.data.name = "FACADE_408_numerals_me"
-    fo.data.materials.append(mat_brass)
-    fo.select_set(False)
-
-    # 4 stacked weathered dark-grey metal apartment mailboxes (2x2 bank) mounted crisply on right pier (x=+0.58..+0.92, z=1.02..1.48)!
-    mb_cx, mb_cz = 0.75, 1.25
-    mb_w, mb_h, mb_d = 0.160, 0.210, 0.080
-    mb_gap = 0.010
-    tot_mb_w = 2 * mb_w + mb_gap + 0.014
-    tot_mb_h = 2 * mb_h + mb_gap + 0.014
-    bkit.add_box("FACADE_ext_mbox_back", col, mb_cx - tot_mb_w * 0.5, mb_cx + tot_mb_w * 0.5, 0.036, 0.048, mb_cz - tot_mb_h * 0.5, mb_cz + tot_mb_h * 0.5, mat_iron)
-    bkit.add_box("FACADE_ext_mbox_hood", col, mb_cx - tot_mb_w * 0.5 - 0.006, mb_cx + tot_mb_w * 0.5 + 0.006, 0.036, 0.048 + mb_d + 0.016, mb_cz + tot_mb_h * 0.5 - 0.006, mb_cz + tot_mb_h * 0.5 + 0.010, mat_mbox, bevel=0.002)
-    for row_m in range(2):
-        for col_m in range(2):
-            bx = mb_cx + (col_m - 0.5) * (mb_w + mb_gap)
-            bz = mb_cz + (0.5 - row_m) * (mb_h + mb_gap)
-            mx0, mx1 = bx - mb_w * 0.5, bx + mb_w * 0.5
-            mz0, mz1 = bz - mb_h * 0.5, bz + mb_h * 0.5
-            my0, my1 = 0.046, 0.046 + mb_d
-            tag_m = f"FACADE_ext_mbox_{row_m}_{col_m}"
-            bkit.add_box(f"{tag_m}_body", col, mx0, mx1, my0, my1, mz0, mz1, mat_mbox, bevel=0.003)
-            bkit.add_box(f"{tag_m}_door", col, mx0 + 0.007, mx1 - 0.007, my1 - 0.003, my1 + 0.007, mz0 + 0.007, mz1 - 0.007, mat_util, bevel=0.002)
-            bkit.add_box(f"{tag_m}_slot", col, mx0 + 0.020, mx1 - 0.020, my1 + 0.005, my1 + 0.011, mz1 - 0.040, mz1 - 0.024, mat_iron)
-            bkit.add_box(f"{tag_m}_flap", col, mx0 + 0.018, mx1 - 0.018, my1 + 0.007, my1 + 0.019, mz1 - 0.026, mz1 - 0.018, mat_mbox, bevel=0.001)
-            add_beam(f"{tag_m}_lock", col, (mx1 - 0.024, my1 + 0.004, bz - 0.016), (mx1 - 0.024, my1 + 0.014, bz - 0.016), 0.007, mat_brass, verts=8)
-            bkit.add_box(f"{tag_m}_lbl", col, mx0 + 0.022, mx0 + 0.080, my1 + 0.005, my1 + 0.010, mz0 + 0.032, mz0 + 0.058, mat_label)
-    add_beam("FACADE_util_conduit", col, (mb_cx + 0.14, 0.056, 0.02), (mb_cx + 0.14, 0.056, 1.02), 0.009, mat_iron, verts=8)
-
-    # LARGER richly glowing warm amber (2300K) glass bulkhead cage sconce directly ABOVE '408' (x=+0.76, z=2.12)!
-    _, sconce_objs = append_selected_ph(
-        "industrial_caged_sconce",
-        {"industrial_caged_sconce_a"},
-        "FACADE_sconce",
-        col,
-        location=(px_408, 0.044, 2.13),
-        rotation=(math.pi, 0.0, 0.0),
-        scale=(1.22, 1.22, 1.22),
-        zero_local=True,
-    )
-    # Classic vintage weathered iron flared dome shade hood crowning the larger bulkhead cage sconce!
-    bm_hd = bmesh.new()
-    bmesh.ops.create_cone(
-        bm_hd, cap_ends=True, cap_tris=False, segments=24,
-        radius1=0.185, radius2=0.068, depth=0.082,
-    )
-    me_hd = bpy.data.meshes.new("FACADE_sconce_hood_me")
-    bm_hd.to_mesh(me_hd)
-    bm_hd.free()
-    for p in me_hd.polygons:
-        p.use_smooth = True
-    me_hd.materials.append(mat_iron)
-    ob_hd = bpy.data.objects.new("FACADE_sconce_hood", me_hd)
-    ob_hd.location = (px_408, 0.205, 2.055)
-    col.objects.link(ob_hd)
-
-    # Richly glowing warm amber (2300K) frosted bulkhead cage glass (ZERO harsh white clipping!)
+    # Richly glowing warm amber (2300K) frosted bulkhead cage glass (shared between Shot 01 reveal lantern & Shot 06 sconce!)
     mat_sconce_glass = bpy.data.materials.new("FACADE_sconce_lantern_glass")
     nt_g = mat_sconce_glass.node_tree
     nt_g.nodes.clear()
@@ -1638,6 +1570,188 @@ def build_door_surround_and_408(col, mat_green, mat_brass, mat_iron, mat_mbox, m
     nt_g.links.new(mix_g.outputs["Shader"], mix_gsh.inputs[1])
     nt_g.links.new(tr_g.outputs["BSDF"], mix_gsh.inputs[2])
     nt_g.links.new(mix_gsh.outputs["Shader"], out_g.inputs["Surface"])
+
+    # Warm 2300K amber incandescent filament bulb material (reused!)
+    mat_bulb = bkit.make_simple_pbr(
+        "FACADE_sconce_bulb_mat",
+        color=(1.0, 0.56, 0.16),
+        rough=0.14,
+        emit=(1.0, 0.46, 0.09),
+        emit_strength=14.0,
+    )
+
+    # =========================================================================
+    # ROUND 10 SHOT 01 RIGHT #408 TILED EXTERIOR REVEAL PIER (Gold 01 Match!)
+    #   Positioned cleanly right beside open doorway (x=+0.46..+0.68, y=-0.04..+0.24),
+    #   zero interference with walk path (x~0) or Shot 06 front 408 (at x=+0.94)!
+    #   Carries weathered 2cm green mosaic corner, illuminated brass '408', warm
+    #   glowing caged amber oval lantern sconce & exterior rusty 2x2 mailboxes!
+    # =========================================================================
+    pier_mat = mat_tile if mat_tile is not None else mat_green
+    bkit.add_box("FACADE_pier408_body", col, +0.496, +0.716, -0.040, +0.235, lz, dh + 0.16, pier_mat, bevel=0.006)
+    bkit.add_box("FACADE_pier408_cap", col, +0.492, +0.724, -0.042, +0.242, dh + 0.15, dh + 0.21, mat_green, bevel=0.004)
+
+    # Reveal-face tarnished 3D brass '408' numerals (tucked cleanly at y=+0.055 inside reveal so Shot 01 shows it crisp while Shot 06 sees ONLY front 408!)
+    fc_r = bpy.data.curves.new("FACADE_408_rev_cu", "FONT")
+    fc_r.body = "408"
+    fc_r.align_x = "CENTER"
+    fc_r.align_y = "CENTER"
+    fc_r.size = 0.082
+    fc_r.space_character = 1.06
+    fc_r.extrude = 0.007
+    fc_r.bevel_depth = 0.0018
+    fc_r.bevel_resolution = 2
+    fo_r = bpy.data.objects.new("FACADE_408_rev_text", fc_r)
+    col.objects.link(fo_r)
+    fo_r.location = (+0.489, +0.055, 1.625)
+    fo_r.rotation_euler = Euler((math.pi / 2.0, 0.0, -math.pi / 2.0), "XYZ")
+    bpy.context.view_layer.objects.active = fo_r
+    fo_r.select_set(True)
+    bpy.ops.object.convert(target="MESH")
+    fo_r = bpy.context.active_object
+    fo_r.name = "FACADE_408_rev_numerals"
+    fo_r.data.name = "FACADE_408_rev_numerals_me"
+    fo_r.data.materials.append(mat_brass)
+    fo_r.select_set(False)
+
+    # Reveal-face warm glowing caged amber oval lantern sconce directly ABOVE reveal '408' (x=+0.491, y=+0.085, z=1.785)!
+    rl_y, rl_z = +0.085, 1.785
+    bkit.add_box("FACADE_rev_sconce_base", col, +0.480, +0.498, rl_y - 0.036, rl_y + 0.036, rl_z - 0.068, rl_z + 0.068, mat_iron, bevel=0.004)
+    # Glowing frosted amber oval glass lantern dome
+    bm_rg = bmesh.new()
+    bmesh.ops.create_uvsphere(bm_rg, u_segments=16, v_segments=12, radius=1.0)
+    for v in bm_rg.verts:
+        v.co.x = +0.480 - abs(v.co.x) * 0.044
+        v.co.y = rl_y + v.co.y * 0.035
+        v.co.z = rl_z + v.co.z * 0.062
+    me_rg = bpy.data.meshes.new("FACADE_rev_sconce_glass_me")
+    bm_rg.to_mesh(me_rg); bm_rg.free()
+    for p in me_rg.polygons:
+        p.use_smooth = True
+    me_rg.materials.append(mat_sconce_glass)
+    col.objects.link(bpy.data.objects.new("FACADE_rev_sconce_glass", me_rg))
+    # Dark wrought-iron protective cage ribs & top rain cap over amber lantern
+    bkit.add_cylinder("FACADE_rev_sconce_cap", col, (+0.468, rl_y, rl_z + 0.064), 0.036, 0.015, mat_iron, verts=14)
+    bkit.add_cylinder("FACADE_rev_sconce_bot", col, (+0.468, rl_y, rl_z - 0.064), 0.034, 0.014, mat_iron, verts=14)
+    for ci_r, ang_r in enumerate((-55.0, -18.0, +18.0, +55.0)):
+        ar = math.radians(ang_r)
+        cx_c = +0.480 - math.cos(ar) * 0.048
+        cy_c = rl_y + math.sin(ar) * 0.038
+        add_beam(f"FACADE_rev_sc_rib_{ci_r}", col, (cx_c, cy_c, rl_z - 0.064), (cx_c, cy_c, rl_z + 0.064), 0.0032, mat_iron, verts=6)
+    for cz_r in (rl_z - 0.024, rl_z + 0.024):
+        pts_hr = [
+            (+0.480 - math.cos(math.radians(a)) * 0.048, rl_y + math.sin(math.radians(a)) * 0.038, cz_r)
+            for a in (-70, -45, -20, 0, 20, 45, 70)
+        ]
+        bkit.add_neon_tube_path(f"FACADE_rev_sc_band_{int(cz_r*100)}", col, pts_hr, radius=0.0032, mat=mat_iron, cyclic=False)
+    # Warm subtle amber bulb + local glow grazing reveal '408', green mosaic corner & rusty mailboxes (Shot 01!)
+    bkit.add_cylinder("FACADE_rev_sconce_bulb", col, (+0.466, rl_y, rl_z), 0.014, 0.036, mat_bulb, verts=10)
+    lp_r = bpy.data.lights.new("FACADE_rev_sconce_light", "POINT")
+    lp_r.energy = 8.5
+    lp_r.color = (1.0, 0.50, 0.14)
+    lp_r.shadow_soft_size = 0.06
+    lo_r = bpy.data.objects.new("FACADE_rev_sconce_light", lp_r)
+    lo_r.location = (+0.422, rl_y, rl_z - 0.02)
+    lo_r.visible_glossy = False
+    col.objects.link(lo_r)
+
+    # Reveal-face slim 2x2 rusty weathered exterior mailboxes directly BELOW reveal '408' (y=+0.005..+0.215, z=1.22..1.55)!
+    rmb_y0, rmb_y1 = +0.005, +0.215
+    rmb_z0, rmb_z1 = 1.22, 1.55
+    bkit.add_box("FACADE_rev_mbox_back", col, +0.488, +0.497, rmb_y0 - 0.006, rmb_y1 + 0.006, rmb_z0 - 0.006, rmb_z1 + 0.006, mat_iron)
+    rw_m = (rmb_y1 - rmb_y0 - 0.008) * 0.5
+    rh_m = (rmb_z1 - rmb_z0 - 0.008) * 0.5
+    for rr in range(2):
+        for cc in range(2):
+            ry0 = rmb_y0 + cc * (rw_m + 0.008)
+            ry1 = ry0 + rw_m
+            rz0 = rmb_z0 + rr * (rh_m + 0.008)
+            rz1 = rz0 + rh_m
+            tag_r = f"FACADE_rev_mbox_{rr}_{cc}"
+            bkit.add_box(f"{tag_r}_b", col, +0.458, +0.491, ry0, ry1, rz0, rz1, mat_mbox, bevel=0.002)
+            bkit.add_box(f"{tag_r}_d", col, +0.454, +0.460, ry0 + 0.005, ry1 - 0.005, rz0 + 0.005, rz1 - 0.005, mat_util, bevel=0.001)
+            bkit.add_box(f"{tag_r}_s", col, +0.451, +0.456, ry0 + 0.012, ry1 - 0.012, rz1 - 0.028, rz1 - 0.017, mat_iron)
+            bkit.add_box(f"{tag_r}_l", col, +0.452, +0.456, ry0 + 0.014, ry0 + 0.056, rz0 + 0.024, rz0 + 0.044, mat_label)
+            add_beam(f"{tag_r}_k", col, (+0.451, ry1 - 0.014, (rz0 + rz1) * 0.5), (+0.458, ry1 - 0.014, (rz0 + rz1) * 0.5), 0.0045, mat_brass, verts=8)
+
+    # =========================================================================
+    # SHOT 06 HERO FRONT-FACE '408', HOODED CAGED AMBER SCONCE & 2x2 MAILBOXES
+    #   Shifted cleanly to px_408=+0.94 so the Shot 01 reveal pier (x=+0.46..+0.68)
+    #   causes ZERO occlusion from Shot 06 camera (-4.10, 5.40)!
+    # =========================================================================
+    px_408 = +0.94
+    fc = bpy.data.curves.new("FACADE_408_cu", "FONT")
+    fc.body = "408"
+    fc.align_x = "CENTER"
+    fc.align_y = "CENTER"
+    fc.size = 0.242  # bold crisp tarnished brass house numerals!
+    fc.space_character = 1.05
+    fc.extrude = 0.019
+    fc.bevel_depth = 0.0042
+    fc.bevel_resolution = 2
+    fo = bpy.data.objects.new("FACADE_408_text", fc)
+    col.objects.link(fo)
+    fo.location = (px_408, 0.060, 1.66)
+    fo.rotation_euler = Euler((math.pi / 2.0, 0.0, math.pi), "XYZ")
+    bpy.context.view_layer.objects.active = fo
+    fo.select_set(True)
+    bpy.ops.object.convert(target="MESH")
+    fo = bpy.context.active_object
+    fo.name = "FACADE_408_numerals"
+    fo.data.name = "FACADE_408_numerals_me"
+    fo.data.materials.append(mat_brass)
+    fo.select_set(False)
+
+    # 4 stacked weathered dark-grey metal apartment mailboxes (2x2 bank) mounted crisply on front pier (x=+0.77..+1.11, z=1.02..1.48)!
+    mb_cx, mb_cz = px_408, 1.25
+    mb_w, mb_h, mb_d = 0.160, 0.210, 0.080
+    mb_gap = 0.010
+    tot_mb_w = 2 * mb_w + mb_gap + 0.014
+    tot_mb_h = 2 * mb_h + mb_gap + 0.014
+    bkit.add_box("FACADE_ext_mbox_back", col, mb_cx - tot_mb_w * 0.5, mb_cx + tot_mb_w * 0.5, 0.036, 0.048, mb_cz - tot_mb_h * 0.5, mb_cz + tot_mb_h * 0.5, mat_iron)
+    bkit.add_box("FACADE_ext_mbox_hood", col, mb_cx - tot_mb_w * 0.5 - 0.006, mb_cx + tot_mb_w * 0.5 + 0.006, 0.036, 0.048 + mb_d + 0.016, mb_cz + tot_mb_h * 0.5 - 0.006, mb_cz + tot_mb_h * 0.5 + 0.010, mat_mbox, bevel=0.002)
+    for row_m in range(2):
+        for col_m in range(2):
+            bx = mb_cx + (col_m - 0.5) * (mb_w + mb_gap)
+            bz = mb_cz + (0.5 - row_m) * (mb_h + mb_gap)
+            mx0, mx1 = bx - mb_w * 0.5, bx + mb_w * 0.5
+            mz0, mz1 = bz - mb_h * 0.5, bz + mb_h * 0.5
+            my0, my1 = 0.046, 0.046 + mb_d
+            tag_m = f"FACADE_ext_mbox_{row_m}_{col_m}"
+            bkit.add_box(f"{tag_m}_body", col, mx0, mx1, my0, my1, mz0, mz1, mat_mbox, bevel=0.003)
+            bkit.add_box(f"{tag_m}_door", col, mx0 + 0.007, mx1 - 0.007, my1 - 0.003, my1 + 0.007, mz0 + 0.007, mz1 - 0.007, mat_util, bevel=0.002)
+            bkit.add_box(f"{tag_m}_slot", col, mx0 + 0.020, mx1 - 0.020, my1 + 0.005, my1 + 0.011, mz1 - 0.040, mz1 - 0.024, mat_iron)
+            bkit.add_box(f"{tag_m}_flap", col, mx0 + 0.018, mx1 - 0.018, my1 + 0.007, my1 + 0.019, mz1 - 0.026, mz1 - 0.018, mat_mbox, bevel=0.001)
+            add_beam(f"{tag_m}_lock", col, (mx1 - 0.024, my1 + 0.004, bz - 0.016), (mx1 - 0.024, my1 + 0.014, bz - 0.016), 0.007, mat_brass, verts=8)
+            bkit.add_box(f"{tag_m}_lbl", col, mx0 + 0.022, mx0 + 0.080, my1 + 0.005, my1 + 0.010, mz0 + 0.032, mz0 + 0.058, mat_label)
+    add_beam("FACADE_util_conduit", col, (mb_cx + 0.14, 0.056, 0.02), (mb_cx + 0.14, 0.056, 1.02), 0.009, mat_iron, verts=8)
+
+    # LARGER richly glowing warm amber (2300K) glass bulkhead cage sconce directly ABOVE '408' (x=+0.94, z=2.13)!
+    _, sconce_objs = append_selected_ph(
+        "industrial_caged_sconce",
+        {"industrial_caged_sconce_a"},
+        "FACADE_sconce",
+        col,
+        location=(px_408, 0.044, 2.13),
+        rotation=(math.pi, 0.0, 0.0),
+        scale=(1.22, 1.22, 1.22),
+        zero_local=True,
+    )
+    # Classic vintage weathered iron flared dome shade hood crowning the larger bulkhead cage sconce!
+    bm_hd = bmesh.new()
+    bmesh.ops.create_cone(
+        bm_hd, cap_ends=True, cap_tris=False, segments=24,
+        radius1=0.185, radius2=0.068, depth=0.082,
+    )
+    me_hd = bpy.data.meshes.new("FACADE_sconce_hood_me")
+    bm_hd.to_mesh(me_hd)
+    bm_hd.free()
+    for p in me_hd.polygons:
+        p.use_smooth = True
+    me_hd.materials.append(mat_iron)
+    ob_hd = bpy.data.objects.new("FACADE_sconce_hood", me_hd)
+    ob_hd.location = (px_408, 0.205, 2.055)
+    col.objects.link(ob_hd)
 
     bpy.context.view_layer.update()
     for so in sconce_objs:
@@ -1674,14 +1788,6 @@ def build_door_surround_and_408(col, mat_green, mat_brass, mat_iron, mat_mbox, m
             bm_s.to_mesh(so.data)
         bm_s.free()
 
-    # Warm 2300K amber incandescent filament bulb inside amber bulkhead globe (ZERO harsh white blowout!)
-    mat_bulb = bkit.make_simple_pbr(
-        "FACADE_sconce_bulb_mat",
-        color=(1.0, 0.56, 0.16),
-        rough=0.14,
-        emit=(1.0, 0.46, 0.09),
-        emit_strength=14.0,
-    )
     bpy.ops.mesh.primitive_uv_sphere_add(segments=18, ring_count=12, radius=0.038, location=(px_408, 0.205, 1.945))
     bulb = bpy.context.active_object
     bulb.name = "FACADE_sconce_bulb"
@@ -2077,17 +2183,16 @@ def build():
         uv_scale=(0.65, 0.65), color_mult=(0.46, 0.45, 0.41),
         rough_mul=0.64, bump_strength=0.68, wet=True, puddle_amount=0.35, puddle_scale=0.9,
     )
-    # Round 9 ROUGH WET CHIPPED CONCRETE #408 ENTRY STEPS (Gold 06 breakthrough!):
-    #   - Coarse pitted aggregate concrete micro-bump (Scale 95 & 210/m, Strength 0.62) chained over chipped_concrete!
-    #   - Soot-stained damp grey-brown concrete albedo (Roughness 0.34..0.56 on treads, 0.58..0.76 on risers/nosings)
-    #   - Rough matte chipped nosing corners (ZERO waxed brown metal / polished chrome bars!)
-    #   - Localized shallow wet rain puddles ONLY in recessed flat center pockets (~35% of tread area:
-    #     Coat Weight=0.85, Coat Roughness=0.08 strictly masked inside center tread pockets!)
+    # Round 10 DARK RAIN-DRENCHED CHIPPED GREY-CHARCOAL STONE/CONCRETE #408 ENTRY STEPS (Kills light-tan plank look!):
+    #   - Value 0.08..0.16 cool neutral grey-charcoal stone (color_mult=(0.095, 0.098, 0.102), ZERO tan/wood tint!)
+    #   - Heavy pitted stone aggregate bump (Strength=0.92, Voronoi rock grit + dual noise chained over chipped_concrete!)
+    #   - Dark soot & moss vertical risers, cool chipped stone aggregate nosings
+    #   - Glossy wet rain sheen across treads & damp risers catching amber doorway & crimson neon spill (shader_ao=0!)
     mat_stoop = bkit.load_ph_pbr(
         "FACADE_stoop_conc_wet", "chipped_concrete",
-        uv_scale=(1.45, 1.45), color_mult=(0.175, 0.168, 0.152),
-        rough_mul=0.92, bump_strength=0.72,
-        wet=False, coat=0.04,
+        uv_scale=(1.65, 1.65), color_mult=(0.095, 0.098, 0.102),
+        rough_mul=0.72, bump_strength=0.88,
+        wet=False, coat=0.42,
     )
     nt_st = mat_stoop.node_tree
     bsdf_st = nt_st.nodes["Principled BSDF"]
@@ -2098,25 +2203,25 @@ def build():
     sep_p = nt_st.nodes.new("ShaderNodeSeparateXYZ")
     nt_st.links.new(g_st.outputs["Position"], sep_p.inputs["Vector"])
 
-    # Strictly flat horizontal treads ONLY (Normal.Z > 0.90)
+    # Strictly flat horizontal treads (Normal.Z > 0.86) vs vertical soot/moss risers
     is_tread = nt_st.nodes.new("ShaderNodeMapRange")
-    is_tread.inputs["From Min"].default_value = 0.90
-    is_tread.inputs["From Max"].default_value = 0.99
+    is_tread.inputs["From Min"].default_value = 0.86
+    is_tread.inputs["From Max"].default_value = 0.98
     is_tread.clamp = True
     nt_st.links.new(sep_n.outputs["Z"], is_tread.inputs["Value"])
 
-    # Rough chipped nosing edge mask (for lighter exposed rough concrete aggregate — ROUGH, NEVER shiny!)
+    # Chipped rough grey-stone nosing mask along step edges
     nosing_masks = []
     for ny_c, nz_c in ((1.15, -0.06), (1.48, -0.21), (1.73, -0.36)):
         dy = nt_st.nodes.new("ShaderNodeMath"); dy.operation = "SUBTRACT"; dy.inputs[1].default_value = ny_c
         nt_st.links.new(sep_p.outputs["Y"], dy.inputs[0])
         ady = nt_st.nodes.new("ShaderNodeMath"); ady.operation = "ABSOLUTE"; nt_st.links.new(dy.outputs["Value"], ady.inputs[0])
-        my = nt_st.nodes.new("ShaderNodeMapRange"); my.inputs["From Min"].default_value = 0.0; my.inputs["From Max"].default_value = 0.072; my.inputs["To Min"].default_value = 1.0; my.inputs["To Max"].default_value = 0.0; my.clamp = True
+        my = nt_st.nodes.new("ShaderNodeMapRange"); my.inputs["From Min"].default_value = 0.0; my.inputs["From Max"].default_value = 0.068; my.inputs["To Min"].default_value = 1.0; my.inputs["To Max"].default_value = 0.0; my.clamp = True
         nt_st.links.new(ady.outputs["Value"], my.inputs["Value"])
         dz = nt_st.nodes.new("ShaderNodeMath"); dz.operation = "SUBTRACT"; dz.inputs[1].default_value = nz_c
         nt_st.links.new(sep_p.outputs["Z"], dz.inputs[0])
         adz = nt_st.nodes.new("ShaderNodeMath"); adz.operation = "ABSOLUTE"; nt_st.links.new(dz.outputs["Value"], adz.inputs[0])
-        mz = nt_st.nodes.new("ShaderNodeMapRange"); mz.inputs["From Min"].default_value = 0.0; mz.inputs["From Max"].default_value = 0.038; mz.inputs["To Min"].default_value = 1.0; mz.inputs["To Max"].default_value = 0.0; mz.clamp = True
+        mz = nt_st.nodes.new("ShaderNodeMapRange"); mz.inputs["From Min"].default_value = 0.0; mz.inputs["From Max"].default_value = 0.036; mz.inputs["To Min"].default_value = 1.0; mz.inputs["To Max"].default_value = 0.0; mz.clamp = True
         nt_st.links.new(adz.outputs["Value"], mz.inputs["Value"])
         mm = nt_st.nodes.new("ShaderNodeMath"); mm.operation = "MULTIPLY"; mm.use_clamp = True
         nt_st.links.new(my.outputs["Result"], mm.inputs[0]); nt_st.links.new(mz.outputs["Result"], mm.inputs[1])
@@ -2126,68 +2231,59 @@ def build():
     nose_mask = nt_st.nodes.new("ShaderNodeMath"); nose_mask.operation = "MAXIMUM"; nose_mask.use_clamp = True
     nt_st.links.new(nose_m0.outputs["Value"], nose_mask.inputs[0]); nt_st.links.new(nosing_masks[2], nose_mask.inputs[1])
 
-    # Keep localized puddles strictly INSIDE recessed center tread pockets (away from outer X sides & chipped nosings!)
-    abs_x_st = nt_st.nodes.new("ShaderNodeMath"); abs_x_st.operation = "ABSOLUTE"
-    nt_st.links.new(sep_p.outputs["X"], abs_x_st.inputs[0])
-    ctr_x_m = nt_st.nodes.new("ShaderNodeMapRange")
-    ctr_x_m.inputs["From Min"].default_value = 0.42
-    ctr_x_m.inputs["From Max"].default_value = 0.68
-    ctr_x_m.inputs["To Min"].default_value = 1.0
-    ctr_x_m.inputs["To Max"].default_value = 0.0
-    ctr_x_m.clamp = True
-    nt_st.links.new(abs_x_st.outputs["Value"], ctr_x_m.inputs["Value"])
-
-    not_nose = nt_st.nodes.new("ShaderNodeMath"); not_nose.operation = "SUBTRACT"; not_nose.inputs[0].default_value = 1.0; not_nose.use_clamp = True
-    nt_st.links.new(nose_mask.outputs["Value"], not_nose.inputs[1])
-
-    # Localized shallow rain puddles masked to ~35% of recessed center tread area!
+    # Broad rain-drenched wet puddle sheen across ~65% of treads catching amber doorway & crimson neon spill!
     ns_pud = nt_st.nodes.new("ShaderNodeTexNoise")
-    ns_pud.inputs["Scale"].default_value = 2.35
+    ns_pud.inputs["Scale"].default_value = 2.6
     ns_pud.inputs["Detail"].default_value = 7.0
-    ns_pud.inputs["Roughness"].default_value = 0.56
+    ns_pud.inputs["Roughness"].default_value = 0.54
     nt_st.links.new(g_st.outputs["Position"], ns_pud.inputs["Vector"])
     pud_mask = nt_st.nodes.new("ShaderNodeMapRange")
-    pud_mask.inputs["From Min"].default_value = 0.50
-    pud_mask.inputs["From Max"].default_value = 0.65
-    pud_mask.inputs["To Min"].default_value = 0.0
-    pud_mask.inputs["To Max"].default_value = 1.0
+    pud_mask.inputs["From Min"].default_value = 0.36
+    pud_mask.inputs["From Max"].default_value = 0.62
+    pud_mask.inputs["To Min"].default_value = 0.35
+    pud_mask.inputs["To Max"].default_value = 1.00
     pud_mask.clamp = True
     nt_st.links.new(ns_pud.outputs["Fac"], pud_mask.inputs["Value"])
 
-    tp0 = nt_st.nodes.new("ShaderNodeMath"); tp0.operation = "MULTIPLY"; tp0.use_clamp = True
-    nt_st.links.new(is_tread.outputs["Result"], tp0.inputs[0])
-    nt_st.links.new(pud_mask.outputs["Result"], tp0.inputs[1])
-    tp1 = nt_st.nodes.new("ShaderNodeMath"); tp1.operation = "MULTIPLY"; tp1.use_clamp = True
-    nt_st.links.new(tp0.outputs["Value"], tp1.inputs[0])
-    nt_st.links.new(ctr_x_m.outputs["Result"], tp1.inputs[1])
     tread_pud = nt_st.nodes.new("ShaderNodeMath"); tread_pud.operation = "MULTIPLY"; tread_pud.use_clamp = True
-    nt_st.links.new(tp1.outputs["Value"], tread_pud.inputs[0])
-    nt_st.links.new(not_nose.outputs["Value"], tread_pud.inputs[1])
+    nt_st.links.new(is_tread.outputs["Result"], tread_pud.inputs[0])
+    nt_st.links.new(pud_mask.outputs["Result"], tread_pud.inputs[1])
 
-    # Coarse pitted concrete aggregate micro-bump (Scale 95/m + fine grit 210/m, Strength=0.62!)
+    # Heavy pitted stone aggregate micro-bump (Voronoi stone chips + dual concrete aggregate noise, Strength=0.92!)
+    vor_st = nt_st.nodes.new("ShaderNodeTexVoronoi")
+    vor_st.inputs["Scale"].default_value = 48.0
+    vor_st.inputs["Randomness"].default_value = 0.92
+    nt_st.links.new(g_st.outputs["Position"], vor_st.inputs["Vector"])
+
     ns_agg1 = nt_st.nodes.new("ShaderNodeTexNoise")
-    ns_agg1.inputs["Scale"].default_value = 95.0
+    ns_agg1.inputs["Scale"].default_value = 72.0
     ns_agg1.inputs["Detail"].default_value = 12.0
-    ns_agg1.inputs["Roughness"].default_value = 0.78
+    ns_agg1.inputs["Roughness"].default_value = 0.80
     nt_st.links.new(g_st.outputs["Position"], ns_agg1.inputs["Vector"])
 
     ns_agg2 = nt_st.nodes.new("ShaderNodeTexNoise")
-    ns_agg2.inputs["Scale"].default_value = 210.0
+    ns_agg2.inputs["Scale"].default_value = 185.0
     ns_agg2.inputs["Detail"].default_value = 10.0
-    ns_agg2.inputs["Roughness"].default_value = 0.80
+    ns_agg2.inputs["Roughness"].default_value = 0.82
     nt_st.links.new(g_st.outputs["Position"], ns_agg2.inputs["Vector"])
 
+    agg_a = nt_st.nodes.new("ShaderNodeMath"); agg_a.operation = "MULTIPLY_ADD"
+    agg_a.inputs[1].default_value = 0.55
+    nt_st.links.new(ns_agg1.outputs["Fac"], agg_a.inputs[0])
+    vor_w = nt_st.nodes.new("ShaderNodeMath"); vor_w.operation = "MULTIPLY"; vor_w.inputs[1].default_value = 0.45
+    nt_st.links.new(vor_st.outputs["Distance"], vor_w.inputs[0])
+    nt_st.links.new(vor_w.outputs["Value"], agg_a.inputs[2])
+
     agg_comb = nt_st.nodes.new("ShaderNodeMath"); agg_comb.operation = "MULTIPLY_ADD"
-    agg_comb.inputs[1].default_value = 0.62
-    nt_st.links.new(ns_agg1.outputs["Fac"], agg_comb.inputs[0])
-    agg2_w = nt_st.nodes.new("ShaderNodeMath"); agg2_w.operation = "MULTIPLY"; agg2_w.inputs[1].default_value = 0.38
+    agg_comb.inputs[1].default_value = 0.72
+    nt_st.links.new(agg_a.outputs["Value"], agg_comb.inputs[0])
+    agg2_w = nt_st.nodes.new("ShaderNodeMath"); agg2_w.operation = "MULTIPLY"; agg2_w.inputs[1].default_value = 0.28
     nt_st.links.new(ns_agg2.outputs["Fac"], agg2_w.inputs[0])
     nt_st.links.new(agg2_w.outputs["Value"], agg_comb.inputs[2])
 
-    # Chain coarse pitted aggregate bump onto existing chipped_concrete normal
     bmp_agg = nt_st.nodes.new("ShaderNodeBump")
-    bmp_agg.inputs["Strength"].default_value = 0.62
-    bmp_agg.inputs["Distance"].default_value = 0.006
+    bmp_agg.inputs["Strength"].default_value = 0.92
+    bmp_agg.inputs["Distance"].default_value = 0.0085
     nt_st.links.new(agg_comb.outputs["Value"], bmp_agg.inputs["Height"])
     if bsdf_st.inputs["Normal"].links:
         prev_nor = bsdf_st.inputs["Normal"].links[0].from_socket
@@ -2195,22 +2291,21 @@ def build():
         nt_st.links.new(prev_nor, bmp_agg.inputs["Normal"])
     nt_st.links.new(bmp_agg.outputs["Normal"], bsdf_st.inputs["Normal"])
 
-    # Rough damp concrete Roughness (0.32..0.56 across treads/risers/nosings; NO uniform waxed chrome!)
+    # Rain-drenched dark stone Roughness (glossy wet puddles 0.14..0.28 on treads, damp rough risers 0.38..0.54!)
     if bsdf_st.inputs["Roughness"].links:
         nt_st.links.remove(bsdf_st.inputs["Roughness"].links[0])
     r_base_conc = nt_st.nodes.new("ShaderNodeMapRange")
-    r_base_conc.inputs["From Min"].default_value = 0.25
+    r_base_conc.inputs["From Min"].default_value = 0.22
     r_base_conc.inputs["From Max"].default_value = 0.78
-    r_base_conc.inputs["To Min"].default_value = 0.36
-    r_base_conc.inputs["To Max"].default_value = 0.56
+    r_base_conc.inputs["To Min"].default_value = 0.28
+    r_base_conc.inputs["To Max"].default_value = 0.46
     r_base_conc.clamp = True
     nt_st.links.new(agg_comb.outputs["Value"], r_base_conc.inputs["Value"])
 
-    # Slightly rougher vertical risers & broken chipped nosings (+0.14 roughness) vs damp center tread pockets
     riser_add = nt_st.nodes.new("ShaderNodeMapRange")
     riser_add.inputs["From Min"].default_value = 0.0
     riser_add.inputs["From Max"].default_value = 1.0
-    riser_add.inputs["To Min"].default_value = 0.14
+    riser_add.inputs["To Min"].default_value = 0.12
     riser_add.inputs["To Max"].default_value = 0.0
     riser_add.clamp = True
     nt_st.links.new(is_tread.outputs["Result"], riser_add.inputs["Value"])
@@ -2222,16 +2317,16 @@ def build():
     r_final_st = nt_st.nodes.new("ShaderNodeMix"); r_final_st.data_type = "FLOAT"
     nt_st.links.new(tread_pud.outputs["Value"], r_final_st.inputs["Factor"])
     nt_st.links.new(r_dry.outputs["Value"], r_final_st.inputs[2])
-    r_final_st.inputs[3].default_value = 0.26  # damp aggregate beneath thin puddle film
+    r_final_st.inputs[3].default_value = 0.14  # rain-drenched glistening wet stone tread film
     nt_st.links.new(r_final_st.outputs[0], bsdf_st.inputs["Roughness"])
 
-    # Localized wet rain sheen ONLY inside ~35% flat center pockets (Coat=0.85, Coat Rough=0.08)!
+    # Glossy wet rain sheen catching amber doorway & crimson neon spill!
     if "Coat Weight" in bsdf_st.inputs:
         rmp_cw_st = nt_st.nodes.new("ShaderNodeMapRange")
         rmp_cw_st.inputs["From Min"].default_value = 0.0
         rmp_cw_st.inputs["From Max"].default_value = 1.0
-        rmp_cw_st.inputs["To Min"].default_value = 0.04
-        rmp_cw_st.inputs["To Max"].default_value = 0.85
+        rmp_cw_st.inputs["To Min"].default_value = 0.42
+        rmp_cw_st.inputs["To Max"].default_value = 0.94
         rmp_cw_st.clamp = True
         nt_st.links.new(tread_pud.outputs["Value"], rmp_cw_st.inputs["Value"])
         nt_st.links.new(rmp_cw_st.outputs["Result"], bsdf_st.inputs["Coat Weight"])
@@ -2239,13 +2334,13 @@ def build():
         rmp_cr_st = nt_st.nodes.new("ShaderNodeMapRange")
         rmp_cr_st.inputs["From Min"].default_value = 0.0
         rmp_cr_st.inputs["From Max"].default_value = 1.0
-        rmp_cr_st.inputs["To Min"].default_value = 0.42
-        rmp_cr_st.inputs["To Max"].default_value = 0.08
+        rmp_cr_st.inputs["To Min"].default_value = 0.18
+        rmp_cr_st.inputs["To Max"].default_value = 0.05
         rmp_cr_st.clamp = True
         nt_st.links.new(tread_pud.outputs["Value"], rmp_cr_st.inputs["Value"])
         nt_st.links.new(rmp_cr_st.outputs["Result"], bsdf_st.inputs["Coat Roughness"])
 
-    # Soot-stained damp grey-brown concrete albedo, moss in riser corners, rough pale chipped nosings & darkened puddles!
+    # Dark rain-drenched charcoal-grey stone albedo (Value 0.08..0.16), dark soot/moss risers, subtle grey chipped nosings (shader_ao=0!)
     if bsdf_st.inputs["Base Color"].links:
         src_st = bsdf_st.inputs["Base Color"].links[0].from_socket
         nt_st.links.remove(bsdf_st.inputs["Base Color"].links[0])
@@ -2254,128 +2349,126 @@ def build():
         ns_st.inputs["Detail"].default_value = 9.0
         nt_st.links.new(g_st.outputs["Position"], ns_st.inputs["Vector"])
 
-        # Add gritty aggregate speckle into concrete albedo so surface clearly reads rough concrete, NOT smooth metal!
         agg_al = nt_st.nodes.new("ShaderNodeMapRange")
         agg_al.inputs["From Min"].default_value = 0.20
         agg_al.inputs["From Max"].default_value = 0.80
-        agg_al.inputs["To Min"].default_value = 0.68
-        agg_al.inputs["To Max"].default_value = 1.32
+        agg_al.inputs["To Min"].default_value = 0.62
+        agg_al.inputs["To Max"].default_value = 1.28
         agg_al.clamp = True
         nt_st.links.new(agg_comb.outputs["Value"], agg_al.inputs["Value"])
 
         mix_grit = nt_st.nodes.new("ShaderNodeMix"); mix_grit.data_type = "RGBA"; mix_grit.blend_type = "MULTIPLY"
-        mix_grit.inputs["Factor"].default_value = 0.85
+        mix_grit.inputs["Factor"].default_value = 0.88
         nt_st.links.new(src_st, mix_grit.inputs[6])
         nt_st.links.new(agg_al.outputs["Result"], mix_grit.inputs[7])
 
-        ao_st = nt_st.nodes.new("ShaderNodeAmbientOcclusion"); ao_st.inputs["Distance"].default_value = 0.24
-        inv_ao = nt_st.nodes.new("ShaderNodeMapRange")
-        inv_ao.inputs["From Min"].default_value = 0.35
-        inv_ao.inputs["From Max"].default_value = 0.90
-        inv_ao.inputs["To Min"].default_value = 0.78
-        inv_ao.inputs["To Max"].default_value = 0.0
-        inv_ao.clamp = True
-        nt_st.links.new(ao_st.outputs["AO"], inv_ao.inputs["Value"])
+        # Vertical riser soot & damp moss mask (Normal.Z < 0.86) + organic moss patches
+        is_riser = nt_st.nodes.new("ShaderNodeMath"); is_riser.operation = "SUBTRACT"; is_riser.inputs[0].default_value = 1.0; is_riser.use_clamp = True
+        nt_st.links.new(is_tread.outputs["Result"], is_riser.inputs[1])
 
         m_rmp = nt_st.nodes.new("ShaderNodeMapRange")
-        m_rmp.inputs["From Min"].default_value = 0.45
-        m_rmp.inputs["From Max"].default_value = 0.74
+        m_rmp.inputs["From Min"].default_value = 0.42
+        m_rmp.inputs["From Max"].default_value = 0.72
         m_rmp.inputs["To Min"].default_value = 0.0
-        m_rmp.inputs["To Max"].default_value = 0.52
+        m_rmp.inputs["To Max"].default_value = 0.62
         m_rmp.clamp = True
         nt_st.links.new(ns_st.outputs["Fac"], m_rmp.inputs["Value"])
 
+        riser_soot = nt_st.nodes.new("ShaderNodeMath"); riser_soot.operation = "MULTIPLY"; riser_soot.inputs[1].default_value = 0.68; riser_soot.use_clamp = True
+        nt_st.links.new(is_riser.outputs["Value"], riser_soot.inputs[0])
+
         moss_tot = nt_st.nodes.new("ShaderNodeMath"); moss_tot.operation = "MAXIMUM"; moss_tot.use_clamp = True
-        nt_st.links.new(inv_ao.outputs["Result"], moss_tot.inputs[0])
+        nt_st.links.new(riser_soot.outputs["Value"], moss_tot.inputs[0])
         nt_st.links.new(m_rmp.outputs["Result"], moss_tot.inputs[1])
 
         mix_st = nt_st.nodes.new("ShaderNodeMix"); mix_st.data_type = "RGBA"
-        mix_st.inputs[7].default_value = (0.024, 0.032, 0.020, 1.0)  # soot-stained damp moss/grime in riser corners
+        mix_st.inputs[7].default_value = (0.015, 0.022, 0.014, 1.0)  # deep dark soot & damp moss on risers & crevices
         nt_st.links.new(moss_tot.outputs["Value"], mix_st.inputs["Factor"])
         nt_st.links.new(mix_grit.outputs[2], mix_st.inputs[6])
 
-        # Rough exposed pale grey-brown chipped aggregate along step nosing edges (rough matte, NEVER chrome!)
+        # Cool weathered grey chipped stone aggregate along step nosing edges (NEVER warm light-tan wood!)
         mix_nose = nt_st.nodes.new("ShaderNodeMix"); mix_nose.data_type = "RGBA"
-        mix_nose.inputs[7].default_value = (0.245, 0.232, 0.205, 1.0)
-        nose_col_f = nt_st.nodes.new("ShaderNodeMath"); nose_col_f.operation = "MULTIPLY"; nose_col_f.inputs[1].default_value = 0.55
+        mix_nose.inputs[7].default_value = (0.142, 0.145, 0.148, 1.0)
+        nose_col_f = nt_st.nodes.new("ShaderNodeMath"); nose_col_f.operation = "MULTIPLY"; nose_col_f.inputs[1].default_value = 0.45
         nt_st.links.new(nose_mask.outputs["Value"], nose_col_f.inputs[0])
         nt_st.links.new(nose_col_f.outputs["Value"], mix_nose.inputs["Factor"])
         nt_st.links.new(mix_st.outputs[2], mix_nose.inputs[6])
 
-        # Darken localized wet puddles slightly + strong blackened riser-corner crevice AO!
+        # Darken rain-soaked wet stone pockets so steps read deep wet charcoal stone (Value 0.08..0.16!)
         mix_pud_d = nt_st.nodes.new("ShaderNodeMix"); mix_pud_d.data_type = "RGBA"; mix_pud_d.blend_type = "MULTIPLY"
         nt_st.links.new(tread_pud.outputs["Value"], mix_pud_d.inputs["Factor"])
         nt_st.links.new(mix_nose.outputs[2], mix_pud_d.inputs[6])
-        mix_pud_d.inputs[7].default_value = (0.68, 0.68, 0.66, 1.0)
+        mix_pud_d.inputs[7].default_value = (0.64, 0.65, 0.68, 1.0)
+        nt_st.links.new(mix_pud_d.outputs[2], bsdf_st.inputs["Base Color"])
 
-        mix_st_ao = nt_st.nodes.new("ShaderNodeMix"); mix_st_ao.data_type = "RGBA"; mix_st_ao.blend_type = "MULTIPLY"
-        mix_st_ao.inputs["Factor"].default_value = 0.80
-        nt_st.links.new(mix_pud_d.outputs[2], mix_st_ao.inputs[6])
-        nt_st.links.new(ao_st.outputs["Color"], mix_st_ao.inputs[7])
-        nt_st.links.new(mix_st_ao.outputs[2], bsdf_st.inputs["Base Color"])
-
-    # Rich uneven weathered dark red-brown clay bricks inside eroded cavities (per-brick tonal variation + lime-dust smudges!)
+    # Rich uneven weathered dark red-brown clay bricks inside eroded cavities (deeper mortar/recess relief, shader_ao=0!)
     mat_brick_3d = bpy.data.materials.new("FACADE_spall_brick_3d")
     nt_br = mat_brick_3d.node_tree
     bsdf_br = nt_br.nodes["Principled BSDF"]
     g_br = nt_br.nodes.new("ShaderNodeNewGeometry")
+    sep_br = nt_br.nodes.new("ShaderNodeSeparateXYZ")
+    nt_br.links.new(g_br.outputs["Position"], sep_br.inputs["Vector"])
     ns_br = nt_br.nodes.new("ShaderNodeTexNoise")
     ns_br.inputs["Scale"].default_value = 7.5
     ns_br.inputs["Detail"].default_value = 11.0
     ns_br.inputs["Roughness"].default_value = 0.78
     nt_br.links.new(g_br.outputs["Position"], ns_br.inputs["Vector"])
     ns_br2 = nt_br.nodes.new("ShaderNodeTexNoise")
-    ns_br2.inputs["Scale"].default_value = 36.0
+    ns_br2.inputs["Scale"].default_value = 38.0
     ns_br2.inputs["Detail"].default_value = 9.0
     nt_br.links.new(g_br.outputs["Position"], ns_br2.inputs["Vector"])
-    # Subtle per-brick warm-red vs dark-umber tonal variation
     vor_br = nt_br.nodes.new("ShaderNodeTexVoronoi")
     vor_br.inputs["Scale"].default_value = 9.0
     vor_br.inputs["Randomness"].default_value = 0.55
     nt_br.links.new(g_br.outputs["Position"], vor_br.inputs["Vector"])
     mix_bc = nt_br.nodes.new("ShaderNodeMix"); mix_bc.data_type = "RGBA"
-    mix_bc.inputs[6].default_value = (0.036, 0.013, 0.008, 1.0)  # deep charred dark umber-brown clay brick
-    mix_bc.inputs[7].default_value = (0.115, 0.036, 0.018, 1.0)  # rich weathered dark red-brown clay brick (Gold 06!)
+    mix_bc.inputs[6].default_value = (0.028, 0.010, 0.006, 1.0)  # deep charred dark umber-brown wet clay brick
+    mix_bc.inputs[7].default_value = (0.125, 0.036, 0.016, 1.0)  # rich weathered dark red-brown clay brick (Gold 06!)
     nt_br.links.new(ns_br.outputs["Fac"], mix_bc.inputs["Factor"])
-    # Subtle pale dusty lime-mortar smudges clinging to porous brick faces
     dust_rmp = nt_br.nodes.new("ShaderNodeMapRange")
     dust_rmp.inputs["From Min"].default_value = 0.62
     dust_rmp.inputs["From Max"].default_value = 0.84
     dust_rmp.inputs["To Min"].default_value = 0.0
-    dust_rmp.inputs["To Max"].default_value = 0.34
+    dust_rmp.inputs["To Max"].default_value = 0.30
     dust_rmp.clamp = True
     nt_br.links.new(vor_br.outputs["Distance"], dust_rmp.inputs["Value"])
     mix_bdust = nt_br.nodes.new("ShaderNodeMix"); mix_bdust.data_type = "RGBA"
-    mix_bdust.inputs[7].default_value = (0.16, 0.145, 0.125, 1.0)
+    mix_bdust.inputs[7].default_value = (0.15, 0.135, 0.115, 1.0)
     nt_br.links.new(dust_rmp.outputs["Result"], mix_bdust.inputs["Factor"])
     nt_br.links.new(mix_bc.outputs[2], mix_bdust.inputs[6])
-    # Natural cavity AO shadowing recessed bricks behind broken tile overhang & crumbling mortar lip
-    ao_br = nt_br.nodes.new("ShaderNodeAmbientOcclusion"); ao_br.inputs["Distance"].default_value = 0.14
+    # Depth-based cavity & mortar-groove shadow darkening (replaces ShaderNodeAmbientOcclusion -> shader_ao=0!)
+    depth_sh = nt_br.nodes.new("ShaderNodeMapRange")
+    depth_sh.inputs["From Min"].default_value = 0.002
+    depth_sh.inputs["From Max"].default_value = 0.020
+    depth_sh.inputs["To Min"].default_value = 0.24
+    depth_sh.inputs["To Max"].default_value = 1.00
+    depth_sh.clamp = True
+    nt_br.links.new(sep_br.outputs["Y"], depth_sh.inputs["Value"])
     mix_bao = nt_br.nodes.new("ShaderNodeMix"); mix_bao.data_type = "RGBA"; mix_bao.blend_type = "MULTIPLY"
-    mix_bao.inputs["Factor"].default_value = 0.78
+    mix_bao.inputs["Factor"].default_value = 0.88
     nt_br.links.new(mix_bdust.outputs[2], mix_bao.inputs[6])
-    nt_br.links.new(ao_br.outputs["Color"], mix_bao.inputs[7])
+    nt_br.links.new(depth_sh.outputs["Result"], mix_bao.inputs[7])
     nt_br.links.new(mix_bao.outputs[2], bsdf_br.inputs["Base Color"])
     rmp_br_r = nt_br.nodes.new("ShaderNodeMapRange")
-    rmp_br_r.inputs["To Min"].default_value = 0.68
-    rmp_br_r.inputs["To Max"].default_value = 0.92
+    rmp_br_r.inputs["To Min"].default_value = 0.62
+    rmp_br_r.inputs["To Max"].default_value = 0.90
     rmp_br_r.clamp = True
     nt_br.links.new(ns_br.outputs["Fac"], rmp_br_r.inputs["Value"])
     nt_br.links.new(rmp_br_r.outputs["Result"], bsdf_br.inputs["Roughness"])
     if "Coat Weight" in bsdf_br.inputs:
-        bsdf_br.inputs["Coat Weight"].default_value = 0.15
-        bsdf_br.inputs["Coat Roughness"].default_value = 0.34
+        bsdf_br.inputs["Coat Weight"].default_value = 0.24
+        bsdf_br.inputs["Coat Roughness"].default_value = 0.26
     bmp_br = nt_br.nodes.new("ShaderNodeBump")
-    bmp_br.inputs["Strength"].default_value = 0.85
-    bmp_br.inputs["Distance"].default_value = 0.006
+    bmp_br.inputs["Strength"].default_value = 0.95
+    bmp_br.inputs["Distance"].default_value = 0.008
     nt_br.links.new(ns_br2.outputs["Fac"], bmp_br.inputs["Height"])
     nt_br.links.new(bmp_br.outputs["Normal"], bsdf_br.inputs["Normal"])
 
-    # Deeply recessed crumbling dark sandy-grey mortar joints inside 4cm brick cavities!
+    # Deeply recessed crumbling dark mortar joints inside 4cm brick cavities (deeper mortar shadow!)
     mat_mortar_3d = bkit.load_ph_pbr(
         "FACADE_spall_mortar_3d", "chipped_concrete",
-        uv_scale=(2.8, 2.8), color_mult=(0.09, 0.085, 0.075),
-        rough_mul=0.95, bump_strength=0.90, wet=False, coat=0.08,
+        uv_scale=(2.8, 2.8), color_mult=(0.048, 0.044, 0.038),
+        rough_mul=0.95, bump_strength=0.95, wet=False, coat=0.06,
     )
     # Jagged crumbled weathered pale-grey broken cement mortar rim around cavity borders!
     mat_plaster_lip = bkit.load_ph_pbr(
@@ -2410,8 +2503,8 @@ def build():
     mat_util.node_tree.nodes["Principled BSDF"].inputs["Metallic"].default_value = 0.52
     mat_ac_housing = bkit.load_ph_pbr(
         "FACADE_ac_housing_weathered", "brushed_concrete_03",
-        uv_scale=(2.0, 2.0), color_mult=(0.44, 0.43, 0.39),
-        rough_mul=0.68, bump_strength=0.35, wet=True, coat=0.28,
+        uv_scale=(2.0, 2.0), color_mult=(0.30, 0.29, 0.26),
+        rough_mul=0.76, bump_strength=0.48, wet=True, coat=0.28,
     )
     mat_ac_housing.node_tree.nodes["Principled BSDF"].inputs["Metallic"].default_value = 0.28
     mat_alum = bkit.make_simple_pbr(
@@ -2619,8 +2712,8 @@ def build():
     # --- 4. STOOP, STEPS & WROUGHT-IRON HANDRAILS ---
     build_stoop_and_rails(col, mat_stoop, mat_iron)
 
-    # --- 5. DOOR SURROUND, 408, CAGED SCONCE (visible_glossy=False), 4 HK MAILBOXES ---
-    build_door_surround_and_408(col, mat_green, mat_brass, mat_iron, mat_mbox, mat_util, mat_label)
+    # --- 5. DOOR SURROUND, SHOT 01 RIGHT #408 REVEAL PIER, SHOT 06 FRONT '408', CAGED SCONCE & MAILBOXES ---
+    build_door_surround_and_408(col, mat_green, mat_brass, mat_iron, mat_mbox, mat_util, mat_label, mat_tile=mat_tile)
 
     # --- 6. WEATHERED BOXY RUSTED AC CONDENSER ABOVE WIN_LIVING + UPPER AC CAGES ---
     build_ac_cage_unit(col, "FACADE_ac_kitchen", 3.00, 3.04, mat_rust, mat_galv, mat_pvc, scale=0.66, cage_w=0.96, cage_h=0.72, cage_d=0.48)
@@ -2654,9 +2747,9 @@ def build():
     build_cast_iron_drainpipe(col, "FACADE_ci_branch_1", [(-0.78, 0.106, 2.28), (-1.45, 0.096, 2.24), (-3.25, 0.096, 2.18)], 0.026, mat_cast_iron, mat_iron, [])
     build_cast_iron_drainpipe(col, "FACADE_ci_branch_2", [(-0.78, 0.100, 2.48), (-1.65, 0.090, 2.44), (-3.25, 0.090, 2.40)], 0.022, mat_cast_iron, mat_iron, [])
 
-    # Pipe B (Left of 408 doorway in Shot 06, just outside the '408' brass numbers, sconce & mailboxes!): x = +1.08!
-    ci_l_pts = [(1.08, 0.112, -0.35), (1.08, 0.112, 13.80)]
-    ci_l_hubs = [(1.08, 0.112, z) for z in (0.36, 1.42, 2.52, 3.90, 5.70, 7.60, 9.50, 11.40, 13.15)]
+    # Pipe B (Left of 408 doorway in Shot 06, cleanly outside shifted front '408', sconce & mailboxes at x=+0.94!): x = +1.28!
+    ci_l_pts = [(1.28, 0.112, -0.35), (1.28, 0.112, 13.80)]
+    ci_l_hubs = [(1.28, 0.112, z) for z in (0.36, 1.42, 2.52, 3.90, 5.70, 7.60, 9.50, 11.40, 13.15)]
     build_cast_iron_drainpipe(col, "FACADE_ci_pipe_left", ci_l_pts, 0.055, mat_cast_iron, mat_iron, ci_l_hubs)
 
     # Secondary corner & flanking drainpipes
@@ -2709,6 +2802,48 @@ def build():
         lat_truss_wall_x=None,
         add_bounce_lights=False,
     )
+
+    # Round 10 Technical Architecture Batching: collapse static spall/pipe/grille/trim meshes & curves -> < 140 objects!
+    bpy.context.view_layer.update()
+    curve_groups = {}
+    for o in list(col.all_objects):
+        if o.type != "CURVE" or o.data is None or o.data.dimensions != "3D" or o.data.extrude > 0.0:
+            continue
+        if len(o.data.materials) != 1 or o.data.materials[0] is None:
+            continue
+        key = (o.data.materials[0].name, round(o.data.bevel_depth, 4))
+        curve_groups.setdefault(key, []).append(o)
+    for (mname, bdepth), cobjs in curve_groups.items():
+        if len(cobjs) < 2:
+            continue
+        mat_c = bpy.data.materials.get(mname)
+        safe_m = "".join(c if c.isalnum() or c == "_" else "_" for c in mname)[:28]
+        cu_out = bpy.data.curves.new(f"FACADE_cu_{safe_m}_{int(bdepth*10000)}", "CURVE")
+        cu_out.dimensions = "3D"
+        cu_out.bevel_depth = bdepth
+        cu_out.bevel_resolution = 3
+        cu_out.resolution_u = 6
+        if mat_c:
+            cu_out.materials.append(mat_c)
+        for o in cobjs:
+            mw = o.matrix_world.copy()
+            for sp in o.data.splines:
+                if sp.type != "POLY" or len(sp.points) < 2:
+                    continue
+                nsp = cu_out.splines.new("POLY")
+                nsp.points.add(len(sp.points) - 1)
+                for i, pt in enumerate(sp.points):
+                    wp = mw @ Vector((pt.co.x, pt.co.y, pt.co.z))
+                    nsp.points[i].co = (wp.x, wp.y, wp.z, 1.0)
+                nsp.use_cyclic_u = sp.use_cyclic_u
+            old_cu = o.data
+            bpy.data.objects.remove(o, do_unlink=True)
+            if old_cu and old_cu.users == 0:
+                bpy.data.curves.remove(old_cu)
+        col.objects.link(bpy.data.objects.new(f"FACADE_cu_{safe_m}_{int(bdepth*10000)}", cu_out))
+
+    merged_f, created_f, pruned_f = bkit.batch_static_meshes(col, "FACADE_batch", max_objs_per_batch=500)
+    print(f"FACADE BATCHED: merged={merged_f}, created={created_f}, pruned={pruned_f}, remaining={len(col.all_objects)}", flush=True)
 
     bkit.publish("FACADE", col)
 

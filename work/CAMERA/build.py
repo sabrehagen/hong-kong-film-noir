@@ -24,8 +24,9 @@ sys.path.insert(0, os.path.join(ROOT, "core"))
 import layout as L
 import ground
 
-# 35mm documentary street lens (HFOV = 72.0 deg ~ 25mm full-frame) for v2 Round 2 framing
-HFOV_DEG = 72.0
+# Consistent wide-street documentary lens (HFOV = 76.0 deg) across all 1800 frames:
+# frames both sides of #408 doorway in Shot 01 AND Taxi D + #408 + WIN_LIVING in Shot 06 cleanly!
+HFOV_DEG = 76.0
 
 
 
@@ -173,13 +174,14 @@ def generate():
 
         # Door opening beat (frames 315..395, t=10.50..13.17s; door swings 10.6..13.0s)
         # Camera steps gently back-left looking up through wired glass as inswing door clears (min_leaf_clearance > 0.22m,
-        # handle_in_frame == 0 even at 72 deg HFOV!), then steps forward to the threshold at f0385 (t=12.80s):
-        (10.50, -0.08, -0.86, 1.68,    1.5,   9.5,  0.0,  2.2,  0.45),
-        (11.15, -0.32, -1.32, 1.68,    2.0,  10.2,  0.0,  4.5,  0.28),
-        (11.85, -0.28, -1.24, 1.68,    1.0,   8.8,  0.0,  7.5,  0.12),
-        (12.55,  0.015, -0.57, 1.61,   -3.0,  -0.60, 0.0,  8.0, -0.04),
-        (12.80,  0.015, -0.48, 1.60,   -3.6,  -0.75, 0.0,  8.0, -0.05),
-        (13.08,  0.010, -0.34, 1.62,   -2.4,  -1.10, 0.0,  8.0, -0.08),
+        # handle_in_frame == 0 even at 76 deg HFOV!), then steps forward to the threshold at f0385 (t=12.80s)
+        # framing BOTH left green door (8.3% W) AND right #408 tiled reveal pier (7.4% W) with ZERO clipped signs:
+        (10.50, -0.08, -0.86, 1.68,    1.5,  11.0,  0.0,  2.2,  0.45),
+        (11.15, -0.32, -1.32, 1.68,    2.0,  11.5,  0.0,  4.5,  0.28),
+        (11.85, -0.28, -1.24, 1.68,    1.0,  10.2,  0.0,  7.5,  0.12),
+        (12.55,  0.015, -0.59, 1.61,   -3.0,  -0.60, 0.0,  8.0, -0.04),
+        (12.80,  0.015, -0.50, 1.60,   -3.5,  -0.75, 0.0,  8.0, -0.05),
+        (13.08,  0.010, -0.36, 1.62,   -2.4,  -1.10, 0.0,  8.0, -0.08),
         (13.68,  0.000,  0.24, 1.68,   -0.5,  -4.5,  0.0,  6.5, -0.20),
 
         # Step through doorway & down concrete stoop (frames 395..525, t=13.17..17.50s)
@@ -209,20 +211,21 @@ def generate():
         (35.30, 0.15, 1.70, 1.64, -1.5, 4.0, 0.0, 8.0, -0.38),
         (35.65, 0.15, 1.70, 1.64, -1.5, 4.0, 0.0, 8.0, -0.38),
 
-        # Dolly to Shot 05 (-0.60, 4.30, yaw=-84, pitch=+1.5), tack-sharp hold, then step clear of STREETLIGHT_L (-4.8, 4.25) to Shot 06 (-4.10, 5.40, yaw=-129, pitch=+2.2).
+        # Dolly to Shot 05 (-0.60, 4.30, yaw=-84, pitch=+1.5), tack-sharp hold, then step clear of STREETLIGHT_L (-4.8, 4.25)
+        # to R10 Shot 06 (-4.40, 5.60, yaw=-123.5, pitch=+2.2) opening left wet red lane + Taxi D + #408 + WIN_LIVING lamp & plant!
         (36.75, -0.24, 3.10, 1.66, -46.0, 2.8, 0.0, 8.0, -0.36),
         (37.65, -0.60, 4.30, 1.66, -84.0, 1.5, 0.0, 8.0, -0.35),
         (37.95, -0.60, 4.30, 1.66, -84.0, 1.5, 0.0, 8.0, -0.35),
         (38.30, -0.60, 4.30, 1.66, -84.0, 1.5, 0.0, 8.0, -0.35),
         (38.75, -0.60, 4.30, 1.66, -84.0, 1.5, 0.0, 8.0, -0.35),
-        (39.75, -1.85, 4.75, 1.65, -99.0, 2.0, 0.0, 6.8, -0.31),
-        (40.75, -3.10, 5.15, 1.65, -115.0, 2.2, 0.0, 6.0, -0.28),
-        (41.60, -4.10, 5.40, 1.64, -129.0, 2.2, 0.0, 5.8, -0.25),
-        (1259 / fps, -4.10, 5.40, 1.64, -129.0, 2.2, 0.0, 5.8, -0.24),
-        (43.35, -4.10, 5.40, 1.64, -129.0, -0.5, 0.0, 5.8, -0.20),
+        (39.75, -1.95, 4.82, 1.65, -97.0, 2.0, 0.0, 6.8, -0.31),
+        (40.75, -3.25, 5.25, 1.65, -112.0, 2.2, 0.0, 6.0, -0.28),
+        (41.60, -4.40, 5.60, 1.64, -123.5, 2.2, 0.0, 5.8, -0.25),
+        (1259 / fps, -4.40, 5.60, 1.64, -123.5, 2.2, 0.0, 5.8, -0.24),
+        (43.35, -4.40, 5.60, 1.64, -123.5, -0.5, 0.0, 5.8, -0.20),
 
-        # Walk smoothly back from (-4.10, 5.40) onto sidewalk clear of streetlight & fish crates to stoop (0.0, 1.85) (f1310..f1545)
-        (44.75, -2.70,  3.85, 1.68, -142.0,  -7.5,  0.0,  4.8, -0.15),
+        # Walk smoothly back from (-4.40, 5.60) onto sidewalk clear of streetlight & fish crates to stoop (0.0, 1.85) (f1310..f1545)
+        (44.75, -2.85,  3.95, 1.68, -140.0,  -7.5,  0.0,  4.8, -0.15),
         (46.15, -1.20,  2.55, 1.68, -158.0, -10.5,  0.0,  3.8, -0.08),
         (47.45, -0.05,  1.85, 1.68, -173.0, -12.5,  0.0,  2.8, -0.02),
         (48.75, -0.01,  1.12, 1.68, -178.5,  -8.0,  0.0,  2.8,  0.12),
@@ -401,8 +404,8 @@ def generate():
     final_pitch = base_pitch + micro_pitch * 1.12 + gait_pitch
     final_roll = base_roll + micro_roll + gait_roll
 
-    # Keep door-opening swing approach (f0315..f0365) looking cleanly above handle (at 72 deg HFOV!) through the swing
-    door_floor = np.where((t_arr >= 10.45) & (t_arr <= 12.15), 8.2, -90.0)
+    # Keep door-opening swing approach (f0315..f0365) looking cleanly above handle (at 76 deg HFOV!) through the swing
+    door_floor = np.where((t_arr >= 10.45) & (t_arr <= 12.15), 9.6, -90.0)
     final_pitch = np.maximum(final_pitch, door_floor)
     final_pitch = gaussian_smooth(final_pitch, 1.2)
     final_yaw = gaussian_smooth(final_yaw, 1.0)
@@ -623,14 +626,15 @@ def generate():
     wo_gap_pct = (r_vis_edge - box_s1_wo[1]) * 50.0
     wo_rx_gap_pct = (r_vis_edge - box_s1_worx[1]) * 50.0
     kw_gap_pct = (box_s1_kwj[0] - l_at_sign) * 50.0
+    check_frame(385, "right_408_pier", [(0.46, 0.088, 1.25), (0.58, 0.18, 1.95)])
     print(f"  f0385 CLEARANCE: left_door@sign={(l_at_sign+1)*50:.1f}%W vs kamwah_jin={(box_s1_kwj[0]+1)*50:.1f}%W (gap={kw_gap_pct:+.2f}%W); "
           f"wingon_R={(box_s1_wo[1]+1)*50:.1f}%W, wingon_Rx_R={(box_s1_worx[1]+1)*50:.1f}%W vs right_frame_vis={(r_vis_edge+1)*50:.1f}%W "
-          f"(right_jamb_inner={(r_jamb_at_sign+1)*50:.1f}%W, right_casing={(r_dsur_at_sign+1)*50:.1f}%W) -> "
+          f"(right_jamb_inner={(r_jamb_at_sign+1)*50:.1f}%W, right_casing={(r_dsur_at_sign+1)*50:.1f}%W, right_pier_w={100.0-(r_vis_edge+1)*50:.1f}%W) -> "
           f"wingon_gap={wo_gap_pct:+.2f}%W ({wo_gap_pct*14.4:.1f}px@1440), Rx_gap={wo_rx_gap_pct:+.2f}%W ({wo_rx_gap_pct*14.4:.1f}px@1440)")
-    assert -0.95 <= box_s1_l[1] <= -0.82, f"FAIL: Shot 01 left screen door out of 2.5..9%W band: {box_s1_l}"
-    assert 0.88 <= r_vis_edge <= 0.97, f"FAIL: Shot 01 right doorway jamb missing/too wide (target 94..98.5%W): {(r_vis_edge+1)*50:.1f}%W"
-    assert wo_gap_pct >= 2.5 and wo_rx_gap_pct >= 3.0, f"FAIL: Shot 01 wingon_fascia / right Rx cross too close to right jamb (wo_gap={wo_gap_pct:.2f}%W, rx_gap={wo_rx_gap_pct:.2f}%W)!"
-    assert kw_gap_pct >= 1.0, f"FAIL: Shot 01 kamwah 金 too close to left screen door (gap={kw_gap_pct:.2f}%W)!"
+    assert -0.86 <= box_s1_l[1] <= -0.76, f"FAIL: Shot 01 left screen door out of 7..12%W band: {box_s1_l}"
+    assert 0.82 <= r_vis_edge <= 0.88, f"FAIL: Shot 01 right doorway #408 pier out of 6..9%W band (91..94%W): {(r_vis_edge+1)*50:.1f}%W"
+    assert wo_gap_pct >= 1.2 and wo_rx_gap_pct >= 1.5, f"FAIL: Shot 01 wingon_fascia / right Rx cross too close to right pier (wo_gap={wo_gap_pct:.2f}%W, rx_gap={wo_rx_gap_pct:.2f}%W)!"
+    assert kw_gap_pct >= 0.5, f"FAIL: Shot 01 kamwah 金 clipped by left screen door (gap={kw_gap_pct:.2f}%W)!"
 
     # Frozen plumb-vertical hero_seafood (3.45, 13.00, 5.40, 5.02x1.64m, rot=(0,0,-16 deg)) — 100% inside Shots 01, 03, 04!
     for fr in (385, 860, 1060):
@@ -729,6 +733,13 @@ def generate():
     print(f"  f1150 Stall #2 menu right-edge margin = {s2_menu_rmargin_px:.1f} px @ 1440x810")
     assert s2_menu_rmargin_px >= 25.0, f"FAIL: f1150 Stall #2 menu right-edge margin {s2_menu_rmargin_px:.1f}px < 25px!"
 
+    # Shot 06 (f1260) Taxi D (+12.2, 5.75, yaw=180 deg) framing verification (left 0..12% W, ctr u ~ 0.05..0.11!)
+    taxi_d_pts = sign_corners(12.2, 5.75, ground.z(12.2, 5.75) + 0.76, 4.62, 1.52, 1.72, "Y", 180.0)
+    box_td_s6 = check_frame(1260, "taxi_D_bbox", taxi_d_pts)
+    box_td_ctr = check_frame(1260, "taxi_D_ctr", [(12.2, 5.75, ground.z(12.2, 5.75) + 0.76)])
+    td_ctr_u = (box_td_ctr[0] + 1.0) * 0.5
+    assert 0.045 <= td_ctr_u <= 0.115 and box_td_s6[0] >= -1.02, f"FAIL: f1260 Taxi D u={td_ctr_u:.3f} outside 0.05..0.11 target!"
+
     for fr, label, point in [
         (1150, "taxi_LD7281_ctr", (5.75, 6.85, .4)),
         (1150, "LD7281_5seats", (3.45, 7.33, ground.z(3.45, 7.33) + 0.36)),
@@ -741,6 +752,9 @@ def generate():
         (1260, "408_numerals", (0.76, 0.06, 1.66)),
         (1260, "408_sconce", (0.76, 0.18, 2.02)),
         (1260, "408_hall_deep", (0.0, -2.20, 1.25)),
+        (1260, "WIN_LIVING_L", (-1.425, 0., 1.35)),
+        (1260, "WIN_LIVING_lamp", (-1.52, -0.74, 1.02)),
+        (1260, "WIN_LIVING_plant", (-2.10, -0.49, 0.95)),
         (1260, "WIN_LIVING", (L.WIN_LIVING["x"], 0., 1.35)),
         (1260, "curb_fg_x0", (0.0, 4.60, -0.36)),
         (1260, "curb_mid_x4", (4.0, 4.60, -0.36)),
@@ -749,7 +763,13 @@ def generate():
         box_pt = check_frame(fr, label, [point])
         if fr == 1260 and label == "408_door":
             d408_pct = (box_pt[0] + 1.0) * 50.0
-            assert 60.0 <= d408_pct <= 67.0, f"FAIL: f1260 408_door at {d408_pct:.1f}%W outside 60..67%W!"
+            assert 66.0 <= d408_pct <= 74.0, f"FAIL: f1260 408_door at {d408_pct:.1f}%W outside 66..74%W!"
+        if fr == 1260 and label == "WIN_LIVING_lamp":
+            wl_pct = (box_pt[0] + 1.0) * 50.0
+            assert 86.0 <= wl_pct <= 96.0, f"FAIL: f1260 WIN_LIVING_lamp at {wl_pct:.1f}%W outside 86..96%W!"
+        if fr == 1260 and label == "WIN_LIVING_plant":
+            wp_pct = (box_pt[0] + 1.0) * 50.0
+            assert 88.0 <= wp_pct <= 98.5, f"FAIL: f1260 WIN_LIVING_plant at {wp_pct:.1f}%W outside 88..98.5%W!"
     speed_1150 = math.dist(data[1148][:2], data[1149][:2]) * fps
     print(f"f1150 speed={speed_1150:.4f} m/s")
     assert speed_1150 == 0

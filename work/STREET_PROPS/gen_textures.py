@@ -673,80 +673,88 @@ def make_hk_hawker_chestnut():
 
 def make_hk_taxi_spray():
     """High-res arcing backlit tire water-splash fan texture (1024x512 RGBA).
-    Dense origin at bottom-left tire contact patch, arcing upward & backward in feathery translucent mist
-    and fine ballistic spray ribbons/filaments — ZERO floating white confetti dots!"""
+    Dense frothy origin at bottom-left tire contact patch, arcing upward & backward in feathery translucent mist
+    and fine ballistic water-spray ribbons/filaments — ZERO floating white confetti dots!"""
     W, H = 1024, 512
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
     rng = random.Random(4249)
 
-    # 1. Soft feathery arcing translucent mist veil rising from bottom-left contact patch (u=0.06, v=0.92)
-    for _ in range(210):
-        u = rng.random() ** 1.15  # 0..1 along wake length
-        # Parabolic arc height peaking around u=0.45..0.65 then tapering down
-        arc_h = 0.62 * math.sin(min(1.0, u * 1.05) * math.pi * 0.85) + 0.14 * u
-        v_spread = rng.random() ** 1.25
-        cx = int((0.06 + 0.86 * u) * W)
-        cy = int((0.92 - arc_h * v_spread * 0.78) * H)
-        rx = int(rng.uniform(36, 115) * (0.55 + 0.65 * u))
-        ry = int(rng.uniform(14, 46) * (0.50 + 0.55 * u))
-        fade = (1.0 - 0.58 * u) * (1.0 - 0.35 * v_spread)
-        a = int(rng.uniform(22, 46) * fade)
-        shade = rng.randint(155, 198)
-        draw.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], fill=(shade, shade + 6, shade + 14, a))
+    # 1. Dense frothy backlit mist veil arcing upward & backward from bottom-left contact patch (u=0.05, v=0.92)
+    for _ in range(320):
+        u = rng.random() ** 1.25  # denser near tire contact patch, tapering smoothly along wake
+        arc_h = 0.68 * math.sin(min(1.0, u * 1.04) * math.pi * 0.86) + 0.16 * u
+        v_spread = rng.random() ** 1.30
+        cx = int((0.05 + 0.87 * u) * W)
+        cy = int((0.93 - arc_h * v_spread * 0.80) * H)
+        rx = int(rng.uniform(34, 110) * (0.50 + 0.65 * u))
+        ry = int(rng.uniform(14, 44) * (0.48 + 0.55 * u))
+        fade = (1.0 - 0.55 * u) * (1.0 - 0.30 * v_spread)
+        a = int(min(225, rng.uniform(52, 118) * fade))
+        shade = rng.randint(196, 242)
+        draw.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], fill=(shade, min(255, shade + 6), min(255, shade + 12), a))
 
-    img = img.filter(ImageFilter.GaussianBlur(14.0))
+    # Extra low frothy contact-patch wake hugging the wet road immediately behind the rolling tire
+    for _ in range(140):
+        u = rng.random() ** 1.55
+        cx = int((0.04 + 0.68 * u) * W)
+        cy = int((0.94 - rng.uniform(0.0, 0.22) * (0.4 + 0.6 * u)) * H)
+        rx = int(rng.uniform(28, 78) * (0.6 + 0.5 * u))
+        ry = int(rng.uniform(10, 26))
+        a = int(min(235, rng.uniform(75, 148) * (1.0 - 0.62 * u)))
+        shade = rng.randint(210, 248)
+        draw.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], fill=(shade, min(255, shade + 4), 255, a))
 
-    # 2. Delicate ballistic arcing water-spray ribbons & fine wet-air mist streaks (NO circular white dots!)
+    img = img.filter(ImageFilter.GaussianBlur(11.0))
+
+    # 2. Crisp glistening ballistic arcing water-spray filaments & feathery sheet streaks (ZERO confetti dots!)
     streaks = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     dd = ImageDraw.Draw(streaks)
-    for _ in range(520):
-        u0 = rng.random() ** 1.35
-        launch_ang = rng.uniform(0.10, 0.56)  # upward ballistic launch angle from tire patch
-        t0 = u0 * 0.80
-        dt = rng.uniform(0.05, 0.19) * (1.0 - 0.30 * u0)
+    for _ in range(780):
+        u0 = rng.random() ** 1.40
+        launch_ang = rng.uniform(0.08, 0.60)
+        t0 = u0 * 0.78
+        dt = rng.uniform(0.06, 0.22) * (1.0 - 0.28 * u0)
         t1 = min(0.95, t0 + dt)
-        # Ballistic curve y(t) = y_base - v0*t + 0.5*g*t^2
-        g_arc = rng.uniform(0.55, 0.95)
-        y_base = 0.92 - rng.uniform(0.0, 0.08)
+        g_arc = rng.uniform(0.52, 0.92)
+        y_base = 0.94 - rng.uniform(0.0, 0.08)
         pts = []
-        for s in range(5):
-            ts = t0 + (t1 - t0) * (s / 4.0)
-            xs = int((0.05 + 0.90 * ts) * W)
-            ys = int((y_base - (launch_ang * 1.45 * ts - 0.5 * g_arc * ts * ts)) * H)
+        for s in range(6):
+            ts = t0 + (t1 - t0) * (s / 5.0)
+            xs = int((0.04 + 0.91 * ts) * W)
+            ys = int((y_base - (launch_ang * 1.48 * ts - 0.5 * g_arc * ts * ts)) * H)
             pts.append((xs, ys))
-        fade = max(0.08, (1.0 - 0.72 * t0) * (1.0 - 0.35 * launch_ang))
-        a = int(rng.uniform(52, 138) * fade)
-        # Slight cool silver-mist core with darker wet-edge depth
-        c_val = rng.randint(172, 224)
+        fade = max(0.10, (1.0 - 0.68 * t0) * (1.0 - 0.28 * launch_ang))
+        a = int(min(245, rng.uniform(115, 228) * fade))
+        c_val = rng.randint(212, 250)
         w_line = rng.choice((1, 1, 2, 2, 3))
-        dd.line(pts, fill=(c_val, c_val + 6, min(255, c_val + 14), a), width=w_line)
+        dd.line(pts, fill=(c_val, min(255, c_val + 4), min(255, c_val + 10), a), width=w_line)
 
-    # Subtle secondary darker wet-spray under-ribbons for photorealistic depth contrast (matches Gold 01!)
-    for _ in range(160):
+    # Subtle secondary darker wet-spray depth ribbons for photorealistic volume contrast (matches Gold 01!)
+    for _ in range(200):
         u0 = rng.random() ** 1.4
         t0 = u0 * 0.72
-        dt = rng.uniform(0.06, 0.16)
-        launch_ang = rng.uniform(0.06, 0.42)
+        dt = rng.uniform(0.06, 0.17)
+        launch_ang = rng.uniform(0.06, 0.44)
         g_arc = rng.uniform(0.55, 0.85)
         pts = []
-        for s in range(4):
-            ts = t0 + dt * (s / 3.0)
-            xs = int((0.06 + 0.88 * ts) * W)
-            ys = int((0.93 - (launch_ang * 1.35 * ts - 0.5 * g_arc * ts * ts)) * H)
+        for s in range(5):
+            ts = t0 + dt * (s / 4.0)
+            xs = int((0.05 + 0.89 * ts) * W)
+            ys = int((0.94 - (launch_ang * 1.38 * ts - 0.5 * g_arc * ts * ts)) * H)
             pts.append((xs, ys))
-        a = int(rng.uniform(30, 72) * (1.0 - 0.65 * t0))
-        dd.line(pts, fill=(92, 102, 114, a), width=rng.choice((2, 3)))
+        a = int(rng.uniform(46, 98) * (1.0 - 0.62 * t0))
+        dd.line(pts, fill=(108, 118, 130, a), width=rng.choice((2, 3)))
 
-    streaks = streaks.filter(ImageFilter.GaussianBlur(1.6))
+    streaks = streaks.filter(ImageFilter.GaussianBlur(1.1))
     img = Image.alpha_composite(img, streaks)
 
     # 3. Smooth 0-alpha feathered fade along all 4 border margins so ZERO rectangular card edges ever appear!
     px = img.load()
     for y in range(H):
-        fy = min(1.0, min(y / 64.0, (H - 1 - y) / 36.0))
+        fy = min(1.0, min(y / 58.0, (H - 1 - y) / 28.0))
         for x in range(W):
-            fx = min(1.0, min(x / 54.0, (W - 1 - x) / 96.0))
+            fx = min(1.0, min(x / 42.0, (W - 1 - x) / 88.0))
             m = fx * fy
             if m < 1.0:
                 r, g, b, a = px[x, y]

@@ -445,7 +445,7 @@ def surface_bump(nt, height, amplitude, name, previous=None, strength=1.0):
 
 def make_mortar():
     """Recessed dark wet sand/mortar joints with rain-slick clearcoat sheen and coarse grains."""
-    mat = bkit.make_simple_pbr("STREET_damp_bedding", color=(.018, .015, .011), rough=.46, coat=.68)
+    mat = bkit.make_simple_pbr("STREET_damp_bedding", color=(.012, .010, .008), rough=.38, coat=.85, reuse=False)
     nt = mat.node_tree
     bs = nt.nodes["Principled BSDF"]
     bs.inputs["Coat IOR"].default_value = 1.333
@@ -459,11 +459,11 @@ def make_mortar():
     nt.links.new(pos, grit.inputs["Vector"])
     tone = nt.nodes.new("ShaderNodeMix")
     tone.data_type = "RGBA"
-    tone.inputs[6].default_value = (.018, .015, .011, 1.)
-    tone.inputs[7].default_value = (.006, .011, .005, 1.)
+    tone.inputs[6].default_value = (.012, .010, .008, 1.)
+    tone.inputs[7].default_value = (.005, .008, .004, 1.)
     nt.links.new(remap(nt, moss.outputs["Fac"], .36, .61, 0., 1.), tone.inputs["Factor"])
     nt.links.new(tone.outputs[2], bs.inputs["Base Color"])
-    nt.links.new(remap(nt, grit.outputs["Fac"], .32, .65, .07, .19), bs.inputs["Coat Roughness"])
+    nt.links.new(remap(nt, grit.outputs["Fac"], .32, .65, .055, .135), bs.inputs["Coat Roughness"])
     nt.links.new(surface_bump(nt, grit.outputs["Fac"], .0024, "STREET_bed_grit"), bs.inputs["Normal"])
     return mat
 
@@ -481,42 +481,70 @@ def make_hk_ecopaver_sidewalk_mat(name, linked=False):
         nt.links.new(uv, scaled.inputs[0])
         uv = scaled.outputs[0]
     color, rough, height = texture_triplet(nt, "ecopaver", uv)
-    random_brick = nt.nodes.new("ShaderNodeObjectInfo").outputs["Random"]
+    if linked:
+        # Per-paver variation driven by Geometry Nodes Instance attribute `paver_seed`
+        seed_attr = nt.nodes.new("ShaderNodeAttribute")
+        seed_attr.attribute_type = "INSTANCER"
+        seed_attr.attribute_name = "paver_seed"
+        random_brick = seed_attr.outputs["Fac"]
+    else:
+        random_brick = nt.nodes.new("ShaderNodeObjectInfo").outputs["Random"]
     # World-space wet sheen patch modulation so puddles glisten organically across Eco-Pavers
     wet_patch = nt.nodes.new("ShaderNodeTexNoise")
     wet_patch.inputs["Scale"].default_value = 1.65
     wet_patch.inputs["Detail"].default_value = 4.0
     wet_patch.inputs["Roughness"].default_value = 0.58
     nt.links.new(pos, wet_patch.inputs["Vector"])
+    # Darker rain-soaked neutral charcoal-grey-brown concrete (linear Value 0.055..0.105, zero pale pink cast!)
+    charcoal = nt.nodes.new("ShaderNodeMix")
+    charcoal.data_type = "RGBA"
+    charcoal.blend_type = "MULTIPLY"
+    charcoal.inputs["Factor"].default_value = 1.0
+    charcoal.inputs[7].default_value = (0.96, 0.93, 0.87, 1.0)
+    nt.links.new(color, charcoal.inputs[6])
     tint = nt.nodes.new("ShaderNodeVectorMath")
     tint.operation = "SCALE"
-    nt.links.new(color, tint.inputs[0])
-    nt.links.new(remap(nt, random_brick, 0., 1., .78, 1.15), tint.inputs["Scale"])
+    nt.links.new(charcoal.outputs[2], tint.inputs[0])
+    nt.links.new(remap(nt, random_brick, 0., 1., .76, 1.08), tint.inputs["Scale"])
     nt.links.new(tint.outputs[0], bs.inputs["Base Color"])
-    nt.links.new(remap(nt, rough, .04, .46, .20, .48), bs.inputs["Roughness"])
+    nt.links.new(remap(nt, rough, .04, .46, .18, .44), bs.inputs["Roughness"])
     bs.inputs["IOR"].default_value = 1.45
     if "Specular IOR Level" in bs.inputs:
-        bs.inputs["Specular IOR Level"].default_value = 0.54
+        bs.inputs["Specular IOR Level"].default_value = 0.55
     bs.inputs["Coat IOR"].default_value = 1.333
-    # Glistening rain-slick clearcoat (0.86-1.00 weight, 0.06-0.135 roughness) on ALL sidewalk Eco-Pavers
+    # Drenched grazing wet-film clearcoat (Coat Weight 0.90..1.00, Coat Roughness 0.045..0.100, IOR 1.333)
     wet_sig = nt.nodes.new("ShaderNodeMix")
     wet_sig.data_type = "FLOAT"
-    wet_sig.inputs["Factor"].default_value = 0.42
+    wet_sig.inputs["Factor"].default_value = 0.45
     nt.links.new(rough, wet_sig.inputs[2])
     nt.links.new(wet_patch.outputs["Fac"], wet_sig.inputs[3])
-    nt.links.new(remap(nt, wet_sig.outputs[0], .18, .52, 1.00, .86, smooth=True), bs.inputs["Coat Weight"])
-    nt.links.new(remap(nt, wet_sig.outputs[0], .18, .52, .060, .135, smooth=True), bs.inputs["Coat Roughness"])
+    # Blend subtle per-paver wetness variance via paver_seed so adjacent bricks catch different rain-film angles
+    wet_var = nt.nodes.new("ShaderNodeMix")
+    wet_var.data_type = "FLOAT"
+    wet_var.inputs["Factor"].default_value = 0.22
+    nt.links.new(wet_sig.outputs[0], wet_var.inputs[2])
+    nt.links.new(random_brick, wet_var.inputs[3])
+    nt.links.new(remap(nt, wet_var.outputs[0], .18, .56, 1.00, .90, smooth=True), bs.inputs["Coat Weight"])
+    nt.links.new(remap(nt, wet_var.outputs[0], .18, .56, .045, .100, smooth=True), bs.inputs["Coat Roughness"])
     normal = surface_bump(nt, height, .0028 if linked else .004, "STREET_concrete_grain")
     nt.links.new(normal, bs.inputs["Normal"])
-    nt.links.new(surface_bump(nt, height, .00068, "STREET_wet_grain"), bs.inputs["Coat Normal"])
+    nt.links.new(surface_bump(nt, height, .00062, "STREET_wet_grain"), bs.inputs["Coat Normal"])
     return mat
 
 
 def build_ecopavers(col, bed):
-    """Linked chipped blocks. Model in metres with the top face at local z=0."""
+    """Single Geometry Nodes `Instance on Points` field driving all 4,111 chipped Eco-Pavers
+    from 32 beveled mesh variants (replaces 4,111 individual Blender objects with 1 GN field!).
+    """
     rng = random.Random(48109)
     mat = make_hk_ecopaver_sidewalk_mat("STREET_charcoal_block", linked=True)
-    variants = []
+
+    # Hidden helper sub-collection holding the 32 chipped paver mesh prototypes
+    vcol = bpy.data.collections.new("STREET_PaverVariants")
+    col.children.link(vcol)
+    vcol.hide_viewport = True
+    vcol.hide_render = True
+
     for idx in range(32):
         bm = bmesh.new()
         corners = [(-.1,-.05), (.1,-.05), (.1,.05), (-.1,.05)]
@@ -539,7 +567,7 @@ def build_ecopavers(col, bed):
                         segments=3, affect="EDGES", clamp_overlap=True)
         layer = bm.loops.layers.uv.new("UVMap")
         # Inset the UV islands within different cells of the street atlas.
-        # The linked bricks have real joints, so never sample a painted seam.
+        # The instanced bricks have real joints, so never sample a painted seam.
         row, column = (idx*7)%16, (idx*3 + idx//16)%8
         for face in bm.faces:
             for lp in face.loops:
@@ -551,11 +579,23 @@ def build_ecopavers(col, bed):
         bm.to_mesh(me)
         bm.free()
         me.materials.append(mat)
-        variants.append(me)
+        vo = bpy.data.objects.new(f"STREET_PaverVar_{idx:02d}", me)
+        vo.hide_viewport = True
+        vo.hide_render = True
+        vcol.objects.link(vo)
 
     make_grid_surface("STREET_bedding", col, [-5.5 + .05*k for k in range(391)],
                       [4.48*j/90 for j in range(91)], lambda x,y: sidewalk_near_z(x,y)-.004, bed)
-    count = 0
+
+    # Collect all 4,111 Eco-Paver point-cloud transforms & per-instance attributes
+    pts = []
+    rot_z_vals = []
+    tilt_x_vals = []
+    tilt_y_vals = []
+    scale_vals = []
+    variant_vals = []
+    seed_vals = []
+
     for row in range(43):
         # Row 40 spans y=4.162..4.262 cleanly right up to the shallow 3-row tactile strip (y=4.27..4.48)!
         y = .052 + row*.104 + (.004 if row >= 41 else 0.)
@@ -569,14 +609,95 @@ def build_ecopavers(col, bed):
                     continue
                 x = (xa+xb)*.5
                 top = sidewalk_near_z(x, y)
-                brick = bpy.data.objects.new(f"STREET_EcoPaver_{count:04d}", rng.choice(variants))
-                col.objects.link(brick)
-                brick.location = (x, y, top + rng.uniform(-.00055,.00055))
-                brick.scale.x = (xb-xa-.004)/.200
-                brick.rotation_euler = (math.radians(rng.uniform(-.45,.45)),
-                                        math.radians(rng.uniform(-.45,.45)), rng.uniform(-.0017,.0017))
-                count += 1
-    print(f"STREET {count} linked Eco-Pavers, {len(variants)} chipped meshes, 4 mm joints")
+                variant_vals.append(rng.randrange(32))
+                pts.append((x, y, top + rng.uniform(-.00055,.00055)))
+                scale_vals.extend(((xb-xa-.004)/.200, 1.0, 1.0))
+                tilt_x_vals.append(math.radians(rng.uniform(-.45,.45)))
+                tilt_y_vals.append(math.radians(rng.uniform(-.45,.45)))
+                rot_z_vals.append(rng.uniform(-.0017,.0017))
+                seed_vals.append(rng.random())
+
+    count = len(pts)
+    pme = bpy.data.meshes.new("STREET_EcoPaver_Points")
+    pme.from_pydata(pts, [], [])
+    pme.update()
+
+    def _set_attr(attr_name, data_type, values):
+        attr = pme.attributes.new(attr_name, data_type, "POINT")
+        field = "vector" if data_type == "FLOAT_VECTOR" else "value"
+        attr.data.foreach_set(field, values)
+
+    _set_attr("paver_rot_z", "FLOAT", rot_z_vals)
+    _set_attr("paver_tilt_x", "FLOAT", tilt_x_vals)
+    _set_attr("paver_tilt_y", "FLOAT", tilt_y_vals)
+    _set_attr("paver_scale", "FLOAT_VECTOR", scale_vals)
+    _set_attr("paver_variant", "INT", variant_vals)
+    _set_attr("paver_seed", "FLOAT", seed_vals)
+
+    field_obj = bpy.data.objects.new("STREET_EcoPaver_Field", pme)
+    col.objects.link(field_obj)
+
+    # Blender 5.2 Geometry Nodes graph: Collection Info -> Instance on Points -> Scale -> Rotate -> Store Named Attribute
+    mod = field_obj.modifiers.new("STREET_EcoPaver_GN", "NODES")
+    ng = bpy.data.node_groups.new("STREET_EcoPaver_GN_Tree", "GeometryNodeTree")
+    ng.interface.new_socket("Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
+    ng.interface.new_socket("Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
+    mod.node_group = ng
+
+    n_in = ng.nodes.new("NodeGroupInput")
+    n_out = ng.nodes.new("NodeGroupOutput")
+
+    n_col = ng.nodes.new("GeometryNodeCollectionInfo")
+    n_col.inputs["Collection"].default_value = vcol
+    n_col.inputs["Separate Children"].default_value = True
+    n_col.inputs["Reset Children"].default_value = True
+
+    def _named_attr(attr_name, dtype):
+        na = ng.nodes.new("GeometryNodeInputNamedAttribute")
+        na.data_type = dtype
+        na.inputs["Name"].default_value = attr_name
+        return na.outputs["Attribute"]
+
+    a_var = _named_attr("paver_variant", "INT")
+    a_tx = _named_attr("paver_tilt_x", "FLOAT")
+    a_ty = _named_attr("paver_tilt_y", "FLOAT")
+    a_rz = _named_attr("paver_rot_z", "FLOAT")
+    a_sc = _named_attr("paver_scale", "FLOAT_VECTOR")
+    a_seed = _named_attr("paver_seed", "FLOAT")
+
+    n_iop = ng.nodes.new("GeometryNodeInstanceOnPoints")
+    n_iop.inputs["Pick Instance"].default_value = True
+    ng.links.new(n_in.outputs["Geometry"], n_iop.inputs["Points"])
+    ng.links.new(n_col.outputs["Instances"], n_iop.inputs["Instance"])
+    ng.links.new(a_var, n_iop.inputs["Instance Index"])
+
+    n_scale = ng.nodes.new("GeometryNodeScaleInstances")
+    n_scale.inputs["Local Space"].default_value = True
+    ng.links.new(n_iop.outputs["Instances"], n_scale.inputs["Instances"])
+    ng.links.new(a_sc, n_scale.inputs["Scale"])
+
+    n_comb = ng.nodes.new("ShaderNodeCombineXYZ")
+    ng.links.new(a_tx, n_comb.inputs["X"])
+    ng.links.new(a_ty, n_comb.inputs["Y"])
+    ng.links.new(a_rz, n_comb.inputs["Z"])
+
+    n_e2r = ng.nodes.new("FunctionNodeEulerToRotation")
+    ng.links.new(n_comb.outputs["Vector"], n_e2r.inputs["Euler"])
+
+    n_rot = ng.nodes.new("GeometryNodeRotateInstances")
+    n_rot.inputs["Local Space"].default_value = True
+    ng.links.new(n_scale.outputs["Instances"], n_rot.inputs["Instances"])
+    ng.links.new(n_e2r.outputs["Rotation"], n_rot.inputs["Rotation"])
+
+    n_store = ng.nodes.new("GeometryNodeStoreNamedAttribute")
+    n_store.data_type = "FLOAT"
+    n_store.domain = "INSTANCE"
+    n_store.inputs["Name"].default_value = "paver_seed"
+    ng.links.new(n_rot.outputs["Instances"], n_store.inputs["Geometry"])
+    ng.links.new(a_seed, n_store.inputs["Value"])
+
+    ng.links.new(n_store.outputs["Geometry"], n_out.inputs["Geometry"])
+    print(f"STREET {count} Geometry Nodes Eco-Paver instances, 32 chipped variants, 1 field object, 4 mm joints")
 
 
 def make_hk_tactile_yellow_mat(name):
@@ -599,12 +720,12 @@ def make_hk_tactile_yellow_mat(name):
     nt.links.new(tint.outputs[0], root_scale.inputs[0])
     nt.links.new(remap(nt, crown, 0.0, 0.55, 0.79, 1.06), root_scale.inputs["Scale"])
     nt.links.new(root_scale.outputs[0], bs.inputs["Base Color"])
-    nt.links.new(remap(nt, rough, .12, .40, .20, .44), bs.inputs["Roughness"])
+    nt.links.new(remap(nt, rough, .12, .40, .18, .38), bs.inputs["Roughness"])
     if "Specular IOR Level" in bs.inputs:
-        bs.inputs["Specular IOR Level"].default_value = 0.56
-    # Glistening rain-wet clearcoat across every tactile tile deck & raised dome stud
-    nt.links.new(remap(nt, crown, .0, .75, .86, 1.00, smooth=True), bs.inputs["Coat Weight"])
-    nt.links.new(remap(nt, crown, .0, .85, .125, .058, smooth=True), bs.inputs["Coat Roughness"])
+        bs.inputs["Specular IOR Level"].default_value = 0.58
+    # Boosted glistening rain-wet clearcoat across tactile deck & raised dome studs (Coat 0.95+, Coat Roughness 0.055!)
+    nt.links.new(remap(nt, crown, .0, .70, .90, .99, smooth=True), bs.inputs["Coat Weight"])
+    nt.links.new(remap(nt, crown, .0, .80, .095, .055, smooth=True), bs.inputs["Coat Roughness"])
     bs.inputs["Coat IOR"].default_value = 1.333
     nt.links.new(surface_bump(nt, height, .0027, "STREET_mustard_grit"), bs.inputs["Normal"])
     nt.links.new(surface_bump(nt, height, .00048, "STREET_blister_film"), bs.inputs["Coat Normal"])
@@ -818,17 +939,17 @@ def make_hk_drain_dsd_mat(name):
     nt.links.new(mul_dc.outputs[2], mix_dsd_rust.inputs[6])
     nt.links.new(mix_dsd_rust.outputs[2], bsdf.inputs["Base Color"])
 
-    # Dark corroded wet cast-iron Metallic: 0.36 recessed plate -> 0.52 raised worn '渠務署 DSD' characters (~0.40 avg)
+    # Dark drenched wet cast-iron Metallic: 0.62 recessed plate -> 0.68 raised worn '渠務署 DSD' characters (~0.65 avg)
     met_r = nt.nodes.new("ShaderNodeMapRange")
     met_r.inputs["From Min"].default_value = 0.28; met_r.inputs["From Max"].default_value = 0.80
-    met_r.inputs["To Min"].default_value = 0.36; met_r.inputs["To Max"].default_value = 0.52; met_r.clamp = True
+    met_r.inputs["To Min"].default_value = 0.62; met_r.inputs["To Max"].default_value = 0.68; met_r.clamp = True
     nt.links.new(ti_b.outputs["Color"], met_r.inputs["Value"])
     nt.links.new(met_r.outputs["Result"], bsdf.inputs["Metallic"])
 
-    # Roughness: corroded dark iron 0.48 on plate vs 0.14 crisp bright specular edge contrast on raised '渠務署 DSD' letters!
+    # Roughness: dark wet cast iron (0.32 plate vs 0.22 crisp edge highlight on raised '渠務署 DSD' letters!)
     rmp_r = nt.nodes.new("ShaderNodeMapRange")
     rmp_r.inputs["From Min"].default_value = 0.22; rmp_r.inputs["From Max"].default_value = 0.68
-    rmp_r.inputs["To Min"].default_value = 0.14; rmp_r.inputs["To Max"].default_value = 0.48; rmp_r.clamp = True
+    rmp_r.inputs["To Min"].default_value = 0.22; rmp_r.inputs["To Max"].default_value = 0.34; rmp_r.clamp = True
     nt.links.new(ti_r.outputs["Color"], rmp_r.inputs["Value"])
     nt.links.new(rmp_r.outputs["Result"], bsdf.inputs["Roughness"])
 
@@ -836,17 +957,17 @@ def make_hk_drain_dsd_mat(name):
         bsdf.inputs["Specular IOR Level"].default_value = 0.50
 
     if "Coat Weight" in bsdf.inputs:
-        # Wet rain-slick cast iron: Coat = 0.88..0.98 for crisp glistening rim catches on embossed '渠務署 DSD' letters!
+        # Wet rain-slick cast iron: Coat = 0.92..0.96 for crisp glistening wet catches on embossed '渠務署 DSD' letters!
         cw_dsd = nt.nodes.new("ShaderNodeMapRange")
         cw_dsd.inputs["From Min"].default_value = 0.28; cw_dsd.inputs["From Max"].default_value = 0.82
-        cw_dsd.inputs["To Min"].default_value = 0.88; cw_dsd.inputs["To Max"].default_value = 0.98; cw_dsd.clamp = True
+        cw_dsd.inputs["To Min"].default_value = 0.91; cw_dsd.inputs["To Max"].default_value = 0.96; cw_dsd.clamp = True
         nt.links.new(ti_b.outputs["Color"], cw_dsd.inputs["Value"])
         nt.links.new(cw_dsd.outputs["Result"], bsdf.inputs["Coat Weight"])
         if "Coat IOR" in bsdf.inputs:
             bsdf.inputs["Coat IOR"].default_value = 1.333
         cr_dsd = nt.nodes.new("ShaderNodeMapRange")
         cr_dsd.inputs["From Min"].default_value = 0.28; cr_dsd.inputs["From Max"].default_value = 0.82
-        cr_dsd.inputs["To Min"].default_value = 0.105; cr_dsd.inputs["To Max"].default_value = 0.058; cr_dsd.clamp = True
+        cr_dsd.inputs["To Min"].default_value = 0.095; cr_dsd.inputs["To Max"].default_value = 0.055; cr_dsd.clamp = True
         nt.links.new(ti_b.outputs["Color"], cr_dsd.inputs["Value"])
         nt.links.new(cr_dsd.outputs["Result"], bsdf.inputs["Coat Roughness"])
 
@@ -894,13 +1015,12 @@ def make_wet_asphalt_mat(name, is_alley=False, is_patch=False):
         nt.links.new(pos, mp.inputs["Vector"])
         td = nt.nodes.new("ShaderNodeTexImage"); td.image = bkit._load_img(fnd(["diffuse", "diff"]), "sRGB")
         tr = nt.nodes.new("ShaderNodeTexImage"); tr.image = bkit._load_img(fnd(["rough"]), "Non-Color")
-        tn = nt.nodes.new("ShaderNodeTexImage"); tn.image = bkit._load_img(fnd(["nor_gl", "nor"]), "Non-Color")
-        for t in (td, tr, tn):
+        for t in (td, tr):
             nt.links.new(mp.outputs["Vector"], t.inputs["Vector"])
-        return td, tr, tn
+        return td, tr
 
-    td1, tr1, tn1 = load_asph("asphalt_02", 0.78 if not is_patch else 1.15)
-    td2, tr2, tn2 = load_asph("asphalt_04", 0.56 if not is_patch else 0.88)
+    td1, tr1 = load_asph("asphalt_02", 0.78 if not is_patch else 1.15)
+    td2, tr2 = load_asph("asphalt_04", 0.56 if not is_patch else 0.88)
 
     n_mix = nt.nodes.new("ShaderNodeTexNoise")
     n_mix.inputs["Scale"].default_value = 0.34
@@ -961,7 +1081,7 @@ def make_wet_asphalt_mat(name, is_alley=False, is_patch=False):
         abs_y = nt.nodes.new("ShaderNodeMath"); abs_y.operation = "ABSOLUTE"
         nt.links.new(sub_y.outputs["Value"], abs_y.inputs[0])
         band_y = nt.nodes.new("ShaderNodeMapRange")
-        band_y.inputs["From Min"].default_value = 0.064; band_y.inputs["From Max"].default_value = 0.074
+        band_y.inputs["From Min"].default_value = 0.074; band_y.inputs["From Max"].default_value = 0.084
         band_y.inputs["To Min"].default_value = 1.0; band_y.inputs["To Max"].default_value = 0.0; band_y.clamp = True
         nt.links.new(abs_y.outputs["Value"], band_y.inputs["Value"])
 
@@ -1014,13 +1134,13 @@ def make_wet_asphalt_mat(name, is_alley=False, is_patch=False):
 
         # Sharp asphalt stone pebbles poking cleanly through chipped thermoplastic paint!
         grit_poke = nt.nodes.new("ShaderNodeMapRange")
-        grit_poke.inputs["From Min"].default_value = 0.22; grit_poke.inputs["From Max"].default_value = 0.62
-        grit_poke.inputs["To Min"].default_value = 0.25; grit_poke.inputs["To Max"].default_value = 1.0; grit_poke.clamp = True
+        grit_poke.inputs["From Min"].default_value = 0.18; grit_poke.inputs["From Max"].default_value = 0.54
+        grit_poke.inputs["To Min"].default_value = 0.34; grit_poke.inputs["To Max"].default_value = 1.0; grit_poke.clamp = True
         nt.links.new(stone.outputs["Distance"], grit_poke.inputs["Value"])
 
         wear_f = nt.nodes.new("ShaderNodeMapRange")
-        wear_f.inputs["From Min"].default_value = 0.36; wear_f.inputs["From Max"].default_value = 0.60
-        wear_f.inputs["To Min"].default_value = 0.08; wear_f.inputs["To Max"].default_value = 0.94; wear_f.clamp = True
+        wear_f.inputs["From Min"].default_value = 0.30; wear_f.inputs["From Max"].default_value = 0.54
+        wear_f.inputs["To Min"].default_value = 0.18; wear_f.inputs["To Max"].default_value = 0.98; wear_f.clamp = True
         nt.links.new(wear_comb.outputs[0], wear_f.inputs["Value"])
 
         w_g = nt.nodes.new("ShaderNodeMath"); w_g.operation = "MULTIPLY"
@@ -1107,27 +1227,17 @@ def make_wet_asphalt_mat(name, is_alley=False, is_patch=False):
     # =====================================================================
     # AUTHENTIC KOWLOON STREET DIRT: GUTTER SILT, OIL DRIP TRACKS, TAR CRACKS!
     # =====================================================================
-    # 1) DIRTY BROWN-OCHRE GUTTER SILT & STREET MUD ((0.065, 0.052, 0.036), matte-damp 0.55-0.78)
+    # 1) DIRTY BROWN-OCHRE GUTTER SILT & STREET MUD (streamlined single-noise evaluation)
     mp_silt = nt.nodes.new("ShaderNodeMapping")
     mp_silt.inputs["Scale"].default_value = (0.75, 2.2, 1.0) if not is_alley else (2.2, 0.75, 1.0)
     nt.links.new(pos, mp_silt.inputs["Vector"])
     n_silt1 = nt.nodes.new("ShaderNodeTexNoise")
-    n_silt1.inputs["Scale"].default_value = 1.15
-    n_silt1.inputs["Detail"].default_value = 7.0
+    n_silt1.inputs["Scale"].default_value = 1.35
+    n_silt1.inputs["Detail"].default_value = 6.0
     n_silt1.inputs["Roughness"].default_value = 0.66
-    n_silt1.inputs["Distortion"].default_value = 0.55
+    n_silt1.inputs["Distortion"].default_value = 0.50
     nt.links.new(mp_silt.outputs["Vector"], n_silt1.inputs["Vector"])
-
-    n_silt2 = nt.nodes.new("ShaderNodeTexNoise")
-    n_silt2.inputs["Scale"].default_value = 8.5
-    n_silt2.inputs["Detail"].default_value = 6.0
-    n_silt2.inputs["Roughness"].default_value = 0.68
-    nt.links.new(pos, n_silt2.inputs["Vector"])
-
-    silt_n = nt.nodes.new("ShaderNodeMix"); silt_n.data_type = "FLOAT"
-    silt_n.inputs["Factor"].default_value = 0.35
-    nt.links.new(n_silt1.outputs["Fac"], silt_n.inputs[2])
-    nt.links.new(n_silt2.outputs["Fac"], silt_n.inputs[3])
+    silt_sig = n_silt1.outputs["Fac"]
 
     if not is_alley:
         silt_near = nt.nodes.new("ShaderNodeMapRange")
@@ -1147,7 +1257,7 @@ def make_wet_asphalt_mat(name, is_alley=False, is_patch=False):
         silt_gut_patch = nt.nodes.new("ShaderNodeMapRange")
         silt_gut_patch.inputs["From Min"].default_value = 0.42; silt_gut_patch.inputs["From Max"].default_value = 0.76
         silt_gut_patch.inputs["To Min"].default_value = 0.04; silt_gut_patch.inputs["To Max"].default_value = 0.30; silt_gut_patch.clamp = True
-        nt.links.new(silt_n.outputs[0], silt_gut_patch.inputs["Value"])
+        nt.links.new(silt_sig, silt_gut_patch.inputs["Value"])
 
         silt_g_val = nt.nodes.new("ShaderNodeMath"); silt_g_val.operation = "MULTIPLY"
         nt.links.new(silt_gut.outputs["Value"], silt_g_val.inputs[0])
@@ -1156,7 +1266,7 @@ def make_wet_asphalt_mat(name, is_alley=False, is_patch=False):
         silt_mid = nt.nodes.new("ShaderNodeMapRange")
         silt_mid.inputs["From Min"].default_value = 0.62; silt_mid.inputs["From Max"].default_value = 0.84
         silt_mid.inputs["To Min"].default_value = 0.0; silt_mid.inputs["To Max"].default_value = 0.16; silt_mid.clamp = True
-        nt.links.new(silt_n.outputs[0], silt_mid.inputs["Value"])
+        nt.links.new(silt_sig, silt_mid.inputs["Value"])
 
         silt_all = nt.nodes.new("ShaderNodeMath"); silt_all.operation = "MAXIMUM"
         nt.links.new(silt_g_val.outputs["Value"], silt_all.inputs[0])
@@ -1166,7 +1276,7 @@ def make_wet_asphalt_mat(name, is_alley=False, is_patch=False):
         silt_al = nt.nodes.new("ShaderNodeMapRange")
         silt_al.inputs["From Min"].default_value = 0.56; silt_al.inputs["From Max"].default_value = 0.80
         silt_al.inputs["To Min"].default_value = 0.0; silt_al.inputs["To Max"].default_value = 0.25; silt_al.clamp = True
-        nt.links.new(silt_n.outputs[0], silt_al.inputs["Value"])
+        nt.links.new(silt_sig, silt_al.inputs["Value"])
         silt_sock = silt_al.outputs["Result"]
 
     mix_silt = nt.nodes.new("ShaderNodeMix"); mix_silt.data_type = "RGBA"
@@ -1196,30 +1306,20 @@ def make_wet_asphalt_mat(name, is_alley=False, is_patch=False):
         nt.links.new(lb2, lb_all.inputs[1])
 
         mp_oil = nt.nodes.new("ShaderNodeMapping")
-        mp_oil.inputs["Scale"].default_value = (0.36, 1.55, 1.0)
+        mp_oil.inputs["Scale"].default_value = (0.38, 1.55, 1.0)
         nt.links.new(pos, mp_oil.inputs["Vector"])
         n_oil = nt.nodes.new("ShaderNodeTexNoise")
-        n_oil.inputs["Scale"].default_value = 1.45
-        n_oil.inputs["Detail"].default_value = 6.0
-        n_oil.inputs["Roughness"].default_value = 0.62
+        n_oil.inputs["Scale"].default_value = 1.65
+        n_oil.inputs["Detail"].default_value = 5.0
+        n_oil.inputs["Roughness"].default_value = 0.64
         n_oil.inputs["Distortion"].default_value = 0.55
         nt.links.new(mp_oil.outputs["Vector"], n_oil.inputs["Vector"])
-
-        n_drip = nt.nodes.new("ShaderNodeTexNoise")
-        n_drip.inputs["Scale"].default_value = 4.4
-        n_drip.inputs["Detail"].default_value = 5.0
-        n_drip.inputs["Distortion"].default_value = 0.65
-        nt.links.new(pos, n_drip.inputs["Vector"])
-
-        oil_n = nt.nodes.new("ShaderNodeMix"); oil_n.data_type = "FLOAT"
-        oil_n.inputs["Factor"].default_value = 0.42
-        nt.links.new(n_oil.outputs["Fac"], oil_n.inputs[2])
-        nt.links.new(n_drip.outputs["Fac"], oil_n.inputs[3])
+        oil_sig = n_oil.outputs["Fac"]
 
         oil_r = nt.nodes.new("ShaderNodeMapRange")
         oil_r.inputs["From Min"].default_value = 0.40; oil_r.inputs["From Max"].default_value = 0.72
         oil_r.inputs["To Min"].default_value = 0.0; oil_r.inputs["To Max"].default_value = 0.76; oil_r.clamp = True
-        nt.links.new(oil_n.outputs[0], oil_r.inputs["Value"])
+        nt.links.new(oil_sig, oil_r.inputs["Value"])
 
         oil_m = nt.nodes.new("ShaderNodeMath"); oil_m.operation = "MULTIPLY"
         nt.links.new(lb_all.outputs["Value"], oil_m.inputs[0])
@@ -1235,7 +1335,7 @@ def make_wet_asphalt_mat(name, is_alley=False, is_patch=False):
         slick_r = nt.nodes.new("ShaderNodeMapRange")
         slick_r.inputs["From Min"].default_value = 0.58; slick_r.inputs["From Max"].default_value = 0.76
         slick_r.inputs["To Min"].default_value = 0.0; slick_r.inputs["To Max"].default_value = 1.0; slick_r.clamp = True
-        nt.links.new(oil_n.outputs[0], slick_r.inputs["Value"])
+        nt.links.new(oil_sig, slick_r.inputs["Value"])
 
         slick_m = nt.nodes.new("ShaderNodeMath"); slick_m.operation = "MULTIPLY"
         nt.links.new(lb_all.outputs["Value"], slick_m.inputs[0])
@@ -1312,6 +1412,55 @@ def make_wet_asphalt_mat(name, is_alley=False, is_patch=False):
     nt.links.new(crk2_m.outputs["Value"], crk_all.inputs[1])
     crack_sock = crk_all.outputs["Value"]
 
+    # Hero sharp dark branching asphalt crack near Shot 02 gutter (warped organically by pos_crk!)
+    if not is_alley and not is_patch:
+        sep_cw = nt.nodes.new("ShaderNodeSeparateXYZ")
+        nt.links.new(pos_crk.outputs["Vector"], sep_cw.inputs["Vector"])
+
+        def _gutter_crack_seg(x_a, y_a, x_b, y_b, width_m=0.0085):
+            # Signed distance to finite warped segment (x_a,y_a)->(x_b,y_b) using fast line equation + box gate
+            dx, dy = x_b - x_a, y_b - y_a
+            seg_len = math.hypot(dx, dy)
+            nx, ny = -dy / seg_len, dx / seg_len
+            tx, ty = dx / seg_len, dy / seg_len
+            # d_perp = |(x - x_a)*nx + (y - y_a)*ny|
+            sx = nt.nodes.new("ShaderNodeMath"); sx.operation = "SUBTRACT"; sx.inputs[1].default_value = x_a
+            nt.links.new(sep_cw.outputs["X"], sx.inputs[0])
+            sy = nt.nodes.new("ShaderNodeMath"); sy.operation = "SUBTRACT"; sy.inputs[1].default_value = y_a
+            nt.links.new(sep_cw.outputs["Y"], sy.inputs[0])
+            px_n = nt.nodes.new("ShaderNodeMath"); px_n.operation = "MULTIPLY"; px_n.inputs[1].default_value = nx
+            nt.links.new(sx.outputs["Value"], px_n.inputs[0])
+            py_n = nt.nodes.new("ShaderNodeMath"); py_n.operation = "MULTIPLY"; py_n.inputs[1].default_value = ny
+            nt.links.new(sy.outputs["Value"], py_n.inputs[0])
+            d_add = nt.nodes.new("ShaderNodeMath"); d_add.operation = "ADD"
+            nt.links.new(px_n.outputs["Value"], d_add.inputs[0]); nt.links.new(py_n.outputs["Value"], d_add.inputs[1])
+            d_abs = nt.nodes.new("ShaderNodeMath"); d_abs.operation = "ABSOLUTE"
+            nt.links.new(d_add.outputs["Value"], d_abs.inputs[0])
+            line_m = remap(nt, d_abs.outputs["Value"], width_m * 0.35, width_m, 1.0, 0.0, smooth=True)
+            # t_along = (x - x_a)*tx + (y - y_a)*ty in [0, seg_len]
+            px_t = nt.nodes.new("ShaderNodeMath"); px_t.operation = "MULTIPLY"; px_t.inputs[1].default_value = tx
+            nt.links.new(sx.outputs["Value"], px_t.inputs[0])
+            py_t = nt.nodes.new("ShaderNodeMath"); py_t.operation = "MULTIPLY"; py_t.inputs[1].default_value = ty
+            nt.links.new(sy.outputs["Value"], py_t.inputs[0])
+            t_add = nt.nodes.new("ShaderNodeMath"); t_add.operation = "ADD"
+            nt.links.new(px_t.outputs["Value"], t_add.inputs[0]); nt.links.new(py_t.outputs["Value"], t_add.inputs[1])
+            g0 = remap(nt, t_add.outputs["Value"], -0.02, 0.04, 0.0, 1.0, smooth=True)
+            g1 = remap(nt, t_add.outputs["Value"], seg_len - 0.04, seg_len + 0.02, 1.0, 0.0, smooth=True)
+            gm = nt.nodes.new("ShaderNodeMath"); gm.operation = "MULTIPLY"
+            nt.links.new(g0, gm.inputs[0]); nt.links.new(g1, gm.inputs[1])
+            out_m = nt.nodes.new("ShaderNodeMath"); out_m.operation = "MULTIPLY"
+            nt.links.new(line_m, out_m.inputs[0]); nt.links.new(gm.outputs["Value"], out_m.inputs[1])
+            return out_m.outputs["Value"]
+
+        # Main sharp dark fracture emerging from curb gutter beside drain (-0.22, 4.70) -> (0.88, 5.18) + Y-branch -> (0.50, 4.72)
+        hc_main = _gutter_crack_seg(-0.22, 4.70, 0.88, 5.18, width_m=0.0072)
+        hc_fork = _gutter_crack_seg( 0.28, 4.92, 0.50, 4.72, width_m=0.0058)
+        hc_both = nt.nodes.new("ShaderNodeMath"); hc_both.operation = "MAXIMUM"
+        nt.links.new(hc_main, hc_both.inputs[0]); nt.links.new(hc_fork, hc_both.inputs[1])
+        crk_hero = nt.nodes.new("ShaderNodeMath"); crk_hero.operation = "MAXIMUM"
+        nt.links.new(crack_sock, crk_hero.inputs[0]); nt.links.new(hc_both.outputs["Value"], crk_hero.inputs[1])
+        crack_sock = crk_hero.outputs["Value"]
+
     # For utility cold-patch slabs (is_patch=True): add hand-poured glossy black tar-sealant perimeter seam!
     if is_patch:
         tc_p = nt.nodes.new("ShaderNodeTexCoord")
@@ -1352,10 +1501,10 @@ def make_wet_asphalt_mat(name, is_alley=False, is_patch=False):
 
     # --- RESTORE WEATHERED FADED WHITE CENTER LANE DASHES (y=8.65) & DOUBLE-YELLOW CURB LINES ---
     if white_dash_sock is not None:
-        # Grime-darkened worn off-white thermoplastic paint (clearly visible in Shots 01 & 04, NEVER pristine white!)
+        # Grime-darkened worn off-white thermoplastic paint (crisp & readable in Shot 04, chipped stone biting through!)
         w_tint = nt.nodes.new("ShaderNodeMix"); w_tint.data_type = "RGBA"
-        w_tint.inputs[6].default_value = (0.145, 0.140, 0.128, 1.0)
-        w_tint.inputs[7].default_value = (0.255, 0.248, 0.228, 1.0)
+        w_tint.inputs[6].default_value = (0.26, 0.255, 0.24, 1.0)
+        w_tint.inputs[7].default_value = (0.42, 0.41, 0.38, 1.0)
         nt.links.new(n_mix.outputs["Fac"], w_tint.inputs["Factor"])
 
         mix_wd = nt.nodes.new("ShaderNodeMix"); mix_wd.data_type = "RGBA"
@@ -1384,26 +1533,15 @@ def make_wet_asphalt_mat(name, is_alley=False, is_patch=False):
     nt.links.new(mp_pud.outputs["Vector"], n_pud_macro.inputs["Vector"])
 
     n_pud_med = nt.nodes.new("ShaderNodeTexNoise")
-    n_pud_med.inputs["Scale"].default_value = 1.45
+    n_pud_med.inputs["Scale"].default_value = 1.65
     n_pud_med.inputs["Detail"].default_value = 5.0
     n_pud_med.inputs["Roughness"].default_value = 0.64
     nt.links.new(pos, n_pud_med.inputs["Vector"])
 
-    n_pud_brk = nt.nodes.new("ShaderNodeTexNoise")
-    n_pud_brk.inputs["Scale"].default_value = 3.2
-    n_pud_brk.inputs["Detail"].default_value = 5.0
-    n_pud_brk.inputs["Roughness"].default_value = 0.65
-    nt.links.new(pos, n_pud_brk.inputs["Vector"])
-
-    pud_nm = nt.nodes.new("ShaderNodeMix"); pud_nm.data_type = "FLOAT"
-    pud_nm.inputs["Factor"].default_value = 0.36
-    nt.links.new(n_pud_macro.outputs["Fac"], pud_nm.inputs[2])
-    nt.links.new(n_pud_med.outputs["Fac"], pud_nm.inputs[3])
-
     pud_noise = nt.nodes.new("ShaderNodeMix"); pud_noise.data_type = "FLOAT"
-    pud_noise.inputs["Factor"].default_value = 0.22
-    nt.links.new(pud_nm.outputs[0], pud_noise.inputs[2])
-    nt.links.new(n_pud_brk.outputs["Fac"], pud_noise.inputs[3])
+    pud_noise.inputs["Factor"].default_value = 0.38
+    nt.links.new(n_pud_macro.outputs["Fac"], pud_noise.inputs[2])
+    nt.links.new(n_pud_med.outputs["Fac"], pud_noise.inputs[3])
 
     # Topographic bias: gutters + traffic wheel ruts + Shot 02 gutter pocket
     if not is_alley:
@@ -1484,8 +1622,8 @@ def make_wet_asphalt_mat(name, is_alley=False, is_patch=False):
         nt.links.new(signal, floor.inputs[0])
         nt.links.new(remap(nt, basin_sock, 0., 1., .460, .645), floor.inputs[1])
         signal = floor.outputs[0]
-    # Balanced organic puddle mask (0.460..0.635) preserving rich wet-road luminance while breaking uniform epoxy sheets!
-    puddle_mask = remap(nt, signal, .460, .635, 0.0, 1.0, smooth=True)
+    # Discontinuous shallow water films vs gritty damp exposed crowns!
+    puddle_mask = remap(nt, signal, .480, .640, 0.0, 1.0, smooth=True)
     puddle_mask.node.name = "STREET_puddle_mask"
 
     # Submerged binder absorbs slightly more light. Waves never modulate its color.
@@ -1499,21 +1637,35 @@ def make_wet_asphalt_mat(name, is_alley=False, is_patch=False):
     nt.links.new(remap(nt, puddle_mask, .0, .82, .38, .10), bsdf.inputs["Specular IOR Level"])
     bsdf.inputs["Coat IOR"].default_value = 1.333
 
-    # --- CRISP RESOLVED MULTI-SCALE WET TARMAC AGGREGATE (J_pure_bump PHYSICS: ZERO EPOXY, ZERO LEOPARD BLOBS!) ---
-    # Clean Detail=0 resolved bump octaves + matching Normal==CoatNormal so Cycles OIDN preserves EVERY glittering tarmac pebble!
-    # Octave A (26/m, ~3.8 cm tarmac gravel undulations): resolves cleanly at 5-12m grazing angles (Shots 01, 04, 05)!
+    # --- RESOLVED MULTI-SCALE WET TARMAC & GRAZING RIPPLE OCTAVES (4/m, 9.5/m, 28/m, 72/m, 165/m) ---
+    # Mid-Scale Octave M1 (4.0/m, ~25 cm undulating wet tarmac): RESOLVES CLEANLY at 5-15m grazing angles (Shots 01, 04, 05)!
+    wet_mid_4 = nt.nodes.new("ShaderNodeTexNoise")
+    wet_mid_4.inputs["Scale"].default_value = 4.0
+    wet_mid_4.inputs["Detail"].default_value = 0.5
+    wet_mid_4.inputs["Roughness"].default_value = 0.55
+    wet_mid_4.inputs["Distortion"].default_value = 0.14
+    nt.links.new(pos, wet_mid_4.inputs["Vector"])
+
+    # Mid-Scale Octave M2 (9.5/m, ~10.5 cm coarse rain-ripple & tarmac roll): shatters grazing neon reflections into crisp sparkle!
+    wet_mid_9 = nt.nodes.new("ShaderNodeTexNoise")
+    wet_mid_9.inputs["Scale"].default_value = 9.5
+    wet_mid_9.inputs["Detail"].default_value = 0.5
+    wet_mid_9.inputs["Roughness"].default_value = 0.55
+    nt.links.new(pos, wet_mid_9.inputs["Vector"])
+
+    # Octave A (28/m, ~3.6 cm tarmac gravel undulations)
     tarmac_mac = nt.nodes.new("ShaderNodeTexNoise")
-    tarmac_mac.inputs["Scale"].default_value = 26.0
+    tarmac_mac.inputs["Scale"].default_value = 28.0
     tarmac_mac.inputs["Detail"].default_value = 0.0
     nt.links.new(pos, tarmac_mac.inputs["Vector"])
 
-    # Octave B (72/m, ~1.4 cm angular crushed-stone pebbles): shatters reflections into crisp high-frequency wet sparkle!
+    # Octave B (72/m, ~1.4 cm angular crushed-stone pebbles)
     agg_vor = nt.nodes.new("ShaderNodeTexVoronoi")
     agg_vor.inputs["Scale"].default_value = 72.0
     agg_vor.inputs["Randomness"].default_value = 0.92
     nt.links.new(pos, agg_vor.inputs["Vector"])
 
-    # Octave C (165/m, ~6 mm fine mineral aggregate): razor-sharp close-up wet grit in Shot 02 & Shot 05 foreground!
+    # Octave C (165/m, ~6 mm fine mineral aggregate for close-up Shot 02 & Shot 05 foreground)
     agg_fine = nt.nodes.new("ShaderNodeTexNoise")
     agg_fine.inputs["Scale"].default_value = 165.0
     agg_fine.inputs["Detail"].default_value = 1.0
@@ -1528,9 +1680,9 @@ def make_wet_asphalt_mat(name, is_alley=False, is_patch=False):
             nt.links.new(remap(nt, texture, .25, .85, *limits), mix.inputs[i])
         return mix.outputs[0]
 
-    # Damp asphalt: Coat 0.58..0.75, Roughness 0.22..0.36, Coat Roughness 0.085..0.145
-    # Shallow puddles: Coat 0.92..1.00, Coat Roughness 0.032..0.068 (crisp wet specular sparkle!)
-    coat = wet_range(mr.outputs[0], (.75, .58), (1.00, .92))
+    # Damp exposed crowns: Coat 0.52..0.72, Roughness 0.24..0.38, Coat Roughness 0.085..0.145
+    # Discontinuous wheel-track shallow water films: Coat 0.92..1.00, Coat Roughness 0.030..0.068
+    coat = wet_range(mr.outputs[0], (.72, .52), (1.00, .92))
     if oil_slick_sock is not None:
         coat_oil = nt.nodes.new("ShaderNodeMix"); coat_oil.data_type = "FLOAT"
         coat_oil.inputs[3].default_value = 0.98
@@ -1541,7 +1693,7 @@ def make_wet_asphalt_mat(name, is_alley=False, is_patch=False):
         nt.links.new(coat, coat_oil.inputs[2])
         coat = coat_oil.outputs[0]
     nt.links.new(coat, bsdf.inputs["Coat Weight"])
-    rough_sock = wet_range(mr.outputs[0], (.22, .36), (.16, .24))
+    rough_sock = wet_range(mr.outputs[0], (.24, .38), (.16, .24))
 
     # Slightly higher roughness on worn road markings outside puddles so chipped lane dashes read crisply
     if paint_mask_sock is not None:
@@ -1549,17 +1701,17 @@ def make_wet_asphalt_mat(name, is_alley=False, is_patch=False):
         nt.links.new(paint_mask_sock, dry_paint.inputs[0])
         nt.links.new(remap(nt, puddle_mask, 0.0, 0.65, 1.0, 0.0), dry_paint.inputs[1])
         mix_pr = nt.nodes.new("ShaderNodeMix"); mix_pr.data_type = "FLOAT"
-        mix_pr.inputs[3].default_value = 0.54
+        mix_pr.inputs[3].default_value = 0.56
         nt.links.new(dry_paint.outputs["Value"], mix_pr.inputs["Factor"])
         nt.links.new(rough_sock, mix_pr.inputs[2])
         rough_sock = mix_pr.outputs[0]
     nt.links.new(rough_sock, bsdf.inputs["Roughness"])
 
-    # Crisp wet Coat Roughness (0.085..0.145 damp tarmac, 0.032..0.068 shallow wet film/puddles)
-    coat_rough = wet_range(mr.outputs[0], (.085, .145), (.032, .068))
+    # Discontinuous wet Coat Roughness (0.085..0.145 damp crowns, 0.030..0.068 shallow water films)
+    coat_rough = wet_range(mr.outputs[0], (.085, .145), (.030, .068))
     if oil_slick_sock is not None:
         cr_oil = nt.nodes.new("ShaderNodeMix"); cr_oil.data_type = "FLOAT"
-        cr_oil.inputs[3].default_value = 0.032
+        cr_oil.inputs[3].default_value = 0.030
         oil_r_f = nt.nodes.new("ShaderNodeMath"); oil_r_f.operation = "MULTIPLY"
         oil_r_f.inputs[1].default_value = 0.32
         nt.links.new(oil_slick_sock, oil_r_f.inputs[0])
@@ -1587,32 +1739,41 @@ def make_wet_asphalt_mat(name, is_alley=False, is_patch=False):
             nt.links.new(ct_mix.outputs[2], bsdf.inputs["Coat Tint"])
     nt.links.new(coat_rough, bsdf.inputs["Coat Roughness"])
 
-    # --- UNIFIED COAT NORMAL + SHADING NORMAL CHAIN (OIDN-PRESERVED WET TARMAC SPARKLE!) ---
-    # Damp asphalt: full multi-scale wet pebble relief; Shallow puddles: retains ~38% crisp pebble poke-through;
-    # Deep Shot 02 `STREET_basin` pools: smooth water attenuated to ~6% pebble relief so concentric raindrop rings shine!
-    coat_mac_str = remap(nt, puddle_mask, 0.0, 1.0, 0.78, 0.42, smooth=True)
-    coat_vor_str = remap(nt, puddle_mask, 0.0, 1.0, 0.72, 0.36, smooth=True)
-    coat_fin_str = remap(nt, puddle_mask, 0.0, 1.0, 0.56, 0.20, smooth=True)
+    # --- UNIFIED COAT NORMAL + SHADING NORMAL CHAIN (RESOLVED GRAZING SPARKLE + CRISP SHOT 02 BASINS!) ---
+    # Mid-scale 4/m & 9.5/m octaves stay active (0.55..0.75) across BOTH damp tarmac & shallow traffic puddles
+    # so grazing reflections in Shots 01, 04, 05 break into crisp high-frequency wet-tarmac sparkle (adjP90 >= 26-34!),
+    # while damping cleanly to ~0.04 inside Shot 02's 3 level `STREET_basin` impact-ring pools!
+    mid4_str = remap(nt, puddle_mask, 0.0, 1.0, 0.82, 0.64, smooth=True)
+    mid9_str = remap(nt, puddle_mask, 0.0, 1.0, 0.85, 0.66, smooth=True)
+    coat_mac_str = remap(nt, puddle_mask, 0.0, 1.0, 0.76, 0.40, smooth=True)
+    coat_vor_str = remap(nt, puddle_mask, 0.0, 1.0, 0.72, 0.34, smooth=True)
+    coat_fin_str = remap(nt, puddle_mask, 0.0, 1.0, 0.52, 0.18, smooth=True)
     if basin_sock is not None:
         bf_c = remap(nt, basin_sock, 0.12, 0.72, 0.0, 1.0, smooth=True)
-        cm_b = nt.nodes.new("ShaderNodeMix"); cm_b.data_type = "FLOAT"; cm_b.inputs[3].default_value = 0.05
-        nt.links.new(bf_c, cm_b.inputs["Factor"]); nt.links.new(coat_mac_str, cm_b.inputs[2])
-        coat_mac_str = cm_b.outputs[0]
-        cv_b = nt.nodes.new("ShaderNodeMix"); cv_b.data_type = "FLOAT"; cv_b.inputs[3].default_value = 0.06
-        nt.links.new(bf_c, cv_b.inputs["Factor"]); nt.links.new(coat_vor_str, cv_b.inputs[2])
-        coat_vor_str = cv_b.outputs[0]
-        cf_b = nt.nodes.new("ShaderNodeMix"); cf_b.data_type = "FLOAT"; cf_b.inputs[3].default_value = 0.05
-        nt.links.new(bf_c, cf_b.inputs["Factor"]); nt.links.new(coat_fin_str, cf_b.inputs[2])
-        coat_fin_str = cf_b.outputs[0]
+        def _damp_in_basin(sig, floor_val):
+            mx = nt.nodes.new("ShaderNodeMix"); mx.data_type = "FLOAT"; mx.inputs[3].default_value = floor_val
+            nt.links.new(bf_c, mx.inputs["Factor"]); nt.links.new(sig, mx.inputs[2])
+            return mx.outputs[0]
+        mid4_str = _damp_in_basin(mid4_str, 0.04)
+        mid9_str = _damp_in_basin(mid9_str, 0.05)
+        coat_mac_str = _damp_in_basin(coat_mac_str, 0.05)
+        coat_vor_str = _damp_in_basin(coat_vor_str, 0.05)
+        coat_fin_str = _damp_in_basin(coat_fin_str, 0.04)
 
-    coat_n = surface_bump(nt, tarmac_mac.outputs["Fac"], 0.0044, "STREET_coat_tarmac_macro", strength=coat_mac_str)
-    coat_n = surface_bump(nt, agg_vor.outputs["Distance"], 0.0026, "STREET_coat_aggregate", coat_n, strength=coat_vor_str)
-    coat_n = surface_bump(nt, agg_fine.outputs["Fac"], 0.0014, "STREET_coat_fine_grit", coat_n, strength=coat_fin_str)
+    coat_n = surface_bump(nt, wet_mid_4.outputs["Fac"], 0.0044, "STREET_wet_mid_4m", strength=mid4_str)
+    coat_n = surface_bump(nt, wet_mid_9.outputs["Fac"], 0.0034, "STREET_wet_mid_9m", coat_n, strength=mid9_str)
+    coat_n = surface_bump(nt, tarmac_mac.outputs["Fac"], 0.0038, "STREET_coat_tarmac_macro", coat_n, strength=coat_mac_str)
+    coat_n = surface_bump(nt, agg_vor.outputs["Distance"], 0.0025, "STREET_coat_aggregate", coat_n, strength=coat_vor_str)
+    coat_n = surface_bump(nt, agg_fine.outputs["Fac"], 0.0013, "STREET_coat_fine_grit", coat_n, strength=coat_fin_str)
 
-    # Tar-crack crevice interruption in the wet asphalt & clearcoat film
+    # Subtle thermoplastic paint-thickness edge on worn center dashes
+    if white_dash_sock is not None:
+        coat_n = surface_bump(nt, white_dash_sock, 0.0012, "STREET_paint_step", coat_n, strength=0.45)
+
+    # Tar-crack crevice interruption in the wet asphalt & clearcoat film (includes Shot 02 hero branching crack!)
     recess = remap(nt, crack_sock, 0.0, 1.0, 1.0, 0.0)
-    coat_crk_str = remap(nt, puddle_mask, 0.0, 1.0, 0.62, 0.16, smooth=True)
-    coat_n = surface_bump(nt, recess, 0.0020, "N_asphalt", coat_n, strength=coat_crk_str)
+    coat_crk_str = remap(nt, puddle_mask, 0.0, 1.0, 0.72, 0.24, smooth=True)
+    coat_n = surface_bump(nt, recess, 0.0026, "N_asphalt", coat_n, strength=coat_crk_str)
 
     # Pure keyframed rain_time (1..1800, ZERO Python drivers!) for puddle raindrop impact rings & capillary motion
     rain_t = nt.nodes.new("ShaderNodeValue")
@@ -1680,16 +1841,16 @@ def make_cast_iron_mat(name):
     mp.inputs["Scale"].default_value = (2.8, 2.8, 2.8)
     nt.links.new(pos, mp.inputs["Vector"])
 
-    # Dark wet corroded CHARCOAL cast iron (Base Color = (0.025, 0.024, 0.023) linear — ZERO copper glow!)
+    # Dark wet drenched CHARCOAL cast iron (Value 0.045..0.075, Metallic 0.65, Roughness 0.22..0.32, Coat 0.92!)
     col_rust = nt.nodes.new("ShaderNodeValToRGB")
     col_rust.color_ramp.elements[0].position = 0.25
-    col_rust.color_ramp.elements[0].color = (0.014, 0.014, 0.014, 1.0)  # deep corroded charcoal iron in vertical slots
+    col_rust.color_ramp.elements[0].color = (0.044, 0.043, 0.042, 1.0)  # dark drenched iron in vertical slots
     col_rust.color_ramp.elements[1].position = 0.74
-    col_rust.color_ramp.elements[1].color = (0.022, 0.019, 0.017, 1.0)  # subtle dark oxidized iron patina
+    col_rust.color_ramp.elements[1].color = (0.058, 0.054, 0.050, 1.0)  # subtle dark oxidized iron patina
     nt.links.new(n_rust.outputs["Fac"], col_rust.inputs["Fac"])
 
     mix_c = nt.nodes.new("ShaderNodeMix"); mix_c.data_type = "RGBA"
-    mix_c.inputs[7].default_value = (0.025, 0.024, 0.023, 1.0)  # dark wet corroded charcoal cast-iron bar crowns
+    mix_c.inputs[7].default_value = (0.068, 0.066, 0.063, 1.0)  # dark drenched cast-iron bar crowns (NEVER bright silver!)
     nt.links.new(top_m.outputs["Result"], mix_c.inputs["Factor"])
     nt.links.new(col_rust.outputs["Color"], mix_c.inputs[6])
 
@@ -1709,30 +1870,30 @@ def make_cast_iron_mat(name):
     nt.links.new(rust_gate.outputs["Result"], rust_pit_m.inputs[1])
 
     mix_pit_rust = nt.nodes.new("ShaderNodeMix"); mix_pit_rust.data_type = "RGBA"
-    mix_pit_rust.inputs[7].default_value = (0.012, 0.006, 0.004, 1.0)  # dark oxidized iron pit (ZERO copper/orange!)
+    mix_pit_rust.inputs[7].default_value = (0.032, 0.025, 0.020, 1.0)  # dark oxidized iron pit (ZERO copper/orange!)
     nt.links.new(rust_pit_m.outputs["Value"], mix_pit_rust.inputs["Factor"])
     nt.links.new(mix_c.outputs[2], mix_pit_rust.inputs[6])
     nt.links.new(mix_pit_rust.outputs[2], bsdf.inputs["Base Color"])
 
-    # Dark wet corroded cast-iron Metallic = 0.40 (0.35 in slots -> 0.42 on worn bar crowns)
+    # Dark drenched cast-iron Metallic = 0.65 (0.60 in slots -> 0.68 on worn bar crowns, 0.48 in deep oxide pits)
     mix_met = nt.nodes.new("ShaderNodeMix"); mix_met.data_type = "FLOAT"
-    mix_met.inputs[2].default_value = 0.35
-    mix_met.inputs[3].default_value = 0.42
+    mix_met.inputs[2].default_value = 0.60
+    mix_met.inputs[3].default_value = 0.68
     nt.links.new(top_m.outputs["Result"], mix_met.inputs["Factor"])
     met_rust = nt.nodes.new("ShaderNodeMix"); met_rust.data_type = "FLOAT"
-    met_rust.inputs[3].default_value = 0.28
+    met_rust.inputs[3].default_value = 0.48
     nt.links.new(rust_pit_m.outputs["Value"], met_rust.inputs["Factor"])
     nt.links.new(mix_met.outputs[0], met_rust.inputs[2])
     nt.links.new(met_rust.outputs[0], bsdf.inputs["Metallic"])
 
-    # Roughness: corroded dark cast iron (0.34..0.44 worn bar crowns, 0.58 vertical slots — ZERO polished copper glare!)
+    # Roughness: dark drenched cast iron (0.22..0.32 worn bar crowns, 0.38 vertical slots!)
     r_top = nt.nodes.new("ShaderNodeMapRange")
     r_top.inputs["From Min"].default_value = 0.2; r_top.inputs["From Max"].default_value = 0.8
-    r_top.inputs["To Min"].default_value = 0.34; r_top.inputs["To Max"].default_value = 0.44; r_top.clamp = True
+    r_top.inputs["To Min"].default_value = 0.22; r_top.inputs["To Max"].default_value = 0.32; r_top.clamp = True
     nt.links.new(n_rust.outputs["Fac"], r_top.inputs["Value"])
 
     mix_r = nt.nodes.new("ShaderNodeMix"); mix_r.data_type = "FLOAT"
-    mix_r.inputs[2].default_value = 0.58
+    mix_r.inputs[2].default_value = 0.38
     nt.links.new(top_m.outputs["Result"], mix_r.inputs["Factor"])
     nt.links.new(r_top.outputs["Result"], mix_r.inputs[3])
     nt.links.new(mix_r.outputs[0], bsdf.inputs["Roughness"])
@@ -1742,8 +1903,8 @@ def make_cast_iron_mat(name):
 
     if "Coat Weight" in bsdf.inputs:
         bsdf.inputs["Coat IOR"].default_value = 1.333
-        nt.links.new(remap(nt, rust_pit_m.outputs[0], 0., .60, .98, .85), bsdf.inputs["Coat Weight"])
-        nt.links.new(remap(nt, n_rust.outputs["Fac"], .32, .66, .055, .125), bsdf.inputs["Coat Roughness"])
+        nt.links.new(remap(nt, rust_pit_m.outputs[0], 0., .60, .94, .88), bsdf.inputs["Coat Weight"])
+        nt.links.new(remap(nt, n_rust.outputs["Fac"], .32, .66, .055, .095), bsdf.inputs["Coat Roughness"])
 
     # Oxide remains pitted under a smoother film spanning the small cavities.
     nor_p = os.path.join(d, "rusty_metal_02_nor_gl_2k.jpg")
@@ -2802,10 +2963,15 @@ def build_fallen_leaves(col, leaf_mats):
     # (x, y, scale, w_mult, l_mult, z_mult, yaw_rad, variant_idx, z_extra, tilt_x, tilt_y)
     # Note: variant_idx % 3 -> 0 = chestnut brown, 1 = wet olive green, 2 = dark wet bronze-umber
     hero_spots = [
-        # Two leaves spanning the bars and one adhering to the adjacent asphalt.
+        # Two leaves spanning the grate bars + scattered rain-plastered wet autumn leaves along the Shot 02 gutter!
         (-.549, 5.17, .92, .94, 1.08, .12,  .46, 1, .00024, 0., 0.),
         (-.683, 5.06, 1.04, .96, 1.09, .20, -.61, 0, .00024, 0., 0.),
         ( .621, 4.95, .86, .94, 1.08, .15, -.82, 2, .00026, 0., 0.),
+        (-.185, 4.74, .82, .96, 1.05, .16,  .95, 0, .00028, 0., 0.),
+        ( .190, 4.76, .78, .92, 1.10, .14, -1.25, 1, .00028, 0., 0.),
+        ( .935, 4.82, .88, .98, 1.04, .16,  .32, 2, .00028, 0., 0.),
+        (-.980, 4.86, .84, .94, 1.06, .15, -2.10, 1, .00028, 0., 0.),
+        (-.365, 5.24, .76, .95, 1.05, .14,  1.68, 0, .00026, 0., 0.),
     ]
 
     rng = random.Random(4082)
@@ -3000,6 +3166,22 @@ def build():
     # --- 8. WET AUTUMN LEAVES & DIRTY KOWLOON GUTTER DEBRIS (SOGGY PAPER, TWIGS, GRIT, CRUSHED CARTONS) ---
     build_fallen_leaves(col, leaf_mats)
     build_gutter_debris(col, mat_paper, mat_twig, mat_grit, mat_carton)
+
+    # Batch tiny static non-attribute meshes (manhole parts, drain basins, utility covers, leaves)
+    # while strictly preserving GeoNodes paver field/variants, animated road/patches, and vertex-attribute meshes!
+    def _exclude_from_batch(o):
+        n = o.name
+        if n.startswith((
+            "STREET_EcoPaver", "STREET_PaverVar",
+            "STREET_asphalt", "STREET_patch", "STREET_neon_alley",
+            "STREET_curb", "STREET_tactile", "STREET_bedding",
+            "STREET_walk_", "STREET_sidewalk_far", "STREET_drain_hero_dsd_plate",
+        )):
+            return True
+        return False
+
+    merged, created, pruned = bkit.batch_static_meshes(col, "STREET_batch", exclude_fn=_exclude_from_batch)
+    print(f"STREET static batch: merged={merged} -> {created} batches (pruned {pruned} empties)", flush=True)
 
     bkit.publish("STREET", col)
 

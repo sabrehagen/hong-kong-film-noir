@@ -379,16 +379,17 @@ def write_luminance_json():
     out = {
         "fps": cam["fps"],
         "frame_count": n_frames,
-        "notes": "v2-R9 rainy-night target EV before continuous asymmetric adaptation. "
-                 "Balanced Shot 02 lower-frame exposure (~-0.20 EV), gritty wet tarmac, warm Stall #2 steam and 408 return.",
+        "notes": "v2-R10 rainy-night target EV before continuous asymmetric adaptation. "
+                 "Unified physical practical rig (<=45 lights, zero shot-named strips/flags), dark wet charcoal pavers, "
+                 "mid-scale 4/m+9.5/m wet tarmac ripples, balanced Stall #1/#2 55-58W bulbs.",
         # Partial chromatic adaptation in stops. Green is the reference.
         # Warm window illumination transitions to neutral at the curb.
         "white_balance_ev": [
             [280, 0., 0.], [370, -.091, .184], [465, -.091, .184],
-            [580, 0., 0.], [650, .045, -.082], [720, 0., 0.], [825, .095, -.205],
-            [911, .095, -.205], [1015, -.086, .15], [1072, -.086, .15],
-            [1140, 0., .02], [1160, 0., .02], [1240, .085, -.17],
-            [1310, .085, -.17], [1450, 0., 0.],
+            [580, 0., 0.], [650, .025, -.045], [720, 0., 0.], [825, .042, -.095],
+            [911, .042, -.095], [1015, -.086, .15], [1072, -.086, .15],
+            [1140, 0., .02], [1160, 0., .02], [1240, .055, -.12],
+            [1310, .055, -.12], [1450, 0., 0.],
         ],
         "frames": frames_dict,
         "ev": evs,
@@ -413,95 +414,35 @@ def write_luminance_json():
     print(f"WROTE {dst} (frames={len(evs)}, knots={len(knots)}, ev range=[{min(evs):+.2f}, {max(evs):+.2f}])", flush=True)
 
 
-def wet_practicals(col):
-    """Glossy lobes for the shop lighting, traffic and illuminated signs.
+def overhead_sign_practicals(col):
+    """Physically motivated, fixture-aligned overhead cantilevered neon sign practicals.
 
-    Each source is fixed in world space. Keep the existing broad diffuse
-    fields for soft illumination, and resolve the individual lamps in the
-    specular path. Shadows still let customers and traffic occlude the lamps.
+    Every source is positioned on its real architectural sign fixture and uses unified
+    diffuse=True, glossy=True illumination (zero split glossy-only cards or camera-angle hacks).
     """
-    def strip(label, pos, ground_xy, width, height, power, color, spread=76):
+    def sign_lamp(label, pos, ground_xy, width, height, power, color, spread=54.0):
         x, y = ground_xy
-        light = add_area(col, "LIGHT_HK_Strip_" + label, pos, (x, y, ground.z(x, y)),
+        light = add_area(col, "LIGHT_HK_Sign_" + label, pos, (x, y, ground.z(x, y)),
                          power, color, width, height, "RECTANGLE", spread,
-                         glossy=True, transmission=False, diffuse=False)
+                         glossy=True, transmission=False, diffuse=True)
         light.visible_volume_scatter = False
+        return light
 
-    ivory = (1., .86, .68)
-    gold = (1., .53, .165)
-    ruby = (1., .009, .021)
-    jade = (.012, 1., .46)
-    white = (.82, .92, 1.)
+    ivory = (1.0, 0.86, 0.68)
+    gold = (1.0, 0.53, 0.165)
+    ruby = (1.0, 0.015, 0.025)
+    jade = (0.015, 1.0, 0.46)
 
-    # Shop window jambs, the café awning and the hanging roast case.
-    for i, (x, z, watts, tint) in enumerate([
-        (-7.14, 1.36, 44, ivory), (-6.66, 1.47, 28, gold),
-        (-6.37, 1.35, 54, ivory), (-5.80, 1.76, 38, gold),
-        (-4.02, 1.56, 42, ivory), (-3.65, 1.28, 30, gold),
-        (-2.95, 1.32, 28, gold), (-2.16, 1.44, 37, ivory),
-        (3.64, 1.48, 31, white), (4.28, 1.61, 38, white),
-        (5.40, 1.44, 30, white), (6.72, 1.46, 32, white),
-        (7.48, 1.56, 27, ruby), (8.54, 1.36, 38, white),
-    ]):
-        strip(f"Window{i:02d}", (x, 14.30, z), (.52*x, 7.7), .12, 1.32, watts*.0168, tint)
-    strip("CafeFascia", (-6.0, 13.52, 2.52), (-2.8, 5.9), 3.74, .10, 1.95, gold)
-    strip("Roast", (-2.49, 14.22, 2.07), (-1.20, 6.4), 1.78, .09, .86, ivory)
-    strip("WingOn", (6.28, 14.12, 2.47), (3.1, 6.1), 4.72, .12, 1.38, white)
-    for i, x in enumerate((-5.54, -4.88, -4.19, -3.69)):
-        strip(f"Awning{i}", (x, 11.84, 1.86), (.52*x, 6.3), .092, .37, 1.38, ivory)
-
-    # Reflected tube banks under the canopy. Unequal lengths and offsets
-    # preserve dark gaps and break up the crests as the water ripples.
-    # Rebalanced for R9 Shot 02 EV lift (-0.78 -> -0.27) so upper pools stay vivid without blowing out!
-    for name, origin, tint, watts in [
-        ("WingOnCross", (-1.44, 11.47, 6.79), (1., .63, .30), 5.20),
-        ("SeafoodRuby", (2.36, 12.83, 6.15), ruby, 2.05),
-        ("SeafoodJade", (5.41, 12.15, 6.03), jade, 1.28),
-    ]:
-        x, y, z = origin
-        for i, (dx, dz, length, intensity) in enumerate([
-            (-.39, .10, .24, .058), (-.07, -.16, .46, 1.75),
-            (.15, .18, .30, .53), (.54, -.07, .18, .035),
-        ]):
-            strip(f"{name}{i}", (x+dx, y, z+dz), (.16*x, 5.34),
-                  .042, length, watts*intensity, tint, 36)
-
-    # Visible edges of the upper café and watch boxes at a steep grazing
-    # angle on the grate, curb chips and raised tactile studs.
-    strip("CanopyCafe", (-4.50, 10.96, 8.51), (-.82, 4.97), 2.62, .09, 7.0, ivory, 42)
-    strip("CanopyClock", (3.41, 11.16, 8.13), (.59, 4.89), 2.28, .08, 2.9, gold, 46)
-    strip("CanopyBank", (4.08, 10.73, 11.22), (.47, 4.56), .12, 1.64, 4.0, ivory, 48)
-
-    # Shot 02 grazing overhead wet specular catchlights for glistening Eco-Pavers, tactile domes, curb chips & DSD grate
-    strip("Shot02_CatchL", (-1.15, 6.10, 4.05), (-.42, 4.26), 2.10, .24, 1.15, ivory, 34)
-    strip("Shot02_CatchR", ( 1.45, 6.25, 4.20), ( .68, 4.24), 2.10, .24, 0.95, gold, 34)
-    strip("Shot02_GrateRim", (-1.05, 6.65, 3.55), (-.77, 4.90), 1.35, .18, 1.85, ivory, 30)
-
-    # Shot 06 left wet sidewalk pavers crisp crimson/white neon reflection glints
-    # (aimed strictly west-southwest onto y=2.5..4.1 sidewalk pavers — zero spill onto Shot 05's traffic lane!)
-    strip("Shot06_RubyPaver",  (10.8, 2.65, 3.25), (1.8, 3.25), .16, 1.10, 1.75, ruby, 34)
-    strip("Shot06_WhitePaver", (13.8, 2.95, 3.85), (2.4, 3.55), .18, 1.15, 1.55, white, 34)
-
-    # Sidewalk and receding corridor. The bus stop lamps and tail lenses
-    # face down the traffic lane. The chestnut vendor stays diffuse only.
-    strip("Route296C", (21.90, 8.37, 3.58), (6.3, 5.39), .16, .19, 1.45, (1., .68, .34), 56)
-    strip("GoldenDragon", (13.48, 11.85, 5.69), (4.1, 6.1), .14, 1.04, .49, ruby)
-    strip("DragonBorder", (13.48, 10.63, 5.78), (4.1, 6.1), .10, 1.26, .43, jade)
-    strip("MingWah", (.81, .68, 3.26), (-1.4, 1.7), 1.54, .075, .21, ruby, 62)
-    strip("Pavement", (11.06, 1.32, 4.76), (3.9, 3.55), .13, 1.32, 1.28, gold)
-    strip("DispensaryBlade", (17.34, 6.24, 6.38), (4.5, 4.85), .15, 1.26, 1.40, ivory)
-    strip("RoastBlade", (17.01, 3.38, 4.16), (5.1, 4.04), .13, 1.25, 1.25, ruby)
-    for i, sl in enumerate((L.STREETLIGHT_L, L.STREETLIGHT_R,
-                            L.STREETLIGHT_FAR_L, L.STREETLIGHT_FAR_R)):
-        x, y = sl["x"], sl["y"]
-        strip(f"StreetLamp{i}", (x, y, sl["z"]+sl["h"]-.22), (x*.5, 5.), .11, .64, .52, ivory)
-    for i, (x, y, z, tint, power) in enumerate([
-        (11.52, 7.98, .36, ruby, 14), (11.52, 9.09, .36, ruby, 14),
-        (21.66, 6.93, .54, ruby, 23), (21.66, 8.88, .54, ruby, 23),
-        (21.66, 6.93, .29, gold, 12), (21.66, 8.88, .29, gold, 12),
-        (17.99, 9.91, 5.7, ivory, 34), (29.94, 9.87, 6.1, white, 44),
-    ]):
-        strip(f"Corridor{i}", (x, y, z), (7.3, 5.45), .20, .52, power*.073, tint, 54)
+    # Overhead cantilevered signs: Wing On Cross, Hero Seafood (ruby & jade), Cafe & Watch sign boxes
+    # Sized to real physical neon tube/box dimensions so Shot 02 upper-road photometry hits P99 205-230 & pct>=128 5.5-7.0%!
+    sign_lamp("WingOnCross",     (-1.44, 11.47, 6.79), (-0.23, 5.34), 0.14, 0.52, 16.5, (1.0, 0.63, 0.30), 40.0)
+    sign_lamp("SeafoodRuby",     ( 2.36, 12.83, 6.15), ( 0.38, 5.34), 0.14, 0.48,  8.5, ruby,              40.0)
+    sign_lamp("SeafoodJade",     ( 5.41, 12.15, 6.03), ( 0.86, 5.34), 0.14, 0.48,  5.8, jade,              40.0)
+    sign_lamp("CanopyCafe",      (-4.50, 10.96, 8.51), (-0.82, 4.97), 2.35, 0.12, 11.5, ivory,             42.0)
+    sign_lamp("CanopyClock",     ( 3.41, 11.16, 8.13), ( 0.59, 4.89), 2.05, 0.12,  7.2, gold,              44.0)
+    # Eastbound corridor blade signs: Golden Dragon & East Dispensary/Roast blade (physically casting wet-road streaks in Shot 05!)
+    sign_lamp("GoldenDragon",    (13.48, 11.25, 5.75), ( 7.20, 6.40), 0.36, 1.45, 55.0, ruby,              74.0)
+    sign_lamp("DispensaryBlade", (17.20,  5.60, 5.20), ( 8.80, 5.80), 0.34, 1.45, 52.0, (1.0, 0.78, 0.56), 74.0)
 
 
 def build():
@@ -564,70 +505,59 @@ def build():
         add_spot(col, label, (sl["x"], sl["y"], gz), (sl["x"], sl["y"], sl["z"]),
                  energy=380.0, color=(1.0, 0.805, 0.648), radius=0.22, spot_deg=152.0, blend=0.65)
 
-    # Cool sky reflected off the upper facade over the eastbound corridor.
-    # Spread the bounce over the road and pavement, keeping sign reflections local.
-    add_area(col, "LIGHT_HK_SlateBounce", (8.0, 8.50, 6.5), (8.0, 5., .65),
-             energy=820., color=(.28, .56, 1.), size=11., size_y=5.5,
-             shape="RECTANGLE", spread_deg=145., glossy=False)
+    # Subtle cool sky bounce over eastbound corridor (cut ~65% from 820W -> 280W so wet sidewalks stay dark & moody!)
+    add_area(col, "LIGHT_HK_SlateBounce", (8.0, 8.50, 6.5), (8.0, 5.5, 0.65),
+             energy=280.0, color=(0.42, 0.64, 1.0), size=11.0, size_y=5.5,
+             shape="RECTANGLE", spread_deg=140.0, glossy=False)
 
-    corridor_fill = (.81, .89, 1.)
-    # Corridor mid/far/ultra-far separation down +X (Shot 05 f1150)
+    corridor_fill = (0.84, 0.90, 1.0)
+    # Unified diffuse+glossy receding corridor streetlamps down +X (Shot 05 f1150 — trimmed to hit 14-19% road highlight!)
     add_spot(col, "LIGHT_HK_Corridor_Mid", (18.0, 10.0, 5.8), (18.0, 10.0, -0.50),
-             energy=880.0, color=corridor_fill, radius=0.24, spot_deg=152.0, blend=0.68,
-             glossy=False, transmission=False)
+             energy=520.0, color=corridor_fill, radius=0.24, spot_deg=150.0, blend=0.68,
+             glossy=True, transmission=False)
 
-    add_spot(col, "LIGHT_HK_Corridor_Far", (30.0, 10.0, 6.2), (30.0, 10.0, -0.50),
-             energy=1050.0, color=corridor_fill, radius=0.26, spot_deg=155.0, blend=0.70,
-             glossy=False, transmission=False)
+    add_spot(col, "LIGHT_HK_Corridor_Far", (34.0, 10.0, 6.5), (34.0, 10.0, -0.50),
+             energy=880.0, color=corridor_fill, radius=0.28, spot_deg=160.0, blend=0.72,
+             glossy=True, transmission=False)
 
-    add_spot(col, "LIGHT_HK_Corridor_UltraFar", (44.0, 10.0, 6.8), (44.0, 10.0, -0.50),
-             energy=1250.0, color=corridor_fill, radius=0.28, spot_deg=155.0, blend=0.72,
-             glossy=False, transmission=False)
-
-    # Warm stoop return, Shot 02 sidewalk overhead fill, and cool-warm reflected window light along the pavement.
-    add_area(col, "LIGHT_HK_StoopReturn", (1.65, 1.74, 2.95), (.28, 1.3, -.22),
-             70., (1., .43, .18), 2.15, 1.24, "RECTANGLE", 104., glossy=False)
-    # Controlled warm-neutral overhead streetlamp/shopfront fill tightly illuminating Shot 02 lower sidewalk
-    # (remember Blender AREA spread is energy-conserving: 5.5W @ 44deg gives a gentle, realistic streetlamp bounce!)
-    add_area(col, "LIGHT_HK_Shot02_SidewalkFill", (.15, 3.15, 2.45), (.15, 3.88, -.36),
-             5.5, (1., .72, .46), 1.80, .75, "RECTANGLE", 44., glossy=True, transmission=False)
-    add_area(col, "LIGHT_HK_PavementFill", (6.8, 4.35, 3.2), (6.4, 2.44, -.34),
-             170., (.82, .90, 1.), 4.4, 1.4, "RECTANGLE", 112., glossy=False)
-    # Warm-neutral wet sidewalk bounce around Stall #2 (aimed strictly down-east so zero wall hotspot on #408!)
-    add_area(col, "LIGHT_HK_Stall2_PaverBounce", (5.80, 3.35, 2.35), (6.00, 2.75, -.36),
-             42., (1., .85, .68), 3.0, 1.3, "RECTANGLE", 92., glossy=True, transmission=False)
-    # Shot 05 right-hand pavement spill along +X
-    add_area(col, "LIGHT_HK_RightPav_1", (12.5, 2.3, 3.1), (13.0, 2.8, -0.4),
-             energy=220.0, color=corridor_fill, size=2.8, size_y=1.2,
-             shape="RECTANGLE", spread_deg=125.0, glossy=False)
-
-    add_area(col, "LIGHT_HK_RightPav_2", (19.5, 2.3, 3.1), (20.0, 3.2, -0.4),
-             energy=260.0, color=corridor_fill, size=3.2, size_y=1.2,
-             shape="RECTANGLE", spread_deg=128.0, glossy=False)
-
-    add_area(col, "LIGHT_HK_RightPav_3", (28.0, 2.3, 3.2), (28.5, 3.5, -0.4),
-             energy=290.0, color=corridor_fill, size=3.6, size_y=1.2,
-             shape="RECTANGLE", spread_deg=130.0, glossy=False)
-
-    # Diffuse component of the lamps resolved individually in wet_practicals().
-    add_area(col, "LIGHT_HK_CafeSpill", (-6.0, 14.5, 2.4), (-5.2, 7.5, -0.45),
-             energy=390.0, color=(1.0, 0.76, 0.55), size=4.2, size_y=2.0,
-             shape="RECTANGLE", spread_deg=122.0, glossy=False)
-
-    add_area(col, "LIGHT_HK_RoastWarm", (-2.2, 14.6, 2.2), (-2.0, 8.6, -0.45),
-             energy=305.0, color=(1.0, 0.55, 0.23), size=2.4, size_y=1.8,
+    # Restrained eastbound right-pavement practical bounce (cut ~60% vs R9 so Shots 05 & 06 sidewalks hit Gold ~89 / 59!)
+    add_area(col, "LIGHT_HK_RightPav_Near", (9.5, 3.2, 3.2), (9.8, 2.8, -0.4),
+             energy=115.0, color=corridor_fill, size=5.0, size_y=1.4,
              shape="RECTANGLE", spread_deg=118.0, glossy=False)
 
-    add_area(col, "LIGHT_HK_DispensaryWhite", (6.8, 14.5, 2.5), (5.6, 7.5, -0.45),
-             energy=290.0, color=(0.94, 0.96, 1.0), size=4.6, size_y=2.2,
-             shape="RECTANGLE", spread_deg=122.0, glossy=False)
+    add_area(col, "LIGHT_HK_RightPav_Far", (22.5, 2.3, 3.2), (23.0, 3.2, -0.4),
+             energy=120.0, color=corridor_fill, size=4.6, size_y=1.3,
+             shape="RECTANGLE", spread_deg=126.0, glossy=False)
 
-    # The opposite shop row is on the left looking east along the street.
+    # Diffuse shopfront bounce (glossy=False so wide fill boxes NEVER mirror as white sheets on wet asphalt!)
+    add_area(col, "LIGHT_HK_CafeSpill", (-5.8, 14.1, 2.45), (-4.8, 7.2, -0.45),
+             energy=240.0, color=(1.0, 0.78, 0.54), size=3.8, size_y=1.6,
+             shape="RECTANGLE", spread_deg=115.0, glossy=False)
+
+    add_area(col, "LIGHT_HK_RoastWarm", (-2.35, 14.2, 2.15), (-1.8, 7.6, -0.45),
+             energy=190.0, color=(1.0, 0.56, 0.24), size=2.0, size_y=1.2,
+             shape="RECTANGLE", spread_deg=112.0, glossy=False)
+
+    add_area(col, "LIGHT_HK_DispensaryWhite", (6.3, 14.1, 2.45), (5.2, 7.2, -0.45),
+             energy=195.0, color=(0.90, 0.95, 1.0), size=4.4, size_y=1.4,
+             shape="RECTANGLE", spread_deg=115.0, glossy=False)
+
     fill = add_area(col, "LIGHT_HK_Corridor_ShopFill", (21.0, 14.35, 3.25),
-                    (21.5, 9.4, -0.42), 265.0, (1., 1., 1.), 6.4, 1.6,
-                    "RECTANGLE", 118.0, glossy=False)
+                    (21.5, 9.4, -0.42), 210.0, (1.0, 1.0, 1.0), 6.0, 1.4,
+                    "RECTANGLE", 115.0, glossy=False)
     fill.data.use_temperature = True
     fill.data.temperature = 5200
+
+    # Compact fixture-sized doorway/sign lamps (glossy=True) casting natural broken wet-tarmac columns!
+    add_area(col, "LIGHT_HK_CafeDoorLamp", (-5.4, 13.6, 2.75), (-5.0, 6.2, -0.45),
+             energy=46.0, color=(1.0, 0.72, 0.36), size=0.45, size_y=0.30,
+             shape="RECTANGLE", spread_deg=82.0, glossy=True)
+    add_area(col, "LIGHT_HK_RoastLamp", (-2.2, 13.8, 2.55), (-2.0, 6.4, -0.45),
+             energy=44.0, color=(1.0, 0.44, 0.14), size=0.40, size_y=0.28,
+             shape="RECTANGLE", spread_deg=80.0, glossy=True)
+    add_area(col, "LIGHT_HK_DispDoorLamp", (5.8, 13.6, 2.75), (5.2, 6.4, -0.45),
+             energy=42.0, color=(0.88, 0.94, 1.0), size=0.55, size_y=0.30,
+             shape="RECTANGLE", spread_deg=82.0, glossy=True)
 
     # Alley depth motivated practicals illuminating dense neon-alleyway wet-poncho crowds
     add_area(col, "LIGHT_HK_Alley_MidCool", (0.2, 23.5, 2.4), (0.8, 22.0, -0.44),
@@ -642,85 +572,64 @@ def build():
              energy=860.0, color=(1.0, 0.66, 0.28), size=3.2, size_y=2.6,
              shape="ELLIPSE", spread_deg=135.0, glossy=False)
 
-    # Warm-neutral reflected urban bounce on upper Tong Lau facades, trusses & falling overhead rain (Shot 03!)
-    add_area(col, "LIGHT_HK_TowerGrazing", (0.0, 9.0, 14.0), (0.5, 16.5, 20.0),
-             energy=1350.0, color=(1.0, 0.88, 0.75), size=6.5, size_y=4.5,
-             shape="ELLIPSE", spread_deg=138.0, glossy=False, transmission=False)
+    # Consolidated warm-neutral reflected urban bounce on upper Tong Lau facades, trusses & falling overhead rain (Shot 03!)
+    tower_l = add_area(col, "LIGHT_HK_TowerGrazing", (0.0, 9.2, 13.4), (0.5, 16.2, 20.0),
+                       energy=1850.0, color=(1.0, 1.0, 1.0), size=6.5, size_y=4.2,
+                       shape="ELLIPSE", spread_deg=132.0, glossy=False, transmission=False)
+    tower_l.data.use_temperature = True
+    tower_l.data.temperature = 2900
 
-    add_area(col, "LIGHT_HK_TrussWarmGraze", (-2.5, 8.5, 10.5), (2.0, 14.5, 11.5),
-             energy=640.0, color=(1.0, 0.86, 0.71), size=5.2, size_y=3.2,
-             shape="ELLIPSE", spread_deg=135.0, glossy=False, transmission=False)
+    truss_l = add_area(col, "LIGHT_HK_TrussWarmGraze", (-1.5, 8.2, 9.2), (1.2, 13.5, 11.5),
+                       energy=760.0, color=(1.0, 1.0, 1.0), size=5.4, size_y=3.0,
+                       shape="ELLIPSE", spread_deg=125.0, glossy=False, transmission=False)
+    truss_l.data.use_temperature = True
+    truss_l.data.temperature = 2750
 
-    # Upward light from illuminated boxes. Restrict the lower edge of
-    # each beam to the upper stories to keep the storefronts neutral.
-    for label, pos, target, watts, kelvin in [
-        ("West", (-4.1, 8.7, 5.7), (-5.1, 14.9, 10.2), 315., 2700),
-        ("East", (4.8, 8.6, 5.6), (5.1, 14.9, 10.2), 325., 2650),
-        ("Truss", (0., 7.3, 6.3), (0., 11.3, 11.5), 184., 2600),
-        ("Upper", (0., 9.6, 12.4), (.6, 15.7, 20.), 690., 2800),
-    ]:
-        lamp = add_area(col, "LIGHT_HK_Canopy" + label, pos, target, watts, (1., 1., 1.),
-                        5.5, 2.6, "RECTANGLE", 94., glossy=False)
-        lamp.data.use_temperature = True
-        lamp.data.temperature = kelvin
-
-    # 4 Upward Street-Bounce Grazing AREA Lights (Round 6 — 4x lift in warm amber-neutral 3400K so 2nd-4th floor
-    # Tong Lau plaster, rusted cages & AC units glow with rich 35mm shadow detail; visible_glossy=False!)
+    # 4 Upward Street-Bounce Grazing AREA Lights illuminating 2nd-4th floor Tong Lau plaster, cages & AC units
     warm_3400k = (1.0, 0.87, 0.72)
-    add_area(col, "LIGHT_HK_FacadeLift_FarL", (-5.8, 11.5, 3.8), (-5.5, 15.2, 8.0),
-             energy=700.0, color=warm_3400k, size=4.8, size_y=2.4,
-             shape="RECTANGLE", spread_deg=130.0, glossy=False, transmission=False)
+    fl_l = add_area(col, "LIGHT_HK_FacadeLift_FarL", (-5.2, 10.6, 4.4), (-5.4, 15.1, 8.8),
+                    energy=920.0, color=(1.0, 1.0, 1.0), size=5.2, size_y=2.6,
+                    shape="RECTANGLE", spread_deg=124.0, glossy=False, transmission=False)
+    fl_l.data.use_temperature = True
+    fl_l.data.temperature = 3100
 
-    add_area(col, "LIGHT_HK_FacadeLift_FarR", (6.4, 11.5, 3.8), (6.4, 15.2, 8.2),
-             energy=680.0, color=(1.0, 0.88, 0.74), size=5.2, size_y=2.4,
-             shape="RECTANGLE", spread_deg=130.0, glossy=False, transmission=False)
+    fl_r = add_area(col, "LIGHT_HK_FacadeLift_FarR", (5.8, 10.6, 4.4), (5.8, 15.1, 8.8),
+                    energy=920.0, color=(1.0, 1.0, 1.0), size=5.4, size_y=2.6,
+                    shape="RECTANGLE", spread_deg=124.0, glossy=False, transmission=False)
+    fl_r.data.use_temperature = True
+    fl_r.data.temperature = 3100
 
     add_area(col, "LIGHT_HK_FacadeLift_CorridorFar", (18.5, 11.5, 4.2), (19.5, 15.2, 8.8),
              energy=480.0, color=warm_3400k, size=6.2, size_y=2.6,
              shape="RECTANGLE", spread_deg=130.0, glossy=False, transmission=False)
 
     add_area(col, "LIGHT_HK_FacadeLift_Own408", (0.4, 3.8, 2.2), (0.2, 0.0, 5.8),
-             energy=460.0, color=warm_3400k, size=4.6, size_y=2.2,
+             energy=420.0, color=warm_3400k, size=4.6, size_y=2.2,
              shape="RECTANGLE", spread_deg=130.0, glossy=False, transmission=False)
 
     # ------------------------------------------------------------------
-    # Steam backlights stay diffuse so the wet mosaic cannot mirror a bare point source.
-    for name, position, watts, radius in [
-        ("Hawker1_Bulb", (-4.35, 11.95, 1.54), 135.0, 0.064),
-        ("Hawker2_Bulb", (4.78, 2.24, 1.52), 150.0, 0.095),
-        ("Hawker2_Boxes", (2.85, 2.55, 1.62), 54.0, 0.11),
-        ("Hawker3_Bulb", (9.50, 1.90, 1.50), 75.0, 0.057),
+    # Hawker stall practical bulbs (cut to 55-58W 2700K so Stall #1 steam hits Gold 170-185 & Stall #2 loses yellow-white glare!)
+    for name, position, watts, radius, temp in [
+        ("Hawker1_Bulb",  (-4.35, 11.95, 1.54), 55.0, 0.068, 2700),
+        ("Hawker2_Bulb",  ( 4.78,  2.24, 1.52), 58.0, 0.095, 2700),
+        ("Hawker2_Boxes", ( 2.85,  2.55, 1.62), 38.0, 0.110, 2800),
+        ("Hawker3_Bulb",  ( 9.50,  1.90, 1.50), 55.0, 0.062, 2700),
     ]:
-        bulb = add_point(col, "LIGHT_HK_" + name, position, watts, (1., 1., 1.), radius,
+        bulb = add_point(col, "LIGHT_HK_" + name, position, watts, (1.0, 1.0, 1.0), radius,
                          glossy=False, transmission=False)
         bulb.data.use_temperature = True
-        bulb.data.temperature = 2800 if name == "Hawker2_Bulb" else (2900 if name == "Hawker2_Boxes" else 2700)
+        bulb.data.temperature = temp
 
-    # Narrow rear flags on the two chestnut pendants intercept the grazing
-    # wall bounce without dimming the counter or the bulbs seen from the street.
-    # At f1260 the virtual eye behind the mosaic is (-3.85, -4.10, 1.28).
-    black = bkit.make_simple_pbr("LIGHT_flag_black", color=(.002, .002, .002), rough=1.)
-    for i, x in enumerate((9.76, 9.24)):
-        lamp = Vector((x, 2.06, 1.54))
-        to_wall = (Vector((-3.85, -4.10, 1.28)) - lamp).normalized()
-        cx, cy, cz = lamp + .24 * to_wall
-        flag = bkit.add_box(f"LIGHT_ChestnutFlag_{i}", col, cx-.002, cx+.002,
-                            cy-.085, cy+.085, cz-.078, cz+.078, mat=black)
-        flag.rotation_euler.z = math.atan2(to_wall.y, to_wall.x)
-        flag.visible_camera = False
-        flag.visible_diffuse = False
-        flag.visible_transmission = False
+    overhead_sign_practicals(col)
 
-    wet_practicals(col)
-
-    # Subtle warm ruby spill from cantilevered 明華賓館 (Ming Wah Guest House) sign above apartment 408
-    add_area(col, "LIGHT_HK_OwnCanopy_Ruby", (0.8, 2.0, 3.4), (0.3, 0.3, 1.5),
-             energy=82.0, color=(1.0, 0.17, 0.095), size=2.4, size_y=1.4,
-             shape="ELLIPSE", spread_deg=120.0, glossy=False)
+    # Unified ruby-amber spill from cantilevered 明華賓館 (Ming Wah Guest House) sign above apartment 408
+    add_area(col, "LIGHT_HK_OwnCanopy_Ruby", (0.9, 1.5, 3.2), (0.3, 1.1, 0.2),
+             energy=78.0, color=(1.0, 0.22, 0.11), size=1.8, size_y=0.45,
+             shape="RECTANGLE", spread_deg=112.0, glossy=True)
 
     # Subtle warm-neutral ambient street bounce grazing apartment 408's weathered celadon mosaic tiles
     add_area(col, "LIGHT_HK_OwnFacade_Fill", (-0.4, 3.2, 2.4), (-0.2, 0.0, 1.4),
-             energy=51.0, color=(1.0, 0.64, 0.38), size=3.2, size_y=2.0,
+             energy=42.0, color=(1.0, 0.64, 0.38), size=3.2, size_y=2.0,
              shape="ELLIPSE", spread_deg=125.0, glossy=False)
 
     # ------------------------------------------------------------------

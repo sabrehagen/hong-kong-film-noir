@@ -162,44 +162,53 @@ def gen_pharmacy_box_atlas():
     img = Image.new("RGB", (sz, sz), (234, 236, 234))
     dr = ImageDraw.Draw(img)
 
-    # 16 authentic bright HK dispensary medicine carton specs: (bg, band, text_col, cjk, eng)
+    # 16 authentic vibrant HK dispensary OTC medicine carton specs: (bg, band, text_col, cjk, eng, has_cross)
+    # Vivid reds, greens, yellows, oranges, crisp white-with-red-cross/stripes (NEVER pale tall bookshop spines!)
     specs = [
-        ((242, 244, 242), (196, 28, 24),   (186, 24, 22),   "枇杷膏", "SYRUP"),
-        ((238, 242, 238), (22, 136, 68),   (18, 108, 52),   "保濟丸", "HERBAL"),
-        ((244, 244, 240), (24, 82, 168),   (20, 66, 144),   "清熱酷", "COOL"),
-        ((238, 204, 62),  (176, 26, 22),   (152, 20, 18),   "萬金油", "BALM"),
-        ((240, 244, 248), (28, 76, 164),   (22, 62, 138),   "幸福傷風", "COLD"),
-        ((242, 242, 236), (224, 118, 28),  (186, 84, 18),   "維他命", "VIT C"),
-        ((204, 34, 30),   (244, 242, 236), (248, 246, 240), "活絡油", "OIL"),
-        ((244, 244, 242), (34, 128, 86),   (26, 102, 68),   "止痛餅", "RELIEF"),
-        ((32, 96, 174),   (244, 246, 248), (248, 250, 252), "感冒靈", "FLU"),
-        ((240, 236, 222), (186, 32, 26),   (164, 24, 20),   "人參精", "GINSENG"),
-        ((242, 246, 244), (196, 34, 30),   (176, 28, 24),   "胃仙U",  "STOMACH"),
-        ((28, 142, 118),  (244, 246, 242), (248, 250, 246), "喉糖",   "THROAT"),
-        ((244, 240, 236), (194, 42, 48),   (174, 30, 36),   "白鳳丸", "TONIC"),
-        ((238, 242, 238), (28, 126, 78),   (22, 98, 60),    "藥貼",   "PATCH"),
-        ((240, 242, 246), (54, 92, 172),   (36, 68, 142),   "安神丸", "SLEEP"),
-        ((244, 238, 218), (192, 122, 28),  (132, 68, 16),   "藥材茶", "HERB TEA"),
+        ((212, 28, 24),   (246, 242, 232), (250, 246, 238), "枇杷膏", "SYRUP",    False),
+        ((244, 244, 240), (206, 24, 22),   (186, 20, 18),   "必理痛", "PAIN",     True),
+        ((22, 132, 66),   (246, 244, 234), (248, 248, 240), "保濟丸", "HERBAL",   False),
+        ((240, 198, 38),  (186, 24, 20),   (156, 18, 16),   "萬金油", "BALM",     False),
+        ((244, 246, 248), (24, 86, 178),   (20, 68, 148),   "幸福傷風", "COLD",    True),
+        ((232, 112, 22),  (248, 244, 234), (250, 248, 242), "維他命", "VIT C",    False),
+        ((198, 24, 28),   (242, 204, 62),  (250, 242, 212), "活絡油", "OIL",      False),
+        ((244, 246, 242), (24, 140, 82),   (18, 108, 62),   "止痛貼", "PATCH",    True),
+        ((28, 88, 178),   (244, 246, 248), (248, 250, 252), "感冒靈", "FLU",      False),
+        ((238, 226, 186), (192, 28, 24),   (168, 22, 18),   "人參精", "GINSENG",  False),
+        ((246, 246, 244), (210, 28, 24),   (186, 24, 20),   "胃仙U",  "GASTRIC",  True),
+        ((22, 148, 122),  (246, 248, 244), (250, 252, 248), "喉糖",   "LOZENGE",  False),
+        ((228, 44, 52),   (248, 244, 238), (250, 248, 242), "白鳳丸", "TONIC",    False),
+        ((236, 244, 232), (28, 134, 64),   (20, 102, 48),   "藥膏",   "CREAM",    True),
+        ((244, 208, 52),  (26, 82, 162),   (22, 64, 134),   "維B丸",  "VIT B",    False),
+        ((178, 30, 24),   (238, 198, 72),  (248, 236, 188), "驅風油", "MEDICATED",False),
     ]
-    f_cjk = get_font(44, serif=True)
-    f_eng = get_font(22, serif=False)
+    f_cjk = get_font(48, serif=True)
+    f_eng = get_font(24, serif=False)
 
-    for idx, (bg, band, tcol, cjk, eng) in enumerate(specs):
+    for idx, (bg, band, tcol, cjk, eng, has_cross) in enumerate(specs):
         r, c = idx // 4, idx % 4
         x0, y0 = c * cell, r * cell
         x1, y1 = x0 + cell, y0 + cell
         dr.rectangle([x0, y0, x1, y1], fill=bg)
-        dr.rectangle([x0 + 4, y0 + 4, x1 - 4, y1 - 4], outline=band, width=4)
-        if idx % 3 == 0:
-            dr.rectangle([x0 + 8, y0 + 12, x1 - 8, y0 + 58], fill=band)
-            dr.rectangle([x0 + 8, y1 - 42, x1 - 8, y1 - 12], fill=band)
+        dr.rectangle([x0 + 3, y0 + 3, x1 - 3, y1 - 3], outline=band, width=5)
+        if has_cross:
+            # Bold pharmaceutical header band + red/colored medical cross emblem
+            dr.rectangle([x0 + 8, y0 + 10, x1 - 8, y0 + 62], fill=band)
+            cx_m, cy_m = x0 + 46, y0 + 36
+            dr.rectangle([cx_m - 16, cy_m - 5, cx_m + 16, cy_m + 5], fill=(250, 250, 248))
+            dr.rectangle([cx_m - 5, cy_m - 16, cx_m + 5, cy_m + 16], fill=(250, 250, 248))
+            dr.rectangle([x0 + 10, y1 - 46, x1 - 10, y1 - 10], fill=band)
+        elif idx % 3 == 0:
+            dr.rectangle([x0 + 8, y0 + 10, x1 - 8, y0 + 54], fill=band)
+            dr.rectangle([x0 + 8, y1 - 46, x1 - 8, y1 - 10], fill=band)
         elif idx % 3 == 1:
-            dr.rectangle([x0 + 8, y0 + 12, x1 - 8, y0 + 42], fill=band)
-            dr.ellipse([x0 + cell // 2 - 20, y0 + 152, x0 + cell // 2 + 20, y0 + 192], fill=band)
+            dr.rectangle([x0 + 8, y0 + 10, x1 - 8, y0 + 44], fill=band)
+            dr.ellipse([x0 + cell // 2 - 22, y0 + 150, x0 + cell // 2 + 22, y0 + 194], fill=band)
         else:
-            dr.rectangle([x0 + 10, y0 + 154, x1 - 10, y1 - 14], fill=band)
-        _draw_text_centered(dr, cjk, f_cjk, x0 + cell * 0.5, y0 + cell * 0.42, tcol)
-        _draw_text_centered(dr, eng, f_eng, x0 + cell * 0.5, y0 + cell * 0.72, tcol if idx % 3 != 2 else bg)
+            dr.rectangle([x0 + 10, y0 + 152, x1 - 10, y1 - 12], fill=band)
+        _draw_text_centered(dr, cjk, f_cjk, x0 + cell * 0.5, y0 + cell * 0.44, tcol)
+        eng_col = (250, 250, 248) if has_cross else (tcol if idx % 3 != 2 else bg)
+        _draw_text_centered(dr, eng, f_eng, x0 + cell * 0.5, y0 + cell * 0.78 if has_cross else y0 + cell * 0.72, eng_col)
 
     arr = np.asarray(img, dtype=np.float32)
     n = fbm_noise(sz, sz, scales=(8, 24), seed=71)
@@ -520,25 +529,22 @@ def _apply_weathering_frame(arr_rgb, seed, grime_amt=0.44, rust_amt=0.58, edge_d
     return np.clip(out, 0, 255)
 
 
-def acrylic(base, seed, vertical=False, warm_white=False, grime_amt=0.58, rust_amt=0.80, dim_tube_idx=None):
-    """Aged 40-year-old Mong Kok backlit acrylic sheet:
-      - Aged warm sepia-parchment backlight (RGB 235/185/125) globally, OR warm-white 4400K
-        (RGB 246/232/204) ONLY for ground-floor pharmacy fascia (warm_white=True).
-      - Crisp dark rust-brown corrosion & rainwater drips bleeding 12-22% inward from
-        corroded metal frame edges (rich rust-brown patina, NEVER pitch-black smoke!).
-      - Restrained darkened vignette corners, horizontal fluorescent-tube hot bands, and local dirty spots!
+def acrylic(
+    base, seed, vertical=False, warm_white=False, grime_amt=0.58, rust_amt=0.80,
+    dim_tube_idx=None, tint_rgb=None, top_streak_boost=1.0, corner_grime_boost=1.0, emit_scale=1.0,
+):
+    """Aged 40-year-old Mong Kok backlit acrylic sheet with per-sign color temperature & patina:
+      - Varied fluorescent temperatures per sign via tint_rgb (warm aged ivory, cool yellowed-white,
+        cool grey-white fluorescent, warm amber, etc. — kills uniform peach-orange look!)
+      - Heavy rainwater streaks, corner grime & dark rust-brown corrosion bleeding inward from frame.
     """
     raw = np.asarray(base, dtype=np.float32)
     h, w = raw.shape[:2]
-    # Aged 40-year-old Mong Kok backlit acrylic sheet (Round 9 dirty ivory-cream parchment — Gold 03 calibrated!):
-    #   - Aged dirty water-stained ivory-cream parchment (2900-3400K: RGB 240/224/186 — NOT peach-orange!)
-    #   - Crisp 35-50% corner/border grime & dark vertical rainwater rust streaks (keeps entire sign readable!)
-    #   - Uneven horizontal fluorescent tube dimming (brighter ivory-cream center bands, dingy darkened corners)!
     aged = _apply_weathering_frame(
         raw, seed,
-        grime_amt=0.28 if warm_white else 0.44,
-        rust_amt=0.54 if warm_white else 0.78,
-        edge_dark=0.22 if warm_white else 0.40,
+        grime_amt=0.28 if warm_white else max(0.46, grime_amt * 0.78),
+        rust_amt=0.54 if warm_white else max(0.80, rust_amt),
+        edge_dark=0.22 if warm_white else 0.46,
     )
     yy, xx = np.mgrid[:h, :w].astype(np.float32)
     min_dim = float(min(w, h))
@@ -548,67 +554,70 @@ def acrylic(base, seed, vertical=False, warm_white=False, grime_amt=0.58, rust_a
 
     grains = fbm_noise(h, w, scales=(3, 8, 20, 48), weights=(0.24, 0.28, 0.28, 0.20), seed=seed + 27)
     blotch = fbm_noise(h, w, scales=(12, 32, 80), weights=(0.40, 0.38, 0.22), seed=seed + 91)
-    stain = vertical_streaks(h, w, seed=seed + 12, strength=1.55 if not warm_white else 0.85)
+    stain = vertical_streaks(h, w, seed=seed + 12, strength=(0.85 if warm_white else 1.75 * top_streak_boost))
 
-    # Crisp rusty corrosion & rainwater drip bleed inward from corroded steel bezel (14-20% border reach!)
-    bleed_reach = 0.105 if warm_white else 0.175
-    frame_bleed = np.clip((bleed_reach - edge) / bleed_reach + (grains - 0.50) * 0.72, 0.0, 1.0)
-    frame_bleed = np.power(frame_bleed, 1.75)
-    top_bleed = np.clip((0.20 - top_d) / 0.20 + (stain - 0.38) * 0.85 + (grains - 0.50) * 0.52, 0.0, 1.0)
-    top_bleed = np.power(top_bleed, 1.85) * (0.42 if warm_white else 0.72)
-    bot_bleed = np.clip((0.14 - bot_d) / 0.14 + (grains - 0.48) * 0.65, 0.0, 1.0)
-    bot_bleed = np.power(bot_bleed, 1.90) * (0.30 if warm_white else 0.58)
-    rust_bleed = np.clip(np.maximum.reduce((frame_bleed * (0.48 if warm_white else 0.76), top_bleed, bot_bleed)), 0.0, 1.0)
+    # Crisp rusty corrosion & rainwater drip bleed inward from corroded steel bezel (16-24% border reach!)
+    bleed_reach = 0.105 if warm_white else 0.195
+    frame_bleed = np.clip((bleed_reach - edge) / bleed_reach + (grains - 0.50) * 0.76, 0.0, 1.0)
+    frame_bleed = np.power(frame_bleed, 1.65)
+    top_reach = 0.24 * min(1.35, top_streak_boost)
+    top_bleed = np.clip((top_reach - top_d) / top_reach + (stain - 0.34) * 0.95 + (grains - 0.50) * 0.54, 0.0, 1.0)
+    top_bleed = np.power(top_bleed, 1.70) * (0.42 if warm_white else min(0.92, 0.76 * top_streak_boost))
+    bot_bleed = np.clip((0.16 - bot_d) / 0.16 + (grains - 0.48) * 0.65, 0.0, 1.0)
+    bot_bleed = np.power(bot_bleed, 1.85) * (0.30 if warm_white else 0.62)
+    rust_bleed = np.clip(np.maximum.reduce((frame_bleed * (0.48 if warm_white else 0.80), top_bleed, bot_bleed)), 0.0, 1.0)
 
-    # Authentic 35-50% dingy corner grime vignette (darkened weathered corners, bright readable warm-ivory center!)
+    # Authentic 40-58% dingy corner grime vignette (darkened weathered corners, uneven worn fluorescent!)
     yn = (yy / max(1.0, float(h - 1))) * 2.0 - 1.0
     xn = (xx / max(1.0, float(w - 1))) * 2.0 - 1.0
-    corner_vig = np.clip((xn * xn * 0.62 + yn * yn * 0.62) - 0.36, 0.0, 1.0)
-    corner_vig = np.power(corner_vig, 1.35) * (0.22 if warm_white else 0.44)
+    corner_vig = np.clip((xn * xn * 0.65 + yn * yn * 0.65) - 0.32, 0.0, 1.0)
+    corner_vig = np.power(corner_vig, 1.28) * (0.22 if warm_white else min(0.68, 0.48 * corner_grime_boost))
 
     # Uneven horizontal fluorescent tube dimming (brighter center bands, darker dingy corners & ballast ends!)
     axis = xx / max(1.0, float(w)) if vertical else yy / max(1.0, float(h))
     cross_axis = yy / max(1.0, float(h)) if vertical else xx / max(1.0, float(w))
-    center_boost = 0.80 + 0.28 * np.exp(-((axis - 0.50) ** 2) / 0.115)
-    tube_bands = (0.76 + 0.26 * np.sin(axis * 2.0 * math.pi * 2.0 - math.pi * 0.5)) * center_boost
-    burnt_end = np.exp(-((cross_axis - (0.11 if seed % 2 == 0 else 0.89)) ** 2) / 0.048) * (0.28 if not warm_white else 0.12)
+    center_boost = 0.78 + 0.26 * np.exp(-((axis - 0.50) ** 2) / 0.115)
+    tube_bands = (0.74 + 0.28 * np.sin(axis * 2.0 * math.pi * 2.0 - math.pi * 0.5)) * center_boost
+    burnt_end = np.exp(-((cross_axis - (0.11 if seed % 2 == 0 else 0.89)) ** 2) / 0.052) * (0.34 if not warm_white else 0.12)
     tube_bands *= (1.0 - burnt_end)
     if dim_tube_idx is not None:
-        tube_dim = np.exp(-((axis - (0.28 if dim_tube_idx == 0 else 0.72)) ** 2) / 0.045)
-        tube_bands *= (1.0 - 0.36 * tube_dim)
-    dirty_spots = np.clip((blotch - 0.52) * 2.6, 0.0, 1.0) * (0.18 if warm_white else 0.34)
+        tube_dim = np.exp(-((axis - (0.28 if dim_tube_idx == 0 else 0.72)) ** 2) / 0.048)
+        tube_bands *= (1.0 - 0.42 * tube_dim)
+    dirty_spots = np.clip((blotch - 0.48) * 2.7, 0.0, 1.0) * (0.18 if warm_white else 0.42)
 
     trans = np.clip((aged.mean(2) + 1.0) / (raw.mean(2) + 1.0), 0.0, 1.0)
-    light = tube_bands * (1.0 - 0.24 * stain - dirty_spots * 0.62) + 0.08 * (grains - 0.5)
-    light *= (1.0 - 0.38 * rust_bleed - 0.62 * corner_vig - 0.36 * np.maximum(0.0, 0.84 - trans))
-    light = np.clip(light, 0.26 if warm_white else 0.24, 1.04)
+    light = tube_bands * (1.0 - 0.30 * stain - dirty_spots * 0.68) + 0.08 * (grains - 0.5)
+    light *= (1.0 - 0.44 * rust_bleed - 0.66 * corner_vig - 0.40 * np.maximum(0.0, 0.84 - trans))
+    light = np.clip(light, 0.22 if warm_white else 0.18, 1.00) * emit_scale
 
     # Paint/ink transmission mask: dark calligraphy stays crisp & opaque; red ink glows deep crimson!
     lum = raw.mean(2)
     ink = np.clip((182.0 - lum) / 88.0, 0.0, 1.0)[..., None]
-    # Aged water-stained ivory-cream parchment (2900-3400K: RGB 240/224/186 — ZERO saturated peach-orange!)
-    parchment_rgb = np.array([244.0, 232.0, 206.0], dtype=np.float32) if warm_white else np.array([240.0, 224.0, 186.0], dtype=np.float32)
-    rust_stain_rgb = np.array([92.0, 46.0, 20.0], dtype=np.float32)
-    dirty_corner_rgb = np.array([138.0, 114.0, 76.0], dtype=np.float32)
-    soot_spot_rgb = np.array([118.0, 98.0, 68.0], dtype=np.float32)
+    if tint_rgb is not None:
+        parchment_rgb = np.array(tint_rgb, dtype=np.float32)
+    else:
+        parchment_rgb = np.array([244.0, 232.0, 206.0], dtype=np.float32) if warm_white else np.array([234.0, 222.0, 192.0], dtype=np.float32)
+    rust_stain_rgb = np.array([86.0, 42.0, 18.0], dtype=np.float32)
+    dirty_corner_rgb = np.array([116.0, 100.0, 74.0], dtype=np.float32)
+    soot_spot_rgb = np.array([98.0, 86.0, 68.0], dtype=np.float32)
 
-    # Rich rainwater rust bleed + dirty sepia-brown corners & water-stain blotches!
-    acrylic_col = parchment_rgb[None, None, :] * (1.0 - rust_bleed[..., None] * 0.66) + rust_stain_rgb[None, None, :] * (rust_bleed[..., None] * 0.66)
-    acrylic_col = acrylic_col * (1.0 - corner_vig[..., None] * 0.48) + dirty_corner_rgb[None, None, :] * (corner_vig[..., None] * 0.42)
-    acrylic_col = acrylic_col * (1.0 - dirty_spots[..., None] * 0.42) + soot_spot_rgb[None, None, :] * (dirty_spots[..., None] * 0.42)
+    # Rich rainwater rust bleed + dirty corners & water-stain blotches!
+    acrylic_col = parchment_rgb[None, None, :] * (1.0 - rust_bleed[..., None] * 0.72) + rust_stain_rgb[None, None, :] * (rust_bleed[..., None] * 0.72)
+    acrylic_col = acrylic_col * (1.0 - corner_vig[..., None] * 0.54) + dirty_corner_rgb[None, None, :] * (corner_vig[..., None] * 0.44)
+    acrylic_col = acrylic_col * (1.0 - dirty_spots[..., None] * 0.48) + soot_spot_rgb[None, None, :] * (dirty_spots[..., None] * 0.44)
 
-    # Red ink transmits rich dark backlit crimson (~0.48), black ink stays crisp dark (~0.15)
+    # Red ink transmits rich dark backlit crimson (~0.45), black ink stays crisp dark (~0.13)
     redness = np.clip((raw[:, :, 0] - np.maximum(raw[:, :, 1], raw[:, :, 2])) / 110.0, 0.0, 1.0)[..., None]
-    ink_rgb = raw * (0.15 + 0.44 * redness)
+    ink_rgb = raw * (0.13 + 0.42 * redness)
     rgb = (1.0 - ink) * acrylic_col + ink * ink_rgb
 
     emit = rgb * light[..., None]
     emit[edge < 0.036] = 0.0
 
-    # Aged diffuse face matches dirty ivory-cream parchment + crusty dark rust-brown frame bleed!
-    diff = raw * 0.40 + aged * 0.60
-    diff = diff * (1.0 - rust_bleed[..., None] * 0.58) + rust_stain_rgb[None, None, :] * (rust_bleed[..., None] * 0.58)
-    diff *= (1.0 - corner_vig[..., None] * 0.28 - dirty_spots[..., None] * 0.22)
+    # Aged diffuse face matches per-sign acrylic tint + crusty dark rust-brown frame bleed!
+    diff = raw * 0.36 + aged * 0.64
+    diff = diff * (1.0 - rust_bleed[..., None] * 0.64) + rust_stain_rgb[None, None, :] * (rust_bleed[..., None] * 0.64)
+    diff *= (1.0 - corner_vig[..., None] * 0.34 - dirty_spots[..., None] * 0.28)
     return diff, emit
 
 
@@ -654,6 +663,9 @@ def make_lightbox_sign(
     bulb_bands=2,
     aged_yellow=0.0,
     dim_tube_idx=None,
+    top_streak_boost=1.0,
+    corner_grime_boost=1.0,
+    emit_scale=0.84,
     seed=100,
 ):
     """Heavily weathered backlit acrylic lightbox sign:
@@ -706,7 +718,12 @@ def make_lightbox_sign(
             _draw_vertical_cjk(dr, cjk, f_cjk, w / 2, pad, h - pad, cjk_rgb)
             _draw_vertical_cjk(mdr, cjk, f_cjk, w / 2, pad, h - pad, 255)
 
-    diff_arr, emit_arr = acrylic(base, seed, vertical=(orientation == "V"), warm_white=False, grime_amt=max(0.50, grime), rust_amt=max(0.70, rust), dim_tube_idx=dim_tube_idx)
+    diff_arr, emit_arr = acrylic(
+        base, seed, vertical=(orientation == "V"), warm_white=False,
+        grime_amt=max(0.50, grime), rust_amt=max(0.70, rust), dim_tube_idx=dim_tube_idx,
+        tint_rgb=emit_rgb, top_streak_boost=top_streak_boost,
+        corner_grime_boost=corner_grime_boost, emit_scale=emit_scale,
+    )
 
     Image.fromarray(np.clip(diff_arr, 0, 255).astype(np.uint8)).save(os.path.join(OUT_DIR, f"{name}_diff.png"))
     Image.fromarray(np.clip(emit_arr, 0, 255).astype(np.uint8)).save(os.path.join(OUT_DIR, f"{name}_emit.png"))
@@ -1200,7 +1217,10 @@ def make_wingon_v_cross(name="sign_wingon_v_cross", w=384, h=1152):
     mdr.rectangle([cx - arm_h, cy - hs + pad_c, cx + arm_h, cy + hs - pad_c], fill=245)
     mdr.rectangle([cx - hs + pad_c, cy - arm_h, cx + hs - pad_c, cy + arm_h], fill=245)
 
-    diff_arr, emit_arr = acrylic(base, 333, vertical=True, warm_white=False, grime_amt=0.60, rust_amt=0.84)
+    diff_arr, emit_arr = acrylic(
+        base, 333, vertical=True, warm_white=False, grime_amt=0.68, rust_amt=0.92,
+        tint_rgb=(232, 228, 212), top_streak_boost=1.68, corner_grime_boost=1.25, emit_scale=0.80,
+    )
     Image.fromarray(np.clip(diff_arr, 0, 255).astype(np.uint8)).save(os.path.join(OUT_DIR, f"{name}_diff.png"))
     Image.fromarray(np.clip(emit_arr, 0, 255).astype(np.uint8)).save(os.path.join(OUT_DIR, f"{name}_emit.png"))
     print(f"  wrote {name} (brightly backlit vintage vertical Wing On + unified solid red pharmacy cross)")
@@ -1211,11 +1231,11 @@ def make_watches_clock_sign(name="sign_watches_clock", w=1024, h=420, dark_style
     (lower emissive!) and a detailed recessed antique sepia-cream clock face with crisp Roman numerals,
     railroad tick ring, aged glass patina & dark antique brass bezel!"""
     if dark_style:
-        # Weathered dark bottle-green/charcoal painted metal (#132C20) + worn antique-gold calligraphy + warm sepia-cream dial!
-        bg = (19, 44, 32)
-        txt_col = (212, 166, 68)
-        dial_bg = (224, 184, 122)
-        dial_ink = (20, 16, 12)
+        # Deep dark bottle-green aged metallic fascia (#0A2216) + rich antique gold lettering + crisp cream clock dial (Gold 03!)
+        bg = (10, 34, 22)
+        txt_col = (224, 178, 72)
+        dial_bg = (226, 216, 184)
+        dial_ink = (18, 16, 14)
     else:
         bg = (228, 186, 128)
         txt_col = (30, 24, 18)
@@ -1228,30 +1248,30 @@ def make_watches_clock_sign(name="sign_watches_clock", w=1024, h=420, dark_style
     edr = ImageDraw.Draw(emit_mask)
 
     # Worn thin antique gold border pin-stripe
-    dr.rectangle([18, 18, w - 18, h - 18], outline=(142, 108, 44) if dark_style else (64, 58, 48), width=5)
+    dr.rectangle([18, 18, w - 18, h - 18], outline=(146, 114, 46) if dark_style else (64, 58, 48), width=5)
 
     # Left ~62%: Worn antique-gold 鐘錶 calligraphy (subtle warm antique glow matching Gold 03!)
     if dark_style:
-        f_cjk = _fit_font_h("鐘錶", w * 0.52, h * 0.66, serif=True)
+        f_cjk = _fit_font_h("鐘錶", w * 0.52, h * 0.64, serif=True)
         _draw_spaced_horizontal(dr, "鐘錶", f_cjk, w * 0.06, w * 0.60, h * 0.50, txt_col)
-        _draw_spaced_horizontal(edr, "鐘錶", f_cjk, w * 0.06, w * 0.60, h * 0.50, (176, 132, 48))
+        _draw_spaced_horizontal(edr, "鐘錶", f_cjk, w * 0.06, w * 0.60, h * 0.50, (186, 142, 52))
     else:
         f_cjk = _fit_font_h("鐘錶", w * 0.50, h * 0.54, serif=True)
         f_eng = _fit_font_h("WATCHES & CLOCKS", w * 0.52, h * 0.18, serif=False, min_sz=18)
         _draw_spaced_horizontal(dr, "鐘錶", f_cjk, w * 0.06, w * 0.58, h * 0.40, txt_col)
         _draw_text_centered(dr, "WATCHES & CLOCKS", f_eng, w * 0.32, h * 0.77, txt_col)
 
-    # Right ~34%: HIGH-DETAIL Recessed Antique Sepia-Cream Analog Clock Face!
+    # Right ~34%: HIGH-DETAIL Recessed Antique Cream Analog Clock Face (Gold 03 proportions!)
     cx, cy = int(w * 0.79), h // 2
-    r = int(min(w * 0.165, h * 0.39))
+    r = int(min(w * 0.146, h * 0.355))
 
     # Multi-ring dark oxidized antique brass bezel (outer deep shadow recess, aged brass, inner shadow lip)
-    dr.ellipse([cx - r - 17, cy - r - 17, cx + r + 17, cy + r + 17], fill=(16, 12, 8), outline=(10, 8, 6), width=5)
-    dr.ellipse([cx - r - 12, cy - r - 12, cx + r + 12, cy + r + 12], fill=(128, 94, 38), outline=(56, 40, 16), width=4)
-    dr.ellipse([cx - r - 5, cy - r - 5, cx + r + 5, cy + r + 5], fill=(32, 22, 10))
+    dr.ellipse([cx - r - 17, cy - r - 17, cx + r + 17, cy + r + 17], fill=(12, 16, 12), outline=(8, 10, 8), width=5)
+    dr.ellipse([cx - r - 12, cy - r - 12, cx + r + 12, cy + r + 12], fill=(134, 102, 42), outline=(48, 36, 16), width=4)
+    dr.ellipse([cx - r - 5, cy - r - 5, cx + r + 5, cy + r + 5], fill=(28, 22, 12))
     dr.ellipse([cx - r, cy - r, cx + r, cy + r], fill=dial_bg, outline=dial_ink, width=4)
-    # Recessed antique sepia-cream warm dial glow (warm sepia-cream, NEVER white disc!)
-    edr.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(214, 168, 102))
+    # Recessed cream-ivory clock dial glow (crisp pale antique cream, NOT orange!)
+    edr.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(198, 184, 146))
 
     # Outer railroad minute-track rings + 60 crisp minute/hour ticks
     r_track_out = int(r * 0.94)
@@ -1512,33 +1532,38 @@ def main():
     )
     make_wingon_white_fascia("fascia_wingon_disp")
 
-    # Curated Vintage Aged Dirty Ivory-Cream Parchment Overhead Lightboxes (2900-3400K: RGB 236/224/196 + heavy grime!)
-    SEPIA_BRIGHT = (236, 224, 196)
+    # Curated Heavily Weathered Varied-Temperature Overhead Lightboxes (Gold 03 calibrated — breaks uniform peach-orange!)
+    SEPIA_BRIGHT = (234, 222, 194)
     make_lightbox_sign(
         "sign_kamwah_vintage_lb", "金華茶餐廳", "KAM WAH CAFE", "H", 1408, 460,
-        bg_rgb=SEPIA_BRIGHT, cjk_rgb=INK_RED, eng_rgb=INK_DARK, emit_rgb=(236, 224, 192),
-        serif=True, grime=0.64, rust=0.88, bulb_bands=2, aged_yellow=0.35, seed=301,
+        bg_rgb=(234, 218, 178), cjk_rgb=INK_RED, eng_rgb=INK_DARK, emit_rgb=(234, 214, 168),
+        serif=True, grime=0.72, rust=0.94, bulb_bands=2, aged_yellow=0.35,
+        top_streak_boost=1.45, corner_grime_boost=1.30, emit_scale=0.80, seed=301,
     )
     make_lightbox_sign(
         "sign_roast_v_lb", "燒味", "", "V", 420, 896,
-        bg_rgb=SEPIA_BRIGHT, cjk_rgb=INK_RED, emit_rgb=(236, 224, 192),
-        serif=True, grime=0.62, rust=0.86, bulb_bands=2, aged_yellow=0.35, seed=302,
+        bg_rgb=(236, 210, 158), cjk_rgb=INK_RED, emit_rgb=(238, 198, 138),
+        serif=True, grime=0.68, rust=0.92, bulb_bands=2, aged_yellow=0.38,
+        top_streak_boost=1.35, corner_grime_boost=1.20, emit_scale=0.80, seed=302,
     )
     make_wingon_v_cross("sign_wingon_v_cross")
     make_lightbox_sign(
         "sign_bank_v_lb", "銀行", "", "V", 420, 960,
-        bg_rgb=SEPIA_BRIGHT, cjk_rgb=INK_DARK, emit_rgb=(236, 224, 192),
-        serif=True, grime=0.66, rust=0.88, bulb_bands=2, aged_yellow=0.35, dim_tube_idx=1, seed=303,
+        bg_rgb=(210, 216, 212), cjk_rgb=INK_DARK, emit_rgb=(202, 212, 210),
+        serif=True, grime=0.76, rust=0.92, bulb_bands=2, aged_yellow=0.12, dim_tube_idx=1,
+        top_streak_boost=1.40, corner_grime_boost=1.40, emit_scale=0.76, seed=303,
     )
     make_lightbox_sign(
         "sign_mingwah_vint_h", "明華賓館", "", "H", 960, 420,
-        bg_rgb=SEPIA_BRIGHT, cjk_rgb=INK_RED, emit_rgb=(236, 224, 192),
-        serif=True, grime=0.64, rust=0.86, bulb_bands=2, aged_yellow=0.35, seed=304,
+        bg_rgb=(218, 220, 210), cjk_rgb=INK_RED, emit_rgb=(212, 216, 206),
+        serif=True, grime=0.74, rust=0.92, bulb_bands=2, aged_yellow=0.18,
+        top_streak_boost=1.50, corner_grime_boost=1.35, emit_scale=0.76, seed=304,
     )
     make_lightbox_sign(
         "sign_bingsutt_vint_h", "冰室", "", "H", 768, 460,
-        bg_rgb=SEPIA_BRIGHT, cjk_rgb=INK_DARK, emit_rgb=(236, 224, 192),
-        serif=True, grime=0.66, rust=0.88, bulb_bands=2, aged_yellow=0.35, dim_tube_idx=0, seed=305,
+        bg_rgb=(224, 226, 210), cjk_rgb=INK_DARK, emit_rgb=(218, 222, 204),
+        serif=True, grime=0.76, rust=0.92, bulb_bands=2, aged_yellow=0.20, dim_tube_idx=0,
+        top_streak_boost=1.35, corner_grime_boost=1.55, emit_scale=0.76, seed=305,
     )
     make_watches_clock_sign("sign_watches_clock", dark_style=True)
     make_watches_clock_sign("sign_watches_clock_light", dark_style=False)

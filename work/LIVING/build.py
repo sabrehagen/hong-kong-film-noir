@@ -1124,7 +1124,8 @@ def stock_bookshelf_and_plants(col, bs_root, bs_objs, mat_terra, mat_soil):
             if bsdf and bsdf.inputs["Base Color"].links:
                 src = bsdf.inputs["Base Color"].links[0].from_socket
                 nt.links.remove(bsdf.inputs["Base Color"].links[0])
-                oi = nt.nodes.new("ShaderNodeObjectInfo")
+                # Use Geometry -> Random Per Island so per-book spine colors survive static mesh batching!
+                oi = nt.nodes.new("ShaderNodeNewGeometry")
                 cr = nt.nodes.new("ShaderNodeValToRGB")
                 cr.color_ramp.interpolation = "CONSTANT"
                 palette = [
@@ -1144,7 +1145,7 @@ def stock_bookshelf_and_plants(col, bs_root, bs_objs, mat_terra, mat_soil):
                 for pos, col_p in palette[2:]:
                     el = cr.color_ramp.elements.new(pos)
                     el.color = col_p
-                nt.links.new(oi.outputs["Random"], cr.inputs["Fac"])
+                nt.links.new(oi.outputs["Random Per Island"], cr.inputs["Fac"])
                 hsv_b = nt.nodes.new("ShaderNodeHueSaturation")
                 hsv_b.inputs["Saturation"].default_value = 0.25
                 nt.links.new(src, hsv_b.inputs["Color"])
@@ -1361,6 +1362,68 @@ def build():
     for m in bpy.data.materials:
         if not m.name.startswith(f"{AREA}_"):
             m.name = f"{AREA}_{m.name}"
+
+    # Round 10 Technical Architecture Batching: collapse static room/bookshelf/furniture sub-meshes (< 70 objects!)
+    # 1) Batch multi-material static meshes (including Poly Haven books with modifiers!) sharing identical material tuples
+    bpy.context.view_layer.update()
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    mm_groups = {}
+    for o in list(col.all_objects):
+        if o.type != "MESH" or o.data is None:
+            continue
+        mats_o = tuple(ms.material.name if ms.material else "" for ms in o.material_slots)
+        if len(mats_o) <= 1 or not all(mats_o):
+            continue
+        vis = (bool(o.visible_camera), bool(o.visible_diffuse), bool(o.visible_glossy), bool(o.visible_transmission), bool(o.visible_shadow))
+        mm_groups.setdefault((mats_o, vis), []).append(o)
+    for (mats_o, vis), objs in mm_groups.items():
+        if len(objs) < 2:
+            continue
+        bm_out = bmesh.new()
+        uv_dst = bm_out.loops.layers.uv.new("UVMap")
+        for o in objs:
+            bm_s = bmesh.new()
+            if o.modifiers:
+                bm_s.from_object(o, depsgraph)
+            else:
+                bm_s.from_mesh(o.data)
+            mw = o.matrix_world.copy()
+            bmesh.ops.transform(bm_s, matrix=mw, verts=bm_s.verts)
+            if mw.determinant() < 0:
+                bmesh.ops.reverse_faces(bm_s, faces=bm_s.faces)
+            uv_s = bm_s.loops.layers.uv.active
+            vmap = {v.index: bm_out.verts.new(v.co) for v in bm_s.verts}
+            bm_out.verts.ensure_lookup_table()
+            for f in bm_s.faces:
+                try:
+                    nf = bm_out.faces.new([vmap[v.index] for v in f.verts])
+                    nf.smooth = f.smooth
+                    nf.material_index = f.material_index
+                    if uv_s is not None:
+                        for ls, ld in zip(f.loops, nf.loops):
+                            ld[uv_dst].uv = ls[uv_s].uv
+                except ValueError:
+                    pass
+            bm_s.free()
+        safe_m = "".join(c if c.isalnum() or c == "_" else "_" for c in mats_o[0])[:24]
+        bname = f"{AREA}_mmbatch_{safe_m}"
+        me_out = bpy.data.meshes.new(bname + "_me")
+        bm_out.to_mesh(me_out)
+        bm_out.free()
+        for mn in mats_o:
+            me_out.materials.append(bpy.data.materials[mn])
+        bo = bpy.data.objects.new(bname, me_out)
+        bo.visible_camera, bo.visible_diffuse, bo.visible_glossy, bo.visible_transmission, bo.visible_shadow = vis
+        col.objects.link(bo)
+        for o in objs:
+            old_me = o.data
+            bpy.data.objects.remove(o, do_unlink=True)
+            if old_me and old_me.users == 0:
+                bpy.data.meshes.remove(old_me)
+
+    # 2) Batch all remaining single-material static meshes via bkit.batch_static_meshes
+    merged_l, created_l, pruned_l = bkit.batch_static_meshes(col, f"{AREA}_batch", max_objs_per_batch=500)
+    print(f"LIVING BATCHED: merged={merged_l}, created={created_l}, pruned={pruned_l}, remaining={len(col.all_objects)}", flush=True)
 
     bkit.publish(AREA, col)
 
