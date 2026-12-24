@@ -451,9 +451,9 @@ def _apply_weathering_frame(arr_rgb, seed, grime_amt=0.44, rust_amt=0.58, edge_d
     dark = 1.0 - np.clip(grime_amt * (0.28 * n + 0.42 * st + 0.14 * n_fine) + edge * (edge_dark * 0.85), 0.0, 0.54)
     out = arr_rgb * dark[:, :, None]
 
-    # Aged dirty smoky-taupe grime patina (neutral rainy soot/water-stain, NEVER flat orange!)
+    # Aged dirty warm nicotine-sepia grime patina along wet acrylic & rusted bezels
     sepia_pat = np.clip((0.46 * n + 0.56 * st - 0.26) * 1.35, 0.0, 1.0) * min(0.42, grime_amt * 0.72)
-    sepia_col = np.array([96.0, 94.0, 86.0], dtype=np.float32)
+    sepia_col = np.array([108.0, 86.0, 56.0], dtype=np.float32)
     out = out * (1.0 - sepia_pat[:, :, None] * 0.52) + sepia_col[None, None, :] * (sepia_pat[:, :, None] * 0.48)
 
     # Sharp crusty rust specks & peeling frame paint right along metal frame seam + narrow vertical streaks
@@ -596,10 +596,10 @@ def acrylic(
     if tint_rgb is not None:
         parchment_rgb = np.array(tint_rgb, dtype=np.float32)
     else:
-        parchment_rgb = np.array([248.0, 242.0, 226.0], dtype=np.float32) if warm_white else np.array([244.0, 238.0, 218.0], dtype=np.float32)
-    rust_stain_rgb = np.array([82.0, 48.0, 26.0], dtype=np.float32)
-    dirty_corner_rgb = np.array([116.0, 114.0, 102.0], dtype=np.float32)
-    soot_spot_rgb = np.array([104.0, 104.0, 94.0], dtype=np.float32)
+        parchment_rgb = np.array([252.0, 246.0, 234.0], dtype=np.float32) if warm_white else np.array([254.0, 220.0, 148.0], dtype=np.float32)
+    rust_stain_rgb = np.array([78.0, 38.0, 16.0], dtype=np.float32)
+    dirty_corner_rgb = np.array([124.0, 96.0, 56.0], dtype=np.float32)
+    soot_spot_rgb = np.array([106.0, 82.0, 50.0], dtype=np.float32)
 
     # Tight top/bottom rainwater grime water-stain gradient along corroded frame lips (keeps lettering bright & readable!)
     top_grime_g = np.power(np.clip((0.14 - top_d) / 0.14, 0.0, 1.0), 1.65) * (0.16 if warm_white else 0.34)
@@ -968,10 +968,10 @@ def make_neon_sign(
         halo_tight = np.asarray(stroke_im.filter(ImageFilter.GaussianBlur(radius=max(5, halo_r // 3))), dtype=np.float32) / 255.0
         halo_wide = np.asarray(stroke_im.filter(ImageFilter.GaussianBlur(radius=halo_r)), dtype=np.float32) / 255.0
         col = np.array(rgb, dtype=np.float32)[None, None, :]
-        hot = np.clip(col * 0.62 + 255.0 * 0.38, 0, 255)
+        hot = np.clip(col * 0.78 + 255.0 * 0.22, 0, 255)
         out = (
             col * (body[:, :, None] * 1.00 + halo_tight[:, :, None] * (halo_amt * 0.95) + halo_wide[:, :, None] * halo_amt)
-            + (hot - col) * (core[:, :, None] * 0.68)
+            + (hot - col) * (core[:, :, None] * 0.50)
         )
         return out
 
@@ -1187,7 +1187,7 @@ def make_wingon_white_fascia(name="fascia_wingon_disp", w=1536, h=384):
     """BRIGHT WHITE backlit acrylic lightbox featuring bold vibrant RED 永安藥房,
     ROYAL BLUE WING ON DISPENSARY, unified RED-AND-WHITE Rx pharmacy cross badges on BOTH ends,
     and realistic Kowloon rain-streak weathering & aged aluminum frame grime!"""
-    bg_col = (240, 237, 226)
+    bg_col = (246, 244, 236)
     red_col = (196, 20, 18)
     blue_col = (18, 56, 152)
 
@@ -1220,7 +1220,7 @@ def make_wingon_white_fascia(name="fascia_wingon_disp", w=1536, h=384):
 def make_wingon_v_cross(name="sign_wingon_v_cross", w=384, h=1152):
     """Heavily weathered vintage vertical dirty ivory-cream 永安藥房 lightbox with a CRISP UNIFIED
     RED-AND-WHITE pharmacy cross badge at bottom (bold solid red '+' cross inside bordered white square!)."""
-    bg = (230, 220, 194)
+    bg = (246, 224, 176)
     red = (158, 20, 16)
     base = Image.new("RGB", (w, h), bg)
     dr = ImageDraw.Draw(base)
@@ -1248,7 +1248,7 @@ def make_wingon_v_cross(name="sign_wingon_v_cross", w=384, h=1152):
 
     diff_arr, emit_arr = acrylic(
         base, 333, vertical=True, warm_white=False, grime_amt=0.62, rust_amt=0.88,
-        tint_rgb=(238, 236, 222), top_streak_boost=1.55, corner_grime_boost=1.22, emit_scale=0.86,
+        tint_rgb=(254, 224, 158), top_streak_boost=1.55, corner_grime_boost=1.22, emit_scale=0.94,
     )
     Image.fromarray(np.clip(diff_arr, 0, 255).astype(np.uint8)).save(os.path.join(OUT_DIR, f"{name}_diff.png"))
     Image.fromarray(np.clip(emit_arr, 0, 255).astype(np.uint8)).save(os.path.join(OUT_DIR, f"{name}_emit.png"))
@@ -1522,11 +1522,11 @@ def make_pawn_gold_coin_and_gourd(size=768):
     diff_g[:, :, 1] = 16.0 + mesh * 18.0
     diff_g[:, :, 2] = 12.0 + mesh * 12.0
 
-    red_neon = np.array([255.0, 44.0, 18.0], dtype=np.float32)[None, None, :]
-    hot = np.array([255.0, 165.0, 118.0], dtype=np.float32)[None, None, :]
+    red_neon = np.array([255.0, 34.0, 14.0], dtype=np.float32)[None, None, :]
+    hot = np.array([255.0, 112.0, 64.0], dtype=np.float32)[None, None, :]
     emit_g = (
         red_neon * (body[:, :, None] * 1.00 + halo_t[:, :, None] * 0.28 + halo_w[:, :, None] * 0.24)
-        + (hot - red_neon) * (core[:, :, None] * 0.65)
+        + (hot - red_neon) * (core[:, :, None] * 0.48)
     )
 
     Image.fromarray(np.clip(diff_g, 0, 255).astype(np.uint8)).save(os.path.join(OUT_DIR, "hk_pawn_gourd_ya_diff.png"))
@@ -1546,13 +1546,13 @@ def main():
     make_pawn_gold_coin_and_gourd()
     gen_alley_wall_stain()
 
-    print("Generating authentic HERO shopfronts, HOLLOW NEON & VINTAGE SEPIA LIGHTBOX textures...")
-    RUBY = (252, 46, 20)
-    JADE = (20, 218, 92)
+    print("Generating authentic HERO shopfronts, CRIMSON NEON & WARM NICOTINE-IVORY LIGHTBOX textures...")
+    RUBY = (252, 32, 14)
+    JADE = (20, 214, 88)
     GOLD = (255, 178, 38)
-    DAYLIGHT = (234, 236, 224)
-    CREAM = (212, 194, 154)
-    SEPIA_VINT = (204, 182, 138)
+    DAYLIGHT = (244, 232, 200)
+    CREAM = (244, 218, 166)
+    SEPIA_VINT = (232, 198, 140)
     WARM_W = (255, 218, 152)
     COBALT = (26, 54, 114)
     INK_RED = (148, 22, 18)
@@ -1563,51 +1563,51 @@ def main():
     make_kamwah_maroon_fascia("fascia_kamwah_cafe")
     make_lightbox_sign(
         "fascia_roast_meat", "燒味", "", "H", 768, 384,
-        bg_rgb=(238, 232, 212), cjk_rgb=(156, 20, 16), eng_rgb=INK_DARK, emit_rgb=(244, 234, 208),
-        serif=True, grime=0.40, rust=0.42, bulb_bands=2, emit_scale=0.90, seed=102,
+        bg_rgb=(246, 222, 172), cjk_rgb=(156, 20, 16), eng_rgb=INK_DARK, emit_rgb=(255, 216, 142),
+        serif=True, grime=0.40, rust=0.42, bulb_bands=2, emit_scale=0.94, seed=102,
     )
     make_wingon_white_fascia("fascia_wingon_disp")
 
-    # Curated Heavily Weathered Neutral-White / Ivory Acrylic Lightboxes (Gold 03 — KILLS MONOCHROME ORANGE!)
-    # Neutral warm-ivory ~(1.0, 0.90, 0.74) linear -> sRGB ~(242, 232, 212) + cool dirty off-white ~(226, 232, 228)!
-    IVORY_CLEAN = (240, 234, 216)
+    # Round 12 Warm Nicotine-Yellowed / Vintage Ivory Backlit Acrylic Lightboxes (~3300-3700 K)!
+    # Rich internal warm fluorescent glow with dark rusted edge grime and vertical water-stain streaks.
+    IVORY_CLEAN = (246, 224, 178)
     make_lightbox_sign(
         "sign_kamwah_vintage_lb", "金華茶餐廳", "KAM WAH CAFE", "H", 1408, 460,
-        bg_rgb=(238, 232, 214), cjk_rgb=INK_RED, eng_rgb=INK_DARK, emit_rgb=(242, 232, 210),
-        serif=True, grime=0.66, rust=0.90, bulb_bands=2, aged_yellow=0.14,
-        top_streak_boost=1.55, corner_grime_boost=1.30, emit_scale=0.88, seed=301,
+        bg_rgb=(246, 220, 168), cjk_rgb=INK_RED, eng_rgb=INK_DARK, emit_rgb=(255, 214, 136),
+        serif=True, grime=0.66, rust=0.90, bulb_bands=2, aged_yellow=0.28,
+        top_streak_boost=1.55, corner_grime_boost=1.30, emit_scale=0.95, seed=301,
     )
     make_lightbox_sign(
         "sign_roast_v_lb", "燒味", "", "V", 420, 896,
-        bg_rgb=(238, 230, 210), cjk_rgb=INK_RED, emit_rgb=(244, 232, 206),
-        serif=True, grime=0.64, rust=0.88, bulb_bands=2, aged_yellow=0.15,
-        top_streak_boost=1.45, corner_grime_boost=1.22, emit_scale=0.88, seed=302,
+        bg_rgb=(245, 218, 164), cjk_rgb=INK_RED, emit_rgb=(255, 210, 130),
+        serif=True, grime=0.64, rust=0.88, bulb_bands=2, aged_yellow=0.30,
+        top_streak_boost=1.45, corner_grime_boost=1.22, emit_scale=0.94, seed=302,
     )
     make_wingon_v_cross("sign_wingon_v_cross")
     make_lightbox_sign(
         "sign_bank_v_lb", "銀行", "", "V", 420, 960,
-        bg_rgb=(224, 230, 226), cjk_rgb=INK_DARK, emit_rgb=(220, 230, 228),
-        serif=True, grime=0.70, rust=0.88, bulb_bands=2, aged_yellow=0.04, dim_tube_idx=1,
-        top_streak_boost=1.45, corner_grime_boost=1.35, emit_scale=0.86, seed=303,
+        bg_rgb=(242, 222, 178), cjk_rgb=INK_DARK, emit_rgb=(252, 222, 158),
+        serif=True, grime=0.70, rust=0.88, bulb_bands=2, aged_yellow=0.22, dim_tube_idx=1,
+        top_streak_boost=1.45, corner_grime_boost=1.35, emit_scale=0.92, seed=303,
     )
     make_lightbox_sign(
         "sign_mingwah_vint_h", "明華賓館", "", "H", 960, 420,
-        bg_rgb=(228, 232, 226), cjk_rgb=INK_RED, emit_rgb=(228, 232, 224),
-        serif=True, grime=0.68, rust=0.88, bulb_bands=2, aged_yellow=0.06,
-        top_streak_boost=1.55, corner_grime_boost=1.32, emit_scale=0.86, seed=304,
+        bg_rgb=(244, 220, 172), cjk_rgb=INK_RED, emit_rgb=(254, 218, 150),
+        serif=True, grime=0.68, rust=0.88, bulb_bands=2, aged_yellow=0.25,
+        top_streak_boost=1.55, corner_grime_boost=1.32, emit_scale=0.93, seed=304,
     )
     make_lightbox_sign(
         "sign_bingsutt_vint_h", "冰室", "", "H", 768, 460,
-        bg_rgb=(232, 234, 224), cjk_rgb=INK_DARK, emit_rgb=(230, 234, 224),
-        serif=True, grime=0.64, rust=0.86, bulb_bands=2, aged_yellow=0.08, dim_tube_idx=0,
-        top_streak_boost=1.35, corner_grime_boost=1.35, emit_scale=0.92, seed=305,
+        bg_rgb=(246, 222, 174), cjk_rgb=INK_DARK, emit_rgb=(255, 218, 146),
+        serif=True, grime=0.64, rust=0.86, bulb_bands=2, aged_yellow=0.26, dim_tube_idx=0,
+        top_streak_boost=1.35, corner_grime_boost=1.35, emit_scale=0.95, seed=305,
     )
     make_watches_clock_sign("sign_watches_clock", dark_style=True)
     make_watches_clock_sign("sign_watches_clock_light", dark_style=False)
     make_lightbox_sign(
         "sign_manlee_pawn_lb", "萬利大押", "MAN LEE PAWN SHOP", "H", 896, 460,
-        bg_rgb=IVORY_CLEAN, cjk_rgb=(32, 24, 18), eng_rgb=(32, 26, 20), emit_rgb=(238, 228, 204),
-        serif=True, grime=0.54, rust=0.76, bulb_bands=2, aged_yellow=0.14, emit_scale=0.86, seed=306,
+        bg_rgb=(244, 220, 170), cjk_rgb=(32, 24, 18), eng_rgb=(32, 26, 20), emit_rgb=(255, 214, 140),
+        serif=True, grime=0.54, rust=0.76, bulb_bands=2, aged_yellow=0.26, emit_scale=0.92, seed=306,
     )
     make_neon_sign(
         "sign_kamwah_green_gold", "金華茶餐廳", "", "H", 1152, 420,
@@ -1621,14 +1621,14 @@ def main():
     )
     make_lightbox_sign(
         "sign_chestnut_stall", "炒栗子", "", "H", 640, 320,
-        bg_rgb=(242, 234, 212), cjk_rgb=INK_RED, emit_rgb=(246, 234, 204),
-        serif=True, grime=0.28, rust=0.36, bulb_bands=2, emit_scale=0.92, seed=309,
+        bg_rgb=(246, 222, 172), cjk_rgb=INK_RED, emit_rgb=(255, 216, 142),
+        serif=True, grime=0.28, rust=0.36, bulb_bands=2, emit_scale=0.94, seed=309,
     )
 
     make_lightbox_sign(
         "sign_wingon_blade", "永安藥房", "WING ON DISPENSARY", "H", 1152, 460,
-        bg_rgb=(242, 238, 226), cjk_rgb=INK_RED, eng_rgb=INK_DARK, emit_rgb=(246, 242, 226),
-        serif=True, grime=0.26, rust=0.44, bulb_bands=2, aged_yellow=0.06, emit_scale=0.96, seed=104,
+        bg_rgb=(248, 232, 192), cjk_rgb=INK_RED, eng_rgb=INK_DARK, emit_rgb=(255, 228, 168),
+        serif=True, grime=0.26, rust=0.44, bulb_bands=2, aged_yellow=0.14, emit_scale=0.96, seed=104,
     )
     make_lightbox_sign(
         "fascia_bakery", "榮華餅家", "BAKERY", "H", 1024, 320,
@@ -1642,18 +1642,18 @@ def main():
     )
     make_lightbox_sign(
         "fascia_convenience", "便利店", "24H STORE", "H", 1024, 320,
-        bg_rgb=DAYLIGHT, cjk_rgb=INK_JADE, eng_rgb=INK_RED, emit_rgb=(234, 240, 232),
-        serif=False, grime=0.38, rust=0.30, bulb_bands=2, seed=107,
+        bg_rgb=(246, 238, 214), cjk_rgb=INK_JADE, eng_rgb=INK_RED, emit_rgb=(252, 234, 192),
+        serif=False, grime=0.38, rust=0.30, bulb_bands=2, emit_scale=0.94, seed=107,
     )
     make_lightbox_sign(
         "fascia_watch_repair", "鐘錶維修", "WATCH REPAIR", "H", 1024, 320,
-        bg_rgb=CREAM, cjk_rgb=INK_DARK, eng_rgb=INK_RED, emit_rgb=(232, 224, 198),
-        serif=True, grime=0.54, rust=0.48, bulb_bands=2, seed=108,
+        bg_rgb=CREAM, cjk_rgb=INK_DARK, eng_rgb=INK_RED, emit_rgb=(254, 218, 148),
+        serif=True, grime=0.54, rust=0.48, bulb_bands=2, emit_scale=0.92, seed=108,
     )
     make_lightbox_sign(
         "fascia_noodle_stall", "雲吞麵", "NOODLES & CONGEE", "H", 1024, 320,
-        bg_rgb=(232, 214, 174), cjk_rgb=INK_RED, eng_rgb=INK_DARK, emit_rgb=(242, 218, 166),
-        serif=True, grime=0.50, rust=0.44, bulb_bands=2, seed=109,
+        bg_rgb=(244, 218, 166), cjk_rgb=INK_RED, eng_rgb=INK_DARK, emit_rgb=(255, 214, 138),
+        serif=True, grime=0.50, rust=0.44, bulb_bands=2, emit_scale=0.94, seed=109,
     )
 
     # --- B. HERO CANTILEVERED HOLLOW-TUBE NEON & WEATHERED LIGHTBOX SIGNS ---
@@ -1910,18 +1910,18 @@ def main():
     )
     make_lightbox_sign(
         "fascia_bingsutt_r", "金龍冰室", "KAM LUNG CAFE", "H", 1152, 340,
-        bg_rgb=(238, 232, 212), cjk_rgb=INK_RED, eng_rgb=INK_JADE, emit_rgb=(244, 234, 208),
-        serif=True, grime=0.46, rust=0.42, bulb_bands=2, aged_yellow=0.12, seed=250,
+        bg_rgb=(246, 224, 176), cjk_rgb=INK_RED, eng_rgb=INK_JADE, emit_rgb=(255, 220, 150),
+        serif=True, grime=0.46, rust=0.42, bulb_bands=2, aged_yellow=0.22, emit_scale=0.94, seed=250,
     )
     make_lightbox_sign(
         "fascia_roast_r", "明記燒味", "MING KEE ROAST MEAT", "H", 1152, 340,
-        bg_rgb=(236, 228, 208), cjk_rgb=INK_RED, eng_rgb=INK_DARK, emit_rgb=(242, 230, 202),
-        serif=True, grime=0.48, rust=0.44, bulb_bands=2, aged_yellow=0.14, seed=251,
+        bg_rgb=(246, 220, 170), cjk_rgb=INK_RED, eng_rgb=INK_DARK, emit_rgb=(255, 216, 144),
+        serif=True, grime=0.48, rust=0.44, bulb_bands=2, aged_yellow=0.24, emit_scale=0.94, seed=251,
     )
     make_lightbox_sign(
         "fascia_teahouse_r", "鴻運茶餐廳", "LUCKY CAFE", "H", 1024, 320,
-        bg_rgb=IVORY_CLEAN, cjk_rgb=INK_RED, eng_rgb=INK_DARK, emit_rgb=(240, 232, 210),
-        serif=True, grime=0.52, rust=0.48, bulb_bands=2, aged_yellow=0.14, seed=252,
+        bg_rgb=IVORY_CLEAN, cjk_rgb=INK_RED, eng_rgb=INK_DARK, emit_rgb=(254, 220, 152),
+        serif=True, grime=0.52, rust=0.48, bulb_bands=2, aged_yellow=0.24, emit_scale=0.94, seed=252,
     )
 
     # --- D. ROUND 2 DISTINCT SHOT 05 CORRIDOR SIGNS (NO DUPLICATE 燒味!) & HALLWAY NOTICES ---

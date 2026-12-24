@@ -987,7 +987,7 @@ def build_kitchen_dining_props(col, mats):
     for i, (jy, jr, jh, content_rgb) in enumerate(jar_specs):
         jx = 4.305 + (0.012 if i % 2 == 0 else -0.008)
         # Inner colored spice fill
-        mc = bkit.make_simple_pbr(f"PROPS_mat_spice_{i}", content_rgb, rough=0.82)
+        mc = mats["terracotta"] if i % 2 == 0 else mats["wood_warm"]
         bkit.add_cylinder(f"PROPS_jar_fill_{i}", col, (jx, jy, SPICE_SHELF_Z + jh * 0.36), jr * 0.84, jh * 0.68, mat=mc, verts=16)
         # Glass jar wall
         bkit.add_cylinder(f"PROPS_jar_glass_{i}", col, (jx, jy, SPICE_SHELF_Z + jh * 0.5), jr, jh, mat=mats["glass_jar"], verts=18)
@@ -1253,36 +1253,28 @@ def build():
 
     mats = {
         "mug": make_tex_mat("PROPS_mat_mug_floral", "mug_floral.png", rough=0.18, coat=0.68, coat_rough=0.06),
-        "mug_cream": bkit.make_simple_pbr("PROPS_mat_mug_cream", (0.76, 0.72, 0.64), rough=0.20, coat=0.65),
+        "mug_cream": bkit.make_simple_pbr("PROPS_mat_mug_cream", (0.76, 0.72, 0.64), rough=0.22, coat=0.55),
         "coffee": bkit.make_simple_pbr("PROPS_mat_coffee", (0.007, 0.003, 0.001), rough=0.08, coat=0.35, ior=1.34),
         "book_red": make_tex_mat("PROPS_mat_book_red", "book_cover_red.png", rough=0.72),
         "book_cream": make_tex_mat("PROPS_mat_book_cream", "book_cover_cream.png", rough=0.76),
-        "pages": bkit.make_simple_pbr("PROPS_mat_book_pages", (0.78, 0.73, 0.62), rough=0.88),
-        "remote_body": bkit.make_simple_pbr("PROPS_mat_remote_body", (0.045, 0.046, 0.050), rough=0.42),
-        "remote_btn": bkit.make_simple_pbr("PROPS_mat_remote_btn", (0.11, 0.11, 0.12), rough=0.58),
+        "pages": bkit.make_simple_pbr("PROPS_mat_book_pages", (0.78, 0.73, 0.62), rough=0.86),
+        "remote_body": bkit.make_simple_pbr("PROPS_mat_rubber_dark", (0.042, 0.042, 0.046), rough=0.62),
+        "remote_btn": bkit.make_simple_pbr("PROPS_mat_dish_dark", (0.09, 0.085, 0.082), rough=0.35, coat=0.45),
         "remote_red": bkit.make_simple_pbr("PROPS_mat_remote_red", (0.58, 0.07, 0.06), rough=0.45),
         "glass_dark": bkit.make_simple_pbr("PROPS_mat_glass_dark", (0.02, 0.01, 0.01), rough=0.06, coat=0.9),
-        "dish_dark": bkit.make_simple_pbr("PROPS_mat_dish_dark", (0.085, 0.078, 0.072), rough=0.26, coat=0.55),
         "brass": bkit.make_simple_pbr("PROPS_mat_brass", (0.64, 0.48, 0.20), rough=0.30, metallic=0.88),
         "steel": bkit.make_simple_pbr("PROPS_mat_steel", (0.66, 0.67, 0.69), rough=0.24, metallic=0.92),
-        "iron": bkit.make_simple_pbr("PROPS_mat_wrought_iron", (0.07, 0.068, 0.066), rough=0.48, metallic=0.82),
-        "cast_iron": bkit.make_simple_pbr("PROPS_mat_cast_iron", (0.048, 0.046, 0.045), rough=0.44, metallic=0.78),
-        "dark_wood": bkit.make_simple_pbr("PROPS_mat_dark_wood", (0.11, 0.065, 0.036), rough=0.46),
-        "dark_wood_gloss": bkit.make_simple_pbr("PROPS_mat_dark_wood_gloss", (0.14, 0.072, 0.032), rough=0.22, coat=0.65),
-        "wood_warm": bkit.make_simple_pbr("PROPS_mat_wood_warm", (0.42, 0.28, 0.15), rough=0.54),
+        "iron": bkit.make_simple_pbr("PROPS_mat_wrought_iron", (0.06, 0.058, 0.056), rough=0.46, metallic=0.80),
+        "dark_wood": bkit.make_simple_pbr("PROPS_mat_dark_wood", (0.12, 0.068, 0.034), rough=0.36, coat=0.35),
+        "wood_warm": bkit.make_simple_pbr("PROPS_mat_wood_warm", (0.43, 0.29, 0.16), rough=0.64),
         "jacket": make_fabric_mat("PROPS_mat_jacket_canvas", (0.088, 0.090, 0.062), rough=0.88, scale=95.0, bump=0.26, sheen=0.38, ao_dark=0.62),
         "umbrella": make_fabric_mat("PROPS_mat_umbrella_nylon", (0.016, 0.017, 0.020), rough=0.38, scale=140.0, bump=0.06, sheen=0.15, ao_dark=0.45),
         "coir": make_tex_mat("PROPS_mat_coir", "coir_mat.png", bump_file="coir_mat_bump.png", rough=0.94, bump_str=0.65, bump_dist=0.006),
-        "rubber_dark": bkit.make_simple_pbr("PROPS_mat_rubber_dark", (0.04, 0.04, 0.042), rough=0.72),
         "shoe_canvas": make_fabric_mat("PROPS_mat_shoe_canvas", (0.075, 0.082, 0.095), rough=0.84, scale=110.0, bump=0.18),
-        "shoe_sole": bkit.make_simple_pbr("PROPS_mat_shoe_sole", (0.56, 0.53, 0.46), rough=0.74),
-        "shoe_lace": bkit.make_simple_pbr("PROPS_mat_shoe_lace", (0.64, 0.60, 0.52), rough=0.85),
+        "shoe_sole": bkit.make_simple_pbr("PROPS_mat_shoe_sole", (0.58, 0.55, 0.48), rough=0.78),
         "towel": make_tex_mat("PROPS_mat_dish_towel", "dish_towel_plaid.png", rough=0.88),
-        "stoneware": bkit.make_simple_pbr("PROPS_mat_stoneware", (0.66, 0.61, 0.52), rough=0.34, coat=0.32),
-        "glass_jar": bkit.make_simple_pbr("PROPS_mat_glass_jar", (0.94, 0.96, 0.94), rough=0.06, ior=1.50, transmission=0.88),
-        "cork": bkit.make_simple_pbr("PROPS_mat_cork", (0.44, 0.30, 0.17), rough=0.86),
-        "terracotta": bkit.make_simple_pbr("PROPS_mat_terracotta", (0.44, 0.20, 0.12), rough=0.76),
-        "terracotta_glaze": bkit.make_simple_pbr("PROPS_mat_terracotta_glaze", (0.48, 0.24, 0.14), rough=0.32, coat=0.45),
+        "glass_jar": bkit.make_simple_pbr("PROPS_mat_glass_jar", (0.95, 0.97, 0.96), rough=0.06, ior=1.50, transmission=0.90),
+        "terracotta": bkit.make_simple_pbr("PROPS_mat_terracotta", (0.46, 0.22, 0.13), rough=0.52, coat=0.28),
         "orange": bkit.make_simple_pbr("PROPS_mat_orange", (0.76, 0.30, 0.04), rough=0.42, coat=0.18),
         "apple": bkit.make_simple_pbr("PROPS_mat_apple", (0.42, 0.06, 0.05), rough=0.24, coat=0.42),
         "pear": bkit.make_simple_pbr("PROPS_mat_pear", (0.38, 0.44, 0.11), rough=0.46, coat=0.12),
@@ -1290,12 +1282,20 @@ def build():
         "pillow_rust": make_fabric_mat("PROPS_mat_pillow_rust", (0.36, 0.11, 0.08), rough=0.86, scale=120.0, bump=0.18, sheen=0.65),
         "blanket": make_fabric_mat("PROPS_mat_blanket", (0.28, 0.18, 0.14), rough=0.92, scale=65.0, bump=0.32, sheen=0.55),
         "pwr_led": bkit.make_simple_pbr("PROPS_mat_pwr_led", (0.8, 0.08, 0.04), rough=0.25, emit=(1.0, 0.12, 0.04), emit_strength=4.5),
-        "matboard": bkit.make_simple_pbr("PROPS_mat_matboard", (0.78, 0.74, 0.66), rough=0.86),
         "art_landscape": make_tex_mat("PROPS_mat_art_landscape", "framed_ink_landscape.png", rough=0.78),
         "art_botanical": make_tex_mat("PROPS_mat_art_botanical", "framed_botanical.png", rough=0.78),
-        "frame_glass": bkit.make_simple_pbr("PROPS_mat_frame_glass", (0.96, 0.98, 0.98), rough=0.05, alpha=0.12, ior=1.50, transmission=0.92),
         "soil": bkit.make_simple_pbr("PROPS_mat_soil", (0.065, 0.045, 0.032), rough=0.95),
     }
+    mats["dish_dark"] = mats["remote_btn"]
+    mats["cast_iron"] = mats["iron"]
+    mats["dark_wood_gloss"] = mats["dark_wood"]
+    mats["rubber_dark"] = mats["remote_body"]
+    mats["shoe_lace"] = mats["shoe_sole"]
+    mats["stoneware"] = mats["mug_cream"]
+    mats["cork"] = mats["wood_warm"]
+    mats["terracotta_glaze"] = mats["terracotta"]
+    mats["matboard"] = mats["pages"]
+    mats["frame_glass"] = mats["glass_jar"]
 
     build_coffee_table_props(col, mats)
     build_entryway_props(col, mats)

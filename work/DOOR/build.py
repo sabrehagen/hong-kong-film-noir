@@ -880,20 +880,12 @@ def build_tenement_hallway(col, mat_brass, mat_wood):
     bkit.add_box(f"{AREA}_hall_plaque_3_fr", col, wx - 0.013, wx, -1.56, -1.24, 1.72, 2.00, mat_wood, bevel=0.002)
     _add_hall_notice_quad(f"{AREA}_hall_plaque_3", -1.54, -1.26, 1.74, 1.98, mat_notice_red)
 
-    # 5. Deep Moody 2350K Receding Hallway Ceiling Bulkhead Light Pools (Round 9: pulled down -0.7 EV+!)
-    #    Front entry 56W->24W kills bright yellow-white blowout; mid 64W->38W & rear 52W->32W draw eye deep inward!
-    for bi, (bx_l, by_l, en_l) in enumerate(((0.56, -1.16, 24.0), (1.02, -3.12, 38.0), (2.42, -3.26, 32.0))):
+    # 5. Physical Receding Hallway Ceiling Bulkhead Fixtures (Round 12: ZERO lights in DOOR;
+    #    LIGHT.blend owns LIGHT_EntryCeiling & LIGHT_HallwaySpill!)
+    for bi, (bx_l, by_l) in enumerate(((0.56, -1.16), (1.02, -3.12), (2.42, -3.26))):
         bz_l = 2.54
         bkit.add_box(f"{AREA}_bulk_base_{bi}", col, bx_l - 0.16, bx_l + 0.16, by_l - 0.080, by_l + 0.080, bz_l, 2.60, mat_bulk_cage, bevel=0.004)
         bkit.add_box(f"{AREA}_bulk_diff_{bi}", col, bx_l - 0.135, bx_l + 0.135, by_l - 0.058, by_l + 0.058, bz_l - 0.048, bz_l + 0.002, mat_bulk_glow, bevel=0.008)
-        lp = bpy.data.lights.new(f"{AREA}_hall_light_{bi}", "POINT")
-        lp.energy = en_l
-        lp.color = (1.00, 0.44, 0.105)  # rich moody 2350K warm tungsten hallway glow
-        lp.shadow_soft_size = 0.16
-        lo = bpy.data.objects.new(f"{AREA}_hall_light_{bi}", lp)
-        lo.location = (bx_l, by_l, bz_l - 0.14)
-        lo.visible_glossy = False
-        col.objects.link(lo)
 
 
 def build_outer_leaf(col, wood, glass, wire, brass, iron):

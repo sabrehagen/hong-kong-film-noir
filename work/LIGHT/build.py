@@ -232,15 +232,15 @@ def build_canyon_rain_mist(col):
 
             mr_z = nt.nodes.new("ShaderNodeMapRange")
             mr_z.interpolation_type = "SMOOTHSTEP"
-            mr_z.inputs["From Min"].default_value = 4.2
-            mr_z.inputs["From Max"].default_value = 13.5
+            mr_z.inputs["From Min"].default_value = 4.8
+            mr_z.inputs["From Max"].default_value = 12.2
             mr_z.clamp = True
             nt.links.new(sep.outputs["Z"], mr_z.inputs["Value"])
 
             amber = nt.nodes.new("ShaderNodeMix")
             amber.data_type = "RGBA"
-            amber.inputs[6].default_value = (.82, .87, .94, 1.)
-            amber.inputs[7].default_value = (.94, .80, .68, 1.)
+            amber.inputs[6].default_value = (.84, .87, .92, 1.)
+            amber.inputs[7].default_value = (1.00, .72, .44, 1.)
             nt.links.new(mr_z.outputs["Result"], amber.inputs["Factor"])
             for key in ("Color", "Emission Color"):
                 nt.links.new(amber.outputs[2], vol.inputs[key])
@@ -329,24 +329,24 @@ def write_luminance_json():
         (280,  +0.72),  # walking toward door
         (315,  +0.54),  # reaching door as opening begins
         (340,  +0.22),  # door swinging open
-        (360,  +0.04),  # doorway reveal (Shot 01 — warm 124W sconce + turbulent backlit steam)
-        (395,  -0.09),  # stepping onto stoop
-        (460,  -0.16),  # stepping down stoop toward wet sidewalk
+        (360,  -0.05),  # doorway reveal (Shot 01 — controlled P90 + warm sconce + backlit steam)
+        (395,  -0.17),  # stepping onto stoop
+        (460,  -0.19),  # stepping down stoop toward wet sidewalk
         (560,  -0.24),  # walking to curb
         (605,  -0.22),  # starting look down at shoes (smooth transition)
         (650,  -0.18),  # hero wet shoes, glistening tactile/pavers & dark wet puddle (Shot 02)
-        (705,  -0.12),  # finishing look down
-        (745,  +0.24),  # tilting up into neon canopy
-        (800,  +0.50),  # deep under cantilevered neon canopy
-        (860,  +0.48),  # hero dense HK canopy look-up (Shot 03 — cool-neutral balanced Kowloon canyon!)
-        (940,  +0.22),  # holding canopy look-up
-        (985,  +0.24),  # panning down to street panorama
-        (1040, +0.30),  # street panorama (Shot 04 — lifted midtones via physical practicals)
-        (1080, +0.34),  # street panorama hold
-        (1150, +0.44),  # sweeping along receding Kowloon street corridor (Shot 05)
-        (1215, +0.16),  # turning back toward apartment 408
-        (1260, +0.10),  # hero look-back at apartment 408 (authoritative sconce + Ming Wah sign, Shot 06)
-        (1310, +0.02),  # starting walk back to stoop
+        (705,  -0.10),  # finishing look down
+        (745,  +0.36),  # tilting up into warm neon canopy
+        (800,  +0.64),  # deep under cantilevered neon canopy
+        (860,  +0.72),  # hero dense HK canopy look-up (Shot 03 — warm smoky amber canopy!)
+        (940,  +0.36),  # holding canopy look-up
+        (985,  +0.20),  # panning down to street panorama
+        (1040, +0.24),  # street panorama (Shot 04 — controlled P90 + neutral-warm facades)
+        (1080, +0.26),  # street panorama hold
+        (1150, +0.38),  # sweeping along receding Kowloon street corridor (Shot 05)
+        (1215, -0.05),  # turning back toward apartment 408
+        (1260, -0.18),  # hero look-back at apartment 408 (calibrated 55-62 med, crisp Ming Wah neon, Shot 06)
+        (1310, -0.14),  # starting walk back to stoop
         (1380, +0.10),  # climbing stoop steps
         (1450, +0.28),  # crossing threshold back inside
         (1515, +0.48),  # entering warm hallway
@@ -379,17 +379,17 @@ def write_luminance_json():
     out = {
         "fps": cam["fps"],
         "frame_count": n_frames,
-        "notes": "v2-R11 rainy-night target EV before continuous asymmetric adaptation. "
-                 "Truly physical practical rig (<=36 lights, <=5 neutral-cool 4400-4800K diffuse ambient fills, "
-                 "zero narrow 40-deg Shot-02 beams, authoritative EntrySconce & MingWahSign, crisp 5600K Wing On Dispensary).",
+        "notes": "v2-R12 rainy-night target EV before continuous asymmetric adaptation. "
+                 "Physical practical rig (36 lights, 5 diffuse-only), zero Shot 06 reflection artefacts, "
+                 "localized 2700K Shot 03 canopy warmth without facade orange wash, tighter shopfronts & rich wet-road contrast.",
         # Partial chromatic adaptation in stops. Green is the reference.
-        # Restrained cool-neutral outdoor balance prevents orange wash while preserving warm interiors & neon saturation.
+        # Neutral-warm outdoor balance on street shots + localized warm canopy adaptation on Shot 03 only.
         "white_balance_ev": [
-            [280, 0.000, 0.000], [370, -0.045, 0.095], [465, -0.045, 0.095],
-            [580, -0.025, 0.055], [650, -0.030, 0.065], [720, -0.025, 0.050],
-            [825, -0.035, 0.075], [911, -0.035, 0.075], [1015, -0.045, 0.095],
-            [1072, -0.045, 0.095], [1140, -0.020, 0.045], [1160, -0.020, 0.045],
-            [1240, -0.015, 0.035], [1310, -0.015, 0.035], [1450, 0.000, 0.000],
+            [280, 0.000, 0.000], [370, +0.005, -0.015], [465, +0.005, -0.015],
+            [580, 0.000, 0.000], [650,  0.000,  0.000], [720,  0.000,  0.000],
+            [825, +0.088, -0.185], [911, +0.088, -0.185], [1015, +0.020, -0.055],
+            [1072, +0.020, -0.055], [1140, -0.012, +0.028], [1160, -0.012, +0.028],
+            [1240, -0.012, +0.028], [1310, -0.012, +0.028], [1450, 0.000, 0.000],
         ],
         "frames": frames_dict,
         "ev": evs,
@@ -430,16 +430,16 @@ def overhead_sign_practicals(col):
 
     ruby = (1.0, 0.08, 0.06)
     jade = (0.06, 1.0, 0.48)
-    ivory = (1.0, 0.90, 0.78)
+    amber = (1.0, 0.62, 0.20)
 
     # 1. Hero 海鮮酒家 (Seafood) cantilevered neon box at (3.45, 13.0, 5.40): natural wide ruby + jade spill
-    sign_lamp("SeafoodRuby",     ( 2.40, 12.75, 5.55), ( 2.40, 6.20, 0.40), 2.60, 0.90, 75.0, ruby,  126.0)
-    sign_lamp("SeafoodJade",     ( 5.20, 12.40, 5.35), ( 5.20, 6.20, 0.40), 1.80, 0.85, 62.0, jade,  126.0)
-    # 2. Left overhead vintage lightboxes (金華茶餐廳 / 永安藥房 / 冰室) casting wide warm-ivory canopy spill
-    sign_lamp("CanopyLeft",      (-2.80, 11.35, 8.20), (-2.20, 9.50, 1.00), 2.80, 1.20, 110.0, ivory, 142.0)
-    # 3. Eastbound corridor cantilevered neon signs (Golden Dragon & East Blade)
-    sign_lamp("GoldenDragon",    (13.80, 12.10, 6.10), (13.00, 7.50, -0.45), 3.20, 1.10, 85.0, ruby,  118.0)
-    sign_lamp("CorridorBlade",   (17.60,  6.40, 6.60), (16.00, 6.40, -0.45), 2.40, 1.00, 80.0, (1.0, 0.88, 0.74), 122.0)
+    sign_lamp("SeafoodRuby",     ( 2.40, 12.75, 5.55), ( 2.40, 6.20, 0.40), 2.60, 0.90, 72.0, ruby,  124.0)
+    sign_lamp("SeafoodJade",     ( 5.20, 12.40, 5.35), ( 5.20, 6.20, 0.40), 1.80, 0.85, 60.0, jade,  124.0)
+    # 2. Overhead Bat-Coin Pawn / Cafe canopy amber practical: warms Shot 03 lower canopy & restores Shot 02 left-gutter amber reflection!
+    sign_lamp("CanopyAmber",     (-1.45, 12.10, 6.65), (-0.45, 6.20, 0.20), 2.40, 0.95, 95.0, amber, 132.0)
+    # 3. Eastbound corridor cantilevered neon signs (Golden Dragon ruby & Corridor Blade amber for crisp vertical wet-road streaks in Shot 05!)
+    sign_lamp("GoldenDragon",    (13.80, 11.40, 5.85), (12.60, 7.20, -0.45), 1.65, 0.95, 115.0, ruby,  116.0)
+    sign_lamp("CorridorBlade",   (22.50,  6.80, 6.00), (18.20, 6.60, -0.45), 1.45, 0.90, 125.0, (1.0, 0.64, 0.22), 118.0)
 
 
 def build():
@@ -475,127 +475,137 @@ def build():
 
     # Warm doorway threshold spill aimed out across drenched wet concrete stoop steps
     add_area(col, "LIGHT_EntryFloorGlow", (0.02, -0.45, 1.55), (0.02, 0.75, -0.15),
-             energy=108.0, color=(1.0, 0.52, 0.17), size=0.88, size_y=0.88,
+             energy=95.0, color=(1.0, 0.52, 0.17), size=0.88, size_y=0.88,
              shape="ELLIPSE", spread_deg=135.0, glossy=True, transmission=False)
 
     # Warm 2600K table lamp inside WIN_LIVING visible through raised blinds in Shot 06
     add_point(col, "LIGHT_LivingWindowLamp", (-2.05, -0.82, 1.05),
-              energy=62.0, color=(1.0, 0.62, 0.24), radius=0.14, glossy=True)
+              energy=58.0, color=(1.0, 0.62, 0.24), radius=0.14, glossy=True)
 
     # Single authoritative #408 caged entry sconce practical (calibrated cleanly without clipping!)
     sconce = add_point(col, "LIGHT_EntrySconce", (0.76, 0.184, 1.945),
-                       energy=155.0, color=(1., 1., 1.), radius=0.105, glossy=True)
+                       energy=128.0, color=(1., 1., 1.), radius=0.100, glossy=True)
     sconce.data.use_temperature = True
     sconce.data.temperature = 2450
 
-    # Single authoritative 明華賓館 (Ming Wah Guest House) red neon practical above apartment 408
-    add_area(col, "LIGHT_MingWahSign", (0.85, 0.65, 3.10), (0.25, 0.15, 1.40),
-             energy=95.0, color=(1.0, 0.12, 0.06), size=1.65, size_y=0.48,
-             shape="RECTANGLE", spread_deg=125.0, glossy=True)
+    # Single authoritative 明華賓館 (Ming Wah Guest House) red neon under-glow positioned BELOW bottom edge (z=2.26 < 2.34)
+    # aimed strictly downward onto the #408 doorway lintel & steps (NEVER onto the sign face -> crisp crimson contrast >= 150!)
+    add_area(col, "LIGHT_MingWahSign", (0.52, 0.42, 2.26), (0.52, 0.56, 0.00),
+             energy=30.0, color=(1.0, 0.08, 0.05), size=1.40, size_y=0.20,
+             shape="RECTANGLE", spread_deg=115.0, glossy=False, transmission=False)
 
     # ------------------------------------------------------------------
     # 2. PHYSICAL STREETLAMPS & CORRIDOR LUMINAIRES (6 lights, unified diffuse+glossy)
     # ------------------------------------------------------------------
-    for label, sl in [
-        ("LIGHT_Street_L", L.STREETLIGHT_L),
-        ("LIGHT_Street_R", L.STREETLIGHT_R),
-        ("LIGHT_Street_FarL", L.STREETLIGHT_FAR_L),
-        ("LIGHT_Street_FarR", L.STREETLIGHT_FAR_R),
+    for label, sl, watts in [
+        ("LIGHT_Street_L",    L.STREETLIGHT_L,     300.0),
+        ("LIGHT_Street_R",    L.STREETLIGHT_R,     330.0),
+        ("LIGHT_Street_FarL", L.STREETLIGHT_FAR_L, 300.0),
+        ("LIGHT_Street_FarR", L.STREETLIGHT_FAR_R, 300.0),
     ]:
         gz = sl["z"] + sl["h"] - 0.16
         add_spot(col, label, (sl["x"], sl["y"], gz), (sl["x"], sl["y"], sl["z"]),
-                 energy=380.0, color=(1.0, 0.88, 0.76), radius=0.22, spot_deg=152.0, blend=0.65)
+                 energy=watts, color=(1.0, 0.86, 0.72), radius=0.22, spot_deg=144.0, blend=0.68)
 
-    corridor_cool = (0.86, 0.92, 1.0)
+    corridor_warm = (0.94, 0.91, 0.86)
     add_spot(col, "LIGHT_HK_Corridor_Mid", (18.0, 10.0, 5.8), (18.0, 10.0, -0.50),
-             energy=460.0, color=corridor_cool, radius=0.24, spot_deg=150.0, blend=0.68,
+             energy=420.0, color=corridor_warm, radius=0.24, spot_deg=148.0, blend=0.68,
              glossy=True, transmission=False)
 
     add_spot(col, "LIGHT_HK_Corridor_Far", (34.0, 10.0, 6.5), (34.0, 10.0, -0.50),
-             energy=760.0, color=corridor_cool, radius=0.28, spot_deg=160.0, blend=0.72,
+             energy=680.0, color=corridor_warm, radius=0.28, spot_deg=155.0, blend=0.72,
              glossy=True, transmission=False)
 
     # ------------------------------------------------------------------
-    # 3. PHYSICAL SHOPFRONT & ALLEY PRACTICALS (6 lights, unified diffuse+glossy)
+    # 3. PHYSICAL SHOPFRONT & ALLEY PRACTICALS (6 lights; tightened onto far sidewalk so road doesn't mirror-sheet!)
     # ------------------------------------------------------------------
-    add_area(col, "LIGHT_HK_CafeShop", (-5.6, 14.0, 2.55), (-4.8, 7.5, -0.45),
-             energy=220.0, color=(1.0, 0.80, 0.56), size=2.6, size_y=1.1,
-             shape="RECTANGLE", spread_deg=118.0, glossy=True)
+    add_area(col, "LIGHT_HK_CafeShop", (-5.6, 14.0, 2.55), (-5.0, 11.6, -0.36),
+             energy=135.0, color=(1.0, 0.80, 0.56), size=1.80, size_y=0.75,
+             shape="RECTANGLE", spread_deg=88.0, glossy=True)
 
-    add_area(col, "LIGHT_HK_RoastShop", (-2.3, 14.1, 2.25), (-2.0, 7.6, -0.45),
-             energy=165.0, color=(1.0, 0.62, 0.30), size=1.4, size_y=0.9,
-             shape="RECTANGLE", spread_deg=112.0, glossy=True)
+    add_area(col, "LIGHT_HK_RoastShop", (-2.3, 14.1, 2.25), (-2.1, 11.7, -0.36),
+             energy=105.0, color=(1.0, 0.62, 0.30), size=1.05, size_y=0.65,
+             shape="RECTANGLE", spread_deg=86.0, glossy=True)
 
-    # Wing On Dispensary: crisp 5600K cool-white practical matching Gold pharmacy luminance & color!
-    disp = add_area(col, "LIGHT_HK_DispensaryWhite", (6.2, 14.0, 2.55), (5.2, 7.0, -0.45),
-                    energy=260.0, color=(1.0, 1.0, 1.0), size=3.6, size_y=1.1,
-                    shape="RECTANGLE", spread_deg=118.0, glossy=True)
+    # Wing On Dispensary: crisp 5600K cool-white practical aimed onto far footpath (no giant white sheet on road!)
+    disp = add_area(col, "LIGHT_HK_DispensaryWhite", (6.2, 14.0, 2.55), (5.6, 11.6, -0.36),
+                    energy=155.0, color=(1.0, 1.0, 1.0), size=2.30, size_y=0.75,
+                    shape="RECTANGLE", spread_deg=90.0, glossy=True)
     disp.data.use_temperature = True
     disp.data.temperature = 5600
 
-    c_shop = add_area(col, "LIGHT_HK_CorridorShop", (21.0, 14.2, 3.15), (21.5, 9.2, -0.42),
-                      energy=220.0, color=(1.0, 1.0, 1.0), size=4.8, size_y=1.1,
-                      shape="RECTANGLE", spread_deg=115.0, glossy=True)
+    c_shop = add_area(col, "LIGHT_HK_CorridorShop", (21.0, 14.2, 3.15), (21.5, 11.2, -0.42),
+                      energy=165.0, color=(1.0, 1.0, 1.0), size=3.20, size_y=0.85,
+                      shape="RECTANGLE", spread_deg=104.0, glossy=True)
     c_shop.data.use_temperature = True
     c_shop.data.temperature = 5400
 
-    add_area(col, "LIGHT_HK_AlleyMid", (0.4, 23.5, 2.5), (0.8, 21.5, -0.44),
-             energy=440.0, color=(0.95, 0.96, 1.0), size=2.0, size_y=1.2,
-             shape="RECTANGLE", spread_deg=125.0, glossy=True)
+    # Alley practicals: glossy=False eliminates white specular blob at (1345, 375) on WIN_LIVING & cuts road washout!
+    add_area(col, "LIGHT_HK_AlleyMid", (0.4, 23.5, 2.5), (0.6, 22.8, -0.44),
+             energy=360.0, color=(0.95, 0.96, 1.0), size=2.0, size_y=1.2,
+             shape="RECTANGLE", spread_deg=118.0, glossy=False, transmission=False)
 
-    add_area(col, "LIGHT_HK_AlleyDeep", (1.2, 36.0, 3.2), (0.8, 30.0, -0.44),
-             energy=720.0, color=(1.0, 0.80, 0.56), size=2.8, size_y=1.8,
-             shape="ELLIPSE", spread_deg=132.0, glossy=True)
+    add_area(col, "LIGHT_HK_AlleyDeep", (1.2, 36.0, 3.2), (1.0, 34.0, -0.44),
+             energy=620.0, color=(1.0, 0.80, 0.56), size=2.8, size_y=1.8,
+             shape="ELLIPSE", spread_deg=124.0, glossy=False, transmission=False)
 
     # ------------------------------------------------------------------
     # 4. HAWKER STALL PRACTICAL BULBS & OVERHEAD SIGN PRACTICALS (4 + 5 = 9 lights)
     # ------------------------------------------------------------------
-    for name, position, watts, radius, temp in [
-        ("Hawker1_Bulb",  (-4.35, 11.95, 1.54), 60.0, 0.068, 2700),
-        ("Hawker2_Bulb",  ( 4.78,  2.24, 1.52), 68.0, 0.095, 2700),
-        ("Hawker2_Boxes", ( 2.85,  2.55, 1.62), 46.0, 0.110, 2900),
-        ("Hawker3_Bulb",  ( 9.50,  1.90, 1.50), 62.0, 0.062, 2700),
+    for name, position, watts, radius, temp, is_glossy in [
+        ("Hawker1_Bulb",  (-4.35, 11.95, 1.54), 52.0, 0.068, 2700, True),
+        # glossy=False on Hawker2_Bulb eliminates orange spotlight halo at (680, 395) on #408 mosaic wall!
+        ("Hawker2_Bulb",  ( 4.78,  2.24, 1.52), 58.0, 0.095, 2700, False),
+        ("Hawker3_Bulb",  ( 9.50,  1.90, 1.50), 62.0, 0.062, 2700, True),
     ]:
         bulb = add_point(col, "LIGHT_HK_" + name, position, watts, (1.0, 1.0, 1.0), radius,
-                         glossy=True, transmission=False)
+                         glossy=is_glossy, transmission=False)
         bulb.data.use_temperature = True
         bulb.data.temperature = temp
+
+    # Downward-aimed practical on iced seafood crates & near sidewalk (never reflects horizontally on #408 wall!)
+    h2_box = add_spot(col, "LIGHT_HK_Hawker2_Boxes", (2.85, 2.55, 1.72), (3.15, 2.10, 0.25),
+                      energy=55.0, color=(1.0, 1.0, 1.0), radius=0.09, spot_deg=108.0, blend=0.72,
+                      glossy=True, transmission=False)
+    h2_box.data.use_temperature = True
+    h2_box.data.temperature = 2900
 
     overhead_sign_practicals(col)
 
     # ------------------------------------------------------------------
-    # 5. RESTRAINED NEUTRAL-COOL URBAN AMBIENT BOUNCE (ONLY 5 diffuse-only fills, 4400-4800K!)
-    # Power cut 52-65% vs R10 and cooled from 2750-3100K -> 4400-4800K so physical signs light walls!
+    # 5. LOCALIZED SHOT 03 WARM CANOPY BOUNCE & RESTRAINED FACADE LIFTS (5 lights; ONLY 1 diffuse-only!)
+    # Upward-aimed AREA lights face strictly away from street & WIN_LIVING (zero unwanted speculars!).
+    # Total diffuse-only lights in LIGHT.blend = 5 (MingWahSign, AlleyMid, AlleyDeep, Hawker2_Bulb, Own408).
     # ------------------------------------------------------------------
-    amb_sky = add_area(col, "LIGHT_HK_Ambient_TowerSky", (0.0, 9.2, 13.0), (0.5, 16.0, 18.5),
-                       energy=920.0, color=(1.0, 1.0, 1.0), size=7.0, size_y=4.5,
-                       shape="ELLIPSE", spread_deg=135.0, glossy=False, transmission=False)
+    amb_sky = add_area(col, "LIGHT_HK_Ambient_TowerSky", (0.0, 9.2, 11.5), (0.5, 16.0, 18.0),
+                       energy=1550.0, color=(1.0, 1.0, 1.0), size=7.2, size_y=4.5,
+                       shape="ELLIPSE", spread_deg=135.0, glossy=True, transmission=False)
     amb_sky.data.use_temperature = True
-    amb_sky.data.temperature = 4500
+    amb_sky.data.temperature = 2750
+
+    canopy_warm = add_area(col, "LIGHT_HK_CanopyAmberBounce", (0.6, 8.8, 7.6), (0.6, 13.8, 12.2),
+                           energy=780.0, color=(1.0, 1.0, 1.0), size=6.5, size_y=2.8,
+                           shape="ELLIPSE", spread_deg=128.0, glossy=True, transmission=False)
+    canopy_warm.data.use_temperature = True
+    canopy_warm.data.temperature = 2700
 
     amb_fl = add_area(col, "LIGHT_HK_Ambient_FacadeFarL", (-5.2, 10.6, 4.6), (-5.4, 15.1, 8.8),
-                      energy=440.0, color=(1.0, 1.0, 1.0), size=5.2, size_y=2.6,
-                      shape="RECTANGLE", spread_deg=126.0, glossy=False, transmission=False)
+                      energy=380.0, color=(1.0, 1.0, 1.0), size=5.2, size_y=2.6,
+                      shape="RECTANGLE", spread_deg=122.0, glossy=True, transmission=False)
     amb_fl.data.use_temperature = True
-    amb_fl.data.temperature = 4400
+    amb_fl.data.temperature = 3800
 
     amb_fr = add_area(col, "LIGHT_HK_Ambient_FacadeFarR", (5.8, 10.6, 4.6), (5.8, 15.1, 8.8),
-                      energy=440.0, color=(1.0, 1.0, 1.0), size=5.4, size_y=2.6,
-                      shape="RECTANGLE", spread_deg=126.0, glossy=False, transmission=False)
+                      energy=380.0, color=(1.0, 1.0, 1.0), size=5.4, size_y=2.6,
+                      shape="RECTANGLE", spread_deg=122.0, glossy=True, transmission=False)
     amb_fr.data.use_temperature = True
-    amb_fr.data.temperature = 4600
+    amb_fr.data.temperature = 3800
 
-    amb_own = add_area(col, "LIGHT_HK_Ambient_Own408", (0.4, 3.8, 2.4), (0.2, 0.0, 5.2),
-                       energy=210.0, color=(1.0, 1.0, 1.0), size=4.6, size_y=2.4,
-                       shape="RECTANGLE", spread_deg=130.0, glossy=False, transmission=False)
+    amb_own = add_area(col, "LIGHT_HK_Ambient_Own408", (0.4, 4.2, 3.2), (0.2, 0.0, 6.5),
+                       energy=120.0, color=(1.0, 1.0, 1.0), size=4.6, size_y=2.4,
+                       shape="RECTANGLE", spread_deg=126.0, glossy=False, transmission=False)
     amb_own.data.use_temperature = True
-    amb_own.data.temperature = 4500
-
-    amb_sw = add_area(col, "LIGHT_HK_Ambient_SidewalkBounce", (8.5, 4.2, 5.5), (8.5, 3.5, -0.36),
-                      energy=420.0, color=(1.0, 1.0, 1.0), size=14.0, size_y=4.5,
-                      shape="RECTANGLE", spread_deg=142.0, glossy=False, transmission=False)
-    amb_sw.data.use_temperature = True
-    amb_sw.data.temperature = 4800
+    amb_own.data.temperature = 4200
 
     # ------------------------------------------------------------------
     # 6. DISTANCE-CLAMPED RAINY NIGHT ATMOSPHERIC CANYON MIST

@@ -90,16 +90,12 @@ t_run = time.time()
 dg = bpy.context.evaluated_depsgraph_get()
 for f in frames:
     dst = os.path.join(out_dir, f"f{f:04d}.exr")
-    if manifest.is_valid_exr(dst, verify_decode=False):
+    if manifest.is_valid_exr(dst, verify_decode=True, expected_shape=expected_shape):
         continue
     lock_p = os.path.join(out_dir, f".lock_f{f:04d}")
-    if os.path.exists(lock_p) and manifest.lock_is_stale(lock_p):
-        try:
-            os.remove(lock_p)
-        except OSError:
-            pass
     if not manifest.acquire_lock(lock_p, tag):
-        continue
+        if not manifest.try_reclaim_stale_lock(lock_p, tag, grace_s=6.0):
+            continue
 
     tmp = os.path.join(out_dir, f".tmp_{tag}_f{f:04d}.exr")
     try:

@@ -853,19 +853,7 @@ def build_window_vignette(col, mat_wood_dark, mat_brass, mat_terra, mat_soil):
 
     mat_win_shade = make_warm_cream_shade_mat(f"{AREA}_win_lamp_shade_mat", emit_strength=2.6)
     add_pleated_shade(f"{AREA}_winlamp_shade", col, lx, ly, 0.88, 1.16, r_bot=0.175, r_top=0.105, mat=mat_win_shade, pleats=36)
-
-    # Cozy soft warm 2400K practical point light inside the ONE pleated table lamp shade
-    # (calibrated to 11.5W so the ONE golden-amber pleated lamp is the sole bright focal point — ZERO competing bright blobs!)
-    lp = bpy.data.lights.new(f"{AREA}_winlamp_light", "POINT")
-    lp.energy = 11.5
-    lp.color = (1.00, 0.46, 0.13)
-    lp.shadow_soft_size = 0.12
-    lo = bpy.data.objects.new(f"{AREA}_winlamp_light", lp)
-    lo.location = (lx, ly, 0.96)
-    lo.visible_camera = False
-    lo.visible_glossy = False
-    lo.visible_transmission = False
-    col.objects.link(lo)
+    # Round 12: LIVING_winlamp_light REMOVED — LIGHT.blend is the single authoritative owner of LIGHT_LivingWindowLamp (LIVING lights = 0)!
 
     # ONE single organic, asymmetrical lived-in potted houseplant tucked right beside the window sill!
     # (Round 9: removes R8's duplicated spiky second plant — authentic Gold 06 single lush asymmetrical plant!)

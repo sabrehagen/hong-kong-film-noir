@@ -318,16 +318,16 @@ def make_sign_face_mat(tex_key, emit_strength=6.0, is_lightbox=False, direct_emi
         rough = 0.38 if is_lightbox else (0.28 if is_seafood else (0.32 if is_wet_neon else 0.44))
         coat = 0.62 if is_lightbox else (0.85 if is_seafood else (0.76 if is_wet_neon else 0.38))
     elif is_lightbox:
-        emit_use = min(1.35, max(0.75, emit_strength * 1.10))
+        emit_use = min(3.60, max(2.20, emit_strength))
         rough = 0.38
         coat = 0.62
     else:
-        emit_use = emit_strength * 1.08
+        emit_use = emit_strength
         rough = 0.28 if is_seafood else (0.30 if is_wet_neon else 0.44)
         coat = 0.85 if is_seafood else (0.76 if is_wet_neon else 0.36)
 
-    # Quantize emit_use coarsely (0.20 steps) so repeated signs share ONE material cleanly!
-    emit_q = int(round(emit_use * 5)) * 20
+    # Quantize emit_use coarsely (0.40 steps) so repeated signs share ONE material cleanly!
+    emit_q = int(round(emit_use * 2.5)) * 40
     mname = nm(f"sign_{tex_key}_{'lb' if is_lightbox else 'ne'}_{emit_q}")
     existing = bpy.data.materials.get(mname)
     if existing:
@@ -589,35 +589,58 @@ def build_materials():
     mats["stainless"] = bkit.make_simple_pbr(nm("stainless"), (0.42, 0.44, 0.46), rough=0.28, metallic=0.90)
     mats["pvc_pipe"] = mats["rust_truss"]
 
-    # Authentic HK 3D Glass Neon Tube Materials routed cleanly through cached bkit.make_neon_mat()!
-    mats["neon_ruby"] = bkit.make_neon_mat(nm("neon_ruby"), (1.00, 0.028, 0.016), strength=17.5)
-    mats["neon_bat_ruby"] = bkit.make_neon_mat(nm("neon_bat_ruby"), (1.00, 0.020, 0.009), strength=19.2)
-    mats["neon_jade"] = bkit.make_neon_mat(nm("neon_jade"), (0.018, 0.90, 0.24), strength=14.0)
-    mats["neon_jade_seafood"] = bkit.make_neon_mat(nm("neon_jade_seafood"), (0.018, 0.88, 0.22), strength=7.5)
+    # Round 12 Authentic HK 3D Glass Neon Tube Materials:
+    # Lowered red neon strength (8.2, deep crimson (1.0, 0.048, 0.020) with warm crimson core) -> ZERO pink-white blowout!
+    # Restrained green border neon so emerald tubes never overpower crimson red strokes!
+    def _tune_neon_core(mat_n, core_rgb):
+        if mat_n and mat_n.node_tree:
+            for nd in mat_n.node_tree.nodes:
+                if nd.type == "MIX" and getattr(nd, "data_type", None) == "RGBA":
+                    nd.inputs[6].default_value = (*core_rgb, 1.0)
+                    break
+        return mat_n
+
+    mats["neon_ruby"] = _tune_neon_core(
+        bkit.make_neon_mat(nm("neon_ruby"), (1.00, 0.048, 0.020), strength=8.2),
+        (1.00, 0.15, 0.08),
+    )
+    mats["neon_bat_ruby"] = mats["neon_ruby"]
+    mats["neon_jade"] = _tune_neon_core(
+        bkit.make_neon_mat(nm("neon_jade"), (0.018, 0.88, 0.22), strength=9.2),
+        (0.14, 0.96, 0.34),
+    )
+    mats["neon_jade_seafood"] = _tune_neon_core(
+        bkit.make_neon_mat(nm("neon_jade_seafood"), (0.018, 0.86, 0.20), strength=5.8),
+        (0.12, 0.94, 0.30),
+    )
     mats["neon_gold_coinrim"] = bkit.make_neon_mat(nm("neon_gold_coinrim"), (1.00, 0.62, 0.14), strength=2.6)
-    mats["neon_gold"] = bkit.make_neon_mat(nm("neon_gold"), (1.00, 0.46, 0.03), strength=15.5)
-    mats["neon_white"] = bkit.make_neon_mat(nm("neon_white"), (0.94, 0.96, 0.90), strength=12.0)
-    mats["neon_warm"] = bkit.make_neon_mat(nm("neon_warm"), (1.00, 0.72, 0.34), strength=14.0)
-    mats["neon_cobalt"] = bkit.make_neon_mat(nm("neon_cobalt"), (0.10, 0.30, 0.88), strength=14.0)
-    # Reuse primary cached neon shaders to keep material count compact (<= 95 mats!)
+    mats["neon_gold"] = _tune_neon_core(
+        bkit.make_neon_mat(nm("neon_gold"), (1.00, 0.46, 0.03), strength=11.5),
+        (1.00, 0.66, 0.18),
+    )
+    mats["neon_white"] = bkit.make_neon_mat(nm("neon_white"), (0.94, 0.96, 0.90), strength=9.5)
+    mats["neon_warm"] = bkit.make_neon_mat(nm("neon_warm"), (1.00, 0.72, 0.34), strength=10.5)
+    mats["neon_cobalt"] = bkit.make_neon_mat(nm("neon_cobalt"), (0.10, 0.30, 0.88), strength=10.5)
+    # Reuse primary cached neon shaders to keep material count compact (<= 72 mats!)
     mats["neon_ruby_lo"] = mats["neon_ruby"]
     mats["neon_ruby_hi"] = mats["neon_ruby"]
     mats["neon_jade_lo"] = mats["neon_jade"]
     mats["neon_jade_hi"] = mats["neon_jade"]
     mats["neon_gold_lo"] = mats["neon_gold"]
     mats["neon_gold_hi"] = mats["neon_gold"]
-    mats["neon_dim_ruby"] = bkit.make_neon_mat(nm("neon_dim_ruby"), (0.78, 0.04, 0.02), strength=4.2)
+    mats["neon_dim_ruby"] = mats["neon_ruby"]
     mats["neon_dim_jade"] = mats["neon_jade_seafood"]
     mats["neon_dim_gold"] = mats["neon_gold_coinrim"]
 
+    # Physical emissive ceiling fluorescent battens & troffer panels (replaces hidden diffuse-only shop helper lights!)
     mats["batten_white"] = bkit.make_simple_pbr(
         nm("batten_white"), (0.92, 0.97, 1.00), rough=0.2,
-        emit=(0.92, 0.97, 1.00), emit_strength=14.0,
+        emit=(0.90, 0.96, 1.00), emit_strength=22.0,
     )
     mats["batten_4500k"] = mats["batten_white"]
     mats["batten_warm"] = bkit.make_simple_pbr(
-        nm("batten_warm"), (1.00, 0.76, 0.40), rough=0.2,
-        emit=(1.00, 0.72, 0.32), emit_strength=12.0,
+        nm("batten_warm"), (1.00, 0.74, 0.36), rough=0.2,
+        emit=(1.00, 0.68, 0.28), emit_strength=20.0,
     )
     mats["sodium_bulb"] = mats["batten_warm"]
 
@@ -625,14 +648,11 @@ def build_materials():
     mats["vinyl_red"] = bkit.make_simple_pbr(nm("vinyl_red"), (0.44, 0.045, 0.036), rough=0.34, coat=0.42)
     mats["awning_red"] = mats["vinyl_red"]
     mats["awning_green"] = bkit.make_simple_pbr(nm("awning_green"), (0.04, 0.22, 0.12), rough=0.26, coat=0.70)
-    # Thin clear/lightly steamed shop glazing + crisp clear wet pharmacy storefront glass
+    # Unified clear wet shop glazing with subtle rain beading (shared across cafe, roast & pharmacy -> -1 mat!)
     mats["shop_glass"] = bkit.make_simple_pbr(
-        nm("shop_glass"), (0.94, 0.97, 0.95), rough=0.04, ior=1.50, transmission=0.92, alpha=0.14, coat=0.50,
+        nm("shop_glass"), (0.93, 0.96, 0.95), rough=0.04, ior=1.50, transmission=0.92, alpha=0.15, coat=0.62,
     )
-    mats["shop_glass_wet"] = bkit.make_simple_pbr(
-        nm("shop_glass_wet"), (0.92, 0.96, 0.96), rough=0.04, ior=1.50, transmission=0.92, alpha=0.16, coat=0.68,
-    )
-    nt = mats["shop_glass_wet"].node_tree
+    nt = mats["shop_glass"].node_tree
     noise = nt.nodes.new("ShaderNodeTexNoise")
     noise.inputs["Scale"].default_value = 63
     noise.inputs["Detail"].default_value = 5
@@ -642,10 +662,11 @@ def build_materials():
     nt.links.new(nt.nodes.new("ShaderNodeNewGeometry").outputs["Position"],stretch.inputs[0])
     nt.links.new(stretch.outputs[0],noise.inputs["Vector"])
     bead = nt.nodes.new("ShaderNodeBump")
-    bead.inputs["Strength"].default_value = .08
+    bead.inputs["Strength"].default_value = .07
     bead.inputs["Distance"].default_value = .002
     nt.links.new(noise.outputs["Fac"],bead.inputs["Height"])
     nt.links.new(bead.outputs[0],nt.nodes["Principled BSDF"].inputs["Normal"])
+    mats["shop_glass_wet"] = mats["shop_glass"]
     mats["offers"] = [make_tex_mat(f"offer_{i}", f"offer_{i}.png") for i in range(2)]
     mats["cafe_mirror"] = mats["stainless"]
     mats["roast_duck"] = make_roast_glaze_mat("roast_duck", (0.38, 0.092, 0.020), (0.060, 0.014, 0.005), 0.16, 0.26)
@@ -666,32 +687,32 @@ def build_materials():
     mats["pharm_back_matte"] = bkit.make_simple_pbr(nm("pharm_back_matte"), (0.64, 0.68, 0.68), rough=0.52)
     mats["pharm_floor"] = mats["pharm_back_matte"]
     mats["pharm_ceil"] = mats["pharm_back_matte"]
-    mats["pharm_shelf_dark"] = bkit.make_simple_pbr(nm("pharm_shelf_dark"), (0.72, 0.75, 0.75), rough=0.28, metallic=0.12, coat=0.32)
+    mats["pharm_shelf_dark"] = mats["ceramic_w"]
     mats["pharm_herb_wood"] = mats["wood_dark"]
     mats["pharm_promo_red"] = mats["vinyl_red"]
     mats["pharm_box_atlas"] = make_tex_mat("pharm_box_atlas", "pharmacy_box_atlas.png", rough=0.34, coat=0.16)
     mats["bottle_white"] = mats["ceramic_w"]
     mats["blister_pack"] = mats["alum_frame"]
     mats["bottle_amber"] = bkit.make_simple_pbr(nm("bottle_amber"), (0.24, 0.095, 0.014), rough=0.10, ior=1.52, transmission=0.55, coat=0.85)
-    mats["bottle_green"] = bkit.make_simple_pbr(nm("bottle_green"), (0.022, 0.15, 0.052), rough=0.10, ior=1.52, transmission=0.55, coat=0.85)
+    mats["bottle_green"] = mats["awning_green"]
     mats["jar_clear"] = mats["shop_glass"]
     mats["tin_red"] = mats["vinyl_red"]
-    mats["tin_gold"] = bkit.make_simple_pbr(nm("tin_gold"), (0.72, 0.48, 0.10), rough=0.26, metallic=0.82, coat=0.35)
+    mats["tin_gold"] = bkit.make_simple_pbr(nm("tin_gold"), (0.64, 0.42, 0.10), rough=0.25, metallic=0.88, coat=0.35)
     mats["price_tag_y"] = bkit.make_simple_pbr(nm("price_tag_y"), (0.72, 0.58, 0.10), rough=0.55)
-    mats["window_poster"] = make_tex_mat("window_poster", "shop_window_poster.png", rough=0.52, coat=0.05)
+    mats["window_poster"] = mats["offers"][0]
 
-    # Corridor diverse frontages
+    # Corridor diverse frontages (deduplicated single-use distant mats!)
     mats["shutter"] = make_tex_mat("shutter", "corrugated_shutter.png", rough=0.56, metallic=0.42, coat=0.15)
-    mats["shutter_green"] = make_tex_mat("shutter_green", "corrugated_shutter_green.png", rough=0.58, metallic=0.32, coat=0.15)
-    mats["lobby_mail"] = make_tex_mat("lobby_mail", "lobby_mailboxes.png", rough=0.38, metallic=0.72)
-    mats["kiosk_mag"] = make_tex_mat("kiosk_mag", "kiosk_magazines.png", rough=0.52, coat=0.08)
+    mats["shutter_green"] = mats["shutter"]
+    mats["lobby_mail"] = mats["alum_frame"]
+    mats["kiosk_mag"] = mats["cafe_plaque_0"]
     mats["stripe_green"] = mats["awning_green"]
-    mats["stripe_orange"] = bkit.make_simple_pbr(nm("stripe_orange"), (0.72, 0.28, 0.04), rough=0.35, coat=0.30)
+    mats["stripe_orange"] = mats["price_tag_y"]
     mats["stripe_red"] = mats["vinyl_red"]
 
     # Human silhouettes (reused compact dark coat & skin palette)
     mats["diner_coat_0"] = bkit.make_simple_pbr(nm("diner_coat_0"), (0.042, 0.048, 0.062), rough=0.80)
-    mats["diner_coat_1"] = bkit.make_simple_pbr(nm("diner_coat_1"), (0.082, 0.066, 0.052), rough=0.82)
+    mats["diner_coat_1"] = mats["wood_dark"]
     mats["diner_coat_2"] = mats["diner_coat_0"]
     mats["diner_coat_3"] = mats["diner_coat_1"]
     mats["diner_pants"] = mats["diner_coat_0"]
@@ -799,11 +820,11 @@ def build_materials():
     nt_wg.links.new(mix_wg.outputs["Shader"], out_wg.inputs["Surface"])
     mats["win_glass_wet"] = mat_wg
 
-    mats["win_dark"] = bkit.make_simple_pbr(nm("win_dark"), (0.010, 0.012, 0.015), rough=0.88)
-    mats["win_warm"] = make_apt_win("win_warm", (1.00, 0.52, 0.14), strength=1.65)          # 2400K deep warm amber
-    mats["win_warm_2700"] = make_apt_win("win_warm_2700", (1.00, 0.64, 0.24), strength=1.32) # 2700K cozy golden tungsten
-    mats["win_warm_3000"] = mats["win_warm_2700"]
-    mats["win_warm_dim"] = mats["win_warm_2700"]
+    mats["win_dark"] = mats["cable_black"]
+    mats["win_warm"] = make_apt_win("win_warm", (1.00, 0.58, 0.19), strength=1.48)  # 2400K-2900K cozy warm tungsten
+    mats["win_warm_2700"] = mats["win_warm"]
+    mats["win_warm_3000"] = mats["win_warm"]
+    mats["win_warm_dim"] = mats["win_warm"]
     mats["win_cool"] = make_apt_win("win_cool", (0.72, 0.82, 0.78), strength=0.68)
     mats["blind_rust"] = mats["rust_truss"]
     mats["plaster_patch"] = mats["concrete_dark"]
@@ -2035,8 +2056,8 @@ def build_pawn_emblem(name, col, mats, center, axis="Y", scale=1.0, style="jade_
     me.materials.append(mats["pawn_gold_coin"])
     me.materials.append(mats["sign_casing_rust"])
     col.objects.link(bpy.data.objects.new(nm(name+"_coin"),me))
-    brass = bkit.make_simple_pbr(nm("pawn_coin_brass"),(.54,.33,.085),rough=.24,metallic=.92,reuse=True)
-    dark_bore = bkit.make_simple_pbr(nm("pawn_coin_bore_dark"),(.015,.011,.008),rough=.68,metallic=.45,reuse=True)
+    brass = mats["tin_gold"]
+    dark_bore = mats["dark_metal"]
     for side_sgn,sfx in ((-1,"f"),(1,"b")):
         relief = lettering(col,name+"_relief_"+sfx,"pawn_relief",brass,
                             lambda u,v:(-side_sgn*u*2*r_coin*s,v*2*r_coin*s,0),.0018,True)
@@ -2385,10 +2406,9 @@ def load_ac_template():
     if not base_meshes:
         return []
 
-    # Build 2 compact linked-mesh weathered AC casing variants (reusing secondary grille material -> only 3 AC mats!)
+    # Build 1 compact linked-mesh weathered AC casing template with world-space weathering variation (saves mats!)
     variant_tints = [
-        ("corroded", (0.28, 0.22, 0.17), 0.72),  # dark heavily corroded rust-grimed unit
-        ("charcoal", (0.34, 0.34, 0.30), 0.64),  # weathered rain-stained olive-grey unit
+        ("corroded", (0.31, 0.27, 0.22), 0.68),  # dark heavily corroded rust-grimed unit
     ]
     variants = []
     for vi, (vtag, tint, rough_add) in enumerate(variant_tints):
@@ -2919,9 +2939,13 @@ def build_hero_ground_shops(col, mats):
                 2.04, 2.58, mats["price_tag_y"] if mi_c % 2 == 0 else mats["vinyl_red"],
             )
 
-    # Physical interior lighting (consolidated 2 warm AREA lights — LIGHT.blend owns CafeSpill & CafeDoorLamp!)
-    add_helper_light(nm("cafe_fill_front"), col, "AREA", ((x_a0 + x_a1) * 0.5, y_f + 2.05, z_ceil - 0.22), (1.00, 0.72, 0.32), 480.0, size=4.8, size_y=2.8)
-    add_helper_light(nm("cafe_kitchen_w"),  col, "AREA", (-6.20, y_pass + 0.88, z_ceil - 0.28), (1.00, 0.58, 0.18), 380.0, size=2.4, size_y=1.1)
+    # Physical emissive recessed ceiling fluorescent diffuser troffers (Round 12: ZERO diffuse-only helper lights!
+    # LIGHT.blend owns LIGHT_HK_CafeShop; physical ceiling panels + battens cast natural interior glow & glossy reflections!)
+    fast_box(nm("cafe_troffer_fl"), col, -8.10, -6.50, y_f + 1.15, y_f + 1.95, z_ceil - 0.04, z_ceil - 0.01, mats["batten_warm"])
+    fast_box(nm("cafe_troffer_fr"), col, -5.80, -4.20, y_f + 1.15, y_f + 1.95, z_ceil - 0.04, z_ceil - 0.01, mats["batten_warm"])
+    fast_box(nm("cafe_troffer_bl"), col, -8.10, -6.50, y_f + 2.80, y_f + 3.55, z_ceil - 0.04, z_ceil - 0.01, mats["batten_warm"])
+    fast_box(nm("cafe_troffer_br"), col, -5.80, -4.20, y_f + 2.80, y_f + 3.55, z_ceil - 0.04, z_ceil - 0.01, mats["batten_warm"])
+    fast_box(nm("cafe_troffer_kit"), col, -7.40, -5.00, y_pass + 0.45, y_pass + 1.35, z_ceil - 0.04, z_ceil - 0.01, mats["batten_warm"])
 
     # WEATHERED SAGGING RIBBED RED CANVAS AWNING OVER UPRIGHT 金華茶餐廳 / KAM WAH CAFE!
     # Pronounced 3D sagging ribbed sloped canvas canopy (6 curved ribs + 5.5cm catenary fabric valleys + steel rib arms!)
@@ -3134,18 +3158,23 @@ def build_hero_ground_shops(col, mats):
     # 1 Dark-Aproned Attendant Silhouette standing behind the chopping counter!
     add_human_silhouette("roast_attendant", col, ((x_r0 + x_r1) * 0.5 + 0.12, y_f + 1.65, z0 + 0.02), yaw_deg=172.0, coat_mat=mats["diner_coat_0"], mats=mats, seated=False, lean_deg=5.0)
 
-    # 3 Warm 2800K Heat-Lamp Display Fixtures + 2 consolidated AREA lights (LIGHT.blend owns RoastWarm & RoastLamp!)
+    # 3 Warm 2800K Heat-Lamp Display Fixtures + physical ceiling troffer + 1 physical diffuse+glossy showcase practical!
     for bi, bx in enumerate((x_r0 + 0.44, x_r0 + 1.02, x_r0 + 1.58)):
         bkit.add_cylinder(nm(f"roast_shade_{bi}"), col, (bx, y_f + 0.48, 2.40), 0.085, 0.10, mats["alum_frame"], verts=12)
         bkit.add_cylinder(nm(f"roast_bulb_{bi}"), col, (bx, y_f + 0.48, 2.33), 0.032, 0.04, mats["batten_warm"], verts=10)
-    add_helper_light(nm("roast_display_area"), col, "AREA", ((x_r0 + x_r1) * 0.5, y_f + 0.45, 2.26), (1.00, 0.64, 0.22), 540.0, size=1.75, size_y=0.55)
-    add_helper_light(nm("roast_back_warm"), col, "AREA", ((x_r0 + x_r1) * 0.5, y_f + 2.05, 2.90), (1.00, 0.72, 0.36), 195.0, size=1.6, size_y=1.2)
+    fast_box(nm("roast_troffer_front"), col, x_r0 + 0.22, x_r1 - 0.32, y_f + 0.32, y_f + 0.78, 2.44, 2.47, mats["batten_warm"])
+    fast_box(nm("roast_troffer_back"), col, x_r0 + 0.28, x_r1 - 0.34, y_f + 1.45, y_f + 2.65, 3.10, 3.14, mats["batten_warm"])
+    # Sole physical diffuse+glossy shop practical (strictly inside glass showcase aiming straight down onto roast ducks!)
+    roast_lp = add_helper_light(nm("roast_display_area"), col, "AREA", ((x_r0 + x_r1) * 0.5, y_f + 0.48, 2.30), (1.00, 0.64, 0.22), 260.0, size=1.65, size_y=0.45)
+    roast_lp.visible_glossy = True
+    if hasattr(roast_lp.data, "spread"):
+        roast_lp.data.spread = math.radians(102.0)
 
     build_hk_sign(
         "fascia_roast", col, mats,
         center=((x_r0 + x_r1) * 0.5, y_f - 0.14, 3.04),
         width=(x_r1 - x_r0) - 0.06, height=0.88, depth=0.24,
-        axis="Y", tex_key="fascia_roast_meat", emit_strength=1.05,
+        axis="Y", tex_key="fascia_roast_meat", emit_strength=2.6,
         under_batten=False, rusty_case=True, direct_emit=True,
     )
 
@@ -3283,16 +3312,18 @@ def build_hero_ground_shops(col, mats):
     for bi_p in range(8):
         bx_bl = x_p0 + 1.25 + bi_p * 0.28
         fast_box(nm(f"pharm_blist_{bi_p}"), col, bx_bl - 0.032, bx_bl + 0.032, y_f + 2.26, y_f + 2.28, 1.38, 2.08, mats["blister_pack"])
-    # Bright crisp cool-white 5400K fluorescent HK dispensary shelving illumination (2 consolidated AREA lights!)
-    add_helper_light(nm("pharm_ceil_f"), col, "AREA", ((x_p0 + x_p1) * 0.5, y_f + 1.45, z_pceil - 0.20), (0.90, 0.96, 1.00), 360.0, size=7.2, size_y=1.8)
-    add_helper_light(nm("pharm_ceil_b"), col, "AREA", ((x_p0 + x_p1) * 0.5, y_f + 3.45, z_pceil - 0.20), (0.94, 0.98, 1.00), 250.0, size=7.0, size_y=1.8)
+    # Physical cool-white 5400K recessed fluorescent ceiling diffuser panels (ZERO diffuse-only lights!
+    # LIGHT.blend owns LIGHT_HK_DispensaryWhite; ceiling troffers + 8 battens flood the shelves crisply!)
+    for ri_p, ry_p in enumerate((y_f + 1.35, y_f + 3.25)):
+        fast_box(nm(f"pharm_troffer_{ri_p}_l"), col, x_p0 + 0.75, x_p0 + 3.85, ry_p - 0.35, ry_p + 0.35, z_pceil - 0.04, z_pceil - 0.01, mats["batten_white"])
+        fast_box(nm(f"pharm_troffer_{ri_p}_r"), col, x_p0 + 4.45, x_p1 - 0.75, ry_p - 0.35, ry_p + 0.35, z_pceil - 0.04, z_pceil - 0.01, mats["batten_white"])
 
-    # Ground-floor pharmacy fascia: slightly brighter warm-white (4400K) with rusted frame grime (1.22)!
+    # Ground-floor pharmacy fascia: clean bright white with red cross + vivid red characters like Gold!
     build_hk_sign(
         "fascia_wingon", col, mats,
         center=((x_p0 + x_p1) * 0.5, y_f - 0.16, 3.42),
         width=(x_p1 - x_p0) + 0.08, height=1.08, depth=0.28,
-        axis="Y", tex_key="fascia_wingon_disp", emit_strength=1.22,
+        axis="Y", tex_key="fascia_wingon_disp", emit_strength=2.2,
         under_batten=False, rusty_case=True, direct_emit=True,
     )
 
@@ -3404,7 +3435,7 @@ def build_flanking_arcade(prefix, col, mats, x0, x1, y_face, face_dir, seed=300)
                 f"{prefix}_fas_{bi}", col, mats,
                 center=(icx, y_face + face_dir * 0.14, 3.45),
                 width=(ix1 - ix0) * 0.90, height=0.78, depth=0.22,
-                axis="Y", tex_key="fascia_convenience", emit_strength=1.25, rusty_case=True,
+                axis="Y", tex_key="fascia_convenience", emit_strength=2.6, rusty_case=True,
             )
 
         elif btype == "shutter" or btype == "shutter_green":
@@ -3460,7 +3491,7 @@ def build_flanking_arcade(prefix, col, mats, x0, x1, y_face, face_dir, seed=300)
                 f"{prefix}_fas_{bi}", col, mats,
                 center=(icx, y_face + face_dir * 0.14, 3.45),
                 width=(ix1 - ix0) * 0.88, height=0.76, depth=0.22,
-                axis="Y", tex_key="fascia_watch_repair", emit_strength=1.25, rusty_case=True,
+                axis="Y", tex_key="sign_watches_clock", emit_strength=1.4, rusty_case=True, direct_emit=True,
             )
 
         elif btype == "open_bingsutt":
@@ -3526,17 +3557,17 @@ def build_flanking_arcade(prefix, col, mats, x0, x1, y_face, face_dir, seed=300)
             ], mats["alum_frame"], sides=4)
             # Red wet rain awning projecting out over sidewalk
             fast_box(nm(f"{prefix}_bs_awn_{bi}"), col, ix0 - 0.04, ix1 + 0.04, y_face, y_face + face_dir * 0.92, 2.68, 2.86, mats["awning_red"])
-            # Warm 3000K interior ceiling battens (keep 1 AREA light on hero Shot 05 bay arc_fr bi==1 only!)
+            # Warm 3000K interior ceiling battens + physical emissive troffer panel (ZERO diffuse-only lights!)
             add_ceiling_batten_fixture(nm(f"{prefix}_bs_bat1_{bi}"), col, (ix0 + 0.45, y_face - face_dir * 1.05, 2.88), (ix1 - 0.45, y_face - face_dir * 1.05, 2.88), mats["alum_frame"], mats["batten_warm"])
             add_ceiling_batten_fixture(nm(f"{prefix}_bs_bat2_{bi}"), col, (ix0 + 0.45, y_face - face_dir * 2.20, 2.88), (ix1 - 0.45, y_face - face_dir * 2.20, 2.88), mats["alum_frame"], mats["batten_4500k"])
             if prefix == "arc_fr" and bi == 1:
-                add_helper_light(nm(f"{prefix}_bs_in_{bi}"), col, "AREA", (icx, y_face - face_dir * 1.35, 2.74), (1.00, 0.76, 0.40), 320.0, size=3.6, size_y=1.8)
+                fast_box(nm(f"{prefix}_bs_trf_{bi}"), col, ix0 + 0.35, ix1 - 0.35, min(y_face - face_dir * 0.65, y_face - face_dir * 1.85), max(y_face - face_dir * 0.65, y_face - face_dir * 1.85), 2.94, 2.98, mats["batten_warm"])
             build_hk_sign(
                 f"{prefix}_fas_{bi}", col, mats,
                 center=(icx, y_face + face_dir * 0.16, 3.38),
                 width=(ix1 - ix0) * 0.94, height=0.84, depth=0.24,
-                axis="Y", tex_key="fascia_bingsutt_r", emit_strength=1.48,
-                under_batten=True, rusty_case=True,
+                axis="Y", tex_key="sign_bingsutt_vint_h", emit_strength=2.9,
+                under_batten=False, rusty_case=True, direct_emit=True,
             )
 
         elif btype == "open_roast":
@@ -3580,13 +3611,13 @@ def build_flanking_arcade(prefix, col, mats, x0, x1, y_face, face_dir, seed=300)
                 bkit.add_cylinder(nm(f"{prefix}_rm_blb_{bi}_{li}"), col, (lx_r, y_face - face_dir * 0.58, 2.36), 0.042, 0.06, mats["batten_warm"], verts=10)
             add_ceiling_batten_fixture(nm(f"{prefix}_rm_bat_{bi}"), col, (ix0 + 0.55, y_face - face_dir * 1.85, 2.88), (ix1 - 0.55, y_face - face_dir * 1.85, 2.88), mats["alum_frame"], mats["batten_warm"])
             if prefix == "arc_fr" and bi == 2:
-                add_helper_light(nm(f"{prefix}_rm_in_{bi}"), col, "AREA", (icx, y_face - face_dir * 1.15, 2.68), (1.00, 0.66, 0.24), 310.0, size=3.4, size_y=1.6)
+                fast_box(nm(f"{prefix}_rm_trf_{bi}"), col, ix0 + 0.35, ix1 - 0.35, min(y_face - face_dir * 0.55, y_face - face_dir * 1.75), max(y_face - face_dir * 0.55, y_face - face_dir * 1.75), 2.94, 2.98, mats["batten_warm"])
             build_hk_sign(
                 f"{prefix}_fas_{bi}", col, mats,
                 center=(icx, y_face + face_dir * 0.16, 3.38),
                 width=(ix1 - ix0) * 0.94, height=0.84, depth=0.24,
-                axis="Y", tex_key="fascia_roast_r", emit_strength=1.48,
-                under_batten=True, rusty_case=True,
+                axis="Y", tex_key="fascia_roast_meat", emit_strength=2.6,
+                under_batten=False, rusty_case=True, direct_emit=True,
             )
 
         elif btype == "noodle_stall":
@@ -3630,7 +3661,7 @@ def build_flanking_arcade(prefix, col, mats, x0, x1, y_face, face_dir, seed=300)
                 f"{prefix}_fas_{bi}", col, mats,
                 center=(icx, y_face + face_dir * 0.14, 3.45),
                 width=(ix1 - ix0) * 0.88, height=0.76, depth=0.22,
-                axis="Y", tex_key="fascia_noodle_stall", emit_strength=1.30, rusty_case=True,
+                axis="Y", tex_key="fascia_noodle_stall", emit_strength=2.6, rusty_case=True, direct_emit=True,
             )
 
         else:  # kiosk (newspaper / cigarette kiosk & dim herbal corner)
@@ -3851,8 +3882,9 @@ def build_center_alley(col, mats, ac_meshes):
                         fast_box(nm(f"alley_win_{side_i}_{ay}_{st}"), col, wx - 0.05, wx + sgn * 0.04, ay - 0.65, ay + 0.65, zw, zw + 1.3, wmat)
     add_batched_beams(nm("alley_pipes"), col, pipe_segs, mats["pvc_pipe"], sides=6)
 
-    # Warm sodium alley wall lanterns receding down the alley (1 near-mouth POINT light; LIGHT.blend owns Zones 2 & 3!)
-    for li, (lx, ly, lz, en) in enumerate((
+    # Warm sodium alley wall lanterns receding down the alley (emissive sodium bulbs only — ZERO diffuse-only lights;
+    # LIGHT.blend owns LIGHT_HK_AlleyMid & LIGHT_HK_AlleyDeep!)
+    for li, (lx, ly, lz, _en) in enumerate((
         (xl + 0.22, 18.4, 3.55, 260.0),
         (xr - 0.22, 23.2, 3.75, 210.0),
         (xl + 0.22, 28.5, 3.65, 220.0),
@@ -3862,8 +3894,6 @@ def build_center_alley(col, mats, ac_meshes):
     )):
         fast_box(nm(f"alley_lamp_h_{li}"), col, lx - 0.14, lx + 0.14, ly - 0.14, ly + 0.14, lz, lz + 0.24, mats["dark_metal"])
         fast_box(nm(f"alley_lamp_b_{li}"), col, lx - 0.09, lx + 0.09, ly - 0.09, ly + 0.09, lz - 0.10, lz + 0.04, mats["sodium_bulb"])
-        if li == 0:
-            add_helper_light(nm(f"alley_lpt_{li}"), col, "POINT", (lx + 0.45, ly, lz - 0.25), (1.0, 0.60, 0.22), en, size=0.28)
 
     # --- ZONE 3 (y = 38 .. 58m): GLOWING WARM CROSS-STREET INTERSECTION AT END OF ALLEY! ---
     fast_box(nm("alley_end_bldg"), col, -6.5, 8.5, 57.6, 61.5, z0 - 0.1, 22.0, mats["tile_celadon"], uv_scale=1.0)
@@ -3874,8 +3904,8 @@ def build_center_alley(col, mats, ac_meshes):
     build_hk_sign(
         "alley_end_fas", col, mats,
         center=(0.80, 57.20, 3.85), width=4.40, height=1.05, depth=0.28,
-        axis="Y", tex_key="sign_cafe_lightbox", emit_strength=1.35,
-        under_batten=True, rusty_case=True,
+        axis="Y", tex_key="sign_kamwah_vintage_lb", emit_strength=3.0,
+        under_batten=False, rusty_case=True, direct_emit=True,
     )
     add_beam(nm("alley_end_pole"), col, (2.35, 54.5, z0), (2.35, 54.5, 5.8), radius=0.06, mat=mats["dark_metal"], sides=8)
     fast_box(nm("alley_end_lamp"), col, 1.35, 2.35, 54.35, 54.65, 5.65, 5.85, mats["sodium_bulb"])
@@ -3885,11 +3915,11 @@ def build_center_alley(col, mats, ac_meshes):
     # Built plumb without extra _root empties so total sign_roots stays cleanly 45 with 0 tilted signs!
     mini_alley_signs = [
         # (tag, wall_x, y, z, w, h, tex_key, emit, is_lb)
-        ("mini_noodle",   xl, 20.6, 3.15, 0.52, 1.25, "sign_roast_v_lb",        1.12, True),
-        ("mini_herbal",   xr, 24.4, 3.20, 1.10, 0.54, "sign_herbs_neon",        5.2,  False),
-        ("mini_tcm",      xl, 28.8, 3.45, 0.54, 1.30, "sign_bank_v_lb",         1.08, True),
-        ("mini_teahouse", xr, 34.8, 3.30, 1.15, 0.56, "sign_teahouse_neon",     5.4,  False),
-        ("mini_herbs",    xl, 41.0, 3.65, 1.10, 0.56, "sign_herbs_neon",        5.2,  False),
+        ("mini_noodle",   xl, 20.6, 3.15, 0.52, 1.25, "sign_roast_v_lb",        2.8,  True),
+        ("mini_herbal",   xr, 24.4, 3.20, 1.10, 0.54, "sign_herbs_neon",        5.6,  False),
+        ("mini_tcm",      xl, 28.8, 3.45, 0.54, 1.30, "sign_bank_v_lb",         2.7,  True),
+        ("mini_teahouse", xr, 34.8, 3.30, 1.15, 0.56, "sign_teahouse_neon",     5.6,  False),
+        ("mini_herbs",    xl, 41.0, 3.65, 1.10, 0.56, "sign_herbs_neon",        5.6,  False),
         ("mini_mahjong",  xr, 47.4, 3.75, 1.15, 0.58, "sign_roast_red_neon",    6.0,  False),
     ]
     mini_truss_segs = []
@@ -3952,14 +3982,14 @@ def build_center_alley(col, mats, ac_meshes):
                 cable_segs.append((pts_w[k], pts_w[k + 1], 0.014))
     add_batched_beams(nm("alley_cables"), col, cable_segs, mats["cable_black"], sides=5)
 
-    # Curated Receding Alley Signs (reusing shared weathered sign mats -> <= 95 total mats!)
+    # Curated Receding Alley Signs (reusing shared weathered sign mats -> <= 72 total mats!)
     alley_specs = [
-        ("al_roast",    xl, 18.4, 4.95, 1.45, 0.78, "fascia_roast_meat",    1.05, None),
-        ("al_tailor",   xr, 22.8, 3.95, 0.68, 1.65, "sign_bank_v_lb",       1.08, None),
-        ("al_congee",   xr, 27.5, 4.85, 1.55, 0.85, "sign_kamwah_green_gold", 5.4, "neon_gold"),
-        ("al_disp",     xl, 33.2, 5.65, 1.55, 0.85, "sign_manlee_pawn_lb",  0.95, None),
+        ("al_roast",    xl, 18.4, 4.95, 1.45, 0.78, "fascia_roast_meat",    2.6,  None),
+        ("al_tailor",   xr, 22.8, 3.95, 0.68, 1.65, "sign_bank_v_lb",       2.7,  None),
+        ("al_congee",   xr, 27.5, 4.85, 1.55, 0.85, "sign_kamwah_green_gold", 5.6, "neon_gold"),
+        ("al_disp",     xl, 33.2, 5.65, 1.55, 0.85, "sign_manlee_pawn_lb",  2.5,  None),
         ("al_pawn",     xr, 39.5, 5.20, 1.60, 0.88, "sign_roast_red_neon",  6.0,  "neon_ruby"),
-        ("al_bingsutt", xl, 47.0, 5.60, 1.65, 0.90, "sign_bingsutt_vint_h", 1.10, None),
+        ("al_bingsutt", xl, 47.0, 5.60, 1.65, 0.90, "sign_bingsutt_vint_h", 2.9,  None),
     ]
     for sname, wx, sy, sz, sw, sh, tkey, em, nb in alley_specs:
         sgn = +1.0 if wx < 0 else -1.0
@@ -4177,22 +4207,22 @@ def build_overhead_canopy(col, mats, ac_meshes=None):
     hero_y_signs = [
         # HERO 海鮮酒家 / JENEY LOBSTER SEAFOOD — STRICTLY PLUMB VERTICAL (rx=0, ry=0, rz=-16 deg),
         # exact 1:1 texture aspect ratio 5.02x1.64m (1408/460=3.061), 100% UNCROPPED in Shots 01, 03, 04!
-        ("hero_seafood",     3.45, 13.00,  5.40, 5.02, 1.64, 0.26, "sign_seafood_hero",      6.8, y_far, "neon_jade", True,  True, -16.0, False),
+        ("hero_seafood",     3.45, 13.00,  5.40, 5.02, 1.64, 0.26, "sign_seafood_hero",      6.2, y_far, "neon_jade", True,  True, -16.0, False),
 
-        # Shot 04 Alley Mouth detail tucked cleanly down at z=3.10m (aged dirty neutral-ivory emit=0.95)
-        ("can_manlee_pawn",  0.75, 14.35,  3.10, 1.80, 0.84, 0.22, "sign_manlee_pawn_lb",    0.95, y_far, None,       False, True,   0.0, True),
+        # Shot 04 Alley Mouth detail tucked cleanly down at z=3.10m (warm nicotine-ivory emit=2.5)
+        ("can_manlee_pawn",  0.75, 14.35,  3.10, 1.80, 0.84, 0.22, "sign_manlee_pawn_lb",    2.5, y_far, None,       False, True,   0.0, True),
 
-        # Shot 03 Left Overhead Hierarchy (Ref 03!): weathered neutral-white / ivory acrylic (NO monochrome orange!)
-        ("can_kamwah_vint", -4.48, 11.15,  9.05, 3.70, 1.53, 0.30, "sign_kamwah_vintage_lb", 1.12, y_far, None,       False, True, +26.0, True),
-        ("can_roast_v",     -3.60, 11.78, 12.65, 1.24, 2.55, 0.26, "sign_roast_v_lb",        1.12, y_far, None,       False, True,  +6.0, True),
-        ("can_wingon_v",    -1.70, 11.75,  8.40, 1.16, 3.45, 0.26, "sign_wingon_v_cross",    1.18, y_far, None,       False, True,  +4.0, True),
+        # Shot 03 Left Overhead Hierarchy (Ref 03!): warm nicotine-yellowed / vintage ivory acrylic (3300-3700K, emit 2.7-3.2!)
+        ("can_kamwah_vint", -4.48, 11.15,  9.05, 3.70, 1.53, 0.30, "sign_kamwah_vintage_lb", 3.0, y_far, None,       False, True, +26.0, True),
+        ("can_roast_v",     -3.60, 11.78, 12.65, 1.24, 2.55, 0.26, "sign_roast_v_lb",        2.8, y_far, None,       False, True,  +6.0, True),
+        ("can_wingon_v",    -1.70, 11.75,  8.40, 1.16, 3.45, 0.26, "sign_wingon_v_cross",    3.2, y_far, None,       False, True,  +4.0, True),
         # Relocated 冰室 above Shot 01/04 top edge (v > 1.02) while sitting cleanly below 金華茶餐廳 in Shot 03!
-        ("can_bingsutt_v",  -3.90, 10.60,  6.75, 1.85, 1.02, 0.26, "sign_bingsutt_vint_h",   1.10, y_far, None,       False, True, +12.0, True),
+        ("can_bingsutt_v",  -3.90, 10.60,  6.75, 1.85, 1.02, 0.26, "sign_bingsutt_vint_h",   2.9, y_far, None,       False, True, +12.0, True),
 
-        # Shot 03 Right Overhead Hierarchy (Ref 03!): dark corroded metallic neon-bordered 鐘錶 + weathered ivory 銀行 & 明華賓館!
-        ("can_watches_clk",  3.35, 11.45,  8.03, 3.20, 1.26, 0.28, "sign_watches_clock",     0.85, y_far, "neon_gold_coinrim", False, True, -8.0, True),
-        ("can_bank_v",       3.95, 11.10, 11.10, 1.28, 2.95, 0.28, "sign_bank_v_lb",         1.08, y_far, None,       False, True, -10.0, True),
-        ("can_mingwah_vint", 6.45, 10.45, 12.25, 2.90, 1.20, 0.26, "sign_mingwah_vint_h",    1.08, y_far, None,       False, True, -16.0, True),
+        # Shot 03 Right Overhead Hierarchy (Ref 03!): dark corroded metallic neon-bordered 鐘錶 + warm ivory 銀行 & 明華賓館!
+        ("can_watches_clk",  3.35, 11.45,  8.03, 3.20, 1.26, 0.28, "sign_watches_clock",     1.4, y_far, "neon_gold_coinrim", False, True, -8.0, True),
+        ("can_bank_v",       3.95, 11.10, 11.10, 1.28, 2.95, 0.28, "sign_bank_v_lb",         2.7, y_far, None,       False, True, -10.0, True),
+        ("can_mingwah_vint", 6.45, 10.45, 12.25, 2.90, 1.20, 0.26, "sign_mingwah_vint_h",    2.8, y_far, None,       False, True, -16.0, True),
     ]
     for sname, sx, sy, sz, sw, sh, sd, tkey, em, ay, nb, db, rsty, yaw_ov, d_em in hero_y_signs:
         build_hk_sign(
@@ -4206,19 +4236,19 @@ def build_overhead_canopy(col, mats, ac_meshes=None):
     # --- C. CURATED RECEDING RIGHT CORRIDOR CANOPY (Shots 05 & 06 — ZERO DUPLICATES, GOLDEN DRAGON!) ---
     # Format: (name, x, y, z, w, h, d, tex_key, emit, anchor_y, neon_border, double_border, rusty_case, yaw_override, direct_emit)
     corridor_r_signs = [
-        ("cr_seafood", 13.80, 12.40, 6.10, 4.65, 1.52, .34, "sign_dragon_hero", 6.6, y_far, "neon_jade", True, True, 0., False),
-        ("cr_kamwah_gg",  17.8,  10.15,  5.05, 3.25, 1.18, 0.28, "sign_kamwah_green_gold", 5.4,  y_far,  "neon_gold", False, True,  None, False),
-        ("cr_watches_m",  23.5,  11.65,  6.45, 2.65, 1.12, 0.26, "sign_watches_clock",     0.85, y_far,  "neon_gold_coinrim", False, True, None, True),
-        ("cr_teahouse",   29.5,  11.45,  5.65, 2.15, 1.05, 0.26, "sign_teahouse_neon",     5.4,  y_far,  "neon_gold", False, True,  None, False),
-        ("cr_bank_far",   35.5,  11.15,  7.25, 1.15, 2.95, 0.26, "sign_bank_v_lb",         1.08, y_far,  None,        False, True,  None, True),
+        ("cr_seafood", 13.80, 12.40, 6.10, 4.65, 1.52, .34, "sign_dragon_hero", 6.2, y_far, "neon_jade", True, True, 0., False),
+        ("cr_kamwah_gg",  17.8,  10.15,  5.05, 3.25, 1.18, 0.28, "sign_kamwah_green_gold", 5.6,  y_far,  "neon_gold", False, True,  None, False),
+        ("cr_watches_m",  23.5,  11.65,  6.45, 2.65, 1.12, 0.26, "sign_watches_clock",     1.4,  y_far,  "neon_gold_coinrim", False, True, None, True),
+        ("cr_teahouse",   29.5,  11.45,  5.65, 2.15, 1.05, 0.26, "sign_teahouse_neon",     5.6,  y_far,  "neon_gold", False, True,  None, False),
+        ("cr_bank_far",   35.5,  11.15,  7.25, 1.15, 2.95, 0.26, "sign_bank_v_lb",         2.7,  y_far,  None,        False, True,  None, True),
 
-        # Right side of Shot 05 corridor (near wall y = 0.00): crisp boosted 永安藥房 & 冰室 corridor lightboxes (Shots 05 & 06!)
-        ("nr_watches_fg", 11.2,   1.30,  5.20, 2.15, 1.12, 0.28, "sign_watches_cobalt",    5.0,  y_near, "neon_gold", False, True,  None, False),
-        ("nr_wingon_h",   17.6,   6.70,  6.85, 3.65, 1.42, 0.30, "sign_wingon_blade",      2.35, y_near, None,        False, True,  None, True),
-        ("nr_bingsutt_h", 17.4,   3.75,  6.75, 2.15, 1.25, 0.28, "sign_bingsutt_vint_h",   2.20, y_near, None,        False, True,  None, True),
+        # Right side of Shot 05 corridor (near wall y = 0.00): crisp warm ivory 永安藥房 & 冰室 corridor lightboxes (Shots 05 & 06!)
+        ("nr_watches_fg", 11.2,   1.30,  5.20, 2.15, 1.12, 0.28, "sign_watches_clock",     1.4,  y_near, "neon_gold", False, True,  None, True),
+        ("nr_wingon_h",   17.6,   6.70,  6.85, 3.65, 1.42, 0.30, "sign_wingon_blade",      3.2,  y_near, None,        False, True,  None, True),
+        ("nr_bingsutt_h", 17.4,   3.75,  6.75, 2.15, 1.25, 0.28, "sign_bingsutt_vint_h",   2.9,  y_near, None,        False, True,  None, True),
         ("nr_roast_red",  17.2,   3.15,  4.35, 2.05, 1.02, 0.26, "sign_roast_red_neon",    6.0,  y_near, "neon_ruby", False, True,  None, False),
-        ("nr_chestnut",   18.6,   2.55,  3.05, 1.45, 0.68, 0.22, "sign_chestnut_stall",    1.35, y_near, None,        False, True,  None, True),
-        ("nr_herbs_f2",   33.5,   4.85,  5.55, 2.10, 1.02, 0.26, "sign_herbs_neon",        5.2,  y_near, "neon_jade", False, True,  None, False),
+        ("nr_chestnut",   18.6,   2.55,  3.05, 1.45, 0.68, 0.22, "fascia_roast_meat",      2.6,  y_near, None,        False, True,  None, True),
+        ("nr_herbs_f2",   33.5,   4.85,  5.55, 2.10, 1.02, 0.26, "sign_herbs_neon",        5.6,  y_near, "neon_jade", False, True,  None, False),
     ]
     for sname, sx, sy, sz, sw, sh, sd, tkey, em, ay, nb, db, rsty, yaw_ov, d_em in corridor_r_signs:
         build_hk_sign(
@@ -4231,11 +4261,11 @@ def build_overhead_canopy(col, mats, ac_meshes=None):
 
     # --- D. FLANKING LEFT CORRIDOR CANOPY (clean curated distant accents, shared sign mats!) ---
     corridor_l_signs = [
-        ("cl_kamwah_g", -13.5, 11.8, 6.8, 3.2, 1.2, 0.28, "sign_kamwah_green_gold", 5.4,  y_far,  "neon_gold", False),
-        ("cl_wingon",   -19.5, 11.6, 5.8, 2.8, 1.2, 0.26, "sign_wingon_blade",      2.35, y_far,  None, True),
+        ("cl_kamwah_g", -13.5, 11.8, 6.8, 3.2, 1.2, 0.28, "sign_kamwah_green_gold", 5.6,  y_far,  "neon_gold", False),
+        ("cl_wingon",   -19.5, 11.6, 5.8, 2.8, 1.2, 0.26, "sign_wingon_blade",      3.2,  y_far,  None, True),
         ("cl_roast_l",  -26.5, 11.4, 6.4, 2.2, 1.1, 0.26, "sign_roast_red_neon",    6.0,  y_far,  "neon_ruby", False),
-        ("nl_bingsutt", -15.5,  3.8, 6.2, 2.4, 1.2, 0.26, "sign_bingsutt_vint_h",   1.10, y_near, None, True),
-        ("nl_watches",  -24.0,  3.9, 5.8, 2.6, 1.2, 0.28, "sign_watches_clock",     0.85, y_near, "neon_gold_coinrim", True),
+        ("nl_bingsutt", -15.5,  3.8, 6.2, 2.4, 1.2, 0.26, "sign_bingsutt_vint_h",   2.9,  y_near, None, True),
+        ("nl_watches",  -24.0,  3.9, 5.8, 2.6, 1.2, 0.28, "sign_watches_clock",     1.4,  y_near, "neon_gold_coinrim", True),
     ]
     for sname, sx, sy, sz, sw, sh, sd, tkey, em, ay, nb, d_em in corridor_l_signs:
         build_hk_sign(

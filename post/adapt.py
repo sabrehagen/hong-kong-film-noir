@@ -49,9 +49,9 @@ def build_eye_curve():
         ev[i] = ev[i - 1] + alpha * diff
 
     lag = np.clip(ev - target_ev, -1.5, 2.5)  # positive lag = eye still bright-adapted (brief dazzle)
-    # Photographic street-lens pupil diameter (mm): ~2.0mm outdoors/doorway (f/8-f/10 sharp foreground pier + deep street),
-    # widening smoothly to ~3.4mm in dim apartment interior so Doorway Reveal (f0385) keeps #408/mailboxes/green door crisp.
-    pupil_mm = np.clip(2.15 + 0.65 * (ev - (-0.2)), 1.95, 3.45)
+    # Crisp street-photography pupil diameter (mm): ~1.40-1.60mm outdoors/doorway (f/12-f/16 sharp foreground pier + deep street),
+    # widening gently to ~1.85-2.10mm indoors so Doorway Reveal (f0385) keeps #408/mailboxes/green door razor-sharp (<=1.65mm).
+    pupil_mm = np.clip(1.42 + 0.45 * (ev - (-0.2)), 1.32, 2.25)
 
     out = {
         "frames": n,

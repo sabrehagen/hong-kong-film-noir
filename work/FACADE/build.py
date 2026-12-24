@@ -2,8 +2,8 @@
 rusted AC cages (花籠), and cantilevered HK neon signs -> publish/FACADE.blend.
 Collection: FACADE. All datablocks prefixed FACADE_.
 """
-import bpy, bmesh, os, sys, math, glob, subprocess
-from mathutils import Vector, Euler
+import bpy, bmesh, os, sys, math, glob, json, subprocess
+from mathutils import Vector, Euler, Matrix
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "core"))
@@ -310,30 +310,7 @@ def make_hk_tile_facade_mat(name):
     for t in (t_diff, t_rough, t_bump):
         nt.links.new(mp_tile.outputs["Vector"], t.inputs["Vector"])
 
-    # Load Poly Haven brick_wall_005 & chipped_concrete for localized missing-tile mortar/brick patches
-    def load_ph_set(tex_id, scale):
-        d = os.path.join(bkit.ASSETS_PH, tex_id)
-        files = sorted(os.listdir(d))
-        def fnd(ks):
-            for k in ks:
-                for f in files:
-                    fl = f.lower()
-                    if k in fl and (fl.endswith(".jpg") or fl.endswith(".png")):
-                        return os.path.join(d, f)
-            return None
-        mp = nt.nodes.new("ShaderNodeMapping")
-        mp.inputs["Scale"].default_value = (scale, scale, 1.0)
-        nt.links.new(tc.outputs["UV"], mp.inputs["Vector"])
-        td = nt.nodes.new("ShaderNodeTexImage"); td.image = bkit._load_img(fnd(["diffuse", "diff"]), "sRGB")
-        tr = nt.nodes.new("ShaderNodeTexImage"); tr.image = bkit._load_img(fnd(["rough"]), "Non-Color")
-        tn = nt.nodes.new("ShaderNodeTexImage"); tn.image = bkit._load_img(fnd(["nor_gl", "nor"]), "Non-Color")
-        for t in (td, tr, tn):
-            nt.links.new(mp.outputs["Vector"], t.inputs["Vector"])
-        return td, tr, tn
-
-    bd, br, bn = load_ph_set("brick_wall_005", 1.05)
-    cd, cr, cn = load_ph_set("chipped_concrete", 0.78)
-
+    # Round 12: Pruned 6 dead unlinked brick_wall_005 / chipped_concrete 2K texture samplers (0 wasted VRAM/metadata!)
     geom = nt.nodes.new("ShaderNodeNewGeometry")
     pos = geom.outputs["Position"]
     sep = nt.nodes.new("ShaderNodeSeparateXYZ")
@@ -445,15 +422,6 @@ def make_hk_tile_facade_mat(name):
     mortar_mask.inputs["To Max"].default_value = 1.0
     mortar_mask.clamp = True
     nt.links.new(sdf_noisy.outputs["Value"], mortar_mask.inputs["Value"])
-
-    # Narrower, deeper eroded inner brick exposure (ONLY where sdf < -0.14, with soft mortar-dust bleed!)
-    brick_mask = nt.nodes.new("ShaderNodeMapRange")
-    brick_mask.inputs["From Min"].default_value = -0.105
-    brick_mask.inputs["From Max"].default_value = -0.215
-    brick_mask.inputs["To Min"].default_value = 0.0
-    brick_mask.inputs["To Max"].default_value = 0.88  # keep subtle lime-mortar dust veil over bricks!
-    brick_mask.clamp = True
-    nt.links.new(sdf_noisy.outputs["Value"], brick_mask.inputs["Value"])
 
     # Round 11: Muted weathered PALE CELADON / SAGE GREY-GREEN 2cm x 2cm ceramic mosaic tiles (Gold 06 match!)
     # Desaturate & lift away from dark mossy forest-emerald; preserve crisp dark wet grout contrast via t_bump!
@@ -731,8 +699,8 @@ def make_hk_tile_facade_mat(name):
     nt.links.new(water_streaks.outputs["Value"], targeted_streaks.inputs[0])
     nt.links.new(rust_streaks.outputs["Value"], targeted_streaks.inputs[1])
 
-    # --- 4. WET GLAZED CERAMIC TILE GLOSS (Coat Weight = 0.85, Coat Roughness = 0.08..0.14) ---
-    # Glistens wetly and catches rich crimson neon reflection spill from 明華賓館 + warm amber sconce!
+    # --- 4. RESTRAINED WET CERAMIC TILE GLOSS (Round 12: Coat Weight = 0.30..0.42, Coat Roughness = 0.24..0.34!) ---
+    # Eliminates glowing circular orange sconce wall halo in Shot 06 while preserving crisp wet ceramic sheen!
     mix_r1 = nt.nodes.new("ShaderNodeMix"); mix_r1.data_type = "FLOAT"
     nt.links.new(mortar_mask.outputs["Result"], mix_r1.inputs["Factor"])
     nt.links.new(t_rough.outputs["Color"], mix_r1.inputs[2])
@@ -745,16 +713,16 @@ def make_hk_tile_facade_mat(name):
     coat_f = nt.nodes.new("ShaderNodeMapRange")
     coat_f.inputs["From Min"].default_value = 0.0
     coat_f.inputs["From Max"].default_value = 0.78
-    coat_f.inputs["To Min"].default_value = 0.82
-    coat_f.inputs["To Max"].default_value = 0.92
+    coat_f.inputs["To Min"].default_value = 0.30
+    coat_f.inputs["To Max"].default_value = 0.42
     coat_f.clamp = True
     nt.links.new(wet_f.outputs["Value"], coat_f.inputs["Value"])
 
     coat_r_f = nt.nodes.new("ShaderNodeMapRange")
     coat_r_f.inputs["From Min"].default_value = 0.0
     coat_r_f.inputs["From Max"].default_value = 0.80
-    coat_r_f.inputs["To Min"].default_value = 0.14
-    coat_r_f.inputs["To Max"].default_value = 0.08
+    coat_r_f.inputs["To Min"].default_value = 0.34
+    coat_r_f.inputs["To Max"].default_value = 0.24
     coat_r_f.clamp = True
     nt.links.new(wet_f.outputs["Value"], coat_r_f.inputs["Value"])
 
@@ -906,14 +874,27 @@ def add_beam(name, col, p0, p1, radius, mat, verts=10):
         return None
     mid = (v0 + v1) * 0.5
     q = Vector((0, 0, 1)).rotation_difference(dv.normalized())
-    bpy.ops.mesh.primitive_cylinder_add(vertices=verts, radius=radius, depth=ln, location=mid)
-    o = bpy.context.active_object
-    o.name = name
-    o.data.name = name + "_me"
+    bm = bmesh.new()
+    bmesh.ops.create_cone(
+        bm, cap_ends=True, cap_tris=False, segments=int(verts),
+        radius1=float(radius), radius2=float(radius), depth=float(ln),
+    )
+    uvl = bm.loops.layers.uv.new("UVMap")
+    for f in bm.faces:
+        nz = abs(f.normal.z)
+        for lp in f.loops:
+            co = lp.vert.co
+            lp[uvl].uv = (co.x, co.y) if nz > 0.7 else (math.atan2(co.y, co.x) * radius, co.z)
+    me = bpy.data.meshes.new(name + "_me")
+    bm.to_mesh(me); bm.free()
+    if mat:
+        me.materials.append(mat)
+    o = bpy.data.objects.new(name, me)
+    o.location = mid
     o.rotation_mode = "QUATERNION"
     o.rotation_quaternion = q
-    o.data.materials.append(mat)
-    return bkit.link_obj(o, col)
+    col.objects.link(o)
+    return o
 
 
 def add_rect_beam(name, col, p0, p1, wx, wy, mat):
@@ -924,20 +905,62 @@ def add_rect_beam(name, col, p0, p1, wx, wy, mat):
         return None
     mid = (v0 + v1) * 0.5
     q = Vector((0, 0, 1)).rotation_difference(dv.normalized())
-    bpy.ops.mesh.primitive_cube_add(size=1.0, location=mid)
-    o = bpy.context.active_object
-    o.name = name
-    o.data.name = name + "_me"
-    o.scale = (wx, wy, ln)
-    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-    mod = o.modifiers.new("Bevel", "BEVEL")
-    mod.width = min(wx, wy) * 0.16
-    mod.segments = 2
-    bpy.ops.object.modifier_apply(modifier=mod.name)
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    bmesh.ops.scale(bm, vec=(float(wx), float(wy), float(ln)), verts=bm.verts)
+    bw = min(float(wx), float(wy)) * 0.16
+    bmesh.ops.bevel(bm, geom=list(bm.edges), offset=bw, segments=2, affect="EDGES", clamp_overlap=True)
+    uvl = bm.loops.layers.uv.new("UVMap")
+    for f in bm.faces:
+        nx, ny, nz = abs(f.normal.x), abs(f.normal.y), abs(f.normal.z)
+        for lp in f.loops:
+            co = lp.vert.co
+            if nz >= nx and nz >= ny:
+                lp[uvl].uv = (co.x, co.y)
+            elif nx >= ny:
+                lp[uvl].uv = (co.y, co.z)
+            else:
+                lp[uvl].uv = (co.x, co.z)
+    me = bpy.data.meshes.new(name + "_me")
+    bm.to_mesh(me); bm.free()
+    if mat:
+        me.materials.append(mat)
+    o = bpy.data.objects.new(name, me)
+    o.location = mid
     o.rotation_mode = "QUATERNION"
     o.rotation_quaternion = q
-    o.data.materials.append(mat)
-    return bkit.link_obj(o, col)
+    col.objects.link(o)
+    return o
+
+
+def _font_to_mesh_obj(name, col, body, size, loc, rot_euler, mat, extrude=0.012, bevel_depth=0.0025, space_character=1.05):
+    """Pure depsgraph FONT->MESH builder (zero bpy.ops.object.convert / active-object context mutation!)."""
+    fc = bpy.data.curves.new(name + "_tmp_cu", "FONT")
+    fc.body = body
+    fc.align_x = "CENTER"
+    fc.align_y = "CENTER"
+    fc.size = size
+    fc.space_character = space_character
+    fc.extrude = extrude
+    fc.bevel_depth = bevel_depth
+    fc.bevel_resolution = 2
+    tmp_o = bpy.data.objects.new(name + "_tmp_fo", fc)
+    col.objects.link(tmp_o)
+    tmp_o.location = loc
+    tmp_o.rotation_euler = rot_euler
+    bpy.context.view_layer.update()
+    deps = bpy.context.evaluated_depsgraph_get()
+    me = bpy.data.meshes.new_from_object(tmp_o.evaluated_get(deps))
+    me.name = name + "_me"
+    if mat:
+        me.materials.append(mat)
+    bpy.data.objects.remove(tmp_o, do_unlink=True)
+    bpy.data.curves.remove(fc)
+    o = bpy.data.objects.new(name, me)
+    o.location = loc
+    o.rotation_euler = rot_euler
+    col.objects.link(o)
+    return o
 
 
 def add_boxes_batch(name, col, boxes, mat):
@@ -1087,6 +1110,9 @@ def build_hk_upper_window(col, idx, cx, w, z0, z1, y_face, mat_conc, mat_alum, m
     add_boxes_batch(f"FACADE_uwin_{idx}_cage", col, bars, mat_rust)
 
 
+_AC_MESH_CACHE = []
+
+
 def build_ac_cage_unit(col, prefix, cx, z_bot, mat_rust, mat_galv, mat_pvc, scale=0.68, cage_w=0.98, cage_h=0.78, cage_d=0.52, open_brackets=False):
     """Rusted welded steel HK AC security cage (花籠) OR open heavy rusted iron L-bracket mount
     + Poly Haven exterior_aircon_unit + galvanized drip tray & condensate drain pipe."""
@@ -1154,19 +1180,33 @@ def build_ac_cage_unit(col, prefix, cx, z_bot, mat_rust, mat_galv, mat_pvc, scal
     ]
     bkit.add_neon_tube_path(f"{prefix}_driptube", col, hose_pts, radius=0.009, mat=mat_pvc, cyclic=False)
 
-    # Poly Haven exterior_aircon_unit_rusted centered inside the cage
+    # Poly Haven exterior_aircon_unit_rusted centered inside the cage (shared linked-mesh & shared materials -> ZERO .001 duplicates!)
     # Model bb_z is (-0.32, +0.608) at scale=1 -> place root so bottom rests on z0 + 0.025!
     ac_z = z0 + 0.025 + 0.32 * scale
-    append_selected_ph(
-        "exterior_aircon_unit",
-        {"exterior_aircon_unit_rusted"},
-        f"{prefix}_ac",
-        col,
-        location=(cx, 0.24, ac_z),
-        rotation=(0.0, 0.0, math.pi),
-        scale=(scale, scale, scale),
-        zero_local=True,
-    )
+    if not _AC_MESH_CACHE:
+        _, ac_obs = append_selected_ph(
+            "exterior_aircon_unit",
+            {"exterior_aircon_unit_rusted"},
+            f"{prefix}_ac",
+            col,
+            location=(cx, 0.24, ac_z),
+            rotation=(0.0, 0.0, math.pi),
+            scale=(scale, scale, scale),
+            zero_local=True,
+        )
+        for ao in ac_obs:
+            if ao.type == "MESH" and ao.data is not None:
+                _AC_MESH_CACHE.append(ao.data)
+    else:
+        root_ac = bpy.data.objects.new(f"{prefix}_ac_root", None)
+        root_ac.location = (cx, 0.24, ac_z)
+        root_ac.rotation_euler = (0.0, 0.0, math.pi)
+        root_ac.scale = (scale, scale, scale)
+        col.objects.link(root_ac)
+        for ai_m, me_ac in enumerate(_AC_MESH_CACHE):
+            ao = bpy.data.objects.new(f"{prefix}_ac_inst_{ai_m}", me_ac)
+            ao.parent = root_ac
+            col.objects.link(ao)
 
 
 def _add_weathered_step_slab(name, col, x0, x1, y0, y1, z0, z1, mat, seed=101):
@@ -1183,28 +1223,27 @@ def _add_weathered_step_slab(name, col, x0, x1, y0, y1, z0, z1, mat, seed=101):
     long_edges = [e for e in bm.edges if abs(e.verts[0].co.x - e.verts[1].co.x) > 0.35]
     if long_edges:
         bmesh.ops.subdivide_edges(bm, edges=long_edges, cuts=26, use_grid_fill=True)
-    # Place 14 crisp rough broken stone/concrete chip pockets along the front nosing + sharpened rough corner spalls!
-    chip_xs = [x0 + 0.032, x1 - 0.032] + [rng.uniform(x0 + 0.06, x1 - 0.06) for _ in range(12)]
+    # Place 10 subtle weathered stone/concrete wear pockets along the front nosing (keeps top tread smooth & non-faceted!)
+    chip_xs = [x0 + 0.036, x1 - 0.036] + [rng.uniform(x0 + 0.08, x1 - 0.08) for _ in range(8)]
     for v in bm.verts:
-        near_front = (v.co.y > y1 - 0.078)
-        near_top = (v.co.z > z1 - 0.034)
-        near_side = (v.co.x < x0 + 0.072 or v.co.x > x1 - 0.072)
+        near_front = (v.co.y > y1 - 0.056)
+        near_top = (v.co.z > z1 - 0.028)
+        near_side = (v.co.x < x0 + 0.064 or v.co.x > x1 - 0.064)
         if near_front and near_top:
-            # Localized rough broken concrete/stone spall chips along front nosing & outer corners!
-            pocket = max((max(0.0, 1.0 - abs(v.co.x - cx) / 0.078) for cx in chip_xs), default=0.0)
-            corner_boost = 1.55 if near_side else 1.0
-            dz_chip = -0.028 * corner_boost * (pocket ** 1.05) - rng.uniform(0.0025, 0.0075)
-            dy_chip = -0.030 * corner_boost * (pocket ** 1.02) - rng.uniform(0.0030, 0.0085)
+            pocket = max((max(0.0, 1.0 - abs(v.co.x - cx) / 0.072) for cx in chip_xs), default=0.0)
+            corner_boost = 1.35 if near_side else 1.0
+            dz_chip = -0.014 * corner_boost * (pocket ** 1.15) - rng.uniform(0.0005, 0.0022)
+            dy_chip = -0.018 * corner_boost * (pocket ** 1.10) - rng.uniform(0.0008, 0.0030)
             v.co.z += dz_chip
             v.co.y += dy_chip
         elif near_front:
-            v.co.y += rng.uniform(-0.012, 0.003)
+            v.co.y += rng.uniform(-0.006, 0.002)
         elif near_side and near_top:
-            v.co.z -= rng.uniform(0.003, 0.014)
+            v.co.z -= rng.uniform(0.001, 0.006)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     uvl = bm.loops.layers.uv.new("UVMap")
     for f in bm.faces:
-        f.smooth = False  # crisp flat/faceted chipped concrete normals — zero smooth-bevel specular pinholes!
+        f.smooth = (abs(f.normal.z) > 0.72)
         nx_f, ny_f, nz_f = abs(f.normal.x), abs(f.normal.y), abs(f.normal.z)
         for lp in f.loops:
             co = lp.vert.co
@@ -1262,12 +1301,16 @@ def build_stoop_and_rails(col, mat_conc_wet, mat_iron):
                 for by_o in (-0.028, +0.028):
                     bolts_r.append((sx + bx_o - 0.005, sx + bx_o + 0.005, py + by_o - 0.005, py + by_o + 0.005, pz0 + 0.009, pz0 + 0.017))
             add_boxes_batch(f"FACADE_rail_{side}_bolts_{pname}", col, bolts_r, mat_iron)
-            bpy.ops.mesh.primitive_uv_sphere_add(segments=10, ring_count=8, radius=r_pipe * 1.15, location=(sx, py, pz1))
-            kn = bpy.context.active_object
-            kn.name = f"FACADE_rail_{side}_elbow_{pname}"
-            kn.data.name = kn.name + "_me"
-            kn.data.materials.append(mat_iron)
-            bkit.link_obj(kn, col)
+            bm_el = bmesh.new()
+            bmesh.ops.create_uvsphere(bm_el, u_segments=10, v_segments=8, radius=r_pipe * 1.15)
+            me_el = bpy.data.meshes.new(f"FACADE_rail_{side}_elbow_{pname}_me")
+            bm_el.to_mesh(me_el); bm_el.free()
+            for p in me_el.polygons:
+                p.use_smooth = True
+            me_el.materials.append(mat_iron)
+            kn = bpy.data.objects.new(f"FACADE_rail_{side}_elbow_{pname}", me_el)
+            kn.location = (sx, py, pz1)
+            col.objects.link(kn)
         # Bolted wall-mount anchor flange plate + continuous slender tubular handrail sloping down steps
         bkit.add_box(f"FACADE_rail_{side}_wplate", col, sx - 0.040, sx + 0.040, 0.030, 0.044, z_wall - 0.040, z_wall + 0.040, mat_iron, bevel=0.002)
         bkit.add_cylinder(f"FACADE_rail_{side}_wflange", col, (sx, 0.052, z_wall), 0.028, 0.024, mat_iron, rot=(math.pi / 2, 0, 0), verts=12)
@@ -1607,27 +1650,12 @@ def build_door_surround_and_408(col, mat_green, mat_brass, mat_iron, mat_mbox, m
     bkit.add_box("FACADE_pier408_cap", col, +0.492, +0.724, -0.042, +0.242, dh + 0.15, dh + 0.21, mat_green, bevel=0.004)
 
     # Reveal-face tarnished 3D brass '408' numerals (tucked cleanly at y=+0.055 inside reveal so Shot 01 shows it crisp while Shot 06 sees ONLY front 408!)
-    fc_r = bpy.data.curves.new("FACADE_408_rev_cu", "FONT")
-    fc_r.body = "408"
-    fc_r.align_x = "CENTER"
-    fc_r.align_y = "CENTER"
-    fc_r.size = 0.082
-    fc_r.space_character = 1.06
-    fc_r.extrude = 0.007
-    fc_r.bevel_depth = 0.0018
-    fc_r.bevel_resolution = 2
-    fo_r = bpy.data.objects.new("FACADE_408_rev_text", fc_r)
-    col.objects.link(fo_r)
-    fo_r.location = (+0.489, +0.055, 1.625)
-    fo_r.rotation_euler = Euler((math.pi / 2.0, 0.0, -math.pi / 2.0), "XYZ")
-    bpy.context.view_layer.objects.active = fo_r
-    fo_r.select_set(True)
-    bpy.ops.object.convert(target="MESH")
-    fo_r = bpy.context.active_object
-    fo_r.name = "FACADE_408_rev_numerals"
-    fo_r.data.name = "FACADE_408_rev_numerals_me"
-    fo_r.data.materials.append(mat_brass)
-    fo_r.select_set(False)
+    _font_to_mesh_obj(
+        "FACADE_408_rev_numerals", col, "408", size=0.074,
+        loc=(+0.489, +0.122, 1.625),
+        rot_euler=Euler((math.pi / 2.0, 0.0, -math.pi / 2.0), "XYZ"),
+        mat=mat_brass, extrude=0.007, bevel_depth=0.0018, space_character=1.06,
+    )
 
     # Reveal-face warm glowing caged amber oval lantern sconce directly ABOVE reveal '408' (x=+0.491, y=+0.085, z=1.785)!
     rl_y, rl_z = +0.085, 1.785
@@ -1659,16 +1687,8 @@ def build_door_surround_and_408(col, mat_green, mat_brass, mat_iron, mat_mbox, m
             for a in (-70, -45, -20, 0, 20, 45, 70)
         ]
         bkit.add_neon_tube_path(f"FACADE_rev_sc_band_{int(cz_r*100)}", col, pts_hr, radius=0.0032, mat=mat_iron, cyclic=False)
-    # Subtle warm amber reveal sconce grazing Shot 01 reveal '408' & mailboxes (sole FACADE light; LIGHT owns EntrySconce!)
+    # Physical glowing reveal bulb inside caged lantern (Round 12: FACADE_rev_sconce_light REMOVED — LIGHT owns EntrySconce; FACADE lights = 0!)
     bkit.add_cylinder("FACADE_rev_sconce_bulb", col, (+0.466, rl_y, rl_z), 0.014, 0.036, mat_bulb, verts=10)
-    lp_r = bpy.data.lights.new("FACADE_rev_sconce_light", "POINT")
-    lp_r.energy = 7.0
-    lp_r.color = (1.0, 0.50, 0.14)
-    lp_r.shadow_soft_size = 0.06
-    lo_r = bpy.data.objects.new("FACADE_rev_sconce_light", lp_r)
-    lo_r.location = (+0.422, rl_y, rl_z - 0.02)
-    lo_r.visible_glossy = False
-    col.objects.link(lo_r)
 
     # Reveal-face slim 2x2 rusty weathered exterior mailboxes directly BELOW reveal '408' (y=+0.005..+0.215, z=1.22..1.55)!
     rmb_y0, rmb_y1 = +0.005, +0.215
@@ -1695,27 +1715,12 @@ def build_door_surround_and_408(col, mat_green, mat_brass, mat_iron, mat_mbox, m
     #   causes ZERO occlusion from Shot 06 camera (-4.10, 5.40)!
     # =========================================================================
     px_408 = +0.94
-    fc = bpy.data.curves.new("FACADE_408_cu", "FONT")
-    fc.body = "408"
-    fc.align_x = "CENTER"
-    fc.align_y = "CENTER"
-    fc.size = 0.242  # bold crisp tarnished brass house numerals!
-    fc.space_character = 1.05
-    fc.extrude = 0.019
-    fc.bevel_depth = 0.0042
-    fc.bevel_resolution = 2
-    fo = bpy.data.objects.new("FACADE_408_text", fc)
-    col.objects.link(fo)
-    fo.location = (px_408, 0.060, 1.66)
-    fo.rotation_euler = Euler((math.pi / 2.0, 0.0, math.pi), "XYZ")
-    bpy.context.view_layer.objects.active = fo
-    fo.select_set(True)
-    bpy.ops.object.convert(target="MESH")
-    fo = bpy.context.active_object
-    fo.name = "FACADE_408_numerals"
-    fo.data.name = "FACADE_408_numerals_me"
-    fo.data.materials.append(mat_brass)
-    fo.select_set(False)
+    _font_to_mesh_obj(
+        "FACADE_408_numerals", col, "408", size=0.242,
+        loc=(px_408, 0.060, 1.66),
+        rot_euler=Euler((math.pi / 2.0, 0.0, math.pi), "XYZ"),
+        mat=mat_brass, extrude=0.019, bevel_depth=0.0042, space_character=1.05,
+    )
 
     # 4 stacked weathered dark-grey metal apartment mailboxes (2x2 bank) mounted crisply on front pier (x=+0.77..+1.11, z=1.02..1.48)!
     mb_cx, mb_cz = px_408, 1.25
@@ -1803,16 +1808,19 @@ def build_door_surround_and_408(col, mat_green, mat_brass, mat_iron, mat_mbox, m
             bm_s.to_mesh(so.data)
         bm_s.free()
 
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=18, ring_count=12, radius=0.038, location=(px_408, 0.205, 1.945))
-    bulb = bpy.context.active_object
-    bulb.name = "FACADE_sconce_bulb"
-    bulb.data.name = "FACADE_sconce_bulb_me"
-    bulb.scale = (1.0, 1.0, 1.32)
-    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-    bulb.data.materials.append(mat_bulb)
+    bm_blb = bmesh.new()
+    bmesh.ops.create_uvsphere(bm_blb, u_segments=18, v_segments=12, radius=0.038)
+    bmesh.ops.scale(bm_blb, vec=(1.0, 1.0, 1.32), verts=bm_blb.verts)
+    me_blb = bpy.data.meshes.new("FACADE_sconce_bulb_me")
+    bm_blb.to_mesh(me_blb); bm_blb.free()
+    for p in me_blb.polygons:
+        p.use_smooth = True
+    me_blb.materials.append(mat_bulb)
+    bulb = bpy.data.objects.new("FACADE_sconce_bulb", me_blb)
+    bulb.location = (px_408, 0.205, 1.945)
     bulb.visible_glossy = False
-    bkit.link_obj(bulb, col)
-    # Round 11: FACADE_sconce_light REMOVED — LIGHT.blend is the single authoritative owner of LIGHT_EntrySconce!
+    col.objects.link(bulb)
+    # Round 12: ZERO lights in FACADE — LIGHT.blend is the single authoritative owner of LIGHT_EntrySconce!
 
 
 def build_pvc_pipe_run(col, prefix, pts, radius, mat_pvc, mat_iron, strap_zs=()):
@@ -2145,6 +2153,8 @@ def build_hk_angled_sign(
 def build():
     ensure_textures()
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    bkit.clear_caches()
+    _AC_MESH_CACHE.clear()
     col = bkit.make_collection("FACADE")
 
     # --- MATERIALS (all prefixed FACADE_) ---
@@ -2202,17 +2212,17 @@ def build():
     nose_mask = nt_st.nodes.new("ShaderNodeMath"); nose_mask.operation = "MAXIMUM"; nose_mask.use_clamp = True
     nt_st.links.new(nose_m0.outputs["Value"], nose_mask.inputs[0]); nt_st.links.new(nosing_masks[2], nose_mask.inputs[1])
 
-    # Broad rain-drenched wet puddle sheen across ~65% of treads catching amber doorway & crimson neon spill!
+    # Smooth realistic wet concrete sheen across treads (Round 12: kills jagged foil-like mirror puddle cutouts!)
     ns_pud = nt_st.nodes.new("ShaderNodeTexNoise")
-    ns_pud.inputs["Scale"].default_value = 2.6
-    ns_pud.inputs["Detail"].default_value = 7.0
-    ns_pud.inputs["Roughness"].default_value = 0.54
+    ns_pud.inputs["Scale"].default_value = 2.0
+    ns_pud.inputs["Detail"].default_value = 4.0
+    ns_pud.inputs["Roughness"].default_value = 0.45
     nt_st.links.new(g_st.outputs["Position"], ns_pud.inputs["Vector"])
     pud_mask = nt_st.nodes.new("ShaderNodeMapRange")
-    pud_mask.inputs["From Min"].default_value = 0.36
-    pud_mask.inputs["From Max"].default_value = 0.62
-    pud_mask.inputs["To Min"].default_value = 0.35
-    pud_mask.inputs["To Max"].default_value = 1.00
+    pud_mask.inputs["From Min"].default_value = 0.22
+    pud_mask.inputs["From Max"].default_value = 0.82
+    pud_mask.inputs["To Min"].default_value = 0.20
+    pud_mask.inputs["To Max"].default_value = 0.72
     pud_mask.clamp = True
     nt_st.links.new(ns_pud.outputs["Fac"], pud_mask.inputs["Value"])
 
@@ -2220,7 +2230,7 @@ def build():
     nt_st.links.new(is_tread.outputs["Result"], tread_pud.inputs[0])
     nt_st.links.new(pud_mask.outputs["Result"], tread_pud.inputs[1])
 
-    # Heavy pitted stone aggregate micro-bump (Voronoi stone chips + dual concrete aggregate noise, Strength=0.92!)
+    # Tactile concrete stone aggregate micro-bump (Strength=0.46 — crisp concrete grit, ZERO crumpled aluminum foil!)
     vor_st = nt_st.nodes.new("ShaderNodeTexVoronoi")
     vor_st.inputs["Scale"].default_value = 48.0
     vor_st.inputs["Randomness"].default_value = 0.92
@@ -2228,14 +2238,14 @@ def build():
 
     ns_agg1 = nt_st.nodes.new("ShaderNodeTexNoise")
     ns_agg1.inputs["Scale"].default_value = 72.0
-    ns_agg1.inputs["Detail"].default_value = 12.0
-    ns_agg1.inputs["Roughness"].default_value = 0.80
+    ns_agg1.inputs["Detail"].default_value = 10.0
+    ns_agg1.inputs["Roughness"].default_value = 0.72
     nt_st.links.new(g_st.outputs["Position"], ns_agg1.inputs["Vector"])
 
     ns_agg2 = nt_st.nodes.new("ShaderNodeTexNoise")
-    ns_agg2.inputs["Scale"].default_value = 185.0
-    ns_agg2.inputs["Detail"].default_value = 10.0
-    ns_agg2.inputs["Roughness"].default_value = 0.82
+    ns_agg2.inputs["Scale"].default_value = 165.0
+    ns_agg2.inputs["Detail"].default_value = 8.0
+    ns_agg2.inputs["Roughness"].default_value = 0.74
     nt_st.links.new(g_st.outputs["Position"], ns_agg2.inputs["Vector"])
 
     agg_a = nt_st.nodes.new("ShaderNodeMath"); agg_a.operation = "MULTIPLY_ADD"
@@ -2253,8 +2263,8 @@ def build():
     nt_st.links.new(agg2_w.outputs["Value"], agg_comb.inputs[2])
 
     bmp_agg = nt_st.nodes.new("ShaderNodeBump")
-    bmp_agg.inputs["Strength"].default_value = 0.92
-    bmp_agg.inputs["Distance"].default_value = 0.0085
+    bmp_agg.inputs["Strength"].default_value = 0.46
+    bmp_agg.inputs["Distance"].default_value = 0.0040
     nt_st.links.new(agg_comb.outputs["Value"], bmp_agg.inputs["Height"])
     if bsdf_st.inputs["Normal"].links:
         prev_nor = bsdf_st.inputs["Normal"].links[0].from_socket
@@ -2262,14 +2272,14 @@ def build():
         nt_st.links.new(prev_nor, bmp_agg.inputs["Normal"])
     nt_st.links.new(bmp_agg.outputs["Normal"], bsdf_st.inputs["Normal"])
 
-    # Rain-drenched dark stone Roughness (glossy wet puddles 0.14..0.28 on treads, damp rough risers 0.38..0.54!)
+    # Realistic damp dark concrete Roughness (0.28..0.52 on treads, 0.48..0.66 on risers — NO mirror cutouts!)
     if bsdf_st.inputs["Roughness"].links:
         nt_st.links.remove(bsdf_st.inputs["Roughness"].links[0])
     r_base_conc = nt_st.nodes.new("ShaderNodeMapRange")
     r_base_conc.inputs["From Min"].default_value = 0.22
     r_base_conc.inputs["From Max"].default_value = 0.78
-    r_base_conc.inputs["To Min"].default_value = 0.28
-    r_base_conc.inputs["To Max"].default_value = 0.46
+    r_base_conc.inputs["To Min"].default_value = 0.36
+    r_base_conc.inputs["To Max"].default_value = 0.54
     r_base_conc.clamp = True
     nt_st.links.new(agg_comb.outputs["Value"], r_base_conc.inputs["Value"])
 
@@ -2288,16 +2298,16 @@ def build():
     r_final_st = nt_st.nodes.new("ShaderNodeMix"); r_final_st.data_type = "FLOAT"
     nt_st.links.new(tread_pud.outputs["Value"], r_final_st.inputs["Factor"])
     nt_st.links.new(r_dry.outputs["Value"], r_final_st.inputs[2])
-    r_final_st.inputs[3].default_value = 0.14  # rain-drenched glistening wet stone tread film
+    r_final_st.inputs[3].default_value = 0.28  # smooth realistic wet concrete sheen
     nt_st.links.new(r_final_st.outputs[0], bsdf_st.inputs["Roughness"])
 
-    # Glossy wet rain sheen catching amber doorway & crimson neon spill!
+    # Smooth realistic dark wet concrete clearcoat (Coat Weight 0.20..0.44, Coat Roughness 0.20..0.34!)
     if "Coat Weight" in bsdf_st.inputs:
         rmp_cw_st = nt_st.nodes.new("ShaderNodeMapRange")
         rmp_cw_st.inputs["From Min"].default_value = 0.0
         rmp_cw_st.inputs["From Max"].default_value = 1.0
-        rmp_cw_st.inputs["To Min"].default_value = 0.42
-        rmp_cw_st.inputs["To Max"].default_value = 0.94
+        rmp_cw_st.inputs["To Min"].default_value = 0.20
+        rmp_cw_st.inputs["To Max"].default_value = 0.44
         rmp_cw_st.clamp = True
         nt_st.links.new(tread_pud.outputs["Value"], rmp_cw_st.inputs["Value"])
         nt_st.links.new(rmp_cw_st.outputs["Result"], bsdf_st.inputs["Coat Weight"])
@@ -2305,8 +2315,8 @@ def build():
         rmp_cr_st = nt_st.nodes.new("ShaderNodeMapRange")
         rmp_cr_st.inputs["From Min"].default_value = 0.0
         rmp_cr_st.inputs["From Max"].default_value = 1.0
-        rmp_cr_st.inputs["To Min"].default_value = 0.18
-        rmp_cr_st.inputs["To Max"].default_value = 0.05
+        rmp_cr_st.inputs["To Min"].default_value = 0.34
+        rmp_cr_st.inputs["To Max"].default_value = 0.20
         rmp_cr_st.clamp = True
         nt_st.links.new(tread_pud.outputs["Value"], rmp_cr_st.inputs["Value"])
         nt_st.links.new(rmp_cr_st.outputs["Result"], bsdf_st.inputs["Coat Roughness"])
@@ -2520,7 +2530,7 @@ def build():
     if "Coat Weight" in bsdf_b4.inputs:
         bsdf_b4.inputs["Coat Weight"].default_value = 0.32
         bsdf_b4.inputs["Coat Roughness"].default_value = 0.16
-    # Aged stained cream paper mailbox labels (NEVER clipped white under Shot 01 sconce; luma <= 140!)
+    # Aged stained dark cream paper mailbox labels (Round 12: Base Color <= 0.14, luma <= 130 under Shot 01 sconce!)
     mat_label = bpy.data.materials.new("FACADE_mbox_label")
     nt_lb = mat_label.node_tree
     bsdf_lb = nt_lb.nodes["Principled BSDF"]
@@ -2530,11 +2540,11 @@ def build():
     ns_lb.inputs["Detail"].default_value = 6.0
     nt_lb.links.new(g_lb.outputs["Position"], ns_lb.inputs["Vector"])
     mx_lb = nt_lb.nodes.new("ShaderNodeMix"); mx_lb.data_type = "RGBA"
-    mx_lb.inputs[6].default_value = (0.125, 0.105, 0.072, 1.0)  # damp stained aged paper
-    mx_lb.inputs[7].default_value = (0.215, 0.180, 0.128, 1.0)  # aged warm cream paper (luma <= 140!)
+    mx_lb.inputs[6].default_value = (0.068, 0.056, 0.038, 1.0)  # damp stained dark aged paper
+    mx_lb.inputs[7].default_value = (0.128, 0.108, 0.074, 1.0)  # aged warm paper (Base Color <= 0.14, luma <= 130!)
     nt_lb.links.new(ns_lb.outputs["Fac"], mx_lb.inputs["Factor"])
     nt_lb.links.new(mx_lb.outputs[2], bsdf_lb.inputs["Base Color"])
-    bsdf_lb.inputs["Roughness"].default_value = 0.80
+    bsdf_lb.inputs["Roughness"].default_value = 0.84
     bsdf_lb.inputs["Metallic"].default_value = 0.0
     mat_tape = bkit.make_simple_pbr(
         "FACADE_masking_tape",
@@ -2581,10 +2591,54 @@ def build():
         rough_mul=0.76, bump_strength=0.42, wet=True, coat=0.28,
     )
     mat_case_dark.node_tree.nodes["Principled BSDF"].inputs["Metallic"].default_value = 0.45
-    mat_mingwah = make_sign_face_mat("FACADE_sign_mingwah", "hk_sign_mingwah_diff.png", "hk_sign_mingwah_emit.png", emit_strength=7.5, rough=0.46, coat=0.32)
-    mat_cafe = make_sign_face_mat("FACADE_sign_cafe", "hk_sign_cafe_diff.png", "hk_sign_cafe_emit.png", emit_strength=2.2, rough=0.28, coat=0.50)
+    # Round 12 High-Contrast 明華賓館 Sign Material:
+    # Deep corroded dark crimson-black steel backing (Base Color ~(0.035, 0.008, 0.008), Roughness 0.55, emit=0.0)
+    # with thresholded vivid crisp ruby-red neon lettering (emit=9.5, ZERO salmon-pink backing washout!)
+    mat_mingwah = bpy.data.materials.new("FACADE_sign_mingwah")
+    nt_mw = mat_mingwah.node_tree
+    bsdf_mw = nt_mw.nodes["Principled BSDF"]
+    td_mw = nt_mw.nodes.new("ShaderNodeTexImage")
+    td_mw.image = bkit._load_img(os.path.join(TEX_DIR, "hk_sign_mingwah_diff.png"), "sRGB")
+    te_mw = nt_mw.nodes.new("ShaderNodeTexImage")
+    te_mw.image = bkit._load_img(os.path.join(TEX_DIR, "hk_sign_mingwah_emit.png"), "sRGB")
+    # Darken backing to corroded dark crimson-black metal ~(0.035, 0.008, 0.008)
+    mx_mw_bg = nt_mw.nodes.new("ShaderNodeMix"); mx_mw_bg.data_type = "RGBA"; mx_mw_bg.blend_type = "MULTIPLY"
+    mx_mw_bg.inputs["Factor"].default_value = 1.0
+    mx_mw_bg.inputs[7].default_value = (0.16, 0.09, 0.09, 1.0)
+    nt_mw.links.new(td_mw.outputs["Color"], mx_mw_bg.inputs[6])
+    mx_mw_cl = nt_mw.nodes.new("ShaderNodeMix"); mx_mw_cl.data_type = "RGBA"
+    mx_mw_cl.inputs["Factor"].default_value = 0.62
+    mx_mw_cl.inputs[7].default_value = (0.035, 0.008, 0.008, 1.0)
+    nt_mw.links.new(mx_mw_bg.outputs[2], mx_mw_cl.inputs[6])
+    nt_mw.links.new(mx_mw_cl.outputs[2], bsdf_mw.inputs["Base Color"])
+    bsdf_mw.inputs["Roughness"].default_value = 0.55
+    bsdf_mw.inputs["Metallic"].default_value = 0.45
+    if "Coat Weight" in bsdf_mw.inputs:
+        bsdf_mw.inputs["Coat Weight"].default_value = 0.22
+        bsdf_mw.inputs["Coat Roughness"].default_value = 0.26
+    # Crisp stroke mask: kills wide halo washout (backing emit=0.0!) while keeping neon strokes razor-sharp!
+    sep_mwe = nt_mw.nodes.new("ShaderNodeSeparateColor")
+    nt_mw.links.new(te_mw.outputs["Color"], sep_mwe.inputs["Color"])
+    rmp_mwe = nt_mw.nodes.new("ShaderNodeMapRange")
+    rmp_mwe.inputs["From Min"].default_value = 0.42
+    rmp_mwe.inputs["From Max"].default_value = 0.88
+    rmp_mwe.inputs["To Min"].default_value = 0.0
+    rmp_mwe.inputs["To Max"].default_value = 1.0
+    rmp_mwe.clamp = True
+    nt_mw.links.new(sep_mwe.outputs["Red"], rmp_mwe.inputs["Value"])
+    mul_mws = nt_mw.nodes.new("ShaderNodeMath"); mul_mws.operation = "MULTIPLY"
+    mul_mws.inputs[1].default_value = 9.5
+    nt_mw.links.new(rmp_mwe.outputs["Result"], mul_mws.inputs[0])
+    nt_mw.links.new(te_mw.outputs["Color"], bsdf_mw.inputs["Emission Color"])
+    nt_mw.links.new(mul_mws.outputs["Value"], bsdf_mw.inputs["Emission Strength"])
+
+    mat_cafe = make_sign_face_mat("FACADE_sign_cafe", "hk_sign_cafe_diff.png", "hk_sign_cafe_emit.png", emit_strength=2.4, rough=0.28, coat=0.45)
     mat_watches = make_sign_face_mat("FACADE_sign_watches", "hk_sign_watches_diff.png", "hk_sign_watches_emit.png", emit_strength=5.2, rough=0.44, emit_tint=(1.00, 0.84, 0.58))
-    mat_neon_ruby = bkit.make_neon_mat("FACADE_neon_ruby", (1.00, 0.05, 0.03), strength=7.5)
+    mat_neon_ruby = bkit.make_neon_mat("FACADE_neon_ruby", (1.00, 0.048, 0.020), strength=9.2)
+    for nd in mat_neon_ruby.node_tree.nodes:
+        if nd.type == "MIX" and getattr(nd, "data_type", None) == "RGBA":
+            nd.inputs[6].default_value = (1.00, 0.15, 0.08, 1.0)
+            break
     mat_neon_gold = bkit.make_neon_mat("FACADE_neon_gold", (1.00, 0.50, 0.07), strength=9.5)
     mat_batten_white = bkit.make_neon_mat("FACADE_batten_white", (0.94, 0.96, 0.91), strength=11.0)
 
@@ -2758,15 +2812,46 @@ def build():
 
     # --- 8. HERO OVER-DOORWAY RED NEON SIGN IN SHOT 06 (f1260) ---
     # 1) Bold ~1.22x LARGER glowing deep-ruby RED NEON 明華賓館 / MING WAH GUEST HOUSE above the 408 doorway
-    #    on prominently exposed chunky 3D rusted X-braced diagonal iron cantilever frame (emit=7.5 ruby, ZERO blowout!)
+    #    on prominently exposed chunky 3D rusted X-braced diagonal iron cantilever frame (dark crimson-black steel backing + vivid 3D ruby tubes!)
+    mw_pl, mw_pr = (+1.34, 0.54), (-0.30, 0.24)
+    mw_z0, mw_z1, mw_th = 2.34, 3.12, 0.19
     build_hk_angled_sign(
         col, "FACADE_sign_mingwah",
-        p_left=(+1.34, 0.54), p_right=(-0.30, 0.24), z0=2.34, z1=3.12, thickness=0.19,
+        p_left=mw_pl, p_right=mw_pr, z0=mw_z0, z1=mw_z1, thickness=mw_th,
         mat_case=mat_case_burgundy, mat_face=mat_mingwah, mat_rust=mat_rust, mat_cable=mat_cable, mat_iron=mat_iron,
         border_neon_mat=mat_neon_ruby, under_batten_mat=None,
         lat_truss_wall_x=-1.04,
         add_bounce_lights=False,
     )
+    # 3D bent-glass ruby neon calligraphy tubes for 明華賓館 proud of the darkened crimson-black metal backing!
+    mw_paths_p = os.path.join(TEX_DIR, "hk_sign_mingwah_paths.json")
+    if os.path.isfile(mw_paths_p):
+        with open(mw_paths_p) as fp:
+            mw_paths = json.load(fp)
+        a_mw = Vector((mw_pl[0], mw_pl[1], 0.0))
+        b_mw = Vector((mw_pr[0], mw_pr[1], 0.0))
+        t_mw = (b_mw - a_mw).normalized()
+        n_mw = t_mw.cross(Vector((0.0, 0.0, 1.0))).normalized()
+        lip_mw = 0.024
+        fl_mw = a_mw + t_mw * lip_mw + n_mw * (mw_th * 0.5 + 0.024)
+        fr_mw = b_mw - t_mw * lip_mw + n_mw * (mw_th * 0.5 + 0.024)
+        fz0_mw, fz1_mw = mw_z0 + lip_mw, mw_z1 - lip_mw
+        cu_mw = bpy.data.curves.new("FACADE_sign_mingwah_3d_cu", "CURVE")
+        cu_mw.dimensions = "3D"
+        cu_mw.bevel_depth = 0.0075
+        cu_mw.bevel_resolution = 2
+        cu_mw.resolution_u = 4
+        cu_mw.materials.append(mat_neon_ruby)
+        for pth in mw_paths:
+            if len(pth) < 3:
+                continue
+            sp = cu_mw.splines.new("POLY")
+            sp.points.add(len(pth) - 1)
+            sp.use_cyclic_u = True
+            for pi_m, (uu_m, vv_m) in enumerate(pth):
+                pt_m = fl_mw.lerp(fr_mw, float(uu_m))
+                sp.points[pi_m].co = (pt_m.x, pt_m.y, fz0_mw + (fz1_mw - fz0_mw) * float(vv_m), 1.0)
+        col.objects.link(bpy.data.objects.new("FACADE_sign_mingwah_3d_tubes", cu_mw))
 
     # 2) Weathered vintage 鐘錶 / WATCHES & CLOCKS lightbox (with 10:10 analog clock face!) tucked neatly
     #    above Hawker Stall #2 on left of Shot 06 (lowered ~40% emit -> 1.45!)

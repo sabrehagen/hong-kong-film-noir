@@ -1,6 +1,7 @@
 """Maximize dual RTX 4090 GPU throughput for the 1800-frame EXR render.
 Spawns `per_gpu` parallel Cycles OptiX workers on GPU 0 and `per_gpu` on GPU 1 (default 2 per GPU = 4 OptiX workers)
-using unified core/manifest.py provenance, POSIX-atomic locks, and OpenImageIO EXR verification.
+using unified core/manifest.py provenance, POSIX-atomic locks, --python-exit-code 1, and full post-render
+OpenImageIO EXR decode verification.
 
 Usage:
   python3 render/dual_gpu_render.py --out render/frames --per-gpu 2 --spp 32 --scale 100
@@ -9,7 +10,7 @@ import os, sys, time, subprocess, argparse
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "core"))
-import manifest
+import manifest, layout as L
 
 BLENDER = os.path.join(ROOT, "tools", "blender", "blender")
 GPU_WORKER = os.path.join(ROOT, "render", "gpu_worker.py")
@@ -19,7 +20,7 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--out", default=os.path.join(ROOT, "render", "frames"))
     p.add_argument("--first", type=int, default=1)
-    p.add_argument("--last", type=int, default=1800)
+    p.add_argument("--last", type=int, default=L.FRAMES)
     p.add_argument("--frames", default="")
     p.add_argument("--gpus", default="0,1")
     p.add_argument("--per-gpu", type=int, default=2)
@@ -36,16 +37,18 @@ def main():
     else:
         all_frames = list(range(args.first, args.last + 1))
 
-    exp_w = int(round(1920 * args.scale / 100.0))
-    exp_h = int(round(1080 * args.scale / 100.0))
+    exp_w = int(round(L.RES[0] * args.scale / 100.0))
+    exp_h = int(round(L.RES[1] * args.scale / 100.0))
+    expected_shape = (exp_h, exp_w)
     todo = [
         f for f in all_frames
-        if not manifest.is_valid_exr(os.path.join(args.out, f"f{f:04d}.exr"), verify_decode=True, expected_shape=(exp_h, exp_w))
+        if not manifest.is_valid_exr(os.path.join(args.out, f"f{f:04d}.exr"), verify_decode=True, expected_shape=expected_shape)
     ]
     total_workers = len(gpus) * args.per_gpu
     print(
-        f"Dual-GPU OptiX Launch [manifest={man['hash']}]: {len(all_frames) - len(todo)}/{len(all_frames)} done, "
-        f"{len(todo)} remaining across {total_workers} workers ({args.per_gpu}/GPU on GPUs {gpus})",
+        f"Dual-GPU OptiX Launch [manifest={man['hash']}, blender={man['blender_version']}]: "
+        f"{len(all_frames) - len(todo)}/{len(all_frames)} done, {len(todo)} remaining across "
+        f"{total_workers} workers ({args.per_gpu}/GPU on GPUs {gpus}, {exp_w}x{exp_h})",
         flush=True,
     )
     if not todo:
@@ -69,7 +72,7 @@ def main():
             env = os.environ.copy()
             env["CUDA_VISIBLE_DEVICES"] = g
             cmd = [
-                BLENDER, "-b", "-Y", "--factory-startup",
+                BLENDER, "-b", "-Y", "--factory-startup", "--python-exit-code", "1",
                 "--python", GPU_WORKER, "--",
                 "--out", args.out,
                 "--frames", ",".join(str(x) for x in b),
@@ -105,6 +108,17 @@ def main():
         if pr.returncode != 0:
             print(f"!! Worker {tag} exited with code {pr.returncode}", flush=True)
             rc = 1
+
+    # Mandatory final OpenImageIO decode + shape audit over every requested frame!
+    bad = [
+        f for f in all_frames
+        if not manifest.is_valid_exr(os.path.join(args.out, f"f{f:04d}.exr"), verify_decode=True, expected_shape=expected_shape)
+    ]
+    if bad:
+        print(f"!! FINAL EXR AUDIT FAILED: {len(bad)} missing/corrupt/wrong-res frames: {bad[:12]}", flush=True)
+        rc = 1
+    else:
+        print(f"FINAL EXR AUDIT PASS: {len(all_frames)}/{len(all_frames)} frames verified ({exp_w}x{exp_h})", flush=True)
     sys.exit(rc)
 
 

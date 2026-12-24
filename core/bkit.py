@@ -346,12 +346,28 @@ def _mat_uses_local_coords(mat):
     return False
 
 
+def _mesh_has_unsupported_batch_attrs(me):
+    """Return True if mesh has custom normals, point-domain colors, edge creases, or generic
+    named attributes that should not be silently dropped during world-space batching."""
+    if getattr(me, "has_custom_normals", False):
+        return True
+    std_builtin = {"position", "sharp_face", "sharp_edge", "material_index", "UVMap", ".edge_verts", ".corner_vert", ".corner_edge"}
+    for attr in me.attributes:
+        if attr.name in std_builtin or attr.name.startswith("."):
+            continue
+        if attr.domain == "CORNER" and attr.data_type in ("FLOAT2", "BYTE_COLOR", "FLOAT_COLOR"):
+            continue  # UVs & corner color attributes are explicitly preserved
+        return True
+    return False
+
+
 def batch_static_meshes(col, batch_prefix, exclude_fn=None, max_objs_per_batch=300, cell_size=15.0):
     """Pure-bmesh spatially-bucketed static mesh batcher: merges non-animated, un-constrained,
     render-visible, single-material meshes sharing identical (material, ray-visibility flags,
-    spatial grid cell) into compact world-space meshes while preserving ALL UV layers, color
-    attributes, sharp-edge/crease flags, and face smooth shading. Skips objects with modifiers,
-    shape keys, constraints, NLA tracks, hide_render, or Object/Generated-coordinate shaders.
+    spatial grid cell) into compact world-space meshes while preserving ALL UV layers, corner
+    color attributes, sharp-edge flags, and face smooth shading. Automatically excludes objects
+    with modifiers, shape keys, constraints, NLA tracks, hide_render, Object/Generated-coordinate
+    shaders, custom split normals, point-domain colors, edge creases, or unsupported generic attributes.
     """
     bpy.context.view_layer.update()
     anim_roots = set()
@@ -375,6 +391,8 @@ def batch_static_meshes(col, batch_prefix, exclude_fn=None, max_objs_per_batch=3
         if o.type != "MESH" or o.data is None or o.modifiers or o.hide_render:
             continue
         if o.data.shape_keys is not None or o.constraints:
+            continue
+        if _mesh_has_unsupported_batch_attrs(o.data):
             continue
         if has_anim_ancestor(o):
             continue
@@ -450,27 +468,31 @@ def batch_static_meshes(col, batch_prefix, exclude_fn=None, max_objs_per_batch=3
                     if not e.smooth:
                         a, b = e.verts[0].index, e.verts[1].index
                         edge_sharp_map[(min(a, b), max(a, b))] = True
+                dup_faces_skipped = 0
                 for f in bm_src.faces:
-                    try:
-                        nf = bm_out.faces.new([vmap[v.index] for v in f.verts])
-                        nf.smooth = f.smooth
-                        for nm, dst_l in uv_dsts.items():
-                            src_l = src_uvs.get(nm)
-                            if src_l is not None:
-                                for lp_s, lp_d in zip(f.loops, nf.loops):
-                                    lp_d[dst_l].uv = lp_s[src_l].uv
-                        for nm, dst_l in cb_dsts.items():
-                            src_l = src_cb.get(nm)
-                            if src_l is not None:
-                                for lp_s, lp_d in zip(f.loops, nf.loops):
-                                    lp_d[dst_l] = lp_s[src_l]
-                        for nm, dst_l in cf_dsts.items():
-                            src_l = src_cf.get(nm)
-                            if src_l is not None:
-                                for lp_s, lp_d in zip(f.loops, nf.loops):
-                                    lp_d[dst_l] = lp_s[src_l]
-                    except ValueError:
-                        pass
+                    verts = [vmap[v.index] for v in f.verts]
+                    if bm_out.faces.get(verts) is not None:
+                        dup_faces_skipped += 1
+                        continue
+                    nf = bm_out.faces.new(verts)
+                    nf.smooth = f.smooth
+                    for nm, dst_l in uv_dsts.items():
+                        src_l = src_uvs.get(nm)
+                        if src_l is not None:
+                            for lp_s, lp_d in zip(f.loops, nf.loops):
+                                lp_d[dst_l].uv = lp_s[src_l].uv
+                    for nm, dst_l in cb_dsts.items():
+                        src_l = src_cb.get(nm)
+                        if src_l is not None:
+                            for lp_s, lp_d in zip(f.loops, nf.loops):
+                                lp_d[dst_l] = lp_s[src_l]
+                    for nm, dst_l in cf_dsts.items():
+                        src_l = src_cf.get(nm)
+                        if src_l is not None:
+                            for lp_s, lp_d in zip(f.loops, nf.loops):
+                                lp_d[dst_l] = lp_s[src_l]
+                if dup_faces_skipped:
+                    print(f"  [batch_static_meshes] skipped {dup_faces_skipped} duplicate face(s) in {o.name}", flush=True)
                 if edge_sharp_map:
                     # Preserve sharp flags on newly added edges
                     for (ia, ib) in edge_sharp_map:

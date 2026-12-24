@@ -806,29 +806,17 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     col = bkit.make_collection(PREFIX)
 
-    # 7 distinct rain-veiled warm Hong Kong concrete high-rise materials with sparse warm-gold distant windows!
+    # 3 shared rain-veiled warm Hong Kong concrete high-rise materials with sparse warm-gold distant windows!
     tower_mats = [
         make_hk_tower_mat("tw_0", base_col=(0.036, 0.034, 0.032), win_w=1.40, story_h=2.80, win_density=0.25, win_strength=1.65, refuge_every=13.0, fin_every=5.0, flat_span=2.4, seed_offset=1.1),
-        make_hk_tower_mat("tw_1", base_col=(0.042, 0.038, 0.035), win_w=1.65, story_h=2.95, win_density=0.23, win_strength=1.55, refuge_every=15.0, fin_every=6.0, flat_span=2.8, seed_offset=7.3),
-        make_hk_tower_mat("tw_2", base_col=(0.034, 0.032, 0.030), win_w=1.28, story_h=2.70, win_density=0.27, win_strength=1.75, refuge_every=12.0, fin_every=7.0, flat_span=2.1, seed_offset=14.7),
-        make_hk_tower_mat("tw_3", base_col=(0.040, 0.036, 0.033), win_w=1.78, story_h=3.05, win_density=0.22, win_strength=1.48, refuge_every=16.0, fin_every=5.0, flat_span=3.1, seed_offset=23.9),
-        make_hk_tower_mat("tw_4", base_col=(0.033, 0.031, 0.029), win_w=1.48, story_h=2.82, win_density=0.26, win_strength=1.68, refuge_every=14.0, fin_every=6.0, flat_span=2.6, seed_offset=37.2),
-        make_hk_tower_mat("tw_5", base_col=(0.038, 0.035, 0.032), win_w=1.34, story_h=2.72, win_density=0.24, win_strength=1.58, refuge_every=11.0, fin_every=8.0, flat_span=2.2, seed_offset=51.8),
-        make_hk_tower_mat("tw_6", base_col=(0.036, 0.033, 0.031), win_w=1.58, story_h=2.88, win_density=0.26, win_strength=1.72, refuge_every=17.0, fin_every=6.0, flat_span=2.9, seed_offset=68.4),
+        make_hk_tower_mat("tw_1", base_col=(0.041, 0.037, 0.034), win_w=1.68, story_h=2.95, win_density=0.23, win_strength=1.55, refuge_every=15.0, fin_every=6.0, flat_span=2.8, seed_offset=14.7),
+        make_hk_tower_mat("tw_2", base_col=(0.034, 0.032, 0.030), win_w=1.32, story_h=2.72, win_density=0.26, win_strength=1.72, refuge_every=12.0, fin_every=7.0, flat_span=2.2, seed_offset=37.2),
     ]
-    roof_mat = bkit.make_simple_pbr(nm("roof_concrete"), (0.032, 0.032, 0.031), rough=0.76)
+    roof_mat = bkit.make_simple_pbr(nm("roof_concrete"), (0.028, 0.029, 0.032), rough=0.68)
     beacon_mat = bkit.make_simple_pbr(nm("beacon_ruby"), (0.90, 0.14, 0.10), rough=0.2, emit=(0.95, 0.14, 0.10), emit_strength=28.0)
 
-    # =========================================================================
-    # 0. ROUND 10 SHOT 03 CENTRAL SKY-SLOT DISTANT HIGH-RISES (y = 88..172m)
-    #    6 dark slender distant Hong Kong towers mathematically framed into the
-    #    central sky slot (left & right edges + lower-mid center peering subtly
-    #    through rainy night mist, leaving upper-center night sky cleanly open!)
-    #    with tiny crisp warm-lit & cool-lit apartment window pinpricks!
-    # =========================================================================
     sky_slot_mats = [
-        make_hk_tower_mat("tw_slot_0", base_col=(0.022, 0.023, 0.025), win_w=1.45, story_h=2.85, win_density=0.25, win_strength=3.40, refuge_every=14.0, fin_every=5.0, flat_span=2.2, seed_offset=81.3),
-        make_hk_tower_mat("tw_slot_1", base_col=(0.020, 0.022, 0.024), win_w=1.60, story_h=2.95, win_density=0.23, win_strength=3.10, refuge_every=16.0, fin_every=6.0, flat_span=2.6, seed_offset=93.7),
+        make_hk_tower_mat("tw_slot_0", base_col=(0.021, 0.022, 0.025), win_w=1.50, story_h=2.90, win_density=0.24, win_strength=3.25, refuge_every=15.0, fin_every=5.0, flat_span=2.4, seed_offset=81.3),
     ]
     canyon_towers = [
         # (cx, cy, w, d, h, style, beacon) — projected into Shot 03 sky slot (x_ndc in [-0.08, +0.115])!
@@ -930,7 +918,7 @@ def main():
     jade_tl  = bkit.make_simple_pbr(nm("bokeh_jade"),   (0.14, 0.82, 0.38), rough=0.2, emit=(0.14, 0.84, 0.38), emit_strength=18.0)
     shop_w   = bkit.make_simple_pbr(nm("far_shop_w"),   (0.28, 0.19, 0.10), rough=0.5, emit=(0.88, 0.56, 0.24), emit_strength=0.62)
     shop_c   = bkit.make_simple_pbr(nm("far_shop_c"),   (0.20, 0.22, 0.20), rough=0.5, emit=(0.68, 0.74, 0.68), emit_strength=0.44)
-    dark_sh  = bkit.make_simple_pbr(nm("far_dark_sh"),  (0.028, 0.029, 0.032), rough=0.62)
+    dark_sh  = roof_mat
     sgn_r    = bkit.make_simple_pbr(nm("far_sgn_r"),    (0.12, 0.03, 0.02), rough=0.4, emit=(0.86, 0.20, 0.14), emit_strength=2.1)
     sgn_g    = bkit.make_simple_pbr(nm("far_sgn_g"),    (0.12, 0.08, 0.03), rough=0.4, emit=(0.88, 0.56, 0.18), emit_strength=1.9)
     sgn_j    = bkit.make_simple_pbr(nm("far_sgn_j"),    (0.03, 0.11, 0.05), rough=0.4, emit=(0.16, 0.72, 0.34), emit_strength=1.8)
@@ -967,7 +955,7 @@ def main():
 
     # Staggered irregular distant vehicles down +X corridor (dark bodies + rectangular taillight/headlight bars;
     # replaces the overly regular dotted line of twin spheres!)
-    amber_mat = bkit.make_simple_pbr(nm("bokeh_amber"), (1.0, 0.56, 0.08), rough=0.2, emit=(1.0, 0.54, 0.06), emit_strength=14.0)
+    amber_mat = sod_mat
     staggered_far_cars = [
         # (x, y_center, width, z_lamp, is_tail, has_amber) — kept cleanly in front of x=84 cross-street block!
         (54.5, 10.7, 1.42, 0.46, True,  True),
@@ -995,17 +983,10 @@ def main():
     #     6 staggered dark narrow tenements separated by alley gaps + tiny sparse windows
     #     + 8 narrow vertical muted distant neon sign slivers fading into soft mist!
     # =========================================================================
-    xs_mat_a = make_cross_street_facade_mat("cross_st_a", seed_offset=2.4, warm_bias=1.05)
-    xs_mat_b = make_cross_street_facade_mat("cross_st_b", seed_offset=9.7, warm_bias=0.95)
-    xs_mat_c = make_cross_street_facade_mat("cross_st_c", seed_offset=17.3, warm_bias=1.00)
-    xs_mats = (xs_mat_a, xs_mat_b, xs_mat_c)
-    xs_ledge = bkit.make_simple_pbr(nm("cross_st_ledge"), (0.024, 0.025, 0.028), rough=0.68)
-
-    # Muted desaturated ruby/amber/jade distant vertical neon sign slivers (strength 1.5..2.2!)
-    sliv_r = bkit.make_simple_pbr(nm("far_sliv_r"), (0.10, 0.03, 0.03), rough=0.45, emit=(0.86, 0.24, 0.18), emit_strength=2.1)
-    sliv_a = bkit.make_simple_pbr(nm("far_sliv_a"), (0.11, 0.07, 0.03), rough=0.45, emit=(0.90, 0.56, 0.24), emit_strength=1.9)
-    sliv_j = bkit.make_simple_pbr(nm("far_sliv_j"), (0.03, 0.09, 0.05), rough=0.45, emit=(0.22, 0.70, 0.40), emit_strength=1.7)
-    sliv_mats = (sliv_r, sliv_a, sliv_j)
+    xs_mat_a = make_cross_street_facade_mat("cross_st_a", seed_offset=2.4, warm_bias=1.00)
+    xs_mats = (xs_mat_a, xs_mat_a, xs_mat_a)
+    xs_ledge = dark_sh
+    sliv_mats = (sgn_r, sgn_g, sgn_j)
 
     # 6 staggered dark narrow Hong Kong tenement silhouettes (width 3.8..5.2m, heights 16..33m, narrow vertical alley gaps!)
     tenements = [

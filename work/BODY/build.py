@@ -234,26 +234,26 @@ def build_materials():
     nt.links.new(ns_yarn.outputs["Fac"], m_twill.inputs[0])
     nt.links.new(m_tw0.outputs["Value"], m_twill.inputs[2])
 
-    # (B) Subtle fine cotton-canvas crease grain (crisp fabric tension, zero blobby clay!)
+    # (B) Subtle fine cotton-canvas crease grain (amplitude cut 68% to eliminate puffy blobby lumps!)
     ns_wrinkle = nt.nodes.new("ShaderNodeTexNoise")
-    ns_wrinkle.inputs["Scale"].default_value = 42.0
-    ns_wrinkle.inputs["Detail"].default_value = 10.0
-    ns_wrinkle.inputs["Roughness"].default_value = 0.78
-    ns_wrinkle.inputs["Distortion"].default_value = 0.55
+    ns_wrinkle.inputs["Scale"].default_value = 48.0
+    ns_wrinkle.inputs["Detail"].default_value = 9.0
+    ns_wrinkle.inputs["Roughness"].default_value = 0.72
+    ns_wrinkle.inputs["Distortion"].default_value = 0.35
     nt.links.new(tc.outputs["Generated"], ns_wrinkle.inputs["Vector"])
 
-    # Chain (1) subtle fine canvas grain bump -> (2) crisp woven diagonal cotton twill micro-bump (Strength 0.94)!
+    # Chain (1) subtle restrained canvas tension bump (0.11) -> (2) crisp woven diagonal cotton twill micro-bump (Strength 0.90)!
     bmp_wr = nt.nodes.new("ShaderNodeBump")
-    bmp_wr.inputs["Strength"].default_value = 0.34
-    bmp_wr.inputs["Distance"].default_value = 0.0036
+    bmp_wr.inputs["Strength"].default_value = 0.11
+    bmp_wr.inputs["Distance"].default_value = 0.0014
     nt.links.new(ns_wrinkle.outputs["Fac"], bmp_wr.inputs["Height"])
     if bsdf.inputs["Normal"].is_linked:
         prev_n = bsdf.inputs["Normal"].links[0].from_socket
         nt.links.new(prev_n, bmp_wr.inputs["Normal"])
 
     bmp_wv = nt.nodes.new("ShaderNodeBump")
-    bmp_wv.inputs["Strength"].default_value = 0.94
-    bmp_wv.inputs["Distance"].default_value = 0.0030
+    bmp_wv.inputs["Strength"].default_value = 0.90
+    bmp_wv.inputs["Distance"].default_value = 0.0028
     nt.links.new(m_twill.outputs["Value"], bmp_wv.inputs["Height"])
     nt.links.new(bmp_wr.outputs["Normal"], bmp_wv.inputs["Normal"])
     nt.links.new(bmp_wv.outputs["Normal"], bsdf.inputs["Normal"])
@@ -274,12 +274,12 @@ def build_materials():
     ao_wear.clamp = True
     nt.links.new(sep_ao.outputs["Red"], ao_wear.inputs["Value"])
 
-    # Strong sculpted fold-crest & sewn pocket-hem chalky wear highlight (tracks 3D cloth ridges, matching Gold 02!)
+    # Subtle sculpted fold-crest & sewn pocket-hem chalky wear highlight (restrained so zero painted diagonal stripes!)
     ridge_wear = nt.nodes.new("ShaderNodeMapRange")
-    ridge_wear.inputs["From Min"].default_value = 0.14
-    ridge_wear.inputs["From Max"].default_value = 0.72
+    ridge_wear.inputs["From Min"].default_value = 0.20
+    ridge_wear.inputs["From Max"].default_value = 0.80
     ridge_wear.inputs["To Min"].default_value = 0.0
-    ridge_wear.inputs["To Max"].default_value = 0.88
+    ridge_wear.inputs["To Max"].default_value = 0.46
     ridge_wear.clamp = True
     nt.links.new(sep_ao.outputs["Green"], ridge_wear.inputs["Value"])
 
@@ -300,18 +300,18 @@ def build_materials():
     # Crisp Pointiness wear strictly along sewn pocket-flap hems, vertical seams & pinched fold crests!
     pt_wear = nt.nodes.new("ShaderNodeMapRange")
     pt_wear.inputs["From Min"].default_value = 0.502
-    pt_wear.inputs["From Max"].default_value = 0.532
+    pt_wear.inputs["From Max"].default_value = 0.530
     pt_wear.inputs["To Min"].default_value = 0.0
-    pt_wear.inputs["To Max"].default_value = 0.68
+    pt_wear.inputs["To Max"].default_value = 0.72
     pt_wear.clamp = True
     nt.links.new(geom.outputs["Pointiness"], pt_wear.inputs["Value"])
 
-    # Smooth vintage enzyme-wash variation (broad subtle fade, zero camo spots!)
+    # Smooth vintage enzyme-wash variation (organic tonal contrast for authentic washed cotton twill!)
     wash_rmp = nt.nodes.new("ShaderNodeMapRange")
-    wash_rmp.inputs["From Min"].default_value = 0.25
-    wash_rmp.inputs["From Max"].default_value = 0.75
-    wash_rmp.inputs["To Min"].default_value = 0.65
-    wash_rmp.inputs["To Max"].default_value = 1.35
+    wash_rmp.inputs["From Min"].default_value = 0.22
+    wash_rmp.inputs["From Max"].default_value = 0.78
+    wash_rmp.inputs["To Min"].default_value = 0.48
+    wash_rmp.inputs["To Max"].default_value = 1.55
     wash_rmp.clamp = True
     nt.links.new(ns_wash.outputs["Fac"], wash_rmp.inputs["Value"])
 
@@ -331,25 +331,25 @@ def build_materials():
     nt.links.new(m_w3.outputs["Value"], m_fade.inputs[0])
     nt.links.new(m_ru.outputs["Value"], m_fade.inputs[1])
 
-    # Authentic Gold 02 high-contrast washed charcoal heavyweight cotton twill (targets median 38-44, std >= 14-18 under AgX!)
-    # Deep pinched fold troughs (0.004) -> washed charcoal body (0.024) -> faded drape ridges (0.088) -> chalky worn crests (0.195)!
+    # Authentic Gold 02 high-contrast washed charcoal heavyweight cotton twill (calibrated to median 38-44, std >= 15 under AgX!)
+    # Deep pinched fold troughs & under-flap shadow (0.008) -> washed charcoal body (0.145) -> faded twill ridges (0.285) -> chalky worn crests & pocket edges (0.440)!
     cr_col = nt.nodes.new("ShaderNodeValToRGB")
-    cr_col.color_ramp.elements[0].position = 0.16
-    cr_col.color_ramp.elements[0].color = (0.004, 0.0045, 0.0052, 1.0)
-    e_mid1 = cr_col.color_ramp.elements.new(0.42)
-    e_mid1.color = (0.024, 0.0255, 0.0285, 1.0)
-    e_mid2 = cr_col.color_ramp.elements.new(0.70)
-    e_mid2.color = (0.088, 0.092, 0.100, 1.0)
-    cr_col.color_ramp.elements[3].position = 0.92
-    cr_col.color_ramp.elements[3].color = (0.195, 0.202, 0.216, 1.0)
+    cr_col.color_ramp.elements[0].position = 0.18
+    cr_col.color_ramp.elements[0].color = (0.008, 0.0085, 0.0095, 1.0)
+    e_mid1 = cr_col.color_ramp.elements.new(0.36)
+    e_mid1.color = (0.145, 0.152, 0.164, 1.0)
+    e_mid2 = cr_col.color_ramp.elements.new(0.58)
+    e_mid2.color = (0.285, 0.296, 0.315, 1.0)
+    cr_col.color_ramp.elements[3].position = 0.82
+    cr_col.color_ramp.elements[3].color = (0.440, 0.454, 0.480, 1.0)
     nt.links.new(m_fade.outputs["Value"], cr_col.inputs["Fac"])
 
-    # Tactile yarn weave albedo modulation (0.62..1.38 so diagonal cotton twill weave reads crisply in Shot 02!)
+    # Tactile yarn weave albedo modulation (0.55..1.45 so diagonal cotton twill weave reads crisply in Shot 02!)
     wv_rmp = nt.nodes.new("ShaderNodeMapRange")
     wv_rmp.inputs["From Min"].default_value = 0.28
     wv_rmp.inputs["From Max"].default_value = 1.65
-    wv_rmp.inputs["To Min"].default_value = 0.62
-    wv_rmp.inputs["To Max"].default_value = 1.38
+    wv_rmp.inputs["To Min"].default_value = 0.55
+    wv_rmp.inputs["To Max"].default_value = 1.45
     wv_rmp.clamp = True
     nt.links.new(m_twill.outputs["Value"], wv_rmp.inputs["Value"])
 
@@ -459,7 +459,7 @@ def build_materials():
     rain_dark.inputs["From Min"].default_value = 0.0
     rain_dark.inputs["From Max"].default_value = 1.0
     rain_dark.inputs["To Min"].default_value = 1.0
-    rain_dark.inputs["To Max"].default_value = 0.68
+    rain_dark.inputs["To Max"].default_value = 0.74
     rain_dark.clamp = True
     nt.links.new(m_rd_mask.outputs["Value"], rain_dark.inputs["Value"])
 
@@ -467,15 +467,15 @@ def build_materials():
     cuff_dark.inputs["From Min"].default_value = 0.0
     cuff_dark.inputs["From Max"].default_value = 1.0
     cuff_dark.inputs["To Min"].default_value = 1.0
-    cuff_dark.inputs["To Max"].default_value = 0.68
+    cuff_dark.inputs["To Max"].default_value = 0.76
     cuff_dark.clamp = True
     nt.links.new(wet_cuff.outputs["Result"], cuff_dark.inputs["Value"])
 
-    # Raised baked-vertex crease AO floor (0.62..1.00 — rich sculpted fold modulation WITHOUT crushing to black!)
+    # High-contrast baked-vertex crease AO (0.40..1.00 — deep under-flap/crease valleys while lifting washed charcoal body!)
     ao_dark = nt.nodes.new("ShaderNodeMapRange")
-    ao_dark.inputs["From Min"].default_value = 0.28
+    ao_dark.inputs["From Min"].default_value = 0.26
     ao_dark.inputs["From Max"].default_value = 0.88
-    ao_dark.inputs["To Min"].default_value = 0.62
+    ao_dark.inputs["To Min"].default_value = 0.40
     ao_dark.inputs["To Max"].default_value = 1.00
     ao_dark.clamp = True
     nt.links.new(sep_ao.outputs["Red"], ao_dark.inputs["Value"])
@@ -551,7 +551,7 @@ def build_materials():
     cr_st.color_ramp.elements[0].position = 0.24
     cr_st.color_ramp.elements[0].color = (0.028, 0.030, 0.034, 1.0)  # recessed needle-hole trough
     cr_st.color_ramp.elements[1].position = 0.54
-    cr_st.color_ramp.elements[1].color = (0.135, 0.140, 0.150, 1.0)  # crisp readable washed charcoal top-stitching thread
+    cr_st.color_ramp.elements[1].color = (0.175, 0.182, 0.195, 1.0)  # crisp readable washed charcoal top-stitching thread
     nt_st.links.new(w_st.outputs["Fac"], cr_st.inputs["Fac"])
     nt_st.links.new(cr_st.outputs["Color"], bs_st.inputs["Base Color"])
     bs_st.inputs["Roughness"].default_value = 0.80
@@ -563,18 +563,19 @@ def build_materials():
     nt_st.links.new(bmp_st.outputs["Normal"], bs_st.inputs["Normal"])
     mats["stitch"] = mat_stitch
 
-    # Helper: Photorealistic trail-boot surface + DENSE GLISTENING 0.8-2.5mm BEADED RAINDROPS + street grit!
-    # Broad leather stays natural damp (Coat <= 0.14), while localized upward-facing Voronoi F1 raindrop domes get
-    # sharp Roughness = 0.04, Coat Weight = 1.0, Coat Roughness = 0.04, Bump = 0.55 ONLY on droplet tops!
+    # Helper: Authentic matte damp trail-boot surface + localized glistening 0.8-2.5mm BEADED RAINDROPS + street grit!
+    # Broad nubuck/cordura/rubber outside the raindrop mask stays matte damp (Coat Weight <= 0.10, Roughness = 0.56..0.76,
+    # ZERO patent-leather mirror gloss!), reserving Coat Weight = 1.0, Coat Roughness = 0.04, Roughness = 0.04 STRICTLY
+    # inside the upward-facing Voronoi F1 raindrop dome mask!
     def add_rain_grit_fx(
         nt, bsdf, tc, base_col_sock,
         rough_dry, rough_wet,
         dirt_col=(0.055, 0.050, 0.044),
         dirt_strength=0.30,
         toe_bias=0.55,
-        spec_ior=0.45,
-        base_coat=0.72,
-        coat_rough=0.09,
+        spec_ior=0.26,
+        base_coat=0.06,
+        coat_rough=0.38,
         droplet_strength=1.0,
         droplet_scale=24.0,
         droplet_bump=0.55,
@@ -808,17 +809,17 @@ def build_materials():
         bead_top.clamp = True
         nt.links.new(m_sp_up.outputs["Value"], bead_top.inputs["Value"])
 
-        # Localized Roughness = 0.02 strictly on glistening raindrop bead tops!
+        # Localized Roughness = 0.04 strictly on glistening raindrop bead tops!
         r_bead = nt.nodes.new("ShaderNodeMix")
         r_bead.data_type = "FLOAT"
-        r_bead.inputs["B"].default_value = 0.02
+        r_bead.inputs["B"].default_value = 0.04
         nt.links.new(bead_top.outputs["Result"], r_bead.inputs["Factor"])
         nt.links.new(rmp_r.outputs["Result"], r_bead.inputs["A"])
         nt.links.new(r_bead.outputs["Result"], bsdf.inputs["Roughness"])
 
         if "Coat Weight" in bsdf.inputs:
-            # Glossy wet rain-sheen across boot leather/rubber (Coat Weight up to base_coat=0.72, Coat Roughness 0.08-0.10),
-            # plus crisp Coat Weight=1.0, Coat Roughness=0.03 pinpoint glints on glistening 1-2.5mm raindrop bead domes!
+            # Authentic matte damp nubuck/cordura outside droplets (Coat Weight <= 0.10, Coat Roughness >= 0.35),
+            # reserving Coat Weight = 1.0, Coat Roughness = 0.04 STRICTLY inside the Voronoi raindrop dome mask!
             ns_damp = nt.nodes.new("ShaderNodeTexNoise")
             ns_damp.inputs["Scale"].default_value = 14.0
             ns_damp.inputs["Detail"].default_value = 6.0
@@ -826,16 +827,15 @@ def build_materials():
             damp_c = nt.nodes.new("ShaderNodeMapRange")
             damp_c.inputs["From Min"].default_value = 0.20
             damp_c.inputs["From Max"].default_value = 0.80
-            damp_c.inputs["To Min"].default_value = max(0.0, base_coat * 0.58)
-            damp_c.inputs["To Max"].default_value = max(0.0, base_coat)
+            damp_c.inputs["To Min"].default_value = max(0.0, min(0.10, base_coat * 0.50))
+            damp_c.inputs["To Max"].default_value = max(0.0, min(0.10, base_coat))
             damp_c.clamp = True
             nt.links.new(ns_damp.outputs["Fac"], damp_c.inputs["Value"])
 
-            # Wet film catches light across both top domes AND angled side mudguard/lug bevels!
             wet_ang = nt.nodes.new("ShaderNodeMapRange")
             wet_ang.inputs["From Min"].default_value = -0.05
             wet_ang.inputs["From Max"].default_value = 0.45
-            wet_ang.inputs["To Min"].default_value = 0.55
+            wet_ang.inputs["To Min"].default_value = 0.45
             wet_ang.inputs["To Max"].default_value = 1.00
             wet_ang.clamp = True
             nt.links.new(sep_n.outputs["Z"], wet_ang.inputs["Value"])
@@ -852,7 +852,7 @@ def build_materials():
             cr_mix = nt.nodes.new("ShaderNodeMix")
             cr_mix.data_type = "FLOAT"
             cr_mix.inputs["A"].default_value = coat_rough
-            cr_mix.inputs["B"].default_value = 0.03
+            cr_mix.inputs["B"].default_value = 0.04
             nt.links.new(bead_top.outputs["Result"], cr_mix.inputs["Factor"])
             nt.links.new(cr_mix.outputs["Result"], bsdf.inputs["Coat Roughness"])
 
@@ -917,9 +917,9 @@ def build_materials():
     nt.links.new(m_sb.outputs["Value"], bmp_s.inputs["Height"])
     add_rain_grit_fx(
         nt, bsdf, tc, mix_sg.outputs[2],
-        rough_dry=0.42, rough_wet=0.26,
+        rough_dry=0.74, rough_wet=0.60,
         dirt_col=(0.036, 0.034, 0.030), dirt_strength=0.14, toe_bias=0.50,
-        spec_ior=0.44, base_coat=0.68, coat_rough=0.10, droplet_strength=0.65, droplet_scale=28.0, droplet_bump=0.48,
+        spec_ior=0.26, base_coat=0.06, coat_rough=0.40, droplet_strength=0.65, droplet_scale=28.0, droplet_bump=0.48,
         prev_normal_sock=bmp_s.outputs["Normal"],
     )
     mats["sole"] = mat_sole
@@ -962,9 +962,9 @@ def build_materials():
     nt.links.new(m_tgr.outputs["Value"], bmp_t.inputs["Height"])
     add_rain_grit_fx(
         nt, bsdf, tc, cr_t.outputs["Color"],
-        rough_dry=0.38, rough_wet=0.22,
+        rough_dry=0.72, rough_wet=0.58,
         dirt_col=(0.028, 0.026, 0.024), dirt_strength=0.08, toe_bias=0.45,
-        spec_ior=0.48, base_coat=0.72, coat_rough=0.08, droplet_strength=1.0, droplet_scale=22.0, droplet_bump=0.92,
+        spec_ior=0.28, base_coat=0.08, coat_rough=0.36, droplet_strength=1.0, droplet_scale=22.0, droplet_bump=0.88,
         prev_normal_sock=bmp_t.outputs["Normal"],
     )
     mats["toe"] = mat_toe
@@ -1013,9 +1013,9 @@ def build_materials():
     nt.links.new(add_m2.outputs["Value"], bmp_m.inputs["Height"])
     add_rain_grit_fx(
         nt, bsdf, tc, cr_m.outputs["Color"],
-        rough_dry=0.64, rough_wet=0.50,
+        rough_dry=0.76, rough_wet=0.66,
         dirt_col=(0.032, 0.030, 0.027), dirt_strength=0.08, toe_bias=0.40,
-        spec_ior=0.26, base_coat=0.22, coat_rough=0.14, droplet_strength=0.45, droplet_scale=28.0, droplet_bump=0.40,
+        spec_ior=0.20, base_coat=0.04, coat_rough=0.42, droplet_strength=0.45, droplet_scale=28.0, droplet_bump=0.40,
         prev_normal_sock=bmp_m.outputs["Normal"],
     )
     mats["canvas"] = mat_mesh
@@ -1054,9 +1054,9 @@ def build_materials():
     nt.links.new(m_lth.outputs["Value"], bmp_tp.inputs["Height"])
     add_rain_grit_fx(
         nt, bsdf, tc, cr_tp.outputs["Color"],
-        rough_dry=0.34, rough_wet=0.18,
+        rough_dry=0.70, rough_wet=0.56,
         dirt_col=(0.032, 0.030, 0.027), dirt_strength=0.08, toe_bias=0.45,
-        spec_ior=0.50, base_coat=0.72, coat_rough=0.08, droplet_strength=1.0, droplet_scale=23.0, droplet_bump=0.84,
+        spec_ior=0.28, base_coat=0.09, coat_rough=0.35, droplet_strength=1.0, droplet_scale=23.0, droplet_bump=0.82,
         prev_normal_sock=bmp_tp.outputs["Normal"],
     )
     mats["tpu"] = mat_tpu
@@ -1067,7 +1067,7 @@ def build_materials():
     bsdf = nt.nodes["Principled BSDF"]
     bsdf.inputs["Metallic"].default_value = 0.0
     if "Specular IOR Level" in bsdf.inputs:
-        bsdf.inputs["Specular IOR Level"].default_value = 0.32
+        bsdf.inputs["Specular IOR Level"].default_value = 0.22
     tc = nt.nodes.new("ShaderNodeTexCoord")
     wl1 = nt.nodes.new("ShaderNodeTexWave")
     wl1.wave_type = "BANDS"; wl1.bands_direction = "DIAGONAL"
@@ -1088,13 +1088,13 @@ def build_materials():
     cr_l.color_ramp.elements[1].color = (0.062, 0.066, 0.072, 1.0)  # lifted damp braided charcoal hiking laces!
     nt.links.new(m_br.outputs["Value"], cr_l.inputs["Fac"])
     nt.links.new(cr_l.outputs["Color"], bsdf.inputs["Base Color"])
-    bsdf.inputs["Roughness"].default_value = 0.52
+    bsdf.inputs["Roughness"].default_value = 0.72
     if "Sheen Weight" in bsdf.inputs:
         bsdf.inputs["Sheen Weight"].default_value = 0.14
-        bsdf.inputs["Sheen Roughness"].default_value = 0.64
+        bsdf.inputs["Sheen Roughness"].default_value = 0.68
     if "Coat Weight" in bsdf.inputs:
-        bsdf.inputs["Coat Weight"].default_value = 0.28
-        bsdf.inputs["Coat Roughness"].default_value = 0.14
+        bsdf.inputs["Coat Weight"].default_value = 0.05
+        bsdf.inputs["Coat Roughness"].default_value = 0.36
     bl = nt.nodes.new("ShaderNodeBump")
     bl.inputs["Strength"].default_value = 0.90; bl.inputs["Distance"].default_value = 0.0022
     nt.links.new(m_br.outputs["Value"], bl.inputs["Height"])
@@ -1259,13 +1259,13 @@ def build_jeans_mesh(col, mats):
                 else:
                     profile.append((0.119, 0.053, 0.050, 0.0, -0.015, 0.0000, 0.00))
                 continue
-            # Relaxed heavyweight HK streetwear cargo taper + subtle natural cloth slouch offset
+            # Relaxed heavyweight HK streetwear cargo taper + clean restrained cotton-twill drape (zero puffy pillows!)
             if z >= 0.170:
                 rx = 0.116 - 0.030 * t_leg + 0.004 * math.sin(t_leg * math.pi)
                 ry = 0.114 - 0.030 * t_leg + 0.003 * math.sin(t_leg * math.pi)
-                xoff = side_sign * (-0.005 * (1.0 - t_leg) + 0.004 * math.sin(t_leg * math.pi * 1.6 + ph_leg * 0.4))
-                yoff = -0.004 + 0.008 * math.sin(t_leg * math.pi) - 0.011 * (t_leg ** 1.4)
-                rumple_a = 0.0032 + 0.0036 * math.sin(t_leg * math.pi * 0.95)
+                xoff = side_sign * (-0.005 * (1.0 - t_leg) + 0.003 * math.sin(t_leg * math.pi * 1.4 + ph_leg * 0.4))
+                yoff = -0.004 + 0.006 * math.sin(t_leg * math.pi) - 0.011 * (t_leg ** 1.4)
+                rumple_a = 0.0012 + 0.0012 * math.sin(t_leg * math.pi * 0.95)
                 cuff_tap = 1.0
             else:
                 # Smooth natural cuff gather down onto boot ankle collar (z=0.170 -> 0.105)
@@ -1274,64 +1274,50 @@ def build_jeans_mesh(col, mats):
                 ry = 0.084 - 0.026 * (u_c ** 0.85)
                 xoff = side_sign * 0.001 * (1.0 - u_c)
                 yoff = -0.011 - 0.005 * u_c
-                rumple_a = 0.0038 * ((1.0 - u_c) ** 1.35)
+                rumple_a = 0.0014 * ((1.0 - u_c) ** 1.35)
                 cuff_tap = max(0.08, (1.0 - u_c) ** 1.15)
             profile.append((z, rx, ry, xoff, yoff, rumple_a, cuff_tap))
 
-        # REAL MULTI-SCALE ASYMMETRIC HEAVYWEIGHT COTTON CLOTH FOLDS (crisp pinched 10-18mm C^1 folds matching Gold 02!)
+        # CLEAN VERTICAL / STEEP-DIAGONAL WASHED COTTON-TWILL DRAPE FOLDS (amplitude cut ~65% from R11's puffy horizontal pillows!)
         # Each tuple: (z_c, th_c, slope_dz_dth, w_z, w_th, amp_crest, amp_valley, skew_sign)
-        # Sharper w_z (0.015..0.024m) creates unmistakable crumpled diagonal fabric ridges & dark pinched troughs on the front faces!
+        # Steep diagonal slopes (±0.18..0.24) + restrained 5-7mm linear tension creases reproduce Gold 02's relaxed straight drape!
         if side_sign < 0:
             fold_lobes = [
-                # Left thigh & knee bold sweeping diagonal creases (directly facing Shot 02 lower-left camera!)
-                (0.555, 1.75, +0.068, 0.024, 1.25, 0.0145, 0.0135, +1.0),
-                (0.492, 1.48, -0.075, 0.020, 1.30, 0.0170, 0.0160, -1.0),
-                (0.440, 1.92, +0.058, 0.019, 1.20, 0.0165, 0.0150, +1.0),
-                # Mid-shin crisp crumpled diagonal cross-creases breaking top face + BOTH inner & outer silhouettes!
-                (0.388, 1.38, -0.072, 0.018, 1.35, 0.0175, 0.0165, -1.0),
-                (0.340, 1.82, +0.064, 0.017, 1.25, 0.0165, 0.0155, +1.0),
-                (0.295, 1.42, -0.058, 0.016, 1.35, 0.0160, 0.0150, -1.0),
-                (0.252, 1.88, +0.048, 0.016, 1.30, 0.0155, 0.0140, +1.0),
-                # Twisted ankle-cuff bunching directly above left boot collar!
-                (0.212, 1.32, -0.042, 0.015, 1.40, 0.0155, 0.0140, -1.0),
-                (0.178, 1.98, +0.034, 0.014, 1.35, 0.0140, 0.0125, +1.0),
-                (0.148, 2.30, -0.025, 0.013, 1.25, 0.0105, 0.0090, -1.0),
-                # Inner & outer edge pinch folds breaking straight tube contours
-                (0.415, -0.08, +0.068, 0.032, 1.05, 0.0145, 0.0125, +1.0),
-                (0.265, -0.25, -0.058, 0.028, 1.10, 0.0140, 0.0120, -1.0),
+                # Crisp pinched steep-diagonal thigh-to-shin tension creases (zero horizontal pillows, zero broad painted bands!)
+                (0.490, 1.50, -0.220, 0.024, 1.05, 0.0064, 0.0060, -1.0),
+                (0.385, 1.76, +0.205, 0.022, 1.08, 0.0066, 0.0062, +1.0),
+                (0.295, 1.42, -0.185, 0.020, 1.08, 0.0060, 0.0056, -1.0),
+                # Subtle relaxed gather above left boot ankle collar
+                (0.210, 1.62, +0.095, 0.018, 1.15, 0.0056, 0.0050, +1.0),
+                (0.156, 1.38, -0.075, 0.016, 1.15, 0.0044, 0.0040, -1.0),
+                # Subtle inner silhouette drape break
+                (0.345, -0.10, +0.160, 0.036, 0.95, 0.0055, 0.0048, +1.0),
             ]
         else:
             fold_lobes = [
-                # Right thigh & knee deep asymmetric diagonal cloth folds (prominent right-side Gold 02 folds!)
-                (0.560, 1.35, -0.070, 0.024, 1.30, 0.0155, 0.0145, -1.0),
-                (0.495, 1.74, +0.080, 0.021, 1.35, 0.0180, 0.0170, +1.0),
-                (0.440, 1.24, -0.068, 0.019, 1.25, 0.0175, 0.0160, -1.0),
-                # Mid-shin twisted heavy diagonal cross-creases sweeping from outer-front down toward inner ankle!
-                (0.386, 1.80, +0.076, 0.018, 1.40, 0.0185, 0.0175, +1.0),
-                (0.336, 1.28, -0.064, 0.017, 1.30, 0.0170, 0.0160, -1.0),
-                (0.290, 1.72, +0.058, 0.016, 1.40, 0.0175, 0.0160, +1.0),
-                (0.248, 1.34, -0.050, 0.016, 1.35, 0.0170, 0.0155, -1.0),
-                # Heavy crumpled ankle-cuff stacking directly above right boot collar (iconic Gold 02 right ankle bunching!)
-                (0.206, 1.78, +0.044, 0.015, 1.45, 0.0175, 0.0155, +1.0),
-                (0.172, 1.18, -0.036, 0.014, 1.35, 0.0145, 0.0130, -1.0),
-                (0.144, 0.85, +0.024, 0.013, 1.25, 0.0100, 0.0085, +1.0),
-                # Inner & outer silhouette-breaking drape pinches
-                (0.420, 2.92, -0.065, 0.032, 1.05, 0.0145, 0.0130, -1.0),
-                (0.270, 3.08, +0.056, 0.028, 1.10, 0.0140, 0.0125, +1.0),
+                # Crisp pinched steep-diagonal right-leg cotton-twill drape creases (matches Gold 02!)
+                (0.505, 1.66, +0.230, 0.025, 1.08, 0.0068, 0.0064, +1.0),
+                (0.390, 1.38, -0.210, 0.023, 1.08, 0.0070, 0.0066, -1.0),
+                (0.290, 1.72, +0.190, 0.021, 1.12, 0.0064, 0.0060, +1.0),
+                # Subtle relaxed cloth break above right boot collar
+                (0.202, 1.48, -0.105, 0.018, 1.18, 0.0060, 0.0054, -1.0),
+                (0.150, 1.82, +0.072, 0.016, 1.15, 0.0045, 0.0040, +1.0),
+                # Subtle inner silhouette drape break
+                (0.350, 2.98, -0.165, 0.036, 0.95, 0.0055, 0.0048, -1.0),
             ]
 
-        # Flush cargo pocket angular & vertical bounds (outer-antero-lateral thigh, hugging contour — ZERO protruding fin!)
-        z_pk_bot = 0.255 + (0.008 if side_sign < 0 else -0.006)
-        z_pk_top = 0.460 + (0.008 if side_sign < 0 else -0.006)
-        z_fl_bot = 0.378 + (0.008 if side_sign < 0 else -0.006)
-        z_fl_top = 0.482 + (0.008 if side_sign < 0 else -0.006)
-        # Positioned along outer-antero-lateral thigh (visible in Gold 02 lower-left & lower-right, strictly <= 9.5mm flush!)
-        th_c = 0.78 if side_sign > 0 else (math.pi - 0.78)
-        th_half = 0.56  # ~64 deg flush tailored cargo pocket hugging thigh curve
+        # Prominent antero-lateral cargo pocket bounds (both L & R flaps + bellows clearly visible in Shot 02!)
+        z_pk_bot = 0.275 if side_sign < 0 else 0.285
+        z_pk_top = 0.495 if side_sign < 0 else 0.505
+        z_fl_bot = 0.405 if side_sign < 0 else 0.415
+        z_fl_top = 0.525 if side_sign < 0 else 0.535
+        # Positioned antero-laterally (th_c=1.06 rad on R, pi-1.06 on L) so BOTH cargo pocket flaps & bellows face Shot 02 camera cleanly!
+        th_c = 1.06 if side_sign > 0 else (math.pi - 1.06)
+        th_half = 0.58  # ~66 deg crisp rectangular utility cargo pocket hugging thigh curve
 
         def _eval_fold_disp(z_q, th, rumple_a, cuff_tap, fold_scale=1.0):
-            """Evaluate multi-scale asymmetric C^1 cloth fold displacement (m) AND normalized valley/crest metrics."""
-            # Protect lower front (+Y, th ~ pi/2) below z=0.165 so boot collar ray clearance stays >99%!
+            """Evaluate clean restrained diagonal cotton-twill drape displacement (m) AND normalized valley/crest metrics."""
+            # Protect lower front (+Y, th ~ pi/2) below z=0.165 so boot collar ray clearance stays >=99.9%!
             front_w = max(0.0, math.sin(th)) ** 1.4
             low_front_guard = 1.0 - 0.74 * front_w * max(0.0, min(1.0, (0.172 - z_q) / 0.052))
             eff_scale = fold_scale * cuff_tap * low_front_guard
@@ -1340,7 +1326,7 @@ def build_jeans_mesh(col, mats):
             crest_score = 0.0
             valley_score = 0.0
 
-            # 1) Primary hand-sculpted asymmetric diagonal fold lobes (broad draped ridge + crisp pinched cloth trough!)
+            # 1) Primary crisp steep-diagonal cotton-twill drape creases (broad flat fabric panels + clean pinched linear crease!)
             for (zc, thc, slope, wz, wth, a_cr, a_vl, sk) in fold_lobes:
                 dth = wrap_ang(th - thc)
                 if abs(dth) > wth * 2.4:
@@ -1349,27 +1335,24 @@ def build_jeans_mesh(col, mats):
                 if abs(d_perp) > wz * 3.0:
                     continue
                 env_th = math.exp(-((dth / wth) ** 2))
-                # Skewed asymmetric ridge-valley profile: crisp draped crest at +0.52*wz, sharp pinched crease at -0.44*wz
                 u = (d_perp * sk) / wz
-                crest = math.exp(-(((u - 0.52) / 0.72) ** 2))
-                valley = math.exp(-(((u + 0.44) / 0.38) ** 2))
+                crest = math.exp(-(((u - 0.42) / 0.55) ** 2))
+                valley = math.exp(-(((u + 0.36) / 0.26) ** 2))
                 contrib = env_th * (a_cr * crest - a_vl * valley)
                 total += contrib
-                crest_score += env_th * crest * (a_cr / 0.014)
-                valley_score += env_th * valley * (a_vl / 0.012)
+                crest_score += env_th * crest * (a_cr / 0.0064)
+                valley_score += env_th * valley * (a_vl / 0.0060)
 
-            # 2) Non-repeating medium-scale cotton sag & twist rumple (eliminates any smooth cylindrical look!)
+            # 2) Very restrained medium-scale cloth relaxation (cut 65% vs R11 so zero puffy lumps!)
             rumple = rumple_a * (
-                0.58 * math.sin(2.0 * th + side_sign * z_q * 11.5 + ph_leg)
-                + 0.45 * math.cos(3.0 * th - side_sign * z_q * 16.5 + ph_leg * 1.4)
-                + 0.34 * math.sin(5.0 * th + z_q * 23.0 - ph_leg * 0.7)
+                0.55 * math.sin(2.0 * th + side_sign * z_q * 9.0 + ph_leg)
+                + 0.40 * math.cos(3.0 * th - side_sign * z_q * 13.0 + ph_leg * 1.4)
             )
-            # Subtle organic waist-to-ankle axis slouch (breaks straight tube silhouette!)
-            slouch_r = 0.0050 * math.sin(z_q * 9.2 + ph_leg) * math.cos(th - side_sign * 0.75)
+            slouch_r = 0.0020 * math.sin(z_q * 7.5 + ph_leg) * math.cos(th - side_sign * 0.75)
 
             disp = (total + rumple + slouch_r) * eff_scale
-            # Clamp strictly to realistic cloth fold depth (-19mm .. +18mm)
-            disp = max(-0.0195, min(0.0185, disp))
+            # Clamp strictly to restrained realistic cotton-twill fold depth (-8.5mm .. +8.5mm)
+            disp = max(-0.0085, min(0.0085, disp))
             return disp, min(1.0, crest_score * eff_scale), min(1.0, valley_score * eff_scale)
 
         def eval_leg_surface(z_q, th, fold_scale=1.0):
@@ -1597,57 +1580,55 @@ def build_jeans_mesh(col, mats):
             p_base, nrm, _, cr_sc, vl_sc = eval_leg_surface(z, th, fold_scale=0.85)
             edge_u = min(1.0, min(uu, 1.0 - uu) / 0.10)
             edge_v = min(1.0, min(vv, 1.0 - vv) / 0.10)
-            # Tight flush sewn pocket relief: max 7.5mm tapering cleanly to 2.2mm at stitched seams!
-            bellows = 0.0022 + (0.0046 + 0.0012 * (1.0 - vv)) * (0.25 + 0.75 * smoothstep(edge_u)) * (0.25 + 0.75 * smoothstep(edge_v))
-            flap_crease = -0.0018 * math.exp(-(((vv - 0.60) / 0.08) ** 2))
+            # Crisp tailored utility cargo pocket bellows relief (11.5mm box-pleat bellows tapering cleanly to 3.0mm at sewn seams!)
+            bellows = 0.0030 + (0.0078 + 0.0018 * (1.0 - vv)) * (0.28 + 0.72 * smoothstep(edge_u)) * (0.28 + 0.72 * smoothstep(edge_v))
+            flap_crease = -0.0028 * math.exp(-(((vv - 0.60) / 0.07) ** 2))
             du_c = abs(uu - 0.50)
-            pleat = -0.0022 * math.exp(-((du_c / 0.04) ** 2)) + 0.0010 * math.exp(-(((du_c - 0.07) / 0.03) ** 2))
-            drape_rip = 0.0016 * math.sin(vv * math.pi * 2.5 + side_sign * 1.3 + uu * 2.8) * edge_u * edge_v
-            d_out = max(0.0016, bellows + flap_crease + pleat + drape_rip)
-            # Crisp AO darkening directly beneath flap overhang (vv ~ 0.56..0.68) and at stitched edges!
-            under_flap_ao = 0.30 if (0.56 <= vv <= 0.68) else 1.0
-            seam_edge = (min(uu, 1.0 - uu) < 0.07 or vv < 0.08)
-            ao_p = max(0.24, min(1.0, (0.84 - 0.35 * vl_sc + 0.12 * cr_sc) * under_flap_ao * (0.68 if seam_edge else 1.0)))
-            rg_p = max(0.0, min(1.0, 0.58 * cr_sc + (0.48 if (0.04 <= min(uu, 1.0 - uu) <= 0.09) else 0.0)))
+            pleat = -0.0032 * math.exp(-((du_c / 0.04) ** 2)) + 0.0016 * math.exp(-(((du_c - 0.075) / 0.03) ** 2))
+            drape_rip = 0.0010 * math.sin(vv * math.pi * 2.2 + side_sign * 1.3 + uu * 2.4) * edge_u * edge_v
+            d_out = max(0.0022, bellows + flap_crease + pleat + drape_rip)
+            # Crisp dark AO shadow directly beneath overhanging cargo flap (vv ~ 0.54..0.68) and along stitched bellow seams!
+            under_flap_ao = 0.22 if (0.54 <= vv <= 0.68) else 1.0
+            seam_edge = (min(uu, 1.0 - uu) < 0.08 or vv < 0.09)
+            ao_p = max(0.20, min(1.0, (0.86 - 0.30 * vl_sc + 0.12 * cr_sc) * under_flap_ao * (0.62 if seam_edge else 1.0)))
+            rg_p = max(0.0, min(1.0, 0.55 * cr_sc + (0.72 if (0.04 <= min(uu, 1.0 - uu) <= 0.11) else 0.0) + (0.45 if abs(du_c - 0.075) < 0.04 else 0.0)))
             return p_base + nrm * d_out, p_base - nrm * 0.005, ao_p, rg_p
 
         add_closed_slab_grid(pk_u, pk_v, eval_pouch, role_id=1)
 
-        # (B) Tightly-Hugging Soft Flat Stitched Cargo Top Flap (<= 8.5-10.2mm flush relief, drapes with cloth — ZERO fin!)
+        # (B) Crisp Readable Overhanging Stitched Cargo Pocket Top Flap (13.5mm folded lower hem with chalky worn edge!)
         fl_u = [0.0, 0.05, 0.16, 0.34, 0.50, 0.66, 0.84, 0.95, 1.0]
         fl_v = [0.0, 0.08, 0.18, 0.38, 0.60, 0.82, 0.94, 1.0]
 
         def eval_flap(uu, vv):
             s_dir = +1.0 if side_sign > 0 else -1.0
-            th = th_c + s_dir * (-th_half * 1.02 + 2.0 * th_half * 1.02 * uu)
-            corner_cut = 0.0035 * ((abs(2.0 * uu - 1.0) ** 3.6)) * (1.0 - vv)
-            slant = -0.0025 * (uu - 0.5) * (1.0 - vv)
+            th = th_c + s_dir * (-th_half * 1.03 + 2.0 * th_half * 1.03 * uu)
+            corner_cut = 0.0040 * ((abs(2.0 * uu - 1.0) ** 3.6)) * (1.0 - vv)
+            slant = -0.0030 * (uu - 0.5) * (1.0 - vv)
             z = z_fl_bot + corner_cut + slant + (z_fl_top - z_fl_bot) * vv
-            # Drapes with 88% of leg cloth folds so the flap NEVER floats rigidly off the thigh!
             p_base, nrm, _, cr_sc, vl_sc = eval_leg_surface(z, th, fold_scale=0.88)
             edge_u = min(1.0, min(uu, 1.0 - uu) / 0.08)
-            hinge = 1.0 - (vv ** 1.45)
-            soft_rip = 0.0014 * ((1.0 - vv) ** 1.4) * math.sin((uu - 0.25) * math.pi * 2.2 + side_sign * 0.8)
-            # Strictly <= 11.4mm max at folded bottom hem, tapering smoothly flush (2.2mm) to stitched top hinge!
-            d_out = (0.0022 + 0.0092 * hinge) * (0.74 + 0.26 * smoothstep(edge_u)) + soft_rip
-            d_in = min(d_out - 0.0032, 0.0056 * hinge) if vv < 0.84 else -0.004
-            hem_edge = (vv <= 0.16 or min(uu, 1.0 - uu) <= 0.08)
-            ao_f = max(0.38, min(1.0, 0.94 - 0.26 * vl_sc + 0.08 * cr_sc))
-            rg_f = max(0.0, min(1.0, 0.68 * cr_sc + (0.88 if hem_edge else 0.0)))
+            hinge = 1.0 - (vv ** 1.40)
+            soft_rip = 0.0012 * ((1.0 - vv) ** 1.4) * math.sin((uu - 0.25) * math.pi * 2.2 + side_sign * 0.8)
+            d_out = (0.0028 + 0.0115 * hinge) * (0.78 + 0.22 * smoothstep(edge_u)) + soft_rip
+            d_in = min(d_out - 0.0036, 0.0072 * hinge) if vv < 0.84 else -0.004
+            hem_edge = (vv <= 0.18 or min(uu, 1.0 - uu) <= 0.09)
+            ao_f = max(0.36, min(1.0, 0.96 - 0.22 * vl_sc + 0.08 * cr_sc))
+            rg_f = max(0.0, min(1.0, 0.65 * cr_sc + (0.95 if hem_edge else 0.15)))
             return p_base + nrm * d_out, p_base + nrm * d_in, ao_f, rg_f
 
         add_closed_slab_grid(fl_u, fl_v, eval_flap, role_id=2)
 
-        # Crisp flat twin-needle top-stitching framing the flush cargo pocket flap & pouch edges!
-        for fl_v_st in (0.08, 0.17, 0.91):
+        # Crisp twin-needle top-stitching framing the cargo pocket flap, bellow seams & center pleat!
+        for fl_v_st in (0.07, 0.16, 0.91):
             fl_pts = [eval_flap(0.05 + 0.90 * (k / 12.0), fl_v_st)[0] for k in range(13)]
-            add_stitch_rail(fl_pts, radius=0.00130)
+            add_stitch_rail(fl_pts, radius=0.00145)
         for fl_u_st in (0.06, 0.94):
             fl_side_pts = [eval_flap(fl_u_st, 0.07 + 0.86 * (k / 8.0))[0] for k in range(9)]
-            add_stitch_rail(fl_side_pts, radius=0.00118)
+            add_stitch_rail(fl_side_pts, radius=0.00132)
         for pk_u_st in (0.06, 0.94):
             pk_side_pts = [eval_pouch(pk_u_st, 0.05 + 0.52 * (k / 8.0))[0] for k in range(9)]
-            add_stitch_rail(pk_side_pts, radius=0.00118)
+            add_stitch_rail(pk_side_pts, radius=0.00132)
 
     add_leg(-1.0)
     add_leg(+1.0)
@@ -2580,8 +2561,8 @@ def build_foot_tracks(cam_data, footsteps):
     # Left boot toe reaches y=4.334 (overlapping tactile row 1, ~37% H); right boot toe reaches y=4.475 (across tactile rows 1-2, ~49% H)!
     ld_L = (0.015, 4.095, ground.z(0.015, 4.095) - 0.0018, 4.8)
     ld_R = (0.265, 4.235, ground.z(0.265, 4.235) + 0.0005, -2.0)
-    sky_L = (-0.04, 3.68, ground.z(-0.04, 3.68), 1.0)
-    sky_R = (+0.20, 3.68, ground.z(+0.20, 3.68), -9.0)
+    sky_L = (0.03, 4.30, ground.z(0.03, 4.30), 1.0)
+    sky_R = (0.27, 4.30, ground.z(0.27, 4.30), -9.0)
 
     # Standing feet at Shot 04 spot (+0.15, 1.70) facing neon canopy / far shops (yaw = -1.5 deg)
     pan_yaw = math.radians(-1.5)
@@ -2591,13 +2572,13 @@ def build_foot_tracks(cam_data, footsteps):
     pan_L = (pan_Lx, pan_Ly, ground.z(pan_Lx, pan_Ly), +3.2)
     pan_R = (pan_Rx, pan_Ry, ground.z(pan_Rx, pan_Ry), -6.8)
 
-    # Standing feet synced to R11 Shot 06 frontal look-back spot (-2.40, 5.85) facing #408 + fishball stall + WIN_LIVING (yaw = -140.5 deg)
-    tb_yaw = math.radians(-140.5)
+    # Standing feet synced to R12 Shot 06 50/50 split look-back spot (-5.12, 6.10, yaw = -126.0 deg)
+    tb_yaw = math.radians(-126.0)
     tb_rx, tb_ry = math.cos(tb_yaw), math.sin(tb_yaw)
-    tb_Lx, tb_Ly = -2.40 - 0.12 * tb_rx, 5.85 - 0.12 * tb_ry
-    tb_Rx, tb_Ry = -2.40 + 0.12 * tb_rx, 5.85 + 0.12 * tb_ry
-    tb_L = (tb_Lx, tb_Ly, ground.z(tb_Lx, tb_Ly), -135.0)
-    tb_R = (tb_Rx, tb_Ry, ground.z(tb_Rx, tb_Ry), -146.0)
+    tb_Lx, tb_Ly = -5.12 - 0.12 * tb_rx, 6.10 - 0.12 * tb_ry
+    tb_Rx, tb_Ry = -5.12 + 0.12 * tb_rx, 6.10 + 0.12 * tb_ry
+    tb_L = (tb_Lx, tb_Ly, ground.z(tb_Lx, tb_Ly), -121.0)
+    tb_R = (tb_Rx, tb_Ry, ground.z(tb_Rx, tb_Ry), -131.0)
 
     # Final standing feet inside apartment (f1591..1800)
     end_Lx, end_Ly = -0.14, -1.36
