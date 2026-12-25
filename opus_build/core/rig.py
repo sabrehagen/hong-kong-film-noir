@@ -40,13 +40,13 @@ LIGHTS = [
     ("balcony", "AREA", (-1.05, 1.62, 5.30), (-.75, 3.7, 0), 34, (1, .88, .70), (1.5, .14), dict(spread=150)),
     # neon transformers' worth of light: one soft source in front of each hero tube sign
     ("neon_seafood", "AREA", (1.98, 11.62, 4.36), (.6, 8.2, 0), 42, (1, .05, .035), (3.6, .9), dict(spread=165)),
-    ("neon_mingwah", "AREA", D(.86, .52, 2.70), D(1.02, .0, 2.25), 2.5, (1, .03, .024), (.9, .3), dict(spread=175)),
+    ("neon_mingwah", "AREA", D(1.11, .52, 2.70), D(1.27, .0, 2.25), 2.5, (1, .03, .024), (.9, .3), dict(spread=175)),
     # #408
-    ("goose", "POINT", D(1.60, .36, 2.20), None, 46, (1, .60, .26), .05, {}),
-    ("lantern", "POINT", D(.88, -.16, 2.30), None, 7, TUNG, .05, {}),
+    ("goose", "POINT", D(1.93, .36, 2.20), None, 46, (1, .60, .26), .05, {}),
+    ("lantern", "POINT", D(1.34, -.165, 2.32), None, 7, TUNG, .05, {}),
     # inside #408: every lamp has its fixture in modules/interior.py
-    ("foyer_sconce", "POINT", H(W.HALL_HW - .205, 1.64, 1.60), None, 26, (1, .58, .225), .035, {}),
-    ("foyer_bowl", "POINT", H(0, 1.55, 2.10), None, 52, (1, .60, .245), .08, {}),
+    ("foyer_sconce", "POINT", H(W.HALL_X[1] - .205, 1.64, 1.60), None, 26, (1, .58, .225), .035, {}),
+    ("foyer_bowl", "POINT", H(.30, 1.55, 2.10), None, 52, (1, .60, .245), .08, {}),
     ("rear_bowl", "POINT", H(.90, 5.20, 2.40), None, 74, (1, .58, .235), .08, {}),
     ("kitchen_strip", "AREA", H(-1.355, 5.64, 1.655), H(-1.34, 5.64, 0), 44, (1, .63, .28), (.05, 1.2), dict(spread=150)),
     ("living_sconce", "POINT", H(4.80, 3.345, 1.64), None, 20, (1, .56, .215), .035, {}),

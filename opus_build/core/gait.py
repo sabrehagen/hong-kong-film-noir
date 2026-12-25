@@ -84,7 +84,7 @@ def ground_z(x, y):
 
 def surface(x, y):
     u, v = x * W.U[0] + y * W.U[1], x * W.V[0] + y * W.V[1]
-    if v < -W.FOYER[1] or (-u > W.HALL_HW and v < 0):
+    if v < -W.FOYER[1] or (-u > W.HALL_X[1] and v < 0):
         return "wood"
     if v < .02:
         return "tile"
