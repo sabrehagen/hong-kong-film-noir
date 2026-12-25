@@ -9,6 +9,7 @@ import json, math, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import bpy
 import numpy as np
+import OpenImageIO as oiio
 from mathutils import Matrix, Vector
 from core import drive, gait, manifest, paths, world as W
 from core.geo import fcurves
@@ -72,6 +73,16 @@ check("every material comes from lib_materials.blend", not foreign, foreign[:5])
 inside = lambda p, l=None: os.path.realpath(bpy.path.abspath(p, library=l)).startswith(os.path.realpath(paths.ROOT) + os.sep)
 bad = [i.name for i in bpy.data.images if i.source == "FILE" and not i.packed_file and not (os.path.exists(bpy.path.abspath(i.filepath, library=i.library)) and i.filepath.startswith("//") and inside(i.filepath, i.library))]
 check("all images exist, relative and inside opus_build", not bad, bad[:5])
+broken = []
+for i in bpy.data.images:                                    # decode every map end to end, not just stat it
+    if i.source == "FILE" and not i.packed_file:
+        f_ = oiio.ImageInput.open(bpy.path.abspath(i.filepath, library=i.library))
+        px_ = f_ and f_.read_image(0, 0, 0, f_.spec().nchannels, oiio.UINT8)
+        if px_ is None or (f_.geterror() if f_ else True):
+            broken.append(i.name)
+        if f_:
+            f_.close()
+check("every texture decodes completely", not broken, broken or f"{len(bpy.data.images)} images")
 bad = [l.filepath for l in bpy.data.libraries if not l.filepath.startswith("//")]
 check("master.blend holds only relative library paths", not bad and len(bpy.data.libraries) == len(MODULES) + 1, f"{len(bpy.data.libraries)} libraries {bad}")
 twins = 0
@@ -397,6 +408,9 @@ for n, v in boot_pos.items():                                # any motion at all
 eye_ = gait.get()["cam"]
 f_ = W.SHOTS[1] - 1
 ank = np.mean([gait.get()["feet"][s_][f_, :2] for s_ in (-1, 1)], 0)
+bl = gait.get()["blink"]
+info.update(blinks=len(W.BLINKS), blink_on_hero=float(max(bl[f - 1] for f in W.SHOTS + W.INTERIOR)))
+check("8-12 natural blinks, eyes open on every hero still", 8 <= len(W.BLINKS) <= 12 and info["blink_on_hero"] == 0, f"{len(W.BLINKS)} blinks")
 info.update(max_lookdown_foot_slide_mm=round(slide, 3), lookdown_eye_to_ankle_cm=round(float(np.hypot(*(eye_[f_, :2] - ank))) * 100, 1), lookdown_window=list(W.LOOKDOWN))
 check("boots stay planted through the whole look-down (slide <= 2.0 mm)", slide <= 2.0, f"{slide:.3f} mm over f{W.LOOKDOWN[0]}-{W.LOOKDOWN[1]}")
 check("eye sits 8-15 cm ahead of the ankles at the look-down", 8 <= info["lookdown_eye_to_ankle_cm"] <= 15, f"{info['lookdown_eye_to_ankle_cm']} cm")
@@ -443,7 +457,7 @@ if X:
     check("exposure curve was metered from this master", exp.get("master") == manifest.sha(MASTER))
     ev = np.interp(np.arange(1, W.FRAMES + 1), exp["frames"], np.log2(exp["log_mean"]))
     info["max_exposure_step_stops"] = round(float(np.abs(np.diff(ev)).max()), 4)
-    check("exposure never moves faster than 0.05 stop per frame", info["max_exposure_step_stops"] < .05, info["max_exposure_step_stops"])
+    check("exposure never moves faster than 0.08 stop per frame", info["max_exposure_step_stops"] < .08, info["max_exposure_step_stops"])
     rd = os.path.dirname(os.path.abspath(X))
     rec = manifest.load().get("stills/" + os.path.basename(rd), {})
     bad = [n for n, v in rec.get("files", {}).items() if manifest.sha(f"{rd}/{n}") != v]

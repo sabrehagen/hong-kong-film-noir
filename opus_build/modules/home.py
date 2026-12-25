@@ -293,7 +293,7 @@ def doors(coll):
     D, a = W.DOOR, lambda d: (0, 0, -math.radians(d))
     k0, k1, c0, c1 = D["open_start"], D["open_peak"], D["close_start"], D["close_end"]
     span = lambda p, q, t: round(p + (q - p) * t)
-    key(o, "rotation_euler", [(1, a(0)), (k0, a(0)), (span(k0, k1, .35), a(24)), (span(k0, k1, .75), a(82)), (k1, a(99)), (k1 + 14, a(97)), (420, a(97)), (700, a(52)), (1030, a(52)), (1130, a(96)), (c0, a(96)), (span(c0, c1, .5), a(47)), (c1, a(0)), (W.FRAMES, a(0))])
+    key(o, "rotation_euler", [(1, a(0)), (k0, a(0)), (span(k0, k1, .35), a(24)), (span(k0, k1, .75), a(82)), (k1, a(99)), (k1 + 14, a(97)), (648, a(97)), (917, a(52)), (1288, a(52)), (1412, a(96)), (c0, a(96)), (span(c0, c1, .5), a(47)), (c1, a(0)), (W.FRAMES, a(0))])
 
 
 def build(coll):

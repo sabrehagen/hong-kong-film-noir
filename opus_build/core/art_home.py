@@ -6,10 +6,10 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from core.art import FONT, noise, smooth
+from core.art import FONT, noise, put, smooth
 from core.paths import TEX
 
-save = lambda im, n: (im if isinstance(im, Image.Image) else Image.fromarray(np.clip(im, 0, 255).astype(np.uint8))).save(f"{TEX}/home_{n}.png", optimize=True)
+save = lambda im, n: put((im if isinstance(im, Image.Image) else Image.fromarray(np.clip(im, 0, 255).astype(np.uint8))), f"{TEX}/home_{n}.png")
 
 
 def blossom(d, x, y, r, a, rng, col, dark):
@@ -210,7 +210,7 @@ def lace():
     yy, xx = np.mgrid[0:n, 0:n]
     A[yy > n - 46 + 44 * np.abs(np.sin(xx * math.pi / s))] = 0                # scalloped hem
     rgb = np.empty((n, n, 4), np.uint8); rgb[..., :3] = (226, 212, 182); rgb[..., 3] = A
-    Image.fromarray(rgb).save(f"{TEX}/home_lace.png")
+    put(Image.fromarray(rgb), f"{TEX}/home_lace.png")
 
 
 def fabric():

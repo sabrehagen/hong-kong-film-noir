@@ -250,12 +250,7 @@ def animate(coll):
     """Pose the legs from core/gait.py. Boots are written straight from the footstep
     plan; shins and thighs follow by two-bone IK to a standing pelvis."""
     p = gait.get()
-    B, C = p["pelvis"], p["base"]
-    a, b = W.LOOKDOWN
-    eye = C[:, 2].copy()                                     # hips ignore the bow of the head
-    eye[a - 1:b] = np.interp(np.arange(a - 1, b), (a - 2, b), (eye[a - 2], eye[b]))
-    bow = np.zeros(len(eye))
-    bow[a - 1:b] = np.clip((eye[a - 1:b] - C[a - 1:b, 2]) / .12, 0, 1)
+    B, a, b = p["pelvis"], *W.LOOKDOWN
     obs = {o.name: o for o in coll.objects}
     for side, nm in ((-1, "L"), (1, "R")):
         keys = {k: [] for k in ("boot", "shin", "thigh")}
@@ -263,8 +258,7 @@ def animate(coll):
         boots = [Matrix.Translation((x, y, z + .004)) @ Rz(math.degrees(h) - 90) @ T(0, -.062, 0) for x, y, z, h, t in F]
         ank = np.array([m @ Vector((0, .062, .09)) for m in boots])
         hd = B[:, 2]
-        fw = np.stack([np.cos(hd), np.sin(hd), 0 * hd], 1)
-        hip = np.stack([B[:, 0] + np.sin(hd) * .092 * side, B[:, 1] - np.cos(hd) * .092 * side, eye - .655], 1) - fw * (.105 * bow)[:, None]
+        hip = p["hip"] + np.stack([np.sin(hd) * .092 * side, -np.cos(hd) * .092 * side, 0 * hd], 1)
         yaw = gait._smooth((np.unwrap(F[:, 3]) + hd) / 2, 3.0)      # knees point between toes and pelvis, and never snap
         yaw[a - 1:b] = (F[a - 1:b, 3] + hd[a - 1:b]) / 2
         l1, l2 = .43, .46
@@ -283,7 +277,7 @@ def animate(coll):
             def aim(o, tip, base_z):
                 zz = tip - o
                 zz = zz / np.linalg.norm(zz)
-                yy = kd - zz * (kd @ zz)
+                yy = np.cross(zz, (kd[1], -kd[0], 0))         # hinge axis fixed to the walker's right: valid standing or seated
                 yy /= np.linalg.norm(yy)
                 R = Matrix((np.cross(yy, zz), yy, zz)).transposed().to_4x4()
                 R.translation = o

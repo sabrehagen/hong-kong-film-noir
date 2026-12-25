@@ -14,8 +14,8 @@ from render.assemble import open_master, settings
 from render.shoot import device, valid
 
 out = sys.argv[sys.argv.index("--") + 1]
-key = dict(blender=manifest.blender(), master=manifest.sha(f"{paths.PUBLISH}/master.blend"), code=manifest.code(["render/proof_rear.py", "render/assemble.py"]), spp=96, size=[810, 1440])
-if manifest.reusable(out, key) and valid(out, (810, 1440)):
+key = dict(blender=manifest.blender(), master=manifest.sha(f"{paths.PUBLISH}/master.blend"), code=manifest.code(["render/proof_rear.py", "render/assemble.py"]), spp=96, size=[1080, 1920])
+if manifest.reusable(out, key) and valid(out, (1080, 1920)):
     print("[skip] proof matches master and code")
     sys.exit(0)
 s, _ = open_master()
@@ -41,13 +41,13 @@ for i, (d, u, e, sz) in enumerate(((-5, -3.5, 420, 2.5), (-4.5, 4, 300, 2.0), (-
     s.collection.objects.link(o)
     o.location = ctr + n * d + r * u + Vector((0, 0, 2.4 if i < 2 else -1.6))
     o.rotation_euler = (ctr - o.location).to_track_quat("-Z", "Y").to_euler()
-settings(s, 96, 75)
+settings(s, 96, 100)
 device()
 s.frame_set(1)
 tmp = f"{out}.{os.getpid()}.tmp.exr"
 s.render.filepath = tmp
 bpy.ops.render.render(write_still=True)
-if not valid(tmp, (810, 1440)):
+if not valid(tmp, (1080, 1920)):
     raise RuntimeError("proof EXR failed validation")
 os.replace(tmp, out)
 manifest.stamp_frame(out, key)

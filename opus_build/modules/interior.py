@@ -10,6 +10,7 @@ from mathutils import Vector
 from core import world as W
 from core.geo import Geo, T, Rx, Ry, Rz, S, frame
 from core.mats import M
+from core.props import prop
 from modules.home import HM, HZ, DW
 
 FL = T(0, 0, HZ)
@@ -387,7 +388,7 @@ def window_room(coll):
     F = lambda x, y, a: T(x, y, 0) @ Rz(a)                    # furniture fronts face local -Y
     cabinet(g, F(5.19, 1.28, -90), 1.14, .38, .84, [(.24, "ddd"), (.76, "cccc")], legs=.10)
     cabinet(g, F(4.14, 3.27, 0), .56, .42, 1.12, [(.22, "d"), (.25, "d"), (.25, "d"), (.28, "cc")], legs=.05)
-    jar(g, 5.18, 1.71, .842, .27, False)
+    prop("antique_ceramic_vase_01", "INT_vase_sideboard", coll, HM @ FL @ T(5.18, 1.71, .842), h=.34)
     for i, (w, h, c) in enumerate(((.030, .20, "cardboard"), (.026, .21, "mail_brown"), (.034, .19, "cardboard"), (.022, .20, "border_ochre"))):
         g.box((5.18, 1.52 - i * .034, .842 + h / 2), (.14, w, h), M(c), bev=.002)
     g.lathe([(.0001, 0), (.058, 0), (.060, .024), (.056, .028), (.0001, .030)], M("brass"), 28, T(5.12, 1.345, .842))
@@ -413,6 +414,9 @@ def window_room(coll):
         g.tube([(4.98 + c * .13, .62 + s * .13, .31), (4.98 + c * .155, .62 + s * .155, .16), (4.98 + c * .13, .62 + s * .13, 0)], .014, M("rosewood"), 8)
     pot(g, 4.98, .62, .34, .150, .23); palm(g, 4.98, .62, .53)
     g.obj("INT_easychair_plant", coll, HM)
+    g = geo()                                                 # the seat the film opens in
+    armchair(g, T(*W.SEAT["centre"], 0) @ Rz(90))
+    g.obj("INT_viewer_chair", coll, HM)
     # seen through the street window in Shot 06: framed landscape on the far wall
     g = geo()
     scroll(g, frame(Vector((1.50, ly1 - .004, 1.72)), Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))), .74, .50, "landscape")
@@ -422,7 +426,7 @@ def window_room(coll):
     f = M("rosewood")
     g.lathe([(.0001, .745), (.43, .745), (.44, .735), (.43, .720), (.0001, .715)], f, 44, T(x, y, 0)); g.lathe([(.045, .72), (.035, .50), (.055, .30), (.04, .12), (.17, .03), (.18, 0)], f, 24, T(x, y, 0))
     bent_chair(g, T(x - .02, y + .52, 0) @ Rz(0)); bent_chair(g, T(x - .02, y - .52, 0) @ Rz(180))
-    jar(g, x, y, .746, .19, False); twigs(g, x, y, .90, 5, 11, .30)
+    prop("antique_ceramic_vase_01", "INT_vase_nook", coll, HM @ FL @ T(x, y, .746), h=.20); twigs(g, x, y, .90, 5, 11, .30)
     scroll(g, frame(Vector((7.346, y, 1.52)), Vector((0, -1, 0)), Vector((1, 0, 0)), Vector((0, 0, 1))), 1.24, .66, "landscape")
     g.cyl((x, y, 1.92), (x, y, CL), .004, M("cable"), 6); g.lathe([(.05, CL - .03), (.045, CL)], M("brass"), 20, T(x, y, 0)); g.lathe([(.016, 1.92), (.034, 1.89), (.030, 1.86)], M("brass"), 20, T(x, y, 0))
     n = 56
@@ -445,7 +449,7 @@ def foyer(coll):
     g.lathe([(.0001, 0), (.058, 0), (.060, .004), (.060, .108), (.062, .110), (.062, .128), (.055, .134), (.008, .136), (.010, .146), (.0001, .148)], M("porcelain"), 32, T(x, y + .02, z + .003))
     g.lathe([(.0001, .006), (.040, .006), (.056, .026), (.060, .030), (.052, .030), (.038, .012), (.0001, .011)], M("jade_glass"), 24, T(x - .01, y - .06, z + .003))
     ux, uy = hw - .355, 1.990                                  # umbrella stand
-    g.lathe([(.0001, 0), (.092, 0), (.096, .010), (.090, .04), (.090, .44), (.097, .47), (.100, .50), (.092, .50), (.086, .46), (.086, .03), (.0001, .02)], M("porcelain"), 40, T(ux, uy, 0))
+    prop("antique_ceramic_vase_01", "INT_umbrella_stand", coll, HM @ FL @ T(ux, uy, 0), h=.56)
     g.tube([(ux - .02, uy + .02, .04), (ux + .02, uy + .01, .60), (ux + .030, uy + .005, .78)], .006, M("lamp_black"), 8); g.tube([(ux + .030, uy + .005, .78), (ux + .032, uy + .004, .87), (ux + .020, uy - .020, .905), (ux, uy - .045, .895), (ux - .006, uy - .052, .86)], .0095, M("lamp_black"), 10)
     P = []
     for i in range(33):
@@ -468,7 +472,7 @@ def rear_room(coll):
     cabinet(g, T(1.45, 3.87, 0) @ Rz(180), .86, .36, .78, [(1.0, "cc")], legs=.16)
     P = [[(1.10 + .70 * i / 12, 3.70 + .36 * j / 8, .7825 - (.12 * max(0, (j - 7)) if j > 7 else 0)) for j in range(9)] for i in range(13)]
     g.grid(P, M("lacework"), uv=[[(i / 12, 1 - .7 * j / 8) for j in range(9)] for i in range(13)])
-    jar(g, 1.72, 3.86, .784, .26); radio(g, T(1.28, 3.87, .784) @ Rz(180))
+    prop("antique_ceramic_vase_01", "INT_vase_radio", coll, HM @ FL @ T(1.74, 3.86, .784) @ Rz(70), h=.31); radio(g, T(1.28, 3.87, .784) @ Rz(180))
     scroll(g, frame(Vector((1.46, ry0 + .004, 1.60)), Vector((-1, 0, 0)), Vector((0, -1, 0)), Vector((0, 0, 1))), .80, .48, "landscape")
     m = T(1.35, 5.35, 0) @ Rz(200)                             # cane chair with a floral cushion
     bent_chair(g, m)
@@ -478,6 +482,11 @@ def rear_room(coll):
     g.grid(P, M("rug"), uv=[[(i / 20, j / 16) for j in range(17)] for i in range(21)])
     g.lathe([(.075, CL), (.080, CL - .02), (.072, CL - .035)], M("brass"), 32, T(.9, 5.2, 0)); g.lathe([(.125, CL - .035), (.120, CL - .075), (.085, CL - .115), (.030, CL - .135), (.0001, CL - .138)], M("shade_milk"), 36, T(.9, 5.2, 0))
     g.obj("INT_rear_left", coll, HM)
+    # antiques round the rear room, passed on the walk from the armchair to the arch
+    prop("chinese_cabinet", "INT_cabinet", coll, HM @ FL @ T(2.30, 7.10, 0), h=2.08)
+    prop("chinese_commode", "INT_commode", coll, HM @ FL @ T(4.13, 5.75, 0) @ Rz(-90), w=1.75)
+    prop("ceramic_vase_01", "INT_vase_white", coll, HM @ FL @ T(4.13, 5.35, .79), h=.36)
+    prop("chinese_tea_table", "INT_tea_table", coll, HM @ FL @ T(3.25, 6.55, 0) @ Rz(20), h=.46)
     # --- kitchenette along the -X wall
     g = geo()
     y0, y1, xf = ry0 + .02, 6.25, -1.03
@@ -506,7 +515,7 @@ def rear_room(coll):
         g.tube([(xr, y0 + yy, zr + .008), (xr + .008, y0 + yy, zr), (xr + .004, y0 + yy, zr - .03), (xr + .014, y0 + yy, zr - .038), (xr + .018, y0 + yy, zr - .028)], .0024, br, 6)
     for yy in (.34, .58, .78, 1.02):
         hook(yy)
-    g.lathe([(.0001, .004), (.105, .004), (.140, .034), (.146, .036), (.142, .030), (.108, -.002), (.0001, -.004)], M("cast_iron"), 40, T(xr - .015, y0 + .34, zr - .27) @ Ry(90)); g.box((xr - .004, y0 + .34, zr - .085), (.010, .024, .105), M("cast_iron"), bev=.004)
+    prop("brass_pan_01", "INT_pan", coll, HM @ FL @ T(xr + .004, y0 + .34, zr - .05) @ Rz(90) @ Rx(90) @ T(0, -.225, 0), w=.21)
     g.lathe([(.0001, .022), (.030, .018), (.050, .004), (.053, .002), (.050, .0), (.028, .013), (.0001, .017)], st, 28, T(xr + .004, y0 + .58, zr - .28) @ Ry(90)); g.cyl((xr + .006, y0 + .58, zr - .235), (xr + .010, y0 + .58, zr - .036), .0042, st, 8)
     for i in range(9):
         a = i * .7
@@ -518,8 +527,7 @@ def rear_room(coll):
     # counter: stock pots, chopsticks, soy crock, rice bowl
     zc = .904
     cx = -1.30
-    for yy, r, h in ((.26, .100, .165), (.13, .070, .215)):
-        g.lathe([(.0001, 0), (r, 0), (r, h), (r + .006, h + .004), (r + .006, h + .012), (r * .6, h + .030), (.012, h + .036), (.010, h + .055), (.0001, h + .058)], st, 36, T(cx - (.14 if r < .08 else 0), y0 + yy, zc))
+    prop("brass_pot_01", "INT_pot", coll, HM @ FL @ T(cx - .04, y0 + .22, zc), h=.20)
     r_ = random.Random(3)
     g.lathe([(.0001, 0), (.056, 0), (.058, .006), (.056, .012), (.056, .178), (.059, .186), (.054, .186), (.052, .012), (.0001, .010)], M("porcelain"), 32, T(cx + .06, y0 + .46, zc))
     for i in range(17):

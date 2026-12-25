@@ -12,9 +12,11 @@ shimmer  on short bursts at the exterior beats, where the walker stands still:
          anything that buzzes (noise, unstable denoising) shows up here.
 Object popping is proved on the scene itself in checks/audit.py.
 """
-import json, sys
+import json, os, sys
 import cv2
 import numpy as np
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from core.gait import blink_curve
 
 LIMIT, SHIMMER = .60, 9.0
 
@@ -29,8 +31,16 @@ def luma(d, fs, size):
     return np.stack(out)
 
 
-def flicker(S):
-    return np.abs(np.median((S[1:-1] - (S[:-2] + S[2:]) / 2).reshape(len(S) - 2, -1), 1))
+BL = blink_curve() > 0
+
+
+def flicker(S, first=None):
+    """Median residual per inner frame; triples touching a deliberate eye blink are skipped."""
+    v = np.abs(np.median((S[1:-1] - (S[:-2] + S[2:]) / 2).reshape(len(S) - 2, -1), 1))
+    if first is not None:
+        b = BL[first - 1:first - 1 + len(S)]
+        v = np.where(b[:-2] | b[1:-1] | b[2:], 0, v)
+    return v
 
 
 res, ok = {}, True
@@ -47,13 +57,15 @@ for a in sys.argv[2:]:
         continue
     p, q = map(int, spec.split("-"))
     S = luma(d, range(p, q + 1), (32, 18))
-    fl, pos = flicker(S), range(5, len(S) - 5, 5)
+    fl = flicker(S, p)
+    pos = [k for k in range(5, len(S) - 5, 5) if not BL[p - 1 + k - 1:p - 1 + k + 2].any()]
     hits = 0
     for k in pos:
         P = S.copy(); P[k] *= 1.03
         hits += flicker(P)[k - 1] > LIMIT
     r = dict(frames=len(S), first=p, last=q, max_global_flicker=round(float(fl.max()), 3), flicker_frame=p + 1 + int(fl.argmax()), limit=LIMIT, injected_3pct_blinks_caught=f"{hits}/{len(pos)}",
              luma_min=round(float(S.mean((1, 2)).min()), 2), luma_max=round(float(S.mean((1, 2)).max()), 2))
+    r["eye_blinks"] = int((np.diff(BL[p - 1:q].astype(int)) == 1).sum())
     r["ok"] = bool(fl.max() < LIMIT and hits == len(pos))
     res[nm] = r
     ok &= r["ok"]

@@ -147,11 +147,11 @@ def build(coll):
     # --- Shot 03 canyon, far side buildings -------------------------------------
     for n, px, py, y, face, dy in (("kamwah_big", 270, 300, 11.6, -55, 0), ("siumei_v", 455, 112, 12.3, -50, 0), ("wingon_v", 588, 366, 12.0, -66, 0),
                                    ("bank_v", 1165, 285, 12.2, -124, 0), ("mingwah_l", 1435, 175, 12.3, -120, 0), ("clock_l", 1115, 520, 12.0, -106, 0)):
-        p = solve(688, px, py, 1, y)
+        p = solve(906, px, py, 1, y)
         s = spec(n)
         hang(coll, n, me(n, .30), p, face, YF, s["w"], s["h"], dbl=s["h"] < 1.5, k=.88 if n == "kamwah_big" else 1)
     hang(coll, "ice_l", me("ice_l", .28), (-4.45, 12.5, 6.68), -68, YF, 1.75, 1.0)      # above the Shot 01/04 frame line
-    p = solve(688, 760, 268, 1, 11.9)
+    p = solve(906, 760, 268, 1, 11.9)
     hang(coll, "pawn_coin", coin().mesh("pawn_coin", 35), p, -92, YF, 1.5, 1.5)
     q = (p[0], p[1], p[2] - 1.68)
     place(gourd(.86).mesh("pawn_gourd", 35), "SIGN_pawn_gourd", coll, q, -96)
@@ -170,18 +170,18 @@ def build(coll):
         g.cyl((x0_ + w_ * q, py + .22, pz + (.15 if q % 2 else 1.02)), (x0_ + w_ * (q + 1), py + .22, pz + (1.02 if q % 2 else .15)), .014, M("steel_rust"), 5)
     g.obj("CANOPY_frames", coll)
     # --- corridor: Shots 05 and 06 ----------------------------------------------------
-    for n, fr, px, py, x, face, wy, k in (("gdragon", 920, 250, 158, 9.6, -145, YF, .90), ("kamwah05", 920, 706, 226, 18.0, 180, YF, 1), ("wingon05", 920, 968, 128, 22.0, 180, W.WALL_N, 1),
-                                          ("ice05", 920, 1186, 104, 12.0, 180, W.WALL_N, .67), ("siumei05", 920, 1127, 214, 13.6, 180, W.WALL_N, 1), ("clock05", 920, 1506, 62, 3.4, 178, W.WALL_N, .52)):
+    for n, fr, px, py, x, face, wy, k in (("gdragon", 1150, 250, 158, 9.6, -145, YF, .90), ("kamwah05", 1150, 706, 226, 18.0, 180, YF, 1), ("wingon05", 1150, 968, 128, 22.0, 180, W.WALL_N, 1),
+                                          ("ice05", 1150, 1186, 104, 12.0, 180, W.WALL_N, .67), ("siumei05", 1150, 1127, 214, 13.6, 180, W.WALL_N, 1), ("clock05", 1150, 1506, 62, 3.4, 178, W.WALL_N, .52)):
         p = solve(fr, px, py, 0, x)
         s = spec(n)
         hang(coll, n, me(n, .24), p, face, wy, s["w"], s["h"], k=k)
-    p = solve(920, 553, 146, 0, 13.0)
+    p = solve(1150, 553, 146, 0, 13.0)
     hang(coll, "pawn_corridor", bat_ring(.78, .60, "gold", "gold").mesh("pawn_corridor", 35), p, 180, YF, 1.0, .6)
     # low cantilever just past the Shot 05 camera: frames Shot 06, stays above Shot 05 and behind the Shot 01 pillar
     hang(coll, "pawn_shield", gourd(1.0).mesh("pawn_shield", 35), (2.40, 4.44, 3.56), 180, W.WALL_N, 1.0, 1.72, k=.37, slim=True)
     # --- west end: what the living-room window looks out on
     for n, px, py, x, k in (("clock05", 1548, 236, -8.4, .62), ("ice_n", 1424, 300, -12.5, .74), ("siumei05", 1328, 250, -17.0, .9), ("far_tea", 1370, 180, -21.0, .8)):
-        o = place(me(n, .24), "SIGN_west_" + n, coll, solve(10, px, py, 0, x), 0)
+        o = place(me(n, .24), "SIGN_west_" + n, coll, solve(92, px, py, 0, x), 0)
         o.matrix_world = o.matrix_world @ S(k)
     from modules.farside import awning
     g = Geo()

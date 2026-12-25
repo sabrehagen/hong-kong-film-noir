@@ -3,9 +3,12 @@ rack, menu boards, vendors' shelves, foam boxes and crates."""
 import math, random
 import numpy as np
 from core import world as W
-from core.geo import Geo, T, Rx, Rz, S
+from core.geo import Geo, T, Rx, Rz, S, inst
 from core.kit import Parts, place, sign
 from core.mats import M
+from core.props import _load
+
+COLL = [None]
 
 
 def tarp(g, x0, x1, y0, y1, ze, zr, rise, mat="tarp_green", pair=.30, seed=0, drop=.17):
@@ -74,23 +77,18 @@ def pot(g, x, y, z, r, h, fill, seed, n=60, spread=1.0):
                         g.lathe([(.0001, 0), (k * .9, 0), (k * 1.08, .020), (k * .95, .034), (.0001, .038)], M("siumai"), 9, T(x + px, y + py, z + h * .74 + lv * .036))
 
 
+KIND = {"crate_red": "plastic_crate_02", "crate_green": "plastic_crate_03", "crate_blue": "plastic_crate_03"}
+_n = [0]
+
+
 def crate(g, x, y, z, L, D, H, mat, rz=0):
-    m = T(x, y, z) @ Rz(rz)
-    c = M(mat)
-    for k in range(5):
-        zz = H * (k + .5) / 5
-        for sy in (-1, 1):
-            g.box((0, sy * D / 2, zz), (L, .014, H / 5 - .022), c, m, bev=.003)
-        for sx in (-1, 1):
-            g.box((sx * L / 2, 0, zz), (.014, D, H / 5 - .022), c, m, bev=.003)
-    for sx in (-1, 1):
-        for sy in (-1, 1):
-            g.box((sx * (L / 2 - .008), sy * (D / 2 - .008), H / 2), (.034, .034, H), c, m, bev=.005)
-    for t in np.linspace(-.6, .6, 4):
-        for sy in (-1, 1):
-            g.box((t * L / 2, sy * (D / 2 + .002), H / 2), (.018, .016, H), c, m)
-    g.box((0, 0, .02), (L - .02, D - .02, .02), c, m)
-    g.box((0, 0, H * .5), (L - .05, D - .05, H * .85), M("bag_black"), m, bev=.03)
+    """Scanned plastic crate standing where the old lattice box stood."""
+    _n[0] += 1
+    m = g.M @ T(x, y, z) @ Rz(rz)
+    _, dim = _load(KIND[mat])
+    k = S(L / dim[0], D / dim[1], H / dim[2])
+    for i, (me, q) in enumerate(_load(KIND[mat])[0]):
+        inst(me, f"CRATE_{_n[0]:02d}_{i}", COLL[0], m @ k @ q)
 
 
 def foam(g, x, y, z, L, D, H, rz=0, label=None, lid=True, seed=0, tilt=0):
@@ -296,5 +294,6 @@ def chestnut(coll, parts):
 
 
 def build(coll):
+    COLL[0] = coll
     parts = Parts()
     near_stall(coll, parts); far_stall(coll, parts); chestnut(coll, parts)

@@ -16,6 +16,13 @@ MISSING = {"brush": set("喱錶咖雞")}
 SS = 2
 
 
+def put(im, path):
+    """Write artwork atomically: an interrupted run can never leave half a PNG."""
+    tmp = f"{path}.{os.getpid()}.tmp"
+    im.save(tmp, format="PNG", optimize=True)
+    os.replace(tmp, path)
+
+
 def noise(h, w, cells, rng, octaves=4, ay=1.0):
     out, amp, tot = np.zeros((h, w), np.float32), 1.0, 0.0
     for o in range(octaves):
@@ -210,7 +217,7 @@ def make(name, s):
     out = np.dstack([np.clip(img, 0, 255), np.clip(alpha, 0, 1) * 255]).astype(np.uint8)
     if base.startswith("board"):
         out[..., 3] = (cv2.GaussianBlur(strokes, (0, 0), .8) * 255).astype(np.uint8)
-    Image.fromarray(out if base in ("clear", "seats") or base.startswith("board") else out[..., :3]).save(f"{TEX}/sign_{name}.png", optimize=True)
+    put(Image.fromarray(out if base in ("clear", "seats") or base.startswith("board") else out[..., :3]), f"{TEX}/sign_{name}.png")
     return dict(w=s["w"], h=s["h"], lit=lit, border=s.get("border"), tubes=contours)
 
 
@@ -236,11 +243,10 @@ def face():
         blob(s * .0075, .0705, .0040, .0024, (66, 32, 24), .9, 1)
     blob(0, .092, .006, .022, (214, 158, 118), .6, 5); blob(0, .064, .014, .005, (110, 62, 46), .6, 5)
     blob(0, .0455, .0205, .0050, (146, 62, 54), .9, 2); blob(0, .0462, .0200, .0012, (74, 26, 24), .9, 1); blob(0, .034, .014, .004, (118, 68, 50), .5, 4)
-    im.resize((w, h), Image.LANCZOS).save(f"{TEX}/face.png")
+    put(im.resize((w, h), Image.LANCZOS), f"{TEX}/face.png")
 
 
 def extras():
-    face()
     rng = np.random.default_rng(7)
     # umbrella plaid (tiling)
     n = 512
@@ -254,7 +260,7 @@ def extras():
                 im = im * (1 - m) + np.array(c, np.float32) * m
         tw = ((np.arange(n)[:, None] + np.arange(n)[None]) % 6 < 3)[..., None]
         im *= np.where(tw, 1.0, .82)
-        Image.fromarray(np.clip(im, 0, 255).astype(np.uint8)).save(f"{TEX}/{nm}.png")
+        put(Image.fromarray(np.clip(im, 0, 255).astype(np.uint8)), f"{TEX}/{nm}.png")
     # goods atlas 16x8: medicine boxes, bottles, posters
     A = Image.new("RGB", (2048, 1024))
     d = ImageDraw.Draw(A)
@@ -285,7 +291,7 @@ def extras():
                 for q in range(3):
                     d.line([X + 50, Y + 98 + q * 8, X + 92 + rng.integers(26), Y + 98 + q * 8], fill=(90, 80, 66), width=2)
             d.line([X, Y, X, Y + 127], fill=(20, 16, 12), width=2); d.line([X, Y + 127, X + 127, Y + 127], fill=(20, 16, 12), width=3)
-    A.save(f"{TEX}/goods.png")
+    put(A, f"{TEX}/goods.png")
     # tower / tong-lau window map: lit fraction, warm + cool + dark
     for nm, nx, ny, lit in (("tower", 24, 64, .40), ("tower_b", 18, 60, .34)):
         W, H = nx * 32, ny * 32
@@ -303,7 +309,7 @@ def extras():
                     if rng.random() < .5: g[:int(h * rng.uniform(.2, .6))] *= .45
                 im[y0:y0 + h, x0:x0 + w] = c * g
                 im[y0:y0 + h, x0 + w // 2] *= .3
-        Image.fromarray(np.clip(im, 0, 255).astype(np.uint8)).save(f"{TEX}/{nm}.png")
+        put(Image.fromarray(np.clip(im, 0, 255).astype(np.uint8)), f"{TEX}/{nm}.png")
     # curtain / shop interior glow used behind upper windows
     n = 512
     im = np.zeros((n, n, 3), np.float32)
@@ -314,12 +320,13 @@ def extras():
             v = .55 + .45 * np.sin(t * np.pi * rng.integers(8, 15)) ** 2
             f = np.linspace(1, .45, 128)[:, None, None]
             im[j * 128:(j + 1) * 128, i * 128:(i + 1) * 128] = c * v * f * rng.uniform(.5, 1)
-    Image.fromarray(np.clip(im, 0, 255).astype(np.uint8)).save(f"{TEX}/curtain.png")
+    put(Image.fromarray(np.clip(im, 0, 255).astype(np.uint8)), f"{TEX}/curtain.png")
 
 
 if __name__ == "__main__":
     os.makedirs(TEX, exist_ok=True)
     meta = {k: make(k, v) for k, v in SIGNS.items()}
     extras()
-    json.dump(meta, open(f"{TEX}/signs.json", "w"), separators=(",", ":"))
+    json.dump(meta, open(f"{TEX}/signs.json.tmp", "w"), separators=(",", ":"))
+    os.replace(f"{TEX}/signs.json.tmp", f"{TEX}/signs.json")
     print("signs", len(meta), "tubes", sum(len(m["tubes"]) for m in meta.values()))

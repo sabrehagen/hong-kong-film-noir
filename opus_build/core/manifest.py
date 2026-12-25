@@ -5,10 +5,11 @@ from . import paths
 from .vendor import files as vendored
 
 PATH = f"{paths.PUBLISH}/manifest.json"
-SHARED_SRC = ["core/paths.py", "core/world.py", "core/geo.py", "core/nt.py", "core/kit.py", "core/vendor.py", "core/signs_data.py", "render/build.py"]
+SHARED_SRC = ["core/paths.py", "core/props.py", "core/world.py", "core/geo.py", "core/nt.py", "core/kit.py", "core/vendor.py", "core/signs_data.py", "render/build.py"]
 OWN = {"materials": ["core/mats.py", "core/art.py", "core/art_home.py"], "assemble": ["render/assemble.py", "core/rig.py", "modules/vehicles.py"],
        "people": ["modules/people.py", "modules/vehicles.py"], "atmos": ["modules/atmos.py", "modules/vehicles.py"], "nearside": ["modules/nearside.py", "modules/farside.py"],
        "canopy": ["modules/canopy.py", "core/rig.py"], "body": ["modules/body.py", "core/gait.py"], "interior": ["modules/interior.py", "modules/home.py"]}
+OWN["people"] = ["modules/people.py", "modules/vehicles.py", "core/cloth.py", "core/heads.py"]
 for _m in ("vehicles", "atmos", "people"):
     OWN.setdefault(_m, [f"modules/{_m}.py"])
     OWN[_m] += ["core/drive.py", "core/gait.py"]
@@ -51,8 +52,8 @@ def sources(module):
     out = {s: sha(f"{paths.ROOT}/{s}") for s in SHARED_SRC + own}
     out["assets/tex/*"] = tree(listing(paths.TEX, (".png", ".json")))
     out["assets/fonts/*"] = tree(listing(paths.FONTS, (".ttf", ".otf")))
-    if module in ("materials", "interior"):
-        out["assets/ph/*"] = tree(vendored())
+    if module in ("materials", "interior", "stalls", "people"):
+        out["assets/vendored"] = tree(vendored())
     if module == "assemble":                                  # the master is only as fresh as what it links
         man = load()
         out["libraries"] = hashlib.sha256("".join(man[m]["sha256"] for m in sorted(man) if "sha256" in man[m] and m != "assemble").encode()).hexdigest()
