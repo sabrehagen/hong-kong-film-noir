@@ -11,6 +11,7 @@ BPY=${BLENDER_PY:-$(ls "$(dirname "$BLENDER_BIN")"/*/python/bin/python3.* | head
 export PYTHONDONTWRITEBYTECODE=1
 mkdir -p publish "$X" "$MV"
 exec 9>"publish/.final.lock"; flock -n 9 || { echo "another final.sh is running"; exit 3; }
+find "${X:?}" "${MV:?}" -name '.f*.tmp.exr' -type f -delete                   # half-written frames of an interrupted run (we hold the lock)
 rm -f "${S:?}"/*.jpg "${S:?}"/*.json "${S:?}"/*.mp4 "${MV:?}"/*/*.jpg       # derived files never outlive a round
 . render/vram.sh
 stage() { "$BLENDER_BIN" -t "${BLENDER_THREADS:-48}" -b --factory-startup --python-exit-code 1 -P "$@"; }
