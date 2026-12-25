@@ -28,17 +28,15 @@ SIGNS = {
         row("金龍酒家", "brush", 0.86, 0, 0.22, DR, 0.91, neon=nR),
         row("GOLDEN DRAGON", "latin", 0.20, 0, -0.52, CR, 0.035)],
         border=dict(c=nG, inset=0.09, step=0.0, n=2)),
-    "mingwah": sign(2.75, 1.12, "board_crimson", [
+    "mingwah": sign(2.75, 1.12, "board_red", [
         row("明華賓館", "kai", 0.56, 0, 0.16, DR, 0.61, neon=nR),
         row("MING WAH GUEST HOUSE", "latin", 0.165, 0, -0.33, CR, 0.022)],
         border=dict(c=nR, inset=0.055, step=0.0, n=1)),
     "clock05": sign(1.95, 0.98, "board_dark", [
         row("鐘錶", "kai", 0.72, 0, 0, (120, 84, 30), 0.86, neon=nY)],
         border=dict(c=nY, inset=0.06, step=0.0, n=1)),
-    "siumei05": sign(1.65, 0.88, "board_crimson", [
+    "siumei05": sign(1.65, 0.88, "board_red", [
         row("燒味", "kai", 0.62, 0, 0, DR, 0.74, neon=nR)], border=dict(c=nR, inset=0.055, step=0.0, n=1)),
-    "ice06": sign(1.9, 0.95, "board_crimson", [
-        row("冰室", "kai", 0.66, 0, 0, DR, 0.80, neon=nR)], border=dict(c=nW, inset=0.055, step=0.0, n=1)),
     "kamwah05": sign(3.6, 1.05, "board_green", [
         row("金華茶餐廳", "kai", 0.60, 0, 0, GD, 0.66, neon=nY)], border=dict(c=nY, inset=0.06, step=0.0, n=1)),
     "teahouse": sign(3.3, 1.05, "board_red", [
@@ -68,11 +66,10 @@ SIGNS = {
     "clock06": sign(1.9, 0.80, IV, [
         row("鐘錶", "kai", 0.42, -0.36, 0.10, BK, 0.52),
         row("WATCHES & CLOCKS", "latin", 0.092, -0.34, -0.26, BK, 0.005)], clock=(0.60, 0, 0.29)),
-    "wingon": sign(5.3, 1.05, CLEAN, [
-        row("永安藥房", "kai", 0.60, 0, 0.16, R, 0.78),
-        row("WING ON DISPENSARY", "latin", 0.23, 0, -0.33, (28, 58, 128), 0.05)], rx=(2.12, 0, 0.62)),
+    "wingon": sign(4.0, 0.95, CLEAN, [
+        row("永安藥房", "kai", 0.52, 0, 0.15, R, 0.62),
+        row("WING ON DISPENSARY", "latin", 0.175, 0, -0.30, DR, 0.022)], rx=(1.62, 0, 0.58)),
     "siumei_shop": sign(1.55, 0.74, IV, [row("燒味", "kai", 0.54, 0, 0, R, 0.72)]),
-    "siumei_alley": sign(1.10, 0.64, IV, [row("燒味", "kai", 0.44, 0, 0, R, 0.50)]),
     "manlee": sign(1.25, 0.62, IVW, [
         row("萬利大押", "kai", 0.27, 0, 0.10, DR, 0.285),
         row("MAN LEE PAWN SHOP", "latin", 0.092, 0, -0.18, BK, 0.004)]),

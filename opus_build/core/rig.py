@@ -28,16 +28,22 @@ LIGHTS = [
     ("near_shop", "AREA", (10.2, .2, 2.6), (10.2, .9, 0), 280, TUNG, (6.0, .7), dict(spread=96)),
     ("near_shop2", "AREA", (22, .2, 2.6), (22, .9, 0), 360, (1, .84, .62), (8.0, .7), dict(spread=96)),
     # hawker stalls (one emitter per stall: bulbs are co-planar with it)
-    ("stall_near", "AREA", (3.05, 1.75, 2.06), (3.05, 1.9, 0), 95, TUNG, (1.7, .5), {}),
-    ("stall_near_back", "AREA", (3.35, .98, 1.95), (3.0, 2.3, 1.1), 42, TUNG, (1.6, .35), {}),
+    ("stall_near", "AREA", (3.05, 2.16, 2.04), (3.05, 2.2, 0), 95, TUNG, (1.7, .5), {}),
+    ("stall_near_back", "AREA", (3.55, 1.22, 2.02), (3.2, 2.5, 1.1), 42, TUNG, (1.6, .35), {}),
     ("stall_far", "AREA", (-5.45, 11.2, 2.02), (-5.45, 11.0, 0), 105, TUNG, (1.7, .5), {}),
     ("stall_far_back", "AREA", (-5.45, 12.0, 1.9), (-5.45, 10.5, 1.0), 42, TUNG, (1.6, .35), {}),
     ("chestnut", "AREA", (11.6, 2.1, 1.92), (11.6, 2.2, 0), 60, TUNG, (.9, .4), {}),
+    # corridor tube over #408's balcony: the source the wet kerbside pavement mirrors
+    ("balcony", "AREA", (-1.05, 1.62, 5.30), (-.75, 3.7, 0), 34, (1, .88, .70), (1.5, .14), dict(spread=150)),
+    # neon transformers' worth of light: one soft source in front of each hero tube sign
+    ("neon_seafood", "AREA", (1.98, 11.62, 4.36), (.6, 8.2, 0), 42, (1, .05, .035), (3.6, .9), dict(spread=165)),
+    ("neon_mingwah", "AREA", D(.62, 1.02, 3.06), D(1.25, .10, 2.2), 17, (1, .035, .028), (1.1, .4), dict(spread=175)),
     # #408
     ("goose", "POINT", D(1.12, .36, 2.20), None, 20, TUNG, .05, {}),
     ("lantern", "POINT", D(.33, -.06, 2.33), None, 7, TUNG, .05, {}),
-    ("hall_1", "AREA", D(1.05, -2.7, W.HALL_Z + 2.50), D(1.05, -2.7, 0), 130, (1, .76, .42), (.9, .12), {}),
-    ("hall_2", "AREA", D(2.05, -5.2, W.HALL_Z + 2.50), D(2.05, -5.2, 0), 190, (1, .74, .40), (.9, .12), {}),
+    ("hall_1", "AREA", D(1.05, -2.27, W.HALL_Z + 2.50), D(1.05, -2.27, 0), 105, (1, .76, .42), (.9, .12), {}),
+    ("hall_2", "AREA", D(3.35, -5.95, W.HALL_Z + 2.50), D(3.35, -5.95, 0), 95, (1, .74, .40), (.9, .12), {}),
+    ("hall_3", "AREA", D(5.60, -9.55, W.HALL_Z + 2.50), D(5.60, -9.55, 0), 80, (1, .72, .38), (.9, .12), {}),
     ("room_lamp", "POINT", D(-2.02, -.62, 1.86), None, 34, TUNG, .07, {}),
     ("room_ceiling", "AREA", D(-3.0, -2.6, W.HALL_Z + 2.6), D(-3, -2.6, 0), 45, (1, .74, .44), (.8, .8), {}),
     # traffic
@@ -47,7 +53,7 @@ LIGHTS = [
     ("sky_fill_0", "AREA", (0, 7.2, 17), (0, 7.2, 0), 620, (.74, .84, 1.0), (18, 6), dict(diffuse_only=True)),
     ("sky_fill_1", "AREA", (22, 7.2, 17), (22, 7.2, 0), 620, (.74, .84, 1.0), (20, 6), dict(diffuse_only=True)),
     ("sky_fill_2", "AREA", (50, 7.2, 17), (50, 7.2, 0), 800, (.74, .84, 1.0), (24, 6), dict(diffuse_only=True)),
-    ("facade_far", "AREA", (1.0, 3.2, 9.5), (0, 14, 7.5), 1600, (1, .82, .66), (14, 2.5), dict(diffuse_only=True)),
+    ("facade_far", "AREA", (1.0, 3.2, 9.5), (0, 14, 7.5), 450, (1, .72, .48), (14, 2.5), dict(diffuse_only=True)),
     ("facade_near", "AREA", (0, 9.5, 8.0), (-1, 0, 2.8), 430, (1, .82, .62), (12, 2.5), dict(diffuse_only=True)),
 ]
 

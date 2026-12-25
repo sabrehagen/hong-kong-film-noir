@@ -122,7 +122,7 @@ for f in (385, 860, 1060):
             o = cam.translation.copy(); d = (tgt - o); L = d.length; d.normalize()
             while True:
                 ok, loc, _, _, ob, _ = scene.ray_cast(dg, o, d, distance=(tgt - o).length + .05)
-                if ok and ob.name.startswith(("RAIN", "MIST", "STEAM", "SPLASH", "EXHAUST")):
+                if ok and ob.name.startswith(("RAIN", "MIST", "STEAM", "SPRAY", "EXHAUST")):
                     o = loc + d * .003; continue
                 break
             tot_ += 1
@@ -176,7 +176,7 @@ for f in range(1, W.FRAMES + 1, 3):
     o = scene.camera.matrix_world.translation
     for d in dirs:
         ok, loc, _, _, ob, _ = scene.ray_cast(dg, o, d, distance=.5)
-        if ok and not ob.name.startswith(("RAIN", "MIST", "STEAM", "SPLASH", "EXHAUST", "BODY")) and (loc - o).length < tight[0]:
+        if ok and not ob.name.startswith(("RAIN", "MIST", "STEAM", "SPRAY", "EXHAUST", "BODY")) and (loc - o).length < tight[0]:
             tight = ((loc - o).length, f, ob.name)
 info["min_camera_clearance_m"] = round(tight[0], 3)
 check("camera clears all set geometry by >= 0.10 m", tight[0] >= .10, f"{tight[0]:.3f} m at f{tight[1]} ({tight[2]})")

@@ -77,7 +77,7 @@ def boot(side):
         Q = Q + d * off
         g.grid(Q, m)
         edge = [tuple(p) for p in Q[:, -1]]
-        g.tube(edge, .0012, M("stitch") if m is B else m, 5)
+        g.tube(edge, .0010, m, 5)
     ti = int(np.argmax([p[1] for p in rim]))
     overlay(ti - 11, ti + 12, 0, 6, Rb, .0028)
     overlay(ti - 17, ti - 11, 0, 9, B, .0026)
@@ -122,7 +122,7 @@ KNEE = .52                                                # rest-pose knee heigh
 def leg_cloth(side, seed):
     """One continuous baggy trouser leg in rest pose: drape, seams, stacked cuff."""
     n, m = 84, 150
-    z0, z1 = .108, .99
+    z0, z1 = .072, .99
     P = []
     for i in range(n):
         a = 2 * math.pi * i / n
@@ -130,19 +130,19 @@ def leg_cloth(side, seed):
         for j in range(m):
             t = j / (m - 1)
             z = z0 + (z1 - z0) * t
-            r = .0560 + .017 * min(1, (z - z0) / .22) + .024 * max(0, (z - .30) / .7)
+            r = .0590 + .007 * math.exp(-((z - z0) / .07) ** 2) + .017 * min(1, (z - z0) / .22) + .024 * max(0, (z - .30) / .7)
             # drape: ridged noise sheared round the leg gives irregular diagonal drag lines
             c_, s_ = math.cos(a), math.sin(a)
             tw = .55 * math.sin(a + seed)
-            n1 = noise.noise(Vector((c_ * 1.15 + seed, s_ * 1.15, z * 7.5 + tw)))
-            n2 = noise.noise(Vector((c_ * 2.3 - seed, s_ * 2.3 + 4, z * 16 + 1.6 * tw)))
+            n1 = noise.noise(Vector((c_ * 1.15 + seed, s_ * 1.15, z * 4.6 + tw)))
+            n2 = noise.noise(Vector((c_ * 2.3 - seed, s_ * 2.3 + 4, z * 9 + 1.6 * tw)))
             n3 = noise.noise(Vector((c_ * 4.6, s_ * 4.6 + seed, z * 34 + 2.2 * tw)))
-            f = .0150 * (.42 - abs(n1) * 1.9) + .0085 * (.40 - abs(n2) * 1.8) + .0034 * n3
+            f = .0165 * (.42 - abs(n1) * 1.9) + .0042 * (.40 - abs(n2) * 1.8) + .0012 * n3
             q = math.exp(-((z - z0) / .080) ** 2)              # fabric stacks above the boot
-            f += q * (.0080 * math.sin((z - z0) * 120 + 1.7 * math.sin(a + 1) + .8 * math.sin(2 * a + seed)) + .003)
+            f += q * (.0062 * math.sin((z - z0) * 120 + 1.7 * math.sin(a + 1) + .8 * math.sin(2 * a + seed)) + .003)
             kq = math.exp(-((z - KNEE) / .09) ** 2)            # knee break
             f += kq * .004 * math.sin(z * 92 + 2.2 * math.cos(a - .5) + seed)
-            yc = .050 + .018 * t
+            yc = .050 + .018 * t + .016 * math.exp(-((z - z0) / .06) ** 2)
             row.append((math.cos(a) * (r + f), yc + math.sin(a) * (r + f) * 1.10, z + .007 * math.sin(a * 2 + seed) * (1 - t) ** 4))
         P.append(row)
     P = np.array(P)
@@ -313,9 +313,9 @@ def animate(coll):
             f /= np.linalg.norm(f)
             knee = ank + (dn * ca + f * math.sqrt(1 - ca * ca)) * l1
             if 610 <= i + 1 <= 700:                          # leaning over the kerb, knees soft
-                k2 = ank + np.array((side * .040, .055, .425))
+                k2 = ank + np.array((side * .040, -.075, .420))
                 knee = knee * (1 - w) + k2 * w
-                hip = hip * (1 - w) + (k2 + np.array((side * .015, -.27, .37))) * w
+                hip = hip * (1 - w) + (k2 + np.array((side * .015, -.30, .345))) * w
             def aim(o, tip, base_z):
                 z = tip - o; z /= np.linalg.norm(z)
                 y = fwd - z * (fwd @ z); y /= np.linalg.norm(y)

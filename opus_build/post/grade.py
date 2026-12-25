@@ -92,7 +92,7 @@ def grade(rgb, seed=0):
     s = lift + s * (1 - lift)
     s = s * (s + .075) / (s + .105)                           # paper-black toe
     # local contrast + acutance
-    s = s + .20 * (s - blur(s, 22 * u)) * (1 - np.abs(2 * s - 1)) + .95 * (s - blur(s, 1.0 * u)) + .35 * (s - blur(s, 3.2 * u))
+    s = s + .20 * (s - blur(s, 22 * u)) * (1 - np.abs(2 * s - 1)) + .30 * (s - blur(s, 1.0 * u)) + .12 * (s - blur(s, 3.2 * u))
     # vignette + luminance-weighted grain
     yy, xx = np.mgrid[0:h, 0:w]
     r2 = ((xx / w - .5) ** 2 + ((yy / h - .5) * h / w) ** 2) / .33

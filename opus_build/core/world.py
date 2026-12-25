@@ -27,8 +27,8 @@ X0, X1 = -34.0, 92.0                  # built extent of the street
 
 DOOR_W, DOOR_H, PORCH = 1.30, 2.32, 0.50
 LEAF_MAIN, LEAF_SIDE = 0.80, 0.44
-HALL_HW, HALL_L = 0.86, 8.0
-HALL_SKEW = math.tan(math.radians(29))  # the hall follows the block, not the chamfer
+HALL_HW, HALL_L = 0.86, 12.0
+HALL_SKEW = math.tan(math.radians(32))  # the hall follows the block, not the chamfer
 
 ALLEY = (-2.9, 0.35)                  # gap in the far side frontage
 
@@ -38,8 +38,17 @@ def door(u, v, z=0.0):
 
 
 RAIL_Y, RAIL_X = 3.90, (-5.7, -2.80)   # yellow/black pedestrian guardrail
-CART_N = (3.15, 1.62)                 # near-side hawker cart centre
+CART_N = (3.15, 2.12)                 # near-side hawker cart centre
 CART_F = (-5.45, 11.25)                # far-side hawker cart centre
+
+# Footprints pedestrians must clear: (x0, y0, x1, y1)
+SOLIDS = {
+    "far_wall_l": (-34, WALL_F - .02, ALLEY[0], 60), "far_wall_r": (ALLEY[1], WALL_F - .02, 92, 60),
+    "near_wall": (CORNER_U * U[0], -20, 92, WALL_N), "siumei_counter": (-4.5, WALL_F - .18, -2.9, 14), "fish_tanks": (8.7, WALL_F - .75, 15.4, 14),
+    "cart_near": (1.92, 1.74, 4.38, 2.54), "cart_far": (-6.68, 10.84, -4.22, 11.66), "cart_chestnut": (10.80, 1.86, 12.40, 2.56),
+    "boxes_far_r": (-3.66, 10.82, -2.30, 11.40), "boxes_far_l": (-7.54, 10.70, -6.68, 11.22), "boxes_near": (.95, 1.25, 2.0, 2.66), "fish_near": (.22, 1.36, .96, 2.12),
+    "lamp_post": (13.22, 3.92, 13.38, 4.08), "guardrail": (RAIL_X[0], RAIL_Y - .05, RAIL_X[1], RAIL_Y + .05), "tarp_pole": (4.80, 3.09, 4.90, 3.19),
+}
 
 # --- camera -----------------------------------------------------------------
 # frame, x, y, z, heading (deg CCW from +X), pitch (deg up), roll

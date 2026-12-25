@@ -37,7 +37,7 @@ def tarp(g, x0, x1, y0, y1, ze, zr, rise, mat="tarp_green", pair=.30, seed=0, dr
             row.append((o[0] + (q_[0] - o[0]) * f, o[1] + (q_[1] - o[1]) * f, z)); ur.append((s / pair, f))
         P.append(row); uv.append(ur)
     P = np.array(P)
-    g.grid(P, M(mat), uv=uv); g.grid(P, M(mat), uv=uv, flip=True)
+    g.grid(P, M(mat), uv=uv)
     V, uv = [], []                                            # scalloped, wind-ruffled valance
     for i in range(n + 1):
         s = L * i / n
@@ -46,9 +46,9 @@ def tarp(g, x0, x1, y0, y1, ze, zr, rise, mat="tarp_green", pair=.30, seed=0, dr
         sc = .035 * abs(math.sin(math.pi * s / pair * 2))
         V.append([P[i, 0] + nr * (.020 * math.sin(s * 24 + ph) * f + .008) - np.array((0, 0, (drop - .035 + sc) * f)) for f in np.linspace(0, 1, 5)])
         uv.append([(s / pair, f * .3) for f in np.linspace(0, 1, 5)])
-    g.grid(V, M(mat), uv=uv); g.grid(V, M(mat), uv=uv, flip=True)
+    g.grid(V, M(mat), uv=uv)
     a, b, c, d = inner                                        # ridge panel to the wall
-    g.quad((*a, zr), (*b, zr), (*c, zr), (*d, zr), M(mat), ((0, 0), (0, 1), (8, 1), (8, 0))); g.quad((*d, zr), (*c, zr), (*b, zr), (*a, zr), M(mat), ((8, 0), (8, 1), (0, 1), (0, 0)))
+    g.quad((*a, zr), (*b, zr), (*c, zr), (*d, zr), M(mat), ((0, 0), (0, 1), (8, 1), (8, 0)))
     return P
 
 
@@ -95,11 +95,14 @@ def crate(g, x, y, z, L, D, H, mat, rz=0):
     g.box((0, 0, H * .5), (L - .05, D - .05, H * .85), M("bag_black"), m, bev=.03)
 
 
-def foam(g, x, y, z, L, D, H, rz=0, label=None, lid=True, seed=0):
+def foam(g, x, y, z, L, D, H, rz=0, label=None, lid=True, seed=0, tilt=0):
     """Expanded-polystyrene seafood box with proud lid, straps and stencil."""
-    m = T(x, y, z) @ Rz(rz)
+    # tilt props the back edge up so the catch faces the customer (local +Y is the low side)
+    m = T(x, y, z) @ Rz(rz) @ T(0, D / 2, 0) @ Rx(-tilt) @ T(0, -D / 2, 0)
     c = M("styrofoam")
     r = random.Random(seed)
+    if tilt:
+        g.box((0, -D / 2 + .05, -math.tan(math.radians(tilt)) * D * .45), (L * .8, .08, .06), M("wood_dark"), m, bev=.006)
     g.box((0, 0, H * .42), (L, D, H * .84), c, m, bev=.014)
     if lid:
         g.box((0, 0, H * .90), (L + .024, D + .024, H * .20), c, m, bev=.016)
@@ -111,14 +114,15 @@ def foam(g, x, y, z, L, D, H, rz=0, label=None, lid=True, seed=0):
         g.box((0, 0, H * .87), (L - .08, D - .08, .03), M("ice"), m, bev=.01)
         for i in range(26):
             g.box((r.uniform(-.42, .42) * L, r.uniform(-.4, .4) * D, H * .90), (.035, .03, .025), M("ice"), m, bev=.007)
-        for i in range(6):                                    # whole fish on ice
-            y0 = (i - 2.5) * D * .145
+        for i in range(8):                                    # whole fish heaped on ice
+            y0 = (i - 2.5) * D * .145 if i < 6 else (i - 6.5) * D * .26
+            zf = .018 if i < 6 else .068
             P = []
             for t in np.linspace(0, 1, 13):
-                w = .036 * math.sin(math.pi * min(1, t * 1.12) ** .7) if t < .86 else .012 + (t - .86) * .16
-                P.append([((t - .5) * L * .86, y0 + .020 * math.sin(t * 5 + i) + w * .55 * math.cos(a), H * .95 + .018 + w * math.sin(a) * (1 if t < .86 else 1.3)) for a in np.linspace(0, 6.283, 11)])
+                w = .042 * math.sin(math.pi * min(1, t * 1.12) ** .7) if t < .86 else .012 + (t - .86) * .16
+                P.append([((t - .5) * L * .86, y0 + .020 * math.sin(t * 5 + i) + w * .55 * math.cos(a), H * .95 + zf + w * math.sin(a) * (1 if t < .86 else 1.3)) for a in np.linspace(0, 6.283, 11)])
             g.grid(P, M("fish"), M=m)
-            g.lathe([(.004, 0), (.0001, .002)], M("trim_black"), 8, m @ T(-.40 * L, y0 - .020, H * .95 + .028) @ Rx(80))
+            g.lathe([(.004, 0), (.0001, .002)], M("trim_black"), 8, m @ T(-.40 * L, y0 - .020, H * .95 + zf + .010) @ Rx(80))
     if r.random() < .6 and lid:
         g.box((r.choice((-.2, .22)) * L, 0, H * .5), (.022, D + .028, H + .022), M("tape"), m)
     if label:
@@ -155,82 +159,94 @@ def cart(g, L=2.35, D=.68, H=.92, seed=0, front=1):
             g.box((x, y, .125), (.05, .055, .07), M("steel_dark"), bev=.006)
             if sy < 0:
                 g.cyl((sx * (L / 2 - .02), sy * (D / 2 - .02), H), (sx * (L / 2 - .02), sy * (D / 2 - .02), 2.28), .013, al, 8)
-    g.box((0, -D / 2 + .10, 1.42), (L - .06, .22, .018), al); g.box((0, -D / 2 + .10, 1.80), (L - .06, .22, .018), al)   # vendor-side shelves
-    r = random.Random(seed)
-    x = -L / 2 + .15
-    while x < L / 2 - .15:
-        for z in (1.43, 1.81):
-            if r.random() < .8:
-                k = r.random()
-                if k < .4:
-                    g.lathe([(.0001, 0), (.045, 0), (.045, .13), (.018, .17), (.018, .20), (.0001, .20)], M(r.choice(("curry", "bucket_red", "food_white"))), 14, T(x, -D / 2 + .10, z))
-                else:
-                    g.box((x, -D / 2 + .10, z + .07), (.10, .12, .14), M(r.choice(("cardboard", "food_white", "stainless", "crate_blue"))), bev=.006)
-        x += r.uniform(.13, .2)
+    r = random.Random(seed)                                   # condiments grouped at the far end of the counter
+    for i in range(7):
+        x, y = L / 2 - .12 - .085 * (i % 4), -D / 2 + .10 + .10 * (i // 4)
+        if i % 3:
+            g.lathe([(.0001, 0), (.034, 0), (.034, .11), (.013, .15), (.013, .175), (.0001, .175)], M(r.choice(("curry", "bucket_red", "food_white"))), 14, T(x, y, H))
+        else:
+            g.box((x, y, H + .06), (.07, .07, .12), M(r.choice(("cardboard", "stainless"))), bev=.006)
 
 
-def pans(g, seed, mir=1):
+def skewers(g, x, y, H, seed):
+    st, r = M("stainless"), random.Random(seed)
+    for q in range(3):                                        # three tins of bamboo skewers, side by side
+        cx = x + (q - 1) * .098
+        g.lathe([(.0001, 0), (.044, 0), (.044, .11), (.042, .11), (.042, .01)], st, 16, T(cx, y, H))
+        for a in range(7):
+            t = r.uniform(0, 6.283)
+            g.cyl((cx + .008 * math.cos(t), y + .008 * math.sin(t), H + .02), (cx + .034 * math.cos(t), y + .034 * math.sin(t), H + .21 + .04 * r.random()), .0022, M("cardboard"), 4)
+
+
+def waffle_rack(g, m, n=8):
+    """Tilted wire rack of golden egg waffles; shows its face along local -Y... +Z."""
+    g.box((0, -.02, .19), (.42, .012, .42), M("steel_dark"), m)
+    for x in (-.21, 0, .21):
+        g.box((x, .0, .19), (.010, .05, .42), M("alu"), m)
+    for z in (-.01, .13, .26, .40):
+        g.box((0, .015, z), (.44, .08, .010), M("alu"), m)
+    for i in range(n):
+        for j in range(n):
+            k = .0245
+            g.lathe([(.0001, k), (k * .7, k * .75), (k, .1 * k), (k * .85, -k * .4), (.0001, -k * .5)], M("waffle"), 10, m @ T(-.172 + i * .049, .020, .018 + j * .049) @ Rx(-90))
+
+
+def pans(g, seed, mir=1, near=False):
+    """Counter dressing. `near` puts the food at the kerb end, open to the approaching walker."""
     H = .925
+    if near:
+        waffle_rack(g, T(-.93, -.02, H + .02) @ Rz(58) @ Rx(-22))
+        pot(g, -.56, .15, H, .165, .080, "siumai", seed + 1)
+        pot(g, -.10, .10, H, .235, .110, "ball", seed, 130, 1.5)
+        pot(g, -.42, -.20, H, .120, .120, "lid", seed + 2)
+        pot(g, .36, -.06, H, .200, .185, "lid", seed + 3)
+        pot(g, .62, .20, H, .120, .080, "ball", seed + 4, 36, .8)
+        skewers(g, .28, .27, H, seed)
+        return
     pot(g, -.78 * mir, .10, H, .225, .105, "ball", seed, 120, 1.4)
     pot(g, -.36 * mir, .16, H, .165, .075, "siumai", seed + 1)
     pot(g, -.28 * mir, -.16, H, .150, .150, "lid", seed + 2)
     pot(g, .08 * mir, -.10, H, .200, .185, "lid", seed + 3)
     pot(g, .16 * mir, .20, H, .120, .080, "ball", seed + 4, 36, .8)
-    st = M("stainless")
-    for q in range(3):                                        # skewers in a tin
-        g.lathe([(.0001, 0), (.045, 0), (.045, .11), (.043, .11), (.043, .01)], st, 16, T((-.06 + q * .0) * mir, .27, H))
-        for a in range(5):
-            g.cyl((-.06 * mir, .27, H + .02), (-.06 * mir + .02 * math.cos(a * 1.3 + q), .27 + .02 * math.sin(a * 1.3 + q), H + .23), .0022, M("cardboard"), 4)
-    # egg-waffle rack, tilted to the customer
-    m = T(.72 * mir, .10, H + .02) @ Rz(16 * mir) @ Rx(-24)
-    g.box((0, -.02, .19), (.40, .012, .40), M("steel_dark"), m)
-    for x in (-.2, 0, .2):
-        g.box((x, .0, .19), (.010, .05, .40), M("alu"), m)
-    for z in (.0, .13, .26, .39):
-        g.box((0, .015, z), (.42, .08, .010), M("alu"), m)
-    for i in range(8):
-        for j in range(8):
-            k = .024
-            g.lathe([(.0001, k), (k * .7, k * .75), (k, .1 * k), (k * .85, -k * .4), (.0001, -k * .5)], M("waffle"), 10, m @ T(-.172 + i * .049, .020, .024 + j * .049) @ Rx(-90))
+    skewers(g, -.02 * mir, .28, H, seed)
+    waffle_rack(g, T(.72 * mir, .10, H + .02) @ Rz(16 * mir) @ Rx(-24))
 
 
 def near_stall(coll, parts):
     cx, cy = W.CART_N
-    L = T(cx, cy + .22, 0)
-    g = Geo(); g.M = L
-    cart(g, seed=4); pans(g, 10, 1)
+    Y1 = cy + 1.08                                            # eave line over the customers
+    g = Geo(); g.M = T(cx, cy, 0)
+    cart(g, seed=4); pans(g, 10, near=True)
     g.obj("STALL_near_cart", coll)
     g = Geo()
-    P = tarp(g, cx - 1.62, cx + 1.75, W.WALL_N + .04, 2.98, 2.20, 2.70, .92, "tarp_green", .30, 3)
+    tarp(g, cx - 1.62, cx + 1.75, W.WALL_N + .04, Y1, 2.32, 2.64, .92, "tarp_green", .30, 3, .13)
     al = M("alu")
     for x in (cx - 1.58, cx + 1.70):
-        for y in (W.WALL_N + .10, 2.92):
+        for y in (W.WALL_N + .10, Y1 - .06):
             if y > 2 and x < cx:
                 continue                                       # guyed corner, keeps the counter open
-            g.cyl((x, y, 0), (x, y, 2.18), .016, al, 8)
-        g.cyl((x, W.WALL_N + .10, 2.17), (x, 2.92, 2.17), .014, al, 8)
-    g.cyl((cx - 1.58, 2.92, 2.17), (cx + 1.70, 2.92, 2.17), .014, al, 8); g.cyl((cx - .7, 1.95, 2.66), (cx + .8, 1.95, 2.66), .014, al, 8)
-    g.cyl((cx - 1.58, 2.92, 2.17), (cx - .7, 1.95, 2.66), .012, al, 8)
+            g.cyl((x, y, 0), (x, y, 2.30), .016, al, 8)
+        g.cyl((x, W.WALL_N + .10, 2.29), (x, Y1 - .06, 2.29), .014, al, 8)
+    g.cyl((cx - 1.58, Y1 - .06, 2.29), (cx + 1.70, Y1 - .06, 2.29), .014, al, 8); g.cyl((cx - .7, Y1 - 1.0, 2.60), (cx + .8, Y1 - 1.0, 2.60), .014, al, 8)
+    g.cyl((cx - 1.58, Y1 - .06, 2.29), (cx - .7, Y1 - 1.0, 2.60), .012, al, 8)
     g.obj("STALL_near_tarp", coll)
-    g = Geo()
-    for x, y, z in ((cx - 1.18, 2.36, 2.02), (cx - 1.06, 2.22, 1.97), (cx - .62, 2.10, 2.03), (cx + .15, 2.05, 2.02), (cx + .85, 2.10, 2.0)):
-        bulb(g, x, y, z, 2.50)
+    g = Geo()                                                 # three bare filament bulbs along the open eave, two over the hob
+    for x, y, z in ((1.62, 3.02, 1.93), (1.80, 2.84, 1.88), (2.10, 2.70, 1.92), (cx + .15, cy + .1, 1.98), (cx + .95, cy + .1, 1.96)):
+        bulb(g, x, y, z, 2.32)
     g.obj("STALL_near_bulbs", coll)
     me = parts.get("menu", lambda: sign("menu", .03, casing="wood_dark", back=False).mesh("sign_menu", 35))
-    o = place(me, "SIGN_menu_near", coll, (cx - 1.16, 2.26, 1.75), 176); o.matrix_world = o.matrix_world @ S(.60)
-    # foam boxes and crates by the steps: right foreground of Shot 05, centre of Shot 06
+    o = place(me, "SIGN_menu_near", coll, (3.02, 1.90, 2.03), 168); o.matrix_world = o.matrix_world @ S(.58)
     g = Geo()
-    g.M = T(.32, .02, 0)
-    crate(g, 1.36, 2.42, 0, .56, .36, .30, "crate_green", 84); crate(g, 1.36, 2.42, .31, .56, .36, .24, "crate_green", 86)
-    crate(g, 1.34, 1.98, 0, .56, .36, .30, "crate_red", 92); crate(g, 1.36, 1.98, .31, .56, .36, .24, "crate_red", 90)
-    foam(g, 1.36, 2.32, .56, .62, .42, .32, 96, "seafood_box", seed=1)
-    foam(g, 1.40, 2.10, .885, .56, .38, .25, 82, "lobster_box", seed=2)
-    foam(g, .66, 1.72, 0, .60, .42, .33, 63, "seafood_box", seed=3); foam(g, .65, 1.72, .335, .60, .42, .30, 58, "lobster_box", lid=False, seed=4)
-    foam(g, 1.16, 1.46, 0, .56, .40, .32, 85, "lobster_box", seed=5); foam(g, 1.14, 1.48, .325, .56, .40, .30, 92, "seafood_box", seed=6)
-    foam(g, 1.15, 1.46, .63, .52, .38, .26, 80, None, seed=7)
-    g.M = T(0, 0, 0)
+    for sx in (-.26, .26):                                    # wires to the ridge pole
+        g.cyl((3.02 + .02, 1.90 + sx, 2.28), (3.02 + .02, 1.90 + sx, 2.50), .003, al, 4)
+    # foam boxes and crates by the steps: right foreground of Shot 05, centre of Shot 06
+    crate(g, 1.70, 2.36, 0, .56, .37, .30, "crate_green", 88); crate(g, 1.30, 2.30, 0, .56, .37, .30, "crate_red", 93)
+    foam(g, 1.62, 2.34, .305, .66, .44, .33, 94, "seafood_box", seed=1)
+    foam(g, 1.22, 2.32, .305, .60, .42, .30, 86, "lobster_box", seed=2)
+    foam(g, .60, 1.74, .10, .68, .47, .27, 61, "seafood_box", lid=False, seed=4, tilt=20)      # open catch, tipped to the customer
+    foam(g, 1.18, 1.52, 0, .56, .40, .32, 78, "lobster_box", seed=5); foam(g, 1.16, 1.54, .325, .56, .40, .30, 84, "seafood_box", seed=6)
     crate(g, 2.02, 1.12, 0, .52, .36, .28, "crate_blue", 5); crate(g, 2.02, 1.12, .29, .52, .36, .28, "crate_red", -4)
-    g.lathe([(.0001, .0), (.13, 0), (.155, .30), (.165, .30), (.165, .31), (.148, .31), (.125, .02)], M("bucket_red"), 26, T(2.12, 1.62, 0))
+    g.lathe([(.0001, .0), (.13, 0), (.155, .30), (.165, .30), (.165, .31), (.148, .31), (.125, .02)], M("bucket_red"), 26, T(4.72, 2.62, 0))
     g.obj("STALL_near_boxes", coll)
 
 

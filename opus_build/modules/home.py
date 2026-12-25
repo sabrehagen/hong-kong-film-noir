@@ -196,6 +196,12 @@ def frontage(coll, parts):
     inst(parts.ac(True), "HOME_ac", coll, HM @ T(2.62, -.02, 2.98))
     # number, lamp, porch furniture
     digits("408", .165, .016, M("brass")).obj("HOME_no408_facade", coll, HM @ T(-1.08, 0, 1.98) @ S(1.1))
+    g = Geo()                                                 # balcony batten that carries L_balcony
+    b0, b1 = HM.inverted() @ Vector((-1.85, 1.54, 5.38)), HM.inverted() @ Vector((-.25, 1.70, 5.38))
+    g.tube([b0, b1], .045, M("plaster_white"), 8)
+    for q in (b0.lerp(b1, .2), b0.lerp(b1, .8)):
+        g.cyl(q, (q.x, 0, q.z + .1), .012, M("steel_dark"), 6)
+    g.obj("HOME_balcony_batten", coll, HM)
     gooseneck().obj("HOME_gooseneck", coll, HM @ T(-1.12, 0, 2.34) @ S(1.35))
     R = HM @ T(-DW, 0, 0) @ Rz(90)                            # plane of the 408-side cheek: local -Y = into the porch
     g = Geo()
@@ -274,17 +280,23 @@ def hallway(coll, parts):
         segs = [(y0, y0 + L)] if s < 0 else [(y0, rd[0]), (rd[1], y0 + L)]
         for a, b in segs:
             g.box((s * (hw - .009), (a + b) / 2, HZ + .06), (.018, b - a, .12), dk, bev=.004); g.box((s * (hw - .008), (a + b) / 2, HZ + 1.02), (.016, b - a, .030), dk, bev=.004)
-    for y in (2.0, 5.2, 8.0):                                # ceiling battens, conduit
+    for y in (2.27, 5.95, 9.55):                             # ceiling battens, conduit
         g.box((0, y, HZ + H - .035), (.13, 1.15, .05), M("plaster_white"), bev=.008); g.box((0, y, HZ + H - .070), (.045, 1.05, .035), M("tube_warm"), bev=.01)
     for x, r in ((-hw + .09, .026), (-hw + .16, .016), (hw - .10, .020)):
         g.cyl((x, y0, HZ + H - .08), (x, y0 + L, HZ + H - .08), r, M("pipe_cream"), 10)
-    for y, s in ((2.6, -1), (4.9, -1), (6.9, -1), (5.6, 1), (7.4, 1)):              # neighbours' doors
+    for y, s in ((2.6, -1), (4.9, -1), (6.9, -1), (9.3, -1), (8.0, 1), (10.4, 1)):              # neighbours' doors
         g.box((s * (hw - .012), y, HZ + 1.02), (.05, .92, 2.06), M("frame_green"), bev=.006); g.box((s * (hw - .022), y, HZ + 1.0), (.05, .78, 1.96), M("door_green"), bev=.006)
         for i in range(9):
             g.cyl((s * (hw - .055), y - .34 + i * .085, HZ + .1), (s * (hw - .055), y - .34 + i * .085, HZ + 1.92), .0065, M("steel_dark"), 6)
     g.box((-hw + .006, 1.55, HZ + 1.55), (.006, .20, .28), M("taxi_red"), bev=.001)
-    g.box((hw - .006, 4.45, HZ + 1.62), (.006, .22, .30), M("taxi_red"), bev=.001)
     g.box((-.05, y0 + .42, HZ + .008), (.98, .62, .014), M("wood_dark"), bev=.004)
+    # end of the passage: half-glazed back door, transom, meter cupboard
+    ye = y0 + L
+    g.box((-.12, ye - .02, HZ + 1.05), (1.02, .06, 2.12), M("frame_green"), bev=.006); g.box((-.12, ye - .05, HZ + 1.02), (.86, .05, 2.02), M("door_green"), bev=.006)
+    g.box((-.12, ye - .078, HZ + 1.45), (.58, .012, .74), M("win_dim")); g.box((-.12, ye - .085, HZ + 1.45), (.03, .02, .76), M("door_green"))
+    g.box((-.12, ye - .03, HZ + 2.30), (.92, .04, .26), M("win_dim")); g.box((.60, ye - .09, HZ + 1.55), (.34, .18, .52), M("metal_box"), bev=.01)
+    for y, s, w, h_ in ((4.52, 1, .26, .36), (7.05, 1, .20, .30), (5.9, -1, .24, .34)):       # lai see red papers and a framed notice
+        g.box((s * (hw - .006), y, HZ + 1.62), (.008, w, h_), M("taxi_red" if s > 0 else "food_white"), bev=.001)
     # timber lining of the flat doorway
     for y in rd:
         g.box((hw + .06, y, HZ + 1.04), (.16, .05, 2.08), dk, bev=.004)
@@ -300,15 +312,20 @@ def hallway(coll, parts):
     g.quad((e(rd[0]), rd[0], HZ), (e(rd[0]), rd[0], zt), (xb, rd[0], zt), (xb, rd[0], HZ), wl)
     g.quad((e(rd[1]), rd[1], HZ), (xb, rd[1], HZ), (xb, rd[1], zt), (e(rd[1]), rd[1], zt), wl)
     g.obj("HALL_lobby", coll, HM)
-    for i in range(5):                                       # bank of mailboxes, inner wall
-        for j in range(3):
-            inst(parts.get(("mbh", (i + j) % 5), mailbox, .27, .20, 20 + (i + j) % 5), "HALL_mailbox", coll, HM @ Matrix.Translation(SK @ Vector((hw, 1.72 + i * .27, HZ + 1.32 + j * .215))) @ Rz(-90 + 29))
+    turn = -90 + math.degrees(math.atan(W.HALL_SKEW))
+    slots = [(1.72 + i * .27, 1.32 + j * .215) for i in range(5) for j in range(3)] + [(5.02 + i * .27, 1.10 + j * .215) for i in range(8) for j in range(4)]
+    for n, (y, z) in enumerate(slots):                        # two banks of tenants' mailboxes down the right-hand wall
+        i, j = n // 3, n % 3
+        inst(parts.get(("mbh", (i + j) % 5), mailbox, .27, .20, 20 + (i + j) % 5), "HALL_mailbox", coll, HM @ Matrix.Translation(SK @ Vector((hw, y, HZ + z))) @ Rz(turn))
 
 
 def ph_model(name, coll, m, tag, h=None, first=False):
     """Append a Poly Haven prop (local copy) and seat it on z=0, optional height."""
     with bpy.data.libraries.load(f"{paths.PH}/{name}/{name}_2k.blend", link=False) as (src, dst):
         dst.objects = list(src.objects)
+        names = list(src.materials)
+        dst.materials = list(names)
+    lib = {m: M(f"ph_{name}_{n}") for n, m in enumerate(dst.materials)}      # shading lives in the one material library
     ob = [o for o in dst.objects if o is not None and o.type == "MESH" and not o.name.lower().endswith(("_lod1", "_lod2"))]
     if first:                                                 # asset packs several plants: keep one
         ob = sorted(ob, key=lambda o: -len(o.data.polygons))[:1]
@@ -323,11 +340,16 @@ def ph_model(name, coll, m, tag, h=None, first=False):
     lo, hi = P.min(0), P.max(0)
     s = (h / (hi[2] - lo[2])) if h else 1.0
     base = S(s) @ T(-(lo[0] + hi[0]) / 2, -(lo[1] + hi[1]) / 2, -lo[2])
+    for o in ob:
+        for i, m_ in enumerate(o.data.materials):
+            o.data.materials[i] = lib[m_]
     for i, (o, w) in enumerate(ws):
         inst(o.data, f"PROP_{tag}_{i}", coll, HM @ m @ base @ w)
-    for o in dst.objects:
+    for o in list(dst.objects):
         if o is not None:
             bpy.data.objects.remove(o)
+    for m_ in lib:
+        bpy.data.materials.remove(m_)
 
 
 def flat(coll, parts):
@@ -364,7 +386,7 @@ def flat(coll, parts):
     g.box((2.75, .77, 1.34), (.8, .21, .22), M("food_white"), bev=.03)
     for x, w in ((a - .02, .22), (b - .16, .26)):
         Q = [[(x + w * t, y0 + .06 + .022 * math.sin(t * 38), z) for z in np.linspace(HZ + .3, z1 + .12, 4)] for t in np.linspace(0, 1, 40)]
-        g.grid(Q, M("cardboard")); g.grid(Q, M("cardboard"), flip=True)
+        g.grid(Q, M("cardboard"))
     for x, z, w, h in ((2.2, 1.9, .5, .62), (3.1, 2.0, .42, .34), (4.2, 1.95, .7, .5)):
         g.box((x, y1 - .015, z), (w, .03, h), wd, bev=.006); g.box((x, y1 - .034, z), (w - .08, .006, h - .08), M("render_b"))
     g.box((5.24, 2.4, 2.02), (.03, .6, .8), wd, bev=.006)
