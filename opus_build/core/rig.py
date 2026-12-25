@@ -40,7 +40,7 @@ LIGHTS = [
     ("chestnut", "AREA", (11.6, 2.1, 1.92), (11.6, 2.2, 0), 60, TUNG, (.9, .4), {}),
     # corridor tube over #408's balcony: the source the wet kerbside pavement mirrors
     ("balcony", "AREA", (-1.05, 1.62, 5.30), (-.75, 3.7, 0), 36, (1, .88, .70), (1.2, .045), dict(spread=150)),
-    ("kerb_bulb", "POINT", (-.28, 1.69, 4.86), None, 34, (1, .84, .62), .022, {}),      # pin-sharp: every standing drop on the kerb mirrors it
+    ("kerb_bulb", "POINT", (-.28, 1.69, 4.77), None, 130, (1, .84, .62), .045, {}),      # pin-sharp: every standing drop on the kerb mirrors it
     # neon transformers' worth of light: one soft source in front of each hero tube sign
     ("neon_seafood", "AREA", (1.98, 11.62, 4.36), (.6, 8.2, 0), 42, (1, .05, .035), (3.6, .9), dict(spread=165)),
     ("neon_mingwah", "AREA", D(1.11, .52, 2.70), D(1.27, .0, 2.25), 2.5, (1, .03, .024), (.9, .3), dict(spread=175)),

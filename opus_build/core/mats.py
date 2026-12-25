@@ -214,7 +214,7 @@ def leak_decal(name, tone, dens):
 
 def rust(name, tone=(.17, .065, .03), dark=(.035, .022, .018), amount=.5, wet=.25):
     m, k = new(name)
-    p = k.obj()
+    p = k.pos() if name in ("steel_rust", "steel_case") else k.obj()      # fixed steel: world axes, so rain always runs down whatever way the part was modelled
     a = k.step(k.noise(p, 7, 6, .65), .5 - amount * .4, .78 - amount * .3)
     f = k.noise(p, 60, 4)
     sc = k.img(ph("Rust009", "Diffuse"), k.map(p, 1.6), True)
@@ -549,7 +549,7 @@ def build_ground():
     px, py, _ = k.xyz(p)
     near = k.m("EXPONENT", k.mul(-3.2, k.add(k.pow(k.mul(k.sub(px, -1.35), .9), 2), k.pow(k.mul(k.sub(py, 3.85), 1.6), 2))))      # low spot by the drain
     basin = k.sub(k.add(k.add(k.mul(k.noise(p, .95, 4, .55, .5), .72), k.mul(k.noise(p, 5.5, 3), .28)), k.mul(near, .16)), k.mul(k.sub(pv6h, .5), .05))
-    pud = k.step(basin, .488, .528)
+    pud = k.step(basin, .472, .512)
     wet = k.step(k.add(k.mul(k.noise(p, .9, 4), .65), k.mul(k.noise(p, 7, 5), .35)), .34, .54)
     c = k.mix(k.mul(k.m("MAXIMUM", wet, pud), .55), c, k.tint(c, (.36, .34, .31)))
     # relief: stones 1 mm proud, cracks, spalls; the film drowns it only in the hollows

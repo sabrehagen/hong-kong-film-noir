@@ -298,7 +298,7 @@ for f in (1, 28, W.INTERIOR[0], 92):
                     cnt[nm] += 1
     knee[f] = {k: round(100 * v / (gx * gy), 2) for k, v in cnt.items()}
 info["seated_knee_screen_pct"] = knee
-check("both charcoal knees on screen through the seated opening (each >= 0.25 % of frame at f1, f28, f78, f92)", all(v >= .25 for d in knee.values() for v in d.values()), knee)
+check("both charcoal knees on screen through the seated opening (each >= 1.0 % of frame at f1, f28, f78, f92)", all(v >= 1.0 for d in knee.values() for v in d.values()), knee)
 slide = 0.0
 for n, v in boot_pos.items():                                # any motion at all of heel, toe or ball while looking down
     v = np.array(v)
