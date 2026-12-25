@@ -93,7 +93,17 @@ def timeline_ev(frame):
     if _curve is None:
         d = json.load(open(EXPOSURE))
         _curve = np.array(d["frames"], float), np.array(d["log_mean"], float)
-    return meter_ev(float(2 ** np.interp(frame, _curve[0], np.log2(_curve[1]))))
+    return meter_ev(float(2 ** np.interp(frame, _curve[0], np.log2(_curve[1])))) + timing(frame)[0]
+
+
+def timing(frame):
+    """Colourist's trims from core/world.py: exposure offset (stops) and shadow lift."""
+    from core.world import TIMING
+    i = max(0, min(len(TIMING) - 2, sum(k[0] <= frame for k in TIMING) - 1))
+    (a, *p), (b, *q) = TIMING[i], TIMING[i + 1]
+    t = min(1.0, max(0.0, (frame - a) / (b - a)))
+    t = t * t * (3 - 2 * t)
+    return tuple(u + (v - u) * t for u, v in zip(p, q))
 
 
 def lids(h, w, b):
@@ -120,7 +130,7 @@ def blink_at(frame):
     return float(_blink[frame - 1]) if 1 <= frame <= len(_blink) else 0.0
 
 
-def grade(rgb, seed=0, ev=None, blink=0.0):
+def grade(rgb, seed=0, ev=None, blink=0.0, soft=0.0):
     h, w, _ = rgb.shape
     u = w / 1440
     meter = log_mean(rgb)
@@ -150,7 +160,7 @@ def grade(rgb, seed=0, ev=None, blink=0.0):
     s = y ** (1 / 2.2)
     lift = np.array((.012, .008, .007), np.float32)           # smoky black point
     s = lift + s * (1 - lift)
-    s = s * (s + .034) / (s + .104)                           # paper-black toe
+    s = s * (s + .034 + .040 * soft) / (s + .104)             # paper-black toe, opened up for lamplit rooms
     s = s + .024 * np.exp(-((s - .22) / .11) ** 2) - .022 * np.exp(-((s - .64) / .13) ** 2)      # fuller mids, softer lightbox shoulder
     # local contrast + acutance
     s = s + .20 * (s - blur(s, 22 * u)) * (1 - np.abs(2 * s - 1)) + .85 * (s - blur(s, 1.0 * u)) + .20 * (s - blur(s, 3.2 * u))
@@ -184,7 +194,7 @@ if __name__ == "__main__":
         rgb, _ = read(p)
         n = os.path.splitext(os.path.basename(p))[0]
         f = int(n[1:]) if n[:1] == "f" and n[1:].isdigit() else None
-        img, info = grade(rgb, f or 0, None if live or f is None else timeline_ev(f), blink_at(f) if f else 0.0)
+        img, info = grade(rgb, f or 0, (None if f is None else meter_ev(log_mean(rgb)) + timing(f)[0]) if live or f is None else timeline_ev(f), blink_at(f) if f else 0.0, timing(f)[1] if f else 0.0)
         write(f"{out}/{n}_dev.jpg", img)
         g = np.round((img * 255) @ np.array((.299, .587, .114)))
         print(n, {k: round(v, 3) for k, v in info.items()}, "med", np.median(g), "p90", np.percentile(g, 90), "R:B", round(float(img[..., 0].mean() / img[..., 2].mean()), 2))

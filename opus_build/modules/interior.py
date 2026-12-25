@@ -17,6 +17,15 @@ FL = T(0, 0, HZ)
 CL, RAIL = W.CEIL, .90
 
 
+def sp(P, n=8):
+    """Open Catmull-Rom through the points: no visible polygon corners in bent wood or wire."""
+    P = np.asarray(P, float)
+    Q = np.vstack([2 * P[0] - P[1], P, 2 * P[-1] - P[-2]])
+    t = np.linspace(0, 1, n, endpoint=False)[:, None]
+    seg = [.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t ** 2 + (3 * b - a - 3 * c + d) * t ** 3) for a, b, c, d in zip(Q[:-3], Q[1:-2], Q[2:-1], Q[3:])]
+    return np.vstack([*seg, P[-1:]])
+
+
 def geo():
     g = Geo()
     g.M = FL
@@ -162,7 +171,7 @@ def sconce_down(g, m):
     """Swan neck rising off an oval plate and turning over; the scalloped bell hangs mouth down."""
     br = M("brass")
     g.lathe([(.056, 0), (.056, .006), (.050, .012), (.036, .016), (.026, .028), (.0001, .030)], br, 32, m @ Rx(90) @ S(1, 1.75, 1))
-    g.tube([(0, -.022, 0), (0, -.060, .010), (0, -.085, .060), (0, -.115, .118), (0, -.160, .132), (0, -.198, .108), (0, -.205, .060)], .0088, br, 10, M=m)
+    g.tube(sp([(0, -.022, 0), (0, -.060, .010), (0, -.085, .060), (0, -.115, .118), (0, -.160, .132), (0, -.198, .108), (0, -.205, .060)]), .0088, br, 10, M=m)
     g.lathe([(.0001, .072), (.015, .070), (.022, .056), (.030, .046), (.034, .030), (.030, .022)], br, 24, m @ T(0, -.205, 0))
     P = []
     for i in range(65):
@@ -361,7 +370,7 @@ def bent_chair(g, m):
     for a in (45, 135, 225, 315):
         c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
         g.tube([(c * .15, s * .15, .43), (c * .19, s * .19, 0)], .0125, f, 8, M=m)
-    g.tube([(-.17, .10, .45), (-.185, .17, .70), (-.13, .20, .88), (0, .21, .93), (.13, .20, .88), (.185, .17, .70), (.17, .10, .45)], .0135, f, 8, M=m); g.tube([(-.10, .14, .45), (-.11, .18, .68), (0, .195, .80), (.11, .18, .68), (.10, .14, .45)], .0095, f, 8, M=m)
+    g.tube(sp([(-.17, .10, .45), (-.185, .17, .70), (-.13, .20, .88), (0, .21, .93), (.13, .20, .88), (.185, .17, .70), (.17, .10, .45)]), .0135, f, 8, M=m); g.tube(sp([(-.10, .14, .45), (-.11, .18, .68), (0, .195, .80), (.11, .18, .68), (.10, .14, .45)]), .0095, f, 8, M=m)
     g.tube([(.155 * math.cos(a), .155 * math.sin(a), .24) for a in np.linspace(0, 6.283, 24, endpoint=False)], .008, f, 6, closed=True, M=m)
 
 
@@ -459,10 +468,10 @@ def shell(coll):
 def window_room(coll):
     lx0, ly0, lx1, ly1 = W.LIVING
     g = geo()
-    coffee_table(g, T(3.36, 1.40, 0), .88, 1.06, .42)
-    tea_tray(g, coll, 3.50, 1.30, .421)
-    novel(g, T(3.22, 1.64, .4215) @ Rz(-72))
-    P = [[(1.95 + 2.05 * i / 40, 1.10 + 1.50 * j / 30, .006 + .003 * math.sin(i * .7 + j * .4)) for j in range(31)] for i in range(41)]
+    coffee_table(g, T(3.62, 1.52, 0), .88, 1.10, .42)
+    tea_tray(g, coll, 3.70, 1.36, .421)
+    novel(g, T(3.44, 1.74, .4215) @ Rz(-72))
+    P = [[(2.30 + 2.05 * i / 40, 1.16 + 1.50 * j / 30, .006 + .003 * math.sin(i * .7 + j * .4)) for j in range(31)] for i in range(41)]
     g.grid(P, M("rug"), uv=[[(i / 40, j / 30) for j in range(31)] for i in range(41)])
     g.obj("INT_table_rug", coll, HM)
     g = geo()
@@ -480,7 +489,7 @@ def window_room(coll):
     sconce_down(g, T(4.80, ly1, 1.80))
     g.obj("INT_window_room", coll, HM)
     g = geo()
-    for x, y, w, d, h in ((3.86, .52, .44, .40, .56), (2.02, .56, .56, .42, .84)):
+    for x, y, w, d, h in ((3.86, .52, .44, .40, .56), (1.62, .56, .52, .42, .84)):
         g.box((x, y, h - .012), (w, d, .024), M("rosewood"), bev=.006); g.box((x, y, h - .075), (w - .05, d - .05, .10), M("rosewood"), bev=.004); g.box((x, y, .18), (w - .08, d - .08, .018), M("rosewood"), bev=.004)
         for sx in (-1, 1):
             for sy in (-1, 1):
@@ -488,7 +497,7 @@ def window_room(coll):
         ring_pull(g, T(x, y + d / 2 - .024, h - .068) @ Rz(180), .018)
         table_lamp(g, x + .02, y, h)
     g.lathe([(.0001, 0), (.045, 0), (.058, .020), (.056, .040), (.030, .054), (.008, .058), (.010, .066), (.0001, .070)], M("porcelain"), 28, T(3.74, .62, .56))
-    easy_chair(g, coll, T(2.98, .72, 0) @ Rz(150))
+    easy_chair(g, coll, T(2.70, .74, 0) @ Rz(196))
     g.lathe([(.0001, .34), (.17, .34), (.18, .33), (.17, .31), (.0001, .305)], M("rosewood"), 30, T(4.98, .62, 0))
     for a in range(4):
         c, s = math.cos(a * 1.571 + .78), math.sin(a * 1.571 + .78)
@@ -539,7 +548,7 @@ def foyer(coll):
     g.lathe([(.0001, .006), (.040, .006), (.056, .026), (.060, .030), (.052, .030), (.038, .012), (.0001, .011)], M("jade_glass"), 24, T(x - .01, y - .06, z + .003))
     ux, uy = hw - .41, 1.62                                   # straight porcelain cylinder for the umbrella
     g.lathe([(.0001, .02), (.092, .02), (.098, 0), (.104, .004), (.104, .030), (.101, .040), (.101, .515), (.107, .525), (.107, .545), (.098, .548), (.094, .53), (.094, .05), (.0001, .04)], M("porcelain_tall"), 56, T(ux, uy, 0))
-    g.tube([(ux - .02, uy + .02, .04), (ux + .02, uy + .01, .60), (ux + .030, uy + .005, .78)], .006, M("lamp_black"), 8); g.tube([(ux + .030, uy + .005, .78), (ux + .032, uy + .004, .87), (ux + .020, uy - .020, .905), (ux, uy - .045, .895), (ux - .006, uy - .052, .86)], .0095, M("lamp_black"), 10)
+    g.tube([(ux - .02, uy + .02, .04), (ux + .02, uy + .01, .60), (ux + .030, uy + .005, .78)], .006, M("lamp_black"), 8); g.tube(sp([(ux + .030, uy + .005, .74), (ux + .032, uy + .004, .86), (ux + .026, uy - .012, .900), (ux + .010, uy - .036, .915), (ux - .006, uy - .058, .900), (ux - .012, uy - .068, .868)]), .0095, M("lamp_black"), 12)
     P = []
     for i in range(33):
         a = 2 * math.pi * i / 32
@@ -563,7 +572,7 @@ def rear_room(coll):
     g.grid(P, M("lacework"), uv=[[(i / 12, 1 - .7 * j / 8) for j in range(9)] for i in range(13)])
     ginger_jar(g, 1.72, 3.86, .784, .30); radio(g, T(1.28, 3.87, .784) @ Rz(180))
     scroll(g, frame(Vector((1.46, ry0 + .004, 1.60)), Vector((-1, 0, 0)), Vector((0, -1, 0)), Vector((0, 0, 1))), .80, .48, "landscape")
-    m = T(.90, 5.22, 0) @ Rz(205)                              # cane chair with a floral cushion
+    m = T(1.62, 5.30, 0) @ Rz(205)                             # cane chair with a floral cushion
     bent_chair(g, m)
     pts = [[(x, y, .47 + .045 * max(0, (1 - abs(x / .18) ** 3) * (1 - abs(y / .18) ** 3)) ** .5) for y in np.linspace(-.18, .18, 9)] for x in np.linspace(-.18, .18, 9)]
     g.grid(pts, M("fabric"), uv=[[(p[0], p[1]) for p in r] for r in pts], M=m)

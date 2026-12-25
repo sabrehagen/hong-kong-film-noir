@@ -34,7 +34,7 @@ def wallpaper():
     im = Image.new("RGB", (W, H), (0, 0, 0))
     g = noise(H, W, 7, rng, 5)[..., None]
     f = noise(H, W, 220, rng, 2, .12)[..., None]
-    base = np.array((206, 180, 134), np.float32) * (.80 + .28 * g) * (.94 + .12 * f)      # damp sepia-cream linen
+    base = np.array((202, 178, 140), np.float32) * (.80 + .28 * g) * (.94 + .12 * f)      # damp sepia-cream linen
     im = Image.fromarray(np.clip(base, 0, 255).astype(np.uint8))
     d = ImageDraw.Draw(im)
     wrap = [(ox, oy) for ox in (-W, 0, W) for oy in (-H, 0, H)]
@@ -73,7 +73,7 @@ def wallpaper():
             d.polygon([(p + ox, q + oy) for p, q in P], fill=c)
             d.line([x + ox, y + oy, x + ox + math.cos(a) * L, y + oy + math.sin(a) * L], fill=(82, 82, 50), width=2)
     for x, y, r in flowers:
-        a, col = rng.uniform(0, 6.28), [(178, 108, 98), (190, 130, 116), (164, 92, 86), (200, 150, 134)][rng.integers(4)]
+        a, col = rng.uniform(0, 6.28), [(170, 118, 106), (184, 142, 126), (156, 100, 92), (194, 160, 142)][rng.integers(4)]
         for ox, oy in wrap:
             blossom(d, x + ox, y + oy, r, a, np.random.default_rng(int(x * 7 + y) % (1 << 31)), col, (116, 66, 58))
     a = np.asarray(im).astype(np.float32)

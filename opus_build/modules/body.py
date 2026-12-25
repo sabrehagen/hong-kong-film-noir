@@ -42,8 +42,8 @@ def boot(side):
         d = r - c
         d[:, 2] = 0
         d /= np.linalg.norm(d, axis=1, keepdims=True)
-        return r + d * (amp * np.tanh(3 * np.sin(ang * 26)))[:, None]
-    P = [lug(.98, lambda p: toe(p), .0), lug(1.030, lambda p: .003 + toe(p), .0016), lug(1.045, lambda p: .014 + toe(p), .0016), lug(1.050, lambda p: .019 + toe(p), .0), lug(1.062, lambda p: .024 + toe(p), .0),
+        return r + d * (amp * np.tanh(4 * np.sin(ang * 19)))[:, None]
+    P = [lug(.98, lambda p: toe(p), .0), lug(1.030, lambda p: .002 + toe(p), .0042), lug(1.050, lambda p: .016 + toe(p), .0042), lug(1.054, lambda p: .0195 + toe(p), .0008), lug(1.062, lambda p: .024 + toe(p), .0),
          lug(1.066, lambda p: .029 + toe(p), .0), lug(1.050, lambda p: .0335 + toe(p), .0), lug(.99, lambda p: .035 + toe(p), .0)]
     g.grid(np.array(P).transpose(1, 0, 2), Rb, closed_u=True)
     st = np.array(ring(1.035, lambda p: .0352 + toe(p)))
@@ -82,10 +82,10 @@ def boot(side):
         edge = [tuple(p) for p in Q[:, -1]]
         g.tube(edge, .0010, m, 5)
     ti = int(np.argmax([p[1] for p in rim]))
-    overlay(ti - 24, ti + 25, 0, 5, B, .0024)
-    overlay(ti - 36, ti - 24, 0, 9, B, .0026)
-    overlay(ti + 25, ti + 37, 0, 9, B, .0026)
-    overlay(-18, 18, 0, 9, B, .003)
+    overlay(ti - 24, ti + 25, 0, 6, B, .0040)
+    overlay(ti - 37, ti - 23, 0, 10, B, .0052)
+    overlay(ti + 24, ti + 38, 0, 10, B, .0052)
+    overlay(-19, 19, 0, 10, B, .0050)
     # tongue, eyestays, laces
     def inst(t):                                             # instep centre line
         y = .20 - .125 * t
@@ -116,6 +116,10 @@ def boot(side):
         g.tube([(0, y, z + .011), (sg * .018, y + .010, z + .017), (sg * .034, y + .004, z + .008), (sg * .022, y - .006, z + .010), (0, y, z + .011)], .0021, Lc, 6)
         g.tube([(0, y, z + .011), (sg * .012, y + .020, z + .010), (sg * .020, y + .040, z - .004)], .0021, Lc, 6)
     g.tube([(.020 * math.cos(a), .070 + .026 * math.sin(a), .150) for a in np.linspace(0, 2 * math.pi, 20, endpoint=False)], .007, Ms, 8, closed=True)
+    for a in g.v:                                            # broad trail last: a third wider, blunter in the toe
+        t = np.clip((a[:, 1] / L - .55) / .45, 0, 1)
+        a[:, 0] *= 1.27 + .10 * t * (1 - t) * 4 * .5
+        a[:, 1] *= 1.03
     return g
 
 
@@ -172,7 +176,7 @@ def cloth_geo(g, P, uv):
 def pocket(g, P, side, j0, j1, seed):
     """Bellows side pocket + flap, conformed to the cloth surface."""
     n = len(P)
-    c = 15 if side > 0 else n // 2 - 15                     # carried forward on the thigh so it reads in the look-down
+    c = 7 if side > 0 else n // 2 - 7                       # on the outseam, a hand above the knee
     tw = M("twill")
     ctr = P.mean(0)
     def patch(i0, i1, ja, jb, off, thick, wob=0):
@@ -192,9 +196,9 @@ def pocket(g, P, side, j0, j1, seed):
         k = 1
         s = [Q[i, k] + d[i, k] * .0012 for i in range(1, a - 1)] + [Q[-2, j] + d[-2, j] * .0012 for j in range(1, b - 1)] + [Q[i, -2] + d[i, -2] * .0012 for i in range(a - 2, 0, -1)] + [Q[1, j] + d[1, j] * .0012 for j in range(b - 2, 0, -1)]
         g.tube(s, .0008, M("stitch"), 4)
-    patch(-13, 13, j0, j1, .002, .014, .0012)
+    patch(-11, 11, j0, j1, .0015, .010, .0016)
     fl = j1 - int((j1 - j0) * .34)
-    patch(-14, 14, fl, j1 + 3, .016, .0045, .001)
+    patch(-12, 12, fl, j1 + 2, .0105, .0030, .0018)
 
 
 
@@ -236,7 +240,7 @@ def build(coll):
         g = Geo()
         P, uv = leg_cloth(side, 1.3 if side > 0 else 4.4)
         cloth_geo(g, P, uv)
-        pocket(g, P, side, 47, 82, side * 2)
+        pocket(g, P, side, 70, 103, side * 2)
         o = g.obj(f"BODY_trouser_{nm}", coll, crease=60)
         z = np.empty(len(o.data.vertices) * 3, np.float32)
         o.data.vertices.foreach_get("co", z)
@@ -256,15 +260,14 @@ def animate(coll):
         keys = {k: [] for k in ("boot", "shin", "thigh")}
         F = p["feet"][side]
         boots = [Matrix.Translation((x, y, z + .004)) @ Rz(math.degrees(h) - 90) @ T(0, -.062, 0) for x, y, z, h, t in F]
+        boots = [m @ T(0, .20, 0) @ Rx(-float(q)) @ T(0, -.20, 0) for m, q in zip(boots, p["pitch"][side])]
         ank = np.array([m @ Vector((0, .062, .09)) for m in boots])
         hd = B[:, 2]
-        hip = p["hip"] + np.stack([np.sin(hd) * .092 * side, -np.cos(hd) * .092 * side, 0 * hd], 1)
+        hip = p["hip"] + np.stack([np.sin(hd) * gait.HIP_HW * side, -np.cos(hd) * gait.HIP_HW * side, 0 * hd], 1)
         yaw = gait._smooth((np.unwrap(F[:, 3]) + hd) / 2, 3.0)      # knees point between toes and pelvis, and never snap
         yaw[a - 1:b] = (F[a - 1:b, 3] + hd[a - 1:b]) / 2
         l1, l2 = .43, .46
         for f in range(W.FRAMES):
-            t = F[f, 4]
-            pit = 20 * math.sin(math.pi * t) * (1 - .6 * t) if t > 0 else 0
             kd = np.array((math.cos(yaw[f]), math.sin(yaw[f]), 0))
             d = hip[f] - ank[f]
             D = min(np.linalg.norm(d), .886)
@@ -282,7 +285,7 @@ def animate(coll):
                 R = Matrix((np.cross(yy, zz), yy, zz)).transposed().to_4x4()
                 R.translation = o
                 return R @ T(0, 0, -base_z)
-            keys["boot"].append(boots[f] @ T(0, .20, 0) @ Rx(-pit) @ T(0, -.20, 0))
+            keys["boot"].append(boots[f])
             keys["shin"].append(aim(ank[f], knee, .09) @ T(0, -.050, 0))
             keys["thigh"].append(aim(knee, hip[f], 0) @ T(0, -.068, 0))
         for part, ms in keys.items():

@@ -131,7 +131,7 @@ def spall_panel(g):
 
 
 def frontage(coll, parts):
-    x0, x1 = -W.CORNER_U, 6.0
+    x0, x1 = -W.CORNER_U, 7.7
     H0 = 3.9
     g = Geo()
     hole_d = (-DW - x0, 0, DW - x0, HZ + DH)
@@ -264,7 +264,7 @@ def leaf_mesh(w):
             y = s_ * (t / 2 + .003)
             g.tube([(a, y, za), (b, y, za), (b, y, zb), (a, y, zb)], .0105, fr, 6, closed=True)
     g.box(((a + b) / 2, 0, (z0 + z1) / 2), (b - a, .007, z1 - z0), M("door_glass"))
-    p = .052                                                  # diamond wire cast inside the glass
+    p = .046                                                  # diamond wire cast inside the glass
     n = int((b - a + z1 - z0) / p) + 1
     for q in range(n):
         for sg in (1, -1):
@@ -273,7 +273,8 @@ def leaf_mesh(w):
             for x, z in ((max(0, c - (z1 - z0)), min(c, z1 - z0)), (min(c, b - a), max(0, c - (b - a)))):
                 pts.append((a + (x if sg > 0 else (b - a) - x), 0, z0 + z))
             if math.dist(*pts) > .02:
-                g.cyl(*pts, .00085, M("alu"), 4, caps=False)
+                for s_ in (-.0044, .0044):                 # reads on both faces of the frosted sheet
+                    g.cyl(*[(q_[0], s_, q_[2]) for q_ in pts], .0011, M("steel_dark"), 4, caps=False)
     for s_ in (-1, 1):
         g.box((w - .062, s_ * (t / 2 + .010), 1.02), (.070, .020, .135), br, bev=.004); g.lathe([(.017, 0), (.015, .007), (.0001, .009)], br, 16, T(w - .062, s_ * (t / 2 + .020), 1.045) @ Rx(90 * s_))
         g.box((w - .062, s_ * (t / 2 + .021), .985), (.004, .003, .018), M("trim_black"))

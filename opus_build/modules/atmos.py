@@ -82,32 +82,33 @@ def adopt(root, kids):
 
 
 def plume(g, wx, side, seed, reach=1.0):
-    """Water thrown by one tyre: thin torn sheets curling out of the contact patch,
-    breaking into drops and threads. All real geometry with a clear-water shader."""
+    """Water flung by one tyre: thousands of ballistic droplets, each a teardrop drawn
+    out along its own velocity, plus a few hair-thin ligaments tearing into beads."""
     r = random.Random(seed)
-    w, dm = M("water_sheet"), M("droplet")
-    for k in range(5):                                       # overlapping ragged sheets
-        a0, L, H = r.uniform(18, 46), r.uniform(.75, 1.15) * reach, r.uniform(.20, .40) * reach
-        P = []
-        for i in range(19):
-            u = i / 18
-            row = []
-            for j in range(11):
-                v = j / 10
-                a = math.radians(a0 + 34 * (v - .5))
-                out = .80 + .06 * v + L * u * math.sin(a)
-                back = -.10 - L * u * math.cos(a) * 1.15
-                z = .012 + H * (4 * u * (1 - .78 * u)) * (.35 + .65 * v) * (.85 + .15 * math.sin(9 * u + 5 * v + k))
-                row.append((wx + back + .016 * math.sin(13 * v + 4 * u), side * out, max(.006, z)))
-            P.append(row)
-        g.grid(P, w, uv=[[(i / 18 + k * .37, j / 10 + k * .21) for j in range(11)] for i in range(19)])
-    for i in range(520):
-        u, a = r.betavariate(1.6, 1.5), math.radians(r.uniform(8, 62))
-        L, H = r.uniform(.6, 1.45) * reach, r.uniform(.10, .46) * reach
-        x, y, z = wx - .10 - L * u * math.cos(a) * 1.15, side * (.82 + L * u * math.sin(a)), .010 + H * 4 * u * (1 - .80 * u)
-        k, s_ = r.uniform(.0012, .0034), r.uniform(2.0, 5.5)
-        g.add([(x + k * s_, y, max(.004, z - k * s_ * .3)), (x, y + k, z), (x, y, z + k), (x, y - k, z), (x, y, z - k), (x - k * s_, y + side * k * s_ * .5, z + k * s_ * .4)],
-              [(0, 1, 2), (0, 2, 3), (0, 3, 4), (0, 4, 1), (5, 2, 1), (5, 3, 2), (5, 4, 3), (5, 1, 4)], dm, smooth=True)
+    dm, G = M("droplet"), 9.81
+
+    def launch():
+        el, az, v = math.radians(r.triangular(8, 66, 24)), math.radians(r.triangular(12, 80, 46)), r.triangular(1.1, 3.5, 1.7) * math.sqrt(reach)
+        return -v * math.cos(el) * math.cos(az), side * v * math.cos(el) * math.sin(az), v * math.sin(el)
+    x0, y0 = wx - .12, side * .80
+    for i in range(int(3400 * reach)):
+        vx, vy, vz = launch()
+        t = 2 * vz / G * r.betavariate(1.25, 1.35)
+        p = np.array((x0 + r.uniform(-.10, .10) + vx * t, y0 + r.uniform(-.05, .05) + vy * t, .008 + vz * t - G * t * t / 2))
+        if p[2] < .004:
+            continue
+        d = np.array((vx, vy, vz - G * t)); d /= np.linalg.norm(d)
+        a = np.cross(d, (0, 0, 1)); a /= max(np.linalg.norm(a), 1e-6); b = np.cross(d, a)
+        k = r.choice((.0009, .0012, .0012, .0016, .0024)) * r.uniform(.8, 1.3)
+        L = k * r.uniform(2.0, 7.0)
+        g.add([p + d * k * 1.2, p + a * k, p + b * k, p - a * k, p - b * k, p - d * L], [(0, 1, 2), (0, 2, 3), (0, 3, 4), (0, 4, 1), (5, 2, 1), (5, 3, 2), (5, 4, 3), (5, 1, 4)], dm, smooth=True)
+    for i in range(int(46 * reach)):
+        vx, vy, vz = launch()
+        T_ = 2 * vz / G
+        t0 = T_ * r.uniform(.02, .35)
+        ts = np.linspace(t0, t0 + T_ * r.uniform(.10, .30), 12)
+        P = [(x0 + vx * t + .006 * math.sin(40 * t + i), y0 + vy * t, max(.004, .008 + vz * t - G * t * t / 2)) for t in ts]
+        g.tube(P, [.0017 * (.35 + .65 * abs(math.sin(9 * q + i))) * (1 - .6 * q) for q in np.linspace(0, 1, 12)], dm, 5)
 
 
 def spray(coll):
@@ -117,7 +118,7 @@ def spray(coll):
     for wx, side, k in ((1.40, 1, 1.0), (1.40, -1, .75), (-1.385, 1, .85), (-1.385, -1, .6)):
         plume(g, wx, side, int(wx * 10) + side * 7, k)
     kids = [g.obj("SPRAY_plume_kf", coll)]
-    kids += [volume(coll, f"SPRAY_mist_{i}", "spray", (wx - .85, sy * 1.16, .30), (2.0, 1.05, .62)) for i, (wx, sy) in enumerate(((1.40, 1), (-1.385, 1), (-1.385, -1)))]
+    kids += [volume(coll, f"SPRAY_mist_{i}", "spray", (wx - .75, sy * 1.22, .22), (1.7, 1.1, .46)) for i, (wx, sy) in enumerate(((1.40, 1), (-1.385, 1), (-1.385, -1)))]
     adopt(root, kids)
     root = rig_root(coll, "SPRAY_rig_ld", "LD7281")
     g = Geo()
