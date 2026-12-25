@@ -1,0 +1,29 @@
+{
+  "Asphalt033": [
+    "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_ambientcg/Asphalt033/Asphalt033_2K-JPG_AmbientOcclusion.jpg",
+    "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_ambientcg/Asphalt033/Asphalt033_2K-JPG_Color.jpg",
+    "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_ambientcg/Asphalt033/Asphalt033_2K-JPG_Displacement.jpg",
+    "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_ambientcg/Asphalt033/Asphalt033_2K-JPG_NormalGL.jpg",
+    "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_ambientcg/Asphalt033/Asphalt033_2K-JPG_Roughness.jpg"
+  ],
+  "Asphalt031": [
+    "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_ambientcg/Asphalt031/Asphalt031_2K-JPG_AmbientOcclusion.jpg",
+    "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_ambientcg/Asphalt031/Asphalt031_2K-JPG_Color.jpg",
+    "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_ambientcg/Asphalt031/Asphalt031_2K-JPG_Displacement.jpg",
+    "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_ambientcg/Asphalt031/Asphalt031_2K-JPG_NormalGL.jpg",
+    "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_ambientcg/Asphalt031/Asphalt031_2K-JPG_Roughness.jpg"
+  ],
+  "Concrete034": [
+    "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_ambientcg/Concrete034/Concrete034_2K-JPG_Color.jpg",
+    "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_ambientcg/Concrete034/Concrete034_2K-JPG_Displacement.jpg",
+    "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_ambientcg/Concrete034/Concrete034_2K-JPG_NormalGL.jpg",
+    "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_ambientcg/Concrete034/Concrete034_2K-JPG_Roughness.jpg"
+  ],
+  "Rust009": [
+    "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_ambientcg/Rust009/Rust009_2K-JPG_AmbientOcclusion.jpg",
+    "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_ambientcg/Rust009/Rust009_2K-JPG_Color.jpg",
+    "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_ambientcg/Rust009/Rust009_2K-JPG_Displacement.jpg",
+    "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_ambientcg/Rust009/Rust009_2K-JPG_NormalGL.jpg",
+    "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_ambientcg/Rust009/Rust009_2K-JPG_Roughness.jpg"
+  ]
+}

@@ -1,0 +1,169 @@
+{
+  "license": "CC0-1.0 (Poly Haven)",
+  "textures": {
+    "asphalt_04": {
+      "Diffuse": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/asphalt_04/asphalt_04_diff_2k.jpg",
+      "Rough": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/asphalt_04/asphalt_04_rough_2k.jpg",
+      "nor_gl": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/asphalt_04/asphalt_04_nor_gl_2k.jpg",
+      "Displacement": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/asphalt_04/asphalt_04_disp_2k.jpg",
+      "AO": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/asphalt_04/asphalt_04_ao_2k.jpg"
+    },
+    "asphalt_02": {
+      "Diffuse": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/asphalt_02/asphalt_02_diff_2k.jpg",
+      "Rough": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/asphalt_02/asphalt_02_rough_2k.jpg",
+      "nor_gl": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/asphalt_02/asphalt_02_nor_gl_2k.jpg",
+      "Displacement": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/asphalt_02/asphalt_02_disp_2k.jpg",
+      "AO": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/asphalt_02/asphalt_02_ao_2k.jpg"
+    },
+    "concrete_pavers_02": {
+      "Diffuse": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/concrete_pavers_02/concrete_pavers_02_diff_2k.jpg",
+      "Rough": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/concrete_pavers_02/concrete_pavers_02_rough_2k.jpg",
+      "nor_gl": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/concrete_pavers_02/concrete_pavers_02_nor_gl_2k.jpg",
+      "Displacement": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/concrete_pavers_02/concrete_pavers_02_disp_2k.jpg",
+      "AO": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/concrete_pavers_02/concrete_pavers_02_ao_2k.jpg"
+    },
+    "brick_pavement": {
+      "Diffuse": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/brick_pavement/brick_pavement_diff_2k.jpg",
+      "Rough": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/brick_pavement/brick_pavement_rough_2k.jpg",
+      "nor_gl": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/brick_pavement/brick_pavement_nor_gl_2k.jpg",
+      "Displacement": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/brick_pavement/brick_pavement_disp_2k.jpg",
+      "AO": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/brick_pavement/brick_pavement_ao_2k.jpg"
+    },
+    "brushed_concrete_04": {
+      "Diffuse": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/brushed_concrete_04/brushed_concrete_04_diff_2k.jpg",
+      "Rough": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/brushed_concrete_04/brushed_concrete_04_rough_2k.jpg",
+      "nor_gl": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/brushed_concrete_04/brushed_concrete_04_nor_gl_2k.jpg",
+      "Displacement": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/brushed_concrete_04/brushed_concrete_04_disp_2k.jpg",
+      "AO": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/brushed_concrete_04/brushed_concrete_04_ao_2k.jpg"
+    },
+    "blue_plaster_weathered": {
+      "Diffuse": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/blue_plaster_weathered/blue_plaster_weathered_diff_2k.jpg",
+      "Rough": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/blue_plaster_weathered/blue_plaster_weathered_rough_2k.jpg",
+      "nor_gl": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/blue_plaster_weathered/blue_plaster_weathered_nor_gl_2k.jpg",
+      "Displacement": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/blue_plaster_weathered/blue_plaster_weathered_disp_2k.jpg",
+      "AO": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/blue_plaster_weathered/blue_plaster_weathered_ao_2k.jpg"
+    },
+    "brick_wall_04": {
+      "Diffuse": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/brick_wall_04/brick_wall_04_diff_2k.jpg",
+      "Rough": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/brick_wall_04/brick_wall_04_rough_2k.jpg",
+      "nor_gl": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/brick_wall_04/brick_wall_04_nor_gl_2k.jpg",
+      "Displacement": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/brick_wall_04/brick_wall_04_disp_2k.jpg",
+      "AO": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/brick_wall_04/brick_wall_04_ao_2k.jpg"
+    },
+    "green_metal_rust": {
+      "Diffuse": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/green_metal_rust/green_metal_rust_diff_2k.jpg",
+      "Rough": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/green_metal_rust/green_metal_rust_rough_2k.jpg",
+      "nor_gl": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/green_metal_rust/green_metal_rust_nor_gl_2k.jpg",
+      "Displacement": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/green_metal_rust/green_metal_rust_disp_2k.jpg",
+      "AO": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/green_metal_rust/green_metal_rust_ao_2k.jpg"
+    },
+    "metal_grate_rusty": {
+      "Diffuse": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/metal_grate_rusty/metal_grate_rusty_diff_2k.jpg",
+      "Rough": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/metal_grate_rusty/metal_grate_rusty_rough_2k.jpg",
+      "nor_gl": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/metal_grate_rusty/metal_grate_rusty_nor_gl_2k.jpg",
+      "Displacement": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/metal_grate_rusty/metal_grate_rusty_disp_2k.jpg",
+      "AO": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/metal_grate_rusty/metal_grate_rusty_ao_2k.jpg"
+    },
+    "corrugated_iron": {
+      "Diffuse": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/corrugated_iron/corrugated_iron_diff_2k.jpg",
+      "Rough": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/corrugated_iron/corrugated_iron_rough_2k.jpg",
+      "nor_gl": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/corrugated_iron/corrugated_iron_nor_gl_2k.jpg",
+      "Displacement": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/corrugated_iron/corrugated_iron_disp_2k.jpg",
+      "AO": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/corrugated_iron/corrugated_iron_ao_2k.jpg"
+    },
+    "herringbone_parquet": {
+      "Diffuse": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/herringbone_parquet/herringbone_parquet_diff_2k.jpg",
+      "Rough": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/herringbone_parquet/herringbone_parquet_rough_2k.jpg",
+      "nor_gl": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/herringbone_parquet/herringbone_parquet_nor_gl_2k.jpg",
+      "Displacement": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/herringbone_parquet/herringbone_parquet_disp_2k.jpg",
+      "AO": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/herringbone_parquet/herringbone_parquet_ao_2k.jpg"
+    },
+    "american_walnut_veneer": {
+      "Diffuse": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/american_walnut_veneer/american_walnut_veneer_diff_2k.jpg",
+      "Rough": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/american_walnut_veneer/american_walnut_veneer_rough_2k.jpg",
+      "nor_gl": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/american_walnut_veneer/american_walnut_veneer_nor_gl_2k.jpg",
+      "Displacement": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/american_walnut_veneer/american_walnut_veneer_disp_2k.jpg",
+      "AO": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/american_walnut_veneer/american_walnut_veneer_ao_2k.jpg"
+    },
+    "denim_fabric_04": {
+      "Diffuse": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/denim_fabric_04/denim_fabric_04_diff_2k.jpg",
+      "Rough": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/denim_fabric_04/denim_fabric_04_rough_2k.jpg",
+      "nor_gl": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/denim_fabric_04/denim_fabric_04_nor_gl_2k.jpg",
+      "Displacement": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/denim_fabric_04/denim_fabric_04_disp_2k.jpg",
+      "AO": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/denim_fabric_04/denim_fabric_04_ao_2k.jpg"
+    },
+    "fabric_leather_01": {
+      "Diffuse": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/fabric_leather_01/fabric_leather_01_diff_2k.jpg",
+      "Rough": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/fabric_leather_01/fabric_leather_01_rough_2k.jpg",
+      "nor_gl": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/fabric_leather_01/fabric_leather_01_nor_gl_2k.jpg",
+      "Displacement": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/fabric_leather_01/fabric_leather_01_disp_2k.jpg",
+      "AO": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/textures/fabric_leather_01/fabric_leather_01_ao_2k.jpg"
+    }
+  },
+  "models": {
+    "chinese_cabinet": {
+      "blend": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/models/chinese_cabinet/chinese_cabinet_2k.blend",
+      "includes": 4
+    },
+    "chinese_commode": {
+      "blend": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/models/chinese_commode/chinese_commode_2k.blend",
+      "includes": 4
+    },
+    "chinese_tea_table": {
+      "blend": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/models/chinese_tea_table/chinese_tea_table_2k.blend",
+      "includes": 3
+    },
+    "tea_set_01": {
+      "blend": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/models/tea_set_01/tea_set_01_2k.blend",
+      "includes": 4
+    },
+    "antique_ceramic_vase_01": {
+      "blend": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/models/antique_ceramic_vase_01/antique_ceramic_vase_01_2k.blend",
+      "includes": 4
+    },
+    "ceramic_vase_01": {
+      "blend": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/models/ceramic_vase_01/ceramic_vase_01_2k.blend",
+      "includes": 4
+    },
+    "ArmChair_01": {
+      "blend": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/models/ArmChair_01/ArmChair_01_2k.blend",
+      "includes": 4
+    },
+    "industrial_caged_sconce": {
+      "blend": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/models/industrial_caged_sconce/industrial_caged_sconce_2k.blend",
+      "includes": 5
+    },
+    "industrial_wall_lamp": {
+      "blend": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/models/industrial_wall_lamp/industrial_wall_lamp_2k.blend",
+      "includes": 8
+    },
+    "plastic_crate_01": {
+      "blend": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/models/plastic_crate_01/plastic_crate_01_2k.blend",
+      "includes": 4
+    },
+    "plastic_crate_02": {
+      "blend": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/models/plastic_crate_02/plastic_crate_02_2k.blend",
+      "includes": 4
+    },
+    "plastic_crate_03": {
+      "blend": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/models/plastic_crate_03/plastic_crate_03_2k.blend",
+      "includes": 3
+    },
+    "brass_pot_01": {
+      "blend": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/models/brass_pot_01/brass_pot_01_2k.blend",
+      "includes": 4
+    },
+    "brass_pan_01": {
+      "blend": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/models/brass_pan_01/brass_pan_01_2k.blend",
+      "includes": 4
+    },
+    "calathea_orbifolia_01": {
+      "blend": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/models/calathea_orbifolia_01/calathea_orbifolia_01_2k.blend",
+      "includes": 5
+    },
+    "vintage_radio_transceiver": {
+      "blend": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_polyhaven/models/vintage_radio_transceiver/vintage_radio_transceiver_2k.blend",
+      "includes": 8
+    }
+  }
+}
