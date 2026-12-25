@@ -1,0 +1,125 @@
+"""Stage 4 (Blender's bundled Python: numpy + OpenImageIO): one filmic grade for
+every frame. Same constants for all shots; the only adaptive term is a damped
+exposure meter that behaves like the eye settling as the walker moves.
+
+  python post/grade.py OUTDIR in.exr [in2.exr ...]
+"""
+import os, sys
+import numpy as np
+import OpenImageIO as oiio
+
+METER_TARGET, METER_GAIN = .118, .55
+EV = 0.0
+
+
+def read(path):
+    """Decode combined RGB + depth; raises on corrupt/NaN/short files."""
+    f = oiio.ImageInput.open(path)
+    if f is None:
+        raise IOError(f"{path}: {oiio.geterror()}")
+    try:
+        sp = f.spec()
+        a = f.read_image(0, 0, 0, sp.nchannels, oiio.FLOAT)
+        if a is None:
+            raise IOError(f"{path}: {f.geterror()}")
+        names = list(sp.channelnames)
+    finally:
+        f.close()
+    pick = lambda *sfx: next(i for i, n in enumerate(names) if any(n.endswith(x) for x in sfx))
+    rgb = a[..., [pick("Combined.R"), pick("Combined.G"), pick("Combined.B")]]
+    z = a[..., pick("Depth.Z", "Depth.V", "Depth.R")] if any("Depth" in n for n in names) else None
+    if not np.isfinite(rgb).all():
+        raise IOError(f"{path}: non-finite pixels")
+    return rgb.astype(np.float32), z
+
+
+def blur(a, s):
+    """Gaussian via separable convolution on a decimated grid."""
+    h, w, _ = a.shape
+    k = max(1, int(s / 2.5))
+    H, W = h // k * k, w // k * k
+    pad = np.pad(a, ((0, (k - h % k) % k), (0, (k - w % k) % k), (0, 0)), "edge")
+    d = pad.reshape(pad.shape[0] // k, k, pad.shape[1] // k, k, 3).mean((1, 3))
+    s2 = s / k
+    r = max(1, int(3 * s2))
+    g = np.exp(-.5 * (np.arange(-r, r + 1) / s2) ** 2); g /= g.sum()
+    for ax in (0, 1):
+        p = np.pad(d, [(r, r) if i == ax else (0, 0) for i in range(3)], "edge")
+        d = sum(gi * np.take(p, np.arange(i, i + d.shape[ax]), ax) for i, gi in enumerate(g))
+    if k == 1:
+        return d[:h, :w]
+    yi, xi = (np.arange(h) + .5) / k - .5, (np.arange(w) + .5) / k - .5
+    y0, x0 = np.clip(np.floor(yi).astype(int), 0, d.shape[0] - 1), np.clip(np.floor(xi).astype(int), 0, d.shape[1] - 1)
+    y1, x1 = np.minimum(y0 + 1, d.shape[0] - 1), np.minimum(x0 + 1, d.shape[1] - 1)
+    fy, fx = np.clip(yi - y0, 0, 1)[:, None, None], np.clip(xi - x0, 0, 1)[None, :, None]
+    return ((d[y0][:, x0] * (1 - fx) + d[y0][:, x1] * fx) * (1 - fy) + (d[y1][:, x0] * (1 - fx) + d[y1][:, x1] * fx) * fy).astype(np.float32)
+
+
+LUM = np.array([.2126, .7152, .0722], np.float32)
+
+
+def curve(x):
+    """Soft toe, long photographic shoulder; 1.0 is reached around 14x mid grey."""
+    x = np.maximum(x, 0)
+    a, b, c, d, e = 1.72, .045, 1.62, .62, .150
+    return np.clip(x * (a * x + b) / (x * (c * x + d) + e), 0, 1)
+
+
+def grade(rgb, seed=0):
+    h, w, _ = rgb.shape
+    u = w / 1440
+    L = rgb @ LUM
+    meter = float(np.exp(np.mean(np.log(np.clip(L, 1e-3, 4)))))
+    ev = METER_GAIN * np.log2(METER_TARGET / max(meter, 1e-4)) + EV
+    x = np.minimum(rgb * 2.0 ** np.clip(ev, -2.5, 3.5), 24)
+    # halation: tight red ring + wide humid veil
+    hot = np.maximum(x - .55, 0)
+    hot = hot / (1 + .12 * hot)
+    x = x + blur(hot, 3.0 * u) * np.array((.060, .026, .018)) + blur(hot, 13 * u) * np.array((.050, .024, .016)) + blur(hot, 60 * u) * np.array((.026, .017, .012))
+    # colour film: warm sepia bias in the low/mid tones, slate left in the cools
+    x = x * np.array((1.05, .985, .90), np.float32)
+    l = (x @ LUM)[..., None]
+    sat = 1.02 - .10 * np.clip(1 - l / .10, 0, 1)
+    x = np.maximum(l + (x - l) * sat, 0)
+    # tone: per-channel curve blended with a hue-holding one so neon stays crimson
+    pc = curve(x)
+    mx = x.max(-1, keepdims=True)
+    hh = x / np.maximum(mx, 1e-6) * curve(mx)
+    y = .52 * pc + .48 * hh
+    y = np.clip(y, 0, 1)
+    s = y ** (1 / 2.2)
+    lift = np.array((.030, .023, .019), np.float32)           # smoky black point
+    s = lift + s * (1 - lift)
+    # local contrast + acutance
+    s = s + .20 * (s - blur(s, 22 * u)) * (1 - np.abs(2 * s - 1)) + .62 * (s - blur(s, 1.1 * u))
+    # vignette + luminance-weighted grain
+    yy, xx = np.mgrid[0:h, 0:w]
+    r2 = ((xx / w - .5) ** 2 + ((yy / h - .5) * h / w) ** 2) / .33
+    s = s * (1 - .13 * r2[..., None])
+    rng = np.random.default_rng(seed)
+    g = rng.normal(0, 1, (h, w, 1)).astype(np.float32) * .75 + rng.normal(0, 1, (h, w, 3)).astype(np.float32) * .25
+    g = (g + np.roll(g, 1, 0) * .5 + np.roll(g, 1, 1) * .5) / 1.22
+    s = s + g * .0155 * (1.15 - np.clip(s.mean(-1, keepdims=True), 0, 1))
+    return np.clip(s, 0, 1), dict(meter=meter, ev=float(ev))
+
+
+def write(path, a, q=94):
+    b = (np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)
+    o = oiio.ImageOutput.create(path)
+    sp = oiio.ImageSpec(b.shape[1], b.shape[0], 3, oiio.UINT8)
+    sp.attribute("Compression", f"jpeg:{q}")
+    sp.attribute("oiio:ColorSpace", "sRGB")
+    if not (o.open(path, sp) and o.write_image(np.ascontiguousarray(b)) and o.close()):
+        raise IOError(o.geterror())
+
+
+if __name__ == "__main__":
+    out = sys.argv[1]
+    os.makedirs(out, exist_ok=True)
+    for p in sys.argv[2:]:
+        rgb, _ = read(p)
+        n = os.path.splitext(os.path.basename(p))[0]
+        img, info = grade(rgb, int("".join(c for c in n if c.isdigit()) or 0))
+        write(f"{out}/{n}_dev.jpg", img)
+        g = np.round((img * 255) @ np.array((.299, .587, .114)))
+        print(n, {k: round(v, 3) for k, v in info.items()}, "med", np.median(g), "p90", np.percentile(g, 90), "R:B", round(float(img[..., 0].mean() / img[..., 2].mean()), 2))

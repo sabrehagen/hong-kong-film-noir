@@ -1,0 +1,272 @@
+"""Stage 0 (host Python + PIL/cv2): sign artwork, decals, neon centrelines.
+
+Writes assets/tex/*.png and assets/tex/signs.json. Deterministic: every sign
+seeds its own weathering from its id.
+"""
+import json, os, sys, zlib
+import cv2
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from core.paths import FONTS, TEX
+from core.signs_data import SIGNS
+
+FONT = {k: f"{FONTS}/{k}.{e}" for k, e in dict(kai="ttf", brush="ttf", latin="ttf", sans="otf", serif="otf").items()}
+MISSING = {"brush": set("喱錶咖雞")}
+SS = 2
+
+
+def noise(h, w, cells, rng, octaves=4, ay=1.0):
+    out, amp, tot = np.zeros((h, w), np.float32), 1.0, 0.0
+    for o in range(octaves):
+        cy, cx = max(2, int(cells * 2**o * h / w * ay)), max(2, int(cells * 2**o))
+        out += amp * cv2.resize(rng.random((cy, cx), np.float32), (w, h), interpolation=cv2.INTER_CUBIC)
+        tot += amp
+        amp *= 0.55
+    return np.clip(out / tot, 0, 1)
+
+
+def smooth(a, b, x):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def rows_mask(spec, r, ppm):
+    """Coverage mask of one text row, at ppm pixels per metre."""
+    W, H = int(spec["w"] * ppm), int(spec["h"] * ppm)
+    im = Image.new("L", (W, H), 0)
+    d = ImageDraw.Draw(im)
+    f = r["f"]
+    cjk = any(ord(c) > 0x2E80 for c in r["t"])
+    px = r["h"] * ppm * (1.08 if cjk else 1.42)
+    cx, cy = W / 2 + r["x"] * ppm, H / 2 - r["y"] * ppm
+
+    def put(ch, x, y):
+        ft = ImageFont.truetype(FONT["kai" if ch in MISSING.get(f, ()) else f], int(px))
+        b = d.textbbox((0, 0), ch, font=ft, anchor="mm")
+        oy = -(b[1] + b[3]) / 2 if cjk else 0
+        d.text((x - (b[0] + b[2]) / 2, y + oy), ch, font=ft, fill=255, anchor="mm")
+    if cjk and r["adv"]:
+        n = len(r["t"])
+        for i, ch in enumerate(r["t"]):
+            o = (i - (n - 1) / 2) * r["adv"] * ppm
+            put(ch, cx if r["vert"] else cx + o, cy + o if r["vert"] else cy)
+    else:
+        ft = ImageFont.truetype(FONT[f], int(px if not cjk else r["h"] * ppm))
+        tr = (r["adv"] or 0) * ppm
+        ws = [d.textlength(c, font=ft) for c in r["t"]]
+        x = cx - (sum(ws) + tr * (len(ws) - 1)) / 2
+        b = d.textbbox((0, 0), r["t"], font=ft, anchor="ls")
+        y = cy - (b[1] + b[3]) / 2
+        for c, w in zip(r["t"], ws):
+            d.text((x, y), c, font=ft, fill=255, anchor="ls")
+            x += w + tr
+    m = np.asarray(im)
+    if f == "kai" and r["h"] > 0.1:                       # signwriter weight
+        k = max(1, int(r["h"] * ppm * 0.028))
+        m = cv2.dilate(m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * k + 1, k + 1)))
+    return m
+
+
+BASES = {
+    "ivory": (246, 226, 178), "ivory_worn": (226, 212, 176), "ivory_cool": (228, 230, 206), "white": (246, 248, 240),
+    "maroon": (112, 14, 20), "paper": (240, 218, 166), "green_lit": (26, 120, 74), "board_red": (44, 10, 10),
+    "board_crimson": (74, 8, 12), "board_dark": (30, 20, 16), "board_green": (14, 46, 34),
+    "plate_w": (232, 232, 224), "plate_y": (240, 178, 20), "led_red": (196, 18, 16), "led_black": (12, 10, 9),
+    "seats": (18, 104, 66), "fare": (232, 232, 220), "clear": (0, 0, 0)}
+
+
+def draw_clock(img, c, r, dark=True):
+    im = Image.fromarray(img.astype(np.uint8))
+    d = ImageDraw.Draw(im)
+    x, y = c
+    d.ellipse([x - r, y - r, x + r, y + r], fill=(60, 44, 24))
+    r2 = r * 0.92
+    d.ellipse([x - r2, y - r2, x + r2, y + r2], fill=(240, 224, 180))
+    for i in range(60):
+        a = np.pi * i / 30
+        s, w = (0.80, 3) if i % 5 == 0 else (0.87, 1)
+        d.line([x + np.sin(a) * r * s, y - np.cos(a) * r * s, x + np.sin(a) * r * .9, y - np.cos(a) * r * .9], fill=(30, 24, 18), width=max(1, int(w * r / 60)))
+    for a, l, w in ((np.radians(305), .5, 6), (np.radians(50), .74, 4)):
+        d.line([x, y, x + np.sin(a) * r * l, y - np.cos(a) * r * l], fill=(24, 18, 14), width=max(2, int(w * r / 60)))
+    d.ellipse([x - r * .06, y - r * .06, x + r * .06, y + r * .06], fill=(24, 18, 14))
+    return np.asarray(im).astype(np.float32)
+
+
+def rx_badge(img, c, s, white=True):
+    x0, y0 = int(c[0] - s / 2), int(c[1] - s / 2)
+    q = int(s / 3)
+    img[y0 - 3:y0 + 3 * q + 3, x0 - 3:x0 + 3 * q + 3] = (190, 20, 24)
+    for i in range(3):
+        for j in range(3):
+            img[y0 + i * q:y0 + (i + 1) * q, x0 + j * q:x0 + (j + 1) * q] = (196, 22, 24) if (i + j) % 2 == 0 else (248, 248, 242)
+    return img
+
+
+def make(name, s):
+    rng = np.random.default_rng(zlib.crc32(name.encode()))
+    ppm = min(1800 / s["w"], 760.0) if s["w"] > 0.6 else 900 / s["w"]
+    W, H = int(s["w"] * ppm), int(s["h"] * ppm)
+    base = s["base"]
+    img = np.empty((H, W, 3), np.float32)
+    img[:] = BASES[base]
+    lit = base in ("ivory", "ivory_worn", "ivory_cool", "white", "paper", "green_lit", "maroon")
+    contours = []
+    alpha = np.zeros((H, W), np.float32) if base == "clear" else np.ones((H, W), np.float32)
+    if base == "seats":
+        yy, xx = np.mgrid[0:H, 0:W]
+        e = ((xx - W / 2) / (W / 2)) ** 2 + ((yy - H * .98) / (H * .96)) ** 2
+        alpha = (e < 1).astype(np.float32)
+        img[(e < .90) & (e > .82)] = 235
+    if base == "fare":
+        img[:int(H * .24)] = (20, 96, 62)
+        for f in (.44, .67):
+            img[int(H * f):int(H * f) + 3] = 40
+    if base == "plate_w" or base == "plate_y":
+        img[:4] = img[-4:] = 20
+        img[:, :4] = img[:, -4:] = 20
+    for r in s["rows"]:
+        m = rows_mask(s, r, ppm).astype(np.float32) / 255
+        if lit and base != "maroon":                      # hand painted wobble and wear
+            wear = smooth(0.30, 0.42, noise(H, W, 26, rng, 4))
+            m = m * (0.80 + 0.20 * wear)
+        col = np.array(r["c"], np.float32)
+        img = img * (1 - m[..., None]) + col * m[..., None]
+        if base == "clear":
+            alpha = np.maximum(alpha, m)
+        if r["neon"]:
+            p2 = 1400 / s["w"]
+            mm = cv2.GaussianBlur(rows_mask(s, r, p2), (0, 0), 1.2)
+            cs, _ = cv2.findContours((mm > 118).astype(np.uint8), cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE)
+            for c in cs:
+                c = c[:, 0].astype(np.float64)
+                if len(c) < 24:
+                    continue
+                k = np.ones(5) / 5
+                pad = np.vstack([c[-4:], c, c[:4]])
+                c = np.stack([np.convolve(pad[:, i], k, "same")[4:-4] for i in (0, 1)], 1)
+                seg = np.r_[0, np.cumsum(np.linalg.norm(np.diff(np.vstack([c, c[:1]]), axis=0), axis=1))]
+                L = seg[-1] / p2
+                step = 0.018 if r["h"] > .4 else 0.011
+                n = max(8, int(L / step))
+                t = np.linspace(0, seg[-1], n, endpoint=False)
+                cc = np.vstack([c, c[:1]])
+                pts = np.stack([np.interp(t, seg, cc[:, i]) for i in (0, 1)], 1)
+                pts = np.stack([pts[:, 0] / p2 - s["w"] / 2, s["h"] / 2 - pts[:, 1] / p2], 1)
+                contours.append(dict(c=r["neon"], r=0.0085 if r["h"] > .4 else 0.0045, p=np.round(pts, 4).tolist()))
+    if "cross" in s:
+        x, y, z = s["cross"]
+        cx, cy, q = W / 2 + x * ppm, H / 2 - y * ppm, z * ppm / 3
+        for i in range(3):
+            for j in range(3):
+                if (i + j) % 2 == 1 or (i == 1 and j == 1):
+                    a, b = int(cy + (i - 1.5) * q), int(cx + (j - 1.5) * q)
+                    img[a:a + int(q), b:b + int(q)] = (196, 24, 22) if not (i == 1 and j == 1) else (240, 226, 190)
+    if "rx" in s:
+        for sg in (-1, 1):
+            img = rx_badge(img, (W / 2 + sg * s["rx"][0] * ppm, H / 2), s["rx"][2] * ppm)
+    if "clock" in s:
+        x, y, r = s["clock"]
+        img = draw_clock(img, (W / 2 + x * ppm, H / 2 - y * ppm), r * ppm)
+    # ---- weathering -------------------------------------------------------
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ex, ey = np.minimum(xx, W - xx) / ppm, np.minimum(yy, H - yy) / ppm
+    edge = np.minimum(ex, ey)
+    if lit:
+        w = {"white": 0.30, "ivory": 0.85, "ivory_cool": 0.85, "ivory_worn": 1.25, "paper": 0.7, "green_lit": .5, "maroon": .35}[base]
+        streak = noise(H, W, 60, rng, 3, 0.04)                       # vertical drips
+        blot = noise(H, W, 9, rng, 5)
+        rust = smooth(.56, .80, streak * .6 + blot * .4) * np.exp(-ey / (.30 * s["h"])) + smooth(.63, .80, blot) * .5
+        rim = np.exp(-edge / 0.028) * (0.35 + 1.0 * noise(H, W, 40, rng, 3))
+        dirt = np.clip((rust * .75 + rim * .85) * w, 0, .92)[..., None]
+        img = img * (1 - dirt) + np.array((104, 52, 20), np.float32) * dirt
+        glow = 0.84 + 0.16 * np.cos((xx / ppm / 0.42) * 2 * np.pi) ** 2 * (.4 + .6 * smooth(0, .2, edge))
+        fall = 0.70 + 0.30 * smooth(0, 0.22, edge)
+        tint = 1 - (.10 * w * noise(H, W, 5, rng, 3))[..., None] * np.array((.3, .8, 1.6), np.float32)
+        img = img * (glow * fall)[..., None] * tint
+    elif base.startswith("board"):
+        g = noise(H, W, 14, rng, 5) * .5 + noise(H, W, 50, rng, 3, .05) * .5
+        img = img * (0.55 + 0.9 * g)[..., None]
+        fr = (edge < 0.03)[..., None]
+        img = np.where(fr, np.array((62, 40, 26), np.float32) * (0.4 + g[..., None]), img)
+    elif base != "clear":
+        g = noise(H, W, 10, rng, 5)
+        img = img * (0.86 + 0.2 * g)[..., None]
+    out = np.dstack([np.clip(img, 0, 255), np.clip(alpha, 0, 1) * 255]).astype(np.uint8)
+    Image.fromarray(out if base in ("clear", "seats") else out[..., :3]).save(f"{TEX}/sign_{name}.png", optimize=True)
+    return dict(w=s["w"], h=s["h"], lit=lit, border=s.get("border"), tubes=contours)
+
+
+def extras():
+    rng = np.random.default_rng(7)
+    # umbrella plaid (tiling)
+    n = 512
+    y, x = np.mgrid[0:n, 0:n] / n
+    for nm, base, bands in (("plaid_a", (70, 58, 50), [((150, 126, 96), .10, .06), ((150, 126, 96), .34, .02), ((24, 22, 26), .55, .16), ((168, 60, 44), .80, .025)]),
+                            ("plaid_b", (30, 34, 74), [((160, 30, 36), .12, .10), ((210, 200, 180), .36, .015), ((14, 16, 34), .52, .20), ((160, 30, 36), .82, .05)])):
+        im = np.ones((n, n, 3), np.float32) * base
+        for c, p, w in bands:
+            for ax in (x, y):
+                m = (np.abs(ax - p) < w / 2).astype(np.float32)[..., None] * .55
+                im = im * (1 - m) + np.array(c, np.float32) * m
+        tw = ((np.arange(n)[:, None] + np.arange(n)[None]) % 6 < 3)[..., None]
+        im *= np.where(tw, 1.0, .82)
+        Image.fromarray(np.clip(im, 0, 255).astype(np.uint8)).save(f"{TEX}/{nm}.png")
+    # goods atlas 16x8: medicine boxes, bottles, posters
+    A = Image.new("RGB", (2048, 1024))
+    d = ImageDraw.Draw(A)
+    pal = [(236, 236, 228), (30, 84, 160), (196, 34, 36), (36, 130, 84), (240, 196, 60), (238, 128, 40), (244, 244, 240), (120, 170, 210), (214, 150, 170), (90, 60, 120)]
+    txt = "永安藥房利明華金海家大福記中"
+    ft = ImageFont.truetype(FONT["kai"], 46)
+    for i in range(16):
+        for j in range(8):
+            c = pal[rng.integers(len(pal))]; a = pal[rng.integers(len(pal))]
+            X, Y = i * 128, j * 128
+            d.rectangle([X, Y, X + 127, Y + 127], fill=c)
+            k = rng.integers(4)
+            if k == 0: d.rectangle([X, Y + 78, X + 127, Y + 110], fill=a)
+            elif k == 1: d.ellipse([X + 26, Y + 20, X + 100, Y + 94], fill=a)
+            elif k == 2: d.rectangle([X + 12, Y + 12, X + 60, Y + 116], fill=a)
+            else: d.polygon([(X, Y + 127), (X + 127, Y + 40), (X + 127, Y + 127)], fill=a)
+            for q in range(2):
+                d.text((X + 14 + 50 * q, Y + 30), txt[rng.integers(9)], font=ft, fill=pal[rng.integers(len(pal))])
+            for q in range(3):
+                d.line([X + 16, Y + 96 + q * 8, X + 60 + rng.integers(50), Y + 96 + q * 8], fill=(60, 60, 60), width=2)
+    A.save(f"{TEX}/goods.png")
+    # tower / tong-lau window map: lit fraction, warm + cool + dark
+    for nm, nx, ny, lit in (("tower", 24, 64, .20), ("tower_b", 18, 60, .15)):
+        W, H = nx * 32, ny * 32
+        im = np.zeros((H, W, 3), np.float32); im[:] = (13, 12, 13)
+        im *= (0.7 + 0.6 * noise(H, W, 8, rng, 5))[..., None]
+        for j in range(ny):
+            for i in range(nx):
+                x0, y0 = i * 32 + 7, j * 32 + 7
+                w, h = 18, 15
+                on = rng.random() < lit
+                c = np.array([(255, 196, 110), (255, 214, 140), (226, 236, 230), (255, 172, 80)][rng.integers(4)], np.float32) * rng.uniform(.35, 1.0) if on else np.array((9, 9, 11), np.float32)
+                g = np.ones((h, w, 1), np.float32)
+                if on:
+                    g = (0.55 + .45 * noise(h, w, 3, rng, 2))[..., None]
+                    if rng.random() < .5: g[:int(h * rng.uniform(.2, .6))] *= .45
+                im[y0:y0 + h, x0:x0 + w] = c * g
+                im[y0:y0 + h, x0 + w // 2] *= .3
+        Image.fromarray(np.clip(im, 0, 255).astype(np.uint8)).save(f"{TEX}/{nm}.png")
+    # curtain / shop interior glow used behind upper windows
+    n = 512
+    im = np.zeros((n, n, 3), np.float32)
+    for i in range(4):
+        for j in range(4):
+            c = np.array([(255, 186, 96), (255, 206, 130), (236, 232, 206), (255, 160, 66)][rng.integers(4)], np.float32)
+            t = np.linspace(0, 1, 128)[None, :, None]
+            v = .55 + .45 * np.sin(t * np.pi * rng.integers(8, 15)) ** 2
+            f = np.linspace(1, .45, 128)[:, None, None]
+            im[j * 128:(j + 1) * 128, i * 128:(i + 1) * 128] = c * v * f * rng.uniform(.5, 1)
+    Image.fromarray(np.clip(im, 0, 255).astype(np.uint8)).save(f"{TEX}/curtain.png")
+
+
+if __name__ == "__main__":
+    os.makedirs(TEX, exist_ok=True)
+    meta = {k: make(k, v) for k, v in SIGNS.items()}
+    extras()
+    json.dump(meta, open(f"{TEX}/signs.json", "w"), separators=(",", ":"))
+    print("signs", len(meta), "tubes", sum(len(m["tubes"]) for m in meta.values()))

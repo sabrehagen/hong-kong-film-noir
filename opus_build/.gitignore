@@ -1,0 +1,7 @@
+publish/*.blend
+publish/.*
+!publish/manifest.json
+__pycache__/
+*.exr
+*.log
+assets/tex/*.png

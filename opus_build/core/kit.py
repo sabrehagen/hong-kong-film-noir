@@ -1,0 +1,363 @@
+"""Shared street kit: signs (lightbox + bent-tube neon), trusses, windows, AC
+units, pipework, cages and shopfronts. Repeated parts are returned as meshes so
+callers place them as linked duplicates."""
+import json, math, random
+import bpy
+import numpy as np
+from mathutils import Matrix, Vector
+from . import paths
+from .geo import Geo, T, Rx, Ry, Rz, S, frame, inst
+from .mats import M
+
+_signs = None
+
+
+def spec(name):
+    global _signs
+    if _signs is None:
+        _signs = json.load(open(f"{paths.TEX}/signs.json"))
+    return _signs[name]
+
+
+def octagon(w, h, step, inset):
+    """Neon border: rectangle, or HK stepped fret corners when step > 0."""
+    x, y = w / 2 - inset, h / 2 - inset
+    if step <= 0:
+        r = min(.10, h * .1)
+        P = []
+        for cx, cy, a in ((x - r, y - r, 0), (-x + r, y - r, 90), (-x + r, -y + r, 180), (x - r, -y + r, 270)):
+            P += [(cx + r * math.cos(math.radians(a + q * 22.5)), cy + r * math.sin(math.radians(a + q * 22.5))) for q in range(5)]
+        return P
+    s, t = step, step * .5
+    q = [(x, y - s), (x - t, y - s), (x - t, y - t), (x - s, y - t), (x - s, y)]
+    P = []
+    for sx, sy, rev in ((1, 1, 0), (-1, 1, 1), (-1, -1, 0), (1, -1, 1)):
+        c = [(a * sx, b * sy) for a, b in q]
+        P += c[::-1] if rev else c
+    return P
+
+
+def tube_supports(g, pts, z, m):
+    for x, y in pts[::max(1, len(pts) // 6)]:
+        g.cyl((x, y, .0), (x, y, z), .004, m, 5, caps=False, smooth=False)
+
+
+def sign(name, depth=.26, double=False, casing="steel_case", tubes=True, back=True):
+    """Sign in local XY (face towards +Z). Opaque casing; the artwork face sits
+    at z=0 and neon tubes stand off in front. Rear is bare corroded steel."""
+    s = spec(name)
+    w, h = s["w"], s["h"]
+    g = Geo()
+    ca, fr = M(casing), M("steel_rust")
+    g.box((0, 0, -depth / 2 - .004), (w, h, depth), ca, bev=.012)
+    q = lambda z, sx: [(-sx * w / 2 * .985, -h / 2 * .97, z), (sx * w / 2 * .985, -h / 2 * .97, z), (sx * w / 2 * .985, h / 2 * .97, z), (-sx * w / 2 * .985, h / 2 * .97, z)]
+    g.quad(*q(.002, 1), M("sg_" + name))
+    if double:
+        g.quad(*q(-depth - .010, -1), M("sg_" + name))
+    e = .032 if h > .7 else .022
+    for zz in ((.004,) if not double else (.004, -depth - .012)):
+        for y in (-1, 1):
+            g.box((0, y * (h / 2 - e / 2), zz), (w + .01, e, .030), fr, bev=.006)
+        for x in (-1, 1):
+            g.box((x * (w / 2 - e / 2), 0, zz), (e, h, .030), fr, bev=.006)
+    if back and not double:                                  # rear stiffeners, conduit, transformer boxes
+        zb = -depth - .006
+        n = max(2, int(w / .7))
+        for i in range(n + 1):
+            g.box((-w / 2 + .03 + (w - .06) * i / n, 0, zb - .02), (.045, h * .98, .04), fr, bev=.004)
+        for y in (-.36, 0, .36):
+            g.box((0, y * h, zb - .035), (w * .98, .045, .03), fr, bev=.004)
+        for x in (-.22, .27):
+            g.box((x * w, -.18 * h, zb - .09), (.34, .22, .11), M("metal_box"), bev=.01)
+            g.tube([(x * w, -.18 * h - .1, zb - .09), (x * w + .05, -.45 * h, zb - .06), (x * w + .2, -.52 * h, zb - .02)], .009, M("cable"), 6)
+    if tubes:
+        for sd in ((1,) if not double else (1, -1)):
+            Mx = Matrix() if sd > 0 else T(0, 0, -depth - .008) @ Ry(180)
+            for t in s["tubes"]:
+                z = .036
+                g.tube([(x, y, z) for x, y in t["p"]], t["r"], M("neon_" + t["c"]), 6, closed=True, M=Mx)
+            b = s["border"]
+            if b:
+                for i in range(b["n"]):
+                    P = octagon(w, h, b["step"], b["inset"] + i * .042)
+                    g.tube([(x, y, .040) for x, y in P], .0088, M("neon_" + b["c"]), 7, closed=True, M=Mx)
+                    tube_supports(g, P, .04, M("food_white"))
+    return g
+
+
+def truss(g, a, b, d=.34, n=None, m="steel_rust", r=.022, up=(0, 0, 1)):
+    """Lattice girder between two points: four chords plus X bracing."""
+    a, b = Vector(a), Vector(b)
+    L = (b - a).length
+    x = (b - a).normalized()
+    y = Vector(up).cross(x)
+    y = (y if y.length > .05 else Vector((0, 1, 0)).cross(x)).normalized()
+    z = x.cross(y)
+    n = n or max(1, round(L / (d * 1.25)))
+    mt = M(m)
+    P = lambda t, i, j: a + x * (L * t) + y * (d / 2 * i) + z * (d / 2 * j)
+    for i in (-1, 1):
+        for j in (-1, 1):
+            g.cyl(P(0, i, j), P(1, i, j), r, mt, 6, smooth=False)
+    for k in range(n):
+        t0, t1 = k / n, (k + 1) / n
+        for i in (-1, 1):
+            g.cyl(P(t0, i, -1), P(t1, i, 1), r * .62, mt, 5, smooth=False, caps=False)
+            g.cyl(P(t0, i, 1), P(t1, i, -1), r * .62, mt, 5, smooth=False, caps=False)
+            g.cyl(P(t0, -1, i), P(t1, 1, i), r * .5, mt, 4, smooth=False, caps=False)
+        for q in ((-1, -1, -1, 1), (1, -1, 1, 1), (-1, -1, 1, -1), (-1, 1, 1, 1)):
+            g.cyl(P(t0, q[0], q[1]), P(t0, q[2], q[3]), r * .6, mt, 4, smooth=False, caps=False)
+    return g
+
+
+def cable(g, a, b, sag, r=.007, m="cable", n=14):
+    a, b = np.array(a, float), np.array(b, float)
+    g.tube([tuple(a + (b - a) * t - np.array((0, 0, sag * 4 * t * (1 - t)))) for t in np.linspace(0, 1, n)], r, M(m), 5)
+
+
+# ---- repeated facade parts ------------------------------------------------------
+def ac_window():
+    """Through-window room air conditioner. Local: outward -Y, origin at wall."""
+    g = Geo()
+    mb, bk = M("metal_box"), M("trim_black")
+    g.box((0, -.20, 0), (.66, .46, .42), mb, bev=.018)
+    for i in range(15):
+        g.box((0, -.432, -.15 + i * .0215), (.56, .012, .010), mb, T(0, -.432, -.15 + i * .0215) @ Rx(28) @ T(0, .432, .15 - i * .0215))
+    g.box((0, -.424, 0), (.58, .008, .35), bk)
+    for sx in (-1, 1):
+        for i in range(9):
+            g.box((sx * .331, -.18, -.13 + i * .030), (.005, .30, .010), bk)
+        g.cyl((sx * .27, 0, -.24), (sx * .27, -.42, -.235), .013, M("steel_rust"), 6)
+        g.cyl((sx * .27, 0, -.52), (sx * .27, -.40, -.24), .011, M("steel_rust"), 6)
+    g.tube([(.2, -.38, -.21), (.21, -.38, -.35), (.20, -.10, -.42), (.20, -.03, -1.0)], .008, M("cable"), 5)
+    return g.mesh("ac_window", 35)
+
+
+def ac_split():
+    g = Geo()
+    mb, bk = M("metal_box"), M("trim_black")
+    g.box((0, -.30, .32), (.88, .34, .62), mb, bev=.022)
+    m = T(-.13, -.472, .32) @ Rx(90)
+    g.lathe([(.265, -.004), (.265, .012), (.250, .016), (.245, .002), (.0001, -.002)], bk, 40, m)
+    for r in np.linspace(.03, .245, 12):
+        g.tube([(r * math.cos(t), r * math.sin(t), .012) for t in np.linspace(0, 6.283, 30, endpoint=False)], .0030, mb, 4, closed=True, M=m)
+    for i in range(8):
+        a = i * math.pi / 4
+        g.cyl((0, 0, .014), (.25 * math.cos(a), .25 * math.sin(a), .014), .0035, mb, 4, M=m)
+    for i in range(5):                                       # fan blades
+        g.quad((.03, -.02, .002), (.20, -.09, .002), (.21, .05, .006), (.03, .03, .004), M("black_plastic"), M=m @ Rz(i * 72))
+    for i in range(12):
+        g.box((.31, -.472, .09 + i * .042), (.20, .006, .012), bk)
+    for sx in (-1, 1):
+        g.box((sx * .34, -.27, -.012), (.045, .52, .035), M("steel_rust")); g.cyl((sx * .34, -.50, -.02), (sx * .34, -.01, -.40), .014, M("steel_rust"), 6)
+    g.box((0, -.27, -.030), (.92, .52, .010), M("steel_rust"))
+    g.tube([(.42, -.30, .12), (.50, -.22, .05), (.50, -.06, -.1), (.50, -.05, -1.4)], .018, M("pipe_grey"), 7)
+    return g.mesh("ac_split", 35)
+
+
+def window(w, h, kind, seed):
+    """Recessed steel casement. Local XZ, wall plane y=0, glass at y=+.10."""
+    r = random.Random(seed)
+    g = Geo()
+    f, gl = M("window_frame"), M("win_dark" if kind != "lit" else "win_clear")
+    y = .10
+    for x in (0, w):
+        g.box((x + (.025 if x == 0 else -.025), y, h / 2), (.05, .06, h), f, bev=.005)
+    for z in (0, h):
+        g.box((w / 2, y, z + (.025 if z == 0 else -.025)), (w, .06, .05), f, bev=.005)
+    nb = 2 if w < 1.3 else 3
+    tr = h * .72
+    g.box((w / 2, y, tr), (w, .05, .035), f)
+    for i in range(1, nb):
+        g.box((w * i / nb, y, h / 2), (.036, .052, h), f)
+    for i in range(nb):
+        a = r.choice((0, 0, 0, 14, 32)) if kind != "lit" else r.choice((0, 0, 24))
+        x0, x1 = w * i / nb + .02, w * (i + 1) / nb - .02
+        m = T(x0, y, 0) @ Rz(-a) @ T(-x0, -y, 0)
+        g.quad((x0, y, .04), (x1, y, .04), (x1, y, tr - .02), (x0, y, tr - .02), gl, M=m)
+        if a:
+            for q in ((x0, x0 + .03), (x1 - .03, x1)):
+                g.box(((q[0] + q[1]) / 2, y, tr / 2), (.03, .03, tr - .06), f, m)
+        g.quad((x0, y, tr + .02), (x1, y, tr + .02), (x1, y, h - .04), (x0, y, h - .04), gl)
+    if kind != "dark":
+        e = M("win_warm" if kind == "lit" else "win_dim")
+        u, v = r.randrange(4) / 4, r.randrange(4) / 4
+        g.quad((0, y + .16, 0), (w, y + .16, 0), (w, y + .16, h), (0, y + .16, h), e, ((u, v), (u + .25, v), (u + .25, v + .25), (u, v + .25)))
+    else:
+        g.quad((0, y + .16, 0), (w, y + .16, 0), (w, y + .16, h), (0, y + .16, h), M("render_dark"), ((0, 0), (w, 0), (w, h), (0, h)))
+    g.box((w / 2, -.035, -.035), (w + .16, .19, .07), M("render_dark"), bev=.01)
+    if r.random() < .5:
+        g.box((w / 2, -.15, h + .10), (w + .22, .36, .055), M("render_dark"), bev=.01)
+    return g.mesh(f"window_{kind}_{seed}", 35)
+
+
+def cage(w, h, d=.55):
+    """Illegal-structure window cage with junk on the floor."""
+    g = Geo()
+    m = M("steel_dark")
+    for i in range(int(w / .13) + 1):
+        x = w * i / int(w / .13)
+        g.cyl((x, -d, 0), (x, -d, h), .0075, m, 4, smooth=False); g.cyl((x, -d, h), (x, 0, h), .0075, m, 4, smooth=False)
+        g.cyl((x, -d, 0), (x, 0, 0), .0075, m, 4, smooth=False)
+    for i in range(1, int(d / .13) + 1):
+        for x in (0, w):
+            g.cyl((x, -i * .13, 0), (x, -i * .13, h), .0075, m, 4, smooth=False)
+    for z in (0, h * .5, h):
+        g.tube([(0, 0, z), (0, -d, z), (w, -d, z), (w, 0, z)], .016, m, 5, smooth=False)
+    for x in (.05, w - .05):
+        g.cyl((x, -d + .03, 0), (x, 0, -.45), .015, m, 5, smooth=False)
+    r = random.Random(int(w * 100))
+    for i in range(4):
+        s = r.uniform(.16, .30)
+        g.box((r.uniform(.2, w - .2), -r.uniform(.15, d - .15), s / 2 + .01), (s * 1.3, s, s), M(r.choice(("cardboard", "crate_blue", "bin_grey", "bucket_red"))), bev=.01)
+    for i in range(3):                                       # laundry
+        x = .2 + i * (w - .4) / 3
+        P = [[(x + .30 * a, -d * .6 + .025 * math.sin(a * 9 + b * 3), h - .06 - .52 * b) for b in np.linspace(0, 1, 6)] for a in np.linspace(0, 1, 7)]
+        g.grid(P, M(("apron", "shoe_white", "trouser_b")[i])); g.grid(P, M(("apron", "shoe_white", "trouser_b")[i]), flip=True)
+    return g.mesh("window_cage", 35)
+
+
+class Parts:
+    """Lazily built shared meshes for one module."""
+
+    def __init__(self):
+        self.c = {}
+
+    def get(self, key, fn, *a):
+        if key not in self.c:
+            self.c[key] = fn(*a)
+        return self.c[key]
+
+    def ac(self, split=False):
+        return self.get(("ac", split), ac_split if split else ac_window)
+
+    def win(self, w, h, kind, seed):
+        return self.get(("w", w, h, kind, seed), window, w, h, kind, seed)
+
+    def cage(self, w, h):
+        return self.get(("c", w, h), cage, w, h)
+
+
+def tenement(name, coll, parts, Mw, width, floors, mat, seed, z0=3.55, fh=3.05, lit=.28, bay=1.95, balcony=False, ground=None):
+    """Tong-lau elevation above a shopfront. Mw maps local XZ (outward -Y)."""
+    r = random.Random(seed)
+    H = z0 + floors * fh + .8
+    nb = max(1, int((width - .5) / bay))
+    ww, wh = min(1.45, bay - .42), 1.42
+    off = (width - nb * bay) / 2
+    holes, spots = [], []
+    for f in range(floors):
+        for b in range(nb):
+            x, z = off + b * bay + (bay - ww) / 2, z0 + f * fh + .85
+            holes.append((x, z, x + ww, z + wh))
+            spots.append((x, z, f, b))
+    g = Geo()
+    gz = z0 - .02
+    g.rect_wall(width, H - gz, [(a, b - gz, c, d - gz) for a, b, c, d in holes], mat, T(0, 0, gz), .12, M("render_dark"))
+    for f in range(floors + 1):                              # floor bands, drip edge
+        g.box((width / 2, -.05, z0 + f * fh + .02), (width, .16, .16), M("render_dark"), bev=.015)
+    for x in np.arange(0, width + .1, bay * 2):              # pilasters
+        g.box((min(width - .12, max(.12, x)), -.06, (H + gz) / 2), (.24, .14, H - gz), mat, bev=.012)
+    for _ in range(int(nb * 1.2) + 1):                       # vertical services
+        x = r.uniform(.15, width - .15)
+        x = off + round((x - off) / bay) * bay + r.uniform(-.12, .12)
+        x = min(width - .12, max(.12, x))
+        rad = r.choice((.055, .038, .028, .055))
+        m = M(r.choice(("pipe_cream", "pipe_grey", "steel_rust")))
+        top = z0 + r.uniform(.5, 1) * floors * fh
+        g.cyl((x, -.18, z0 - .5), (x, -.18, top), rad, m, 10)
+        for z in np.arange(z0, top, 1.5):
+            g.cyl((x, -.18, z), (x, -.18, z + .07), rad * 1.28, m, 10); g.box((x, -.09, z + .035), (.03, .2, .03), m)
+        if r.random() < .6:
+            z = z0 + r.randrange(floors) * fh + .35
+            g.tube([(x, -.18, z), (x + r.choice((-1, 1)) * r.uniform(.8, 2.0), -.17, z + .1)], rad * .8, m, 8)
+    for _ in range(nb):
+        x0, z = r.uniform(0, width * .7), z0 + r.uniform(0, floors * fh)
+        cable(g, (x0, -.16, z), (min(width, x0 + r.uniform(1, 4)), -.16, z + r.uniform(-.4, .4)), r.uniform(.05, .3), .009)
+    g.obj(name + "_wall", coll, Mw)
+    for x, z, f, b in spots:
+        q = r.random()
+        kind = "lit" if q < lit else ("dim" if q < lit + .22 else "dark")
+        inst(parts.win(ww, wh, kind, r.randrange(4)), f"{name}_win", coll, Mw @ T(x, 0, z))
+        q = r.random()
+        if q < .36:
+            inst(parts.ac(), f"{name}_ac", coll, Mw @ T(x + r.choice((.38, ww - .38)), -.02, z - .32))
+        elif q < .50:
+            inst(parts.ac(True), f"{name}_ac", coll, Mw @ T(x + ww + .30 if b < nb - 1 else x + .4, 0, z - .45))
+        if r.random() < (.30 if balcony else .16) and f > 0:
+            inst(parts.cage(ww + .3, 1.6), f"{name}_cage", coll, Mw @ T(x - .15, 0, z - .1))
+    return H
+
+
+def shopfront(name, coll, Mw, w, h=2.75, depth=2.2, style="goods", seed=0, wall="win_warm", glazed=True, fill=1.0):
+    """Lit ground-floor unit: recessed interior, shelving stocked from the goods
+    atlas, steel-framed glazing. Local: opening spans x 0..w at y=0."""
+    r = random.Random(seed)
+    g = Geo()
+    cw = M("plaster_white")
+    g.quad((0, 0, .02), (w, 0, .02), (w, depth, .02), (0, depth, .02), M("wood_dark") if style == "cafe" else cw, ((0, 0), (w, 0), (w, depth), (0, depth)))
+    g.quad((0, 0, h), (0, depth, h), (w, depth, h), (w, 0, h), cw)
+    g.quad((0, depth, 0), (w, depth, 0), (w, depth, h), (0, depth, h), M("room_wall") if style == "cafe" else cw, ((0, 0), (w, 0), (w, h), (0, h)))
+    for x in (0, w):
+        q = [(x, 0, 0), (x, depth, 0), (x, depth, h), (x, 0, h)]
+        g.quad(*(q if x else q[::-1]), M("room_wall") if style == "cafe" else cw)
+    n = max(1, int(w / 1.6))
+    for i in range(n):                                       # ceiling tubes / pendant rows
+        x = w * (i + .5) / n
+        g.box((x, depth * .45, h - .06), (1.1, .07, .05), M("tube_cool" if style in ("goods", "phone") else "tube_warm"))
+    if style in ("goods", "phone"):
+        gd = M("goods_lit")
+        for back, y0 in ((True, depth - .32),):
+            for z in np.arange(.25, h - .35, .36):
+                g.box((w / 2, y0 + .12, z), (w * .97, .30, .025), M("alu"))
+                x = .08
+                while x < w - .15:
+                    bw, bh = r.uniform(.07, .17), r.uniform(.14, .30)
+                    if r.random() < .93:
+                        u, v = r.randrange(16) / 16, r.randrange(8) / 8
+                        y = y0 + r.uniform(0, .05)
+                        g.box((x + bw / 2, y + .10, z + .014 + bh / 2), (bw, .16, bh), cw)
+                        g.quad((x, y + .018, z + .014), (x + bw, y + .018, z + .014), (x + bw, y + .018, z + .014 + bh), (x, y + .018, z + .014 + bh), gd, ((u, v), (u + 1 / 16, v), (u + 1 / 16, v + 1 / 8), (u, v + 1 / 8)))
+                    x += bw + r.uniform(.004, .03)
+        for k in range(int(w / 1.4)):                        # counters / gondolas behind the glass
+            x0 = .15 + k * 1.4
+            g.box((x0 + .55, .62, .45), (1.1, .42, .86), M("alu"), bev=.01)
+            for z in (.30, .60, .90):
+                x = x0 + .05
+                while x < x0 + 1.0:
+                    bw, bh = r.uniform(.07, .15), r.uniform(.12, .22)
+                    u, v = r.randrange(16) / 16, r.randrange(8) / 8
+                    g.quad((x, .398, z), (x + bw, .398, z), (x + bw, .398, z + bh), (x, .398, z + bh), gd, ((u, v), (u + 1 / 16, v), (u + 1 / 16, v + 1 / 8), (u, v + 1 / 8)))
+                    x += bw + .012
+    else:
+        for k in range(int(w / 1.5)):                        # booths, framed prints, menu slips
+            x = .75 + k * 1.5
+            g.box((x, depth - .5, .74), (.95, .6, .04), M("wood_dark"), bev=.01); g.cyl((x, depth - .5, 0), (x, depth - .5, .72), .035, M("alu"), 8)
+            g.box((x, depth - .06, 1.12), (1.15, .10, .9), M("wood_dark"), bev=.02)
+            u, v = r.randrange(16) / 16, r.randrange(8) / 8
+            for q in range(3):
+                g.quad((x - .45 + q * .32, depth - .012, 1.75), (x - .19 + q * .32, depth - .012, 1.75), (x - .19 + q * .32, depth - .012, 2.12), (x - .45 + q * .32, depth - .012, 2.12), M("goods_lit"),
+                       ((u + q / 16, v), (u + (q + 1) / 16, v), (u + (q + 1) / 16, v + 1 / 8), (u + q / 16, v + 1 / 8)))
+            g.lathe([(.02, .30), (.12, .16), (.17, 0)], M("lamp_shade"), 16, T(x, depth * .55, 1.95)); g.cyl((x, depth * .55, 2.2), (x, depth * .55, h), .005, M("cable"), 5)
+    if glazed:
+        nf = max(2, int(w / 1.15))
+        fr = M("alu")
+        for i in range(nf + 1):
+            g.box((w * i / nf, .03, h / 2), (.05, .06, h), fr, bev=.005)
+        g.box((w / 2, .03, h - .03), (w, .06, .06), fr); g.box((w / 2, .03, .10), (w, .07, .2), fr); g.box((w / 2, .03, 2.12), (w, .05, .045), fr)
+        g.quad((0, .035, .2), (w, .035, .2), (w, .035, h), (0, .035, h), M("win_shop"))
+        for _ in range(int(w * 1.3)):                        # bills stuck on the glass
+            x, z = r.uniform(.1, w - .4), r.choice((r.uniform(.3, .7), r.uniform(1.6, 2.2)))
+            s = r.uniform(.16, .30)
+            u, v = r.randrange(16) / 16, r.randrange(8) / 8
+            g.quad((x, .028, z), (x + s, .028, z), (x + s, .028, z + s * 1.3), (x, .028, z + s * 1.3), M("goods_lit"), ((u, v), (u + 1 / 16, v), (u + 1 / 16, v + 1 / 8), (u, v + 1 / 8)))
+    g.obj(name, coll, Mw)
+
+
+def place(o_mesh, name, coll, loc, face, w=0):
+    """Matrix for a sign: plumb vertical, face direction given as heading (deg)."""
+    a = math.radians(face)
+    n = Vector((math.cos(a), math.sin(a), 0))
+    x = Vector((0, 0, 1)).cross(n)
+    m = frame(Vector(loc), x, Vector((0, 0, 1)), n)
+    return inst(o_mesh, name, coll, m)
