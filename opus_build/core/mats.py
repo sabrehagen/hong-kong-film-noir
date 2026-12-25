@@ -42,6 +42,34 @@ def ph(name, kind):
     return image(f"{paths.PH}/{name}/{name}_{kind}_2k.{ext}", kind != "Diffuse")
 
 
+def gr(name, kind="Displacement"):
+    """Map from the grime pack (both naming schemes): Diffuse, Rough, Displacement or nor_gl."""
+    d = f"{paths.GRIME}/polyhaven/{name}"
+    if os.path.isdir(d):
+        res = "4k" if name in ("denim_fabric", "denim_fabric_06", "cotton_jersey", "rough_linen", "poly_wool_herringbone") else "2k"
+        k = {"Diffuse": "diffuse", "Rough": "rough", "Displacement": "displacement"}.get(kind, kind)
+        return image(f"{d}/{name}_{k}_{res}.jpg", kind != "Diffuse")
+    res, k = "4K" if name.startswith("Fabric") else "2K", {"Diffuse": "Color", "Rough": "Roughness", "nor_gl": "NormalGL"}.get(kind, kind)
+    return image(f"{paths.GRIME}/ambientcg/{name}/{name}_{res}-JPG_{k}.jpg", kind != "Diffuse")
+
+
+def lv(k, im, v, lo, hi, box=True):
+    """A scan as a 0..1 mask between two of its own levels (0..255)."""
+    return k.step(k.n("ShaderNodeRGBToBW", {0: k.img(im, v, box)}).outputs[0], lo / 255, hi / 255)
+
+
+def smears(k, v, box=True):
+    """Hand smears, wiped dirt and dried splashes: 0 clean .. 1 dull."""
+    return k.m("MAXIMUM", lv(k, gr("SurfaceImperfections003", "Diffuse"), v, 18, 78, box), k.mul(lv(k, gr("SurfaceImperfections013", "Diffuse"), k.map(v, 1.7, (.3, .6, .1)), 26, 150, box), .9))
+
+
+def runs(k, v, box=True):
+    """Rain on an upright face from the leak scans: (streak film, standing beads)."""
+    film = k.m("MAXIMUM", k.sub(1.0, lv(k, gr("Leaking012A", "Rough"), v, 9, 33, box)), k.mul(lv(k, gr("Leaking019C", "Rough"), k.map(v, 1.3, (.2, 0, .5)), 4, 24, box), .8))
+    beads = k.m("MAXIMUM", lv(k, gr("Leaking012A"), v, 5, 34, box), lv(k, gr("Leaking013A"), k.map(v, .8, (.4, .1, 0)), 6, 30, box))
+    return film, beads
+
+
 def grey(k, col, lo, hi):
     """Detail of a scan as a 0..1 mask, whatever its own colour."""
     return k.step(k.n("ShaderNodeRGBToBW", {0: col}).outputs[0], lo, hi)
@@ -137,15 +165,67 @@ def pbr(name, folder, scale=0.5, tint=(1, 1, 1), rmul=1.0, radd=0.0, nstr=1.0, s
     return m
 
 
+def facade(name, tint, over="concrete_wall_007", scale=.42, val=1.0, soot=.9, peel=.5):
+    """Decades of Mong Kok weather on render: form-marked concrete under two generations of
+    paint, blown plaster, tide marks, soot in runs below every ledge, algae, rain sheen."""
+    m, k = new(name)
+    p = k.obj()
+    v, v2 = k.map(p, scale), k.map(p, scale * .62, (.31, .17, .55))
+    base = k.img(gr("concrete_wall_006", "Diffuse"), v2, True)
+    ov = k.img(gr(over, "Diffuse"), v, True)
+    pl, plh = k.img(gr("rough_plaster_broken", "Diffuse"), k.map(p, scale * .9, (.7, .2, .4)), True), k.img(gr("rough_plaster_broken"), k.map(p, scale * .9, (.7, .2, .4)), True)
+    n1, n2 = k.noise(p, 1.1, 8, .70), k.noise(p, 5.2, 8, .72)
+    a = k.step(k.add(k.mul(n1, .62), k.mul(n2, .38)), .47, .56)                 # where the last coat of paint has gone
+    b = k.step(k.add(k.mul(k.noise(p, .75, 7, .72, .4), .7), k.mul(n2, .3)), .56, .575)      # where the plaster itself has let go
+    c = k.mix(k.mul(a, peel), k.tint(ov, (1.35, 1.27, 1.14)), k.tint(base, (1.55, 1.42, 1.28)))
+    c = k.mix(k.mul(b, .85), c, k.tint(pl, (.80, .76, .70)))
+    c = k.tint(c, tuple(t * val for t in tint))
+    st = k.step(k.noise(k.map(p, (3.6, 3.6, .11)), 2.0, 8, .68), .42, .66)                   # soot runs, metres long
+    film, beads = runs(k, k.map(p, .85))
+    dirt = k.m("ADD", k.mul(st, .62), k.mul(k.step(k.noise(k.map(p, (1.0, 1.0, .32)), 1.7, 8, .72), .43, .66), .52), clamp=True)
+    dirt = k.mul(k.m("ADD", dirt, k.mul(film, .34), clamp=True), soot)
+    c = k.mix(k.mul(dirt, .93), c, k.mix(k.noise(p, 9, 5), (.012, .010, .008), (.034, .027, .020)))
+    c = k.mix(k.mul(k.step(k.noise(k.map(p, (1, 1, .5)), 2.9, 7, .7), .60, .72), .55), c, (.105, .046, .016))        # rust weeping from the rebar
+    c = k.mix(k.mul(k.step(k.noise(p, 13, 6, .75), .56, .70), .30), c, (.030, .036, .020))                           # algae speckle
+    grit = k.add(k.add(k.mul(k.img(gr(over), v, True), .6), k.mul(k.img(gr("Plaster007"), k.map(p, 1.6, (.2, .4, .1)), True), .5)), k.mul(k.noise(p, 90, 5, .7), .35))
+    h = k.sub(k.add(k.mul(grit, 1.0), k.mul(k.mul(plh, b), 1.4)), k.mul(k.add(k.mul(a, peel), k.mul(b, 1.6)), .55))
+    wet = k.m("MAXIMUM", k.mul(film, .8), k.mul(k.step(n1, .52, .64), .5))
+    out(k, bsdf(k, c, k.lerp(wet, k.lerp(n2, .78, .96), k.lerp(n2, .34, .62)), 0, k.bump(h, 1.0, .011), coat=k.mul(wet, .30), coat_r=.24, coat_n=k.bump(k.add(k.mul(beads, 1.0), k.mul(h, .5)), .8, .003)))
+    return m
+
+
+def leak_decal(name, tone, dens):
+    """Stain that hangs below a ledge, bracket or air conditioner. Each quad sits in its own unit UV
+    cell: u runs across the stain, v up it; the whole-number part picks which piece of the scans it shows."""
+    m, k = new(name)
+    u, v, _ = k.xyz(k.uv())
+    x, t, cu, cv = k.m("FRACT", u), k.m("FRACT", v), k.m("FLOOR", u), k.m("FLOOR", v)
+    w = k.comb(k.add(k.mul(cu, .317), k.mul(x, .85)), k.add(k.mul(cv, .371), k.mul(t, .8)), 0)
+    film = k.sub(1.0, lv(k, gr("Leaking012A", "Rough"), w, 8, 36, False))
+    bead = lv(k, gr("Leaking019C", "Rough"), k.map(w, 1.2, (.3, 0, 0)), 3, 22, False)
+    soft = k.step(k.noise(k.map(w, (6.5, .55, 1)), 2.0, 7, .72), .36, .66)
+    side = k.step(k.add(k.m("MINIMUM", x, k.sub(1.0, x)), k.mul(k.sub(k.noise(k.map(w, (1, .4, 1)), 9, 4), .5), .16)), .0, .20)
+    fade = k.mul(k.pow(k.add(t, k.mul(k.sub(soft, .5), .35)), 1.35), k.step(t, 1.0, .97))
+    a = k.mul(k.m("ADD", k.mul(soft, .80), k.add(k.mul(film, .50), k.mul(bead, .45)), clamp=True), k.mul(k.mul(fade, side), dens))
+    c = k.mix(k.noise(w, 7, 5), tone, tuple(q * .35 for q in tone))
+    out(k, bsdf(k, c, .62, 0, alpha=k.m("ADD", a, 0.0, clamp=True)))
+    return m
+
+
 def rust(name, tone=(.17, .065, .03), dark=(.035, .022, .018), amount=.5, wet=.25):
     m, k = new(name)
     p = k.obj()
     a = k.step(k.noise(p, 7, 6, .65), .5 - amount * .4, .78 - amount * .3)
     f = k.noise(p, 60, 4)
     sc = k.img(ph("Rust009", "Diffuse"), k.map(p, 1.6), True)
-    c = k.mix(a, dark, k.mix(.55, k.mix(f, tone, tuple(x * .45 for x in tone)), k.tint(sc, tuple(min(1, x * 3.2) for x in tone))))
-    r = k.lerp(a, .32, k.lerp(wet, .85, .42))
-    out(k, bsdf(k, c, r, k.lerp(a, .55, .0), k.bump(k.add(k.mul(k.noise(p, 45, 5, .7), .5), k.img(ph("Rust009", "Displacement"), k.map(p, 1.6), True)), .7, .005)))
+    cs, ch = k.img(gr("rust_coarse_01", "Diffuse"), k.map(p, 1.1), True), k.img(gr("rust_coarse_01"), k.map(p, 1.1), True)
+    c = k.mix(a, k.mix(k.img(gr("Metal063", "Rough"), k.map(p, 1.4), True), tuple(x * .5 for x in dark), tuple(x * 2.0 for x in dark)),
+              k.mix(.62, k.mix(f, tone, tuple(x * .45 for x in tone)), k.tint(k.mix(k.noise(p, 3, 4), sc, cs), tuple(min(1, x * 3.4) for x in tone))))
+    film, beads = runs(k, k.map(p, 1.5))
+    c = k.mix(k.mul(film, .55), c, tuple(x * .30 for x in tone))
+    r = k.lerp(a, k.lerp(smears(k, k.map(p, 1.2)), .30, .62), k.lerp(wet, .92, .55))
+    h = k.add(k.add(k.mul(k.noise(p, 60, 6, .75), .6), k.img(ph("Rust009", "Displacement"), k.map(p, 1.6), True)), k.mul(ch, .8))
+    out(k, bsdf(k, c, r, k.lerp(a, .55, .0), k.bump(h, .95, .0065), coat=k.mul(k.m("MAXIMUM", film, beads), .55), coat_r=.12, coat_n=k.bump(beads, .8, .0025)))
     return m
 
 
@@ -162,9 +242,14 @@ def paint_chip(name, color, under=(.30, .24, .17), rustc=(.13, .05, .025), chips
     b = k.step(t, chips + .045, chips + .07)
     lum = k.noise(p, 2.2, 5, .6)
     pc = k.mix(lum, tuple(x * .55 for x in color), tuple(min(1, x * 1.35) for x in color))
-    c = k.mix(b, k.mix(a, pc, under), rustc)
-    h = k.add(k.mul(k.sub(1.0, a), 1.0), k.mul(k.noise(p, 70, 4), .18))
-    out(k, bsdf(k, c, k.lerp(a, rough, .78), 0, k.bump(h, .9, .0025)))
+    sm = smears(k, k.map(p, 1.35))
+    film, beads = runs(k, k.map(p, 1.7))
+    pc = k.mix(k.mul(sm, .48), pc, tuple(x * .30 for x in color))                       # ground-in dirt, never one clean tone
+    pc = k.mix(k.mul(film, .60), pc, (.050, .024, .010))                                # rust-brown water marks down the paint
+    rt = k.tint(k.img(gr("rusty_metal_05", "Diffuse"), k.map(p, 1.9), True), tuple(min(1, x * 5) for x in rustc))
+    c = k.mix(b, k.mix(a, pc, under), k.mix(.6, rustc, rt))
+    h = k.add(k.add(k.mul(k.sub(1.0, a), 1.0), k.mul(k.noise(p, 70, 4), .20)), k.mul(k.img(gr("Metal063"), k.map(p, 1.6), True), .35))
+    out(k, bsdf(k, c, k.lerp(a, k.lerp(sm, rough, min(1, rough + .34)), .84), 0, k.bump(h, .95, .0028), coat=k.mul(beads, .8), coat_r=.05, coat_n=k.bump(beads, .9, .0022)))
     return m
 
 
@@ -183,27 +268,36 @@ def sign_lit(name, s, strength, tint=(1, .90, .72)):
     c = k.img(im, k.uv())
     p = k.obj()
     u, v, _ = k.xyz(k.uv())
-    old = s in CANYON or s == "menu"
+    old = s in CANYON or s in ("menu", "clock_l")
     drip = k.mul(k.step(k.noise(k.map(p, (16, 1.1, 1)), 1.0, 5, .62), .56, .74), k.step(k.noise(p, 1.6, 3), .38, .60))      # rust runs off the frame
     c = k.mix(k.mul(drip, .72), c, k.tint(c, (.40, .20, .075)))
     c = k.mix(k.mul(k.step(k.noise(p, 3.2, 6, .66), .50, .80), .45), c, k.tint(c, (.70, .55, .32)))
     lamp = 1.0
     if old:                                                   # tin box: rust curtain off the top rail, soot in the corners, tired tubes
+        fl = k.step(k.add(k.mul(k.noise(p, 24, 8, .74), .7), k.mul(k.noise(k.map(p, (1, .35, 1)), 7, 6, .7), .3)), .575, .600)
+        c = k.mix(k.mul(fl, .80), c, (.60, .55, .44))         # vinyl lettering lifting off in flakes, acrylic showing through
         run = k.mul(k.step(k.noise(k.map(p, (34, .8, 1)), 1.0, 6, .66), .47, .66), k.step(k.add(v, k.mul(k.noise(k.map(p, (22, .3, 1)), 1.0, 3), .75)), .92, 1.30))
-        c = k.mix(k.mul(run, .85), c, (.125, .048, .013))
+        c = k.mix(k.mul(run, .88), c, (.110, .042, .012))
+        film, beads = runs(k, k.map(k.comb(k.xyz(p)[0], k.xyz(p)[1], 0), 1.1), False)
+        c = k.mix(k.mul(film, .42), c, k.tint(c, (.42, .28, .15)))
         eu, ev = k.m("MINIMUM", u, k.sub(1.0, u)), k.m("MINIMUM", v, k.sub(1.0, v))
-        edge = k.step(k.add(k.m("MINIMUM", k.mul(eu, 1.6), ev), k.mul(k.noise(p, 9, 6, .7), .10)), .150, .045)
-        c = k.mix(k.mul(edge, .78), c, k.tint(c, (.19, .115, .055)))
-        mould = k.step(k.noise(p, 15, 7, .72), .57, .70)
-        c = k.mix(k.mul(mould, .42), c, k.tint(c, (.34, .24, .13)))
+        edge = k.step(k.add(k.m("MINIMUM", k.mul(eu, 1.6), ev), k.mul(k.noise(p, 11, 8, .74), .12)), .165, .065)
+        rt = k.tint(k.img(gr("rusty_metal_05", "Diffuse"), k.map(p, 1.3), True), (.42, .32, .24))
+        c = k.mix(k.mul(edge, .86), c, k.mix(k.step(k.noise(p, 21, 6, .7), .42, .60), k.tint(c, (.16, .10, .05)), rt))
+        mould = k.step(k.noise(p, 15, 7, .72), .56, .69)
+        c = k.mix(k.mul(mould, .46), c, k.tint(c, (.36, .27, .16)))
+        c = k.tint(c, k.mix(smears(k, k.map(p, .8)), (1.06, 1.06, 1.06), (.60, .55, .46)))
         x, y, _ = k.xyz(p)
         long_ = x if s in ("wingon_v", "bank_v", "siumei_v") else y
         tube = k.m("ABSOLUTE", k.sub(k.m("FRACT", k.add(k.mul(long_, 2.9), .5)), .5))      # the bright bar of each tube behind the acrylic
         lamp = k.mul(k.lerp(k.step(tube, .42, .02), .62, 1.30), k.lerp(k.step(k.noise(p, .85, 2), .38, .60), .48, 1.18))
-        lamp = k.mul(lamp, k.lerp(k.step(k.m("MINIMUM", eu, ev), .0, .16), .50, 1.0))
+        lamp = k.mul(lamp, k.lerp(k.step(k.m("MINIMUM", eu, ev), .0, .16), .42, 1.0))
+        lamp = k.mul(lamp, k.lerp(edge, 1.0, .45))
     e = k.tint(c, tint)
     g = k.n("ShaderNodeEmission", {"Color": e, "Strength": k.mul(lamp, strength) if old else strength})
-    b = bsdf(k, k.tint(c, (.55, .55, .55)), .30, 0, None, coat=1.0, coat_r=.06, coat_n=k.bump(k.add(k.step(k.voro(p, 70), .30, .08), k.noise(p, 24, 3)), .5, .0014))
+    dirt = smears(k, k.map(p, 1.1))
+    drops = k.add(k.step(k.voro(p, 64), .30, .08), k.mul(k.noise(p, 24, 3), .6))
+    b = bsdf(k, k.tint(c, (.55, .55, .55)), k.lerp(dirt, .28, .70), 0, k.bump(k.add(k.noise(p, 45, 6, .7), k.mul(dirt, .5)), .35, .002), coat=k.lerp(dirt, .9, .45), coat_r=k.lerp(dirt, .05, .20), coat_n=k.bump(drops, .7, .0020))
     out(k, k.n("ShaderNodeAddShader", {0: g, 1: b}))
     return m
 
@@ -216,12 +310,27 @@ def sign_board(name, s, glow=0.0, gc=(1, .03, .02)):
     im.alpha_mode = "CHANNEL_PACKED"                          # alpha carries the stroke map, colour must survive where it is 0
     c, stroke = k.img(im, k.uv(), alpha=True)
     p = k.obj()
-    cor = k.step(k.noise(p, 6, 6, .66), .46, .72)
+    q = k.comb(k.xyz(p)[0], k.xyz(p)[1], 0)
+    cor = k.step(k.add(k.mul(k.noise(p, 4.5, 8, .72), .7), k.mul(lv(k, gr("Metal064", "Rough"), k.map(q, .8), 60, 210, False), .3)), .42, .60)
     lum = k.n("ShaderNodeRGBToBW", {0: c}).outputs[0]
-    field = k.mix(k.mul(cor, .7), k.tint(c, (.55, .55, .55)), (.030, .014, .010))
-    b = bsdf(k, k.mix(k.step(lum, .22, .40), field, c), k.lerp(cor, .16, .55), 0, k.bump(k.add(k.noise(p, 60, 3), k.mul(cor, .8)), .4, .002))
+    film, beads = runs(k, k.map(q, .95), False)
+    # enamel gone chalky over black steel, rust blooming through from the back and off every fixing
+    scan = k.img(gr("rust_coarse_01", "Diffuse"), k.map(q, .55), False)
+    dark = k.tint(k.img(gr("Metal063", "Diffuse"), k.map(q, .7), False), (.16, .115, .10))
+    field = k.mix(.52, k.tint(c, (.50, .42, .42)), dark)
+    field = k.mix(k.mul(cor, .80), field, k.tint(scan, (.24, .16, .13)))
+    field = k.mix(k.mul(film, .60), field, (.012, .008, .0065))
     text = k.step(lum, .22, .40)
-    e = k.n("ShaderNodeEmission", {"Color": k.mix(text, gc, k.tint(c, (1, .82, .60))), "Strength": k.add(k.mul(k.mul(stroke, k.sub(1.0, text)), glow), k.mul(text, 1.9))})
+    chip = k.step(k.noise(p, 26, 8, .74), .600, .625)
+    paint = k.mix(k.mul(chip, .85), k.tint(c, k.mix(smears(k, k.map(q, 1.3), False), (1, 1, 1), (.62, .56, .48))), (.05, .028, .018))
+    # rain standing on the face: columns of beads 1-2 cm across, bright where the tubes hit them
+    big = k.mul(k.step(k.voro(k.map(q, (46, 58, 1)), 1.0, rand=.85), .34, .12), k.step(k.noise(k.map(q, (9, 2.2, 1)), 1.0, 5), .34, .56))
+    small = k.step(k.voro(k.map(q, (105, 120, 1)), 1.0), .32, .10)
+    wet = k.m("MAXIMUM", k.m("MAXIMUM", big, k.mul(small, .5)), beads)
+    h = k.add(k.add(k.mul(k.noise(p, 60, 6, .75), .5), k.mul(cor, .7)), k.mul(k.img(gr("rust_coarse_01"), k.map(q, .55), False), .8))
+    b = bsdf(k, k.mix(text, field, paint), k.lerp(cor, .30, .74), 0, k.bump(h, .9, .0045), coat=k.lerp(wet, .38, 1.0), coat_r=k.lerp(wet, .22, .030), coat_n=k.bump(k.add(k.mul(wet, 1.0), k.mul(h, .18)), 1.0, .0060))
+    halo = k.mul(k.mul(stroke, k.sub(1.0, text)), k.mul(k.lerp(wet, .52, 2.3), k.lerp(cor, 1.0, .42)))      # tube light on the board, caught by every drop
+    e = k.n("ShaderNodeEmission", {"Color": k.mix(text, gc, k.tint(paint, (1, .82, .60))), "Strength": k.add(k.mul(halo, glow), k.mul(text, 1.55))})
     out(k, k.n("ShaderNodeAddShader", {0: b, 1: e}))
     return m
 
@@ -233,9 +342,9 @@ def decal(name, s, rough=.35, estr=0.0, tint=(1, 1, 1), metal=0.0, has_alpha=Tru
     return m
 
 
-def door_paint(name, color, xs, zs, chips=.60):
-    """Bottle-green enamel on the scanned rusty-paint sheet. It lets go first along arrises,
-    rails and the kick zone (distance to the joinery lines xs/zs), not in mid panel."""
+def door_paint(name, color, xs, zs, chips=.628):
+    """Bottle-green oil paint letting go of old boards. Where it goes is read from a scan of weathered,
+    flaking paint, helped along near the joinery lines xs/zs and the kick zone; under it, grey primer and planks."""
     m, k = new(name)
     p = k.obj()
     x, y, z = k.xyz(p)
@@ -244,22 +353,29 @@ def door_paint(name, color, xs, zs, chips=.60):
         for q in ls:
             e = k.m("ABSOLUTE", k.sub(v, q))
             d = e if d is None else k.m("MINIMUM", d, e)
-    v = k.map(p, .9, (.13, .4, .27))
-    sc, sh = k.img(ph("green_metal_rust", "Diffuse"), v, True), k.img(ph("green_metal_rust", "Displacement"), v, True)
-    rs = grey(k, k.tint(sc, (1.0, .25, 0)), .10, .22)            # its rust runs, separated from the green
-    n1, n2 = k.noise(p, 7.5, 7, .68, .35), k.noise(k.map(p, 1, (3, 1, 7)), 31, 5, .65)
-    t = k.add(k.add(k.mul(n1, .60), k.mul(n2, .40)), k.mul(k.step(d, .055, .0), k.lerp(k.step(k.noise(p, 2.1, 4, .6), .40, .62), .015, .150)))      # worn where hands and boots go, sound elsewhere
-    t = k.add(t, k.mul(k.step(z, .34, .0), .055))
-    a = k.step(t, chips, chips + .012)
-    b = k.step(t, chips + .048, chips + .066)
-    lum = k.noise(p, 2.6, 6, .62)
-    pc = k.tint(k.mix(lum, tuple(q * .55 for q in color), tuple(q * 1.45 for q in color)), k.mix(grey(k, sc, .02, .10), (.55, .55, .55), (1.3, 1.3, 1.3)))
-    pc = k.mix(k.mul(rs, .55), pc, (.075, .034, .014))
-    pc = k.mix(k.mul(k.step(d, .020, .0), .45), pc, tuple(q * .28 for q in color))      # dirt packed in the mouldings
-    un = k.mix(k.noise(p, 40, 4), (.27, .205, .125), (.125, .080, .042))
-    c = k.mix(b, k.mix(a, pc, un), k.mix(k.noise(p, 55, 3), (.085, .036, .016), (.040, .020, .011)))
-    h = k.add(k.add(k.sub(1.0, a), k.mul(sh, .35)), k.mul(k.noise(p, 85, 4), .16))
-    out(k, bsdf(k, c, k.lerp(a, k.lerp(lum, .26, .46), .80), 0, k.bump(h, .9, .0022), coat=k.mul(k.sub(1.0, a), .25), coat_r=.14))
+    R = (0, 1.5707963, 0)                                     # flakes run with the boards: upright
+    vp = k.map(p, .72, (.21, .43, .37), R)
+    sc, sh = k.img(gr("wood_peeling_paint_weathered", "Diffuse"), vp, True), k.img(gr("wood_peeling_paint_weathered"), vp, True)
+    sr, _, sb = k.xyz(sc)                                     # exposed wood is redder than the blue paint of the scan
+    flake = k.step(k.sub(sr, sb), -.004, .050)
+    vw = k.map(p, .55, (.1, .2, .15))
+    wood, wh = k.img(gr("worn_planks", "Diffuse"), vw, True), k.img(gr("worn_planks"), vw, True)
+    n1, n2 = k.noise(p, 5.5, 8, .72, .35), k.noise(k.map(p, 1, (3, 1, 7)), 33, 6, .7)
+    t = k.add(k.add(k.mul(n1, .50), k.mul(n2, .30)), k.mul(flake, .20))
+    t = k.add(t, k.mul(k.step(d, .060, .0), k.lerp(k.step(k.noise(p, 2.1, 4, .6), .38, .60), .02, .155)))
+    t = k.add(t, k.mul(k.step(z, .42, .0), .070))
+    a = k.step(t, chips, chips + .012)                        # top coat gone
+    b = k.step(t, chips + .040, chips + .056)                 # primer gone too
+    sm = smears(k, k.map(p, 1.1))
+    film, _ = runs(k, k.map(p, 1.2))
+    lum = k.noise(p, 2.6, 7, .68)
+    pc = k.mix(lum, tuple(q * .50 for q in color), tuple(q * 1.55 for q in color))
+    pc = k.tint(pc, k.mix(sh, (.62, .62, .62), (1.32, 1.32, 1.32)))                 # brush marks and crazing carry the light
+    pc = k.mix(k.mul(sm, .42), pc, (.040, .036, .024)); pc = k.mix(k.mul(film, .45), pc, (.030, .021, .012))
+    pc = k.mix(k.mul(k.step(d, .020, .0), .50), pc, tuple(q * .26 for q in color))      # dirt packed in the mouldings
+    c = k.mix(b, k.mix(a, pc, k.mix(k.noise(p, 40, 5), (.300, .235, .150), (.150, .105, .060))), k.tint(wood, (.62, .50, .38)))
+    h = k.add(k.add(k.mul(k.sub(1.0, a), 1.2), k.mul(sh, .7)), k.add(k.mul(k.mul(wh, b), .8), k.mul(k.noise(p, 95, 5, .7), .18)))
+    out(k, bsdf(k, c, k.lerp(a, k.lerp(sm, .34, .70), .86), 0, k.bump(h, 1.0, .0026), coat=k.mul(k.sub(1.0, a), k.lerp(sm, .22, .04)), coat_r=.20))
     return m
 
 
@@ -367,19 +483,23 @@ def build_ground():
         g = k.mul(wave, env)
         rings = g if rings is None else k.add(rings, g)
     swell, film = k.noise(p, 13, 2, .5, .8), k.noise(p, 31, 2, .5, .6)   # 7 / 3 cm wavelets
+    chop = k.noise(p, 62, 3, .55, .7)                         # 1.5 cm rain chop: tears every reflection into short strokes
     # height in units of `dist` (1.0-2.4 mm): gentle +-3..9 degree facets, never a blur
     v31 = k.map(p, 1.35, (.2, .1, 0), (0, 0, .7))              # fine aggregate standing through the film: the road's wet sparkle
     h31, c31 = k.img(ph("Asphalt031", "Displacement"), v31), k.img(ph("Asphalt031", "Diffuse"), v31)
-    c = k.tint(c, k.mix(grey(k, c31, .08, .42), (.50, .50, .50), (1.75, 1.72, 1.66)))
-    grit = k.mul(k.add(k.mul(k.sub(h31, .5), 4.6), k.mul(k.step(stone[1], .55, .95), 1.7)), k.sub(1.0, k.mul(hero, .35)))
-    skin = k.lerp(pud, k.add(k.add(k.mul(swell, 1.9), k.mul(film, 1.15)), k.add(k.mul(h, .42), grit)),
-                  k.add(k.add(k.mul(swell, k.lerp(hero, 1.35, .80)), k.mul(film, k.lerp(hero, .42, .30))), k.mul(rings, k.lerp(hero, .35, .40))))
+    ag = k.img(gr("Concrete049"), k.map(p, 1.05, (.4, .8, 0), (0, 0, .3)))
+    c = k.tint(c, k.mix(grey(k, c31, .08, .42), (.42, .42, .42), (1.45, 1.42, 1.36)))
+    c = k.tint(c, k.mix(ag, (.52, .51, .50), (1.25, 1.22, 1.16)))
+    grit = k.mul(k.add(k.add(k.mul(k.sub(h31, .5), 2.6), k.mul(k.sub(ag, .5), 1.0)), k.mul(k.step(stone[1], .55, .95), 1.3)), k.sub(1.0, k.mul(hero, .60)))
+    skin = k.lerp(pud, k.add(k.add(k.mul(swell, 1.6), k.mul(film, 1.35)), k.add(k.add(k.mul(h, .42), k.mul(chop, .8)), grit)),
+                  k.add(k.add(k.mul(swell, k.lerp(hero, 1.20, .80)), k.mul(film, k.lerp(hero, 1.15, .34))), k.add(k.mul(chop, k.lerp(hero, 1.15, .20)), k.add(k.mul(rings, k.lerp(hero, .35, .40)), k.mul(k.sub(h31, .5), .34)))))
     cn = k.bump(k.sub(skin, k.mul(crack, 2.0)), 1.0, k.lerp(pud, .0011, .0008))
-    base_n = k.bump(k.sub(k.add(k.mul(h, .75), k.mul(stone[1], .35)), k.mul(crack, .9)), 1.0, .0042, cn)
+    base_n = k.bump(k.sub(k.add(k.add(k.mul(h, .75), k.mul(ag, .6)), k.mul(stone[1], .35)), k.mul(crack, .9)), 1.0, .0046, cn)
     dry = k.step(k.add(k.mul(k.noise(p, 46, 4, .66, .4), .72), k.mul(k.noise(p, 9, 3), .28)), .475, .525)   # proud stone islands: thinner film
-    cw = k.lerp(pud, k.lerp(dry, .95, .84), 1.0)
-    cr = k.lerp(pud, k.lerp(film, .070, .140), k.lerp(hero, k.lerp(film, .080, .125), .062))
-    out(k, bsdf(k, c, k.lerp(pud, k.lerp(stone[2], .30, .55), .10), 0, base_n, ior=1.45, coat=cw, coat_r=cr, coat_n=cn, coat_ior=k.lerp(hero, 1.90, 1.42)))   # oily film over bitumen
+    cw = k.lerp(pud, k.lerp(dry, .98, .86), 1.0)
+    oil = smears(k, k.map(p, .45), False)
+    cr = k.lerp(pud, k.lerp(film, .055, .125), k.lerp(hero, k.lerp(oil, .055, .110), .050))
+    out(k, bsdf(k, c, k.lerp(pud, k.lerp(stone[2], .34, .62), .12), 0, base_n, ior=1.45, coat=cw, coat_r=cr, coat_n=cn, coat_ior=k.lerp(hero, 1.90, 1.42)))   # oily film over bitumen
 
     # ---- lane paint: worn thermoplastic ----------------------------------------
     for nm, col in (("lane_white", (.255, .240, .212)), ("lane_yellow", (.50, .31, .035))):
@@ -391,67 +511,72 @@ def build_ground():
         s = bsdf(k, k.tint(k.mix(g, col, tuple(c * .4 for c in col)), (.8, .8, .8)), k.lerp(g, .12, .42), 0, k.bump(g, .6, .004), alpha=al)
         out(k, s)
 
-    # ---- EcoPaver: exposed-aggregate concrete, wet, gum, oil ----------------------
+    # ---- EcoPaver: exposed-aggregate concrete from the scan, stone by stone, under a real film of rain ----
     m, k = new("paver")
     p = k.pos()
-    r = k.n("ShaderNodeAttribute", attribute_name="tone", attribute_type="INSTANCER").outputs["Fac"]
-    sp = k.xyz(k.voro(p, 430, "Color"))
-    c = k.mix(k.step(sp[0], .50, .92), (.138, .114, .081), (.365, .300, .208))
-    c = k.mix(k.step(sp[1], .82, .95, 0, .8), c, (.028, .024, .022))
-    c = k.mix(k.step(sp[2], .93, .99, 0, .7), c, (.34, .27, .17))
-    c = k.tint(c, k.mix(r, (.72, .66, .56), (1.62, 1.46, 1.18)))
-    scan = grey(k, k.img(ph("Concrete034", "Diffuse"), k.map(p, 1.35, (0, 0, 0), (0, 0, .4))), .08, .42)      # scanned concrete breaks up the aggregate
-    c = k.tint(c, k.mix(scan, (.62, .61, .60), (1.18, 1.16, 1.12)))
-    vp, vb = k.map(p, .55, (.21, .33, 0), (0, 0, .11)), k.map(p, 1.6, (.4, .2, 0), (0, 0, .9))
-    c = k.tint(c, k.mix(grey(k, k.img(ph("concrete_pavers_02", "Diffuse"), vp), .10, .34), (.48, .46, .43), (1.42, 1.38, 1.30)))
-    grit = k.add(k.mul(k.img(ph("brick_pavement", "Displacement"), vb), .55), k.mul(k.img(ph("concrete_pavers_02", "Displacement"), k.map(p, 2.2, (.7, .1, 0), (0, 0, .5))), .55))
+    tone = k.n("ShaderNodeAttribute", attribute_name="tone", attribute_type="INSTANCER").outputs["Fac"]
+    v = k.map(p, 1.75, (.13, .29, 0), (0, 0, .5))
+    ag, agh = k.img(gr("Concrete049", "Diffuse"), v), k.img(gr("Concrete049"), v)
+    c = k.tint(ag, k.mix(tone, (.30, .270, .215), (.80, .710, .555)))
+    c = k.mix(k.step(agh, .52, .80, 0, .55), c, k.tint(ag, (1.35, 1.20, .96)))              # quartz and granite chips stand proud and pale
+    pv6, pv6h = k.img(gr("pavement_06", "Diffuse"), k.map(p, 2.1, (.2, .5, 0), (0, 0, 1.1))), k.img(gr("cobblestone_pavement"), k.map(p, 1.3, (.6, .1, 0), (0, 0, .4)))
+    c = k.tint(c, k.mix(grey(k, pv6, .06, .26), (.66, .63, .58), (1.24, 1.20, 1.14)))
+    n1 = k.noise(p, 1.7, 8, .68)
+    dirt = k.step(k.add(k.mul(n1, .7), k.mul(k.noise(p, 11, 6, .7), .3)), .43, .62)
+    c = k.mix(k.mul(dirt, .66), c, (.020, .016, .011))
+    c = k.mix(k.mul(k.step(k.noise(p, 3.4, 6, .7), .56, .72), .5), c, (.030, .031, .017))  # algae where nobody treads
+    gd, gi = k.voro(p, 3.6), k.xyz(k.voro(p, 3.6, "Color"))
+    gum = k.mul(k.step(k.add(gd, k.mul(k.noise(p, 30, 3), .03)), k.add(.062, k.mul(gi[0], .045)), k.add(.046, k.mul(gi[0], .045))), k.step(gi[0], .38, .40))
+    c = k.mix(k.mul(gum, .90), c, k.mix(gi[1], (.010, .010, .010), (.050, .046, .040)))
+    crk = k.mul(k.step(k.voro(k.n("ShaderNodeVectorMath", {0: p, 1: k.n("ShaderNodeVectorMath", {0: k.noise(p, 6, 5, .6, color=True), "Scale": .12}, operation="SCALE").outputs[0]}, operation="ADD").outputs[0], 2.6, feature="DISTANCE_TO_EDGE"), .010, .002), k.step(k.noise(p, 1.3, 3), .52, .60))
+    c = k.mix(k.mul(crk, .9), c, (.004, .004, .004))
     spall = k.step(k.noise(p, 19, 6, .74), .655, .675)
-    c = k.mix(k.mul(spall, .8), c, k.mix(sp[0], (.052, .045, .036), (.17, .15, .12)))
-    dirt = k.step(k.noise(p, 1.7, 7, .66), .40, .68)
-    c = k.mix(k.mul(dirt, .74), c, (.016, .013, .010))
-    gd = k.voro(p, 3.3)
-    gi = k.xyz(k.voro(p, 3.3, "Color"))[0]
-    gum = k.mul(k.step(k.add(gd, k.mul(k.noise(p, 30, 2), .02)), k.add(.040, k.mul(gi, .035)), k.add(.028, k.mul(gi, .035))), k.step(gi, .45, .47))
-    c = k.mix(k.mul(gum, .85), c, (.012, .011, .011))
-    wet = k.step(k.add(k.mul(k.noise(p, .9, 4), .65), k.mul(k.noise(p, 7, 4), .35)), .38, .56)
-    rough = k.lerp(wet, k.lerp(sp[0], .22, .46), k.lerp(sp[1], .055, .20))
-    c = k.mix(k.mul(wet, .38), c, k.tint(c, (.35, .33, .31)))
-    film = k.noise(p, 26, 4, .62, .5)
-    hh = k.sub(k.add(k.lerp(wet, k.add(k.mul(sp[0], .55), k.mul(k.noise(p, 120, 3), .5)), k.add(k.mul(film, .55), k.mul(sp[0], .20))), k.mul(grit, .9)), k.mul(spall, .9))
+    c = k.mix(k.mul(spall, .75), c, k.tint(ag, (.55, .50, .42)))
     px, py, _ = k.xyz(p)
     near = k.m("EXPONENT", k.mul(-3.2, k.add(k.pow(k.mul(k.sub(px, -1.35), .9), 2), k.pow(k.mul(k.sub(py, 3.85), 1.6), 2))))      # low spot by the drain
-    basin = k.add(k.add(k.mul(k.noise(p, .95, 4, .55, .5), .72), k.mul(k.noise(p, 5.5, 3), .28)), k.mul(near, .16))
-    pud = k.step(basin, .492, .530)
-    c = k.mix(k.mul(pud, .62), c, k.tint(c, (.30, .29, .28)))
-    fine = k.sub(k.add(k.add(k.add(k.mul(film, 1.2), k.mul(k.noise(p, 90, 2, .5, .4), .9)), k.mul(sp[0], .55)), k.mul(grit, 1.2)), k.mul(spall, 1.1))
-    calm = k.add(k.mul(k.noise(p, 9, 2, .5, .5), 1.2), k.mul(film, .28))
-    cn = k.bump(k.lerp(pud, fine, calm), 1.0, k.lerp(pud, .0019, .0008))
-    out(k, bsdf(k, c, k.add(rough, .14), 0, k.bump(hh, .75, k.lerp(pud, .0032, .0012), cn), ior=1.42, coat=k.lerp(pud, k.lerp(wet, .66, .90), 1.0),
-                coat_r=k.lerp(pud, k.lerp(wet, .20, .125), k.lerp(film, .050, .085)), coat_n=cn))
+    basin = k.sub(k.add(k.add(k.mul(k.noise(p, .95, 4, .55, .5), .72), k.mul(k.noise(p, 5.5, 3), .28)), k.mul(near, .16)), k.mul(k.sub(pv6h, .5), .05))
+    pud = k.step(basin, .488, .528)
+    wet = k.step(k.add(k.mul(k.noise(p, .9, 4), .65), k.mul(k.noise(p, 7, 5), .35)), .34, .54)
+    c = k.mix(k.mul(k.m("MAXIMUM", wet, pud), .55), c, k.tint(c, (.36, .34, .31)))
+    # relief: stones 1 mm proud, cracks, spalls; the film drowns it only in the hollows
+    rel = k.sub(k.sub(k.add(k.mul(agh, 1.0), k.add(k.mul(pv6h, .45), k.mul(gum, .5))), k.mul(spall, .9)), k.mul(crk, 1.5))
+    film = k.noise(p, 24, 3, .58, .5)
+    rip = k.noise(p, 88, 3, .55, .4)
+    calm = k.add(k.add(k.mul(k.noise(p, 9, 2, .5, .5), 1.3), k.mul(film, .55)), k.add(k.mul(rip, .16), k.mul(rel, .10)))
+    thin = k.add(k.add(k.mul(film, 1.5), k.mul(rip, .85)), k.mul(rel, .30))
+    cn = k.bump(k.lerp(pud, thin, calm), 1.0, k.lerp(pud, .0023, .0010))
+    out(k, bsdf(k, c, k.lerp(agh, .74, .48), 0, k.bump(rel, 1.0, .0036), ior=1.45, coat=k.lerp(pud, k.lerp(wet, .72, .96), 1.0),
+                coat_r=k.lerp(pud, k.lerp(wet, .115, .055), .030), coat_n=cn, coat_ior=1.52))
 
-    # sand/grout bed under the pavers
+    # sand/grout bed under the pavers: black, always holding water
     m, k = new("paver_bed")
     p = k.pos()
-    out(k, bsdf(k, k.mix(k.noise(p, 9, 5), (.012, .010, .009), (.045, .036, .028)), k.lerp(k.noise(p, 2, 3), .08, .5), 0, k.bump(k.noise(p, 50, 4), .6, .004)))
+    g_ = k.img(gr("Concrete049"), k.map(p, 2.4))
+    out(k, bsdf(k, k.mix(g_, (.006, .0055, .005), (.034, .028, .021)), .75, 0, k.bump(g_, .9, .006), coat=.95, coat_r=k.lerp(k.noise(p, 4, 3), .03, .11), coat_n=k.bump(k.add(k.noise(p, 26, 3), k.mul(g_, .5)), .8, .0016)))
 
-    # tactile blister tiles ---------------------------------------------------------
+    # tactile blister tiles: dyed-through yellow concrete, glazed with rain ----------------
     m, k = new("tactile")
     p = k.pos()
-    r = k.n("ShaderNodeAttribute", attribute_name="tone", attribute_type="INSTANCER").outputs["Fac"]
-    n = k.noise(p, 5, 7, .68)
-    c = k.mix(k.noise(p, 45, 4), (.300, .148, .012), (.470, .255, .026))
-    c = k.mix(k.step(k.xyz(k.voro(p, 420, "Color"))[0], .80, .95, 0, .55), c, (.10, .07, .035))
-    c = k.tint(c, k.mix(r, (.78, .74, .7), (1.15, 1.1, 1.0)))
-    v = k.map(p, 1.1, (.2, .6, 0))
-    scan = k.img(ph("concrete_pavers_02", "Displacement"), k.map(p, 2.4, (.1, .3, 0)))
-    c = k.mix(k.step(n, .36, .62, 0, .84), c, (.034, .021, .010))
-    c = k.mix(k.step(k.add(k.mul(k.noise(p, 60, 4, .7), .5), k.mul(scan, .5)), .52, .40, 0, .70), c, (.030, .019, .010))      # soot packed in the pores
-    chip = k.step(k.add(k.noise(p, 21, 6, .7), k.mul(k.sub(.5, scan), .10)), .625, .645)
-    c = k.mix(chip, c, k.mix(k.xyz(k.voro(p, 330, "Color"))[0], (.070, .060, .048), (.21, .185, .15)))
+    tone = k.n("ShaderNodeAttribute", attribute_name="tone", attribute_type="INSTANCER").outputs["Fac"]
+    v = k.map(p, 1.9, (.37, .11, 0), (0, 0, .2))
+    ag, agh = k.img(gr("Concrete049", "Diffuse"), v), k.img(gr("Concrete049"), v)
+    n = k.noise(p, 4.6, 8, .70)
+    c = k.mix(k.noise(p, 38, 6, .7), (.265, .132, .010), (.470, .268, .028))
+    c = k.tint(c, k.mix(grey(k, ag, .05, .34), (.52, .46, .38), (1.30, 1.27, 1.18)))
+    c = k.tint(c, k.mix(tone, (.76, .72, .66), (1.14, 1.10, 1.0)))
+    pits = k.step(k.add(k.mul(k.noise(p, 72, 5, .74), .6), k.mul(agh, .4)), .435, .375)                   # sand blown out of the surface, soot in the holes
+    c = k.mix(k.mul(pits, .88), c, (.026, .018, .010))
+    c = k.mix(k.step(n, .44, .66, 0, .72), c, (.052, .034, .014))
+    chip = k.step(k.add(k.noise(p, 17, 8, .74), k.mul(k.sub(.5, agh), .10)), .615, .630)
+    c = k.mix(chip, c, k.tint(ag, (.95, .84, .66)))
     tx, ty, _ = k.xyz(p)
-    shine = k.step(k.add(k.noise(p, 2.2, 4, .6), k.mul(k.step(tx, -.75, -1.45), .16)), .50, .60)
-    out(k, bsdf(k, c, k.lerp(k.step(k.noise(p, 3, 4), .38, .60), .48, .30), 0, k.bump(k.add(k.add(k.noise(p, 95, 4, .7), k.mul(chip, -1.2)), k.mul(k.noise(p, 30, 4, .6, .5), .9)), .8, .0030), coat=k.lerp(shine, .80, 1.0), coat_r=k.lerp(shine, .10, .045),
-                coat_n=k.bump(k.add(k.mul(k.noise(p, 28, 3, .55, .5), 1.4), k.mul(k.noise(p, 95, 2, .5), k.lerp(shine, .9, .2))), 1.0, k.lerp(shine, .0019, .0011))))
+    lowz = k.step(k.xyz(k.obj())[2], .0014, -.0006)          # water stands between the domes
+    pool = k.mul(lowz, k.step(k.add(k.noise(p, 3.6, 5, .6), k.mul(k.step(tx, -.75, -1.45), .10)), .43, .52))
+    c = k.mix(k.mul(pool, .52), c, k.tint(c, (.34, .30, .24)))
+    rel = k.sub(k.add(k.mul(agh, .7), k.mul(k.noise(p, 110, 5, .7), .5)), k.add(k.mul(pits, .8), k.mul(chip, 1.1)))
+    film = k.add(k.mul(k.noise(p, 23, 3, .55, .5), 1.6), k.mul(k.noise(p, 78, 3, .5, .4), .75))
+    cn = k.bump(k.lerp(pool, k.add(film, k.mul(rel, .20)), k.mul(film, .60)), 1.0, k.lerp(pool, .0021, .0010))
+    out(k, bsdf(k, c, k.lerp(agh, .66, .44), 0, k.bump(rel, .95, .0030), coat=1.0, coat_r=k.lerp(pool, k.lerp(k.noise(p, 9, 4), .024, .060), .018), coat_n=cn, coat_ior=1.58))
 
     # hazard-painted kerb: diagonal yellow/black, chipped to concrete ------------------
     for nm, haz in (("kerb_hazard", True), ("kerb", False)):
@@ -493,10 +618,11 @@ def build_ground():
 
 
 def build_arch():
-    pbr("render_a", "Concrete034", .30, (1.0, .80, .60), .85, .02, 1.0, .85, .35, (.045, .026, .015), val=.90, soot=.82)
-    pbr("render_b", "chipped_concrete", .30, (1.0, .83, .64), .85, .02, 1.2, .80, .35, (.040, .024, .014), val=.90, soot=.82)
-    pbr("render_c", "beige_wall_001", .30, (.86, .66, .47), .9, 0, 1.2, .95, .25, (.040, .024, .014), val=.72, soot=.82)
-    pbr("render_dark", "brushed_concrete_04", .35, (.72, .56, .42), .8, .02, 1.0, .9, .3, (.022, .014, .009), val=.34)
+    facade("render_a", (1.0, .84, .66), "concrete_wall_007", val=.92)
+    facade("render_b", (.98, .87, .72), "concrete_wall_008", .36, .86, peel=.7)
+    facade("render_c", (1.0, .80, .58), "concrete_wall_007", .50, .74, peel=.8)
+    facade("render_dark", (.70, .58, .46), "concrete_wall_007", .5, .42, peel=.9)
+    leak_decal("leak_soot", (.016, .012, .009), 1.0); leak_decal("leak_rust", (.110, .040, .012), .85)
     pbr("step_stone", "chipped_concrete", .55, (.62, .54, .44), .55, .12, 1.3, .55, .85, (.028, .018, .010), val=.62, film=.85)
     pbr("hall_wall", "beige_wall_001", .5, (1.0, .84, .50), .7, 0, .7, .30, 0, (.16, .085, .03), val=1.0)
     pbr("room_wall", "beige_wall_001", .5, (1.0, .84, .62), .9, 0, .6, .12, 0, (.18, .11, .05), val=.95)
@@ -568,8 +694,8 @@ def build_arch():
     rust("steel_rust", (.088, .037, .020), (.024, .017, .013), .56)
     rust("steel_dark", (.10, .045, .025), (.016, .013, .012), .42, .35)
     rust("steel_case", (.030, .0165, .0105), (.0135, .0120, .0112), .40, .34)
-    door_paint("door_green", (.0150, .050, .031), (0, .125, .891, 1.016), (0, .24, .92, 1.16, 2.10, 2.26))
-    door_paint("door_green_b", (.0150, .050, .031), (0, .055, .340, .395), (0, .20, .88, 1.08, 2.17, 2.29))
+    door_paint("door_green", (.0115, .0385, .0235), (0, .125, .891, 1.016), (0, .24, .92, 1.16, 2.10, 2.26))
+    door_paint("door_green_b", (.0115, .0385, .0235), (0, .055, .340, .395), (0, .20, .88, 1.08, 2.17, 2.29))
     paint_chip("frame_green", (.0150, .048, .031), (.20, .14, .08), (.10, .04, .02), chips=.615, scale=5.5)
     paint_chip("rail_black", (.012, .012, .012), (.14, .052, .022), (.20, .080, .03), .60, .22, 9)
     paint_chip("pipe_cream", (.33, .27, .185), (.15, .062, .025), (.10, .038, .016), .565, .45, 6)
@@ -596,6 +722,8 @@ def build_arch():
     c = k.mix(k.step(k.noise(p, 30, 5, .7), .60, .70, 0, .6), c, (.22, .19, .15))
     out(k, bsdf(k, c, k.lerp(k.noise(p, 7, 3), .40, .85), 0, k.bump(k.add(k.noise(p, 65, 6, .72), k.mul(k.img(ph("brick_wall_04", "Displacement"), bw), .8)), 1.0, .005)))
     simple("brass", (.52, .34, .12), .32, 1.0, .55, 22, .3)
+    glass("glass_post", (.80, .86, .84), .05, 0, .25)
+    simple("rivet", (.11, .085, .070), .40, .75, .5, 40, .4, .3)
     simple("brass_dull", (.58, .36, .12), .38, .35, .45, 22, .3)
     simple("chrome", (.66, .66, .66), .10, 1.0, .12, 12)
     simple("alu", (.42, .41, .39), .34, 1.0, .35, 9, .15)
@@ -616,24 +744,36 @@ def build_arch():
     fr = k.mul(k.mul(k.n("ShaderNodeFresnel", {"IOR": 1.5}).outputs[0], ent), .10)
     b = k.n("ShaderNodeMixShader", {0: k.add(.015, k.mul(w, .30)), 1: k.n("ShaderNodeBsdfTransparent", {"Color": (.92, .93, .90, 1)}), 2: k.n("ShaderNodeBsdfTranslucent", {"Color": (.60, .62, .62, 1)})})
     out(k, k.n("ShaderNodeMixShader", {0: fr, 1: b, 2: k.n("ShaderNodeBsdfAnisotropic", {"Color": (1, 1, 1, 1), "Roughness": .03})}))
-    # hammered frosted door light: neon outside smears into soft coloured blooms
+    # cathedral glass, hammered on one side with a faint rolled diamond: every pebble is a small lens on the street
     m, k = new("door_glass")
     p = k.obj()
-    n = k.bump(k.add(k.mul(k.noise(k.map(p, (1, 1, .22)), 120, 3, .6), 1.0), k.mul(k.voro(p, 210), .55)), .75, .0016)      # fine seeded ripple, drawn vertically
-    rf = k.n("ShaderNodeBsdfRefraction", {"Color": (.66, .67, .64, 1), "Roughness": .30, "IOR": 1.13, "Normal": n})
-    tl = k.n("ShaderNodeBsdfTranslucent", {"Color": (.34, .36, .35, 1), "Normal": n})
-    gl = k.n("ShaderNodeBsdfAnisotropic", {"Color": (1, 1, 1, 1), "Roughness": .12, "Normal": n})
-    out(k, k.n("ShaderNodeMixShader", {0: k.mul(k.n("ShaderNodeFresnel", {"IOR": 1.5}).outputs[0], .8), 1: k.n("ShaderNodeMixShader", {0: .40, 1: rf, 2: k.n("ShaderNodeMixShader", {0: .45, 1: tl, 2: k.n("ShaderNodeBsdfDiffuse", {"Color": (.34, .33, .29, 1), "Normal": n})})}), 2: gl}))
+    x, _, z = k.xyz(p)
+    peb = k.voro(k.map(p, (1, .2, .82)), 78, feature="SMOOTH_F1", rand=.95)
+    dg = lambda s: k.m("ABSOLUTE", k.sub(k.m("FRACT", k.mul(k.add(x, k.mul(z, s)), 21.0)), .5))
+    dia = k.step(k.m("MINIMUM", dg(.62), dg(-.62)), .055, .0)
+    n = k.bump(k.add(k.add(k.mul(peb, -1.0), k.mul(k.noise(p, 210, 3), .10)), k.mul(dia, .35)), 1.0, .0052)
+    grime = k.step(k.noise(k.map(p, (1, 1, .5)), 7, 7, .7), .46, .74)
+    rf = k.n("ShaderNodeBsdfRefraction", {"Color": k.mix(k.mul(grime, .6), (.90, .91, .88), (.42, .38, .30)), "Roughness": .11, "IOR": 1.32, "Normal": n})
+    tl = k.n("ShaderNodeBsdfTranslucent", {"Color": (.55, .55, .50, 1), "Normal": n})
+    df = k.n("ShaderNodeBsdfDiffuse", {"Color": (.24, .23, .19, 1), "Normal": n})
+    gl = k.n("ShaderNodeBsdfAnisotropic", {"Color": (1, 1, 1, 1), "Roughness": .09, "Normal": n})
+    body = k.n("ShaderNodeMixShader", {0: k.lerp(grime, .20, .46), 1: rf, 2: k.n("ShaderNodeMixShader", {0: .38, 1: tl, 2: df})})
+    out(k, k.n("ShaderNodeMixShader", {0: k.mul(k.n("ShaderNodeFresnel", {"IOR": 1.5, "Normal": n}).outputs[0], .85), 1: body, 2: gl}))
     glass("win_clear", (.92, .93, .90), .02, 0, .02, refl=.6)
 
 
 def build_lights_mats():
     simple("board_paint", (.040, .010, .009), .30, 0, .5, 9, .3, .25)
-    m, k = new("gold_leaf")                                 # hammered bronze-gilt coin
+    m, k = new("gold_leaf")                                 # hammered gilt bronze, black in the dents, worn to brass on the highs
     p = k.obj()
-    d = k.voro(p, 24)
-    g = k.step(k.noise(p, 5, 6, .65), .42, .72)
-    out(k, bsdf(k, k.mix(k.mul(g, .80), (.40, .250, .068), (.060, .032, .010)), k.lerp(g, .26, .48), .62, k.bump(k.add(k.mul(k.voro(p, 58), .5), k.mul(k.noise(p, 130, 4), .25)), .8, .006), emit=(1, .52, .12), estr=.012))
+    d = k.voro(p, 26, feature="SMOOTH_F1")
+    g = k.step(k.add(k.mul(k.noise(p, 6, 8, .72), .75), k.mul(d, .25)), .40, .62)
+    sm = smears(k, k.map(p, 1.8))
+    c = k.mix(k.mul(g, .82), (.86, .62, .235), (.105, .062, .020))
+    c = k.mix(k.mul(k.step(k.noise(p, 15, 7, .75), .60, .70), .6), c, (.050, .075, .045))      # verdigris
+    h = k.add(k.add(k.mul(d, 1.0), k.mul(k.noise(p, 95, 6, .7), .35)), k.mul(sm, .2))
+    out(k, bsdf(k, c, k.lerp(g, k.lerp(sm, .24, .40), .66), k.lerp(g, .92, .55), k.bump(h, .9, .010), emit=k.tint(c, (1, .82, .52)), estr=.16))
+    paint_chip("bat_red", (.34, .022, .016), (.52, .36, .13), (.10, .050, .018), chips=.60, rough=.40, scale=6)
     emit("blind_glow", (1, .55, .22), .10)
     emit("win_warm", None, 1.55, "curtain")
     emit("win_dim", None, .45, "curtain")
@@ -642,9 +782,15 @@ def build_lights_mats():
     emit("lantern", (1, .56, .22), 4.2)
     emit("tube_cool", (.86, 1, .92), 16)
     emit("tube_warm", (1, .80, .50), 14)
-    emit("neon_red", (1, .016, .011), 34)
-    emit("neon_green", (.02, 1, .20), 13)
-    emit("neon_gold", (1, .44, .055), 17)
+    # glass tubing: a hot, paler column of gas inside a jacket that saturates towards its edge and still mirrors the street
+    for nm, core, rim, hi, lo in (("neon_red", (1, .058, .036), (1, .008, .006), 44, 17), ("neon_green", (.115, 1, .29), (.008, 1, .16), 16, 7), ("neon_gold", (1, .60, .16), (1, .34, .030), 22, 9), ("neon_bat", (1, .052, .034), (1, .008, .006), 15, 6)):
+        m, k = new(nm)
+        fc = k.n("ShaderNodeLayerWeight", {"Blend": .5}).outputs["Facing"]
+        t = k.step(fc, .10, .72)
+        age = k.lerp(k.noise(k.obj(), 2.6, 4), .72, 1.22)     # each length of tube has its own tiredness
+        g = k.n("ShaderNodeEmission", {"Color": k.mix(t, core, rim), "Strength": k.mul(age, k.lerp(t, hi, lo))})
+        gl = k.n("ShaderNodeBsdfAnisotropic", {"Color": (1, 1, 1, 1), "Roughness": .04})
+        out(k, k.n("ShaderNodeAddShader", {0: g, 1: k.n("ShaderNodeMixShader", {0: k.mul(k.n("ShaderNodeFresnel", {"IOR": 1.5}).outputs[0], .6), 1: k.n("ShaderNodeBsdfDiffuse", {"Color": (0, 0, 0, 1)}), 2: gl})}))
     emit("neon_white", (1, .80, .55), 3.6)
     emit("tail_red", (1, .03, .008), 11)
     emit("head_warm", (1, .82, .54), 16)
@@ -688,7 +834,7 @@ def cast_plate(name, s):
 
 def build_signs():
     for s, e in LIT.items():
-        sign_lit("sg_" + s, s, e, (1, .97, .90) if s == "wingon" else (1, .66, .28) if s in CANYON else (1, .86, .62))
+        sign_lit("sg_" + s, s, e, (1, .97, .90) if s == "wingon" else (1, .80, .52) if s in ("bank_v", "mingwah_l", "ice_l") else (1, .70, .35) if s in CANYON else (1, .86, .62))
     for s, (e, col) in NEON.items():
         sign_board("sg_" + s, s, e, col)
     cast_plate("sg_dsd", "dsd")
@@ -864,9 +1010,19 @@ def build_people():
     p = k.obj()
     st = k.noise(k.map(p, (1, 1, .06)), 190, 2, .5)
     out(k, bsdf(k, k.mix(st, (.0040, .0032, .0028), (.017, .012, .0095)), k.lerp(st, .34, .60), 0, k.bump(st, .8, .0016), ior=1.35))
-    simple("jumper", (.060, .058, .062), .85, 0, .4, 14, .4)
-    simple("trouser", (.020, .020, .024), .7, 0, .3, 9, .2)
-    simple("trouser_b", (.060, .052, .044), .7, 0, .3, 9, .2)
+    m, k = new("jumper")
+    p = k.obj()
+    v = k.map(p, 2.4)
+    out(k, bsdf(k, k.tint(k.mix(lv(k, gr("cotton_jersey"), v, 60, 190), (.030, .029, .031), (.085, .082, .086)), k.mix(k.noise(p, 6, 5), (.7, .7, .7), (1.2, 1.2, 1.2))), .92, 0, k.bump(k.add(k.img(gr("cotton_jersey"), v, True), k.mul(k.noise(p, 11, 4), 2.0)), 1.0, .002), sheen=.1))
+    for nm, scan, lo, hi in (("trouser", "denim_fabric_06", (.006, .0062, .0075), (.044, .045, .052)), ("trouser_b", "poly_wool_herringbone", (.022, .018, .014), (.105, .090, .072))):
+        m, k = new(nm)
+        p = k.obj()
+        v = k.map(p, 1.5)
+        w = lv(k, gr(scan), v, 74, 170)
+        c = k.tint(k.mix(w, lo, hi), k.mix(k.noise(p, 5, 6, .66), (.62, .62, .62), (1.3, 1.3, 1.3)))
+        soak = k.step(k.add(k.xyz(p)[2], k.mul(k.noise(p, 9, 5, .7), .22)), .42, .22)
+        c = k.mix(k.mul(soak, .7), c, k.tint(c, (.28, .28, .30)))
+        out(k, bsdf(k, c, k.lerp(soak, .90, .50), 0, k.bump(k.add(k.img(gr(scan), v, True), k.mul(k.noise(k.map(p, (1, 1, .5)), 13, 5, .65, .8), 3.0)), 1.0, .0026), sheen=.08))
     simple("shoe_white", (.50, .47, .42), .5, 0, .5, 12)
     simple("shoe_dark", (.018, .017, .016), .45, 0, .4, 12)
     simple("bag_black", (.016, .016, .018), .42, 0, .3, 24, .6, .25)
@@ -891,32 +1047,60 @@ def build_people():
     out(k, k.n("ShaderNodeMixShader", {0: .25, 1: s, 2: k.n("ShaderNodeBsdfTranslucent", {"Color": (.6, .6, .57, 1)})}))
 
     # POV wardrobe: washed charcoal twill + matte-wet boots ------------------------------
-    m, k = new("twill")                                     # washed charcoal twill on the denim scan's weave
+    m, k = new("twill")                                     # washed-black work twill, the 4K scan's weave at true gauge, soaked at the cuffs
     p, uv = k.obj(), k.uv()
-    v = k.map(uv, 5.2)
-    weave = grey(k, k.img(ph("denim_fabric_04", "Diffuse"), v), .05, .24)
-    fade = k.noise(p, 7, 6, .62)
-    c = k.mix(weave, (.0040, .0052, .0066), (.0470, .0580, .0700))
-    c = k.tint(c, k.mix(k.step(fade, .34, .70), (.62, .62, .64), (1.25, 1.25, 1.25)))
-    wt = k.step(k.add(k.xyz(p)[2], k.mul(k.noise(p, 9, 4), .22)), .36, .16)
-    c = k.mix(k.mul(wt, .65), c, (.0050, .0055, .0065))
-    h = k.add(k.mul(k.img(ph("denim_fabric_04", "Displacement"), v), .5), k.mul(k.noise(p, 26, 5, .6, .5), 1.0))
-    out(k, bsdf(k, c, k.lerp(wt, .82, .46), 0, k.bump(h, .9, .0026), sheen=.06))
+    _, hgt, _ = k.xyz(uv)                                     # height up the leg in the rest pose
+    v = k.map(uv, 1.45, (0, 0, 0), (0, 0, .6))
+    wd, wh = k.img(gr("denim_fabric_06", "Diffuse"), v), k.img(gr("denim_fabric_06"), v)
+    weave = lv(k, gr("denim_fabric_06"), v, 74, 162, False)
+    slub = lv(k, gr("denim_fabric", "Displacement"), k.map(uv, 2.2, (.3, .1, 0)), 60, 200, False)
+    pt = k.n("ShaderNodeNewGeometry").outputs["Pointiness"]   # mesh curvature: ridges, seams and flap edges rub pale, valleys stay dark
+    worn, deep = k.step(pt, .505, .560), k.step(pt, .495, .440)
+    fade = k.noise(p, 6, 7, .66)
+    c = k.mix(k.pow(weave, 1.2), (.0060, .0062, .0066), (.0640, .0640, .0650))
+    c = k.tint(c, k.mix(slub, (.78, .78, .78), (1.16, 1.16, 1.16)))
+    c = k.mix(k.mul(k.step(k.n("ShaderNodeRGBToBW", {0: wd}).outputs[0], .045, .13), .30), c, (.150, .148, .145))     # flecks of undyed weft
+    c = k.tint(c, k.mix(k.step(fade, .34, .70), (.68, .68, .70), (1.22, 1.21, 1.19)))
+    c = k.mix(k.mul(worn, .62), c, k.tint(k.mix(weave, (.060, .060, .061), (.165, .162, .158)), (1, 1, 1)))
+    c = k.mix(k.mul(deep, .60), c, (.0050, .0050, .0055))
+    wick = k.step(k.add(hgt, k.mul(k.noise(uv, 13, 7, .7), .20)), .345, .225)              # rain climbing from the pavement
+    spat = k.mul(k.step(k.voro(uv, 74), .30, .20), k.step(k.xyz(k.voro(uv, 74, "Color"))[0], k.step(hgt, .05, .95, .30, .93), k.step(hgt, .05, .95, .32, .95)))
+    wt = k.m("MAXIMUM", wick, k.mul(spat, .85))
+    c = k.mix(k.mul(wt, .70), c, k.tint(c, (.26, .26, .28)))
+    lint = k.step(k.noise(k.map(uv, (60, 420, 1), (0, 0, 0), (0, 0, .7)), 1.0, 3), .735, .76)
+    c = k.mix(k.mul(lint, .30), c, (.17, .165, .155))
+    h = k.add(k.add(k.mul(wh, 1.0), k.mul(slub, .30)), k.mul(k.noise(p, 30, 6, .65, .5), .9))
+    out(k, bsdf(k, c, k.lerp(wt, .90, .52), 0, k.bump(h, 1.0, .0019), sheen=.10, coat=k.mul(wt, .16), coat_r=.30))
     m, k = new("stitch")
-    out(k, bsdf(k, (.030, .029, .029), .8))
-    m, k = new("boot")                                      # waxed black leather, scanned grain, under a skin of rain
+    out(k, bsdf(k, (.070, .068, .066), .85))
+    simple("eyelet", (.30, .28, .26), .34, .95, .5, 60, .2, .3)
+    m, k = new("boot")                                      # oiled nubuck gone hard: scanned grain, scuffs through to grey, mud in the creases, a skin of rain
     p = k.obj()
-    v = k.map(p, 5.5)
+    v = k.map(p, 4.2)
     g = grey(k, k.img(ph("fabric_leather_01", "Diffuse"), v, True), .10, .30)
-    c = k.mix(g, (.0075, .0075, .0082), (.030, .029, .029))
-    grain = k.bump(k.img(ph("fabric_leather_01", "Displacement"), v, True), 1.0, .0034, k.bump(k.add(k.noise(p, 34, 3), k.mul(k.noise(k.map(p, (1, 3.2, 1)), 16, 4, .6, .6), .8)), .5, .0042))
-    drops = k.bump(k.mul(k.step(k.voro(p, 165), .30, .10), k.step(k.noise(p, 14, 3), .40, .58)), .8, .0012, grain)
-    out(k, bsdf(k, k.mix(k.step(k.noise(p, 11, 5, .65), .44, .70, 0, .55), c, (.036, .030, .024)), k.lerp(g, .55, .74), 0, grain, coat=.16, coat_r=k.lerp(k.noise(p, 9, 3), .10, .26), coat_n=drops))
+    gh = k.img(ph("fabric_leather_01", "Displacement"), v, True)
+    pt = k.n("ShaderNodeNewGeometry").outputs["Pointiness"]
+    edge, deep = k.step(pt, .51, .58), k.step(pt, .49, .42)
+    sm = smears(k, k.map(p, 3.2))
+    sc = k.step(k.add(k.mul(k.noise(p, 44, 8, .76), .7), k.mul(k.noise(k.map(p, (1, 5, 1)), 26, 6, .7), .3)), .575, .60)
+    c = k.mix(g, (.0060, .0060, .0064), (.031, .030, .029))
+    c = k.mix(k.mul(sm, .42), c, (.055, .050, .044)); c = k.mix(k.mul(sc, .65), c, (.082, .076, .068)); c = k.mix(k.mul(edge, .55), c, (.088, .083, .076))
+    c = k.mix(k.mul(k.m("MAXIMUM", deep, k.step(k.add(k.xyz(p)[2], k.mul(k.noise(p, 30, 5), .05)), .062, .030)), .55), c, (.020, .015, .010))
+    grain = k.bump(k.add(k.add(gh, k.mul(sc, -.4)), k.mul(k.noise(k.map(p, (1, 3.2, 1)), 16, 5, .65, .6), .8)), 1.0, .0032)
+    beads = k.mul(k.step(k.voro(p, 175), .31, .12), k.step(k.noise(p, 15, 4), .44, .58))
+    out(k, bsdf(k, c, k.lerp(k.m("MAXIMUM", sm, sc), .52, .84), 0, grain, coat=k.lerp(beads, .13, .9), coat_r=k.lerp(beads, .26, .04), coat_n=k.bump(beads, .9, .0016, grain)))
     m, k = new("boot_mesh")
     p = k.obj()
-    out(k, bsdf(k, (.016, .016, .016), .7, 0, k.bump(k.voro(p, 330, rand=.2), .9, .002)))
-    simple("boot_rubber", (.013, .012, .012), .48, 0, .4, 30, .5, .3)
-    simple("lace", (.022, .021, .021), .75, 0, .3, 120, .5)
+    w = k.voro(p, 310, rand=.15)
+    out(k, bsdf(k, k.mix(k.step(w, .22, .40), (.050, .049, .048), (.0045, .0045, .0045)), .82, 0, k.bump(w, 1.0, .003)))
+    m, k = new("boot_rubber")
+    p = k.obj()
+    n = k.noise(p, 38, 7, .72)
+    out(k, bsdf(k, k.mix(k.step(n, .42, .66), (.010, .0095, .009), (.060, .048, .036)), k.lerp(n, .50, .85), 0, k.bump(k.noise(p, 130, 5, .7), .8, .002), coat=.12, coat_r=.2))
+    m, k = new("lace")
+    p = k.obj()
+    w = k.m("ABSOLUTE", k.m("SINE", k.mul(k.add(k.xyz(p)[0], k.xyz(p)[1]), 900)))
+    out(k, bsdf(k, k.mix(w, (.008, .008, .008), (.060, .058, .055)), .88, 0, k.bump(w, .9, .0014)))
 
 
 def build_atmos():
@@ -965,16 +1149,26 @@ def build_atmos():
 
 
 def lacquer(name, a, b, wear=.12, rough=.24, coat=.55):
-    """Oiled rosewood: straight dark figure along the longest local axis, worn arrises, old lacquer."""
+    """Hand-polished rosewood after fifty years: scanned worn timber for figure and pores, French
+    polish gone patchy under smears and ring marks, bare matte wood on the arrises."""
     m, k = new(name)
     p = k.obj()
-    v = k.map(p, 1.25, (0, 0, 0), (0, 1.5707963, 0))        # scan grain runs along U: stand it up
-    fig = grey(k, k.img(ph("american_walnut_veneer", "Diffuse"), v, True), .14, .27)
-    fine = k.noise(k.map(p, (170, 170, 6)), 1.4, 3, .6)
-    c = k.mix(fig, a, b)
-    c = k.mix(k.mul(k.step(fine, .52, .74), .55), c, tuple(x * .45 for x in a))
-    c = k.mix(k.step(k.noise(p, 34, 6, .74), .690, .712, 0, wear * 5), c, (.26, .14, .07))
-    out(k, bsdf(k, c, k.lerp(k.noise(p, 7, 4), rough * .7, rough * 1.9), 0, k.bump(k.add(k.mul(fine, .5), k.mul(fig, .5)), .25, .0012), coat=coat, coat_r=.14))
+    R = (0, 1.5707963, 0)                                     # the scans' grain runs along U: stand it up
+    v = k.map(p, 1.15, (0, 0, 0), R)
+    fig = lv(k, gr("wood_table_worn", "Diffuse"), v, 22, 92)
+    fig2 = lv(k, gr("wood_floor_deck", "Diffuse"), k.map(p, .8, (.3, .1, .6), R), 30, 150)
+    ph_, dh = k.img(gr("wood_table_worn"), v, True), k.img(gr("wood_floor_deck"), k.map(p, .8, (.3, .1, .6), R), True)
+    pore = k.noise(k.map(p, (300, 300, 9)), 1.3, 3, .65)
+    c = k.mix(k.add(k.mul(fig, .72), k.mul(fig2, .28)), a, b)
+    c = k.mix(k.mul(k.step(pore, .55, .70), .72), c, tuple(x * .28 for x in a))
+    sm, scr = smears(k, k.map(p, .95)), k.step(k.noise(k.map(p, (6, 85, 85), (0, 0, 0), (.2, .1, .3)), 1.0, 5, .75), .64, .70)
+    c = k.mix(k.mul(sm, .22), c, (.110, .062, .036))                               # dust and old wax sitting in the smears
+    bare = k.step(k.add(k.mul(k.noise(p, 27, 8, .76), .75), k.mul(k.noise(p, 3.1, 4), .25)), .600, .625)
+    c = k.mix(k.mul(bare, min(1, wear * 6)), c, (.185, .092, .044))
+    c = k.mix(k.mul(scr, .35), c, (.16, .085, .045))
+    r_ = k.lerp(k.m("ADD", k.mul(sm, .75), k.mul(k.m("MAXIMUM", bare, scr), .7), clamp=True), rough * 1.35, .72)
+    h = k.sub(k.add(k.add(k.mul(ph_, .8), k.mul(dh, .45)), k.mul(k.noise(p, 210, 4, .6), .15)), k.add(k.mul(k.step(pore, .55, .70), .55), k.mul(scr, .5)))
+    out(k, bsdf(k, c, r_, 0, k.bump(h, .85, .0016), coat=k.lerp(k.m("MAXIMUM", sm, bare), coat * .42, coat * .08), coat_r=k.lerp(sm, .14, .42), coat_n=k.bump(k.add(k.mul(ph_, 1.0), k.mul(k.noise(p, 34, 3), .5)), .5, .0012)))
 
 
 def picture(name, rough=.6, scale=(1, 1, 1), tint=(1, 1, 1), bump=None, coat=0.0, cloth=False, art=None):
@@ -1012,24 +1206,41 @@ def build_interior():
     """#408: Oriental heritage flat."""
     lacquer("rosewood", (.042, .0118, .0066), (.140, .040, .0205))
     lacquer("rosewood_red", (.060, .0125, .0084), (.170, .038, .023), .10, .28, .45)
-    # plum-blossom wallpaper: 1.06 x 1.59 m repeat, damp tide marks above the chair rail
+    # plum-blossom wallpaper: 1.06 x 1.59 m repeat, distemper on rag paper, dead matte, stained by the climate
     m, k = new("wallpaper")
     uv = k.uv()
     x, z, _ = k.xyz(uv)
     c = k.img(tex("home_wallpaper"), k.map(uv, (1 / 1.06, 1 / 1.59, 1)))
-    d = k.mul(k.step(k.add(z, k.mul(k.noise(k.map(uv, (2.2, 2.2, 1)), 2.0, 6, .65), .55)), 1.42, 1.10), .55)
-    c = k.mix(d, c, k.tint(c, (.62, .47, .30)))
-    out(k, bsdf(k, k.tint(c, (.64, .565, .52)), k.lerp(k.noise(uv, 5, 4), .5, .8), 0, k.bump(k.add(k.noise(uv, 260, 3), k.mul(k.noise(uv, 5, 3), 2.0)), .35, .0014)))
-    # herringbone teak from the parquet scan, oiled dark and worn along the walking line
+    fib, plh = k.img(gr("rough_linen"), k.map(uv, 3.1), False), k.img(gr("Plaster007"), k.map(uv, .62), False)
+    pld = lv(k, gr("Plaster007", "Diffuse"), k.map(uv, .62), 120, 235, False)
+    n1 = k.noise(uv, 1.7, 8, .70)
+    tide_v = k.add(k.mul(n1, .8), k.mul(z, .10))
+    ring = k.step(k.m("ABSOLUTE", k.sub(tide_v, .505)), .016, .003)                      # brown tide lines where damp stopped
+    damp = k.step(tide_v, .50, .57)
+    top = k.step(k.add(z, k.mul(k.noise(k.map(uv, (3.2, 1.1, 1)), 1.0, 7, .7), .9)), 2.55, 3.05)      # leaks from the cornice
+    c = k.tint(c, k.mix(pld, (.70, .62, .52), (1.10, 1.08, 1.05)))
+    c = k.mix(k.mul(damp, .30), c, k.tint(c, (.70, .56, .38))); c = k.mix(k.mul(ring, .42), c, (.150, .082, .036)); c = k.mix(k.mul(top, .60), c, k.tint(c, (.50, .37, .22)))
+    c = k.tint(c, k.mix(k.noise(uv, 330, 4, .75), (.80, .79, .77), (1.18, 1.18, 1.18)))    # fibres and pigment grain
+    spot = smears(k, k.map(uv, .9), False)
+    c = k.mix(k.mul(spot, .15), c, (.150, .098, .055))
+    seam = k.m("ABSOLUTE", k.sub(k.m("FRACT", k.add(k.mul(x, 1 / .53), .5)), .5))
+    lift = k.mul(k.step(seam, .030, .001), k.step(k.noise(k.map(uv, (.6, 2.6, 1)), 2.0, 4), .44, .62))      # edges of the drops curling away
+    c = k.mix(k.mul(k.step(seam, .0045, .0012), .75), c, (.055, .034, .018))
+    h = k.add(k.add(k.mul(fib, .85), k.mul(plh, 1.5)), k.add(k.mul(lift, 3.4), k.mul(k.noise(uv, 7, 5, .6), 1.6)))
+    out(k, bsdf(k, k.tint(c, (.88, .775, .67)), k.lerp(spot, .82, .95), 0, k.bump(h, 1.0, .0021), sheen=.12))
+    # herringbone teak from the parquet scan: oil worn through along the walking line, scuffs and dull wax everywhere
     m, k = new("parquet")
     p = k.obj()
     v = k.map(p, .62)
     c = k.img(ph("herringbone_parquet", "Diffuse"), v)
-    c = k.tint(k.mix(.72, c, c, "MULTIPLY"), (1.12, .60, .34))
-    w = k.step(k.noise(p, 1.4, 6, .65), .40, .72)
-    c = k.mix(k.mul(w, .35), c, (.045, .024, .012))
-    h = k.img(ph("herringbone_parquet", "Displacement"), v)
-    out(k, bsdf(k, c, k.lerp(w, k.mul(k.img(ph("herringbone_parquet", "Rough"), v), .55), .50), 0, k.bump(h, .8, .0025), coat=.35, coat_r=.18))
+    c = k.tint(k.mix(.72, c, c, "MULTIPLY"), (1.06, .58, .345))
+    fg = lv(k, gr("wood_floor_deck", "Diffuse"), k.map(p, 1.1, (.2, 0, 0), (0, 0, .7853982)), 30, 150)
+    c = k.tint(c, k.mix(fg, (.68, .66, .64), (1.26, 1.24, 1.2)))
+    w = k.step(k.noise(p, 1.4, 8, .70), .40, .66)
+    sm = smears(k, k.map(p, .7), False)
+    c = k.mix(k.mul(w, .45), c, (.040, .023, .013)); c = k.mix(k.mul(sm, .26), c, (.105, .062, .038))
+    h = k.add(k.img(ph("herringbone_parquet", "Displacement"), v), k.mul(k.img(gr("wood_table_worn"), k.map(p, 1.6), True), .35))
+    out(k, bsdf(k, c, k.lerp(k.m("MAXIMUM", w, sm), k.mul(k.img(ph("herringbone_parquet", "Rough"), v), .75), .78), 0, k.bump(h, .95, .0026), coat=k.lerp(sm, .22, .03), coat_r=k.lerp(sm, .16, .40)))
     # cream octagons with bottle-green diamonds, ochre border strips drawn as geometry
     m, k = new("foyer_tile")
     p = k.obj()
@@ -1039,14 +1250,19 @@ def build_interior():
     ax, ay = k.m("ABSOLUTE", fx), k.m("ABSOLUTE", fy)
     corner = k.add(ax, ay)                                   # 1.0 at the tile corner
     dia = k.step(corner, .775, .785)
-    gr = k.m("MAXIMUM", k.mul(k.step(k.m("MAXIMUM", ax, ay), .478, .487), k.sub(1.0, dia)), k.step(k.m("ABSOLUTE", k.sub(corner, .775)), .022, .012))
+    gt = k.m("MAXIMUM", k.mul(k.step(k.m("MAXIMUM", ax, ay), .478, .487), k.sub(1.0, dia)), k.step(k.m("ABSOLUTE", k.sub(corner, .775)), .022, .012))
     cell = k.xyz(k.n("ShaderNodeTexWhiteNoise", {"Vector": k.n("ShaderNodeVectorMath", {0: k.map(p, (1 / s_, 1 / s_, 0))}, operation="FLOOR").outputs[0]}, noise_dimensions="3D").outputs[1])
     c = k.mix(cell[0], (.46, .365, .225), (.60, .49, .32))
     c = k.mix(dia, c, k.mix(cell[1], (.012, .050, .030), (.026, .085, .050)))
-    c = k.mix(gr, c, (.115, .075, .040))
+    c = k.mix(gt, c, (.075, .048, .026))
     ware = k.step(k.noise(p, 2.4, 6, .66), .44, .74)
     c = k.mix(k.mul(ware, .5), c, (.11, .066, .032))
-    out(k, bsdf(k, c, k.lerp(ware, .10, .42), 0, k.bump(k.sub(k.mul(k.noise(p, 40, 3), .12), gr), .6, .0016), coat=.4, coat_r=.08))
+    sm = smears(k, k.map(p, .9), False)
+    c = k.mix(k.mul(sm, .34), c, (.095, .062, .034))
+    c = k.tint(c, k.mix(k.noise(p, 130, 5, .72), (.80, .79, .77), (1.16, 1.16, 1.16)))
+    pit = k.step(k.noise(p, 85, 6, .75), .66, .70)
+    c = k.mix(k.mul(pit, .8), c, (.055, .036, .020))
+    out(k, bsdf(k, c, k.lerp(k.m("MAXIMUM", ware, sm), .24, .74), 0, k.bump(k.sub(k.add(k.mul(k.noise(p, 40, 5, .7), .30), k.mul(k.img(gr("Plaster007"), k.map(p, 1.4), False), .30)), k.add(gt, k.mul(pit, .5))), .9, .0019), coat=k.lerp(sm, .30, .03), coat_r=k.lerp(sm, .10, .42)))
     simple("border_ochre", (.40, .205, .060), .28, 0, .4, 14, .2)
     picture("porcelain", .10, (2.0, 3.0, 1), (.92, .95, 1.0), coat=1.0)
     picture("porcelain_tall", .10, (2.0, 1.6, 1), (.92, .95, 1.0), coat=1.0, art="porcelain")
@@ -1060,42 +1276,85 @@ def build_interior():
     th = k.noise(p, 900, 2, .6)                              # crochet thread: soft edge, relief, a little see-through
     c = k.mix(k.step(a, .10, .55), (.80, .74, .62), c)
     out(k, bsdf(k, k.tint(c, k.mix(th, (.86, .78, .64), (1.25, 1.17, 1.02))), .9, 0, k.bump(k.add(a, k.mul(th, .6)), .9, .0016), alpha=k.m("MAXIMUM", k.mul(k.step(a, .08, .60), .97), k.mul(k.step(k.voro(p, 420, rand=.25), .30, .46), .62)), sheen=.4))
-    m, k = new("cushion")
-    x, y, _ = k.xyz(k.uv())
-    w = k.m("ABSOLUTE", k.m("SINE", k.mul(x, 95)))
-    out(k, bsdf(k, k.mix(k.pow(w, .5), (.075, .018, .011), (.235, .066, .036)), .85, 0, k.bump(w, .6, .003), sheen=.4))
+    m, k = new("cushion")                                   # needlecord on a linen ground, sat on for years
+    uv = k.uv()
+    x, y, _ = k.xyz(uv)
+    rib = k.m("ABSOLUTE", k.m("SINE", k.add(k.mul(x, 520), k.mul(k.noise(uv, 9, 3), 2.2))))
+    li, crease = k.img(gr("rough_linen"), k.map(uv, 5.0), False), k.noise(k.map(uv, (1, .6, 1)), 6.5, 6, .62, .8)
+    c = k.mix(k.mul(k.pow(rib, .7), k.lerp(li, .55, 1.0)), (.058, .015, .009), (.255, .068, .035))
+    c = k.mix(k.mul(k.step(k.noise(uv, 8, 6, .7), .50, .72), .4), c, (.200, .085, .052))
+    out(k, bsdf(k, c, .92, 0, k.bump(k.add(k.add(k.mul(rib, .5), k.mul(li, .45)), k.mul(crease, 5.0)), 1.0, .0026), sheen=.35))
     m, k = new("celadon")                                  # crackled jade-green glaze
     p = k.obj()
     ed = k.voro(p, 34, feature="DISTANCE_TO_EDGE")
     c = k.mix(k.noise(p, 9, 3), (.225, .315, .215), (.36, .45, .315))
     c = k.mix(k.step(ed, .022, .004), c, (.085, .105, .065))
     out(k, bsdf(k, c, .14, coat=1.0, coat_r=.04, sss=.05))
-    m, k = new("terrazzo")
+    m, k = new("terrazzo")                                  # marble chips of three sizes in stained cement, polish long gone
     p = k.obj()
-    a, b = k.voro(p, 74, "Color"), k.voro(p, 74)
-    q = k.xyz(a)
-    chip = k.mix(k.step(q[0], .33, .34), (.105, .060, .036), k.mix(k.step(q[0], .66, .67), (.46, .37, .25), (.24, .20, .15)))
-    c = k.mix(k.step(b, .42, .50), chip, (.36, .29, .20))
-    out(k, bsdf(k, c, .22, coat=.4, coat_r=.1))
-    m, k = new("mosaic_green")                             # 29 mm sea-green and cream chequer
+    wob = k.n("ShaderNodeVectorMath", {0: p, 1: k.n("ShaderNodeVectorMath", {0: k.noise(p, 60, 4, .6, color=True), "Scale": .0075}, operation="SCALE").outputs[0]}, operation="ADD").outputs[0]
+    pal = lambda q: k.mix(k.step(q[0], .24, .25), (.066, .040, .027), k.mix(k.step(q[0], .46, .47), (.215, .105, .062), k.mix(k.step(q[0], .68, .69), (.300, .245, .180), k.mix(k.step(q[0], .87, .88), (.485, .405, .295), (.135, .118, .100)))))
+    c = k.mix(k.img(gr("Concrete049"), k.map(p, 5.0), True), (.225, .160, .104), (.400, .305, .212))
+    relief = k.mul(k.noise(p, 240, 4, .7), .3)
+    for sc, th, seed in ((165, .30, .0), (88, .36, .37), (47, .335, .71)):
+        q_ = k.map(wob, 1, (seed, seed * 2, seed * 3))
+        d, cc = k.voro(q_, sc), k.xyz(k.voro(q_, sc, "Color"))
+        chip = k.mul(k.step(d, th, th * .90), k.step(cc[2], .26, .30))
+        vein = k.tint(pal(cc), k.mix(k.noise(p, 150, 5, .7), (.70, .70, .70), (1.25, 1.25, 1.25)))
+        c = k.mix(chip, c, vein); relief = k.add(relief, k.mul(chip, .35))
+    sm = smears(k, k.map(p, 1.2))
+    st_ = k.step(k.noise(p, 6.5, 8, .72), .50, .70)
+    c = k.mix(k.mul(st_, .50), c, k.tint(c, (.44, .33, .21))); c = k.mix(k.mul(sm, .28), c, (.090, .058, .034))      # tea, soy and oil
+    out(k, bsdf(k, c, k.lerp(sm, .34, .74), 0, k.bump(relief, .8, .0011), coat=k.lerp(sm, .30, .04), coat_r=k.lerp(k.noise(p, 9, 4), .10, .34)))
+    m, k = new("mosaic_green")                             # 29 mm sage, celadon and putty tiles laid out of the box, forty years of frying behind them
     uv = k.uv()
     s2 = 1 / .029
     u, v, _ = k.xyz(k.map(uv, s2))
     fx, fy = k.m("FRACT", u), k.m("FRACT", v)
     ed = k.m("MINIMUM", k.m("MINIMUM", fx, k.sub(1.0, fx)), k.m("MINIMUM", fy, k.sub(1.0, fy)))
     q = k.xyz(k.n("ShaderNodeTexWhiteNoise", {"Vector": k.comb(k.m("FLOOR", u), k.m("FLOOR", v), 0)}, noise_dimensions="3D").outputs[1])
-    ch = k.m("FLOORED_MODULO", k.add(k.m("FLOOR", u), k.m("FLOOR", v)), 2.0)
-    c = k.mix(ch, k.mix(q[0], (.085, .180, .115), (.180, .290, .190)), k.mix(q[1], (.46, .42, .28), (.60, .55, .38)))
-    gr = k.step(ed, .055, .035)
-    c = k.mix(gr, c, (.17, .135, .085))
-    c = k.mix(k.step(k.noise(uv, 5, 5, .65), .5, .8, 0, .5), c, (.14, .085, .035))
-    out(k, bsdf(k, c, k.lerp(q[2], .08, .24), 0, k.bump(k.sub(k.mul(q[2], .25), gr), .7, .0016), coat=.5, coat_r=.06))
+    ch = k.m("FLOORED_MODULO", k.add(k.add(k.m("FLOOR", u), k.m("FLOOR", v)), k.m("GREATER_THAN", q[2], .80)), 2.0)
+    c = k.mix(ch, k.mix(q[0], (.120, .180, .120), (.225, .285, .195)), k.mix(q[1], (.285, .270, .185), (.430, .395, .275)))
+    c = k.tint(c, k.mix(k.noise(uv, 120, 5, .7), (.84, .84, .84), (1.12, 1.12, 1.12)))
+    gt = k.step(k.add(ed, k.mul(k.sub(k.noise(uv, 95, 4), .5), .035)), .066, .040)
+    grease = k.step(k.add(k.noise(uv, 3.6, 8, .70), k.mul(k.step(v, 24.0, 2.0), .10)), .48, .68)
+    c = k.mix(gt, c, k.mix(grease, (.115, .092, .060), (.045, .030, .018)))
+    c = k.mix(k.mul(grease, .52), c, (.140, .088, .036))
+    chipd = k.mul(k.step(k.noise(uv, 24, 7, .75), .660, .675), .9)
+    c = k.mix(chipd, c, (.150, .125, .092))
+    sm = smears(k, k.map(uv, 1.1), False)
+    out(k, bsdf(k, c, k.lerp(k.m("MAXIMUM", k.m("MAXIMUM", gt, chipd), sm), k.lerp(q[2], .16, .34), .78), 0, k.bump(k.sub(k.sub(k.add(k.mul(q[2], .45), k.mul(k.noise(uv, 40, 3), .35)), gt), chipd), .9, .0019), coat=k.lerp(k.m("MAXIMUM", sm, gt), .42, .03), coat_r=k.lerp(grease, .09, .30)))
     m, k = new("coir")
     p = k.obj()
-    h = k.noise(p, 330, 3, .7)
-    out(k, bsdf(k, k.mix(h, (.050, .024, .010), (.235, .125, .055)), .95, 0, k.bump(h, 1.0, .006)))
+    f1, f2 = k.noise(k.map(p, (60, 420, 200), (0, 0, 0), (0, 0, .5)), 1.0, 4, .7), k.noise(k.map(p, (420, 70, 200), (0, 0, 0), (0, 0, .3)), 1.0, 4, .7)
+    h = k.m("MAXIMUM", f1, f2)                               # crossing fibres
+    c = k.mix(k.step(h, .42, .72), (.030, .014, .006), (.300, .165, .075))
+    c = k.mix(k.mul(k.step(k.noise(p, 7, 6, .7), .46, .68), .6), c, (.045, .030, .020))
+    out(k, bsdf(k, c, .97, 0, k.bump(h, 1.0, .007), sheen=.15))
     simple("teak_bent", (.115, .045, .018), .30, 0, .35, 16, .1)
-    simple("clay_pot", (.27, .095, .040), .42, 0, .45, 14, .4)
+    m, k = new("clay_pot")                                  # coarse stoneware: iron specks, thumbed slip, soot climbing from the flame
+    p = k.obj()
+    _, _, z = k.xyz(p)
+    gn, sp = k.noise(p, 75, 8, .74), k.voro(p, 330)
+    c = k.mix(k.noise(p, 7, 7, .68), (.120, .044, .020), (.300, .118, .050))
+    c = k.tint(c, k.mix(gn, (.66, .64, .62), (1.32, 1.30, 1.26))); c = k.mix(k.step(sp, .20, .12), c, (.030, .016, .010))
+    soot = k.step(k.add(z, k.mul(k.sub(k.noise(k.map(p, (1, 1, .4)), 24, 6, .7), .5), .085)), W.HALL_Z + 1.098, W.HALL_Z + 1.040)
+    c = k.mix(k.mul(soot, .90), c, (.0085, .0070, .0060))
+    out(k, bsdf(k, c, k.lerp(k.noise(p, 11, 5), .52, .88), 0, k.bump(k.add(gn, k.mul(k.step(sp, .2, .12), -.6)), .95, .0021), coat=k.mul(k.step(k.noise(p, 6, 4), .5, .62), .22), coat_r=.26))
+    m, k = new("stove_enamel")                              # cream enamel: burnt grease baked on round the ring, chips, rust at every edge
+    p = k.obj()
+    x, y, z = k.xyz(p)
+    bx, by = k.sub(x, -1.24), k.sub(y, 4.81)
+    rd = k.m("SQRT", k.add(k.mul(bx, bx), k.mul(by, by)))
+    nn, fine = k.noise(p, 19, 8, .74), k.noise(p, 80, 6, .72)
+    burn = k.mul(k.step(k.add(rd, k.mul(k.sub(nn, .5), .10)), .185, .075), k.step(z, W.HALL_Z + .930, W.HALL_Z + .985))
+    drip = k.mul(k.step(k.noise(k.map(p, (34, 34, 3.2)), 1.0, 7, .7), .50, .66), k.step(k.noise(p, 5, 4), .36, .58))
+    sm = smears(k, k.map(p, 2.6))
+    chip = k.step(k.add(k.mul(nn, .6), k.mul(fine, .4)), .580, .592)
+    c = k.mix(k.noise(p, 9, 5), (.330, .275, .185), (.520, .455, .330))
+    c = k.mix(k.mul(sm, .50), c, (.150, .092, .042)); c = k.mix(k.mul(drip, .72), c, (.085, .042, .014)); c = k.mix(k.mul(burn, .93), c, k.mix(fine, (.012, .008, .006), (.075, .036, .014)))
+    c = k.mix(chip, c, k.mix(fine, (.030, .016, .010), (.155, .062, .024)))
+    out(k, bsdf(k, c, k.lerp(k.m("MAXIMUM", k.m("MAXIMUM", chip, burn), sm), .26, .80), 0, k.bump(k.add(k.sub(k.mul(drip, .5), chip), k.mul(k.mul(burn, fine), 1.2)), .95, .0017), coat=k.lerp(k.m("MAXIMUM", burn, sm), .40, .02), coat_r=.14))
     simple("enamel_cream", (.55, .47, .32), .28, 0, .5, 9, .1)
     simple("jade_glass", (.035, .13, .055), .08)
     simple("lamp_black", (.012, .011, .010), .30)

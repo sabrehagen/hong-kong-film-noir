@@ -66,31 +66,36 @@ def wall(g, a, b, holes=(), h=CL, wains=True, red=False):
 
 
 def lattice(g, m, w, h, nx, nz, solid, r=.0105, mat="rosewood"):
-    """Stepped "bu bu jin" lattice in local XZ (origin lower left). solid(i, j) marks the
-    cells that carry pattern. Every bar ends on another bar: rails run through where the
-    band is horizontal, stiles where it is vertical, and the short pieces break joint."""
+    """Stepped "bu bu jin" lattice in local XZ (origin lower left). solid(i, j) marks the cells that carry
+    pattern. Bars follow the contours of the distance to the opening, one inside the other, and short struts
+    tie each contour to the next: every bar is mortised into another bar or into the frame at both ends."""
     cx, cz, mt = w / nx, h / nz, M(mat)
-    on = lambda i, j: 0 <= i < nx and 0 <= j < nz and solid(i, j)
-    side = lambda i, j: min(i, nx - 1 - i) <= min(j, nz - 1 - j)              # this cell belongs to an upright band
+    D = {(i, j): None if solid(i, j) else 0 for i in range(nx) for j in range(nz)}
+    open_ = [c for c, v in D.items() if v == 0]
+    q = list(open_)
+    while q:                                                  # city-block distance to the opening
+        i, j = q.pop(0)
+        for c in ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)):
+            if c in D and D[c] is None:
+                D[c] = D[i, j] + 1; q.append(c)
+    at = lambda i, j: D.get((i, j), -1)
     for i in range(nx + 1):
         for j in range(nz + 1):
             for hor in (0, 1):
                 if (hor and i == nx) or (not hor and j == nz):
                     continue
-                p, q = ((i, j), (i, j - 1)) if hor else ((i, j), (i - 1, j))
-                a, b = on(*p), on(*q)
-                if not (a or b):
+                a, b = (at(i, j), at(i, j - 1)) if hor else (at(i, j), at(i - 1, j))
+                if (a in (0, -1) and b in (0, -1)):
                     continue
-                rim = a != b
-                if not rim:
-                    up = side(*p) and side(*q)
-                    if hor and up and (min(i, nx - 1 - i) + j) % 2:
-                        continue
-                    if not hor and not up and (min(i, nx - i) + j) % 2:
+                rim = 0 in (a, b) or -1 in (a, b)
+                if a == b and open_ and (min(i, nx - i) + 2 * min(j, nz - j)) % 3:      # a strut only here and there
+                    continue
+                if not open_ and not rim and (i + j) % 2:     # solid panel: broken-joint grid
+                    if hor and 0 < i < nx - 1 and (i + j) % 4 == 1:
                         continue
                 k = 1.45 if rim else 1.0
                 c = ((i + .5) * cx, 0, j * cz) if hor else (i * cx, 0, (j + .5) * cz)
-                g.box(c, (cx + 2 * r * k, .034 * k, 2 * r * k) if hor else (2 * r * k, .034 * k - .0016, cz - 2 * r * k), mt, m, bev=.003)
+                g.box(c, (cx + 2 * r * k, .034 * k, 2 * r * k) if hor else (2 * r * k, .034 * k - .0016, cz + 2 * r * k), mt, m, bev=.003)
 
 
 def casing(g, x0, x1, y, h, t=.16, w=.12, ax="x"):
@@ -609,7 +614,7 @@ def rear_room(coll):
     rw, br, st = M("rosewood"), M("brass"), M("stainless")
     U = T((rx0 + xf) / 2, (y0 + y1) / 2, 0) @ Rz(90)
     cabinet(g, U, y1 - y0, xf - rx0, .86, [(.24, "ddddddd"), (.76, "cccccccc")], legs=.02, top=.010)
-    g.box(((rx0 + xf) / 2 + .012, (y0 + y1) / 2, .882), (xf - rx0 + .035, y1 - y0 + .01, .044), M("terrazzo"), bev=.008)
+    g.box(((rx0 + xf) / 2 + .012, (y0 + y1) / 2, .882), (xf - rx0 + .035, y1 - y0 + .01, .044), M("terrazzo"), bev=.019)
     ZW = 1.68                                                 # underside of the wall units
     hb = ZW + .02 - .904
     g.quad((rx0 + .006, y0 - .02, .904), (rx0 + .006, y1, .904), (rx0 + .006, y1, ZW + .02), (rx0 + .006, y0 - .02, ZW + .02), M("mosaic_green"), ((0, 0), (y1 - y0, 0), (y1 - y0, hb), (0, hb)))
@@ -657,8 +662,8 @@ def rear_room(coll):
     g.lathe([(.0001, .010), (.034, .010), (.034, 0), (.038, 0), (.070, .034), (.090, .070), (.092, .074), (.086, .072), (.064, .036), (.0001, .018)], M("porcelain"), 36, T(cx + .10, y0 + .80, zc))
     # twin-knob gas ring, blue flame, clay kettle
     m = T(cx + .06, y0 + 1.12, zc) @ Rz(90)
-    en = M("enamel_cream")
-    g.box((0, 0, .052), (.33, .28, .080), en, m, bev=.012); g.box((0, 0, .094), (.29, .24, .006), st, m, bev=.002)
+    en = M("stove_enamel")
+    g.box((0, 0, .052), (.33, .28, .080), en, m, bev=.012); g.box((0, -.139, .092), (.334, .006, .010), M("steel_rust"), m, bev=.002); g.box((0, 0, .094), (.29, .24, .006), st, m, bev=.002)
     for sx in (-1, 1):
         for sy in (-1, 1):
             g.lathe([(.014, 0), (.012, .014)], M("trim_black"), 12, m @ T(sx * .14, sy * .115, 0))

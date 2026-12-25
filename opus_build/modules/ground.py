@@ -50,7 +50,7 @@ def paver_mesh(name, L, B, mat, seed, chips=1, blister=None):
             for j in range(ny):
                 x, y = (i + .5) / nx * L - hx, (j + .5) / ny * B - hy
                 k = 1 if r.random() > .05 else .35
-                g.lathe([(.0165, 0), (.0150, .0030 * k), (.0115, .0048 * k), (.0055, .0054 * k), (.0001, .0055 * k)], mat, 14, T(x, y, 0))
+                g.lathe([(.0182, -.0004), (.0174, .0014 * k), (.0160, .0032 * k), (.0135, .0049 * k), (.0100, .0060 * k), (.0055, .0066 * k), (.0001, .0068 * k)], mat, 22, T(x, y, 0))
     return g.mesh(name, 35)
 
 
@@ -128,28 +128,29 @@ def build(coll):
     g.obj("PAVE_bed", coll)
     # pavers
     tree = scatter_nodes()
-    pv = lib("LIB_pavers", [paver_mesh(f"paver_{i}", .1965, .0965, M("paver"), i, 1.3 if i < 6 else .4) for i in range(10)])
+    pv = lib("LIB_pavers", [paver_mesh(f"paver_{i}", .1935, .0935, M("paver"), i, 1.3 if i < 6 else .4) for i in range(10)] + [paver_mesh(f"paver_half_{i}", .0935, .0935, M("paver"), 20 + i, 1.0) for i in range(4)])
     pts, rot, tone, var = [], [], [], []
 
     def field(x0, x1, y0, y1, lim=None, across=False):
-        """Running bond. `across` turns the bricks 90 degrees (courses step along x)."""
+        """Running bond, every course closed with half bricks. `across` turns the bricks 90 degrees (courses step along x)."""
         du, dv = (y1 - y0, x1 - x0) if across else (x1 - x0, y1 - y0)
         for j in range(int(round(dv / .1))):
-            for i in range(int(du / .2) + across):
-                u, v = (i + .5 + (.5 if j % 2 else 0) - .5 * across) * .2, (j + .5) * .1
-                x, y = (x0 + v, y0 + u) if across else (x0 + u, y0 + v)
-                if across and y > y1 - .02:
-                    continue
+            v, u = (j + .5) * .1, 0.0
+            while u < du - .06:
+                half = (u == 0 and j % 2) or du - u < .16
+                L = .1 if half else .2
+                x, y = (x0 + v, y0 + u + L / 2) if across else (x0 + u + L / 2, y0 + v)
+                u += L
                 if lim and y < lim(x) - .15:
                     continue
                 sag = .004 * math.sin(x * 1.1 + y * 2) + .003 * math.sin(x * 3.1 - y * 1.7)
                 sk = r.random() < .05
-                pts.append((x + r.gauss(0, .0007), y + r.gauss(0, .0007), sag + r.gauss(0, .0013) - (r.uniform(.003, .008) if sk else 0)))
-                rot.append((r.gauss(0, .008) * (2.5 if sk else 1), r.gauss(0, .005) * (2.5 if sk else 1), r.gauss(0, .004) + (math.pi if r.random() < .5 else 0) + (math.pi / 2 if across else 0)))
-                tone.append(min(1, max(0, r.gauss(.5, .24))))
-                var.append(r.randrange(10))
+                pts.append((x + r.gauss(0, .0008), y + r.gauss(0, .0008), sag + r.gauss(0, .0014) - (r.uniform(.003, .008) if sk else 0)))
+                rot.append((r.gauss(0, .008) * (2.5 if sk else 1), r.gauss(0, .005) * (2.5 if sk else 1), r.gauss(0, .006) + (math.pi if r.random() < .5 else 0) + (math.pi / 2 if across else 0)))
+                tone.append(min(1, max(0, r.gauss(.5, .26))))
+                var.append(10 + r.randrange(4) if half else r.randrange(10))
     field(-15, 1.2, -5.65, 3.95, near_limit)
-    field(1.25, 62, .55, 4.15, near_limit, across=True)     # kerbside run laid across the footway
+    field(1.2, 62, .55, 4.15, near_limit, across=True)     # kerbside run laid across the footway
     field(-18, 62, 10.8, 13.9)
     scatter("PAVE_ecopavers", coll, tree, pv, pts, rot, tone, var)
     # tactile strip along the near kerb

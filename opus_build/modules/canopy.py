@@ -67,7 +67,8 @@ def coin():
     Z += np.where(ins, .050 * rise(dist / .055) - ribs * rise(dist / .05), 0)
     qc = np.hypot(X, Y + .34)
     Z += .034 * rise((qc - .235) / .02) * rise((.330 - qc) / .02) - .012 * (qc < .235) * rise((.235 - qc) / .02)
-    g.grid(np.stack([X, Y, Z], -1), gl)
+    cell = ins[:-1, :-1] & ins[1:, 1:]
+    g.grid(np.stack([X, Y, Z], -1), gl, mask=~cell); g.grid(np.stack([X, Y, Z], -1), M("bat_red"), mask=cell)      # the bat is enamelled over the gilt
     g.tube([(x, y, .07) for x, y in ring(R - .015, 64)], .010, M("neon_gold"), 7, closed=True)
     cy = -.34
     g.box((0, cy, .045), (.17, .17, .03), M("trim_black")); 
@@ -77,10 +78,10 @@ def coin():
         for d in (-.03, 0, .03):
             g.box((.19 * math.cos(a) + (0 if q % 2 == 0 else d), cy + .19 * math.sin(a) + (d if q % 2 == 0 else 0), .05), (.055 if q % 2 == 0 else .012, .012 if q % 2 == 0 else .055, .02), gl)
     B = [tuple(q) for q in bt]
-    g.tube([(x, y, .092) for x, y in B], .0105, M("neon_red"), 7, closed=True)
+    g.tube([(x, y, .092) for x, y in B], .0105, M("neon_bat"), 7, closed=True)
     for sx in (-1, 1):                                       # wing bones, eyes
-        g.tube([(sx * .10, .38, .092), (sx * .30, .40, .092), (sx * .52, .22, .092)], .006, M("neon_red"), 5)
-        g.tube([(sx * .16, .36, .092), (sx * .34, .34, .092), (sx * .36, .17, .092)], .006, M("neon_red"), 5)
+        g.tube([(sx * .10, .38, .092), (sx * .30, .40, .092), (sx * .52, .22, .092)], .006, M("neon_bat"), 5)
+        g.tube([(sx * .16, .36, .092), (sx * .34, .34, .092), (sx * .36, .17, .092)], .006, M("neon_bat"), 5)
     return g
 
 
