@@ -7,7 +7,7 @@ the feet plant while walking. Local axes: +Y forward, origin on the ground.
 import math, random
 import bpy
 import numpy as np
-from mathutils import Matrix, Vector
+from mathutils import Matrix, Vector, noise
 from core import world as W
 from core.geo import Geo, T, Rz, Rx, S, fcurves
 from core.mats import M
@@ -131,13 +131,17 @@ def leg_cloth(side, seed):
             t = j / (m - 1)
             z = z0 + (z1 - z0) * t
             r = .0560 + .017 * min(1, (z - z0) / .22) + .024 * max(0, (z - .30) / .7)
-            f = nz(a, z * 1.1, seed) * .0075
-            f -= .0135 * abs(math.sin(z * 33 + 1.9 * math.sin(a * 1.0 + seed) + .9 * math.sin(3 * a))) ** 3   # pinched drag lines
-            f += .0085 * math.sin(z * 50 + 2.4 * math.sin(a + seed) + 1.3 * math.sin(2 * a)) * (.30 + .70 * max(0, math.sin(a + seed)))
+            # drape: ridged noise sheared round the leg gives irregular diagonal drag lines
+            c_, s_ = math.cos(a), math.sin(a)
+            tw = .55 * math.sin(a + seed)
+            n1 = noise.noise(Vector((c_ * 1.15 + seed, s_ * 1.15, z * 7.5 + tw)))
+            n2 = noise.noise(Vector((c_ * 2.3 - seed, s_ * 2.3 + 4, z * 16 + 1.6 * tw)))
+            n3 = noise.noise(Vector((c_ * 4.6, s_ * 4.6 + seed, z * 34 + 2.2 * tw)))
+            f = .0150 * (.42 - abs(n1) * 1.9) + .0085 * (.40 - abs(n2) * 1.8) + .0034 * n3
             q = math.exp(-((z - z0) / .080) ** 2)              # fabric stacks above the boot
-            f += q * (.0105 * math.sin((z - z0) * 120 + 1.7 * math.sin(a + 1) + .8 * math.sin(2 * a + seed)) + .003)
+            f += q * (.0080 * math.sin((z - z0) * 120 + 1.7 * math.sin(a + 1) + .8 * math.sin(2 * a + seed)) + .003)
             kq = math.exp(-((z - KNEE) / .09) ** 2)            # knee break
-            f += kq * .009 * math.sin(z * 92 + 2.2 * math.cos(a - .5) + seed)
+            f += kq * .004 * math.sin(z * 92 + 2.2 * math.cos(a - .5) + seed)
             yc = .050 + .018 * t
             row.append((math.cos(a) * (r + f), yc + math.sin(a) * (r + f) * 1.10, z + .007 * math.sin(a * 2 + seed) * (1 - t) ** 4))
         P.append(row)

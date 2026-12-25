@@ -44,6 +44,13 @@ SIGNS = {
     "teahouse": sign(3.3, 1.05, "board_red", [
         row("大來茶樓", "kai", 0.62, 0, 0, DR, 0.74, neon=nR)], border=dict(c=nG, inset=0.07, step=0.0, n=1)),
     "ngaap": sign(0.95, 0.95, "board_red", [row("押", "brush", 0.80, 0, 0, DR, 0.9, neon=nR)]),
+    # --- receding corridor: distinct small businesses, one sign each side only ---
+    "far_mahjong": sign(1.9, 0.95, "board_red", [row("麻雀", "kai", 0.64, 0, 0, DR, 0.78, neon=nR)], border=dict(c=nG, inset=0.06, step=0.0, n=1)),
+    "far_hotel": sign(1.9, 0.95, "board_green", [row("酒店", "kai", 0.64, 0, 0, DG, 0.78, neon=nG)], border=dict(c=nR, inset=0.06, step=0.0, n=1)),
+    "far_noodle": sign(1.9, 0.95, "board_dark", [row("麵家", "kai", 0.64, 0, 0, GD, 0.78, neon=nY)], border=dict(c=nR, inset=0.06, step=0.0, n=1)),
+    "far_sauna": sign(1.0, 1.9, "board_crimson", [row("桑拿", "kai", 0.64, 0, 0, DR, 0.80, True, neon=nR)], border=dict(c=nY, inset=0.06, step=0.0, n=1)),
+    "far_tea": sign(1.0, 1.9, "board_green", [row("涼茶", "kai", 0.64, 0, 0, DG, 0.80, True, neon=nG)], border=dict(c=nY, inset=0.06, step=0.0, n=1)),
+    "far_salon": sign(1.9, 0.95, "board_red", [row("髮廊", "kai", 0.64, 0, 0, DR, 0.78, neon=nR)], border=dict(c=nW, inset=0.06, step=0.0, n=1)),
     # --- lightboxes -----------------------------------------------------------
     "siumei_v": sign(1.10, 2.00, IV, [row("燒味", "kai", 0.72, 0, 0, R, 0.84, True)]),
     "kamwah_big": sign(4.1, 1.75, IV, [

@@ -40,8 +40,6 @@ def ngaap_tubes(g, x, y, k):
     s = spec("ngaap")
     for t in s["tubes"]:
         g.tube([(x + a * k, y + b * k, .05) for a, b in t["p"]], .0085, M("neon_red"), 6, closed=True)
-    h = .475 * k
-    g.quad((x - h, y - h, .012), (x + h, y - h, .012), (x + h, y + h, .012), (x - h, y + h, .012), M("sg_ngaap"))
 
 
 def coin():
@@ -78,7 +76,7 @@ def gourd(k=1.0):
     P = P if A > 0 else P[::-1]
     big = [(x * 1.07, y * 1.06) for x, y in P]
     g.prism(big, .16, M("steel_case"), T(0, 0, -.16))
-    g.prism([(x * 1.03, y * 1.03) for x, y in P], .006, M("sg_ngaap") if False else M("board_paint"))
+    g.prism([(x * 1.03, y * 1.03) for x, y in P], .006, M("board_paint"))
     for q in (1.0, .93):
         g.tube([(x * q, y * q, .055) for x, y in P], .0095, M("neon_green"), 7, closed=True)
     ngaap_tubes(g, 0, -.12 * k, .92 * k)
@@ -142,12 +140,12 @@ def build(coll):
     # --- the hero, once -----------------------------------------------------
     hang(coll, "SEAFOOD_JENEY_LOBSTER", me("seafood", .34), SEAFOOD["loc"], SEAFOOD["face"], YF, 4.6, 1.95, k=SEAFOOD["k"])
     # --- Shot 03 canyon, far side buildings -------------------------------------
-    for n, px, py, y, face, dy in (("kamwah_big", 292, 372, 11.6, -55, 0), ("siumei_v", 430, 150, 12.3, -62, 0), ("wingon_v", 560, 366, 12.0, -78, 0),
+    for n, px, py, y, face, dy in (("kamwah_big", 292, 372, 11.6, -55, 0), ("siumei_v", 430, 150, 12.3, -62, 0), ("wingon_v", 588, 366, 12.0, -78, 0),
                                    ("bank_v", 1165, 285, 12.2, -112, 0), ("mingwah_l", 1435, 175, 12.3, -112, 0), ("clock_l", 1115, 520, 12.0, -100, 0)):
         p = solve(860, px, py, 1, y)
         s = spec(n)
         hang(coll, n, me(n, .30), p, face, YF, s["w"], s["h"], dbl=s["h"] < 1.5, k=.88 if n == "kamwah_big" else 1)
-    hang(coll, "ice_l", me("ice_l", .28), (-3.35, 12.5, 4.72), -72, YF, 1.75, 1.0)
+    hang(coll, "ice_l", me("ice_l", .28), (-3.55, 12.5, 4.72), -72, YF, 1.75, 1.0)
     p = solve(860, 760, 268, 1, 11.9)
     hang(coll, "pawn_coin", coin().mesh("pawn_coin", 35), p, -92, YF, 1.5, 1.5)
     q = (p[0], p[1], p[2] - 1.68)
@@ -177,13 +175,26 @@ def build(coll):
     hang(coll, "pawn_shield", gourd(.85).mesh("pawn_shield", 35), p, 180, YF, 1.0, 1.2)
     # --- cross-street signs slung over the near lane; the kerb look-down catches them in the film
     g = Geo()
-    truss(g, (-6.6, 7.35, 7.75), (7.0, 7.35, 7.75), .26, None, "steel_rust", .018)
+    truss(g, (-6.6, 6.85, 7.85), (7.0, 6.85, 7.85), .26, None, "steel_rust", .018)
     for x in (-6.4, .58, 6.8):
-        g.cyl((x, 7.35, 7.85), (x, YF, 10.4), .012, M("steel_dark"), 6); truss(g, (x, 7.35, 7.75), (x, YF, 7.75), .24, None, "steel_rust", .015)
+        g.cyl((x, 6.85, 7.95), (x, YF, 10.4), .012, M("steel_dark"), 6); truss(g, (x, 6.85, 7.85), (x, YF, 7.85), .24, None, "steel_rust", .015)
     g.obj("GANTRY", coll)
-    for n, x, z, k in (("kamwah05", -1.95, 6.95, .86), ("siumei05", 1.0, 6.95, 1.25)):
-        o = place(me(n, .24), "SIGN_gantry_" + n, coll, (x, 7.2, z), -90); o.matrix_world = o.matrix_world @ S(k)
-    place(parts.get("gourd_g", lambda: gourd(1.0).mesh("pawn_gantry", 35)), "SIGN_gantry_pawn", coll, (2.75, 7.2, 6.85), -90)
+    for n, x, z, k in (("kamwah05", -1.95, 7.05, 1.0), ("siumei05", 1.05, 7.0, 1.05)):
+        o = place(me(n, .24), "SIGN_gantry_" + n, coll, (x, 6.70, z), -90); o.matrix_world = o.matrix_world @ S(k)
+    place(parts.get("gourd_g", lambda: gourd(1.15).mesh("pawn_gantry", 35)), "SIGN_gantry_pawn", coll, (2.75, 6.45, 7.25), -90)
+    # --- receding corridor and lane signage (shared meshes): depth sparkle and wet-road streaks
+    r = random.Random(41)
+    pool = {0: ("far_hotel", "far_sauna", "far_noodle"), 1: ("far_mahjong", "far_tea", "far_salon")}
+    x = 25.0
+    for i in range(26):                                      # each business stays on its own side of the road
+        side = i % 2
+        n = pool[side][(i // 2) % 3]
+        y = r.uniform(8.6, 12.2) if side else r.uniform(1.9, 3.9)
+        o = place(me(n, .24), "SIGN_" + n, coll, (x, y, r.uniform(3.4, 8.2)), 180)
+        o.matrix_world = o.matrix_world @ S(r.uniform(.9, 1.35))
+        x += r.uniform(1.4, 2.5)
+    for n, x, y, z, k in (("far_mahjong", -1.9, 19.0, 3.7, .55), ("far_salon", -.65, 22.5, 4.3, .55), ("far_tea", -2.0, 26.0, 3.7, .62), ("far_mahjong", -.75, 32.5, 3.6, .75), ("far_salon", -1.5, 38.0, 4.2, .8)):
+        o = place(me(n, .24), "SIGN_lane_" + n, coll, (x, y, z), -90); o.matrix_world = o.matrix_world @ S(k)
     # --- bracing and cable tangle ------------------------------------------------------
     g = Geo()
     r = random.Random(12)

@@ -25,6 +25,10 @@ def streaks(name, coll, n, box, seed, wmin, wmax, lmin, lmax):
     (x0, x1), (y0, y1) = box
     p = np.stack([r.uniform(x0, x1, n), r.uniform(y0, y1, n), r.uniform(BOT, TOP, n)], 1)
     p = p[[not dry(*q) for q in p]]
+    path = np.array([k[1:3] for k in W.CAM])                 # keep streaks off the lens: nothing closer than an arm-free metre
+    path = np.concatenate([path[:-1] + (path[1:] - path[:-1]) * t for t in np.linspace(0, 1, 8)])
+    base = p[:, :2] + np.outer(p[:, 2] - 1.65, SLANT)
+    p = p[np.sqrt(((base[:, None] - path[None]) ** 2).sum(-1)).min(1) > 1.15]
     n = len(p)
     L = r.uniform(lmin, lmax, n)[:, None]
     w = r.uniform(wmin, wmax, n)[:, None]
@@ -85,7 +89,7 @@ def splash(coll):
     g = Geo()
     for i in range(1500):
         x, y = r.uniform(-7, 12), r.uniform(1.0, 10.5)
-        if y < 4.3 and r.random() < .7 or dry(x, y, .5):
+        if y < 4.35 or dry(x, y, .5):
             continue
         z = W.ROAD_Z + .05 if y > 4.3 else .004
         k = r.uniform(.5, 1.0)

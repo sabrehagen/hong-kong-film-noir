@@ -8,7 +8,7 @@ import os, sys
 import numpy as np
 import OpenImageIO as oiio
 
-METER_TARGET, METER_GAIN = .070, .55
+METER_TARGET, METER_GAIN = .097, .55
 EV = 0.0
 
 
@@ -61,7 +61,7 @@ LUM = np.array([.2126, .7152, .0722], np.float32)
 def curve(x):
     """Soft toe, long photographic shoulder; 1.0 is reached around 14x mid grey."""
     x = np.maximum(x, 0)
-    a, b, c, d, e = 1.90, .016, 1.72, .60, .165
+    a, b, c, d, e = 1.94, .010, 1.76, .60, .160
     return np.clip(x * (a * x + b) / (x * (c * x + d) + e), 0, 1)
 
 
@@ -77,7 +77,7 @@ def grade(rgb, seed=0):
     hot = hot / (1 + .12 * hot)
     x = x + blur(hot, 3.0 * u) * np.array((.060, .026, .018)) + blur(hot, 13 * u) * np.array((.050, .024, .016)) + blur(hot, 60 * u) * np.array((.026, .017, .012))
     # colour film: warm sepia bias in the low/mid tones, slate left in the cools
-    x = x * np.array((1.05, .985, .90), np.float32)
+    x = x * np.array((1.00, 1.00, 1.035), np.float32)
     l = (x @ LUM)[..., None]
     sat = 1.02 - .10 * np.clip(1 - l / .10, 0, 1)
     x = np.maximum(l + (x - l) * sat, 0)
@@ -90,6 +90,7 @@ def grade(rgb, seed=0):
     s = y ** (1 / 2.2)
     lift = np.array((.012, .008, .007), np.float32)           # smoky black point
     s = lift + s * (1 - lift)
+    s = s * (s + .075) / (s + .105)                           # paper-black toe
     # local contrast + acutance
     s = s + .20 * (s - blur(s, 22 * u)) * (1 - np.abs(2 * s - 1)) + .95 * (s - blur(s, 1.0 * u)) + .35 * (s - blur(s, 3.2 * u))
     # vignette + luminance-weighted grain

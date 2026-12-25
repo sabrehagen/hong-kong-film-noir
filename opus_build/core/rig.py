@@ -5,28 +5,28 @@ from . import world as W
 from .geo import key, fcurves
 
 D = W.door
-WARM, TUNG, COOL, AMB = (1, .70, .40), (1, .60, .28), (.86, 1, .93), (1, .62, .30)
+WARM, TUNG, COOL, AMB = (1, .82, .62), (1, .60, .28), (.86, 1, .93), (1, .62, .30)
 # name, type, location, aim point | None, power W, colour, size, extras
 LIGHTS = [
     # street lamps on the far/near poles: the amber key of the whole street
     ("street_0", "SPOT", (-13, 8.6, 8.6), (-11, 6.4, 0), 430, WARM, .35, dict(cone=135)),
-    ("street_1", "SPOT", (-2.2, 9.6, 9.4), (-1.2, 7.2, 0), 330, WARM, .35, dict(cone=130)),
+    ("street_1", "SPOT", (-2.2, 9.6, 9.4), (-1.2, 7.2, 0), 240, WARM, .35, dict(cone=130)),
     ("street_2", "SPOT", (9.5, 8.8, 8.8), (9.0, 6.6, 0), 420, WARM, .35, dict(cone=135)),
     ("street_3", "SPOT", (25, 8.8, 8.8), (25, 7, 0), 560, WARM, .35, dict(cone=135)),
     ("street_4", "SPOT", (45, 8.8, 8.8), (45, 7, 0), 800, WARM, .35, dict(cone=135)),
     ("street_5", "SPOT", (66, 8.8, 8.8), (66, 7, 0), 900, WARM, .35, dict(cone=135)),
     # far side shopfronts
-    ("cafe_in", "AREA", (-7.0, 15.0, 2.7), (-7.0, 13.2, .6), 300, TUNG, (4.2, .7), {}),
-    ("siumei_in", "AREA", (-3.7, 14.3, 2.35), (-3.7, 13.4, .8), 90, TUNG, (1.2, .4), {}),
-    ("pharm_in", "AREA", (4.6, 14.9, 2.45), (4.6, 12.6, .3), 520, COOL, (6.2, .8), {}),
-    ("dragon_in", "AREA", (11.6, 14.8, 2.7), (11.6, 12.8, .3), 420, TUNG, (6.0, .8), {}),
-    ("shops_far", "AREA", (22, 14.4, 2.7), (22, 12.2, .3), 420, (1, .82, .58), (9.0, .7), {}),
+    ("cafe_in", "AREA", (-7.0, 15.0, 2.7), (-7.0, 14.35, 0), 360, TUNG, (4.2, .7), dict(spread=96)),
+    ("siumei_in", "AREA", (-3.7, 14.3, 2.35), (-3.7, 14.1, 0), 100, TUNG, (1.2, .4), dict(spread=96)),
+    ("pharm_in", "AREA", (4.6, 14.9, 2.45), (4.6, 14.2, 0), 420, COOL, (6.2, .8), dict(spread=96)),
+    ("dragon_in", "AREA", (11.6, 14.8, 2.7), (11.6, 14.1, 0), 460, TUNG, (6.0, .8), dict(spread=96)),
+    ("shops_far", "AREA", (22, 14.4, 2.7), (22, 13.7, 0), 460, (1, .82, .58), (9.0, .7), dict(spread=96)),
     ("alley_a", "POINT", (-1.9, 18.5, 3.3), None, 130, TUNG, .12, {}),
     ("alley_b", "POINT", (-.6, 25.5, 3.6), None, 260, (1, .74, .48), .15, {}),
     ("alley_c", "POINT", (-1.6, 35, 4), None, 420, (1, .62, .52), .2, {}),
     # near side shopfronts past the stall
-    ("near_shop", "AREA", (10.2, .2, 2.6), (10.2, 2.6, .2), 260, TUNG, (6.0, .7), {}),
-    ("near_shop2", "AREA", (22, .2, 2.6), (22, 2.6, .2), 330, (1, .84, .62), (8.0, .7), {}),
+    ("near_shop", "AREA", (10.2, .2, 2.6), (10.2, .9, 0), 280, TUNG, (6.0, .7), dict(spread=96)),
+    ("near_shop2", "AREA", (22, .2, 2.6), (22, .9, 0), 360, (1, .84, .62), (8.0, .7), dict(spread=96)),
     # hawker stalls (one emitter per stall: bulbs are co-planar with it)
     ("stall_near", "AREA", (3.05, 1.75, 2.06), (3.05, 1.9, 0), 95, TUNG, (1.7, .5), {}),
     ("stall_near_back", "AREA", (3.35, .98, 1.95), (3.0, 2.3, 1.1), 42, TUNG, (1.6, .35), {}),
@@ -36,19 +36,18 @@ LIGHTS = [
     # #408
     ("goose", "POINT", D(1.12, .36, 2.20), None, 20, TUNG, .05, {}),
     ("lantern", "POINT", D(.33, -.06, 2.33), None, 7, TUNG, .05, {}),
-    ("hall_1", "AREA", D(.62, -2.0, W.HALL_Z + 2.50), D(.62, -2.0, 0), 150, (1, .76, .42), (.9, .12), {}),
+    ("hall_1", "AREA", D(1.05, -2.7, W.HALL_Z + 2.50), D(1.05, -2.7, 0), 130, (1, .76, .42), (.9, .12), {}),
     ("hall_2", "AREA", D(2.05, -5.2, W.HALL_Z + 2.50), D(2.05, -5.2, 0), 190, (1, .74, .40), (.9, .12), {}),
     ("room_lamp", "POINT", D(-2.02, -.62, 1.86), None, 34, TUNG, .07, {}),
     ("room_ceiling", "AREA", D(-3.0, -2.6, W.HALL_Z + 2.6), D(-3, -2.6, 0), 45, (1, .74, .44), (.8, .8), {}),
     # traffic
     ("kf_beam_l", "SPOT", (2.42, .545, .69), (10, .7, -.35), 420, (1, .84, .58), .07, dict(cone=70, parent="TAXI_KF3627")),
     ("kf_beam_r", "SPOT", (2.42, -.545, .69), (10, -.7, -.35), 420, (1, .84, .58), .07, dict(cone=70, parent="TAXI_KF3627")),
-    ("tx3_beam", "SPOT", (2.42, 0, .69), (10, 0, -.35), 130, (1, .84, .58), .07, dict(cone=70, parent="TAXI_TX3")),
     # diffuse-only skylight bounce off low cloud, the street's humid ambience
-    ("sky_fill_0", "AREA", (0, 7.2, 17), (0, 7.2, 0), 620, (.92, .86, .82), (18, 6), dict(diffuse_only=True)),
-    ("sky_fill_1", "AREA", (22, 7.2, 17), (22, 7.2, 0), 620, (.92, .86, .82), (20, 6), dict(diffuse_only=True)),
-    ("sky_fill_2", "AREA", (50, 7.2, 17), (50, 7.2, 0), 800, (.92, .86, .82), (24, 6), dict(diffuse_only=True)),
-    ("facade_far", "AREA", (1.0, 3.2, 9.5), (0, 14, 7.5), 900, (1, .78, .58), (14, 2.5), dict(diffuse_only=True)),
+    ("sky_fill_0", "AREA", (0, 7.2, 17), (0, 7.2, 0), 620, (.74, .84, 1.0), (18, 6), dict(diffuse_only=True)),
+    ("sky_fill_1", "AREA", (22, 7.2, 17), (22, 7.2, 0), 620, (.74, .84, 1.0), (20, 6), dict(diffuse_only=True)),
+    ("sky_fill_2", "AREA", (50, 7.2, 17), (50, 7.2, 0), 800, (.74, .84, 1.0), (24, 6), dict(diffuse_only=True)),
+    ("facade_far", "AREA", (1.0, 3.2, 9.5), (0, 14, 7.5), 1600, (1, .82, .66), (14, 2.5), dict(diffuse_only=True)),
     ("facade_near", "AREA", (0, 9.5, 8.0), (-1, 0, 2.8), 430, (1, .82, .62), (12, 2.5), dict(diffuse_only=True)),
 ]
 
@@ -65,7 +64,7 @@ def lights(scene):
         L.energy, L.color = power, col
         if kind == "AREA":
             L.shape, L.size, L.size_y = "RECTANGLE", size[0], size[1]
-            L.spread = math.radians(170)
+            L.spread = math.radians(ex.get("spread", 150))
         else:
             L.shadow_soft_size = size
         if kind == "SPOT":

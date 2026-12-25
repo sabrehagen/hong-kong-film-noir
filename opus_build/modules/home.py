@@ -300,16 +300,18 @@ def hallway(coll, parts):
     g.quad((e(rd[0]), rd[0], HZ), (e(rd[0]), rd[0], zt), (xb, rd[0], zt), (xb, rd[0], HZ), wl)
     g.quad((e(rd[1]), rd[1], HZ), (xb, rd[1], HZ), (xb, rd[1], zt), (e(rd[1]), rd[1], zt), wl)
     g.obj("HALL_lobby", coll, HM)
-    for i in range(6):                                       # bank of mailboxes, inner wall
+    for i in range(5):                                       # bank of mailboxes, inner wall
         for j in range(3):
-            inst(parts.get(("mbh", (i + j) % 5), mailbox, .27, .20, 20 + (i + j) % 5), "HALL_mailbox", coll, HM @ Matrix.Translation(SK @ Vector((hw, .98 + i * .285, HZ + 1.32 + j * .215))) @ Rz(-90 + 29))
+            inst(parts.get(("mbh", (i + j) % 5), mailbox, .27, .20, 20 + (i + j) % 5), "HALL_mailbox", coll, HM @ Matrix.Translation(SK @ Vector((hw, 1.72 + i * .27, HZ + 1.32 + j * .215))) @ Rz(-90 + 29))
 
 
-def ph_model(name, coll, m, tag, h=None):
+def ph_model(name, coll, m, tag, h=None, first=False):
     """Append a Poly Haven prop (local copy) and seat it on z=0, optional height."""
     with bpy.data.libraries.load(f"{paths.PH}/{name}/{name}_2k.blend", link=False) as (src, dst):
         dst.objects = list(src.objects)
     ob = [o for o in dst.objects if o is not None and o.type == "MESH" and not o.name.lower().endswith(("_lod1", "_lod2"))]
+    if first:                                                 # asset packs several plants: keep one
+        ob = sorted(ob, key=lambda o: -len(o.data.polygons))[:1]
     def world(o):
         k = o.matrix_basis.copy()
         while o.parent:
@@ -368,9 +370,9 @@ def flat(coll, parts):
     g.box((5.24, 2.4, 2.02), (.03, .6, .8), wd, bev=.006)
     g.lathe([(.22, 0), (.26, .10), (.10, .16), (.02, .18)], M("lamp_shade"), 24, T(3.0, 2.6, HZ + H - .30))
     g.obj("FLAT", coll, HM)
-    ph_model("calathea_orbifolia_01", coll, T(2.86, .62, 1.18), "plant", .85)
+    ph_model("calathea_orbifolia_01", coll, T(2.86, .62, 1.20), "plant", .62, True)
     ph_model("sofa_02", coll, T(4.72, 2.35, HZ) @ Rz(-90), "sofa")
-    ph_model("CoffeeTable_01", coll, T(3.5, 2.3, HZ) @ Rz(90), "table")
+    ph_model("WoodenTable_01", coll, T(3.5, 2.3, HZ) @ Rz(90), "table", .42)
     ph_model("wooden_bookshelf_worn", coll, T(3.0, y1 - .24, HZ) @ Rz(180), "shelf")
     ph_model("television_02", coll, T(1.30, 1.55, HZ + .52) @ Rz(100), "tv")
     ph_model("WoodenTable_01", coll, T(1.32, 1.55, HZ) @ Rz(90), "tvstand", .50)

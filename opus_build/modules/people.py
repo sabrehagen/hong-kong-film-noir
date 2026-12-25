@@ -38,12 +38,12 @@ def head(g, z, hair="short", face=True, tilt=0.0):
             g.tube([(.080, s * .015, .124), (.083, s * .027, .128), (.076, s * .040, .124)], .0030, M("hair"), 5, M=m)
             g.lathe([(.0001, .0035), (.0065, .001), (.0001, -.002)], M("trim_black"), 8, m @ T(.0785, s * .0262, .109) @ Ry(90))
     H = []
-    lo = {"short": -.15, "bob": -.62, "long": -1.5}[hair]
+    lo = {"short": -.52, "bob": -.62, "long": -1.5}[hair]
     for i in range(nu + 1):
         a = 2 * math.pi * i / nu
         front = max(0, math.cos(a))
         row = []
-        lim = lo + (.62 - lo) * front ** (.8 if hair == "short" else 1.6)
+        lim = lo + (.62 - lo) * front ** (.55 if hair == "short" else 1.6)
         for j in range(12):
             q = 1 - (1 - lim) * j / 11
             zc = max(-1, q)
@@ -75,7 +75,7 @@ def figure(seed, mat, pack=None, hood=False, hair="short", shoes="shoe_dark", tr
             if t < .16:
                 z = top - .125 * (t / .16) ** 2.0
             f = t ** 1.15
-            fold = (.030 * math.sin(6 * a + ph[0] + 1.1 * math.sin(3.2 * t + ph[1])) + .017 * math.sin(11 * a + ph[2] + 2.0 * t) + .009 * math.sin(19 * a + ph[3] - 3 * t) + .012 * math.sin(3 * a + ph[4])) * f
+            fold = (.024 * (1 - 2 * abs(math.sin(4.5 * a + ph[1] + .9 * math.sin(2.4 * t + ph[4])))) + .030 * math.sin(6 * a + ph[0] + 1.1 * math.sin(3.2 * t + ph[1])) + .021 * math.sin(11 * a + ph[2] + 2.0 * t) + .009 * math.sin(19 * a + ph[3] - 3 * t) + .012 * math.sin(3 * a + ph[4])) * f
             fold += .0065 * math.sin(14 * t + 4 * a + ph[5]) * sh
             if pack and math.cos(a) < -.25:
                 fold += .035 * math.exp(-((t - .42) / .22) ** 2) * (-math.cos(a) - .25)
@@ -124,7 +124,7 @@ def figure(seed, mat, pack=None, hood=False, hair="short", shoes="shoe_dark", tr
             h = .085 - .040 * t if t > .35 else .092
             L.append([(-.085 + .265 * t, w * math.cos(b), max(.0, h * .5 + h * .5 * math.sin(b))) for b in np.linspace(0, 2 * math.pi, 14, endpoint=False)])
         g.grid(L, sm, closed_v=True, M=m, flip=True)
-        g.box((.045, 0, .008), (.262, .088, .022), M("food_white" if shoes == "shoe_white" else "trim_black"), m, bev=.009)
+        g.box((.045, 0, .006), (.235, .074, .018), M("food_white" if shoes == "shoe_white" else "trim_black"), m, bev=.009)
     if pack:                                                 # daypack over the poncho
         b = M(pack)
         m = T(-.205, 0, 1.115) @ Ry(-4)
@@ -209,7 +209,7 @@ def build(coll):
         if umb:
             lx, ly = tilt or (r.uniform(-.14, .14), r.uniform(-.16, .16))      # canopy lean in world axes
             q = Rz(-h) @ Vector((lx, ly, 1)).normalized()
-            u = inst(U[umb], f"PED_{i:03d}_umbrella", coll, T(.05 * s, .03, 1.70 * s) @ q.to_track_quat("Z", "Y").to_matrix().to_4x4() @ Rz(r.uniform(0, 45))); u.parent = root
+            u = inst(U[umb], f"PED_{i:03d}_umbrella", coll, T(.05 * s, .03, 1.775 * s) @ q.to_track_quat("Z", "Y").to_matrix().to_4x4() @ Rz(r.uniform(0, 45))); u.parent = root
         root.location = (x, y, z)
         root.rotation_euler = (0, 0, math.radians(h))
         if walk:
@@ -218,9 +218,9 @@ def build(coll):
             key(root, "location", [(1, (x - math.cos(a) * walk * t0 / 30, y - math.sin(a) * walk * t0 / 30, z)), (1800, (x + math.cos(a) * walk * (1800 - t0) / 30, y + math.sin(a) * walk * (1800 - t0) / 30, z))], "LINEAR")
         return root
     # near stall queue: the Shot 05 trio, seen from the front three-quarter in Shot 06
-    person("dark_pack", 3.02, 2.58, -78, "umb_plaid", 1.0, tilt=(-.30, .10))
+    person("dark_pack", 3.02, 2.58, -78, "umb_plaid", 1.0, tilt=(-.20, .06))
     person("olive", 3.52, 2.80, -96, None, .99)
-    person("black_pack", 4.18, 2.88, -100, "umb_black", 1.0, tilt=(-.24, .12))
+    person("black_pack", 4.18, 2.88, -100, "umb_black", 1.0, tilt=(-.18, .08))
     vm = vendor().mesh("vendor", 50)
     inst(vm, "VENDOR_near", coll, T(3.30, 1.38, -.04) @ Rz(116))
     inst(vm, "VENDOR_far", coll, T(-5.72, 11.98, .02) @ Rz(-96))

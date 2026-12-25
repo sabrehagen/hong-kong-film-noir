@@ -275,7 +275,7 @@ def chestnut(coll, parts):
     for x in (-.55, .1, .6):
         bulb(g, x, .35, 1.92, 2.3)
     g.obj("STALL_chestnut", coll)
-    o = place(parts.get("cn", lambda: sign("chestnut", .10, double=True).mesh("sign_chestnut", 35)), "SIGN_chestnut", coll, (cx - 1.02, cy + .55, 2.26), 180); o.matrix_world = o.matrix_world @ S(.95)
+    o = place(parts.get("cn", lambda: sign("chestnut", .10, double=True).mesh("sign_chestnut", 35)), "SIGN_chestnut", coll, (cx - 1.02, cy + .92, 2.24), 180); o.matrix_world = o.matrix_world @ S(.95)
 
 
 def build(coll):
