@@ -576,7 +576,7 @@ def rear_room(coll):
     g.grid(P, M("lacework"), uv=[[(i / 12, 1 - .7 * j / 8) for j in range(9)] for i in range(13)])
     ginger_jar(g, 1.72, 3.86, .784, .30); radio(g, T(1.28, 3.87, .784) @ Rz(180))
     scroll(g, frame(Vector((1.46, ry0 + .004, 1.60)), Vector((-1, 0, 0)), Vector((0, -1, 0)), Vector((0, 0, 1))), .80, .48, "landscape")
-    m = T(.90, 4.98, 0) @ Rz(205)                             # cane chair with a floral cushion
+    m = T(1.02, 4.36, 0) @ Rz(196)                             # cane chair with a floral cushion
     bent_chair(g, m)
     pts = [[(x, y, .47 + .045 * max(0, (1 - abs(x / .18) ** 3) * (1 - abs(y / .18) ** 3)) ** .5) for y in np.linspace(-.18, .18, 9)] for x in np.linspace(-.18, .18, 9)]
     g.grid(pts, M("fabric"), uv=[[(p[0], p[1]) for p in r] for r in pts], M=m)

@@ -2,12 +2,13 @@
 
   python3 checks/motion.py OUT.json CLIPDIR=a-b [CLIPDIR=a-b ...] [BURSTDIR=burst:f1,f2,...]
 
-flicker  exposure pumping moves the whole picture for a frame, so it is the
-         MEDIAN over a 32x18 grid of the one-frame blip in per cent of local
-         luma (fourth difference: a pan ramps smoothly through it, a pump does
-         not). A door or taxi crossing the frame cannot shift the median.
-         Each clip is re-tested with 3 % one-frame blinks injected along its
-         length and the detector must catch every one, dark frames included.
+flicker  exposure pumping lifts the whole picture for one frame. The four
+         neighbours are first turned into the frame's own view with the known head
+         rotation (core/gait.py), so panning across bright and dark cannot pose as
+         a pump; then the MEDIAN over 192x108 of the fourth difference, in per cent
+         of local luma, is the blip. A door or taxi crossing cannot shift a median.
+         Each clip is re-tested with 3 % one-frame blinks injected along its length
+         and the detector must catch every one, dark frames and fast turns included.
 shimmer  on short bursts at the exterior beats, where the walker stands still:
          mean second difference of luma at half resolution. Rain and steam move;
          anything that buzzes (noise, unstable denoising) shows up here.
@@ -17,10 +18,11 @@ import json, os, sys
 import cv2
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from core.gait import blink_curve
+from core import gait, world as W
 
 LIMIT, SHIMMER = 1.8, 9.0                                    # per cent, luma levels
 K = np.array([1, -4, 6, -4, 1]) / 6
+GW, GH = 192, 108
 
 
 def luma(d, fs, size):
@@ -33,17 +35,37 @@ def luma(d, fs, size):
     return np.stack(out)
 
 
-BL = blink_curve() > 0
+BL = gait.blink_curve() > 0
+VIEW = np.array([W.basis(*c[3:6]) for c in gait.get()["cam"]])                # right, up, forward per frame
+_fx = W.FPX * GW
+_x, _y = np.meshgrid(np.arange(GW) + .5 - GW / 2, GH / 2 - np.arange(GH) - .5)
+RAYS = np.stack([_x / _fx, _y / _fx, np.ones_like(_x)], -1).reshape(-1, 3)
+VOID = -1e6
 
 
-def flicker(S, first=None):
-    """Median blip (%) per inner frame; windows touching a deliberate eye blink are skipped."""
-    n = len(S) - 4
-    v = np.abs(np.median((sum(k * S[i:n + i] for i, k in enumerate(K)) / np.maximum(S[2:-2], 3)).reshape(n, -1), 1)) * 100
-    if first is not None:
-        b = BL[first - 1:first - 1 + len(S)]
-        v = np.where(np.any([b[i:n + i] for i in range(5)], 0), 0, v)
-    return v
+def turned(im, g, f):
+    """Frame g's picture as the head pose of frame f would have seen it."""
+    d = RAYS @ VIEW[f - 1] @ VIEW[g - 1].T
+    z = np.maximum(d[:, 2], 1e-3)
+    u, v = d[:, 0] / z * _fx + GW / 2 - .5, GH / 2 - .5 - d[:, 1] / z * _fx
+    return cv2.remap(im, u.astype(np.float32).reshape(GH, GW), v.astype(np.float32).reshape(GH, GW), cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=VOID)
+
+
+def blip(S, i, first):
+    """Global one-frame brightness blip (%) at S[i]; S[0] is film frame `first`."""
+    f = first + i
+    r = sum(k * (S[i] if j == 0 else turned(S[i + j], f + j, f)) for j, k in zip(range(-2, 3), K))
+    r = (r / np.maximum(S[i], 3))[np.abs(r) < 1e4]
+    return 100 * abs(float(np.median(r)))
+
+
+def awake(f):
+    """No deliberate eye blink anywhere in the five-frame window."""
+    return not BL[f - 3:f + 2].any()
+
+
+def flicker(S, first):
+    return np.array([blip(S, i, first) if awake(first + i) else 0.0 for i in range(2, len(S) - 2)])
 
 
 res, ok = {}, True
@@ -54,18 +76,19 @@ for a in sys.argv[2:]:
         for c in map(int, spec[6:].split(",")):
             S = luma(d, range(c - 4, c + 5), (427, 240))
             v = float(np.abs(S[1:-1] - (S[:-2] + S[2:]) / 2).mean())
-            g = float(flicker(S).max())
+            g = float(flicker(luma(d, range(c - 4, c + 5), (GW, GH)), c - 4).max())
             res[f"beat_{c}"] = dict(shimmer=round(v, 2), shimmer_limit=SHIMMER, max_global_flicker_pct=round(g, 3), ok=v < SHIMMER and g < LIMIT)
             ok &= res[f"beat_{c}"]["ok"]
         continue
     p, q = map(int, spec.split("-"))
-    S = luma(d, range(p, q + 1), (32, 18))
+    S = luma(d, range(p, q + 1), (GW, GH))
     fl = flicker(S, p)
-    pos = [k for k in range(5, len(S) - 5, 5) if not BL[p - 1 + k - 2:p - 1 + k + 3].any()]
-    hits = 0
+    pos, hits = [k for k in range(5, len(S) - 5, 5) if awake(p + k)], 0
     for k in pos:
-        P = S.copy(); P[k] *= 1.03
-        hits += flicker(P)[k - 2] > LIMIT
+        keep = S[k].copy()
+        S[k] = keep * 1.03
+        hits += blip(S, k, p) > LIMIT
+        S[k] = keep
     r = dict(frames=len(S), first=p, last=q, max_global_flicker_pct=round(float(fl.max()), 3), flicker_frame=p + 2 + int(fl.argmax()), limit_pct=LIMIT, injected_3pct_blinks_caught=f"{hits}/{len(pos)}",
              luma_min=round(float(S.mean((1, 2)).min()), 2), luma_max=round(float(S.mean((1, 2)).max()), 2))
     r["eye_blinks"] = int((np.diff(BL[p - 1:q].astype(int)) == 1).sum())

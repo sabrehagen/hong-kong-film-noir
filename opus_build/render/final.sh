@@ -39,7 +39,7 @@ film() { ffmpeg -y -loglevel error -framerate 30 -start_number "$2" -i "$MV/$1/f
 retry clip doorway 410-560:2 411-559:2
 retry clip lookdown 632-868:2 633-867:2
 retry clip beats 902-910,1056-1064 1146-1154,1256-1264
-retry clip film 1-1800:2 2-1800:2 --res 640x360 --spp 8              # the whole minute, every frame
+retry clip film 1-1800:2 2-1800:2 --res 640x360 --spp 64             # the whole minute, every frame
 export BPY MV
 for c in doorway lookdown beats film; do
   find "$MV/$c" -name 'f*.exr' | sort | xargs -P 8 -n 60 sh -c '"$BPY" post/grade.py "$0" "$@" >/dev/null' "$MV/$c"
