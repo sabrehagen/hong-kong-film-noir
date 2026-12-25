@@ -1,0 +1,218 @@
+[
+  {
+    "file": "rain_indoor_roof.wav",
+    "bytes": 4574052,
+    "url": "https://archive.org/download/Red_Library_Nature_Rain/R22-26-Interior%20with%20Rain%20on%20Roof.wav",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "rain_from_inside.wav",
+    "bytes": 4735556,
+    "url": "https://archive.org/download/Red_Library_Nature_Rain/R23-33-Raining%20from%20Inside.wav",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "rain_wet_surface.wav",
+    "bytes": 5328728,
+    "url": "https://archive.org/download/Red_Library_Nature_Rain/R22-22-Rain%20Falls%20on%20Wet%20Surface.wav",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "rain_pavement.wav",
+    "bytes": 4271190,
+    "url": "https://archive.org/download/Red_Library_Nature_Rain/R22-18-Hard%20Driving%20Rain%20on%20Pavement.wav",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "rain_concrete.wav",
+    "bytes": 14852532,
+    "url": "https://archive.org/download/Red_Library_Nature_Rain/R30-24-Rain%20on%20Roof%20and%20Concrete.wav",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "rain_busstop_cn.wav",
+    "bytes": 32914204,
+    "url": "https://archive.org/download/aporee_36442_41781/haikoushiyiyuanrain2017313.wav",
+    "license": "PDM-1.0"
+  },
+  {
+    "file": "drain_wet_cars.wav",
+    "bytes": 29315456,
+    "url": "https://archive.org/download/aporee_46397_52704/ZOOM004220191014003514.WAV",
+    "license": "PDM-1.0"
+  },
+  {
+    "file": "rain_taipei_walk.mp3",
+    "bytes": 4486464,
+    "url": "https://archive.org/download/aporee_28940_33328/SoundMap201507239.mp3",
+    "license": "PDM-1.0"
+  },
+  {
+    "file": "door_latch.wav",
+    "bytes": 98714,
+    "url": "https://archive.org/download/SSE_Library_DOORS/HARDWARE/DOORHdwr_Short%20door%20latch_CS_USC.wav",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "door_wood_open_close.wav",
+    "bytes": 656052,
+    "url": "https://archive.org/download/SSE_Library_DOORS/WOOD/DOORWood_Wooden%20door%20opens%20and%20closes_CS_USC.wav",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "door_knob_open_shut.wav",
+    "bytes": 2212446,
+    "url": "https://archive.org/download/Red_Library_Doors/R09-23-Door%20Open%20and%20Shut%20with%20Knob.wav",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "door_creak.wav",
+    "bytes": 4150360,
+    "url": "https://archive.org/download/Red_Library_Creaks/R09-15-Creaky%20Door.wav",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "feet_wood_creak.wav",
+    "bytes": 3721862,
+    "url": "https://archive.org/download/Red_Library_Footsteps_4/R22-31-Footsteps%20Wood%20Floor%20with%20Creaks.wav",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "feet_stairs.wav",
+    "bytes": 4629152,
+    "url": "https://archive.org/download/Red_Library_Footsteps_2/R10-57-Footsteps%20on%20Short%20Flight%20of%20Stairs.wav",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "feet_stone.wav",
+    "bytes": 5025750,
+    "url": "https://archive.org/download/Red_Library_Footsteps_2/R10-50-Footsteps%20On%20Hard%20Stone.wav",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "feet_water.wav",
+    "bytes": 4174422,
+    "url": "https://archive.org/download/Red_Library_Footsteps_2/R10-31-Walking%20in%20Water.wav",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "car_passby_1.wav",
+    "bytes": 5322790,
+    "url": "https://archive.org/download/Red_Library_Cars_2/R03-41-Large%20Auto%20Drives%20By%20and%20Away.wav",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "car_passby_2.wav",
+    "bytes": 2505564,
+    "url": "https://archive.org/download/Red_Library_Cars_2/R03-50-Auto%20Drive%20By.wav",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "car_passby_med.wav",
+    "bytes": 3192548,
+    "url": "https://archive.org/download/SSE_Library_VEHICLES/CAR/VEHCar_Large%20car%20by%20medium%20speed_CS_USC.wav",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "car_idle.wav",
+    "bytes": 7251818,
+    "url": "https://archive.org/download/GOLD_TAPE_13_13.1_Cars/G13-16-Low%20Engine%20Idling.wav",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "bus_idle.wav",
+    "bytes": 3614730,
+    "url": "https://archive.org/download/SSE_Library_VEHICLES/BUS/VEHBus_Partridge%20Family%20bus%20%28school%20bus%29%20idle_CS_USC.wav",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "horn_beeps_1.wav",
+    "bytes": 3198990,
+    "url": "https://archive.org/download/Red_Library_Bells_Horns_Whistles/R12-45-Car%20Horn%20Beeps.wav",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "horn_doppler.wav",
+    "bytes": 3892698,
+    "url": "https://archive.org/download/Red_Library_Bells_Horns_Whistles/R12-48-Doppler%20Horn%20By.wav",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "horn_assorted.wav",
+    "bytes": 2322876,
+    "url": "https://archive.org/download/GOLD_TAPE_37_Horns/G37-12-Assorted%20Car%20Horns.wav",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "splash_1.wav",
+    "bytes": 3817182,
+    "url": "https://archive.org/download/Red_Library_Water_1/R23-09-Water%20Splashes.wav",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "splash_several.wav",
+    "bytes": 4374682,
+    "url": "https://archive.org/download/Red_Library_Water_1/R23-15-Several%20Water%20Splashes.wav",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "splash_2.wav",
+    "bytes": 4937090,
+    "url": "https://archive.org/download/Red_Library_Water_2/R23-25-Water%20Splash.wav",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "steam_hiss.wav",
+    "bytes": 3544252,
+    "url": "https://archive.org/download/SSE_Library_WATER/STEAM/WATRStm_Steam%20or%20air%20hissing_CS_USC.wav",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "hk_times_sq.wav",
+    "bytes": 21594964,
+    "url": "https://archive.org/download/aporee_58449_67071/TimesSquare.wav",
+    "license": "PDM-1.0"
+  },
+  {
+    "file": "hk_taikoktsui.mp3",
+    "bytes": 6602753,
+    "url": "https://archive.org/download/aporee_63133_72640/ZOOM1.mp3",
+    "license": "PDM-1.0"
+  },
+  {
+    "file": "hk_cantonese_chat.mp3",
+    "bytes": 3038352,
+    "url": "https://archive.org/download/aporee_64280_74166/upload20240525114522.mp3",
+    "license": "PDM-1.0"
+  },
+  {
+    "file": "asian_market_walk.mp3",
+    "bytes": 5044224,
+    "url": "https://archive.org/download/aporee_22925_26626/SoundMap201405055.mp3",
+    "license": "PDM-1.0"
+  },
+  {
+    "file": "outdoor_voices.wav",
+    "bytes": 9006378,
+    "url": "https://archive.org/download/Red_Library_Crowds_Outdoor/R08-06-Outdoor%20Voices.wav",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "market_scene.wav",
+    "bytes": 4450554,
+    "url": "https://archive.org/download/Red_Library_Crowds_Outdoor/R08-42-Market%20Scene.wav",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "city_ambience.wav",
+    "bytes": 16189192,
+    "url": "https://archive.org/download/Red_Library_Crowds_Outdoor/R07-52-Busy%20City%20Ambience.wav",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "night_urban_air.wav",
+    "bytes": 1065042,
+    "url": "https://archive.org/download/SSE_Library_AMBIENCE/AIR/AMBAir_Night%20noisy%20urban%20ambience%3B%20air%20only%3B%20interior_CS_USC.wav",
+    "license": "CC0-1.0"
+  }
+]
