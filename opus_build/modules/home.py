@@ -12,6 +12,7 @@ from core import world as W
 from core.geo import Geo, T, Rx, Ry, Rz, S, frame, inst, key
 from core.kit import Parts, cable, sign, tenement
 from core.mats import M
+from core.props import prop
 
 HM = frame(Vector((0, 0, 0)), Vector((-W.U[0], -W.U[1], 0)), Vector((-W.V[0], -W.V[1], 0)), Vector((0, 0, 1)))
 HZ, DH, DW, PD = W.HALL_Z, W.DOOR_H, W.DOOR_W / 2, W.PORCH
@@ -35,21 +36,6 @@ def mailbox(w, h, seed):
         m2 = T(a, -.0985, b) @ Ry(r.uniform(-9, 9))
         g.quad((-w * .2, 0, -h * .16), (w * .2, 0, -h * .16), (w * .2, 0, h * .16), (-w * .2, 0, h * .16), M("cardboard") if r.random() < .5 else M("food_white"), M=m2)
     return g.mesh(f"mailbox_{int(w * 100)}_{seed}", 30)
-
-
-def lantern():
-    """Caged bulkhead porch lantern; backplate at y=0, projects -Y."""
-    g = Geo()
-    m = M("steel_dark")
-    g.lathe([(.070, 0), (.072, .018), (.055, .030)], m, 28, Rx(90))
-    g.lathe([(.040, .165), (.052, .155), (.055, .10), (.052, .04), (.045, .025)], M("lantern"), 24, T(0, 0, 0) @ Rx(90))
-    g.lathe([(.0001, .168), (.040, .165)], M("lantern"), 24, Rx(90))
-    for z in (.045, .10, .15):
-        g.tube([(.060 * math.cos(a), -z, .060 * math.sin(a)) for a in np.linspace(0, 6.283, 28, endpoint=False)], .0036, m, 6, closed=True)
-    for i in range(6):
-        a = i * math.pi / 3
-        g.tube([(.060 * math.cos(a), -.02, .060 * math.sin(a)), (.060 * math.cos(a), -.150, .060 * math.sin(a)), (.045 * math.cos(a), -.176, .045 * math.sin(a)), (0, -.183, 0)], .0036, m, 6)
-    return g
 
 
 def digits(text, h, t, mat):
@@ -79,43 +65,69 @@ def gooseneck():
 
 
 TILE = .0225
-SPALL = (1.17, .18, 2.475, 1.215)                             # on the 22.5 mm tile grid
+SPALL = (1.665, .18, 2.97, 1.215)                             # on the 22.5 mm tile grid
 
 
 def spall_panel(g):
-    """Facade patch where the mosaic has blown: tiles are kept or lost one by one,
-    broken render shows its thickness, and real bricks sit 24 mm behind."""
+    """Facade patch where the mosaic has blown. Tiles go one by one, some only in
+    half; a crumbling skirt of render and mortar slopes back to the brickwork, which
+    is a 6 mm height field: worn bricks, raked joints, smeared cement."""
     from mathutils import noise
     x0, z0, x1, z1 = SPALL
     nx, nz = round((x1 - x0) / TILE), round((z1 - z0) / TILE)
     ms, ed, bk = M("mosaic"), M("spall_edge"), M("brick_solid")
+    nn = lambda x, z, k, s: noise.noise(Vector((x * k, z * k, s)))
+    LOBES = ((.41, .68, .30, .23), (.76, .40, .34, .19), (.63, .56, .20, .20))
+
+    def field(x, z):                                          # < 1 inside the blown area
+        d = min(math.hypot((x - x0 - a) / rx, (z - z0 - b + .18) / rz) for a, b, rx, rz in LOBES)
+        return d + .40 * nn(x, z, 6.5, 3.1) + .20 * nn(x, z, 19, 8.7) + .07 * nn(x, z, 60, 1.7)
+
     def lost(i, j):
         if min(i, j, nx - 1 - i, nz - 1 - j) < 1:
-            return False
+            return 0
         x, z = x0 + (i + .5) * TILE, z0 + (j + .5) * TILE
-        d = min(math.hypot((x - a) / rx, (z - b) / rz) for a, b, rx, rz in ((1.58, .86, .30, .23), (1.93, .58, .34, .19), (1.80, .74, .20, .20)))
-        return d + .42 * noise.noise(Vector((x * 6.5, z * 6.5, 3.1))) + .20 * noise.noise(Vector((x * 21, z * 21, 8.7))) < .93
+        f_, h = field(x, z), noise.cell(Vector((i * 1.7 + .3, j * 1.3 + .7, 5)))
+        return 1 if f_ < .93 + .10 * h or (f_ < 1.42 and h > .93) else 2 if f_ < 1.10 and h > .35 else 0
     L = [[lost(i, j) for j in range(nz)] for i in range(nx)]
-    dp = .024
     for i in range(nx):
         for j in range(nz):
             a, b, c, d = x0 + i * TILE, x0 + (i + 1) * TILE, z0 + j * TILE, z0 + (j + 1) * TILE
-            if not L[i][j]:
+            if L[i][j] == 0:
                 g.quad((a, 0, c), (b, 0, c), (b, 0, d), (a, 0, d), ms, ((a, c), (b, c), (b, d), (a, d)))
-                continue
-            for di, dj, p, q in ((-1, 0, (a, c), (a, d)), (1, 0, (b, d), (b, c)), (0, -1, (b, c), (a, c)), (0, 1, (a, d), (b, d))):
-                if not L[i + di][j + dj]:                     # broken render edge, slightly undercut
-                    g.quad((p[0], 0, p[1]), (q[0], 0, q[1]), (q[0], dp + .012, q[1]), (p[0], dp + .012, p[1]), ed)
-    r = random.Random(12)
-    g.quad((x0, dp + .010, z0), (x1, dp + .010, z0), (x1, dp + .010, z1), (x0, dp + .010, z1), ed, ((x0, z0), (x1, z0), (x1, z1), (x0, z1)))
-    for row in range(int((z1 - z0) / .072) + 1):
-        z = z0 + .036 + row * .072
-        x = x0 + .1 - (.1075 if row % 2 else 0)
-        while x < x1:
-            a, b = max(x, x0), min(x + .205, x1)
-            if b - a > .02 and z + .031 < z1:
-                g.box(((a + b) / 2, dp + .030 + r.uniform(-.004, .005), z), (b - a, .055, .062), bk, bev=.006)
-            x += .215
+            elif L[i][j] == 2:                                # snapped tile: one corner holds on
+                P = [(a, c), (b, c), (b, d), (a, d)]
+                k = (i * 7 + j * 3) % 4
+                Q = [P[k], tuple(np.array(P[k]) * .35 + np.array(P[(k + 1) % 4]) * .65), tuple(np.array(P[k]) * .55 + np.array(P[(k + 3) % 4]) * .45)]
+                g.add([(q[0], 0, q[1]) for q in Q], [(0, 1, 2)], ms, [Q]); g.add([(q[0], y, q[1]) for q in (Q[1], Q[2]) for y in (0, .014)], [(0, 1, 3, 2)], ed)
+            if L[i][j]:
+                for di, dj, p, q in ((-1, 0, (a, c), (a, d)), (1, 0, (b, d), (b, c)), (0, -1, (b, c), (a, c)), (0, 1, (a, d), (b, d))):
+                    if L[i + di][j + dj] == 0:                # broken tile edge
+                        g.quad((p[0], 0, p[1]), (q[0], 0, q[1]), (q[0], .009, q[1]), (p[0], .009, p[1]), ed)
+    st = .0060
+    mx, mz = int((x1 - x0) / st), int((z1 - z0) / st)
+    X, Z = [x0 + (x1 - x0) * i / mx for i in range(mx + 1)], [z0 + (z1 - z0) * j / mz for j in range(mz + 1)]
+    F = np.array([[field(x, z) for z in Z] for x in X])
+    Y, B = np.zeros_like(F), np.zeros_like(F)
+    for i, x in enumerate(X):
+        for j, z in enumerate(Z):
+            row = math.floor((z - z0) / .072)
+            u = ((x - x0 + (.1075 if row % 2 else 0) + .006 * nn(x, z, 9, 2)) / .215) % 1
+            v = ((z - z0 + .004 * nn(x, z, 8, 6)) / .072) % 1
+            e = min(u * .215, (1 - u) * .215, v * .072, (1 - v) * .072) + .0022 * nn(x, z, 70, 4)
+            brick = min(1, max(0, (e - .0048) / .0035))
+            idn = noise.cell(Vector((math.floor((x - x0 + (.1075 if row % 2 else 0)) / .215) + .5, row + .5, 9)))
+            smear = min(1, max(0, (nn(x, z, 11, 13) - .10) / .16))      # cement still clinging to the bricks
+            y_b = .030 - .0065 * brick - .004 * (idn - .5) + .0014 * nn(x, z, 55, 5) * (1 + brick)
+            y_r = .0095 + .0035 * nn(x, z, 26, 8) + .0014 * nn(x, z, 90, 9)
+            t = min(1, max(0, (.90 + .16 * nn(x, z, 24, 21) - F[i, j]) / .13))      # ragged render line
+            t = t * t * (3 - 2 * t) * (1 - .55 * smear)
+            Y[i, j], B[i, j] = y_r * (1 - t) + y_b * t, brick * (t > .62)
+    P = np.stack([np.repeat(np.array(X)[:, None], mz + 1, 1), Y, np.repeat(np.array(Z)[None], mx + 1, 0)], 2)
+    uv = [[(x, z) for z in Z] for x in X]
+    need = F[:-1, :-1] < 1.75
+    mk = (B[:-1, :-1] + B[1:, 1:] + B[1:, :-1] + B[:-1, 1:]) > 2.4
+    g.grid(P, bk, uv=uv, mask=need & mk, flip=True, smooth=False); g.grid(P, ed, uv=uv, mask=need & ~mk, flip=True, smooth=False)
 
 
 def frontage(coll, parts):
@@ -133,10 +145,11 @@ def frontage(coll, parts):
     g.quad((-DW, -p5, 0), (-DW, PD, 0), (-DW, PD, HZ + DH), (-DW, -p5, HZ + DH), ms)
     g.quad((DW, PD, 0), (DW, 0, 0), (DW, 0, HZ + DH), (DW, PD, HZ + DH), ms)
     g.quad((-DW, 0, HZ + DH), (-DW, PD, HZ + DH), (DW, PD, HZ + DH), (DW, 0, HZ + DH), M("render_a"))
-    g.box((-DW - .14, -p5 / 2 + .001, (HZ + DH) / 2), (.279, p5, HZ + DH), ms)      # proud pier on the 408 side
+    for sx in (-1, 1):                                       # proud piers either side
+        g.box((sx * (DW + .10), -p5 / 2 + .001, (HZ + DH) / 2), (.199, p5, HZ + DH), ms)
     # cement edges round the opening
-    for x in (-DW - .010, DW + .035):
-        g.box((x, -p5 - .004 if x < 0 else -.012, (HZ + DH) / 2 + .02), (.022 if x < 0 else .07, .02, HZ + DH + .04), M("render_a"), bev=.004)
+    for x in (-DW - .010, DW + .010):
+        g.box((x, -p5 - .004, (HZ + DH) / 2 + .02), (.026, .02, HZ + DH + .04), M("render_a"), bev=.004)
     g.box((0, -.018, HZ + DH + .04), (2 * DW + .16, .05, .09), M("render_a"), bev=.006)
     # windows: stone cill, steel frame, dark timber venetian blind part-raised
     for (a, z0, b, z1), drop in zip(W.WINDOWS, (.27, .58)):
@@ -160,7 +173,7 @@ def frontage(coll, parts):
     # stone steps
     g = Geo()
     st = M("step_stone")
-    xa, xb = -1.18, .86
+    xa, xb = -W.STEPS[1], -W.STEPS[0]
     for i in range(3):
         z = HZ * (3 - i) / 3
         d = .30 * (i + 1)
@@ -171,7 +184,7 @@ def frontage(coll, parts):
     # tube handrails
     g = Geo()
     rb = M("rail_black")
-    for x in (-1.08, .76):
+    for x in (xa + .075, xb - .075):
         p = [(x, .0, 1.34), (x, -.10, 1.34), (x, -.20, 1.32), (x, -.82, 1.02), (x, -.90, .97), (x, -.93, .90), (x, -.93, 0)]
         g.tube(p, .021, rb, 12)
         g.cyl((x, -.22, 1.31), (x, -.22, HZ), .014, rb, 10); g.cyl((x, -.56, 1.145), (x, -.56, .13), .014, rb, 10)
@@ -180,34 +193,34 @@ def frontage(coll, parts):
     # downpipes, conduits
     g = Geo()
     pc, pr = M("pipe_cream"), M("steel_rust")
-    for x, rr, top in ((1.03, .058, 9), (1.24, .034, 9), (-2.12, .062, 9)):
+    for x, rr, top in ((1.40, .058, 9), (1.60, .034, 9), (-2.14, .062, 9)):
         g.cyl((x, -.10, 0), (x, -.10, top), rr, pc, 18)
         for z in (.35, 1.55, 2.55, 3.7, 5.0):
             g.cyl((x, -.10, z), (x, -.10, z + .13), rr * 1.26, pc, 18); g.cyl((x, -.10, z + .13), (x, -.10, z + .15), rr * 1.36, pr, 18)
             g.box((x, -.04, z + .06), (rr * 3.2, .012, .05), pr)
         for z in (.36, 1.6):
             g.lathe([(rr * 1.01, 0), (rr * 1.02, .22), (rr, .23)], pr, 18, T(x, -.10, z - .25))
-    g.tube([(1.24, -.10, 3.10), (1.6, -.10, 3.10), (3.6, -.10, 3.12), (6, -.10, 3.12)], .022, pc, 10)
-    g.tube([(1.03, -.10, 3.42), (3.4, -.10, 3.45), (6, -.10, 3.45)], .034, pc, 12)
+    g.tube([(1.60, -.10, 3.10), (2.0, -.10, 3.10), (3.6, -.10, 3.12), (6, -.10, 3.12)], .022, pc, 10)
+    g.tube([(1.40, -.10, 3.42), (3.4, -.10, 3.45), (6, -.10, 3.45)], .034, pc, 12)
     for z, s in ((3.3, .3), (2.95, .22), (3.6, .4)):
         cable(g, (-2.2, -.05, z), (-.2, -.04, z + .1), s * .3); cable(g, (-.2, -.04, z + .1), (1.0, -.05, z), s * .4)
     g.obj("HOME_pipes", coll, HM, crease=35)
-    inst(parts.ac(True), "HOME_ac", coll, HM @ T(2.62, -.02, 2.98))
+    inst(parts.ac(True), "HOME_ac", coll, HM @ T(2.86, -.02, 2.98))
     # number, lamp, porch furniture
-    digits("408", .165, .016, M("brass")).obj("HOME_no408_facade", coll, HM @ T(-1.08, 0, 1.98) @ S(1.1))
+    digits("408", .165, .016, M("brass")).obj("HOME_no408_facade", coll, HM @ T(-1.56, 0, 1.98) @ S(1.1))
     g = Geo()                                                 # balcony batten that carries L_balcony
     b0, b1 = HM.inverted() @ Vector((-1.85, 1.54, 5.38)), HM.inverted() @ Vector((-.25, 1.70, 5.38))
     g.tube([b0, b1], .045, M("plaster_white"), 8)
     for q in (b0.lerp(b1, .2), b0.lerp(b1, .8)):
         g.cyl(q, (q.x, 0, q.z + .1), .012, M("steel_dark"), 6)
     g.obj("HOME_balcony_batten", coll, HM)
-    gooseneck().obj("HOME_gooseneck", coll, HM @ T(-1.12, 0, 2.34) @ S(1.35))
+    gooseneck().obj("HOME_gooseneck", coll, HM @ T(-1.60, 0, 2.34) @ S(1.35))
     R = HM @ T(-DW, 0, 0) @ Rz(90)                            # plane of the 408-side cheek: local -Y = into the porch
     g = Geo()
-    g.box((.090, -.005, 2.150), (.125, .010, .075), M("mail_brown"), bev=.003)
+    g.box((.150, -.005, 2.100), (.150, .010, .080), M("mail_brown"), bev=.003)
     g.obj("HOME_no408_plate", coll, R)
-    digits("408", .046, .013, M("brass")).obj("HOME_no408_porch", coll, R @ T(.090, 0, 2.150))
-    lantern().obj("HOME_lantern", coll, R @ T(.118, 0, 2.325) @ S(.62))
+    digits("408", .046, .013, M("brass")).obj("HOME_no408_porch", coll, R @ T(.150, 0, 2.100) @ S(1.15))
+    prop("industrial_wall_lamp", "HOME_lantern", coll, R @ T(.165, -.052, 2.165), h=.32)
     for i, x in enumerate((.004, .115, .226)):
         for j, z in enumerate((1.955, 1.765, 1.575, 1.385)):
             inst(parts.get(("mb", i * 4 + j), mailbox, .108, .182, i * 4 + j), "HOME_mailbox", coll, R @ T(x + .012, 0, z) @ S(1, .40, 1))
@@ -232,12 +245,12 @@ def frontage(coll, parts):
     g.obj("HOME_sign_bracket", coll, HM)
 
 
-def leaf_mesh():
+def leaf_mesh(w):
     """Bottle-green ledged door: frosted diamond-wire light over a fielded panel.
     Hinge edge at x=0, leaf runs along +X, outside face -Y. No handle or knob:
     only the rim lock plate and hinges (the camera never shows anyone touching it)."""
     g = Geo()
-    w, h, t = W.LEAF, DH - .06, .046
+    h, t = DH - .06, .046
     d, fr, br = M("door_green"), M("frame_green"), M("brass")
     st, z0, z1 = .125, 1.16, h - .16
     for x in (st / 2, w - st / 2):
@@ -266,11 +279,11 @@ def leaf_mesh():
         g.box((w - .062, s_ * (t / 2 + .021), .985), (.004, .003, .018), M("trim_black"))
     for z in (.26, 1.08, h - .24):
         g.cyl((-.006, -.030, z - .06), (-.006, -.030, z + .06), .0095, br, 12); g.box((.035, -t / 2 - .002, z), (.07, .004, .11), br)
-    return g.mesh("door_leaf_408", 30)
+    return g.mesh(f"door_leaf_408_{round(w * 1000)}", 30)
 
 
 def doors(coll):
-    """One leaf on the interior-left jamb, swinging into the foyer by itself."""
+    """A pair of leaves swinging into the foyer by themselves."""
     fr = Geo()
     f = M("rosewood")
     h = DH - .02
@@ -284,19 +297,45 @@ def doors(coll):
     for w_, t_ in ((.13, .022), (.09, .034), (.03, .044)):
         fr.box((0, y + t_ / 2, HZ + h + .055), (2 * DW + .24, t_, w_), f, bev=.005)
     fr.obj("HOME_doorframe", coll, HM)
-    root = bpy.data.objects.new("DOOR_main_hinge", None)
-    root.matrix_world = HM @ T(DW - .032, PD + .060, HZ + .016) @ Rz(180)       # leaf closes towards -X
-    coll.objects.link(root)
-    o = bpy.data.objects.new("DOOR_main", leaf_mesh())
-    coll.objects.link(o)
-    o.parent = root
-    D, a = W.DOOR, lambda d: (0, 0, -math.radians(d))
+    D = W.DOOR
     k0, k1, c0, c1 = D["open_start"], D["open_peak"], D["close_start"], D["close_end"]
     span = lambda p, q, t: round(p + (q - p) * t)
-    key(o, "rotation_euler", [(1, a(0)), (k0, a(0)), (span(k0, k1, .35), a(24)), (span(k0, k1, .75), a(82)), (k1, a(99)), (k1 + 14, a(97)), (648, a(97)), (917, a(52)), (1288, a(52)), (1412, a(96)), (c0, a(96)), (span(c0, c1, .5), a(47)), (c1, a(0)), (W.FRAMES, a(0))])
+    for nm, sx, w, top, lag in (("main", 1, W.LEAVES[0], W.SWING[0], 0), ("side", -1, W.LEAVES[1], W.SWING[1], 4)):
+        root = bpy.data.objects.new(f"DOOR_{nm}_hinge", None)                 # main hangs on the interior left
+        root.matrix_world = HM @ T(sx * (DW - .032), PD + .060, HZ + .016) @ (Rz(180) if sx > 0 else S(1, -1, 1))
+        coll.objects.link(root)
+        o = bpy.data.objects.new(f"DOOR_{nm}", leaf_mesh(w))
+        coll.objects.link(o)
+        o.parent = root
+        a = lambda d: (0, 0, -math.radians(d))
+        key(o, "rotation_euler", [(1, a(0)), (k0 + lag, a(0)), (span(k0, k1, .35) + lag, a(.25 * top)), (span(k0, k1, .75) + lag, a(.86 * top)), (k1 + lag, a(top + 1.5)), (k1 + 16 + lag, a(top)), (c0 + 2 * lag, a(top)), (span(c0, c1, .5) + 2 * lag, a(.48 * top)), (c1 + 2 * lag, a(0)), (W.FRAMES, a(0))])
+
+
+def storm_panel(coll):
+    """Glazed green lining on the left cheek: the old outer leaf, folded back and screwed shut."""
+    g = Geo()
+    d, fr = M("door_green_b"), M("frame_green")
+    w, h, t = PD + .035, DH - .03, .040                       # local: X along the cheek from the street edge, -Y into the porch
+    st, z0, z1 = .055, 1.08, h - .12
+    for x in (st / 2, w - st / 2):
+        g.box((x, -t / 2, h / 2), (st, t, h), d, bev=.004)
+    for z, k in ((0, .20), (.88, .20), (h - .12, .12)):
+        g.box((w / 2, -t / 2, z + k / 2), (w - 2 * st + .004, t * .96, k), d, bev=.003)
+    g.box((w / 2, -t * .35, .54), (w - 2 * st, .016, .70), d); g.box((w / 2, -t * .35 - .010, .54), (w - 2 * st - .07, .018, .58), d, bev=.008)
+    g.box((w / 2, -t * .5, (z0 + z1) / 2), (w - 2 * st, .006, z1 - z0), M("door_glass"))
+    g.box((w / 2, -t * .62, (z0 + z1) / 2), (.020, .022, z1 - z0), fr, bev=.004)
+    for i in range(1, 5):
+        g.box((w / 2, -t * .62, z0 + (z1 - z0) * i / 5), (w - 2 * st, .022, .020), fr, bev=.004)
+    for za, zb in ((.20, .88), (z0, z1)):
+        g.tube([(st, -t, za), (w - st, -t, za), (w - st, -t, zb), (st, -t, zb)], .0085, fr, 6, closed=True)
+    for z in (.30, 1.05, h - .26):
+        g.box((w - .016, -t - .002, z), (.030, .005, .10), M("brass"), bev=.001); g.cyl((w - .001, -t - .004, z - .05), (w - .001, -t - .004, z + .05), .007, M("brass"), 10)
+    m = HM @ T(DW - .002, -.030, HZ + .012) @ Rz(90) @ S(1, -1, 1)
+    g.obj("HOME_storm_panel", coll, m)
 
 
 def build(coll):
     parts = Parts()
     frontage(coll, parts)
     doors(coll)
+    storm_panel(coll)

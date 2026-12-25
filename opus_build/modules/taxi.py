@@ -1,0 +1,494 @@
+"""Toyota Crown Comfort, built as subdivision surfaces.
+
+The tub and the cabin are quad cages lofted along the plan outline of the car;
+Catmull-Clark subdivision (evaluated once at build time, then baked) gives the
+finished skins, so every highlight runs in one sweep round nose and tail.
+
+Vehicle space: +X forward, +Y left, Z up, origin on the ground mid-wheelbase.
+"""
+import math
+import bpy
+import numpy as np
+from mathutils import Vector
+from core import heads
+from core.geo import Geo, T, Rx, Ry, Rz, S, frame
+from core.mats import M
+
+AX_F, AX_R, WR = 1.40, -1.385, .312
+XF, XR = 2.26, -2.41
+R_ARCH = .362
+ip = np.interp
+
+
+def subd(P, mask=None, levels=2, closed_u=False):
+    """Catmull-Clark subdivision of a grid cage. Returns vertices and quads of the baked surface."""
+    P = np.asarray(P, float)
+    a, b = P.shape[:2]
+    fs = [(i * b + j, (i + 1) % a * b + j, (i + 1) % a * b + j + 1, i * b + j + 1) for i in range(a if closed_u else a - 1) for j in range(b - 1) if mask is None or mask[i][j]]
+    me = bpy.data.meshes.new("cage")
+    me.from_pydata(P.reshape(-1, 3).tolist(), [], fs)
+    o = bpy.data.objects.new("cage", me)
+    bpy.context.scene.collection.objects.link(o)
+    md = o.modifiers.new("Subdivision", "SUBSURF")
+    md.levels = md.render_levels = levels
+    md.boundary_smooth = "ALL"
+    bpy.context.view_layer.update()
+    ev = o.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    m2 = ev.to_mesh()
+    v = np.empty(len(m2.vertices) * 3, np.float32)
+    m2.vertices.foreach_get("co", v)
+    q = [tuple(p.vertices) for p in m2.polygons]
+    ev.to_mesh_clear()
+    bpy.data.objects.remove(o); bpy.data.meshes.remove(me)
+    used = sorted({i for f in q for i in f})
+    at = {i: n for n, i in enumerate(used)}
+    return v.reshape(-1, 3)[used], [tuple(at[i] for i in f) for f in q]
+
+
+def rim_curve(path, closed=False, levels=2):
+    """The same boundary rule as `subd`, so trims sit exactly on a subdivided edge."""
+    p = np.asarray(path, float)
+    for _ in range(levels):
+        if closed:
+            n, l = np.roll(p, -1, 0), np.roll(p, 1, 0)
+            q = np.empty((2 * len(p), 3)); q[0::2] = (l + 6 * p + n) / 8; q[1::2] = (p + n) / 2
+        else:
+            q = np.empty((2 * len(p) - 1, 3)); q[0::2] = p; q[2:-1:2] = (p[:-2] + 6 * p[1:-1] + p[2:]) / 8; q[1::2] = (p[:-1] + p[1:]) / 2
+        p = q
+    return p
+
+
+# --- plan outline of the body, nose centre -> left flank -> tail centre -------------------
+def _outline():
+    y = np.linspace(0, .70, 40)
+    P = [(XF - .095 * (q / .70) ** 2.5, q) for q in y]
+    a, c, b = np.array(P[-1]), np.array((2.125, .826)), np.array((1.99, .838))
+    P += [tuple((1 - t) ** 2 * a + 2 * t * (1 - t) * c + t * t * b) for t in np.linspace(0, 1, 24)[1:]]
+    for x in np.linspace(1.96, -2.14, 180):
+        w = .848 - .010 * max(0, (x - 1.0) / 1.0) ** 2 - .016 * max(0, (-1.2 - x) / .94) ** 2
+        P.append((x, w + .011 * (math.exp(-((x - AX_F) / .36) ** 2) + math.exp(-((x - AX_R) / .36) ** 2))))
+    a, c, b = np.array(P[-1]), np.array((-2.285, .822)), np.array((XR + .058, .72))
+    P += [tuple((1 - t) ** 2 * a + 2 * t * (1 - t) * c + t * t * b) for t in np.linspace(0, 1, 20)[1:]]
+    P += [(XR + .058 * (q / .72) ** 2.5, q) for q in np.linspace(.70, 0, 40)]
+    P = np.array(P)
+    s = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]
+    t = np.gradient(P, s, axis=0)
+    t /= np.linalg.norm(t, axis=1, keepdims=True)
+    return P, s, np.stack([t[:, 1], -t[:, 0]], 1) * np.sign(t[:, 1:2] * 0 + 1)
+
+
+OP, OS, ON = _outline()
+if ON[len(ON) // 2, 1] < 0:
+    ON = -ON
+S_END = OS[-1]
+
+
+def at(s):
+    """Outline point and outward normal at arc length s (negative = right-hand side of the nose)."""
+    q = abs(s)
+    sg = -1 if s < 0 else 1
+    p, n = np.array([ip(q, OS, OP[:, k]) for k in (0, 1)]), np.array([ip(q, OS, ON[:, k]) for k in (0, 1)])
+    return np.array((p[0], p[1] * sg)), np.array((n[0], n[1] * sg)) / np.linalg.norm(n)
+
+
+def s_of_y(y, tail=False):
+    """Arc length where the nose (or tail) outline reaches half width y."""
+    i = np.argmax(OP[:, 1] > .8475) if not tail else len(OP) - 1 - np.argmax(OP[::-1, 1] > .8475)
+    return float(ip(y, OP[:i, 1], OS[:i]) if not tail else ip(-y, -OP[i:, 1], OS[i:]))
+
+
+_flank = slice(np.argmax(OP[:, 0] < 1.98), np.argmax(OP[:, 0] < -2.13))
+
+
+def s_of_x(x):
+    return float(ip(-x, -OP[_flank, 0], OS[_flank]))
+
+
+def zt(x):
+    """Shoulder height: high boot, straight waist, bonnet falling gently to the lamps."""
+    return ip(x, [-2.41, -2.36, -2.22, -1.90, -1.62, -1.40, .80, .98, 1.10, 1.55, 2.00, 2.18, 2.26], [.985, 1.030, 1.052, 1.066, 1.040, 1.010, 1.004, 1.036, 1.040, 1.012, .952, .912, .885])
+
+
+INSET = [(.140, .006), (.078, -.001), (.036, -.013), (.012, -.042)]              # shoulder roll: (inward, down)
+SIDE = [(.90, .003), (.82, .0), (.74, -.001), (.66, .0), (.58, .0), (.50, .001), (.425, .004), (.355, .011), (.300, .022), (.262, .045), (.240, .11)]
+
+
+def side_in(x, z):
+    """How far the flank stands inside the outline at height z."""
+    return float(ip(z, [q[0] for q in SIDE][::-1] + [zt(x) - .044], [q[1] for q in SIDE][::-1] + [.014]))
+
+
+def side_y(x, z):
+    p, _ = at(s_of_x(x))
+    return p[1] - side_in(x, z)
+
+
+def tub(g):
+    ss = np.r_[np.linspace(0, .66, 8), np.linspace(.74, 1.12, 7)]
+    x0, x1 = 1.90, -2.10
+    ss = np.r_[ss, [s_of_x(x) for x in np.linspace(x0, x1, 88)], S_END - np.linspace(.98, .72, 5), S_END - np.linspace(.62, 0, 7)]
+    rows = []
+    for s in ss:
+        p, n = at(s)
+        z0 = zt(p[0])
+        q = p - n * INSET[0][0]
+        crown = lambda f: .034 * (1 - f * f) * min(1, abs(q[1]) / .5 + .15)
+        half = [(q[0], q[1] * f, z0 + INSET[0][1] + crown(f)) for f in (0, .34, .68)]
+        half += [(*(p - n * d), z0 + h) for d, h in INSET]
+        for z, d in SIDE:
+            half.append((*(p - n * d), min(z, z0 - .075) if z > .8 else z))
+        half = [(x, max(y, 0), z) for x, y, z in half]
+        rows.append([(x, -y, z) for x, y, z in half[::-1][:-1]] + half)
+    P = np.array(rows)
+    nb = P.shape[1]
+    nh = nb // 2
+    lo = nh + 2 + len(INSET)                                  # first flank column (left); mirrored on the right
+    mask = np.ones((P.shape[0] - 1, nb - 1), bool)
+    x_, z_ = P[..., 0].copy(), P[..., 2].copy()
+    flank = (np.abs(np.arange(nb) - nh) >= lo - nh)[None, :] & (np.abs(P[..., 1]) > .60)
+    for ax in (AX_F, AX_R):
+        dx, dz = x_ - ax, z_ - WR
+        r = np.hypot(dx, dz)
+        rim = flank & (r > R_ARCH - .034) & (r < R_ARCH + .040)
+        k = np.where(rim, R_ARCH / np.maximum(r, 1e-6), 1)
+        P[..., 0] = np.where(rim, ax + dx * k, P[..., 0]); P[..., 2] = np.where(rim, WR + dz * k, P[..., 2])
+        inside = flank & (np.hypot(P[..., 0] - ax, P[..., 2] - WR) < R_ARCH - .010)
+        mask &= ~(inside[:-1, :-1] | inside[1:, :-1] | inside[1:, 1:] | inside[:-1, 1:])
+    c = (P[:-1, :-1] + P[1:, 1:]) / 2                         # open deck under the cabin
+    mask &= ~((c[..., 0] > -1.66) & (c[..., 0] < .82) & (np.abs(c[..., 1]) < .70) & (c[..., 2] > .97))
+    v, f = subd(P, mask, 2)
+    g.add(v, [q[::-1] for q in f], M("taxi_red"), None, True)
+    bk = M("trim_black")
+    for ax in (AX_F, AX_R):                                   # rolled lips and dark wells
+        for sg in (1, -1):
+            pts = []
+            for a in np.linspace(-13, 193, 48):
+                x, z = ax + R_ARCH * math.cos(math.radians(a)), WR + R_ARCH * math.sin(math.radians(a))
+                pts.append((x, sg * (side_y(x, max(z, .245)) + .0015), z))
+            g.tube(pts, .0080, M("taxi_red"), 8)
+            g.lathe([(R_ARCH - .010, 0), (R_ARCH - .010, .34), (.0001, .34)], bk, 36, T(ax, sg * .828, WR) @ Rx(90 * sg))
+    g.box((0, 0, .275), (4.0, 1.42, .06), bk)
+
+
+def slab(g, y0, y1, z0, z1, off, dep, mat, tail=False, n=None, edge=.006, mm=None, slope=0.0):
+    """A panel that follows the nose or tail outline between half widths y0..y1 (signed), standing `off` proud."""
+    n = n or max(3, int(abs(y1 - y0) / .03))
+    L = []
+    for i in range(n + 1):
+        y = y0 + (y1 - y0) * i / n
+        s = s_of_y(abs(y), tail) * (1 if y >= 0 else -1)
+        if tail:
+            p, nn = at(abs(s)); p, nn = np.array((p[0], p[1] * (1 if y >= 0 else -1))), np.array((nn[0], nn[1] * (1 if y >= 0 else -1)))
+        else:
+            p, nn = at(s if s else 1e-9)
+        L.append((p, nn))
+    uv, P = [], []
+    prof = [(-dep, z0), (-edge, z0), (0, z0 + edge), (0, z1 - edge), (-edge, z1), (-dep, z1)]
+    for i, (p, nn) in enumerate(L):
+        e = -edge if i in (0, n) else 0
+        P.append([(*(p + nn * (off + min(o, 0) + (e if o == 0 else 0) + slope * (z - z0))), z) for o, z in prof])
+        uv.append([(i / n, (z - z0) / (z1 - z0)) for _, z in prof])
+    flip = (y1 > y0) != tail
+    g.grid(P, mat, uv=uv, flip=not flip, smooth=False)
+    for q, fl in ((P[0], flip), (P[-1], not flip)):
+        g.add(q, [tuple(range(6)) if fl else tuple(range(5, -1, -1))], mat)
+
+
+def bumper(g, tail):
+    """Deep two-tone bumper wrapped round the corner on the body outline."""
+    bk, red, ch = M("bumper"), M("taxi_red"), M("chrome")
+    a = 1.12
+    ss = np.r_[-a, np.linspace(-a + .05, a - .05, 47), a]
+    if tail:
+        ss = np.sign(ss + 1e-9) * (S_END - np.abs(ss))
+    top = [(-.030, .632), (.018, .630), (.052, .620), (.066, .600), (.068, .560), (.066, .515), (.060, .492), (.046, .480)]
+    low = [(.046, .480), (.052, .470), (.050, .400), (.040, .330), (.018, .282), (-.05, .262)]
+    for prof, m, r in ((top, bk, 1), (low, red if tail else red, 2)):
+        P = []
+        for i, s in enumerate(ss):
+            p, n = at(s if abs(s) > 1e-9 else 1e-9)
+            e = min(i, len(ss) - 1 - i)
+            k = (0, .55, 1)[min(e, 2)]
+            P.append([(*(p + n * (o * k - .004)), z) for o, z in prof])
+        v, f = subd(P, None, 2)
+        fl = tail
+        g.add(v, [q[::-1] if not fl else q for q in f], m, None, True)
+    line = []
+    for s in ss[2:-2]:
+        p, n = at(s if abs(s) > 1e-9 else 1e-9)
+        line.append((*(p + n * .066), .556))
+    g.tube(line, .0045, ch, 6)
+
+
+# --- cabin -------------------------------------------------------------------------------
+Z0, ZR = .996, 1.472                                          # waist and cant rail
+SK = np.array([0, .10, .40, .455, .74, .765, .86, 1.0])       # A post | front door | B post | rear door | bar | quarter light | C post
+XK0 = np.array([None, .660, -.275, -.350, -1.045, -1.068, -1.335, None], object)
+XK1 = np.array([None, .155, -.312, -.382, -1.030, -1.050, -1.205, None], object)
+
+
+def cabin(g):
+    sil, bk, ch, gl = M("taxi_silver"), M("trim_black"), M("chrome"), M("car_glass")
+    nf, nc, ns = 7, 3, 28
+    side = np.unique(np.r_[np.linspace(0, 1, ns + 1), SK].round(4))
+    keep = [0.0]
+    for q in side[1:]:                                        # drop cage lines that crowd a pillar edge
+        if q in SK.round(4):
+            while keep[-1] not in SK.round(4) and q - keep[-1] < .018:
+                keep.pop()
+            keep.append(q)
+        elif q - keep[-1] > .018:
+            keep.append(q)
+    side = np.array(keep)
+    ns = len(side) - 1
+
+    def outline(v):
+        xf, xr = .845 + (.205 - .845) * v ** 1.06, -1.840 + (1.840 - 1.432) * v ** 1.10
+        b, rc = .796 + (.622 - .796) * v ** 1.16 + .012 * math.sin(math.pi * v), .115 + .050 * v
+        z = Z0 + (ZR - Z0) * v
+        bow, P = .085 - .015 * v, []
+        for t in np.linspace(0, 1, nf + 1)[:-1]:
+            y = t * (b - rc)
+            P.append((xf + bow * (1 - (y / b) ** 2), y))
+        x0 = xf + bow * (1 - ((b - rc) / b) ** 2)
+        for t in np.linspace(0, 1, nc + 1)[:-1]:
+            a = t * math.pi / 2
+            P.append((x0 - rc + rc * math.cos(a), b - rc + rc * math.sin(a)))
+        xk = np.array([x0 - rc] + [p + (q - p) * v for p, q in zip(XK0[1:-1], XK1[1:-1])] + [xr + rc], float)
+        for t in side[:-1]:
+            P.append((ip(t, SK, xk), b + .010 * math.sin(math.pi * t)))
+        for t in np.linspace(0, 1, nc + 1)[:-1]:
+            a = t * math.pi / 2
+            P.append((xr + rc - rc * math.sin(a), b - rc + rc * math.cos(a)))
+        for t in np.linspace(1, 0, nf + 1):
+            y = t * (b - rc)
+            P.append((xr - .060 * (1 - (y / b) ** 2) + .060 * (1 - ((b - rc) / b) ** 2), y))
+        return [(x, y, z) for x, y in P]
+    vs = np.array([-.10, .0, .045, .20, .37, .54, .71, .845, .895, 1.0])
+    v0, v1 = 2, 7
+    half = np.array([outline(max(v, 0)) for v in vs]).transpose(1, 0, 2)
+    half[:, 0, 2] = Z0 - .03
+    c0 = nf + nc
+    col = lambda k: c0 + int(np.abs(side - SK[k]).argmin())
+    n = len(half)
+    WIN = [(0, nf + 1)] + [(col(a), col(b)) for a, b in ((1, 2), (3, 4), (5, 6))] + [(n - 1 - nf - 1, n - 1)]
+    # full ring: left half then mirrored right half
+    ring = np.concatenate([half, half[-2:0:-1] * (1, -1, 1)])
+    N = len(ring)
+    is_glass = np.zeros((N, len(vs) - 1), bool)
+    for a, b in WIN:
+        is_glass[a:b, v0:v1] = True
+    for i in range(n - 1):
+        is_glass[(N - 1 - i) % N] = is_glass[i]
+    top = ring[:, -1]                                         # crowned roof inside the cant rail
+    cx = np.clip(top[:, 0], -1.02, -.16)
+    roof = [ring[:, j] for j in range(len(vs))]
+    for t, h in ((.10, .034), (.24, .058), (.48, .078), (.74, .087), (1.0, .090)):
+        q = top * (1 - t)
+        q[:, 0] = top[:, 0] * (1 - t) + cx * t
+        q[:, 2] = ZR + h
+        roof.append(q)
+    P = np.stack(roof, 1)
+    mk = np.ones((N, P.shape[1] - 1), bool)
+    mk[:, :len(vs) - 1] = ~is_glass
+    v, f = subd(P, mk, 2, closed_u=True)
+    g.add(v, [q[::-1] for q in f], sil, None, True)
+    ctr = np.array((-.5, 0, 0))
+    G = P[:, :len(vs)].copy()
+    d = G - ctr
+    d[..., 2] = 0
+    d /= np.maximum(np.linalg.norm(d, axis=2, keepdims=True), 1e-6)
+    v, f = subd(G - d * .008, is_glass, 2, closed_u=True)
+    g.add(v, [q[::-1] for q in f], gl, None, True)
+    for a, b in WIN:                                          # rubber, then a thin bright trim round every light
+        full = a == 0 or b == n - 1
+        if full:
+            cols = list(range(-b, b + 1)) if a == 0 else list(range(a, N - a + 1))
+            loops = [[P[c % N, v0] for c in cols] + [P[cols[-1] % N, j] for j in range(v0 + 1, v1 + 1)] + [P[c % N, v1] for c in cols[-2::-1]] + [P[cols[0] % N, j] for j in range(v1 - 1, v0, -1)]]
+        else:
+            lp = [P[c, v0] for c in range(a, b + 1)] + [P[b, j] for j in range(v0 + 1, v1 + 1)] + [P[c, v1] for c in range(b - 1, a - 1, -1)] + [P[a, j] for j in range(v1 - 1, v0, -1)]
+            loops = [lp, [p * (1, -1, 1) for p in lp]]
+        for lp in loops:
+            q = rim_curve(lp, True, 2)
+            o = q - ctr
+            o[:, 2] = 0
+            o /= np.linalg.norm(o, axis=1, keepdims=True)
+            g.tube(q - o * .001, .0085, bk, 6, closed=True); g.tube(q + o * .0065, .0040, ch, 6, closed=True)
+    for sg in (1, -1):
+        rail = [tuple(p * (1, sg, 1) + np.array((0, sg * .008, .030))) for p in half[c0 - 1:c0 + ns + 2, 1]]
+        g.tube(rail, .0060, ch, 6)                            # waist moulding
+        drip = [tuple(p * (1, sg, 1) + np.array((0, sg * .006, .004))) for p in half[2:n - nf + 1, -1]]
+        g.tube(drip, .0070, sil, 6)
+    for z in np.linspace(.16, .76, 9):                        # rear screen heater wires
+        i = np.linspace(-.44, .44, 9)
+        lv = [outline(z)[-1][0] + .060 * ((q / .62) ** 2) * .9 + .014 for q in i]
+        g.tube([(x, q, Z0 + (ZR - Z0) * z) for x, q in zip(lv, i)], .0007, M("seat_dark"), 4)
+
+
+def badge(g, m, k=1.0):
+    ch = M("chrome")
+    for a, b, dz in ((.046, .031, 0), (.017, .031, 0), (.041, .012, .013)):
+        g.tube([(a * k * math.cos(t), b * k * math.sin(t) + dz * k, 0) for t in np.linspace(0, 2 * math.pi, 30, endpoint=False)], .0038 * k, ch, 8, closed=True, M=m)
+
+
+def body():
+    g = Geo()
+    red, bk, ch = M("taxi_red"), M("trim_black"), M("chrome")
+    tub(g); cabin(g); bumper(g, False); bumper(g, True)
+
+    def line(pts, r=.0032, m=bk):
+        for sg in (1, -1):
+            g.tube([(x, sg * (side_y(x, z) - .0006), z) for x, z in pts], r, m, 5)
+    zz = lambda a, b, n=16: np.linspace(a, b, n)
+    line([(.800 - .012 * (z > .85), z) for z in zz(.955, .275)])               # shut lines
+    line([(-.262, z) for z in zz(.955, .275)])
+    line([(-1.150 + .03 * (z - .7), z) for z in zz(.955, .66, 8)] + [(AX_R + .392 * math.cos(math.radians(a)), WR + .392 * math.sin(math.radians(a))) for a in np.linspace(56, 4, 10)])
+    line([(x, .290) for x in np.linspace(-.985, .80, 26)])
+    for x0, x1 in ((-.965, -.285), (-.240, .780), (.822, .985), (1.79, 1.935), (-2.08, -1.785)):      # rubbing strip with a bright insert
+        for sg in (1, -1):
+            n = 14
+            Q = [[(x, sg * (side_y(x, .505) + d), .505 + h) for h, d in ((-.034, .001), (-.029, .011), (.029, .011), (.034, .001))] for x in np.linspace(x0, x1, n)]
+            g.grid(Q, bk, flip=sg < 0)
+            g.tube([(x, sg * (side_y(x, .505) + .0118), .518) for x in np.linspace(x0, x1, n)], .0024, ch, 5)
+    for xh in (-.115, -.985):                                 # chrome pull handles in dished pockets
+        for sg in (1, -1):
+            y = side_y(xh, .845)
+            g.box((xh, sg * (y - .001), .845), (.168, .010, .056), bk, bev=.004)
+            g.tube([(xh - .070, sg * (y + .006), .850), (xh - .060, sg * (y + .020), .852), (xh + .060, sg * (y + .020), .852), (xh + .070, sg * (y + .006), .850)], .0105, ch, 8)
+    for sg in (1, -1):                                        # bonnet and boot lid gaps on the shoulder, side repeaters
+        g.tube([(x, sg * (at(s_of_x(x))[0][1] - .118), zt(x) + .0045) for x in np.linspace(.99, 1.93, 18)] + [(2.04, sg * .66, zt(2.04) + .006), (2.115, sg * .56, zt(2.115) + .008), (2.150, sg * .34, zt(2.150) + .016), (2.158, 0, zt(2.158) + .022)], .0028, bk, 5)
+        g.tube([(x, sg * (at(s_of_x(x))[0][1] - .100), zt(x) + .0025) for x in np.linspace(-1.86, -2.10, 7)] + [(-2.26, sg * .62, zt(-2.26) + .002), (-2.300, sg * .56, zt(-2.30) - .010)], .0028, bk, 5)
+        x = 1.02
+        g.box((x + .74, sg * (side_y(1.76, .745) + .003), .745), (.062, .010, .030), M("tail_amber"), bev=.004)
+    # TAXI roof box
+    zr = ZR + .092
+    g.box((-.30, 0, zr + .004), (.12, .34, .026), bk, bev=.008)
+    Mr = frame(Vector((-.30 + .052, 0, zr + .016)), Vector((0, 1, 0)), Vector((0, 0, 1)), Vector((1, 0, 0)))
+    g.prism([(-.232, 0), (.232, 0), (.200, .135), (-.200, .135)], .104, M("lens_white"), Mr @ T(0, 0, -.104))
+    for sx in (1, -1):
+        x = -.30 + sx * .0535
+        q = [(-.232, 0), (.232, 0), (.200, .135), (-.200, .135)]
+        g.add([(x, sx * p[0], zr + .016 + p[1]) for p in q], [(0, 1, 2, 3)], M("sg_taxi_roof"), [[(0, 0), (1, 0), (.93, 1), (.07, 1)]])
+    # --- nose: grille between flush rectangular lamps that turn the corner into the indicators
+    slab(g, -.385, .385, .668, .878, .004, .05, ch, n=26, edge=.012, slope=-.05)
+    slab(g, -.355, .355, .690, .856, .009, .02, bk, n=24, edge=.003, slope=-.05)
+    for i in range(9):
+        z = .702 + i * .0178
+        g.tube([(*(at(s if abs(s) > 1e-9 else 1e-9)[0] + at(s if abs(s) > 1e-9 else 1e-9)[1] * (.013 - .05 * (z - .69))), z) for s in np.linspace(-.352, .352, 21)], .0034, ch, 6)
+    for i in range(13):
+        s = -.33 + .055 * i
+        p, n = at(s if abs(s) > 1e-9 else 1e-9)
+        g.tube([(*(p + n * (.010 - .05 * (z - .69))), z) for z in (.694, .77, .852)], .0022, ch, 5)
+    badge(g, frame(Vector((XF + .020, 0, .772)), Vector((0, 1, 0)), Vector((0, 0, 1)), Vector((1, 0, 0))), 1.05)
+    for sg in (1, -1):
+        slab(g, sg * .392, sg * .812, .662, .872, .002, .05, ch, n=22, edge=.008, slope=-.05)
+        slab(g, sg * .402, sg * .735, .674, .860, .006, .02, M("head_lamp"), n=18, edge=.004, slope=-.05)
+        slab(g, sg * .400, sg * .738, .672, .862, .013, .004, M("lamp_glass"), n=18, edge=.002, slope=-.05)
+        slab(g, sg * .742, sg * .8375, .676, .858, .008, .03, M("amber_lens"), n=12, edge=.004, slope=-.05)
+    # --- tail: three-chamber clusters, chrome plate surround
+    for sg in (1, -1):
+        slab(g, sg * .300, sg * .815, .678, .880, .002, .04, bk, True, n=20, edge=.006)
+        for q, xc in enumerate((.3735, .5365, .6950)):
+            slab(g, sg * (xc - .076), sg * (xc + .076), .782, .868, .012, .02, M("tail_amber" if q == 2 else "tail_lens"), True, n=6, edge=.006)
+            slab(g, sg * (xc - .076), sg * (xc + .076), .688, .776, .012, .02, M("tail_lens"), True, n=6, edge=.006)
+        slab(g, sg * .775, sg * .822, .688, .868, .010, .02, M("tail_lens"), True, n=8, edge=.004)
+    slab(g, -.292, .292, .664, .892, .006, .04, ch, True, n=18, edge=.012)
+    slab(g, -.262, .262, .690, .866, .0075, .02, bk, True, n=16, edge=.003)
+    B = frame(Vector((XR, 0, 0)), Vector((0, -1, 0)), Vector((0, 0, 1)), Vector((-1, 0, 0)))
+    badge(g, B @ T(0, .945, -.004), .95)
+    for s, c, w, h, z, o in (("taxi_toyota", -.555, .24, .046, .932, .040), ("taxi_crown", .50, .34, .040, .926, .036), ("taxi_yxs", .60, .17, .046, .652, .036)):
+        x = lambda q: .058 * (abs(q) / .72) ** 2.5
+        n = 6
+        g.grid([[(c - w / 2 + w * i / n, z + dz, .004 - x(c - w / 2 + w * i / n)) for dz in (-h / 2, h / 2)] for i in range(n + 1)], M("sg_" + s), M=B, uv=[[(i / n, 0), (i / n, 1)] for i in range(n + 1)])
+    for fr, c, z0, z1 in ((frame(Vector((XF, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1)), Vector((1, 0, 0))), .30, .300, .468), (B, -.50, .300, .478)):      # 5 SEATS on the valances
+        o = .056 - .095 * (abs(c) / .70) ** 2.5 * (1 if fr is not B else .5)
+        g.quad((c - .135, z0, o - .012), (c + .135, z0, o - .012), (c + .135, z1, o + .002), (c - .135, z1, o + .002), M("sg_taxi_seats"), M=fr)
+    g.cyl((XR + .02, .50, .235), (XR + .4, .50, .25), .024, M("steel_dark"), 12)
+    for sg in (1, -1):                                        # mudflaps
+        for ax in (AX_F, AX_R):
+            g.box((ax - .345, sg * .765, .20), (.010, .150, .20), bk, bev=.003)
+    # fender mirrors: bullet shells on swept chrome stalks
+    for sg in (1, -1):
+        bx, by = 1.62, sg * .715
+        bz = zt(bx) - .004
+        g.lathe([(.034, 0), (.030, .010), (.012, .018)], ch, 20, T(bx, by, bz))
+        g.tube([(bx, by, bz), (bx + .010, by + sg * .022, bz + .070), (bx - .012, by + sg * .050, bz + .135)], [.0110, .0090, .0085], ch, 12)
+        m = T(bx - .010, by + sg * .062, bz + .180) @ Rz(sg * -8) @ Ry(90)
+        g.lathe([(.0001, .078), (.028, .072), (.050, .052), (.061, .022), (.063, 0), (.058, -.006)], ch, 32, m @ S(.92, 1.55, 1)); g.lathe([(.056, -.0035), (.0001, -.0035)], M("mirror"), 32, m @ S(.92, 1.55, 1))
+    # decals conformed to the doors
+    for sg in (1, -1):
+        def dec(s, xc, zc, w, h):
+            a, b = (xc - w / 2, xc + w / 2) if sg < 0 else (xc + w / 2, xc - w / 2)
+            n = 8
+            rows = [[(a + (b - a) * i / n, sg * (side_y(a + (b - a) * i / n, z) + .0024), z) for z in np.linspace(zc - h / 2, zc + h / 2, n + 1)] for i in range(n + 1)]
+            g.grid(rows, M("sg_" + s), uv=[[(i / n, j / n) for j in range(n + 1)] for i in range(n + 1)])
+        dec("taxi_door", -.700, .735, .33, .335)
+        dec("taxi_fare", .310, .715, .460, .275)
+        dec("taxi_seats", .985, .712, .235, .180)
+    interior(g)
+    return g.mesh("taxi_crown_body", 38)
+
+
+def interior(g):
+    sd, bk = M("seat_dark"), M("trim_black")
+    g.box((-1.02, 0, .60), (.55, 1.30, .30), sd, bev=.06); g.box((-1.32, 0, .92), (.16, 1.30, .56), sd, bev=.05)
+    g.box((.66, 0, .86), (.34, 1.42, .20), sd, bev=.05); g.box((-1.60, 0, .90), (.34, 1.40, .08), sd, bev=.02)
+    for sg in (1, -1):
+        g.box((-.45, sg * .730, .74), (2.3, .04, .42), sd, bev=.02)
+    for y in (.36, -.36):
+        g.box((.06, y, .60), (.50, .50, .26), sd, bev=.06); g.box((-.24, y, .94), (.13, .50, .62), sd, T(-.24, 0, .9) @ Ry(-9) @ T(.24, 0, -.9), bev=.05); g.box((-.30, y, 1.29), (.08, .26, .15), sd, bev=.03)
+    g.tube([(.42 + .07 * math.sin(a), -.36 + .18 * math.cos(a), .98 + .16 * math.sin(a)) for a in np.linspace(0, 6.283, 28, endpoint=False)], .011, bk, 8, closed=True)
+    g.box((.205, 0, 1.375), (.05, .24, .06), bk, bev=.01)      # interior mirror
+    # the driver: a scanned head over plain shoulders, a silhouette behind wet glass
+    (v, f, _), _ = heads.head({"asian-male-old": 1})
+    g.add(v, f, M("skin"), None, True, M=T(-.06, -.36, 1.115))
+    g.lathe([(.0001, .245), (.055, .238), (.088, .200), (.094, .150), (.088, .125)], M("hair"), 24, T(-.075, -.36, 1.115) @ S(1.12, .95, 1))
+    g.lathe([(.060, .42), (.13, .375), (.205, .30), (.222, .20), (.20, 0)], M("trouser"), 24, T(-.10, -.36, .70) @ S(.62, 1, 1))
+    # FOR HIRE flag, lit, low in the nearside corner of the screen
+    m = frame(Vector((.555, .44, 1.105)), Vector((0, 1, 0)), Vector((-.35, 0, .936)), Vector((.936, 0, .35)))
+    g.box((0, 0, 0), (.270, .196, .016), bk, m, bev=.004)
+    for sx in (1, -1):
+        g.quad((-.126 * sx, -.088, .010 * sx), (.126 * sx, -.088, .010 * sx), (.126 * sx, .088, .010 * sx), (-.126 * sx, .088, .010 * sx), M("sg_taxi_hire"), M=m)
+    for y0 in (-.50, .06):                                    # wipers lie on the screen
+        P = []
+        for dy, v_ in ((0, .035), (.16, .075), (.32, .105), (.50, .120)):
+            y, b = y0 + dy, .796 + (.622 - .796) * v_ ** 1.16
+            P.append((.845 + (.205 - .845) * v_ ** 1.06 + (.085 - .015 * v_) * (1 - (y / b) ** 2) + .014, y, Z0 + (ZR - Z0) * v_ + .006))
+        g.tube(P, .0052, bk, 6)
+    g.tube([(-1.75, .62, 1.04), (-1.98, .64, 1.72)], .0022, M("chrome"), 5)
+
+
+def wheel():
+    """Steel wheel behind the five-window trim; tyre with sidewall steps and sipes."""
+    g = Geo()
+    ty, hc, bk = M("tyre"), M("hubcap"), M("trim_black")
+    m = Rx(90)
+    prof = [(.205, .072), (.222, .084), (.240, .0885), (.246, .0905), (.275, .092), (.298, .084), (.308, .070), (.312, .035), (.3125, .012), (.3125, -.012), (.312, -.035), (.308, -.070), (.298, -.084), (.275, -.092), (.235, -.088), (.205, -.072)]
+    g.lathe(prof, ty, 72, m)
+    for i in range(72):
+        a = 2 * math.pi * i / 72
+        for y in (-.052, .052):
+            g.box((0, 0, 0), (.0045, .034, .006), bk, Ry(math.degrees(a)) @ T(0, y, .3125))
+    n, nr = 100, 15                                           # trim: polar cage, five windows pressed in between raised spokes
+    P = []
+    for i in range(n):
+        a = 2 * math.pi * i / n
+        w = .5 + .5 * math.cos(5 * a)                         # 1 on a spoke, 0 in a window
+        k = 1 / (1 + math.exp(-(w - .42) * 13))
+        row = []
+        for j in range(nr):
+            r = .058 + (.206 - .058) * j / (nr - 1)
+            band = max(0, 1 - abs((r - .150) / .040) ** 3)    # windows live in this ring
+            y = .074 - .022 * ((r - .058) / .148) ** 1.4 - .030 * band * (1 - k) + .006 * band * k + (.012 if j == nr - 1 else .006 if j == nr - 2 else 0)
+            row.append((r * math.cos(a), -y, r * math.sin(a)))
+        P.append(row)
+    v, f = subd(P, None, 1, closed_u=True)
+    c = np.array([v[list(q)].mean(0) for q in f])
+    rr, aa = np.hypot(c[:, 0], c[:, 2]), np.arctan2(c[:, 2], c[:, 0])
+    hole = (np.abs(rr - .150) < .026) & (np.cos(5 * aa) < -.52)
+    g.add(v, [q for q, h in zip(f, hole) if not h], hc, None, True); g.add(v, [q for q, h in zip(f, hole) if h], bk, None, True)
+    g.lathe([(.060, .074), (.057, .080), (.046, .0835), (.0001, .085)], hc, 40, m)
+    g.lathe([(.205, .05), (.205, -.07), (.10, -.07)], bk, 36, m); g.lathe([(.206, .066), (.212, .080), (.208, .086), (.200, .080)], M("chrome"), 60, m)
+    badge(g, T(0, -.0855, 0) @ Rx(90), .55)
+    g.cyl((.180, -.060, 0), (.196, -.092, 0), .0035, bk, 6)
+    return g.mesh("wheel_crown", 32)

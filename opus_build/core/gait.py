@@ -71,11 +71,13 @@ def blink_curve():
 
 
 def ground_z(x, y):
-    """Floor height under a boot: hall, three stone steps, pavement."""
+    """Floor height under a boot: footstool, hall, three stone steps, pavement."""
     u, v = x * W.U[0] + y * W.U[1], x * W.V[0] + y * W.V[1]
+    if abs(-u - W.SEAT["feet"][0]) < .19 and abs(-v - W.SEAT["hip"][1]) < .22:
+        return W.HALL_Z + W.SEAT["stool"]
     if v < .02:
         return W.HALL_Z
-    if -.86 < u < 1.18 and v < .90:
+    if W.STEPS[0] < u < W.STEPS[1] and v < .90:
         return W.HALL_Z * (1 - (math.floor(v / .30) + 1) / 3) if v >= .30 else W.HALL_Z * 2 / 3 if v > .28 else W.HALL_Z
     return 0.0
 
@@ -86,7 +88,7 @@ def surface(x, y):
         return "wood"
     if v < .02:
         return "tile"
-    if -.86 < u < 1.18 and v < .90:
+    if W.STEPS[0] < u < W.STEPS[1] and v < .90:
         return "stairs"
     return "puddle" if y > 3.55 and x > -2.6 else "stone"
 
@@ -121,7 +123,7 @@ def plan():
     def seat_foot(side, which):
         px, off = Q[which]
         q = W.home(px, Q["hip"][1] - side * off)              # facing +X: right boot is at -Y
-        return q[0], q[1], math.radians(202 + (5 if side < 0 else -7))
+        return q[0], q[1], W.THETA + math.radians(180 + (5 if side < 0 else -7))
     hs = np.radians(_smooth(hd, 4))
     hs[f0:f1 + 1] = np.radians(450.0)
 

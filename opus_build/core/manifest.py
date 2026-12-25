@@ -6,10 +6,11 @@ from .vendor import files as vendored
 
 PATH = f"{paths.PUBLISH}/manifest.json"
 SHARED_SRC = ["core/paths.py", "core/props.py", "core/world.py", "core/geo.py", "core/nt.py", "core/kit.py", "core/vendor.py", "core/signs_data.py", "render/build.py"]
-OWN = {"materials": ["core/mats.py", "core/art.py", "core/art_home.py"], "assemble": ["render/assemble.py", "core/rig.py", "modules/vehicles.py"],
+OWN = {"materials": ["core/mats.py", "core/art.py", "core/art_home.py"], "assemble": ["render/assemble.py", "core/rig.py", "modules/vehicles.py", "modules/taxi.py"],
        "people": ["modules/people.py", "modules/vehicles.py"], "atmos": ["modules/atmos.py", "modules/vehicles.py"], "nearside": ["modules/nearside.py", "modules/farside.py"],
        "canopy": ["modules/canopy.py", "core/rig.py"], "body": ["modules/body.py", "core/gait.py"], "interior": ["modules/interior.py", "modules/home.py"]}
-OWN["people"] = ["modules/people.py", "modules/vehicles.py", "core/cloth.py", "core/heads.py"]
+OWN["vehicles"] = ["modules/vehicles.py", "modules/taxi.py", "core/drive.py", "core/heads.py"]
+OWN["people"] = ["modules/people.py", "modules/vehicles.py", "modules/taxi.py", "core/cloth.py", "core/heads.py"]
 for _m in ("vehicles", "atmos", "people"):
     OWN.setdefault(_m, [f"modules/{_m}.py"])
     OWN[_m] += ["core/drive.py", "core/gait.py"]
