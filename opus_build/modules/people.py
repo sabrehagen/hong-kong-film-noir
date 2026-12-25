@@ -22,7 +22,7 @@ MIX = ({"asian-male-young": .9}, {"asian-female-young": 1.0}, {"asian-male-old":
        {"asian-male-young": .5, "asian-female-young": .5}, {"asian-male-old": .85})
 
 
-def head(g, z, hair="short", who=0, tilt=0.0, turn=0.0, lean=0.0):
+def head(g, z, hair="short", who=0, tilt=0.0, turn=0.0, lean=0.0, locks=True):
     """MakeHuman head facing +X, chin near height z, with brows, lips, eyes and a hair cap."""
     m = T(.004, 0, z) @ Rz(turn) @ Ry(tilt) @ Rx(lean)
     (v, f, _), (ev, ef, _) = heads.head(MIX[who % len(MIX)])
@@ -67,7 +67,7 @@ def head(g, z, hair="short", who=0, tilt=0.0, turn=0.0, lean=0.0):
     rr = random.Random(who * 31 + 7)                         # rain-soaked locks lying over the cap, some escaping the hairline
     n_u, n_v = cap.shape[:2]
     lk = M("hair")
-    for q in range(150 if hair != "short" else 120):
+    for q in range(0 if not locks else 150 if hair != "short" else 120):      # none under a hood
         i0, dr = rr.uniform(0, n_u - 1), rr.uniform(-2.2, 2.2)
         j0, j1 = rr.uniform(0, 5), n_v - 1 + rr.uniform(-3, .0)
         out_, ph = rr.uniform(.0010, .0042), rr.uniform(0, 6.28)
@@ -143,7 +143,7 @@ def figure(seed, mat, pack=None, hood=False, hair="short", shoes="shoe_dark", tr
             Q.append(row)
         g.grid(Q, mt)
         g.tube([Q[0][j] for j in range(14)] + [Q[-1][j] for j in range(13, -1, -1)], .005, mt, 6)
-        head(g, 1.490, hair, seed, *look)
+        head(g, 1.490, hair, seed, *look, locks=False)
     else:                                                    # hood pooled behind the neck
         Q = []
         for i in range(29):

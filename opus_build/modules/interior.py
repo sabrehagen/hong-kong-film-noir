@@ -588,6 +588,11 @@ def rear_room(coll):
     g = geo()
     g.lathe([(.075, CL), (.080, CL - .02), (.072, CL - .035)], M("brass"), 32, T(.9, 5.2, 0)); g.lathe([(.125, CL - .035), (.120, CL - .075), (.085, CL - .115), (.030, CL - .135), (.0001, CL - .138)], M("shade_milk"), 36, T(.9, 5.2, 0))
     g.obj("INT_rear_bowl", coll, HM)
+    g = geo()                                                 # the long back wall, passed on the way out and home
+    X_, Y_, Z_ = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
+    for x, w, h, art in ((.42, .46, .92, "scroll"), (1.32, .92, .54, "landscape")):
+        scroll(g, frame(Vector((x, ry1 - .004, 1.66)), X_, Y_, Z_), w, h, art)
+    g.obj("INT_rear_scrolls", coll, HM)
     # antiques round the rear room, passed on the walk from the armchair to the arch
     prop("chinese_cabinet", "INT_cabinet", coll, HM @ FL @ T(2.60, 7.70, 0), h=2.08)
     prop("chinese_commode", "INT_commode", coll, HM @ FL @ T(4.13, 5.75, 0) @ Rz(-90), w=1.75)
