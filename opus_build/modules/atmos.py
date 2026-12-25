@@ -137,5 +137,5 @@ def build(coll):
     volume(coll, "STEAM_near_drift", "steam_b", (cx + .95, cy - .15, 2.45), (1.4, 1.2, 1.4))
     volume(coll, "STEAM_far", "steam", (W.CART_F[0] - .62, W.CART_F[1] - .02, 1.66), (1.9, 1.35, 1.55))
     volume(coll, "STEAM_chestnut", "steam_b", (11.5, 2.2, 1.85), (1.4, 1.1, 1.7))
-    volume(coll, "MIST_street", "mist", (29, 26, 24), (130, 54, 48.6))
+    volume(coll, "MIST_street", "mist", (105, 60, 60), (620, 400, 121))
     spray(coll)

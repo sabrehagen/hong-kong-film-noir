@@ -27,6 +27,8 @@ LIGHTS = [
     ("alley_a", "POINT", (-1.9, 18.5, 3.3), None, 130, TUNG, .45, {}),
     ("alley_b", "POINT", (-.6, 25.5, 3.6), None, 260, (1, .74, .48), .60, {}),
     ("alley_c", "POINT", (-1.6, 35, 4), None, 420, (1, .62, .52), .80, {}),
+    ("alley_d", "POINT", (-1.4, 58, 4.4), None, 520, TUNG, .9, {}),
+    ("alley_e", "POINT", (-1.2, 88, 5), None, 900, (1, .60, .36), 1.2, {}),
     # near side shopfronts past the stall
     ("near_shop", "AREA", (10.2, .2, 2.6), (10.2, .9, 0), 280, TUNG, (6.0, .7), dict(spread=96)),
     ("near_shop2", "AREA", (22, .2, 2.6), (22, .9, 0), 360, (1, .84, .62), (8.0, .7), dict(spread=96)),

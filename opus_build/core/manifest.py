@@ -9,7 +9,7 @@ SHARED_SRC = ["core/paths.py", "core/props.py", "core/world.py", "core/geo.py", 
 OWN = {"materials": ["core/mats.py", "core/art.py", "core/art_home.py"], "assemble": ["render/assemble.py", "core/rig.py", "modules/vehicles.py", "modules/taxi.py"],
        "people": ["modules/people.py", "modules/vehicles.py"], "atmos": ["modules/atmos.py", "modules/vehicles.py"], "nearside": ["modules/nearside.py", "modules/farside.py"],
        "canopy": ["modules/canopy.py", "core/rig.py"], "body": ["modules/body.py", "core/gait.py"], "interior": ["modules/interior.py", "modules/home.py"]}
-OWN["vehicles"] = ["modules/vehicles.py", "modules/taxi.py", "core/drive.py", "core/heads.py"]
+OWN["vehicles"] = ["modules/vehicles.py", "modules/taxi.py", "modules/buses.py", "core/drive.py", "core/heads.py"]
 OWN["people"] = ["modules/people.py", "modules/vehicles.py", "modules/taxi.py", "core/cloth.py", "core/heads.py"]
 for _m in ("vehicles", "atmos", "people"):
     OWN.setdefault(_m, [f"modules/{_m}.py"])
