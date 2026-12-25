@@ -1,15 +1,19 @@
 """Provenance: source, artwork, font and asset hashes with atomic JSON updates
 under fcntl locks. `stale()` recomputes everything, so any edited input is caught."""
-import contextlib, fcntl, hashlib, json, os, time
+import contextlib, fcntl, hashlib, json, os, re, time
 from . import paths
 from .vendor import files as vendored
 
 PATH = f"{paths.PUBLISH}/manifest.json"
 SHARED_SRC = ["core/paths.py", "core/world.py", "core/geo.py", "core/nt.py", "core/kit.py", "core/vendor.py", "core/signs_data.py", "render/build.py"]
-OWN = {"materials": ["core/mats.py", "core/art.py"], "assemble": ["render/assemble.py", "core/rig.py", "modules/vehicles.py"],
+OWN = {"materials": ["core/mats.py", "core/art.py", "core/art_home.py"], "assemble": ["render/assemble.py", "core/rig.py", "modules/vehicles.py"],
        "people": ["modules/people.py", "modules/vehicles.py"], "atmos": ["modules/atmos.py", "modules/vehicles.py"], "nearside": ["modules/nearside.py", "modules/farside.py"],
-       "canopy": ["modules/canopy.py", "core/rig.py"]}
-RENDER_CODE = ["render/shoot.py", "render/assemble.py"]       # anything here invalidates EXRs
+       "canopy": ["modules/canopy.py", "core/rig.py"], "body": ["modules/body.py", "core/gait.py"], "interior": ["modules/interior.py", "modules/home.py"]}
+for _m in ("vehicles", "atmos", "people"):
+    OWN.setdefault(_m, [f"modules/{_m}.py"])
+    OWN[_m] += ["core/drive.py", "core/gait.py"]
+OWN["assemble"] += ["core/gait.py", "core/drive.py"]
+RENDER_CODE = ["render/shoot.py", "render/assemble.py", "render/meter.py"]       # anything here invalidates EXRs
 GRADE_CODE = ["post/grade.py", "post/exposure.json"]          # anything here only means a re-grade
 _memo = {}
 
@@ -47,7 +51,7 @@ def sources(module):
     out = {s: sha(f"{paths.ROOT}/{s}") for s in SHARED_SRC + own}
     out["assets/tex/*"] = tree(listing(paths.TEX, (".png", ".json")))
     out["assets/fonts/*"] = tree(listing(paths.FONTS, (".ttf", ".otf")))
-    if module in ("materials", "home"):
+    if module in ("materials", "interior"):
         out["assets/ph/*"] = tree(vendored())
     if module == "assemble":                                  # the master is only as fresh as what it links
         man = load()
@@ -86,9 +90,8 @@ def update(key, value):
 
 
 def record(module, path, secs, **extra):
-    import bpy
     update(module, dict(file=os.path.basename(path), sha256=sha(path), bytes=os.path.getsize(path), seconds=round(secs, 2),
-                        blender=bpy.app.version_string, built=time.strftime("%Y-%m-%dT%H:%M:%S"), sources=sources(module), **extra))
+                        blender=blender(), built=time.strftime("%Y-%m-%dT%H:%M:%S"), sources=sources(module), **extra))
 
 
 def stale(modules):
@@ -101,19 +104,37 @@ def stale(modules):
         f = f"{paths.PUBLISH}/{e['file']}"
         if not os.path.exists(f) or sha(f) != e["sha256"]:
             bad.append((m, "binary changed"))
+        if e.get("blender") != blender():
+            bad.append((m, "other Blender build"))
         now = sources(m)
         bad += [(m, k) for k in now if e["sources"].get(k) != now[k]]
     return bad
 
 
 # ---- frames --------------------------------------------------------------------
+def blender():
+    import bpy
+    return f"{bpy.app.version_string} {bpy.app.build_hash.decode()}"
+
+
 def frame_key(**settings):
-    """What an EXR depends on: the exact master, the render code and the settings."""
-    return dict(master=sha(f"{paths.PUBLISH}/master.blend"), code=code(RENDER_CODE), **settings)
+    """What an EXR depends on: the exact master, Blender build, render code and settings."""
+    return dict(blender=blender(), master=sha(f"{paths.PUBLISH}/master.blend"), code=code(RENDER_CODE), **settings)
 
 
 def frame_stamp(exr):
     return load(exr + ".json")
+
+
+def reusable(exr, key):
+    """Stamp matches the wanted key AND the pixels on disk are the ones stamped."""
+    old = frame_stamp(exr)
+    return os.path.exists(exr) and all(old.get(k) == v for k, v in key.items()) and old.get("sha256") == sha(exr)
+
+
+def leftovers(*dirs):
+    """Backup and temporary files that should never survive a run."""
+    return sorted(os.path.join(r, f) for d in dirs for r, _, fs in os.walk(d) for f in fs if ".tmp" in f or re.search(r"\.blend\d+$", f))
 
 
 def stamp_frame(exr, key):

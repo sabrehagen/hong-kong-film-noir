@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import bpy
 from core import mats, paths, manifest
 
-MODULES = ["ground", "home", "farside", "nearside", "canopy", "vehicles", "stalls", "people", "body", "atmos"]
+MODULES = ["ground", "home", "interior", "farside", "nearside", "canopy", "vehicles", "stalls", "people", "body", "atmos"]
 
 
 def wipe():

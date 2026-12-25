@@ -1,11 +1,12 @@
 """Rain, splashes, hawker steam, exhaust and street haze (all real geometry or
 Cycles volumes; nothing is faked in post)."""
-import math
+import math, random
 import bpy
 import numpy as np
 from core import world as W
 from core.geo import Geo, T, key, fcurves
 from core.mats import M
+from modules.vehicles import drive_root
 
 SLANT = (.105, -.045)                                        # wind: dx, dy per metre fallen
 TOP, BOT = 13.0, -.1
@@ -67,34 +68,73 @@ def volume(coll, name, mat, c, s):
     return o
 
 
-def spray(coll):
-    """Tyre spray for KF 3627: soft misty volumes behind each near wheel trailing into the wake."""
-    from modules.vehicles import TRAFFIC
-    ks = TRAFFIC["KF3627"][0]
-    root = bpy.data.objects.new("SPRAY_rig", None)
+def rig_root(coll, name, car):
+    """Empty riding on a car's track, for spray and exhaust."""
+    root = bpy.data.objects.new(name, None)
     coll.objects.link(root)
-    key(root, "location", [(f, (x, y, W.ROAD_Z + .035)) for f, x, y, h in ks])
-    key(root, "rotation_euler", [(f, (0, 0, math.radians(h))) for f, x, y, h in ks])
-    kids = [volume(coll, f"SPRAY_mist_{i}", "spray", (wx - .85, sy * 1.10, .27), (2.1, .95, .56)) for i, (wx, sy) in enumerate(((1.40, 1), (-1.385, 1), (1.40, -1), (-1.385, -1)))]
+    drive_root(root, car, .033)
+    return root
+
+
+def adopt(root, kids):
     for o in kids:
         b = o.matrix_world.copy(); o.parent = root; o.matrix_basis = b
+
+
+def plume(g, wx, side, seed, reach=1.0):
+    """Water thrown by one tyre: thin torn sheets curling out of the contact patch,
+    breaking into drops and threads. All real geometry with a clear-water shader."""
+    r = random.Random(seed)
+    w, dm = M("water_sheet"), M("droplet")
+    for k in range(5):                                       # overlapping ragged sheets
+        a0, L, H = r.uniform(18, 46), r.uniform(.75, 1.15) * reach, r.uniform(.20, .40) * reach
+        P = []
+        for i in range(19):
+            u = i / 18
+            row = []
+            for j in range(11):
+                v = j / 10
+                a = math.radians(a0 + 34 * (v - .5))
+                out = .80 + .06 * v + L * u * math.sin(a)
+                back = -.10 - L * u * math.cos(a) * 1.15
+                z = .012 + H * (4 * u * (1 - .78 * u)) * (.35 + .65 * v) * (.85 + .15 * math.sin(9 * u + 5 * v + k))
+                row.append((wx + back + .016 * math.sin(13 * v + 4 * u), side * out, max(.006, z)))
+            P.append(row)
+        g.grid(P, w, uv=[[(i / 18 + k * .37, j / 10 + k * .21) for j in range(11)] for i in range(19)])
+    for i in range(520):
+        u, a = r.betavariate(1.6, 1.5), math.radians(r.uniform(8, 62))
+        L, H = r.uniform(.6, 1.45) * reach, r.uniform(.10, .46) * reach
+        x, y, z = wx - .10 - L * u * math.cos(a) * 1.15, side * (.82 + L * u * math.sin(a)), .010 + H * 4 * u * (1 - .80 * u)
+        k, s_ = r.uniform(.0012, .0034), r.uniform(2.0, 5.5)
+        g.add([(x + k * s_, y, max(.004, z - k * s_ * .3)), (x, y + k, z), (x, y, z + k), (x, y - k, z), (x, y, z - k), (x - k * s_, y + side * k * s_ * .5, z + k * s_ * .4)],
+              [(0, 1, 2), (0, 2, 3), (0, 3, 4), (0, 4, 1), (5, 2, 1), (5, 3, 2), (5, 4, 3), (5, 1, 4)], dm, smooth=True)
+
+
+def spray(coll):
+    """KF 3627 through the gutter puddle; LD 7281 with a low wet wake and warm exhaust."""
+    root = rig_root(coll, "SPRAY_rig_kf", "KF3627")
+    g = Geo()
+    for wx, side, k in ((1.40, 1, 1.0), (1.40, -1, .75), (-1.385, 1, .85), (-1.385, -1, .6)):
+        plume(g, wx, side, int(wx * 10) + side * 7, k)
+    kids = [g.obj("SPRAY_plume_kf", coll)]
+    kids += [volume(coll, f"SPRAY_mist_{i}", "spray", (wx - .85, sy * 1.16, .30), (2.0, 1.05, .62)) for i, (wx, sy) in enumerate(((1.40, 1), (-1.385, 1), (-1.385, -1)))]
+    adopt(root, kids)
+    root = rig_root(coll, "SPRAY_rig_ld", "LD7281")
+    g = Geo()
+    for side in (1, -1):
+        plume(g, -1.385, side, 40 + side, .34)
+    adopt(root, [g.obj("SPRAY_wake_ld", coll), volume(coll, "SPRAY_mist_ld", "spray", (-2.35, 0, .20), (1.7, 1.9, .42)), volume(coll, "EXHAUST_LD7281", "exhaust", (-2.95, .45, .34), (1.5, 1.1, .75))])
 
 
 def build(coll):
     streaks("RAIN_near", coll, 9000, ((-7.5, 9), (-.5, 9.5)), 1, .00045, .00085, .10, .24)
     streaks("RAIN_mid", coll, 26000, ((-13, 24), (3, 13.6)), 2, .0009, .0016, .16, .36)
     streaks("RAIN_far", coll, 16000, ((20, 62), (1, 13.6)), 3, .0020, .0034, .30, .60)
+    streaks("RAIN_west", coll, 5000, ((-16, -3.5), (-1.5, 4)), 4, .0008, .0014, .14, .30)
     cx, cy = W.CART_N
-    volume(coll, "STEAM_near", "steam", (cx - .33, cy + .02, 1.60), (1.95, 1.20, 1.42))
-    volume(coll, "STEAM_far", "steam", (W.CART_F[0] - .62, W.CART_F[1] - .02, 1.66), (1.7, 1.25, 1.50))
+    volume(coll, "STEAM_near", "steam", (cx - .33, cy + .02, 1.62), (2.05, 1.30, 1.50))
+    volume(coll, "STEAM_near_drift", "steam_b", (cx + .1, cy + .55, 2.55), (2.7, 1.5, 1.7))
+    volume(coll, "STEAM_far", "steam", (W.CART_F[0] - .62, W.CART_F[1] - .02, 1.66), (1.9, 1.35, 1.55))
     volume(coll, "STEAM_chestnut", "steam_b", (11.5, 2.2, 1.85), (1.4, 1.1, 1.7))
-    ex = volume(coll, "EXHAUST_LD7281", "exhaust", (-2.95, .45, .34), (1.5, 1.1, .75))
-    from modules.vehicles import TRAFFIC
-    root = bpy.data.objects.new("EXHAUST_rig", None)
-    coll.objects.link(root)
-    ks = TRAFFIC["LD7281"][0]
-    key(root, "location", [(f, (x, y, W.ROAD_Z + .035)) for f, x, y, h in ks])
-    key(root, "rotation_euler", [(f, (0, 0, math.radians(h))) for f, x, y, h in ks])
-    b = ex.matrix_world.copy(); ex.parent = root; ex.matrix_basis = b
     volume(coll, "MIST_street", "mist", (29, 26, 24), (130, 54, 48.6))
     spray(coll)

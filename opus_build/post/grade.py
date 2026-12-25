@@ -33,6 +33,15 @@ def read(path):
     return rgb.astype(np.float32), z
 
 
+def read_image(path):
+    """Any 8-bit image as float 0..1 display values (used by the audit)."""
+    c = oiio.ImageSpec(); c.attribute("oiio:UnassociatedAlpha", 1)       # sign art packs a stroke map in alpha
+    f = oiio.ImageInput.open(path, c)
+    a = f.read_image(0, 0, 0, f.spec().nchannels, oiio.FLOAT)
+    f.close()
+    return a
+
+
 def blur(a, s):
     """Gaussian via separable convolution on a decimated grid."""
     h, w, _ = a.shape
@@ -114,7 +123,7 @@ def grade(rgb, seed=0, ev=None):
     s = s * (s + .034) / (s + .104)                           # paper-black toe
     s = s + .024 * np.exp(-((s - .22) / .11) ** 2) - .022 * np.exp(-((s - .64) / .13) ** 2)      # fuller mids, softer lightbox shoulder
     # local contrast + acutance
-    s = s + .20 * (s - blur(s, 22 * u)) * (1 - np.abs(2 * s - 1)) + .35 * (s - blur(s, 1.0 * u)) + .20 * (s - blur(s, 3.2 * u))
+    s = s + .20 * (s - blur(s, 22 * u)) * (1 - np.abs(2 * s - 1)) + .50 * (s - blur(s, 1.0 * u)) + .20 * (s - blur(s, 3.2 * u))
     # vignette + luminance-weighted grain
     yy, xx = np.mgrid[0:h, 0:w]
     r2 = ((xx / w - .5) ** 2 + ((yy / h - .5) * h / w) ** 2) / .33

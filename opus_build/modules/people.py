@@ -94,15 +94,17 @@ def figure(seed, mat, pack=None, hood=False, hair="short", shoes="shoe_dark", tr
             if t < .16:
                 z = top - .125 * (t / .16) ** 2.0
             f = t ** .85
-            fold = (.021 * pleat(7 * a + ph[0] + .9 * math.sin(2.0 * t + ph[1])) + .013 * pleat(13 * a + ph[2] + 1.3 * t) + .010 * math.sin(3 * a + ph[4]) + .005 * math.sin(23 * a + ph[3] - 2 * t)) * f
+            fold = (.030 * pleat(5 * a + ph[0] + .8 * math.sin(1.7 * t + ph[1])) + .011 * pleat(9 * a + ph[2] + 1.1 * t) + .014 * math.sin(2 * a + ph[4])) * f
             fold += .0045 * math.sin(14 * t + 4 * a + ph[5]) * sh
             if pack and ca < -.25:
                 fold += .035 * math.exp(-((t - .42) / .22) ** 2) * (-ca - .25)
+            lean = .022 * math.sin(ph[5]) * sh * (1 - .6 * t)     # nobody stands square: one shoulder carries lower
+            z -= .020 * math.cos(ph[5]) * sa * sh * (1 - t)
             pin = -.018 * abs(ca) ** 3 * math.sin(math.pi * min(1, t * 1.6))      # weight hangs from the shoulders
             zz = z + (.020 * math.sin(5 * a + ph[0]) + .010 * math.sin(9 * a + ph[2])) * (t > .97)
             side = 1 if sa > 0 else -1
             kick = .50 * legs[side][0] * t ** 3 * abs(sa)      # hem follows the leading knee
-            row.append(((rx + fold + pin) * ca + kick, (ry + fold) * sa + .015 * swing * t, zz))
+            row.append(((rx + fold + pin) * ca + kick, (ry + fold) * sa + .015 * swing * t + lean, zz))
         P.append(row)
     mt = M(mat)
     g.grid(P, mt, closed_u=True, flip=True)
@@ -164,7 +166,7 @@ def figure(seed, mat, pack=None, hood=False, hair="short", shoes="shoe_dark", tr
     return g
 
 
-GAIT, SPEED, POSES = 30, .84, 6                               # frames per cycle, m/s, shape keys
+GAIT, SPEED, POSES = 24, 1.05, 6                               # frames per cycle, m/s, shape keys
 
 
 def walker(name, *args, offset=0, **kw):
@@ -252,9 +254,9 @@ def build(coll):
     }
     F = {k: g.mesh("person_" + k, 50) for k, g in F.items()}
     F["walk_navy"] = walker("person_walk_navy", 16, "pon_navy", None, True, "short", "shoe_dark", "trouser", .50)
-    F["walk_clear"] = walker("person_walk_clear", 18, "pon_clear", None, True, "bob", "shoe_white", "trouser", .48, offset=8)
-    F["walk_black"] = walker("person_walk_black", 19, "pon_black", "bag_grey", False, "short", "shoe_white", "trouser_b", .50, offset=17)
-    F["walk_olive"] = walker("person_walk_olive", 20, "pon_olive", None, True, "long", "shoe_dark", "trouser", .47, offset=23)
+    F["walk_clear"] = walker("person_walk_clear", 18, "pon_clear", None, True, "bob", "shoe_white", "trouser", .48, offset=6)
+    F["walk_black"] = walker("person_walk_black", 19, "pon_black", "bag_grey", False, "short", "shoe_white", "trouser_b", .50, offset=13)
+    F["walk_olive"] = walker("person_walk_olive", 20, "pon_olive", None, True, "long", "shoe_dark", "trouser", .47, offset=18)
     U = {m: umbrella(m) for m in ("umb_black", "umb_clear", "umb_plaid", "umb_plaid_b")}
     n = [0]
     placed = []                                              # (track, has umbrella)
@@ -301,8 +303,8 @@ def build(coll):
     x = -30.0
     kinds = ("walk_navy", "walk_clear", "walk_black", "walk_olive")
     i = 0
-    while x < 92:
-        fr = list(range(1, W.FRAMES + 1, 30)) + [W.FRAMES]
+    while x < 104:
+        fr = list(range(1, W.FRAMES, 24)) + [W.FRAMES]
         px = [x - SPEED * (f - 1) / 30 for f in fr]
         path = [(f, q, lane_y(q), 180 + math.degrees(math.atan2(-(lane_y(q + .2) - lane_y(q - .2)), .4)) * -1) for f, q in zip(fr, px)]
         u = (None, "umb_black", None, "umb_clear", None, "umb_plaid")[i % 6] if px[-1] > .4 else None      # no room for a canopy behind the hawker
@@ -354,8 +356,8 @@ def build(coll):
         crowd(1.2 + i * .85, 11.35, r.choice((86, 94, 170, 10)), .4, .30)
     for x, y, h in ((-7.9, 11.3, 60), (-9.0, 11.6, 100), (-10.3, 11.4, 84), (-12.0, 11.6, 95), (-13.6, 11.5, 90)):
         crowd(x, y, h)
-    for i in range(26):                                      # the alley, layered with depth
-        crowd(-1.9 if i % 2 else -.7, 15.4 + i * .95, 270 if i % 2 else 90, .30, .6)
+    for i in range(36):                                      # the alley, layered with depth
+        crowd(-1.9 if i % 2 else -.7, 14.9 + i * .74, 270 if i % 2 else 90, .30, .6)
     for i in range(44):                                      # Golden Dragon side and beyond
         crowd(8.4 + i * .66, 11.45, r.choice((92, 84, 176, 4, 268)), .5, .40)
     for x, y, h in ((8.2, 3.1, 0), (9.5, 2.6, 6), (14.8, 3.1, 0), (15.7, 2.1, 180), (17.1, 3.1, 170), (18.5, 2.1, 0), (22.4, 3.0, 180), (24, 2.2, 0), (26, 3.1, 0), (28, 2.6, 180), (31, 2.8, 0), (33, 2.4, 0)):

@@ -115,6 +115,10 @@ def siumei(coll, parts):
         g.lathe([(.0001, .06), (.028, .045), (.032, .02), (.0001, -.012)], M("bulb_far"), 12, T(x, Y - .02, 2.36)); g.cyl((x, Y - .02, 2.42), (x, Y - .02, 2.62), .004, M("cable"), 5)
     g.obj("SIUMEI_shop", coll)
     place(sign("siumei_shop", .16).mesh("sign_siumei_shop", 35), "SIGN_siumei_shop", coll, ((x0 + x1) / 2 - .02, Y - .24, 2.98), -90)
+    g = Geo()                                                 # green tube round the box: the emerald smear in #408's door light
+    cx, yz = (x0 + x1) / 2 - .02, Y - .275
+    g.tube([(cx - .81, yz, 2.585), (cx + .81, yz, 2.585), (cx + .81, yz, 3.375), (cx - .81, yz, 3.375)], .010, M("neon_green"), 7, closed=True)
+    g.obj("SIUMEI_neon", coll)
 
 
 def pharmacy(coll, parts):
@@ -166,7 +170,7 @@ def alley(coll, parts):
         g.tube([(xa if i % 2 == 0 else xb, y, z + .35), (x, y, z + .35), (x, y, z + .15)], .012, M("steel_dark"), 6)
         g.lathe([(.03, .14), (.15, .02), (.16, 0)], M("steel_dark"), 18, T(x, y, z)); g.lathe([(.0001, .03), (.045, .01), (.05, -.03), (.0001, -.075)], M("bulb_far"), 14, T(x, y, z))
     g.obj("ALLEY_cables", coll)
-    for nm, x, y, z, face, d in (("manlee", -2.27, 15.0, 2.86, -90, True), ("takhing", -.30, 15.4, 2.88, -90, True)):
+    for nm, x, y, z, face, d in (("manlee", -2.27, 15.0, 2.58, -90, True), ("takhing", -.30, 15.4, 2.60, -90, True)):
         o = place(parts.get(("s", nm), lambda: sign(nm, .20, d).mesh("sign_" + nm, 35)), "SIGN_" + nm, coll, (x, y, z), face)
         o.matrix_world = o.matrix_world @ S(.70)
 

@@ -61,12 +61,14 @@ def assemble(only=None, light=True):
 
 
 def publish():
+    bpy.context.preferences.filepaths.save_version = 0       # no .blend1 backups beside the master
     s, dt = assemble()
     tmp = f"{paths.PUBLISH}/.master.{os.getpid()}.tmp.blend"
     with manifest.lock("assemble"):
         bpy.ops.wm.save_as_mainfile(filepath=tmp, compress=True, relative_remap=True)
         for lib in bpy.data.libraries:                        # portable: every library sits beside the master
             lib.filepath = "//" + os.path.basename(lib.filepath)
+        os.remove(tmp)                                        # a fresh name each time, so Blender has nothing to back up
         bpy.ops.wm.save_as_mainfile(filepath=tmp, compress=True, relative_remap=False)
         os.replace(tmp, MASTER)
         manifest.record("assemble", MASTER, dt, render=RENDER)

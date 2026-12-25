@@ -42,6 +42,7 @@ SIGNS = {
     "teahouse": sign(3.3, 1.05, "board_red", [
         row("大來茶樓", "kai", 0.62, 0, 0, DR, 0.74, neon=nR)], border=dict(c=nG, inset=0.07, step=0.0, n=1)),
     "ngaap": sign(0.95, 0.95, "board_red", [row("押", "brush", 0.80, 0, 0, DR, 0.9, neon=nR)]),
+    "ice_n": sign(1.7, 0.90, "board_dark", [row("冰室", "kai", 0.62, 0, 0, DR, 0.76, neon=nR)], border=dict(c=nR, inset=0.06, step=0.0, n=1)),
     # --- receding corridor: distinct small businesses, one sign each side only ---
     "far_mahjong": sign(1.9, 0.95, "board_red", [row("麻雀", "kai", 0.64, 0, 0, DR, 0.78, neon=nR)], border=dict(c=nG, inset=0.06, step=0.0, n=1)),
     "far_hotel": sign(1.9, 0.95, "board_green", [row("酒店", "kai", 0.64, 0, 0, DG, 0.78, neon=nG)], border=dict(c=nR, inset=0.06, step=0.0, n=1)),
@@ -90,10 +91,6 @@ SIGNS = {
     "phone": sign(3.0, 0.70, CLEAN, [row("電訊手機", "kai", 0.46, 0, 0, NV, 0.62)]),
     "jewel": sign(3.6, 0.80, "maroon", [row("周福金行", "kai", 0.54, 0, 0, GD, 0.72)]),
     # --- plates, decals -------------------------------------------------------
-    "plate_kf": sign(0.36, 0.23, "plate_w", [row("KF", "latin", 0.095, 0, 0.052, BK, 0.012), row("3627", "latin", 0.095, 0, -0.052, BK, 0.012)]),
-    "plate_ld": sign(0.40, 0.27, "plate_y", [row("LD", "latin", 0.112, 0, 0.062, BK, 0.014), row("7281", "latin", 0.112, 0, -0.062, BK, 0.014)]),
-    "plate_mt": sign(0.32, 0.20, "plate_y", [row("MT", "latin", 0.08, 0, 0.045, BK, 0.01), row("4426", "latin", 0.08, 0, -0.045, BK, 0.01)]),
-    "plate_vb": sign(0.24, 0.19, "plate_y", [row("VB", "latin", 0.078, 0, 0.043, BK, 0.01), row("3167", "latin", 0.078, 0, -0.043, BK, 0.01)]),
     "taxi_roof": sign(0.42, 0.13, CLEAN, [row("TAXI", "latin", 0.085, 0, 0, R, 0.012)]),
     "taxi_door": sign(0.42, 0.44, "clear", [row("的士", "kai", 0.20, 0, 0.10, WH, 0.20), row("TAXI", "latin", 0.15, 0, -0.11, WH, 0.012)]),
     "taxi_hire": sign(0.24, 0.17, "led_red", [row("FOR HIRE", "latin", 0.05, 0, 0.04, WH, 0.004), row("空車", "kai", 0.08, 0, -0.035, WH, 0.085)]),
@@ -114,4 +111,9 @@ SIGNS = {
     "no408": sign(0.50, 0.22, "clear", [row("408", "serif", 0.17, 0, 0, GD, 0.02)]),
     "dsd": sign(0.40, 0.075, "clear", [row("渠務署 DSD", "sans", 0.058, 0, 0, WH, None)]),
 }
-CLOCK_NUM = True
+
+# one registration per vehicle, white front and yellow rear
+for _k, (_a, _b) in {"kf": ("KF", "3627"), "ld": ("LD", "7281"), "jn": ("JN", "1946"), "gt": ("GT", "8813"), "hl": ("HL", "5082"), "ev": ("EV", "2607"), "mk": ("MK", "3318"), "jf": ("JF", "6071"),
+                     "vb": ("VB", "3167"), "tr": ("TR", "4852"), "wb": ("WB", "2093"), "ud": ("UD", "7710"), "rc": ("RC", "5529")}.items():
+    for _e, _c in (("f", "plate_w"), ("r", "plate_y")):
+        SIGNS[f"plate_{_k}_{_e}"] = sign(0.36, 0.23, _c, [row(_a, "latin", 0.096, 0, 0.052, BK, 0.012), row(_b, "latin", 0.096, 0, -0.052, BK, 0.012)])

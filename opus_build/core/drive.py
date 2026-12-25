@@ -1,0 +1,123 @@
+"""Vehicle kinematics (pure numpy). The rear axle follows a C2 curve and the body
+heading is that curve's tangent (Ackermann bicycle model), so there is no side
+slip by construction; front wheels steer by atan(wheelbase * curvature). Speed
+comes from arc-length keys, smoothed so braking and cornering stay comfortable."""
+import math
+import numpy as np
+from . import world as W
+from .gait import _hermite
+
+N = W.FRAMES
+CAR_REAR, WHEELBASE, WR = -1.385, 2.785, .312
+
+
+def spline(k, v, x):
+    """Natural cubic spline (C2)."""
+    k, v = np.asarray(k, float), np.asarray(v, float)
+    n, h = len(k), np.diff(k)
+    A, b = np.eye(n), np.zeros(n)
+    for i in range(1, n - 1):
+        A[i, i - 1:i + 2] = h[i - 1], 2 * (h[i - 1] + h[i]), h[i]
+        b[i] = 6 * ((v[i + 1] - v[i]) / h[i] - (v[i] - v[i - 1]) / h[i - 1])
+    m = np.linalg.solve(A, b)
+    i = np.clip(np.searchsorted(k, x, "right") - 1, 0, n - 2)
+    t, u, d = x - k[i], k[i + 1] - x, h[i]
+    return (m[i] * u**3 + m[i + 1] * t**3) / (6 * d) + (v[i] / d - m[i] * d / 6) * u + (v[i + 1] / d - m[i + 1] * d / 6) * t
+
+
+def gauss(a, s):
+    r = int(4 * s)
+    g = np.exp(-.5 * (np.arange(-r, r + 1) / s) ** 2)
+    e = np.r_[a[0] + (a[1] - a[0]) * np.arange(-r, 0), a, a[-1] + (a[-1] - a[-2]) * np.arange(1, r + 1)]     # extrapolate at speed
+    return np.convolve(e, g / g.sum(), "valid")
+
+
+# name -> way points of the REAR AXLE (x, y), then (frame, x of the rear axle) time keys, smoothing sigma in frames
+NEAR, FAR = 5.33, 8.9
+
+
+def arcs(x, y, h0, segs, step=.35):
+    """Way points along successive circular arcs: segs = (radius, turn in degrees)."""
+    out, h = [], math.radians(h0)
+    for R, deg in segs:
+        n = max(2, int(R * math.radians(abs(deg)) / step))
+        for _ in range(n):
+            d = math.radians(deg) / n
+            h += d / 2
+            c = 2 * R * math.sin(abs(d) / 2)
+            x, y = x + c * math.cos(h), y + c * math.sin(h)
+            h += d / 2
+            out.append((x, y))
+    return out
+
+
+# KF 3627 swings round the queue and drops back to the near lane past #408: apex (5.82, 8.19), hero on the way down
+WEAVE = [(96, NEAR), (60, NEAR), (40, NEAR), (24, NEAR), (19.5, 5.35), (17, 5.46), (13.6, 6.22), (10.6, 7.12), (8.0, 7.86)] + [(5.82, 8.23)] + arcs(5.82, 8.23, 180, ((8, 31), (8, -28)))[::3] + [(-4.6, 5.66), (-8, 5.42), (-13, NEAR), (-30, NEAR), (-60, NEAR), (-140, NEAR)]
+DRIFT = [(96, NEAR), (40, NEAR), (20, NEAR), (13, 5.55), (8, 6.10), (4.6, 6.24), (1.4, 6.04), (-2.2, 5.76), (-6, 5.52), (-12, 5.38), (-20, NEAR), (-40, NEAR), (-140, NEAR)]
+CARS = {
+    "TX5": dict(way=DRIFT, keys=[(1, 66), (60, 50), (120, 32), (176, 15.5), (206, 6.4), (250, 1.30), (272, -2.4), (308, -12), (350, -26.5), (420, -54), (520, -88), (640, -106), (1440, -108)], sig=9),
+    "KF3627": dict(way=WEAVE, keys=[(1, 88), (60, 66), (110, 46), (150, 32), (178, 23.4), (200, 17.0), (230, 11.6), (258, 6.6), (284, 2.75), (308, 1.62), (328, .55), (356, -3.6), (386, -11.2), (432, -25.0), (500, -47), (600, -80), (720, -99), (1440, -102)], sig=7),
+    "TX3": dict(way=[(130, NEAR), (60, NEAR), (20, NEAR), (0, NEAR), (-30, NEAR), (-90, NEAR)], keys=[(1, 118), (560, 112), (760, 92), (860, 68), (920, 46), (964, 28), (1008, 13.6), (1060, .2), (1130, -16), (1240, -44), (1340, -64), (1440, -72)], sig=9),
+    "LD7281": dict(way=[(-60, FAR), (-40, FAR), (-24, 8.86), (-10, 8.56), (-5, 8.42), (-.9, 8.40)] + arcs(-.9, 8.40, 0, ((7, -21), (7, 21)))[::3] + [(5.6, 7.42)] + arcs(5.6, 7.42, 0, ((13, 14), (13, -14)))[::4] + [(14.5, 8.26), (19, 8.50), (26, 8.62), (50, 8.70)],
+                   keys=[(1, -42), (500, -38), (640, -31), (732, -17), (790, -5.6), (824, -1.75), (848, -.88), (884, 1.20), (908, 3.30), (920, 3.86), (934, 4.45), (968, 6.9), (1008, 9.70), (1100, 13.4), (1200, 16.6), (1440, 28)], sig=8),
+    "TX4": dict(way=[(0, 7.38), (30, 7.38), (90, 7.42)], keys=[(1, 20.0), (400, 20.6), (800, 21.0), (920, 21.9), (1008, 25.6), (1200, 34.2), (1440, 47)], sig=16),
+    "TX7": dict(way=[(0, 7.38), (30, 7.38), (90, 7.42)], keys=[(1, 25.8), (400, 26.3), (800, 27.1), (920, 28.4), (1008, 32.6), (1200, 41.2), (1440, 54)], sig=16),
+}
+HEAVY = {"MINIBUS": (9.40, [(1, 13.8), (800, 14.3), (920, 15.0), (1008, 18.6), (1200, 27.2), (1440, 40)]),
+         "DECKER": (9.18, [(1, 36.8), (800, 38.4), (920, 39.4), (1008, 43.8), (1200, 51.6), (1440, 65)])}
+_c = {}
+
+
+def track(name):
+    """Per-frame dict: root x, y, heading (rad), steer (rad), travel (m), speed, accel."""
+    if name in _c:
+        return _c[name]
+    fr = np.arange(1, N + 1, dtype=float)
+    if name in HEAVY:
+        y, keys = HEAVY[name]
+        x = gauss(_hermite(fr, *np.array(keys, float).T), 16)
+        o = dict(x=x, y=np.full(N, y), h=np.zeros(N), steer=np.zeros(N), travel=x - x[0], rear=np.stack([x, np.full(N, y)], 1))
+    else:
+        c = CARS[name]
+        P = np.array(c["way"], float)
+        ch = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]
+        u = np.linspace(0, ch[-1], 40000)
+        X, Y = spline(ch, P[:, 0], u), spline(ch, P[:, 1], u)
+        s = np.r_[0, np.cumsum(np.hypot(np.diff(X), np.diff(Y)))]
+        sg = np.sign(P[-1, 0] - P[0, 0])
+        ks = np.interp([sg * k[1] for k in c["keys"]], sg * X, s)
+        kf = np.array([k[0] for k in c["keys"]], float)       # run the keys out past both ends so nothing starts from rest on camera
+        kf, ks = np.r_[kf[0] - 200, kf, kf[-1] + 200], np.r_[ks[0] - 200 * (ks[1] - ks[0]) / (kf[1] - kf[0]), ks, ks[-1] + 200 * (ks[-1] - ks[-2]) / (kf[-1] - kf[-2])]
+        st = gauss(np.maximum.accumulate(_hermite(fr, kf, ks)), c["sig"])
+        dX, dY = np.gradient(X, s), np.gradient(Y, s)
+        hd = np.unwrap(np.arctan2(dY, dX))
+        kap = np.gradient(hd, s)
+        kap = np.convolve(np.pad(kap, 60, "edge"), np.ones(121) / 121, "valid")
+        for _ in range(400):                                  # comfort limiter: relax the speed law only where it is too brisk
+            x, y = np.interp(st, s, X), np.interp(st, s, Y)
+            v_ = np.gradient(np.stack([x, y], 1), axis=0) * W.FPS
+            a_ = np.hypot(*(np.gradient(v_, axis=0) * W.FPS).T)
+            if a_.max() < 3.4:
+                break
+            w = np.clip(gauss((a_ > 3.2).astype(float), 9) * 2.5, 0, 1)
+            st = st * (1 - w) + gauss(st, 7) * w
+        x, y, h, k = (np.interp(st, s, v) for v in (X, Y, hd, kap))
+        o = dict(x=x - CAR_REAR * np.cos(h), y=y - CAR_REAR * np.sin(h), h=h, steer=np.arctan(WHEELBASE * k), travel=st - st[0], rear=np.stack([x, y], 1))
+    v = np.gradient(o["rear"], axis=0) * W.FPS
+    o["speed"] = np.hypot(*v.T)
+    o["accel"] = np.hypot(*(np.gradient(v, axis=0) * W.FPS).T)
+    _c[name] = o
+    return o
+
+
+def road_level(y):
+    return W.ROAD_Z + .055 * np.sin(np.pi * np.clip((y - W.KERB_N) / (W.KERB_F - W.KERB_N), 0, 1)) + .002
+
+
+if __name__ == "__main__":
+    for n in list(CARS) + list(HEAVY):
+        t = track(n)
+        print(f"{n:8s} vmax {t['speed'].max():5.2f} amax {t['accel'].max():4.2f} @f{int(t['accel'].argmax()) + 1} steer {np.degrees(np.abs(t['steer']).max()):4.1f} @f{int(np.abs(t['steer']).argmax()) + 1}")
+    for n, f in (("TX5", 250), ("KF3627", 250), ("KF3627", 308), ("LD7281", 848), ("LD7281", 920), ("LD7281", 1008), ("TX3", 920), ("TX3", 1008), ("MINIBUS", 300), ("KF3627", 240), ("TX4", 240)):
+        t = track(n); i = f - 1
+        print(n, f, "root %.2f %.2f heading %.1f v %.1f" % (t["x"][i], t["y"][i], math.degrees(t["h"][i]) % 360, t["speed"][i]))
