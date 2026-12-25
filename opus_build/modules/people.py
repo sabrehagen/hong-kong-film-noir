@@ -262,8 +262,8 @@ def vendor(seed=5, cap=True):
         row = []
         for t in np.linspace(0, 1, 40):
             q = min(1, t / .20)
-            rx, ry = .060 + (.106 + .016 * t) * math.sin(q * math.pi / 2), .064 + (.158 - .022 * t) * math.sin(q * math.pi / 2)
-            z = 1.462 - .095 * q ** 2 - .64 * max(0, t - .1)
+            rx, ry = .060 + (.100 + .010 * t) * math.sin(q * math.pi / 2), .064 + (.150 - .040 * t) * math.sin(q * math.pi / 2)
+            z = 1.470 - .050 * q - .085 * q ** 2 - .64 * max(0, t - .1)      # trapezius falls away to the shoulder
             w_ = noise.noise(Vector((math.cos(a) * 2 + seed, math.sin(a) * 2, z * 5)))
             f_ = (.0085 * (1 - abs(w_) * 2.6) + .0035 * math.sin(z * 60 + 3 * math.sin(a * 2 + seed))) * q
             row.append(((rx + f_) * math.cos(a), (ry + f_) * math.sin(a), z))
@@ -349,17 +349,17 @@ def build(coll):
         placed.append((still(x, y), bool(umb)))
         person(kind, x, y, h, umb, s, **k)
     # near stall queue: the Shot 05 trio, seen from the front three-quarter in Shot 06
-    fixed("dark_pack", 2.66, 3.08, -78, "umb_plaid", 1.0, tilt=(-.12, .10), lift=.0)
+    fixed("dark_pack", 2.68, 3.13, -78, "umb_plaid", 1.0, tilt=(-.12, .10), lift=.0)
     fixed("olive", 3.50, 3.32, -96, None, .99)
     fixed("black_pack", 4.33, 3.40, -100, "umb_black", 1.0, tilt=(-.02, .10), lift=-.06)
     vms = {"near": vendor(3, True).mesh("vendor_near", 50), "far": vendor(5, True).mesh("vendor_far", 50), "chestnut": vendor(8, False).mesh("vendor_chestnut", 50)}
-    for nm, x, y, h in (("near", 3.98, 1.42, 150), ("far", -5.62, 12.34, -96), ("chestnut", 11.75, 1.50, 120)):
+    for nm, x, y, h in (("near", 3.98, 1.42, 150), ("far", -5.62, 12.365, -96), ("chestnut", 11.75, 1.50, 120)):
         vm = vms[nm]
         placed.append((still(x, y), False))
         inst(vm, "VENDOR_" + nm, coll, T(x, y, .02) @ Rz(h))
     fixed("clear", 11.08, 3.08, -80); fixed("dark", 12.18, 3.10, -104)
     # far stall queue: umbrella, hood, umbrella, so no two canopies meet
-    fixed("dark_pack", -5.28, 10.84, 66, "umb_clear", .97, tilt=(-.04, -.10), lift=-.05); fixed("black_pack", -4.26, 10.76, 118); fixed("olive", -3.28, 10.84, 134, "umb_plaid_b", .98, tilt=(.07, -.09), lift=-.05)
+    fixed("dark_pack", -5.28, 10.80, 66, "umb_clear", .97, tilt=(-.04, -.10), lift=-.05); fixed("black_pack", -4.26, 10.76, 118); fixed("olive", -3.28, 10.84, 134, "umb_plaid_b", .98, tilt=(.07, -.09), lift=-.05)
     fixed("navy", -8.32, 11.02, 38, None, 1.02)
     # far-side foot traffic: one file at one pace, so spacing never changes
     x = -30.0

@@ -165,6 +165,14 @@ def frontage(coll, parts):
         for i in range(int((z1 - z0) / .038 * drop)):           # raised blind
             z = z1 - .06 - i * .038
             g.box(((a + b) / 2, .155, z), (b - a - .06, .050, .0042), M("rosewood"), T(0, .155, z) @ Rx(-32) @ T(0, -.155, -z))
+        ln = M("rosewood")                                      # room side: timber lining from the steel frame to the wallpaper, and its casing
+        for x in (a + .010, b - .010):
+            g.box((x, .236, (z0 + z1) / 2), (.020, .148, z1 - z0), ln)
+        for z in (z0 + .010, z1 - .010):
+            g.box(((a + b) / 2, .236, z), (b - a, .148, .020), ln)
+        for x in (a - .030, b + .030):
+            g.box((x, .309, (z0 + z1) / 2), (.080, .018, z1 - z0 + .14), ln, bev=.004)
+        g.box(((a + b) / 2, .309, z1 + .030), (b - a + .14, .020, .080), ln, bev=.004); g.box(((a + b) / 2, .322, z0 - .012), (b - a + .16, .046, .026), ln, bev=.005)
         for x in (a + .25, (a + b) / 2, b - .25):
             g.cyl((x, .155, z1 - .05), (x, .155, z1 - .06 - (z1 - z0) * drop), .0022, M("cardboard"), 4)
     g.obj("HOME_frontage", coll, HM)
@@ -231,7 +239,8 @@ def frontage(coll, parts):
     n = Vector((math.sin(math.radians(30)), -math.cos(math.radians(30)), 0))
     x = Vector((0, 0, 1)).cross(n)
     m = frame(c, x, Vector((0, 0, 1)), n)
-    sg.obj("SIGN_mingwah", coll, HM @ m @ S(k), crease=35)
+    UP = HM @ T(0, 0, .075)                                   # hung high enough to leave the whole seafood sign open from the foyer
+    sg.obj("SIGN_mingwah", coll, UP @ m @ S(k), crease=35)
     g = Geo()
     e = c + x * (2.75 * k / 2) - n * .06
     w0 = Vector((e.x + .28, -.02, 0))
@@ -242,7 +251,7 @@ def frontage(coll, parts):
     b = c - x * (2.75 * k / 2) - n * .06
     g.cyl((b.x + .1, b.y, 3.36), (b.x - .25, 0, 3.95), .010, M("steel_dark"), 6); g.cyl((e.x - .2, e.y, 3.36), (e.x, 0, 3.98), .010, M("steel_dark"), 6)
     g.box((w0.x, -.012, 3.10), (.12, .024, .64), M("steel_rust"), bev=.004)
-    g.obj("HOME_sign_bracket", coll, HM)
+    g.obj("HOME_sign_bracket", coll, UP)
 
 
 def leaf_mesh(w):
@@ -286,6 +295,7 @@ def screen_panel(name, u0, lead):
         g.box((w / 2, 0, z), (w - .052, t, k), rw, bev=.003)
     g.box((w / 2, t / 2 - .006, .50), (w - .10, .010, .60), M("rosewood_red"), bev=.004)
     g.tube([(.10, t / 2 - .001, .24), (w - .10, t / 2 - .001, .24), (w - .10, t / 2 - .001, .76), (.10, t / 2 - .001, .76)], .007, M("rosewood_red"), 6, closed=True)
+    g.box((w / 2, 0, -.004), (w - .004, .016, .010), M("bag_black"))      # brush seal: no street light under the panel
     if lead:                                                  # the leading leaf carries the door's right-hand casing
         g.box((w - .050, t / 2 + .006, h / 2), (.100, .016, h), rw, bev=.004); g.box((w - .050, t / 2 + .009, h / 2), (.060, .017, h), rw, bev=.004)
     return g.mesh(name, 30)

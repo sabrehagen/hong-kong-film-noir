@@ -159,7 +159,7 @@ def shear(x, y):
 def steam(coll):
     """One plume per pot, banking as it meets the canvas; a wisp from the kettle in #408."""
     cx, cy = W.CART_N
-    for i, (x, y, h, w, ang, sx, sy, mt) in enumerate(((cx - .10, cy + .10, 1.42, 1.50, 20, -.10, .16, "steam_vdb"), (cx - .56, cy + .15, 1.20, 1.25, 140, -.16, .10, "steam_vdb"), (cx + .62, cy + .20, 1.10, 1.10, 250, -.06, .20, "steam_vdb_thin"), (cx - .28, cy + .02, 1.50, 1.60, 300, -.22, .24, "steam_vdb_thin"))):
+    for i, (x, y, h, w, ang, sx, sy, mt) in enumerate(((cx - .10, cy + .10, 1.24, 1.45, 20, -.20, .30, "steam_vdb"), (cx - .56, cy + .15, 1.12, 1.25, 140, -.16, .22, "steam_vdb"), (cx + .62, cy + .20, 1.10, 1.10, 250, -.06, .20, "steam_vdb_thin"), (cx - .28, cy + .02, 1.34, 1.60, 300, -.26, .36, "steam_vdb_thin"))):
         plume_vdb(coll, f"STEAM_near_{i}", "smoke2" if i != 2 else "smoke", mt, T(x, y, .98) @ shear(sx, sy) @ S(w, w, 1) @ Rz(ang), h)
     for i, (x, y, ang, k) in enumerate(((cx - .35, cy + .30, 100, 1.5), (cx - .85, cy + .55, 200, 1.3))):      # rolled out flat under the awning
         plume_vdb(coll, f"STEAM_near_bank_{i}", "smoke2", "steam_vdb_thin", T(x + .5, y - .1, 2.12 + .05 * i) @ Rz(ang) @ Ry(72) @ S(1.0, 1.6, 1), k)

@@ -152,6 +152,20 @@ for f in (W.INTERIOR[3], W.SHOTS[0], W.SHOTS[2], W.SHOTS[3]):
                 break
             tot += 1
             hit += bool(ok and ob.name == s.name)
+    clear = n_ = 0
+    for i in range(41):                                      # and onto the whole face, green border included
+        for j in range(13):
+            tgt = mw @ Vector(((i / 20 - 1) * (sp["w"] / 2 - .06), (j / 6 - 1) * (sp["h"] / 2 - .06), .006))
+            o = cam.translation.copy(); d = (tgt - o).normalized()
+            while True:
+                ok, loc, _, _, ob, _ = scene.ray_cast(dg, o, d, distance=(tgt - o).length + .05)
+                if ok and ob.name.startswith(AIR):
+                    o = loc + d * .003; continue
+                break
+            n_ += 1
+            clear += bool(ok and (ob.name == s.name or (loc - tgt).length < .16))      # its own tubes and standoffs count as the sign
+    info[f"sign_face_clear_f{f:04d}"] = round(clear / n_, 4)
+    check(f"f{f:04d} whole sign face open to the eye (>= 99 %)", clear / n_ >= .99, f"{clear}/{n_}")
     check(f"f{f:04d} sign fully in frame, English line unobstructed", box[0] > 0 and box[1] < 1 and box[2] > 0 and box[3] < 1 and hit == tot,
           f"x {box[0]:.3f}-{box[1]:.3f} y {box[2]:.3f}-{box[3]:.3f} visible {hit}/{tot}")
 from post.grade import read_image

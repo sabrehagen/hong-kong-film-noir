@@ -22,7 +22,13 @@ JOBS_=(); finish() { rc=$?; [ $rc -eq 0 ] || { touch "$READY.failed"; kill "${JO
 lap() { printf '[time] %-34s %4ds\n' "$1" $(($(date +%s) - T0)); }
 stage() { "$BLENDER_BIN" -t "${BLENDER_THREADS:-24}" -b --factory-startup --python-exit-code 1 -P "$@"; }
 gradeall() { find "$1" -maxdepth 1 -name 'f*.exr' -o -maxdepth 1 -name 'proof*.exr' | sort | xargs -P 8 -n "$2" sh -c '"$BPY" post/grade.py "$0" "$@"' "$3"; }
-"$HOST" core/art.py & a1=$!; "$HOST" core/art_home.py & a2=$!; wait $a1; wait $a2; lap artwork
+art() {                                                       # repaint only when a source or a painted file no longer matches the last painting's checksums
+  local n=$1 sum="publish/.$1.sum"; shift
+  if [ -s "$sum" ] && sha256sum --check --status "$sum" 2>/dev/null; then echo "[art] $n unchanged"; return; fi
+  touch "publish/.$n.t0"; "$HOST" "core/$n.py"
+  { sha256sum "$@"; find assets/tex -maxdepth 1 -type f -newer "publish/.$n.t0" ! -name '*.tmp' ! -name "$SKIP" -print0 | xargs -0 sha256sum; } > "$sum.tmp"; mv "$sum.tmp" "$sum"; rm -f "publish/.$n.t0"
+}
+(SKIP='home_*' art art core/art.py core/signs_data.py core/paths.py) & a1=$!; (SKIP='[!h]*' art art_home core/art_home.py core/art.py core/paths.py) & a2=$!; wait $a1; wait $a2; lap artwork
 stage render/build.py -- all | grep "\[build\]"; lap libraries
 stage render/assemble.py | grep "\[assemble\]"; lap master
 G=(); [ "$MODE" = --gate ] && G=(--gate)

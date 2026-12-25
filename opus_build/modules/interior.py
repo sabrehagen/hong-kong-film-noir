@@ -418,7 +418,7 @@ def shell(coll):
     win = lambda x: [(x - b, z0 - HZ, x - a, z1 - HZ) for a, z0, b, z1 in W.WINDOWS]
     SC = (1.96, 3.50, .42, 2.12)                              # lattice screen: y0, y1, z0, z1
     g = geo()
-    wall(g, (hl, fy1), (hl, fy0)); wall(g, (hr, fy0), (hr, fy1))
+    wall(g, (hl, fy1), (hl, fy0)); wall(g, (hr, fy0), (hr, fy1), [(.98 - fy0, 0, 2.78 - fy0, 2.26)])
     wall(g, (hl, fy0), (hr, fy0), [(hl - XL, 0, hl - XR, W.DOOR_H - .02)]); wall(g, (hr, fy1), (hl, fy1), [(ar - hr, 0, al_ - hr, 2.32)])
     wall(g, (rx1, ry0), (rx0, ry0), [(rx1 - ox1, 0, rx1 - ox0, 2.35), (rx1 - al_, 0, rx1 - ar, 2.32)])
     wall(g, (lx0, ly1), (lx1, ly1), [(ox0 - lx0, 0, ox1 - lx0, 2.35)])
@@ -469,6 +469,39 @@ def shell(coll):
     g.obj("INT_joinery", coll, HM)
 
 
+def corridor(coll):
+    """The common corridor of the block, running off the right of the foyer: what Shot 06 looks down into."""
+    hr = W.HALL_X[0]
+    y0, y1, xe, h = .98, 2.78, hr - 9.2, 2.46
+    g = geo()
+    up, dado, sk = M("hall_wall"), M("corridor_dado"), M("rosewood")
+    for ya, flip in ((y1, False), (y0, True)):
+        for z0, z1, m in ((0, 1.18, dado), (1.18, h, up)):
+            q = [(hr, ya, z0), (xe, ya, z0), (xe, ya, z1), (hr, ya, z1)]
+            g.quad(*(q[::-1] if flip else q), m, ((0, z0), (9.2, z0), (9.2, z1), (0, z1)))
+        o = -1 if ya == y1 else 1
+        g.box(((hr + xe) / 2, ya + o * .006, 1.18), (9.2, .012, .035), M("border_ochre")); g.box(((hr + xe) / 2, ya + o * .010, .07), (9.2, .020, .14), sk, bev=.004)
+    g.quad((xe, y1, 0), (xe, y0, 0), (xe, y0, h), (xe, y1, h), up, ((0, 0), (1.8, 0), (1.8, h), (0, h)))
+    g.quad((xe, y0, 0), (hr, y0, 0), (hr, y1, 0), (xe, y1, 0), M("foyer_tile")); g.quad((xe, y0, h), (xe, y1, h), (hr, y1, h), (hr, y0, h), M("ceiling"))
+    casing(g, y0 + .02, y1 - .02, hr - .03, 2.24, .12, .10, "y")
+    for x, ya in ((hr - 1.75, y1), (hr - 4.6, y1), (hr - 7.2, y1), (hr - 3.0, y0), (hr - 6.0, y0)):      # flat doors: panelled, chipped green, a grille gate folded back
+        o = -1 if ya == y1 else 1
+        g.box((x, ya + o * .010, 1.06), (.98, .05, 2.14), sk, bev=.006); g.box((x, ya + o * .030, 1.03), (.82, .03, 2.04), M("door_green_b"), bev=.004)
+        for z, k in ((.52, .70), (1.48, .86)):
+            g.tube([(x - .28, ya + o * .048, z - k / 2), (x + .28, ya + o * .048, z - k / 2), (x + .28, ya + o * .048, z + k / 2), (x - .28, ya + o * .048, z + k / 2)], .011, M("frame_green"), 6, closed=True)
+        g.quad(*[(x + a, ya + o * .056, 1.72 + b) for a, b in ((-.075, -.075), (.075, -.075), (.075, .075), (-.075, .075))][::(1 if o > 0 else -1)], M("fu"))
+        for s_ in (-1, 1):                                    # couplet papers
+            g.box((x + s_ * .57, ya + o * .010, 1.42), (.11, .006, 1.05), M("taxi_red"))
+    for i in range(6):                                        # rent notices, meters and conduit
+        g.box((hr - .75 - i * .14, y1 - .055, 1.62), (.118, .10, .24), M("mail_brown"), bev=.006); g.box((hr - .75 - i * .14, y1 - .055, 1.36), (.118, .10, .24), M("mail_brown"), bev=.006); g.box((hr - .75 - i * .14, y1 - .108, 1.69), (.075, .006, .018), M("trim_black"))
+        g.quad((hr - .72 - i * .14, y1 - .112, 1.33), (hr - .78 - i * .14, y1 - .112, 1.33), (hr - .78 - i * .14, y1 - .112, 1.42), (hr - .72 - i * .14, y1 - .112, 1.42), M("food_white"))
+    for z, r_ in ((2.30, .018), (2.24, .011)):
+        g.tube([(hr - .1, y1 - .03, z), (xe + .1, y1 - .03, z)], r_, M("pipe_cream"), 8)
+    for x in (hr - 1.35, hr - 3.7, hr - 6.1, hr - 8.4):       # opal bulkheads down the middle
+        g.lathe([(.150, h), (.152, h - .018), (.140, h - .026)], M("brass"), 28, T(x, (y0 + y1) / 2, 0)); g.lathe([(.138, h - .020), (.130, h - .060), (.085, h - .092), (.0001, h - .102)], M("shade_corridor"), 28, T(x, (y0 + y1) / 2, 0))
+    g.obj("INT_corridor", coll, HM)
+
+
 def window_room(coll):
     lx0, ly0, lx1, ly1 = W.LIVING
     g = geo()
@@ -513,6 +546,7 @@ def window_room(coll):
         prop("calathea_orbifolia_01", f"INT_calathea_{i}", coll, HM @ FL @ T(4.98 + dx, .62 + dy, .525) @ Rz(a), h=k, only=(("_a",), ("_b",), ("_c",))[i])
     g.obj("INT_easychair_plant", coll, HM)
     g = geo()                                                 # the seat the film opens in
+    g.lathe([(.150, CL), (.152, CL - .018), (.140, CL - .026)], M("brass"), 28, T(3.25, 1.95, 0)); g.lathe([(.138, CL - .020), (.130, CL - .062), (.085, CL - .094), (.0001, CL - .104)], M("shade_globe"), 28, T(3.25, 1.95, 0))
     armchair(g, T(*W.SEAT["centre"], 0) @ Rz(90))
     g.obj("INT_viewer_chair", coll, HM)
     g = geo()
@@ -573,7 +607,6 @@ def foyer(coll):
     g = geo()
     sconce_down(g, T(hw, 1.64, 1.76) @ Rz(-90))
     plaque(g, T(-1.69, W.FOYER[0] + .012, 1.60) @ Rz(180), "fu", .205)      # beside the opening, clear of the sliding screen
-    plaque(g, T(hr + .012, 1.62, 1.62) @ Rz(90), "fu", .24)
     globe(g, .30, 1.55, 2.24)
     g.obj("INT_foyer_lights", coll, HM)
 
@@ -693,6 +726,7 @@ def rear_room(coll):
 
 def build(coll):
     shell(coll)
+    corridor(coll)
     foyer(coll)
     rear_room(coll)
     window_room(coll)

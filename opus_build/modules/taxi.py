@@ -381,9 +381,9 @@ def body():
         g.tube([(*(p + n * (.010 - .05 * (z - .69))), z) for z in (.694, .77, .852)], .0022, ch, 5)
     badge(g, frame(Vector((XF + .020, 0, .772)), Vector((0, 1, 0)), Vector((0, 0, 1)), Vector((1, 0, 0))), 1.05)
     for sg in (1, -1):
-        slab(g, sg * .392, sg * .812, .662, .673, .002, .06, ch, n=22, edge=.003, slope=-.05); slab(g, sg * .392, sg * .812, .861, .872, -.008, .06, ch, n=22, edge=.003, slope=-.05)      # bezel: four sides, open middle
-        slab(g, sg * .390, sg * .402, .662, .872, .002, .06, ch, n=3, edge=.002, slope=-.05); slab(g, sg * .736, sg * .744, .662, .872, .002, .06, ch, n=3, edge=.002, slope=-.05)
-        slab(g, sg * .402, sg * .735, .674, .860, -.060, .02, M("trim_black"), n=18, edge=.004, slope=-.05)      # back of the housing
+        slab(g, sg * .392, sg * .812, .662, .673, .030, .06, ch, n=22, edge=.003, slope=-.05); slab(g, sg * .392, sg * .812, .861, .872, .020, .06, ch, n=22, edge=.003, slope=-.05)      # bezel: four sides, open middle
+        slab(g, sg * .390, sg * .402, .662, .872, .030, .06, ch, n=3, edge=.002, slope=-.05); slab(g, sg * .736, sg * .744, .662, .872, .030, .06, ch, n=3, edge=.002, slope=-.05)
+        slab(g, sg * .402, sg * .735, .674, .860, .003, .02, M("trim_black"), n=18, edge=.004, slope=-.05)      # back of the housing
         q0, q1 = at(s_of_y(.568) * sg)
         Lm = frame(Vector((*q0, .767)), Vector((-q1[1], q1[0], 0)), Vector((0, 0, 1)), Vector((*q1, 0)))
         rows = []                                             # rectangular reflector: a paraboloid squeezed out to the lens frame, stepped in flutes
@@ -393,12 +393,12 @@ def body():
             for j in range(25):
                 v = -1 + j / 12
                 rr = math.sqrt((u * .94) ** 2 + (v * .52) ** 2)
-                row.append((u * .164, v * .090, -.058 + .060 * min(1, rr) ** 1.7 + .0011 * abs(math.sin(u * 26))))
+                row.append((u * .164, v * .090, .005 + .019 * min(1, rr) ** 1.7 + .0008 * abs(math.sin(u * 26))))
             rows.append(row)
         g.grid(rows, M("head_bowl"), M=Lm, uv=[[(-1 + i / 20, -1 + j / 12) for j in range(25)] for i in range(41)])
-        g.lathe([(.0001, .020), (.0075, .015), (.0085, .0), (.006, -.012), (.0001, -.014)], M("head_bulb"), 14, Lm @ T(0, 0, -.036)); g.lathe([(.016, -.058), (.014, -.048), (.009, -.046)], M("chrome"), 16, Lm)
-        g.box((0, .0, -.020), (.030, .010, .003), M("chrome"), Lm, bev=.001)
-        slab(g, sg * .400, sg * .738, .672, .862, .013, .004, M("lamp_glass"), n=34, edge=.002, slope=-.05)
+        g.lathe([(.0001, .020), (.0075, .015), (.0085, .0), (.006, -.012), (.0001, -.014)], M("head_bulb"), 14, Lm @ T(0, 0, .010) @ S(1, 1, .6)); g.lathe([(.016, .004), (.014, .009), (.009, .010)], M("chrome"), 16, Lm)
+        g.box((0, .0, .020), (.030, .010, .002), M("chrome"), Lm, bev=.001)
+        slab(g, sg * .400, sg * .738, .672, .862, .029, .003, M("lamp_glass"), n=34, edge=.002, slope=-.05)
         slab(g, sg * .742, sg * .8375, .676, .858, .008, .03, M("amber_lens"), n=12, edge=.004, slope=-.05)
     # --- tail: three-chamber clusters, chrome plate surround
     for sg in (1, -1):
