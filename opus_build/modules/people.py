@@ -224,14 +224,14 @@ def build(coll):
     person("dark_pack", 3.06, 2.92, -78, "umb_plaid", 1.0, tilt=(-.20, .06))
     person("olive", 3.62, 3.10, -96, None, .99)
     person("black_pack", 4.24, 3.16, -100, "umb_black", 1.0, tilt=(-.18, .08))
-    fixed += [(4.02, 1.50), (-6.24, 11.98), (11.75, 1.52)]
+    fixed += [(4.04, 1.42), (-5.68, 12.43), (11.75, 1.52)]
     vm = vendor().mesh("vendor", 50)
-    inst(vm, "VENDOR_near", coll, T(4.02, 1.50, .0) @ Rz(148))
-    inst(vm, "VENDOR_far", coll, T(-6.24, 11.98, .02) @ Rz(-96))
+    inst(vm, "VENDOR_near", coll, T(4.04, 1.42, .0) @ Rz(148))
+    inst(vm, "VENDOR_far", coll, T(-5.68, 12.43, .02) @ Rz(-96))
     inst(vm, "VENDOR_chestnut", coll, T(11.75, 1.52, .02) @ Rz(120))
     person("clear", 11.1, 2.98, -70, None); person("dark_walk", 11.85, 3.05, -100, "umb_clear", .97)
     # far stall queue (backs to camera)
-    person("black_pack", -4.52, 10.42, 95, "umb_black", 1.0, -.0, tilt=(.05, -.26)); person("dark_pack", -5.04, 10.36, 84, "umb_clear", .97, tilt=(-.08, -.24)); person("olive", -3.98, 10.50, 104, "umb_plaid_b", .98, tilt=(.12, -.24))
+    person("black_pack", -4.52, 10.90, 95, "umb_black", 1.0, -.0, tilt=(.05, -.26)); person("dark_pack", -5.05, 10.88, 84, "umb_clear", .97, tilt=(-.08, -.24)); person("olive", -3.99, 10.94, 104, "umb_plaid_b", .98, tilt=(.12, -.24))
     # Everyone else is placed by rejection against solids, scooters and each other's
     # whole 60 s trajectory: overlap-free by construction, re-proved by checks/audit.py.
     from modules.vehicles import SCOOTERS
@@ -272,15 +272,15 @@ def build(coll):
                 tracks.append(t)
                 return person(k, px, py, h, u, r.uniform(.94, 1.04), walk=w_)
     # far pavement, both directions
-    for i, (x, y, h) in enumerate(((.75, 11.55, 178), (2.1, 12.3, 6), (3.0, 11.8, 182), (4.1, 12.6, 4), (4.9, 11.7, 176), (5.7, 12.5, 2), (6.6, 11.9, 184), (7.4, 12.6, -4), (1.4, 12.9, 200),
+    for i, (x, y, h) in enumerate(((.75, 11.55, 178), (2.1, 12.3, 6), (3.0, 11.8, 182), (4.1, 12.6, 4), (4.9, 11.7, 176), (5.7, 12.5, 2), (6.6, 11.9, 184), (7.4, 12.6, -4), (1.4, 12.9, 200), (2.4, 11.2, 4), (3.6, 13.0, 90), (4.6, 13.1, 84), (5.9, 11.3, 178), (6.3, 13.0, 95), (.9, 12.6, 30),
                                    (-7.9, 12.6, 6), (-8.6, 11.8, 182), (-9.6, 12.5, 6), (-10.8, 11.6, 178), (-12.4, 12.4, 3))):
         crowd(ks[i % 7], x, y, h + r.uniform(-4, 4), us[(i * 3 + 1) % 7], .12)
     for i in range(22):                                      # alley crowd in two files, layered with depth
         out = i % 2
         crowd(ks[r.randrange(7)], -1.85 if out else -.75, 15.6 + i * 1.02, 270 if out else 90, us[r.randrange(7)], .10, .28, .6)
-    for i in range(26):                                      # Golden Dragon side and beyond
+    for i in range(46):                                      # Golden Dragon side and beyond
         east = i % 2
-        crowd(ks[r.randrange(7)], 7.8 + i * 1.1, 11.35 if east else 12.35, 0 if east else 180, us[r.randrange(7)], .10, .5, .25)
+        crowd(ks[r.randrange(7)], 7.6 + i * .62, 11.25 if east else 12.45, 0 if east else 180, us[r.randrange(7)], .10, .5, .38)
     for x, y, h, k, u in ((8.0, 3.35, 0, "black_walk", None), (9.3, 3.2, 0, "navy_walk", None), (14.6, 3.1, 0, "dark_walk", "umb_clear"), (15.6, 2.2, 180, "olive_walk", "umb_black"), (17.0, 3.2, 180, "clear_walk", "umb_plaid_b"),
                           (18.5, 2.2, 0, "black_walk", "umb_black"), (22.4, 3.0, 180, "navy_walk", "umb_clear"), (24, 2.2, 0, "clear_walk", None), (28, 3.0, 180, "dark_walk", "umb_black"), (33, 2.4, 0, "olive_walk", "umb_clear")):
         crowd(k, x, y, h, u, .12)

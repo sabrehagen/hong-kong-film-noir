@@ -3,6 +3,7 @@ import math
 import bpy
 from . import world as W
 from .geo import key, fcurves
+from mathutils import Matrix
 
 D = W.door
 WARM, TUNG, COOL, AMB = (1, .82, .62), (1, .60, .28), (.86, 1, .93), (1, .62, .30)
@@ -16,7 +17,7 @@ LIGHTS = [
     ("street_4", "SPOT", (45, 8.8, 8.8), (45, 7, 0), 800, WARM, .35, dict(cone=135)),
     ("street_5", "SPOT", (66, 8.8, 8.8), (66, 7, 0), 900, WARM, .35, dict(cone=135)),
     # far side shopfronts
-    ("cafe_in", "AREA", (-7.0, 15.0, 2.7), (-7.0, 14.35, 0), 360, TUNG, (4.2, .7), dict(spread=96)),
+    ("cafe_in", "AREA", (-7.0, 15.0, 2.7), (-7.0, 14.35, 0), 270, TUNG, (4.2, .7), dict(spread=96)),
     ("siumei_in", "AREA", (-3.7, 14.3, 2.35), (-3.7, 14.1, 0), 100, TUNG, (1.2, .4), dict(spread=96)),
     ("pharm_in", "AREA", (4.6, 14.9, 2.45), (4.6, 14.2, 0), 420, COOL, (6.2, .8), dict(spread=96)),
     ("dragon_in", "AREA", (11.6, 14.8, 2.7), (11.6, 14.1, 0), 460, TUNG, (6.0, .8), dict(spread=96)),
@@ -30,14 +31,14 @@ LIGHTS = [
     # hawker stalls (one emitter per stall: bulbs are co-planar with it)
     ("stall_near", "AREA", (3.05, 2.16, 2.04), (3.05, 2.2, 0), 95, TUNG, (1.7, .5), {}),
     ("stall_near_back", "AREA", (3.55, 1.22, 2.02), (3.2, 2.5, 1.1), 42, TUNG, (1.6, .35), {}),
-    ("stall_far", "AREA", (-5.45, 11.2, 2.02), (-5.45, 11.0, 0), 105, TUNG, (1.7, .5), {}),
-    ("stall_far_back", "AREA", (-5.45, 12.0, 1.9), (-5.45, 10.5, 1.0), 42, TUNG, (1.6, .35), {}),
+    ("stall_far", "AREA", (-5.45, 11.65, 2.02), (-5.45, 11.45, 0), 90, TUNG, (1.7, .5), {}),
+    ("stall_far_back", "AREA", (-5.45, 12.45, 1.9), (-5.45, 10.95, 1.0), 42, TUNG, (1.6, .35), {}),
     ("chestnut", "AREA", (11.6, 2.1, 1.92), (11.6, 2.2, 0), 60, TUNG, (.9, .4), {}),
     # corridor tube over #408's balcony: the source the wet kerbside pavement mirrors
     ("balcony", "AREA", (-1.05, 1.62, 5.30), (-.75, 3.7, 0), 34, (1, .88, .70), (1.5, .14), dict(spread=150)),
     # neon transformers' worth of light: one soft source in front of each hero tube sign
     ("neon_seafood", "AREA", (1.98, 11.62, 4.36), (.6, 8.2, 0), 42, (1, .05, .035), (3.6, .9), dict(spread=165)),
-    ("neon_mingwah", "AREA", D(.62, 1.02, 3.06), D(1.25, .10, 2.2), 17, (1, .035, .028), (1.1, .4), dict(spread=175)),
+    ("neon_mingwah", "AREA", D(.86, .52, 2.70), D(1.02, .0, 2.25), 15, (1, .03, .024), (.9, .3), dict(spread=175)),
     # #408
     ("goose", "POINT", D(1.12, .36, 2.20), None, 20, TUNG, .05, {}),
     ("lantern", "POINT", D(.33, -.06, 2.33), None, 7, TUNG, .05, {}),
@@ -47,13 +48,13 @@ LIGHTS = [
     ("room_lamp", "POINT", D(-2.02, -.62, 1.86), None, 34, TUNG, .07, {}),
     ("room_ceiling", "AREA", D(-3.0, -2.6, W.HALL_Z + 2.6), D(-3, -2.6, 0), 45, (1, .74, .44), (.8, .8), {}),
     # traffic
-    ("kf_beam_l", "SPOT", (2.42, .545, .69), (10, .7, -.35), 420, (1, .84, .58), .07, dict(cone=70, parent="TAXI_KF3627")),
-    ("kf_beam_r", "SPOT", (2.42, -.545, .69), (10, -.7, -.35), 420, (1, .84, .58), .07, dict(cone=70, parent="TAXI_KF3627")),
+    ("kf_beam_l", "SPOT", (2.42, .545, .69), (10, .7, -.35), 55, (1, .84, .58), .07, dict(cone=70, parent="TAXI_KF3627")),
+    ("kf_beam_r", "SPOT", (2.42, -.545, .69), (10, -.7, -.35), 55, (1, .84, .58), .07, dict(cone=70, parent="TAXI_KF3627")),
     # diffuse-only skylight bounce off low cloud, the street's humid ambience
-    ("sky_fill_0", "AREA", (0, 7.2, 17), (0, 7.2, 0), 620, (.74, .84, 1.0), (18, 6), dict(diffuse_only=True)),
-    ("sky_fill_1", "AREA", (22, 7.2, 17), (22, 7.2, 0), 620, (.74, .84, 1.0), (20, 6), dict(diffuse_only=True)),
-    ("sky_fill_2", "AREA", (50, 7.2, 17), (50, 7.2, 0), 800, (.74, .84, 1.0), (24, 6), dict(diffuse_only=True)),
-    ("facade_far", "AREA", (1.0, 3.2, 9.5), (0, 14, 7.5), 450, (1, .72, .48), (14, 2.5), dict(diffuse_only=True)),
+    ("sky_fill_0", "AREA", (0, 7.2, 17), (0, 7.2, 0), 900, (.74, .84, 1.0), (18, 6), dict(diffuse_only=True)),
+    ("sky_fill_1", "AREA", (22, 7.2, 17), (22, 7.2, 0), 900, (.74, .84, 1.0), (20, 6), dict(diffuse_only=True)),
+    ("sky_fill_2", "AREA", (50, 7.2, 17), (50, 7.2, 0), 1100, (.74, .84, 1.0), (24, 6), dict(diffuse_only=True)),
+    ("facade_far", "AREA", (1.0, 3.2, 9.5), (0, 14, 7.5), 560, (1, .53, .24), (14, 2.5), dict(diffuse_only=True)),
     ("facade_near", "AREA", (0, 9.5, 8.0), (-1, 0, 2.8), 430, (1, .82, .62), (12, 2.5), dict(diffuse_only=True)),
 ]
 
@@ -114,11 +115,14 @@ def camera(scene):
     scene.camera = o
     loc, rot, prev = [], [], None
     for f, x, y, z, h, p, r in W.CAM:
-        if prev is not None:                                  # shortest turn
-            h = prev + (h - prev + 180) % 360 - 180
-        prev = h
+        right, up, fwd = W.basis(h, p, r)
+        m = Matrix((right, up, tuple(-c for c in fwd))).transposed()
+        e = m.to_euler("XYZ", prev) if prev else m.to_euler("XYZ")
+        if prev:                                              # shortest turn between keys
+            e.z = prev.z + (e.z - prev.z + math.pi) % (2 * math.pi) - math.pi
+        prev = e
         loc.append((f, (x, y, z)))
-        rot.append((f, tuple(math.radians(a) for a in (90 + p, 0, h - 90))))
+        rot.append((f, tuple(e)))
     o.rotation_mode = "XYZ"
     key(o, "location", loc)
     key(o, "rotation_euler", rot)

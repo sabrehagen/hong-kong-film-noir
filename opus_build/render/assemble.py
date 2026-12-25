@@ -1,49 +1,53 @@
-"""Stage 2 (Blender): link every published module into one master scene."""
+"""Stage 2 (Blender): link every published module into publish/master.blend, the
+single scene that rendering and auditing both open."""
 import os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import bpy
 from core import manifest, paths, rig, world as W
 from render.build import MODULES
 
+MASTER = f"{paths.PUBLISH}/master.blend"
+RENDER = dict(engine="CYCLES", device="OPTIX", samples=64, percentage=75, adaptive_threshold=.008, max_bounces=9, diffuse_bounces=3, glossy_bounces=4,
+              transmission_bounces=7, transparent_max_bounces=28, volume_bounces=1, sample_clamp_indirect=9.0, blur_glossy=.2, denoiser="OPENIMAGEDENOISE",
+              passes="RGB_ALBEDO_NORMAL", prefilter="NONE", codec="ZIP", depth="16")
 
-def settings(s, spp=64, pct=75):
-    s.render.engine = "CYCLES"
+
+def settings(s, spp=RENDER["samples"], pct=RENDER["percentage"]):
+    R, c = RENDER, s.cycles
+    s.render.engine = R["engine"]
     s.frame_start, s.frame_end = 1, W.FRAMES
     s.render.fps = W.FPS
     s.render.resolution_x, s.render.resolution_y, s.render.resolution_percentage = *W.RES, pct
-    c = s.cycles
-    c.samples, c.use_adaptive_sampling, c.adaptive_threshold = spp, True, .008
+    c.samples, c.use_adaptive_sampling, c.adaptive_threshold = spp, True, R["adaptive_threshold"]
     c.use_light_tree = True
-    c.max_bounces, c.diffuse_bounces, c.glossy_bounces, c.transmission_bounces = 9, 3, 4, 7
-    c.transparent_max_bounces, c.volume_bounces = 28, 1
-    c.sample_clamp_indirect, c.sample_clamp_direct, c.blur_glossy = 9.0, 0.0, .2
+    for k in ("max_bounces", "diffuse_bounces", "glossy_bounces", "transmission_bounces", "transparent_max_bounces", "volume_bounces", "sample_clamp_indirect", "blur_glossy"):
+        setattr(c, k, R[k])
+    c.sample_clamp_direct = 0.0
     c.caustics_reflective = c.caustics_refractive = False
-    c.use_denoising, c.denoiser = True, "OPENIMAGEDENOISE"
-    c.denoising_input_passes, c.denoising_prefilter = "RGB_ALBEDO_NORMAL", "ACCURATE"
-    c.denoising_use_gpu = True
+    c.use_denoising, c.denoiser = True, R["denoiser"]
+    c.denoising_input_passes, c.denoising_prefilter, c.denoising_use_gpu = R["passes"], R["prefilter"], True
     s.view_settings.view_transform = "Raw"
     s.render.use_persistent_data = True
     s.render.use_motion_blur = False
-    vl = s.view_layers[0]
-    vl.use_pass_z = True
+    s.view_layers[0].use_pass_z = True
     im = s.render.image_settings
     if hasattr(im, "media_type"):
         im.media_type = "MULTI_LAYER_IMAGE"
-    im.file_format, im.color_depth, im.exr_codec = "OPEN_EXR_MULTILAYER", "16", "ZIP"
+    im.file_format, im.color_depth, im.exr_codec = "OPEN_EXR_MULTILAYER", R["depth"], R["codec"]
 
 
 def assemble(only=None, light=True):
+    """Link module collections into the current (emptied) file."""
     t = time.time()
-    for d in list(bpy.data.objects):
-        bpy.data.objects.remove(d)
-    for d in list(bpy.data.collections):
-        bpy.data.collections.remove(d)
+    for c in (bpy.data.objects, bpy.data.collections, bpy.data.meshes, bpy.data.materials, bpy.data.cameras, bpy.data.lights, bpy.data.worlds):
+        for d in list(c):
+            c.remove(d)
     s = bpy.context.scene
     s.name = "HK_POV"
     for m in only or MODULES:
         p = f"{paths.PUBLISH}/mod_{m}.blend"
         if not os.path.exists(p):
-            print("missing", m); continue
+            raise FileNotFoundError(p)
         with bpy.data.libraries.load(p, link=True) as (src, dst):
             dst.collections = [m.upper()]
         s.collection.children.link(dst.collections[0])
@@ -55,9 +59,28 @@ def assemble(only=None, light=True):
     return s, time.time() - t
 
 
-if __name__ == "__main__":
+def publish():
     s, dt = assemble()
-    out = f"{paths.PUBLISH}/master.blend"
-    bpy.ops.wm.save_as_mainfile(filepath=out, compress=True)
-    manifest.record("assemble", out, dt)
-    print(f"[assemble] {dt:.2f}s")
+    tmp = f"{paths.PUBLISH}/.master.{os.getpid()}.tmp.blend"
+    with manifest.lock("assemble"):
+        bpy.ops.wm.save_as_mainfile(filepath=tmp, compress=True, relative_remap=True)
+        for lib in bpy.data.libraries:                        # portable: every library sits beside the master
+            lib.filepath = "//" + os.path.basename(lib.filepath)
+        bpy.ops.wm.save_as_mainfile(filepath=tmp, compress=True, relative_remap=False)
+        os.replace(tmp, MASTER)
+        manifest.record("assemble", MASTER, dt, render=RENDER)
+    return dt
+
+
+def open_master():
+    """Open the published master; returns (scene, seconds)."""
+    t = time.time()
+    bpy.ops.wm.open_mainfile(filepath=MASTER, load_ui=False)
+    miss = [l.filepath for l in bpy.data.libraries if not os.path.exists(bpy.path.abspath(l.filepath))]
+    if miss:
+        raise FileNotFoundError(f"master.blend: missing libraries {miss}")
+    return bpy.context.scene, time.time() - t
+
+
+if __name__ == "__main__":
+    print(f"[assemble] {publish():.2f}s")

@@ -252,10 +252,25 @@ class Geo:
         return self
 
     # -- commit ----------------------------------------------------------------
+    def dedupe(self, co):
+        """Drop faces that coincide with an earlier one (butt joints, shared
+        corners): coincident surfaces z-fight in a path tracer."""
+        q = np.round(co * 2e4).astype(np.int64)
+        seen, keep, spans, at = set(), [], [], 0
+        for i, f in enumerate(self.f):
+            k = tuple(sorted(map(tuple, q[f].tolist())))
+            if k not in seen:
+                seen.add(k); keep.append(i); spans.append((at, at + len(f)))
+            at += len(f)
+        if len(keep) < len(self.f):
+            self.uv = [u for a, b in spans for u in self.uv[a:b]]
+            self.f, self.m, self.s = ([l[i] for i in keep] for l in (self.f, self.m, self.s))
+
     def mesh(self, name, crease=None):
         me = bpy.data.meshes.new(name)
         if self.nv:
             co = np.concatenate(self.v)
+            self.dedupe(co)
             cnt = np.array([len(f) for f in self.f], np.int32)
             loops = np.fromiter((i for f in self.f for i in f), np.int32, int(cnt.sum()))
             me.vertices.add(len(co)); me.vertices.foreach_set("co", co.astype(np.float32).ravel())

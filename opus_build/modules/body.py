@@ -166,7 +166,7 @@ def cloth_geo(g, P, uv):
 def pocket(g, P, side, j0, j1, seed):
     """Bellows side pocket + flap, conformed to the cloth surface."""
     n = len(P)
-    c = 9 if side > 0 else n // 2 - 9                     # carried forward on the thigh so it reads in the look-down
+    c = 15 if side > 0 else n // 2 - 15                     # carried forward on the thigh so it reads in the look-down
     tw = M("twill")
     ctr = P.mean(0)
     def patch(i0, i1, ja, jb, off, thick, wob=0):
@@ -231,7 +231,7 @@ def build(coll):
         g = Geo()
         P, uv = leg_cloth(side, 1.3 if side > 0 else 4.4)
         cloth_geo(g, P, uv)
-        pocket(g, P, side, 56, 92, side * 2)
+        pocket(g, P, side, 47, 82, side * 2)
         o = g.obj(f"BODY_trouser_{nm}", coll, crease=60)
         z = np.empty(len(o.data.vertices) * 3, np.float32)
         o.data.vertices.foreach_get("co", z)

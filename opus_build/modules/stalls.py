@@ -243,7 +243,7 @@ def near_stall(coll, parts):
     crate(g, 1.70, 2.36, 0, .56, .37, .30, "crate_green", 88); crate(g, 1.30, 2.30, 0, .56, .37, .30, "crate_red", 93)
     foam(g, 1.62, 2.34, .305, .66, .44, .33, 94, "seafood_box", seed=1)
     foam(g, 1.22, 2.32, .305, .60, .42, .30, 86, "lobster_box", seed=2)
-    foam(g, .60, 1.74, .10, .68, .47, .27, 61, "seafood_box", lid=False, seed=4, tilt=20)      # open catch, tipped to the customer
+    foam(g, .60, 1.74, .0, .68, .47, .27, 61, "seafood_box", lid=False, seed=4, tilt=20)      # open catch, tipped to the customer
     foam(g, 1.18, 1.52, 0, .56, .40, .32, 78, "lobster_box", seed=5); foam(g, 1.16, 1.54, .325, .56, .40, .30, 84, "seafood_box", seed=6)
     crate(g, 2.02, 1.12, 0, .52, .36, .28, "crate_blue", 5); crate(g, 2.02, 1.12, .29, .52, .36, .28, "crate_red", -4)
     g.lathe([(.0001, .0), (.13, 0), (.155, .30), (.165, .30), (.165, .31), (.148, .31), (.125, .02)], M("bucket_red"), 26, T(4.72, 2.62, 0))
@@ -251,7 +251,7 @@ def near_stall(coll, parts):
 
 
 def far_stall(coll, parts):
-    cx, cy = -5.45, 11.25
+    cx, cy = W.CART_F
     L = T(cx, cy, 0) @ Rz(180)
     g = Geo(); g.M = L
     cart(g, seed=9); pans(g, 30, -1)
@@ -266,11 +266,11 @@ def far_stall(coll, parts):
     o = place(me, "SIGN_menu_far", coll, (cx - .95, cy - .72, 1.66), -88); o.matrix_world = o.matrix_world @ S(.92)
     g = Geo()
     x0 = cx + 2.12
-    foam(g, x0, 11.05, 0, .60, .42, .34, 4, "lobster_box", seed=21); foam(g, x0 + .02, 11.05, .345, .58, .42, .32, -3, "seafood_box", seed=22); foam(g, x0 - .01, 11.05, .67, .54, .40, .27, 2, "lobster_box", seed=23)
-    foam(g, cx - 1.75, 10.98, 0, .60, .42, .33, -6, "seafood_box", seed=24); foam(g, cx - 1.73, 10.98, .335, .60, .42, .31, 3, "seafood_box", seed=25)
-    foam(g, cx - 1.15, 10.92, 0, .56, .40, .30, 6, None, seed=26)
-    g.lathe([(.0001, .0), (.13, 0), (.155, .30), (.165, .30), (.165, .31), (.148, .31), (.125, .02)], M("bucket_red"), 26, T(cx - .72, 10.80, 0))
-    crate(g, x0 + .75, 11.2, 0, .52, .36, .28, "crate_blue", 5); crate(g, x0 + .75, 11.2, .29, .52, .36, .28, "crate_green", -5)
+    foam(g, x0, cy - 0.20, 0, .60, .42, .34, 4, "lobster_box", seed=21); foam(g, x0 + .02, cy - 0.20, .345, .58, .42, .32, -3, "seafood_box", seed=22); foam(g, x0 - .01, cy - 0.20, .67, .54, .40, .27, 2, "lobster_box", seed=23)
+    foam(g, cx - 1.75, cy - 0.27, 0, .60, .42, .33, -6, "seafood_box", seed=24); foam(g, cx - 1.73, cy - 0.27, .335, .60, .42, .31, 3, "seafood_box", seed=25)
+    foam(g, cx - 1.15, cy - 0.33, 0, .56, .40, .30, 6, None, seed=26)
+    g.lathe([(.0001, .0), (.13, 0), (.155, .30), (.165, .30), (.165, .31), (.148, .31), (.125, .02)], M("bucket_red"), 26, T(cx - .72, cy - 0.45, 0))
+    crate(g, x0 + .75, cy - 0.05, 0, .52, .36, .28, "crate_blue", 5); crate(g, x0 + .75, cy - 0.05, .29, .52, .36, .28, "crate_green", -5)
     g.obj("STALL_far_boxes", coll)
 
 

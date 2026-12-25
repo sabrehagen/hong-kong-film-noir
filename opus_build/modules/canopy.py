@@ -178,16 +178,16 @@ def build(coll):
     p = solve(1150, 553, 146, 0, 13.0)
     hang(coll, "pawn_corridor", bat_ring(.78, .60, "gold", "gold").mesh("pawn_corridor", 35), p, 180, YF, 1.0, .6)
     # low cantilever just past the Shot 05 camera: frames Shot 06, stays above Shot 05 and behind the Shot 01 pillar
-    hang(coll, "pawn_shield", gourd(1.0).mesh("pawn_shield", 35), (2.40, 4.46, 3.60), 180, W.WALL_N, 1.0, 1.72, k=.46, slim=True)
+    hang(coll, "pawn_shield", gourd(1.0).mesh("pawn_shield", 35), (2.40, 4.50, 3.70), 180, W.WALL_N, 1.0, 1.72, k=.37, slim=True)
     # --- cross-street signs slung over the near lane; the kerb look-down catches them in the film
     g = Geo()
     truss(g, (-6.6, 6.85, 7.85), (7.0, 6.85, 7.85), .26, None, "steel_rust", .018)
     for x in (-6.4, .58, 6.8):
         g.cyl((x, 6.85, 7.95), (x, YF, 10.4), .012, M("steel_dark"), 6); truss(g, (x, 6.85, 7.85), (x, YF, 7.85), .24, None, "steel_rust", .015)
     g.obj("GANTRY", coll)
-    for n, x, z, k in (("kamwah05", -1.95, 7.05, 1.0), ("siumei05", 1.05, 7.0, 1.05)):
+    for n, x, z, k in (("kamwah05", -1.70, 7.05, .60), ("siumei05", .72, 7.0, .72)):
         o = place(me(n, .24), "SIGN_gantry_" + n, coll, (x, 6.70, z), -90); o.matrix_world = o.matrix_world @ S(k)
-    place(parts.get("gourd_g", lambda: gourd(1.15).mesh("pawn_gantry", 35)), "SIGN_gantry_pawn", coll, (2.75, 6.45, 7.25), -90)
+    place(parts.get("gourd_g", lambda: gourd(.95).mesh("pawn_gantry", 35)), "SIGN_gantry_pawn", coll, (2.75, 6.45, 7.25), -90)
     # --- receding corridor and lane signage (shared meshes): depth sparkle and wet-road streaks
     r = random.Random(41)
     pool = {0: ("far_hotel", "far_sauna", "far_noodle"), 1: ("far_mahjong", "far_tea", "far_salon")}
@@ -225,6 +225,11 @@ def build(coll):
         g.cyl((x, W.WALL_N + .5, 3.4), (x + .1, W.WALL_N + .5, 11), .022, M("steel_dark"), 6)
     for z in np.arange(3.6, 11, 1.1):
         g.cyl((6.8, W.WALL_N + .53, z), (14.6, W.WALL_N + .53, z + .05), .020, M("steel_dark"), 6)
+    from core.rig import LIGHTS                               # catenary lamps: a fixture for every street light in the rig
+    for nm_, _, (lx, ly, lz), *_r in LIGHTS:
+        if nm_.startswith("street_"):
+            cable(g, (lx, YF, lz + .55), (lx, W.WALL_N, lz + .55), .42, .010, n=20)
+            g.box((lx, ly, lz + .16), (.62, .26, .10), M("pipe_grey"), bev=.03); g.box((lx, ly, lz + .095), (.50, .18, .035), M("bulb_far"), bev=.01)
     # street lamp standard in the corridor
     g.cyl((13.3, 4.0, 0), (13.3, 4.0, 8.9), .055, M("pipe_grey"), 12, r2=.040); g.lathe([(.12, 0), (.10, .3), (.06, .36)], M("pipe_grey"), 16, T(13.3, 4.0, 0))
     g.tube([(13.3, 4.0, 8.8), (13.3, 4.6, 9.1), (13.3, 5.6, 9.1)], .035, M("pipe_grey"), 8); g.box((13.3, 5.8, 9.08), (.22, .55, .10), M("bulb_far"), bev=.02)

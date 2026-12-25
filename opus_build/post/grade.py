@@ -8,7 +8,7 @@ import os, sys
 import numpy as np
 import OpenImageIO as oiio
 
-METER_TARGET, METER_GAIN = .097, .55
+METER_TARGET, METER_GAIN = .121, .55
 EV = 0.0
 
 
@@ -77,7 +77,9 @@ def grade(rgb, seed=0):
     hot = hot / (1 + .12 * hot)
     x = x + blur(hot, 3.0 * u) * np.array((.060, .026, .018)) + blur(hot, 13 * u) * np.array((.050, .024, .016)) + blur(hot, 60 * u) * np.array((.026, .017, .012))
     # colour film: warm sepia bias in the low/mid tones, slate left in the cools
-    x = x * np.array((1.00, 1.00, 1.035), np.float32)
+    l = (x @ LUM)[..., None]
+    t = l / (l + .10)                                         # split tone: wet-slate shadows, tungsten highlights
+    x = x * (np.array((.92, 1.00, 1.18), np.float32) * (1 - t) + np.array((1.00, 1.00, 1.03), np.float32) * t)
     l = (x @ LUM)[..., None]
     sat = 1.02 - .10 * np.clip(1 - l / .10, 0, 1)
     x = np.maximum(l + (x - l) * sat, 0)
@@ -90,9 +92,9 @@ def grade(rgb, seed=0):
     s = y ** (1 / 2.2)
     lift = np.array((.012, .008, .007), np.float32)           # smoky black point
     s = lift + s * (1 - lift)
-    s = s * (s + .075) / (s + .105)                           # paper-black toe
+    s = s * (s + .034) / (s + .104)                           # paper-black toe
     # local contrast + acutance
-    s = s + .20 * (s - blur(s, 22 * u)) * (1 - np.abs(2 * s - 1)) + .30 * (s - blur(s, 1.0 * u)) + .12 * (s - blur(s, 3.2 * u))
+    s = s + .20 * (s - blur(s, 22 * u)) * (1 - np.abs(2 * s - 1)) + .35 * (s - blur(s, 1.0 * u)) + .12 * (s - blur(s, 3.2 * u))
     # vignette + luminance-weighted grain
     yy, xx = np.mgrid[0:h, 0:w]
     r2 = ((xx / w - .5) ** 2 + ((yy / h - .5) * h / w) ** 2) / .33
