@@ -293,7 +293,7 @@ def armchair(g, m):
     f, c = M("rosewood"), M("fabric")
     for sx in (-1, 1):
         x = sx * .335
-        g.tube([(x, -.36, 0), (x, -.37, .30), (x, -.375, .50), (x, -.33, .575), (x, -.22, .600), (x, .10, .585), (x, .30, .555), (x, .36, .45), (x, .40, .02)], [.022, .024, .028, .034, .036, .034, .030, .026, .022], f, 10, M=m)
+        g.tube(sp([(x, -.36, 0), (x, -.37, .30), (x, -.375, .50), (x, -.33, .575), (x, -.22, .600), (x, .10, .585), (x, .30, .555), (x, .36, .45), (x, .40, .02)]), np.interp(np.linspace(0, 8, 65), range(9), [.022, .024, .028, .034, .036, .034, .030, .026, .022]), f, 16, M=m)
         g.box((x, 0, .27), (.030, .68, .05), f, m, bev=.008)
     for y in (-.33, .30):
         g.box((0, y, .27), (.66, .035, .055), f, m, bev=.008)
@@ -359,8 +359,8 @@ def easy_chair(g, coll, m):
     P, uv = [], []
     for i in range(23):
         u = -1 + i / 11
-        P.append([(u * .20 * (1 + .05 * abs(v) ** 3), v * .20 * (1 + .05 * abs(u) ** 3), .075 * max(0, (1 - abs(u) ** 2.4) * (1 - abs(v) ** 2.4)) ** .5) for v in np.linspace(-1, 1, 23)]); uv.append([(u * .20, v * .20) for v in np.linspace(-1, 1, 23)])
-    cm = m @ T(.085, .035, .625) @ Rz(16) @ Rx(66)
+        P.append([(u * .172 * (1 + .05 * abs(v) ** 3), v * .172 * (1 + .05 * abs(u) ** 3), .070 * max(0, (1 - abs(u) ** 2.4) * (1 - abs(v) ** 2.4)) ** .5) for v in np.linspace(-1, 1, 23)]); uv.append([(u * .172, v * .172) for v in np.linspace(-1, 1, 23)])
+    cm = m @ T(.105, .050, .600) @ Rz(16) @ Rx(66)
     g.grid(P, M("cushion"), uv=uv, M=cm); g.grid(P, M("cushion"), uv=uv, M=cm @ S(1, 1, -.7), flip=False)
 
 
@@ -376,7 +376,7 @@ def bent_chair(g, m):
 
 def coffee_table(g, m, w, l, h):
     f, br = M("rosewood"), M("brass")
-    g.box((0, 0, h - .022), (w, l, .044), f, m, bev=.008); g.box((0, 0, h - .075), (w - .05, l - .05, .075), f, m, bev=.006); g.box((0, 0, .11), (w - .12, l - .12, .022), f, m, bev=.005)
+    g.box((0, 0, h - .022), (w, l, .044), f, m, bev=.008); g.box((0, 0, h - .075), (w - .05, l - .05, .075), f, m, bev=.006);
     g.tube([(-w / 2 + .06, -l / 2 + .06, h), (w / 2 - .06, -l / 2 + .06, h), (w / 2 - .06, l / 2 - .06, h), (-w / 2 + .06, l / 2 - .06, h)], .0026, f, 6, closed=True, M=m)
     for sx in (-1, 1):
         for sy in (-1, 1):
@@ -471,9 +471,11 @@ def window_room(coll):
     coffee_table(g, T(3.62, 1.52, 0), .88, 1.10, .42)
     tea_tray(g, coll, 3.70, 1.36, .421)
     novel(g, T(3.44, 1.74, .4215) @ Rz(-72))
+    g.obj("INT_table", coll, HM)
+    g = geo()
     P = [[(2.30 + 2.05 * i / 40, 1.16 + 1.50 * j / 30, .006 + .003 * math.sin(i * .7 + j * .4)) for j in range(31)] for i in range(41)]
     g.grid(P, M("rug"), uv=[[(i / 40, j / 30) for j in range(31)] for i in range(41)])
-    g.obj("INT_table_rug", coll, HM)
+    g.obj("INT_rug", coll, HM)
     g = geo()
     F = lambda x, y, a: T(x, y, 0) @ Rz(a)                    # furniture fronts face local -Y
     cabinet(g, F(5.19, 1.28, -90), 1.14, .38, .84, [(.24, "ddd"), (.76, "cccc")], legs=.10)
@@ -497,7 +499,7 @@ def window_room(coll):
         ring_pull(g, T(x, y + d / 2 - .024, h - .068) @ Rz(180), .018)
         table_lamp(g, x + .02, y, h)
     g.lathe([(.0001, 0), (.045, 0), (.058, .020), (.056, .040), (.030, .054), (.008, .058), (.010, .066), (.0001, .070)], M("porcelain"), 28, T(3.74, .62, .56))
-    easy_chair(g, coll, T(2.70, .74, 0) @ Rz(196))
+    easy_chair(g, coll, T(2.80, .68, 0) @ Rz(194))
     g.lathe([(.0001, .34), (.17, .34), (.18, .33), (.17, .31), (.0001, .305)], M("rosewood"), 30, T(4.98, .62, 0))
     for a in range(4):
         c, s = math.cos(a * 1.571 + .78), math.sin(a * 1.571 + .78)
@@ -508,12 +510,14 @@ def window_room(coll):
     g.obj("INT_easychair_plant", coll, HM)
     g = geo()                                                 # the seat the film opens in
     armchair(g, T(*W.SEAT["centre"], 0) @ Rz(90))
+    g.obj("INT_viewer_chair", coll, HM)
+    g = geo()
     fx, fy, fh = W.SEAT["feet"][0] + .03, W.SEAT["hip"][1], W.SEAT["stool"]   # low footstool under his boots
     g.box((fx, fy, fh - .014), (.30, .46, .028), M("rosewood"), bev=.008); g.box((fx, fy, fh - .045), (.25, .41, .036), M("rosewood"), bev=.004)
     for sx in (-1, 1):
         for sy in (-1, 1):
             g.box((fx + sx * .115, fy + sy * .19, (fh - .03) / 2), (.034, .034, fh - .03), M("rosewood"), bev=.005)
-    g.obj("INT_viewer_chair", coll, HM)
+    g.obj("INT_footstool", coll, HM)
     # seen through the street window in Shot 06: framed landscape on the far wall
     g = geo()
     scroll(g, frame(Vector((1.50, ly1 - .004, 1.72)), Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))), .74, .50, "landscape")
@@ -560,7 +564,7 @@ def foyer(coll):
     q = .27                                                    # fu, hung on its corner
     m = T(-hw + .012, 1.56, 1.62) @ Rz(90) @ Ry(45)
     g.box((0, -.004, 0), (2 * q * .72, .010, 2 * q * .72), M("taxi_red"), m); g.quad((-q * .715, -.0095, -q * .715), (q * .715, -.0095, -q * .715), (q * .715, -.0095, q * .715), (-q * .715, -.0095, q * .715), M("fu"), M=m)
-    globe(g, 0, 1.95, 2.24)
+    globe(g, 0, 1.55, 2.24)
     g.obj("INT_foyer_lights", coll, HM)
 
 
@@ -572,14 +576,18 @@ def rear_room(coll):
     g.grid(P, M("lacework"), uv=[[(i / 12, 1 - .7 * j / 8) for j in range(9)] for i in range(13)])
     ginger_jar(g, 1.72, 3.86, .784, .30); radio(g, T(1.28, 3.87, .784) @ Rz(180))
     scroll(g, frame(Vector((1.46, ry0 + .004, 1.60)), Vector((-1, 0, 0)), Vector((0, -1, 0)), Vector((0, 0, 1))), .80, .48, "landscape")
-    m = T(1.62, 5.30, 0) @ Rz(205)                             # cane chair with a floral cushion
+    m = T(.90, 4.98, 0) @ Rz(205)                             # cane chair with a floral cushion
     bent_chair(g, m)
     pts = [[(x, y, .47 + .045 * max(0, (1 - abs(x / .18) ** 3) * (1 - abs(y / .18) ** 3)) ** .5) for y in np.linspace(-.18, .18, 9)] for x in np.linspace(-.18, .18, 9)]
     g.grid(pts, M("fabric"), uv=[[(p[0], p[1]) for p in r] for r in pts], M=m)
+    g.obj("INT_rear_left", coll, HM)
+    g = geo()
     P = [[(.90 + 1.4 * i / 20, 4.20 + 1.0 * j / 16, .005 + .002 * math.sin(i + j)) for j in range(17)] for i in range(21)]
     g.grid(P, M("rug"), uv=[[(i / 20, j / 16) for j in range(17)] for i in range(21)])
+    g.obj("INT_rug_rear", coll, HM)
+    g = geo()
     g.lathe([(.075, CL), (.080, CL - .02), (.072, CL - .035)], M("brass"), 32, T(.9, 5.2, 0)); g.lathe([(.125, CL - .035), (.120, CL - .075), (.085, CL - .115), (.030, CL - .135), (.0001, CL - .138)], M("shade_milk"), 36, T(.9, 5.2, 0))
-    g.obj("INT_rear_left", coll, HM)
+    g.obj("INT_rear_bowl", coll, HM)
     # antiques round the rear room, passed on the walk from the armchair to the arch
     prop("chinese_cabinet", "INT_cabinet", coll, HM @ FL @ T(2.60, 7.70, 0), h=2.08)
     prop("chinese_commode", "INT_commode", coll, HM @ FL @ T(4.13, 5.75, 0) @ Rz(-90), w=1.75)

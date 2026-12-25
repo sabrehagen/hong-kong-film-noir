@@ -91,7 +91,7 @@ def plume(g, wx, side, seed, reach=1.0):
         el, az, v = math.radians(r.triangular(8, 66, 24)), math.radians(r.triangular(12, 80, 46)), r.triangular(1.1, 3.5, 1.7) * math.sqrt(reach)
         return -v * math.cos(el) * math.cos(az), side * v * math.cos(el) * math.sin(az), v * math.sin(el)
     x0, y0 = wx - .12, side * .80
-    for i in range(int(3400 * reach)):
+    for i in range(int(4200 * reach)):
         vx, vy, vz = launch()
         t = 2 * vz / G * r.betavariate(1.25, 1.35)
         p = np.array((x0 + r.uniform(-.10, .10) + vx * t, y0 + r.uniform(-.05, .05) + vy * t, .008 + vz * t - G * t * t / 2))
@@ -99,23 +99,23 @@ def plume(g, wx, side, seed, reach=1.0):
             continue
         d = np.array((vx, vy, vz - G * t)); d /= np.linalg.norm(d)
         a = np.cross(d, (0, 0, 1)); a /= max(np.linalg.norm(a), 1e-6); b = np.cross(d, a)
-        k = r.choice((.0009, .0012, .0012, .0016, .0024)) * r.uniform(.8, 1.3)
+        k = r.choice((.0014, .0019, .0019, .0026, .0038, .0055)) * r.uniform(.8, 1.3)
         L = k * r.uniform(2.0, 7.0)
         g.add([p + d * k * 1.2, p + a * k, p + b * k, p - a * k, p - b * k, p - d * L], [(0, 1, 2), (0, 2, 3), (0, 3, 4), (0, 4, 1), (5, 2, 1), (5, 3, 2), (5, 4, 3), (5, 1, 4)], dm, smooth=True)
-    for i in range(int(46 * reach)):
+    for i in range(int(80 * reach)):
         vx, vy, vz = launch()
         T_ = 2 * vz / G
         t0 = T_ * r.uniform(.02, .35)
         ts = np.linspace(t0, t0 + T_ * r.uniform(.10, .30), 12)
         P = [(x0 + vx * t + .006 * math.sin(40 * t + i), y0 + vy * t, max(.004, .008 + vz * t - G * t * t / 2)) for t in ts]
-        g.tube(P, [.0017 * (.35 + .65 * abs(math.sin(9 * q + i))) * (1 - .6 * q) for q in np.linspace(0, 1, 12)], dm, 5)
+        g.tube(P, [.0030 * (.35 + .65 * abs(math.sin(9 * q + i))) * (1 - .6 * q) for q in np.linspace(0, 1, 12)], dm, 5)
 
 
 def spray(coll):
     """KF 3627 through the gutter puddle; LD 7281 with a low wet wake and warm exhaust."""
     root = rig_root(coll, "SPRAY_rig_kf", "KF3627")
     g = Geo()
-    for wx, side, k in ((1.40, 1, 1.0), (1.40, -1, .75), (-1.385, 1, .85), (-1.385, -1, .6)):
+    for wx, side, k in ((1.40, 1, 1.5), (1.40, -1, .75), (-1.385, 1, 1.15), (-1.385, -1, .6)):
         plume(g, wx, side, int(wx * 10) + side * 7, k)
     kids = [g.obj("SPRAY_plume_kf", coll)]
     kids += [volume(coll, f"SPRAY_mist_{i}", "spray", (wx - .75, sy * 1.22, .22), (1.7, 1.1, .46)) for i, (wx, sy) in enumerate(((1.40, 1), (-1.385, 1), (-1.385, -1)))]
@@ -133,8 +133,8 @@ def build(coll):
     streaks("RAIN_far", coll, 16000, ((20, 62), (1, 13.6)), 3, .0020, .0034, .30, .60)
     streaks("RAIN_west", coll, 5000, ((-16, -3.5), (-1.5, 4)), 4, .0008, .0014, .14, .30)
     cx, cy = W.CART_N
-    volume(coll, "STEAM_near", "steam", (cx - .33, cy + .02, 1.62), (2.05, 1.30, 1.50))
-    volume(coll, "STEAM_near_drift", "steam_b", (cx + .1, cy + .55, 2.55), (2.7, 1.5, 1.7))
+    volume(coll, "STEAM_near", "steam", (cx - .50, cy + .28, 1.48), (1.65, 1.02, 1.20))
+    volume(coll, "STEAM_near_drift", "steam_b", (cx + .95, cy - .15, 2.45), (1.4, 1.2, 1.4))
     volume(coll, "STEAM_far", "steam", (W.CART_F[0] - .62, W.CART_F[1] - .02, 1.66), (1.9, 1.35, 1.55))
     volume(coll, "STEAM_chestnut", "steam_b", (11.5, 2.2, 1.85), (1.4, 1.1, 1.7))
     volume(coll, "MIST_street", "mist", (29, 26, 24), (130, 54, 48.6))

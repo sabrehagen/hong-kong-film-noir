@@ -207,7 +207,7 @@ def frontage(coll, parts):
     g.obj("HOME_pipes", coll, HM, crease=35)
     inst(parts.ac(True), "HOME_ac", coll, HM @ T(2.86, -.02, 2.98))
     # number, lamp, porch furniture
-    digits("408", .165, .016, M("brass")).obj("HOME_no408_facade", coll, HM @ T(-1.56, 0, 1.98) @ S(1.1))
+    digits("408", .165, .016, M("brass_dull")).obj("HOME_no408_facade", coll, HM @ T(-1.56, 0, 1.98) @ S(1.1))
     g = Geo()                                                 # balcony batten that carries L_balcony
     b0, b1 = HM.inverted() @ Vector((-1.85, 1.54, 5.38)), HM.inverted() @ Vector((-.25, 1.70, 5.38))
     g.tube([b0, b1], .045, M("plaster_white"), 8)
@@ -219,7 +219,7 @@ def frontage(coll, parts):
     g = Geo()
     g.box((.150, -.005, 2.100), (.150, .010, .080), M("mail_brown"), bev=.003)
     g.obj("HOME_no408_plate", coll, R)
-    digits("408", .046, .013, M("brass")).obj("HOME_no408_porch", coll, R @ T(.150, 0, 2.100) @ S(1.15))
+    digits("408", .046, .013, M("brass_dull")).obj("HOME_no408_porch", coll, R @ T(.150, 0, 2.100) @ S(1.15))
     prop("industrial_wall_lamp", "HOME_lantern", coll, R @ T(.165, -.052, 2.165), h=.32)
     for i, x in enumerate((.004, .115, .226)):
         for j, z in enumerate((1.955, 1.765, 1.575, 1.385)):

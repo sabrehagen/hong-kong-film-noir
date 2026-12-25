@@ -18,13 +18,12 @@ from render.assemble import MASTER, RENDER, open_master
 from render.build import MODULES
 
 arg = lambda k: sys.argv[sys.argv.index(k) + 1] if k in sys.argv else None
-fails, info = [], {}
+fails, passed, info = [], [], {}
 
 
 def check(name, ok, detail=""):
     print(("PASS " if ok else "FAIL ") + name + (f"  [{detail}]" if detail != "" else ""), flush=True)
-    if not ok:
-        fails.append(name)
+    (passed if ok else fails).append(name)
 
 
 def trees():
@@ -191,7 +190,7 @@ for m in meshes:                                             # exposed skin exis
     k = [i for i, x in enumerate(m.materials) if x and x.name in ("skin", "face")]
     if k:
         z = min((m.vertices[i].co.z for p in m.polygons if p.material_index in k for i in p.vertices), default=9)
-        if z < 1.35:
+        if z < (1.06 if m.name == "taxi_crown_body" else 1.35):      # the driver is seated: his collar sits lower
             low.append((m.name, round(z, 2)))
 check("no exposed skin below the neck on any figure", not low, low[:4])
 grab = [o.name for o in obs if re.search(r"handle|knob|lever", o.name, re.I)]
@@ -266,7 +265,7 @@ SOL = [(n, np.array([(a, b), (c, b), (c, d), (a, d)], float)) for n, (a, b, c, d
 SH = np.stack([(q @ DIR.T).max(0) for _, q in SOL])
 TALL = np.array([n.endswith(("wall", "wall_l", "wall_r")) for n, _ in SOL])
 RULE = {("vehicle", "vehicle"): .15, ("vehicle", "parked"): .15, ("body", "vehicle"): .08, ("body", "parked"): .08, ("body", "body"): .0,
-        ("canopy", "canopy"): .0, ("canopy", "head"): .0, ("canopy", "vehicle"): .0}
+        ("canopy", "canopy"): .025, ("canopy", "head"): .0, ("canopy", "vehicle"): .0}
 LABEL = {("vehicle", "vehicle"): "vehicle-vehicle", ("vehicle", "parked"): "vehicle-parked scooter", ("body", "vehicle"): "pedestrian-vehicle", ("body", "parked"): "pedestrian-parked scooter",
          ("body", "body"): "pedestrian-pedestrian", ("canopy", "canopy"): "umbrella-umbrella", ("canopy", "head"): "umbrella-other head", ("canopy", "vehicle"): "umbrella-vehicle"}
 best = {k: (9.0, "") for k in RULE}
@@ -290,7 +289,10 @@ boot_pos = {o.name: [] for o in boots}
 cars = [o for o in obs if re.match(r"TAXI_[A-Z0-9]+$|MINIBUS$|DECKER$", o.name)]
 axle, yaw = np.empty((W.FRAMES, len(cars), 2)), np.empty((W.FRAMES, len(cars)))
 steer_err = (0.0, "")
-wheels = {o.name: next((c for c in o.children if c.name.endswith("wheelFR")), None) for o in cars}
+wheels = {o.name: [next((c for c in o.children if c.name.endswith(w)), None) for w in ("wheelFR", "wheelFL", "wheelRR")] for o in cars}
+steer = np.zeros((W.FRAMES, len(cars), 2))
+bones = {n: bpy.data.objects[f"BODY_{n}"] for n in ("shin_L", "thigh_L", "boot_L", "shin_R", "thigh_R", "boot_R")}
+hip_gap, knee_gap, plan_hip, plan_yaw = (0.0, ""), (0.0, ""), gait.get()["hip"], gait.get()["pelvis"][:, 2]
 low_ = lambda cur, v, tag: (float(v), tag) if v < cur[0] else cur
 umb = [(o, next(c for c in o.children if "umbrella" in c.name)) for o in obs if re.match(r"PED_\d+$", o.name) and any("umbrella" in c.name for c in o.children)]
 for f in range(1, W.FRAMES + 1):
@@ -315,10 +317,15 @@ for f in range(1, W.FRAMES + 1):
         m = np.array(o.matrix_world)
         axle[f - 1, i] = m[:2, 3] + m[:2, 0] * (drive.CAR_REAR if o.name.startswith("TAXI") else 0)
         yaw[f - 1, i] = math.atan2(m[1, 0], m[0, 0])
-        w = wheels[o.name]
-        if w:
-            e = abs(w.rotation_euler.z - drive.track(o.name[5:])["steer"][f - 1])
-            steer_err = max(steer_err, (math.degrees(e), f"{o.name} f{f}"))
+        for q, w in enumerate(wheels[o.name][:2]):            # where each front axle really points, read off the evaluated wheel
+            if w:
+                a = np.array(w.matrix_world)[:2, 1]
+                steer[f - 1, i, q] = (math.atan2(a[1], a[0]) - math.pi / 2 - yaw[f - 1, i] + math.pi / 2) % math.pi - math.pi / 2
+    for sd, nm in ((-1, "L"), (1, "R")):                      # leg joints from the posed bones, against the pelvis they hang from
+        th, sh = np.array(bones["thigh_" + nm].matrix_world), np.array(bones["shin_" + nm].matrix_world)
+        hx = plan_hip[f - 1] + np.array((math.sin(plan_yaw[f - 1]), -math.cos(plan_yaw[f - 1]), 0)) * gait.HIP_HW * sd
+        hip_gap = max(hip_gap, (float(np.linalg.norm(th @ (0, .068, .46, 1) - (*hx, 1))), f"{nm} f{f}"))
+        knee_gap = max(knee_gap, (float(np.linalg.norm(th @ (0, .068, 0, 1) - sh @ (0, .050, .52, 1))), f"{nm} f{f}"))
     now = np.array([o.matrix_world for o in movers])
     if was is not None:                                      # popping: nothing may teleport or snap between frames
         d_ = np.linalg.norm(now[:, :3, 3] - was[:, :3, 3], axis=1)
@@ -400,7 +407,22 @@ for n_ in ("kamwah_big", "siumei_v", "wingon_v", "bank_v", "mingwah_l", "clock_l
         striped[n_] = round(k_, 3)
 check("no canopy steel across the lettering of the 10 look-up signs", not striped, striped or 0)
 hit_ = set()
-for f in range(1, W.FRAMES + 1):                             # stride 1
+info.update(vehicles=len(veh), parked_scooters=int((kind == "parked").sum()), pedestrians=len(ppl), umbrellas=len(can), frames_swept=W.FRAMES)
+for k, lim in RULE.items():
+    v, tag = best[k]
+    info["min_gap_" + LABEL[k].replace("-", "_").replace(" ", "_") + "_m"] = round(v, 3)
+    check(f"0 {LABEL[k]} overlaps, gap >= {lim:.2f} m, {W.FRAMES} frames", v > 0 and v >= lim, f"{v:.3f} m {tag}")
+info.update(min_gap_ped_solid_m=round(b_solid[0], 3), min_gap_umbrella_wall_m=round(b_can[0], 3), min_kerb_margin_m=round(b_kerb[0], 3))
+check(f"0 pedestrian-wall/stall/rail overlaps, {W.FRAMES} frames", b_solid[0] > 0, f"{b_solid[0]:.3f} m {b_solid[1]}")
+check(f"0 umbrella-wall overlaps, {W.FRAMES} frames", b_can[0] > 0, f"{b_can[0]:.3f} m {b_can[1]}")
+# --- the walker's own legs and both door leaves against everything solid -------------------
+FURN = [o for o in obs if o.type == "MESH" and (o.name.startswith(("INT_", "STALL_", "SCOOTER_", "CRATE_")) or o.name in ("HOME_handrails", "HOME_frontage", "HOME_doorframe", "HOME_storm_panel", "HOME_pipes", "HOME_mailbox"))
+        and not o.name.startswith(("INT_floors", "INT_rug", "INT_viewer_chair", "INT_footstool", "INT_nook", "STALL_near_tarp"))]
+F_ = [(o.name, *bvh(o, o.matrix_world)) for o in FURN]
+door_ = [bpy.data.objects["DOOR_main"], bpy.data.objects["DOOR_side"]]
+trousers = [o for o in body if "trouser" in o.name]
+leg_hit, door_hit, door_leg = {}, {}, {}
+for f in range(1, W.FRAMES + 1):
     scene.frame_set(f)
     for o, u in umb:
         if f > 1 and not any("walk" in c.name for c in o.children):
@@ -411,15 +433,54 @@ for f in range(1, W.FRAMES + 1):                             # stride 1
                 t = t or bvh_moving(u, u.matrix_world)
                 if t.overlap(tr):
                     hit_.add((u.name, n))
-info.update(vehicles=len(veh), parked_scooters=int((kind == "parked").sum()), pedestrians=len(ppl), umbrellas=len(can), frames_swept=W.FRAMES)
-for k, lim in RULE.items():
-    v, tag = best[k]
-    info["min_gap_" + LABEL[k].replace("-", "_").replace(" ", "_") + "_m"] = round(v, 3)
-    check(f"0 {LABEL[k]} overlaps, gap >= {lim:.2f} m, {W.FRAMES} frames", v > 0 and v >= lim, f"{v:.3f} m {tag}")
-info.update(min_gap_ped_solid_m=round(b_solid[0], 3), min_gap_umbrella_wall_m=round(b_can[0], 3), min_kerb_margin_m=round(b_kerb[0], 3), umbrella_awning_hits=len(hit_))
-check(f"0 pedestrian-wall/stall/rail overlaps, {W.FRAMES} frames", b_solid[0] > 0, f"{b_solid[0]:.3f} m {b_solid[1]}")
-check(f"0 umbrella-wall overlaps, {W.FRAMES} frames", b_can[0] > 0, f"{b_can[0]:.3f} m {b_can[1]}")
+    dg = bpy.context.evaluated_depsgraph_get()
+    swing_ = W.DOOR["open_start"] - 1 <= f <= W.DOOR["open_peak"] + 22 or W.DOOR["close_start"] - 1 <= f <= W.DOOR["close_end"] + 12
+    D_ = [(d.name, bvh_moving(d, d.matrix_world)) for d in door_] if swing_ or f % 60 == 1 or 495 < f < 640 or 1420 < f < 1560 else []
+    if swing_:
+        for n, t in D_:
+            for m, tr, lo, hi in F_:
+                if not m.startswith(("HOME_doorframe", "HOME_frontage")) and t.overlap(tr):
+                    door_hit.setdefault((n, m), f)
+    for o in trousers + boots:
+        e = o.evaluated_get(dg)
+        v = np.empty(len(e.data.vertices) * 3, np.float32)
+        e.data.vertices.foreach_get("co", v)
+        X = np.array(e.matrix_world)
+        a = v.reshape(-1, 3) @ X[:3, :3].T + X[:3, 3]
+        lo_, hi_ = a.min(0), a.max(0)
+        near_ = [(m, tr) for m, tr, lo, hi in F_ if (lo < hi_).all() and (hi > lo_).all()]
+        if near_ or D_:
+            if o.data.name not in _local:
+                _local[o.data.name] = None, [tuple(p.vertices) for p in e.data.polygons]
+            t = BVHTree.FromPolygons(a.tolist(), _local[o.data.name][1])
+            for m, tr in near_:
+                if t.overlap(tr):
+                    leg_hit.setdefault(m, f)
+            for n, td in D_:
+                if t.overlap(td):
+                    door_leg.setdefault((o.name, n), f)
+info["umbrella_awning_hits"] = len(hit_)
 check("0 umbrella-awning/tarp/sign intersections (triangle test)", not hit_, sorted(hit_))
+info.update(pov_leg_furniture_hits=len(leg_hit), door_furniture_hits=len(door_hit), pov_leg_door_hits=len(door_leg))
+check(f"0 POV leg/boot intersections with furniture, stalls, rails and walls, {W.FRAMES} frames", not leg_hit, sorted(leg_hit.items()))
+check("0 door leaf intersections with furniture and walls through both swings", not door_hit, sorted(door_hit.items()))
+check("0 door leaf intersections with the POV legs", not door_leg, sorted(door_leg.items()))
+# seated opening: cast a screen grid and count what is really trouser on camera
+knee = {}
+for f in (1, 28, W.INTERIOR[0], 92):
+    scene.frame_set(f)
+    dg = bpy.context.evaluated_depsgraph_get()
+    m, (tr_, br_, bl_, tl_) = scene.camera.matrix_world.copy(), scene.camera.data.view_frame(scene=scene)
+    cnt, gx, gy = {"L": 0, "R": 0}, 192, 108
+    for ix in range(gx):
+        for iy in range(gy // 2):                             # lower half of the frame, from the bottom edge up
+            p = bl_ + (br_ - bl_) * ((ix + .5) / gx) + (tl_ - bl_) * ((iy + .5) / gy)
+            ok, loc, _, _, ob, _ = scene.ray_cast(dg, m.translation, (m.to_3x3() @ p).normalized(), distance=2.5)
+            if ok and ob.name.startswith("BODY_trouser"):
+                cnt[ob.name[-1]] += 1
+    knee[f] = {k: round(100 * v / (gx * gy), 2) for k, v in cnt.items()}
+info["seated_knee_screen_pct"] = knee
+check("both charcoal knees on screen through the seated opening (each >= 0.25 % of frame at f1, f28, f78, f92)", all(v >= .25 for d in knee.values() for v in d.values()), knee)
 slide = 0.0
 for n, v in boot_pos.items():                                # any motion at all of heel, toe or ball while looking down
     v = np.array(v)
@@ -440,10 +501,27 @@ sp_ = np.hypot(v_[..., 0], v_[..., 1])
 sl = np.degrees(np.abs((np.arctan2(v_[..., 1], v_[..., 0]) - yaw + np.pi) % (2 * np.pi) - np.pi))
 sl = np.where(sp_ > .25, sl, 0)
 i, j = np.unravel_index(sl.argmax(), sl.shape); k, l = np.unravel_index(a_.argmax(), a_.shape)
-info.update(max_rear_axle_slip_deg=round(float(sl.max()), 3), max_vehicle_accel_mps2=round(float(a_.max()), 3), max_steer_error_deg=round(steer_err[0], 3), max_vehicle_speed_mps=round(float(sp_.max()), 2))
+info.update(max_rear_axle_slip_deg=round(float(sl.max()), 3), max_vehicle_accel_mps2=round(float(a_.max()), 3), max_vehicle_speed_mps=round(float(sp_.max()), 2))
 check("rear axles never slip sideways (<= 2.0 deg)", sl.max() <= 2.0, f"{sl.max():.3f} deg {cars[j].name} f{i + 1}")
 check("vehicle acceleration, braking and cornering <= 4.0 m/s2", a_.max() <= 4.0, f"{a_.max():.2f} m/s2 {cars[l].name} f{k + 1}")
-check("front wheels steer to the Ackermann angle", steer_err[0] < .05, f"error {steer_err[0]:.4f} deg {steer_err[1]}")
+# steering, measured twice: the wheels say one angle, the path the chassis really drives says another
+un = np.unwrap(yaw, axis=0)
+ds, dh = np.zeros_like(un), np.zeros_like(un)
+ds[1:-1], dh[1:-1] = np.linalg.norm(axle[2:] - axle[:-2], axis=2), un[2:] - un[:-2]
+steer_err, bases = (0.0, ""), []
+for i, o in enumerate(cars):
+    fr_, _, rr_ = wheels[o.name]
+    if fr_:
+        L_ = fr_.matrix_basis.translation.x - rr_.matrix_basis.translation.x
+        want_ = np.arctan2(L_ * dh[:, i], np.maximum(ds[:, i], 1e-9))
+        for q in (0, 1):
+            e = np.where(ds[:, i] > .015, np.degrees(np.abs(steer[:, i, q] - want_)), 0)
+            steer_err = max(steer_err, (float(e.max()), f"{o.name} f{int(e.argmax()) + 1}"))
+info["max_steer_error_deg"] = round(steer_err[0], 3)
+check("front wheels point where the driven path needs them (angle re-derived from chassis motion, <= 1.5 deg)", steer_err[0] <= 1.5, f"{steer_err[0]:.3f} deg {steer_err[1]}")
+info.update(max_hip_gap_m=round(hip_gap[0], 4), max_knee_gap_m=round(knee_gap[0], 4))
+check(f"legs never part from the pelvis: max_hip_gap_m <= 0.010, all {W.FRAMES} frames", hip_gap[0] <= .010, f"{hip_gap[0] * 1000:.1f} mm {hip_gap[1]}")
+check("knees never part (<= 0.010 m)", knee_gap[0] <= .010, f"{knee_gap[0] * 1000:.1f} mm {knee_gap[1]}")
 check("vehicles keep >= 0.06 m from the kerbs", b_kerb[0] >= .06, f"{b_kerb[0]:.3f} m {b_kerb[1]}")
 info["min_camera_clearance_m"] = round(tight[0], 3)
 check("camera clears all geometry by >= 0.14 m (every frame)", tight[0] >= .14, f"{tight[0]:.3f} m at f{tight[1]} ({tight[2]})")
@@ -475,19 +553,25 @@ if X:
     check("10 hero EXRs finite, expected (h, w), stamped with this master, Blender build, code and sample count, pixels hashed", not bad, bad or want)
     exp = manifest.load(f"{paths.ROOT}/post/exposure.json")
     check("exposure curve was metered from this master", exp.get("master") == manifest.sha(MASTER))
-    ev = np.interp(np.arange(1, W.FRAMES + 1), exp["frames"], np.log2(exp["log_mean"]))
+    from post.grade import timeline_ev                        # metering and colour timing together, as graded
+    ev = np.array([timeline_ev(f) for f in range(1, W.FRAMES + 1)])
     info["max_exposure_step_stops"] = round(float(np.abs(np.diff(ev)).max()), 4)
     check("exposure never moves faster than 0.08 stop per frame", info["max_exposure_step_stops"] < .08, info["max_exposure_step_stops"])
     rd = os.path.dirname(os.path.abspath(X))
     rec = manifest.load().get("stills/" + os.path.basename(rd), {})
     bad = [n for n, v in rec.get("files", {}).items() if manifest.sha(f"{rd}/{n}") != v]
     check("graded stills recorded in the manifest with current grade code", len(rec.get("files", {})) >= 15 and not bad and rec.get("grade") == manifest.code(manifest.GRADE_CODE), bad)
+    pr = rec.get("proofs", {})
+    bad = [n for n, v in pr.items() if n != "metrics.json" and manifest.sha(f"{rd}/{n}") != v]
+    check("motion, photometric and timeline proofs hashed in the manifest", {"motion.json", "photometrics.json", "camera_timeline.json"} <= set(pr) and not bad, bad)
+    mo = manifest.load(f"{rd}/motion.json")
+    check(f"full film rendered and inspected frame by frame ({W.FRAMES} frames)", mo.get("pass") is True and mo.get("film", {}).get("frames") == W.FRAMES, mo.get("film"))
     left = manifest.leftovers(paths.PUBLISH, paths.STILLS)
     check("no .tmp or .blend1 leftovers in publish/ or stills/", not left, left[:5])
 
 print("METRICS", json.dumps(info))
 if arg("--out"):
-    info["fails"] = fails
+    info.update(passed_checks=passed, checks_passed=len(passed), fails=fails)
     tmp = arg("--out") + ".tmp"
     json.dump(info, open(tmp, "w"), indent=1)
     os.replace(tmp, arg("--out"))

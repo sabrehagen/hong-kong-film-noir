@@ -1,6 +1,6 @@
 #!/bin/bash
-# Reproducible round: artwork -> libraries -> master -> metering -> 6 stills -> proof -> motion clip -> report -> audit.
-# usage: [BLENDER_BIN=...] render/final.sh r2       Any failing stage aborts with its exit code.
+# Reproducible round: artwork -> libraries -> master -> metering -> 10 stills -> proof -> report -> clips -> whole-film pass -> motion -> audit.
+# usage: [BLENDER_BIN=...] render/final.sh r4       Any failing stage aborts with its exit code.
 # Incremental: only stale libraries rebuild; EXRs are reused only when master, render code, samples and
 # size all match their stamp; a grade change just re-grades.
 set -euo pipefail
@@ -32,14 +32,20 @@ mv "$S/f0078_dev.jpg" "$S/i01_living.jpg"; mv "$S/f0355_dev.jpg" "$S/i02_kitchen
 "$HOST" checks/report.py "$S"
 "$HOST" core/timeline.py "$S/camera_timeline.json"
 clip() {                                                     # name, frames gpu0, frames gpu1
-  mkdir -p "$MV/$1"; render/shoot.sh "$MV/$1" "$2" "$3" --res 854x480 --spp 16 >"$MV/$1/clip.log" 2>&1
+  local n=$1 a=$2 b=$3; shift 3; mkdir -p "$MV/$n"; [ $# -gt 0 ] || set -- --res 854x480 --spp 16
+  render/shoot.sh "$MV/$n" "$a" "$b" "$@" >"$MV/$n/clip.log" 2>&1
 }
 film() { ffmpeg -y -loglevel error -framerate 30 -start_number "$2" -i "$MV/$1/f%04d_dev.jpg" -c:v libx264 -crf 17 -pix_fmt yuv420p -movflags +faststart "$S/$1_motion.mp4"; }
 retry clip doorway 410-560:2 411-559:2
 retry clip lookdown 632-868:2 633-867:2
 retry clip beats 902-910,1056-1064 1146-1154,1256-1264
-for c in doorway lookdown beats; do "$BPY" post/grade.py "$MV/$c" "$MV/$c"/f*.exr >/dev/null; done
-film doorway 410; film lookdown 632
-"$HOST" checks/motion.py "$S/motion.json" "$MV/doorway=410-560" "$MV/lookdown=632-868" "$MV/beats=burst:906,1060,1150,1260"
+retry clip film 1-1800:2 2-1800:2 --res 640x360 --spp 8              # the whole minute, every frame
+export BPY MV
+for c in doorway lookdown beats film; do
+  find "$MV/$c" -name 'f*.exr' | sort | xargs -P 8 -n 60 sh -c '"$BPY" post/grade.py "$0" "$@" >/dev/null' "$MV/$c"
+done
+film doorway 410; film lookdown 632; film film 1
+"$HOST" checks/motion.py "$S/motion.json" "$MV/doorway=410-560" "$MV/lookdown=632-868" "$MV/beats=burst:906,1060,1150,1260" "$MV/film=1-1800"
 "$HOST" checks/record.py "$S"
 stage checks/audit.py -- --exr "$X" --out "$S/metrics.json" | grep -E "PASS|FAIL|METRICS|AUDIT"
+"$HOST" checks/record.py "$S" --audit

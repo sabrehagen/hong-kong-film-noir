@@ -16,7 +16,7 @@ for _m in ("vehicles", "atmos", "people"):
     OWN[_m] += ["core/drive.py", "core/gait.py"]
 OWN["assemble"] += ["core/gait.py", "core/drive.py"]
 RENDER_CODE = ["render/shoot.py", "render/assemble.py", "render/meter.py"]       # anything here invalidates EXRs
-GRADE_CODE = ["post/grade.py", "post/exposure.json"]          # anything here only means a re-grade
+GRADE_CODE = ["post/grade.py", "post/exposure.json", "core/gait.py", "core/world.py"]          # anything here only means a re-grade
 _memo = {}
 
 
@@ -55,6 +55,8 @@ def sources(module):
     out["assets/fonts/*"] = tree(listing(paths.FONTS, (".ttf", ".otf")))
     if module in ("materials", "interior", "stalls", "people"):
         out["assets/vendored"] = tree(vendored())
+    if module == "people":                                    # simulated ponchos are inputs like any other artwork
+        out["assets/cloth/*.npz"] = tree(listing(paths.ROOT + "/assets/cloth", (".npz",))) if os.path.isdir(paths.ROOT + "/assets/cloth") else ""
     if module == "assemble":                                  # the master is only as fresh as what it links
         man = load()
         out["libraries"] = hashlib.sha256("".join(man[m]["sha256"] for m in sorted(man) if "sha256" in man[m] and m != "assemble").encode()).hexdigest()

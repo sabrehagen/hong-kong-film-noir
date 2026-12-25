@@ -83,6 +83,10 @@ def boot(side):
         g.tube(edge, .0010, m, 5)
     ti = int(np.argmax([p[1] for p in rim]))
     overlay(ti - 24, ti + 25, 0, 6, B, .0040)
+    overlay(ti - 21, ti + 22, 5, 12, B, .0021)               # stitched toe cap over the vamp
+    for q_ in range(-20, 21):
+        p_ = U[(ti + q_) % n, 11] * 1.0
+        g.tube([p_ + np.array((0, 0, .0030)), p_ + np.array((.0022, .0012, .0032))], .0008, M("stitch"), 4)
     overlay(ti - 37, ti - 23, 0, 10, B, .0052)
     overlay(ti + 24, ti + 38, 0, 10, B, .0052)
     overlay(-19, 19, 0, 10, B, .0050)
@@ -137,7 +141,7 @@ def leg_cloth(side, seed):
         for j in range(m):
             t = j / (m - 1)
             z = z0 + (z1 - z0) * t
-            r = .0590 + .007 * math.exp(-((z - z0) / .07) ** 2) + .017 * min(1, (z - z0) / .22) + .024 * max(0, (z - .30) / .7)
+            r = .0590 + .007 * math.exp(-((z - z0) / .07) ** 2) + .017 * min(1, (z - z0) / .22) + .010 * max(0, (z - .30) / .7)
             # drape: ridged noise sheared round the leg gives irregular diagonal drag lines
             c_, s_ = math.cos(a), math.sin(a)
             tw = .55 * math.sin(a + seed)

@@ -205,9 +205,9 @@ def plan():
         if not (urgent or due or (fresh and moving)) or f < busy + (1 if urgent else 3):
             continue
         if urgent and (first != last or not moving or lim[-last] > 14):
-            sd, d = first, min(d, 10)
+            sd, d = first, min(d, 10 if v > .9 else 13)
         elif urgent:
-            sd, d = -last, min(d, 10)
+            sd, d = -last, min(d, 10 if v > .9 else 13)
         elif -last in due or not due:                         # walk left, right, left
             sd = -last
         else:
@@ -243,7 +243,7 @@ def plan():
                     t = (f - (c1 - d)) / d
                     e = t * t * (3 - 2 * t)
                     lift = max(z1, z2) - (z1 * (1 - e) + z2 * e) + .075 if abs(z1 - z2) > .02 else .045 + .055 * min(1, st)
-                    track[sd][f] = (*(q[i] * (1 - e) + p1[i] * e for i in range(2)), z1 * (1 - e) + z2 * e + lift * math.sin(math.pi * t), q[2] * (1 - e) + p1[2] * e, max(t, 1e-3))
+                    track[sd][f] = (*(q[i] * (1 - e) + p1[i] * e for i in range(2)), z1 * (1 - e) + z2 * e + lift * math.sin(math.pi * t) ** (1.5 if abs(z1 - z2) > .02 else 1), q[2] * (1 - e) + p1[2] * e, max(t, 1e-3))
     # --- gait layer, phase-locked to the contacts and gated by speed --------------------
     gate = _smooth(np.clip((spd - .15) / .45, 0, 1), 4.0)
     bob, sway, roll, dip = (np.zeros(N) for _ in range(4))

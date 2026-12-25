@@ -61,7 +61,7 @@ def coin():
     cr = ((y0 > p[..., 1]) != (y1 > p[..., 1])) & (p[..., 0] < (e1[:, 0] - e0[:, 0]) * (p[..., 1] - y0) / np.where(y1 == y0, 1e-9, y1 - y0) + e0[:, 0])
     ins = cr.sum(-1) % 2 == 1
     rise = lambda q: np.clip(q, 0, 1) ** 2 * (3 - 2 * np.clip(q, 0, 1))
-    Z = np.array([[abs(noise.noise(Vector((x * 9, y * 9, 1.3)))) * .030 + abs(noise.noise(Vector((x * 23, y * 23, 4.1)))) * .010 for x, y in zip(u, v)] for u, v in zip(X, Y)])
+    Z = np.array([[abs(noise.noise(Vector((x * 9, y * 9, 1.3)))) * .020 + abs(noise.noise(Vector((x * 23, y * 23, 4.1)))) * .003 for x, y in zip(u, v)] for u, v in zip(X, Y)])
     Z += .034 * rise(Q / (R - .05) * 9 - 8)                     # turned-up edge
     ribs = .006 * np.abs(np.sin(np.arctan2(Y - .62, np.abs(X) + 1e-6) * 9))
     Z += np.where(ins, .050 * rise(dist / .055) - ribs * rise(dist / .05), 0)
@@ -219,21 +219,21 @@ def build(coll):
     p = solve(1150, 553, 146, 0, 13.0)
     hang(coll, "pawn_corridor", bat_ring(.78, .60, "gold", "gold").mesh("pawn_corridor", 35), p, 180, YF, 1.0, .6)
     # low cantilever just past the Shot 05 camera: frames Shot 06, stays above Shot 05 and behind the Shot 01 pillar
-    hang(coll, "pawn_shield", gourd(1.0).mesh("pawn_shield", 35), (3.00, 3.80, 3.80), 180, W.WALL_N, 1.0, 1.72, k=.37, slim=True)
+    hang(coll, "pawn_shield", gourd(1.0).mesh("pawn_shield", 35), (3.00, 3.80, 4.18), 180, W.WALL_N, 1.0, 1.72, k=.37, slim=True)
     # --- west end: what the living-room window looks out on
-    for n, px, py, x, k in (("clock05", 1462, 232, -8.4, .56), ("ice_n", 1340, 262, -10.5, .52), ("siumei05", 1262, 232, -17.0, .8), ("far_tea", 1300, 180, -21.0, .8)):
+    for n, px, py, x, k in (("clock05", 1440, 200, -8.4, .44), ("ice_n", 1330, 218, -10.5, .42), ("siumei05", 1262, 232, -17.0, .8), ("far_tea", 1300, 180, -21.0, .8)):
         o = place(me(n, .24), "SIGN_west_" + n, coll, solve(92, px, py, 0, x), 0)
         o.matrix_world = o.matrix_world @ S(k)
     from modules.farside import awning
     g = Geo()
     g.M = Rz(90)                                              # hawker canvas square to the window: local x = world y, local y = -world x
-    awning(g, -1.6, 3.7, 2.62, 12.6, 2.16, 11.0, "tarp_green", 11, .16, .07, 5, .03)
+    awning(g, -1.6, 3.7, 2.40, 12.6, 1.98, 11.0, "tarp_green", 11, .16, .07, 5, .03)
     for i in range(6):
         x = -1.2 + i * .88
-        g.cyl((x, 11.35, 2.20), (x, 11.35, 1.94), .004, M("cable"), 5); g.lathe([(.012, .03), (.026, .0), (.024, -.02), (.0001, -.045)], M("bulb_far"), 12, T(x, 11.35, 1.91) @ S(1.5))
-    g.quad((-1.8, 12.7, .1), (3.9, 12.7, .1), (3.9, 12.7, 2.6), (-1.8, 12.7, 2.6), M("goods"), ((0, 0), (1.6, 0), (1.6, .7), (0, .7)))
+        g.cyl((x, 11.35, 2.02), (x, 11.35, 1.78), .004, M("cable"), 5); g.lathe([(.012, .03), (.026, .0), (.024, -.02), (.0001, -.045)], M("bulb_far"), 12, T(x, 11.35, 1.75) @ S(1.5))
+    g.quad((-1.8, 12.7, .1), (3.9, 12.7, .1), (3.9, 12.7, 2.3), (-1.8, 12.7, 2.3), M("blind_glow"), ((0, 0), (1.6, 0), (1.6, .7), (0, .7)))
     for x in (-1.5, 3.6):
-        g.cyl((x, 11.05, 0), (x, 11.05, 2.16), .018, M("alu"), 8)
+        g.cyl((x, 11.05, 0), (x, 11.05, 1.98), .018, M("alu"), 8)
     g.M = T()
     g.quad((-37, -9, 0), (-37, 18, 0), (-37, 18, 44), (-37, -9, 44), M("sky_tower"), ((0, 0), (.55, 0), (.55, .24), (0, .24)))
     g.obj("WEST_street", coll)

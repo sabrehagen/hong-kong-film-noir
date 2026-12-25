@@ -140,7 +140,7 @@ def bulb(g, x, y, z, top):
     g.lathe([(.013, .04), (.016, .024), (.025, .002), (.028, -.016), (.022, -.036), (.009, -.045), (.0001, -.046)], M("bulb"), 18, T(x, y, z))
 
 
-def cart(g, L=2.35, D=.68, H=.92, seed=0, front=1):
+def cart(g, L=2.35, D=.68, H=.92, seed=0, posts=(-1, 1)):
     """Local: centred on x, counter y -D/2..D/2, customers on +Y side."""
     st, al = M("stainless"), M("alu")
     g.box((0, 0, .53), (L, D, .74), st, bev=.012)
@@ -156,7 +156,7 @@ def cart(g, L=2.35, D=.68, H=.92, seed=0, front=1):
             x, y = sx * (L / 2 - .16), sy * (D / 2 - .08)
             g.lathe([(.03, .022), (.066, .022), (.075, .012), (.075, -.012), (.066, -.022), (.03, -.022)], M("tyre"), 20, T(x, y, .076) @ Rx(90))
             g.box((x, y, .125), (.05, .055, .07), M("steel_dark"), bev=.006)
-            if sy < 0:
+            if sy < 0 and sx in posts:
                 g.cyl((sx * (L / 2 - .02), sy * (D / 2 - .02), H), (sx * (L / 2 - .02), sy * (D / 2 - .02), 2.28), .013, al, 8)
     r = random.Random(seed)                                   # condiments grouped at the far end of the counter
     for i in range(7):
@@ -217,22 +217,22 @@ def near_stall(coll, parts):
     cx, cy = W.CART_N
     Y1 = cy + 1.08                                            # eave line over the customers
     g = Geo(); g.M = T(cx, cy, 0)
-    cart(g, seed=4); pans(g, 10, near=True)
+    cart(g, seed=4, posts=(1,)); pans(g, 10, near=True)
     g.obj("STALL_near_cart", coll)
     g = Geo()
-    tarp(g, cx - 1.62, cx + 1.75, W.WALL_N + .04, Y1, 2.32, 2.64, .92, "tarp_green", .30, 3, .13)
+    tarp(g, cx - 1.26, cx + 1.75, W.WALL_N + .04, Y1, 2.32, 2.64, .92, "tarp_green", .30, 3, .13)
     al = M("alu")
-    for x in (cx - 1.58, cx + 1.70):
+    for x in (cx - 1.22, cx + 1.70):
         for y in (W.WALL_N + .10, Y1 - .06):
-            if y > 2 and x < cx:
-                continue                                       # guyed corner, keeps the counter open
+            if x < cx:
+                continue                                       # guyed to the wall and the kerb: counter and menu stay open
             g.cyl((x, y, 0), (x, y, 2.30), .016, al, 8)
         g.cyl((x, W.WALL_N + .10, 2.29), (x, Y1 - .06, 2.29), .014, al, 8)
-    g.cyl((cx - 1.58, Y1 - .06, 2.29), (cx + 1.70, Y1 - .06, 2.29), .014, al, 8); g.cyl((cx - .7, Y1 - 1.0, 2.60), (cx + .8, Y1 - 1.0, 2.60), .014, al, 8)
-    g.cyl((cx - 1.58, Y1 - .06, 2.29), (cx - .7, Y1 - 1.0, 2.60), .012, al, 8)
+    g.cyl((cx - 1.22, Y1 - .06, 2.29), (cx + 1.70, Y1 - .06, 2.29), .014, al, 8); g.cyl((cx - .7, Y1 - 1.0, 2.60), (cx + .8, Y1 - 1.0, 2.60), .014, al, 8)
+    g.cyl((cx - 1.22, Y1 - .06, 2.29), (cx - .7, Y1 - 1.0, 2.60), .012, al, 8)
     g.obj("STALL_near_tarp", coll)
     g = Geo()                                                 # three bare filament bulbs along the open eave, two over the hob
-    for x, y, z in ((1.62, 3.02, 1.93), (1.80, 2.84, 1.88), (2.10, 2.70, 1.92), (cx + .15, cy + .1, 1.98), (cx + .95, cy + .1, 1.96)):
+    for x, y, z in ((1.97, 3.05, 1.93), (1.98, 2.74, 1.88), (2.12, 2.48, 1.92), (cx + .15, cy + .1, 1.98), (cx + .95, cy + .1, 1.96)):
         bulb(g, x, y, z, 2.32)
     g.obj("STALL_near_bulbs", coll)
     me = parts.get("menu", lambda: sign("menu", .03, casing="wood_dark", back=False).mesh("sign_menu", 35))

@@ -335,7 +335,7 @@ def build(coll):
     fixed("clear", 11.08, 3.08, -80); fixed("dark", 12.18, 3.10, -104)
     # far stall queue: umbrella, hood, umbrella, so no two canopies meet
     fixed("dark_pack", -5.28, 10.84, 66, "umb_clear", .97, tilt=(-.04, -.10), lift=-.05); fixed("black_pack", -4.26, 10.76, 118); fixed("olive", -3.28, 10.84, 134, "umb_plaid_b", .98, tilt=(.07, -.09), lift=-.05)
-    fixed("navy", -7.62, 10.92, 38, None, 1.02)
+    fixed("navy", -8.32, 11.02, 38, None, 1.02)
     # far-side foot traffic: one file at one pace, so spacing never changes
     x = -30.0
     kinds = ("walk_navy", "walk_clear", "walk_black", "walk_olive")
@@ -395,9 +395,10 @@ def build(coll):
         crowd(x, y, h)
     for i in range(36):                                      # the alley, layered with depth
         crowd(-1.9 if i % 2 else -.7, 14.9 + i * .74, 270 if i % 2 else 90, .30, .6)
-    for i in range(16):                                      # two deep outside the Golden Dragon's tanks: Shot 05's left edge
-        crowd(5.6 + i * .52, 11.05 if i % 2 else 12.35, r.choice((80, 100, 60, 250, 180, 6)), .45, .35)
+    for i in range(14):                                      # shoulder to shoulder outside the Golden Dragon: Shot 05's left edge
+        crowd(5.3 + i * .55, 11.4 if i % 3 else 12.4, r.choice((80, 100, 60, 250, 180, 6)), .35, .25)
     for i in range(44):                                      # Golden Dragon side and beyond
         crowd(8.4 + i * .66, 11.45, r.choice((92, 84, 176, 4, 268)), .5, .40)
     for x, y, h in ((8.2, 3.1, 0), (9.5, 2.6, 6), (14.8, 3.1, 0), (15.7, 2.1, 180), (17.1, 3.1, 170), (18.5, 2.1, 0), (22.4, 3.0, 180), (24, 2.2, 0), (26, 3.1, 0), (28, 2.6, 180), (31, 2.8, 0), (33, 2.4, 0)):
         crowd(x, y, h)
+    cloth.prune()
