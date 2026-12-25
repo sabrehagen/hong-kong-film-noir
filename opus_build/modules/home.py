@@ -10,7 +10,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 from core import paths, world as W
 from core.geo import Geo, T, Rx, Ry, Rz, S, frame, inst, key
-from core.kit import Parts, cable, sign, tenement, truss
+from core.kit import Parts, cable, sign, tenement
 from core.mats import M
 
 HM = frame(Vector((0, 0, 0)), Vector((-W.U[0], -W.U[1], 0)), Vector((-W.V[0], -W.V[1], 0)), Vector((0, 0, 1)))
@@ -74,7 +74,6 @@ def mailbox(w, h, seed):
     r = random.Random(seed)
     if r.random() < .75:
         a, b = r.uniform(-.2, .1) * w, r.uniform(-.1, .05) * h
-        u, v = r.randrange(16) / 16, r.randrange(8) / 8
         m2 = T(a, -.0985, b) @ Ry(r.uniform(-9, 9))
         g.quad((-w * .2, 0, -h * .16), (w * .2, 0, -h * .16), (w * .2, 0, h * .16), (-w * .2, 0, h * .16), M("cardboard") if r.random() < .5 else M("food_white"), M=m2)
     return g.mesh(f"mailbox_{int(w * 100)}_{seed}", 30)
@@ -113,12 +112,52 @@ def digits(text, h, t, mat):
 
 def gooseneck():
     g = Geo()
-    m = M("steel_dark")
+    m = M("bronze_dark")
     g.lathe([(.05, 0), (.045, .014), (.02, .02)], m, 18, T(0, 0, .16) @ Rx(90))
     g.tube([(0, 0, .16), (0, -.12, .20), (0, -.22, .18), (0, -.26, .10), (0, -.26, .05)], .010, m, 8)
     g.lathe([(.020, .07), (.035, .055), (.05, .030), (.115, -.012), (.120, -.022), (.112, -.018), (.045, .020)], m, 30, T(0, -.26, 0))
     g.lathe([(.0001, -.105), (.022, -.098), (.036, -.070), (.034, -.040), (.020, -.012), (.018, .01)], M("bulb"), 20, T(0, -.26, 0))
     return g
+
+
+TILE = .0225
+SPALL = (1.17, .18, 2.475, 1.215)                             # on the 22.5 mm tile grid
+
+
+def spall_panel(g):
+    """Facade patch where the mosaic has blown: tiles are kept or lost one by one,
+    broken render shows its thickness, and real bricks sit 24 mm behind."""
+    from mathutils import noise
+    x0, z0, x1, z1 = SPALL
+    nx, nz = round((x1 - x0) / TILE), round((z1 - z0) / TILE)
+    ms, ed, bk = M("mosaic"), M("spall_edge"), M("brick_solid")
+    def lost(i, j):
+        if min(i, j, nx - 1 - i, nz - 1 - j) < 1:
+            return False
+        x, z = x0 + (i + .5) * TILE, z0 + (j + .5) * TILE
+        d = min(math.hypot((x - a) / rx, (z - b) / rz) for a, b, rx, rz in ((1.58, .86, .30, .23), (1.93, .58, .34, .19), (1.80, .74, .20, .20)))
+        return d + .42 * noise.noise(Vector((x * 6.5, z * 6.5, 3.1))) + .20 * noise.noise(Vector((x * 21, z * 21, 8.7))) < .93
+    L = [[lost(i, j) for j in range(nz)] for i in range(nx)]
+    dp = .024
+    for i in range(nx):
+        for j in range(nz):
+            a, b, c, d = x0 + i * TILE, x0 + (i + 1) * TILE, z0 + j * TILE, z0 + (j + 1) * TILE
+            if not L[i][j]:
+                g.quad((a, 0, c), (b, 0, c), (b, 0, d), (a, 0, d), ms, ((a, c), (b, c), (b, d), (a, d)))
+                continue
+            for di, dj, p, q in ((-1, 0, (a, c), (a, d)), (1, 0, (b, d), (b, c)), (0, -1, (b, c), (a, c)), (0, 1, (a, d), (b, d))):
+                if not L[i + di][j + dj]:                     # broken render edge, slightly undercut
+                    g.quad((p[0], 0, p[1]), (q[0], 0, q[1]), (q[0], dp + .012, q[1]), (p[0], dp + .012, p[1]), ed)
+    r = random.Random(12)
+    g.quad((x0, dp + .010, z0), (x1, dp + .010, z0), (x1, dp + .010, z1), (x0, dp + .010, z1), ed, ((x0, z0), (x1, z0), (x1, z1), (x0, z1)))
+    for row in range(int((z1 - z0) / .072) + 1):
+        z = z0 + .036 + row * .072
+        x = x0 + .1 - (.1075 if row % 2 else 0)
+        while x < x1:
+            a, b = max(x, x0), min(x + .205, x1)
+            if b - a > .02 and z + .031 < z1:
+                g.box(((a + b) / 2, dp + .030 + r.uniform(-.004, .005), z), (b - a, .055, .062), bk, bev=.006)
+            x += .215
 
 
 def frontage(coll, parts):
@@ -128,7 +167,9 @@ def frontage(coll, parts):
     hole_d = (-DW - x0, 0, DW - x0, HZ + DH)
     hole_w = tuple(a - (x0 if i % 2 == 0 else 0) for i, a in enumerate(WIN))
     ms = M("mosaic")
-    g.rect_wall(x1 - x0, H0, [hole_d, hole_w], ms, T(x0, 0, 0))
+    hole_s = tuple(a - (x0 if i % 2 == 0 else 0) for i, a in enumerate(SPALL))
+    g.rect_wall(x1 - x0, H0, [hole_d, hole_w, hole_s], ms, T(x0, 0, 0))
+    spall_panel(g)
     # porch reveal: mosaic both cheeks, rendered soffit
     p5 = .02
     g.quad((-DW, -p5, 0), (-DW, PD, 0), (-DW, PD, HZ + DH), (-DW, -p5, HZ + DH), ms)
@@ -249,7 +290,6 @@ def doors(coll):
         coll.objects.link(o)
         o.parent = root
         a = lambda d: (0, 0, math.radians(rot + d))
-        k = 1.0
         # the wind and the spring hinge do the work: nobody touches it
         seq = [(1, a(0)), (286, a(0)), (318, a(amt * .30)), (352, a(amt * .92)), (376, a(amt * 1.03)), (400, a(amt))]
         if nm == "DOOR_side":                                 # double-acting: rebounds through to the inside

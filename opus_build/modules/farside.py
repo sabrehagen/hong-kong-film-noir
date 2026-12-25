@@ -2,10 +2,9 @@
 Dispensary, Golden Dragon and the receding tenements and towers."""
 import math, random
 import numpy as np
-from mathutils import Matrix
 from core import world as W
-from core.geo import Geo, T, Rx, Ry, Rz, S, inst
-from core.kit import Parts, cable, place, shopfront, sign, tenement, truss
+from core.geo import Geo, T, Rz, S
+from core.kit import Parts, cable, place, shopfront, sign, tenement
 from core.mats import M
 
 Y = W.WALL_F
@@ -50,22 +49,24 @@ def cafe(coll, parts):
     g = Geo()
     pier(g, x0 - .5, x0); pier(g, x1, x1 + .22)
     g.box(((x0 + x1) / 2, Y + .1, 3.7), (x1 - x0 + .4, .24, 1.8), M("render_dark"))
-    aw = (3.88, Y - .03, 3.30, Y - 1.20)                      # weathered canvas on scissor irons, straight under the fascia
-    awning(g, x0 - .55, x1 + .18, *aw, "tarp_red", 9, .40, .11, 1, .07)
+    aw = (4.12, Y - .03, 3.44, Y - 1.20)                      # weathered canvas on scissor irons, straight under the fascia
+    awning(g, x0 - .55, x1 + .18, *aw, "tarp_red", 9, .13, .11, 1, .05)
     for x in (x0 - .5, (x0 + x1) / 2, x1 + .12):
-        g.tube([(x, Y, 3.14), (x, aw[3] + .02, aw[2] - .02)], .016, M("steel_dark"), 6); g.tube([(x, Y, 3.80), (x, aw[3] + .02, aw[2] - .02)], .014, M("steel_dark"), 6)
+        g.tube([(x, Y, 3.30), (x, aw[3] + .02, aw[2] - .02)], .016, M("steel_dark"), 6); g.tube([(x, Y, 4.02), (x, aw[3] + .02, aw[2] - .02)], .014, M("steel_dark"), 6)
     g.cyl((x0 - .55, aw[3], aw[2] - .01), (x1 + .18, aw[3], aw[2] - .01), .02, M("steel_dark"), 8)
     # neon frame round the maroon fascia
-    zc, yy = 4.40, Y - .30
-    xm = -6.66
-    a, b = xm - 2.09, xm + 2.09
-    g.tube([(a, yy - .05, zc - .49), (b, yy - .05, zc - .49), (b, yy - .05, zc + .48), (a, yy - .05, zc + .48)], .011, M("neon_gold"), 7, closed=True)
+    zc, yy = 2.94, Y - 1.17                                    # hung from the awning bar, as in a real cha chaan teng
+    xm, k_ = -6.46, .76
+    a, b = xm - 2.39 * k_, xm + 2.39 * k_
+    g.tube([(a, yy - .05, zc - .555 * k_), (b, yy - .05, zc - .555 * k_), (b, yy - .05, zc + .555 * k_), (a, yy - .05, zc + .555 * k_)], .011, M("neon_gold"), 7, closed=True)
+    for x in (xm - 1.5, xm, xm + 1.5):                       # hanger straps to the awning bar
+        g.box((x, yy + .08, zc + .47), (.03, .02, .22), M("steel_dark"))
     for i in range(5):                                       # downlights under the fascia
         x = x0 + .5 + i * 1.0
         g.lathe([(.05, .05), (.055, 0), (.0001, .0)], M("bulb_far"), 12, T(x, Y - .55, 2.90))
     g.obj("CAFE_dressing", coll)
     o = place(sign("kamwah_fascia", .14).mesh("sign_kamwah_fascia", 35), "SIGN_kamwah_fascia", coll, (xm, yy, zc), -90)
-    o.matrix_world = o.matrix_world @ S(.87)
+    o.matrix_world = o.matrix_world @ S(k_)
 
 
 def siumei(coll, parts):
@@ -87,19 +88,25 @@ def siumei(coll, parts):
     g.quad((x0, Y - .15, 1.02), (x1, Y - .15, 1.02), (x1, Y - .15, 2.55), (x0, Y - .15, 2.55), gl)
     g.cyl((x0, Y + .12, 2.42), (x1, Y + .12, 2.42), .012, st, 8)
     r = random.Random(2)
-    for i in range(9):                                       # roast geese, char siu, crispy pork
-        x = x0 + .13 + i * .143
-        g.tube([(x, Y + .12, 2.45), (x + .01, Y + .12, 2.36), (x - .01, Y + .12, 2.32)], .004, st, 5)
-        k = i % 3
-        if k == 0:
-            g.lathe([(.0001, .0), (.030, -.05), (.026, -.12), (.055, -.20), (.082, -.31), (.070, -.40), (.03, -.46), (.0001, -.47)], M("roast"), 14, T(x, Y + .12, 2.32) @ Rz(r.uniform(0, 180)) @ T() )
-            for s in (-1, 1):
-                g.tube([(x + s * .04, Y + .10, 1.98), (x + s * .07, Y + .08, 1.90), (x + s * .05, Y + .08, 1.82)], [.026, .018, .010], M("roast"), 7)
-        elif k == 1:
-            for s in (-1, 0, 1):
-                g.box((x + s * .035, Y + .12, 2.14 - .02 * abs(s)), (.032, .045, .36 + .05 * s), M("roast"), bev=.012)
+    wt = M("tile_white")                                      # tiled back wall bounces the window light through the meat
+    g.quad((x0, Y + .52, 1.0), (x1, Y + .52, 1.0), (x1, Y + .52, 2.6), (x0, Y + .52, 2.6), wt, ((0, 0), (1.4, 0), (1.4, 1.6), (0, 1.6)))
+    ro, ck = M("roast"), M("roast_dark")
+    yy = Y + .10
+    for i, k in enumerate("gcgpgcg"):                         # geese, char siu, crispy pork: seven distinct hangers
+        x = x0 + .13 + i * .19
+        g.tube([(x, yy, 2.45), (x + .012, yy, 2.37), (x - .012, yy, 2.31)], .005, st, 5)
+        if k == "g":
+            m = T(x, yy, 2.31) @ Rz(r.uniform(-30, 30)) @ S(1.0, .82, 1)
+            g.lathe([(.0001, .01), (.026, -.02), (.021, -.09), (.024, -.16), (.058, -.22), (.090, -.33), (.092, -.42), (.070, -.52), (.030, -.58), (.0001, -.59)], ro if i % 4 else ck, 18, m)
+            for sx in (-1, 1):                               # wings and drumsticks
+                g.tube([(sx * .070, 0, -.27), (sx * .108, -.01, -.33), (sx * .094, -.02, -.41)], [.017, .021, .008], ro, 8, M=m); g.tube([(sx * .045, -.01, -.50), (sx * .066, -.01, -.60), (sx * .052, -.01, -.69)], [.034, .021, .008], ro, 8, M=m)
+            g.tube([(0, 0, -.02), (.015, -.02, .03), (.045, -.03, .03)], [.020, .019, .006], ck, 8, M=m)
+        elif k == "c":
+            for q, (dx, l) in enumerate(((-.052, .40), (0, .48), (.052, .36))):
+                P_ = [(x + dx + .008 * math.sin(t * 7 + q), yy + .010 * math.cos(t * 6 + q), 2.30 - l * t) for t in np.linspace(0, 1, 9)]
+                g.tube(P_, [.010 + .016 * math.sin(math.pi * min(1, t * 1.05 + .08)) ** .6 for t in np.linspace(0, 1, 9)], M("charsiu"), 9)
         else:
-            g.box((x, Y + .12, 2.10), (.11, .05, .42), M("roast"), bev=.02)
+            g.box((x, yy, 2.05), (.155, .055, .46), M("charsiu"), bev=.018); g.box((x, yy - .030, 2.05), (.150, .014, .45), M("waffle"), bev=.006)
     for i in range(5):
         g.lathe([(.0001, 0), (.13, 0), (.15, .045), (.14, .045), (.12, .01)], st, 20, T(x0 + .15 + i * .28, Y - .0, 1.04))
         for q in range(9):
@@ -159,8 +166,9 @@ def alley(coll, parts):
         g.tube([(xa if i % 2 == 0 else xb, y, z + .35), (x, y, z + .35), (x, y, z + .15)], .012, M("steel_dark"), 6)
         g.lathe([(.03, .14), (.15, .02), (.16, 0)], M("steel_dark"), 18, T(x, y, z)); g.lathe([(.0001, .03), (.045, .01), (.05, -.03), (.0001, -.075)], M("bulb_far"), 14, T(x, y, z))
     g.obj("ALLEY_cables", coll)
-    for nm, x, y, z, face, d in (("manlee", -1.72, 16.8, 3.42, -90, True), ("takhing", -.42, 19.0, 3.35, -90, True), ("medicine", -2.0, 24.0, 4.0, -90, True)):
-        place(parts.get(("s", nm), lambda: sign(nm, .20, d).mesh("sign_" + nm, 35)), "SIGN_" + nm, coll, (x, y, z), face)
+    for nm, x, y, z, face, d in (("manlee", -2.27, 15.0, 2.86, -90, True), ("takhing", -.30, 15.4, 2.88, -90, True)):
+        o = place(parts.get(("s", nm), lambda: sign(nm, .20, d).mesh("sign_" + nm, 35)), "SIGN_" + nm, coll, (x, y, z), face)
+        o.matrix_world = o.matrix_world @ S(.70)
 
 
 def dragon(coll, parts):
@@ -194,7 +202,7 @@ def towers(coll):
             g.quad((*a, 0), (*b, 0), (*b, h), (*a, h), mt, ((s, s), (s + u, s), (s + u, s + v), (s, s + v)))
         face((x0, y0), (x1, y0)); face((x0, y1), (x0, y0)); face((x1, y0), (x1, y1)); face((x1, y1), (x0, y1))
     r = random.Random(4)
-    for i, (x0, w, y, h) in enumerate(((-30, 14, 40, 62), (-14, 11, 58, 88), (-7.6, 5.0, 52, 78), (.8, 6.5, 55, 96), (9, 12, 44, 70), (23, 14, 60, 92), (40, 16, 48, 80), (60, 18, 55, 100),
+    for i, (x0, w, y, h) in enumerate(((-30, 14, 40, 62), (-14, 8, 58, 88), (-5.4, 3.0, 40, 44), (-1.2, 4.2, 52, 66), (-9.0, 8.0, 70, 104), (4.6, 6.5, 55, 96), (9, 12, 44, 70), (23, 14, 60, 92), (40, 16, 48, 80), (60, 18, 55, 100),
                                     (4, 9, 74, 120), (-24, 10, 84, 110), (110, 14, -8, 90), (128, 20, 14, 120), (104, 12, 22, 72), (118, 12, -30, 100))):
         tower(x0, x0 + w, y, y + w, h, i % 2, r.random())
     for i, (x0, w, y, h) in enumerate(((20, 16, -46, 70), (44, 18, -52, 92), (72, 18, -44, 84), (-26, 16, -48, 66), (92, 10, -26, 96))):
@@ -205,7 +213,17 @@ def towers(coll):
 def build(coll):
     parts = Parts()
     at = lambda x: T(x, Y, 0)
-    tenement("FAR_A", coll, parts, at(-16), 13.1, 8, M("render_a"), 1, 4.6, 3.05, .30, 1.88, True)
+    tenement("FAR_A", coll, parts, at(-16), 11.1, 8, M("render_a"), 1, 4.6, 3.05, .30, 1.88, True)
+    top = tenement("FAR_A2", coll, parts, at(-4.9), 2.0, 2, M("render_a"), 14, 4.6, 3.05, .5, 1.5, True)      # low corner block: opens the sky slot
+    g = Geo()
+    g.quad((-4.9, Y, top - .4), (-4.9, Y + 14, top - .4), (-4.9, Y + 14, 29.8), (-4.9, Y, 29.8), M("render_b"), ((0, 0), (14, 0), (14, 19), (0, 19)))
+    g.quad((-4.9, Y, top - .3), (-2.9, Y, top - .3), (-2.9, Y + 14, top - .3), (-4.9, Y + 14, top - .3), M("render_dark"), ((0, 0), (2, 0), (2, 14), (0, 14)))
+    g.lathe([(.55, 0), (.58, .1), (.58, 1.1), (.50, 1.22), (.0001, 1.26)], M("pipe_grey"), 24, T(-4.1, Y + 1.3, top - .3))
+    for x, h_ in ((-3.3, 2.6), (-3.05, 1.9)):                 # yagi aerials against the sky
+        g.cyl((x, Y + .4, top - .3), (x, Y + .4, top + h_), .014, M("steel_dark"), 6)
+        for q in range(6):
+            g.cyl((x - .32 + .03 * q, Y + .4, top + h_ - .1 - q * .11), (x + .32 - .03 * q, Y + .4, top + h_ - .1 - q * .11), .006, M("steel_dark"), 5)
+    g.obj("FAR_A2_roof", coll)
     tenement("FAR_B", coll, parts, at(.35), 7.95, 9, M("render_b"), 2, 3.6, 3.05, .26, 1.92, True)
     tenement("FAR_C", coll, parts, at(8.3), 7.6, 7, M("render_c"), 3, 3.6, 3.1, .24, 1.85, True)
     r = random.Random(77)

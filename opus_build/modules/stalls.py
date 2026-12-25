@@ -1,12 +1,10 @@
 """Hawker stalls: stainless carts, sagging striped tarps, bulbs, pots, waffle
 rack, menu boards, vendors' shelves, foam boxes and crates."""
 import math, random
-import bpy
 import numpy as np
-from mathutils import Matrix, Vector
 from core import world as W
-from core.geo import Geo, T, Rx, Ry, Rz, S, frame, inst
-from core.kit import Parts, place, sign, cable
+from core.geo import Geo, T, Rx, Rz, S
+from core.kit import Parts, place, sign
 from core.mats import M
 
 
@@ -138,7 +136,7 @@ def foam(g, x, y, z, L, D, H, rz=0, label=None, lid=True, seed=0, tilt=0):
 def bulb(g, x, y, z, top):
     g.cyl((x, y, z + .05), (x + .01, y, top), .0045, M("cable"), 5)
     g.cyl((x, y, z + .035), (x, y, z + .10), .019, M("black_plastic"), 12)
-    g.lathe([(.017, .04), (.022, .022), (.036, -.008), (.041, -.036), (.032, -.066), (.012, -.080), (.0001, -.082)], M("bulb"), 18, T(x, y, z))
+    g.lathe([(.013, .04), (.016, .024), (.025, .002), (.028, -.016), (.022, -.036), (.009, -.045), (.0001, -.046)], M("bulb"), 18, T(x, y, z))
 
 
 def cart(g, L=2.35, D=.68, H=.92, seed=0, front=1):
@@ -179,12 +177,14 @@ def skewers(g, x, y, H, seed):
 
 
 def waffle_rack(g, m, n=8):
-    """Tilted wire rack of golden egg waffles; shows its face along local -Y... +Z."""
-    g.box((0, -.02, .19), (.42, .012, .42), M("steel_dark"), m)
-    for x in (-.21, 0, .21):
-        g.box((x, .0, .19), (.010, .05, .42), M("alu"), m)
-    for z in (-.01, .13, .26, .40):
-        g.box((0, .015, z), (.44, .08, .010), M("alu"), m)
+    """Open wire rack of golden egg waffles, a third smaller than the pans beside it."""
+    m = m @ S(.65)
+    al = M("alu")
+    for x in (-.21, .21):                                     # two hoops and rails: nothing solid behind the food
+        g.tube([(x, .05, -.02), (x, .05, .42), (x, -.05, .42), (x, -.05, -.02)], .006, al, 6, M=m)
+    for z in (-.012, .188, .40):
+        for y in (-.028, .050):
+            g.cyl((-.21, y, z), (.21, y, z), .0045, al, 6, M=m)
     for i in range(n):
         for j in range(n):
             k = .0245
@@ -235,16 +235,17 @@ def near_stall(coll, parts):
         bulb(g, x, y, z, 2.32)
     g.obj("STALL_near_bulbs", coll)
     me = parts.get("menu", lambda: sign("menu", .03, casing="wood_dark", back=False).mesh("sign_menu", 35))
-    o = place(me, "SIGN_menu_near", coll, (3.02, 1.90, 2.03), 168); o.matrix_world = o.matrix_world @ S(.58)
+    o = place(me, "SIGN_menu_near", coll, (3.00, 1.86, 2.05), 166); o.matrix_world = o.matrix_world @ S(.58)
     g = Geo()
     for sx in (-.26, .26):                                    # wires to the ridge pole
-        g.cyl((3.02 + .02, 1.90 + sx, 2.28), (3.02 + .02, 1.90 + sx, 2.50), .003, al, 4)
+        g.cyl((3.00 + .02, 1.86 + sx, 2.29), (3.00 + .02, 1.86 + sx, 2.52), .003, al, 4)
     # foam boxes and crates by the steps: right foreground of Shot 05, centre of Shot 06
-    crate(g, 1.70, 2.36, 0, .56, .37, .30, "crate_green", 88); crate(g, 1.30, 2.30, 0, .56, .37, .30, "crate_red", 93)
+    crate(g, 1.70, 2.36, 0, .56, .37, .30, "crate_green", 88); crate(g, 1.70, 1.70, 0, .56, .37, .30, "crate_red", 91)
     foam(g, 1.62, 2.34, .305, .66, .44, .33, 94, "seafood_box", seed=1)
-    foam(g, 1.22, 2.32, .305, .60, .42, .30, 86, "lobster_box", seed=2)
-    foam(g, .60, 1.74, .0, .68, .47, .27, 61, "seafood_box", lid=False, seed=4, tilt=20)      # open catch, tipped to the customer
-    foam(g, 1.18, 1.52, 0, .56, .40, .32, 78, "lobster_box", seed=5); foam(g, 1.16, 1.54, .325, .56, .40, .30, 84, "seafood_box", seed=6)
+    foam(g, 1.69, 1.69, .305, .60, .40, .30, 88, "lobster_box", seed=2)
+    crate(g, 1.00, 1.60, 0, .58, .40, .28, "crate_blue", 60)
+    foam(g, 1.00, 1.60, .285, .66, .46, .24, 58, "seafood_box", lid=False, seed=4, tilt=16)      # open catch on its crate, tipped to the walker
+    foam(g, 1.36, 1.17, 0, .56, .40, .32, 4, "lobster_box", seed=5)
     crate(g, 2.02, 1.12, 0, .52, .36, .28, "crate_blue", 5); crate(g, 2.02, 1.12, .29, .52, .36, .28, "crate_red", -4)
     g.lathe([(.0001, .0), (.13, 0), (.155, .30), (.165, .30), (.165, .31), (.148, .31), (.125, .02)], M("bucket_red"), 26, T(4.72, 2.62, 0))
     g.obj("STALL_near_boxes", coll)
@@ -255,15 +256,16 @@ def far_stall(coll, parts):
     L = T(cx, cy, 0) @ Rz(180)
     g = Geo(); g.M = L
     cart(g, seed=9); pans(g, 30, -1)
-    P = tarp(g, -1.95, 1.75, -.95, .92, 2.22, 2.72, .80, "tarp_green", .30, 8)
+    tarp(g, -1.95, 1.75, -.95, .92, 2.25, 2.50, .80, "tarp_green", .30, 8, .10)
     for x in (-1.90, 1.70):
         for y in (-.9, .88):
-            g.cyl((x, y, 0), (x, y, 2.2), .016, M("alu"), 8)
+            if x > 0 or y < 0:                                # queue corner is guyed, not posted
+                g.cyl((x, y, 0), (x, y, 2.2), .016, M("alu"), 8)
     for x, y, z in ((-1.2, .42, 2.0), (-.45, .50, 1.97), (.35, .45, 2.0), (1.15, .42, 1.96)):
-        bulb(g, x, y, z, 2.5)
+        bulb(g, x, y, z, 2.32)
     g.obj("STALL_far", coll)
     me = parts.c["menu"]
-    o = place(me, "SIGN_menu_far", coll, (cx - .95, cy - .72, 1.66), -88); o.matrix_world = o.matrix_world @ S(.92)
+    o = place(me, "SIGN_menu_far", coll, (cx - .95, cy - .72, 1.70), -88); o.matrix_world = o.matrix_world @ S(.92)
     g = Geo()
     x0 = cx + 2.12
     foam(g, x0, cy - 0.20, 0, .60, .42, .34, 4, "lobster_box", seed=21); foam(g, x0 + .02, cy - 0.20, .345, .58, .42, .32, -3, "seafood_box", seed=22); foam(g, x0 - .01, cy - 0.20, .67, .54, .40, .27, 2, "lobster_box", seed=23)
@@ -277,7 +279,6 @@ def far_stall(coll, parts):
 def chestnut(coll, parts):
     cx, cy = 11.6, 2.22
     g = Geo(); g.M = T(cx, cy, 0)
-    st = M("stainless")
     cart(g, 1.5, .62, .90, 14)
     g.lathe([(.0001, 0), (.26, .03), (.34, .14), (.35, .15), (.33, .14), (.25, .06)], M("steel_dark"), 28, T(-.35, .02, .92))
     r = random.Random(6)
@@ -291,7 +292,7 @@ def chestnut(coll, parts):
     for x in (-.55, .1, .6):
         bulb(g, x, .35, 1.92, 2.3)
     g.obj("STALL_chestnut", coll)
-    o = place(parts.get("cn", lambda: sign("chestnut", .10, double=True).mesh("sign_chestnut", 35)), "SIGN_chestnut", coll, (cx - 1.02, cy + .92, 2.24), 180); o.matrix_world = o.matrix_world @ S(.95)
+    o = place(parts.get("cn", lambda: sign("chestnut", .10, double=True).mesh("sign_chestnut", 35)), "SIGN_chestnut", coll, (cx - 1.02, cy + .92, 2.78), 180); o.matrix_world = o.matrix_world @ S(.95)
 
 
 def build(coll):

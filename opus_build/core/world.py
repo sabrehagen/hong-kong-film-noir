@@ -37,7 +37,8 @@ def door(u, v, z=0.0):
     return (U[0] * u + V[0] * v, U[1] * u + V[1] * v, z)
 
 
-RAIL_Y, RAIL_X = 3.90, (-5.7, -2.80)   # yellow/black pedestrian guardrail
+RAIL_Y, RAIL_X = 3.90, (-5.7, -2.80)
+RAIL_X2 = (2.95, 4.90)                # resumes past the crossing; hidden from the doorway by the pier
 CART_N = (3.15, 2.12)                 # near-side hawker cart centre
 CART_F = (-5.45, 11.70)                # far-side hawker cart centre
 
@@ -46,8 +47,8 @@ SOLIDS = {
     "far_wall_l": (-34, WALL_F - .02, ALLEY[0], 60), "far_wall_r": (ALLEY[1], WALL_F - .02, 92, 60),
     "near_wall": (CORNER_U * U[0], -20, 92, WALL_N), "siumei_counter": (-4.5, WALL_F - .18, -2.9, 14), "fish_tanks": (8.7, WALL_F - .75, 15.4, 14),
     "cart_near": (1.92, 1.74, 4.38, 2.54), "cart_far": (-6.68, 11.29, -4.22, 12.11), "cart_chestnut": (10.80, 1.86, 12.40, 2.56),
-    "boxes_far_r": (-3.66, 11.27, -2.30, 11.85), "boxes_far_l": (-7.54, 11.15, -6.68, 11.67), "boxes_near": (.95, 1.25, 2.0, 2.66), "fish_near": (.22, 1.36, .96, 2.12),
-    "lamp_post": (13.22, 3.92, 13.38, 4.08), "guardrail": (RAIL_X[0], RAIL_Y - .05, RAIL_X[1], RAIL_Y + .05), "tarp_pole": (4.80, 3.09, 4.90, 3.19),
+    "boxes_far_r": (-3.66, 11.27, -2.30, 11.85), "boxes_far_l": (-7.54, 11.15, -6.68, 11.67), "boxes_near": (1.10, 1.10, 2.0, 2.70), "fish_near": (.62, 1.24, 1.10, 1.96),
+    "guardrail": (RAIL_X[0], RAIL_Y - .05, RAIL_X[1], RAIL_Y + .05), "guardrail_2": (RAIL_X2[0], RAIL_Y - .05, RAIL_X2[1], RAIL_Y + .05), "tarp_pole": (4.80, 3.09, 4.90, 3.19),
 }
 
 # --- camera -----------------------------------------------------------------
@@ -89,6 +90,17 @@ def cam_at(frame):
         if row[0] == frame:
             return row[1:]
     raise KeyError(frame)
+
+
+HOLD = 5                              # the walker pauses for a third of a second on each hero beat
+
+
+def cam_keys():
+    """CAM with a short dwell around every hero frame (no smear in the stills)."""
+    out = []
+    for row in CAM:
+        out += [(row[0] + d, *row[1:]) for d in ((-HOLD, 0, HOLD) if row[0] in SHOTS else (0,))]
+    return out
 
 
 def basis(heading, pitch, roll=0.0):

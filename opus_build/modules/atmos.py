@@ -1,10 +1,10 @@
 """Rain, splashes, hawker steam, exhaust and street haze (all real geometry or
 Cycles volumes; nothing is faked in post)."""
-import math, random
+import math
 import bpy
 import numpy as np
 from core import world as W
-from core.geo import Geo, T, Rz, Rx, S, key, fcurves
+from core.geo import Geo, T, key, fcurves
 from core.mats import M
 
 SLANT = (.105, -.045)                                        # wind: dx, dy per metre fallen
@@ -50,9 +50,9 @@ def streaks(name, coll, n, box, seed, wmin, wmax, lmin, lmax):
     for k in (0, 1):                                         # two stacked copies wrap seamlessly
         o = bpy.data.objects.new(f"{name}_{k}", me)
         coll.objects.link(o)
-        T_ = H / 8.2 * 30                                    # frames per wrap at 8.2 m/s
+        T_ = round(H / 8.2 * 30)                             # whole frames per wrap: the jump lands between shutters
         off = lambda t: (SLANT[0] * H * t, SLANT[1] * H * t, -H * t)
-        key(o, "location", [(1, off(k - 1)), (1 + T_, off(k))], "LINEAR")
+        key(o, "location", [(.5, off(k - 1)), (.5 + T_, off(k))], "LINEAR")
         for fc in fcurves(o.animation_data):
             fc.modifiers.new("CYCLES")
         o.visible_shadow = False
@@ -68,24 +68,14 @@ def volume(coll, name, mat, c, s):
 
 
 def spray(coll):
-    """Tyre spray for KF 3627: soft misty volumes behind each near wheel plus fine flung drops."""
-    r = random.Random(4)
+    """Tyre spray for KF 3627: soft misty volumes behind each near wheel trailing into the wake."""
     from modules.vehicles import TRAFFIC
     ks = TRAFFIC["KF3627"][0]
     root = bpy.data.objects.new("SPRAY_rig", None)
     coll.objects.link(root)
     key(root, "location", [(f, (x, y, W.ROAD_Z + .035)) for f, x, y, h in ks])
     key(root, "rotation_euler", [(f, (0, 0, math.radians(h))) for f, x, y, h in ks])
-    kids = [volume(coll, f"SPRAY_mist_{i}", "spray", (wx - .62, sy * 1.02, .21), (1.45, .72, .44)) for i, (wx, sy) in enumerate(((1.40, 1), (-1.385, 1), (1.40, -1), (-1.385, -1)))]
-    g = Geo()
-    dm = M("droplet")
-    for wx in (1.40, -1.385):
-        for i in range(1500):
-            t = abs(r.gauss(0, .40))
-            h = max(0, .30 * math.sin(min(1, t / .95) * math.pi) * r.random() ** 1.6)
-            x, y, z, k = wx - .16 - t * 1.0, (1 if r.random() < .7 else -1) * (.82 + t * (.42 + .3 * r.gauss(0, .35))), .010 + h, r.uniform(.0005, .0014)
-            g.add([(x, y, z + k), (x + k, y, z), (x, y + k, z), (x - k, y, z), (x, y - k, z), (x - k * 3, y, z + k)], [(0, 1, 2), (0, 2, 3), (0, 3, 4), (0, 4, 1), (5, 2, 1), (5, 3, 2), (5, 4, 3), (5, 1, 4)], dm, smooth=True)
-    kids.append(g.obj("SPRAY_drops", coll))
+    kids = [volume(coll, f"SPRAY_mist_{i}", "spray", (wx - .85, sy * 1.10, .27), (2.1, .95, .56)) for i, (wx, sy) in enumerate(((1.40, 1), (-1.385, 1), (1.40, -1), (-1.385, -1)))]
     for o in kids:
         b = o.matrix_world.copy(); o.parent = root; o.matrix_basis = b
 
@@ -95,8 +85,8 @@ def build(coll):
     streaks("RAIN_mid", coll, 26000, ((-13, 24), (3, 13.6)), 2, .0009, .0016, .16, .36)
     streaks("RAIN_far", coll, 16000, ((20, 62), (1, 13.6)), 3, .0020, .0034, .30, .60)
     cx, cy = W.CART_N
-    volume(coll, "STEAM_near", "steam", (cx - .10, cy + .02, 1.62), (2.3, 1.25, 1.45))
-    volume(coll, "STEAM_far", "steam", (W.CART_F[0] + .2, W.CART_F[1] - .02, 1.92), (2.7, 1.6, 1.95))
+    volume(coll, "STEAM_near", "steam", (cx - .33, cy + .02, 1.60), (1.95, 1.20, 1.42))
+    volume(coll, "STEAM_far", "steam", (W.CART_F[0] - .62, W.CART_F[1] - .02, 1.66), (1.7, 1.25, 1.50))
     volume(coll, "STEAM_chestnut", "steam_b", (11.5, 2.2, 1.85), (1.4, 1.1, 1.7))
     ex = volume(coll, "EXHAUST_LD7281", "exhaust", (-2.95, .45, .34), (1.5, 1.1, .75))
     from modules.vehicles import TRAFFIC
