@@ -165,7 +165,7 @@ for f in (W.INTERIOR[3], W.SHOTS[0], W.SHOTS[2], W.SHOTS[3]):
             n_ += 1
             clear += bool(ok and (ob.name == s.name or (loc - tgt).length < .16))      # its own tubes and standoffs count as the sign
     info[f"sign_face_clear_f{f:04d}"] = round(clear / n_, 4)
-    check(f"f{f:04d} whole sign face open to the eye (>= 99 %)", clear / n_ >= .99, f"{clear}/{n_}")
+    check(f"f{f:04d} whole sign face open to the eye (100 %)", clear == n_, f"{clear}/{n_}")
     check(f"f{f:04d} sign fully in frame, English line unobstructed", box[0] > 0 and box[1] < 1 and box[2] > 0 and box[3] < 1 and hit == tot,
           f"x {box[0]:.3f}-{box[1]:.3f} y {box[2]:.3f}-{box[3]:.3f} visible {hit}/{tot}")
 from post.grade import read_image
@@ -329,7 +329,7 @@ check(f"0 umbrella-wall overlaps, {W.FRAMES} frames", b_can[0] > 0, f"{b_can[0]:
 info["umbrella_awning_hits"] = len(hit_)
 check("0 umbrella-awning/tarp/sign intersections (triangle test)", not hit_, sorted(hit_))
 info.update(pov_leg_furniture_hits=len(leg_hit), door_furniture_hits=len(door_hit), pov_leg_door_hits=len(door_leg))
-check(f"0 POV leg/boot intersections with furniture, stalls, rails and walls, {W.FRAMES} frames", not leg_hit, sorted(leg_hit.items()))
+check(f"0 POV leg/boot intersections with stone steps, furniture, stalls, rails and walls, {W.FRAMES} frames", not leg_hit, sorted(leg_hit.items()))
 check("0 door leaf intersections with furniture and walls through both swings", not door_hit, sorted(door_hit.items()))
 info.update(set_piece_moves=R["fly_moved"], set_piece_moves_seen=len(R["fly_seen"]), door_strip_frames=R["strip_frames"], door_strip_rays_seen=sum(R["strip_seen"].values()))
 check("set pieces (hall partition, porch front, steps, crates) move only while out of the camera's view (65 x 37 rays, every frame of every move)", R["fly_moved"] >= 100 and not R["fly_seen"], sorted(R["fly_seen"].items())[:6] or f"{R['fly_moved']} object-frames of travel")

@@ -425,7 +425,7 @@ def shell(coll):
     ox0, ox1 = W.OPENING
     (hr, hl), (ar, al_) = W.HALL_X, W.ARCH_X                  # foyer and arch: right and left ends (interior left is +X)
     win = lambda x: [(x - b, z0 - HZ, x - a, z1 - HZ) for a, z0, b, z1 in W.WINDOWS]
-    SC = (1.96, 3.50, .42, 2.12)                              # lattice screen: y0, y1, z0, z1
+    SC = (1.96, 3.50, .25, 2.12)                              # lattice screen: y0, y1, z0, z1
     g = geo()
     wall(g, (hl, fy1), (hl, fy0)); wall(g, (hr, fy0), (hr, fy1), [(1.05 - fy0, 0, 2.45 - fy0, 2.26)])
     wall(g, (hl, fy0), (hr, fy0), [(hl - XL, 0, hl - XR, W.DOOR_H - .02)]); wall(g, (hr, fy1), (hl, fy1), [(ar - hr, 0, al_ - hr, 2.32)])
@@ -462,18 +462,18 @@ def shell(coll):
     w = al_ - ar - .16                                          # stepped fretwork hanging in the foyer arch
     nx, nz = 18, 5
     lattice(g, T((ar + al_) / 2 - w / 2, (fy1 + ry0) / 2, 2.24 - .076 * nz), w, .076 * nz, nx, nz, lambda i, j: (nz - 1 - j) < 2 or (min(i, nx - 1 - i) < 1) or (min(i, nx - 1 - i) < 3 and (nz - 1 - j) < 3), .0095)
-    n2, m2 = 12, 15                                           # the lattice screen with its stepped picture opening
+    n2, m2 = 12, 16                                           # the lattice screen with its stepped picture opening
 
     def screen(i, j):
         a, b = min(i, n2 - 1 - i), min(j, m2 - 1 - j)
         return not (a >= 2 and b >= 2 and (a - 2) + (b - 2) >= 2)
-    lattice(g, frame(Vector(((lx1 + nx0) / 2, SC[1] - .03, SC[2] + .02)), Vector((0, -1, 0)), Vector((1, 0, 0)), Vector((0, 0, 1))), SC[1] - SC[0] - .06, SC[3] - SC[2] - .03, n2, m2, screen, .0095)
+    lattice(g, frame(Vector(((lx1 + nx0) / 2, SC[1] - .03, SC[2] + .02)), Vector((0, -1, 0)), Vector((1, 0, 0)), Vector((0, 0, 1))), SC[1] - SC[0] - .06, SC[3] - SC[2] - .03, n2, m2, screen, .0095, "fretwork")
     for x in (lx1 - .012, nx0 + .012):
-        g.box((x, (SC[0] + SC[1]) / 2, .21), (.024, SC[1] - SC[0], .42), M("rosewood_red"), bev=.004)
+        g.box((x, (SC[0] + SC[1]) / 2, SC[2] / 2), (.024, SC[1] - SC[0], SC[2]), M("rosewood_red"), bev=.004)
         for q in range(3):
             y0 = SC[0] + .06 + q * .49
             sx = -1 if x < 5.45 else 1
-            g.tube([(x + sx * .014, y0, .07), (x + sx * .014, y0 + .42, .07), (x + sx * .014, y0 + .42, .36), (x + sx * .014, y0, .36)], .009, M("rosewood_red"), 6, closed=True)
+            g.tube([(x + sx * .014, y0, .05), (x + sx * .014, y0 + .42, .05), (x + sx * .014, y0 + .42, SC[2] - .05), (x + sx * .014, y0, SC[2] - .05)], .009, M("rosewood_red"), 6, closed=True)
     lattice(g, T(5.03, ly1 - .03, .98), .32, 1.36, 3, 12, lambda i, j: True, .008); g.box((5.19, ly1 - .015, 1.66), (.38, .016, 1.44), dg, bev=.004)
     g.obj("INT_joinery", coll, HM)
 

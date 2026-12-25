@@ -178,7 +178,7 @@ def run(fa, fb):
 
     T_ = [(o.name, *bvh(o, o.matrix_world)) for o in obs if o.type == "MESH" and o.name.startswith(("STALL_", "CAFE_", "SIUMEI_", "PHARM_", "DRAGON_", "SIGN_", "ALLEY_"))]
     # --- the walker's own legs and both door leaves against everything solid -------------------
-    FURN = [o for o in obs if o.type == "MESH" and (o.name.startswith(("INT_", "STALL_", "SCOOTER_", "CRATE_")) or o.name in ("HOME_handrails", "HOME_frontage", "HOME_doorframe", "HOME_storm_panel", "HOME_pipes", "HOME_mailbox"))
+    FURN = [o for o in obs if o.type == "MESH" and (o.name.startswith(("INT_", "STALL_", "SCOOTER_", "CRATE_")) or o.name in ("HOME_steps", "HOME_handrails", "HOME_frontage", "HOME_doorframe", "HOME_storm_panel", "HOME_pipes", "HOME_mailbox"))
             and not o.name.startswith(("INT_floors", "INT_rug", "INT_viewer_chair", "INT_footstool", "INT_nook", "STALL_near_tarp"))]
     F_ = [(o.name, *bvh(o, o.matrix_world)) for o in FURN]
     door_ = [o for o in obs if o.type == "MESH" and o.name.startswith(("DOOR_", "HALL_"))]

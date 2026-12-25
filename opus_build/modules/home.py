@@ -160,7 +160,6 @@ def porch_front(coll, rail, xr):
         g.box((x + s * .055, y + .010, (zt + HZ) / 2), (.060, .055, zt - HZ + .10), ce, bev=.008); g.box((x + s * .012, .07, (zt + HZ) / 2), (.050, .16, zt - HZ), gr, bev=.004); g.box((x - s * .010, .115, (zt + HZ) / 2), (.030, .05, zt - HZ), gr, bev=.003)
     g.box(((a + b) / 2, y + .010, zt + .055), (b - a + .17, .055, .060), ce, bev=.008); g.box(((a + b) / 2, .07, zt + .012), (b - a + .07, .16, .050), gr, bev=.004)
     g.box(((a + b) / 2, .20, zt + .16), (b - a + .5, .30, .26), M("plaster_white"))
-    g.box(((a + b) / 2, .05, HZ - .0135), (b - a, .16, .030), M("step_stone"), bev=.004)
     rail(g, xr)
     flown(g, "HALL_porch_front", coll, -3.7)
     me = leaf_mesh(.88)

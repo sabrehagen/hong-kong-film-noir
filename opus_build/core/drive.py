@@ -53,7 +53,7 @@ def arcs(x, y, h0, segs, step=.35):
 
 # KF 3627 pulls out round the waiting traffic, noses in towards #408 (42 degrees off the kerb line) and
 # creeps there while the walker comes down the hall, then straightens up and leaves along the near lane
-WEAVE = [(96, NEAR), (60, NEAR), (40, NEAR), (24, NEAR), (20, NEAR), (17.55, NEAR)] + arcs(17.55, NEAR, 180, ((9.9, -33.56), (9.9, 33.56)))[::3] + arcs(6.07, 8.63, 180, ((6, 35.0), (8, -35.0)))[1::3] + [(-5.6, 5.80), (-9, 5.50), (-14, NEAR), (-30, NEAR), (-60, NEAR), (-140, NEAR)]
+WEAVE = [(96, NEAR), (60, NEAR), (40, NEAR), (24, NEAR), (20, NEAR), (17.55, NEAR)] + arcs(17.55, NEAR, 180, ((9.9, -35.19), (9.9, 35.19)))[::3] + arcs(5.3, 8.948, 180, ((6, 38), (8, -38)))[1::3] + [(-5.92, 5.705), (-9.32, 5.45), (-16, NEAR), (-30, NEAR), (-60, NEAR), (-140, NEAR)]
 DRIFT = [(96, NEAR), (40, NEAR), (20, NEAR), (13, 5.55), (8, 6.10), (4.6, 6.24), (1.4, 6.04), (-2.2, 5.76), (-6, 5.52), (-12, 5.38), (-20, NEAR), (-40, NEAR), (-140, NEAR)]
 CARS = {
     "TX5": dict(way=DRIFT, keys=[(1, 58), (150, 40), (240, 23), (300, 9), (350, -4), (410, -21), (470, -41), (560, -70), (680, -98), (800, -112), (1800, -116)], sig=9),

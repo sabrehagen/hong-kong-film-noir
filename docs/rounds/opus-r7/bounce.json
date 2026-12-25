@@ -1,0 +1,47 @@
+{
+ "code": "aa8b9db17bd19e3d0d95377f409ff2926c3b4f4f09712ee335f5c8a680545f29",
+ "master_sha256": "d4eac6faf4a8363602107748bc3d54119167e71e7ed9bb7639c4589726be16f7",
+ "moves": {
+  "partition_down_f1692-1706": {
+   "frame": 1706,
+   "mean_stops": 0.0,
+   "pieces": [
+    "HALL_partition"
+   ],
+   "worst_tile_stops": 0.0014
+  },
+  "partition_up_f440-450": {
+   "frame": 440,
+   "mean_stops": 0.0073,
+   "pieces": [
+    "HALL_partition"
+   ],
+   "worst_tile_stops": 0.1815
+  },
+  "porch_in_f874-894": {
+   "frame": 894,
+   "mean_stops": 0.0008,
+   "pieces": [
+    "HALL_crates",
+    "HALL_porch_front",
+    "HALL_porch_leaf"
+   ],
+   "worst_tile_stops": 0.0082
+  },
+  "porch_out_f1584-1604": {
+   "frame": 1584,
+   "mean_stops": 0.0096,
+   "pieces": [
+    "HALL_crates",
+    "HALL_porch_front",
+    "HALL_porch_leaf"
+   ],
+   "worst_tile_stops": 0.0413
+  }
+ },
+ "res": [
+  320,
+  180
+ ],
+ "spp": 192
+}

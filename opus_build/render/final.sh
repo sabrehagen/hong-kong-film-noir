@@ -44,10 +44,11 @@ G=(); [ "$MODE" = --gate ] && G=(--gate)
 retry render/meter.sh > "$S/.meter.log" 2>&1 & MET=$!
 proof() { local g; g=$(roomiest); wait_vram "$g" && CUDA_VISIBLE_DEVICES=$g stage render/proof_rear.py -- "$X/proof_seafood_rear.exr" | grep -E "\[(shot|skip)\]"; }
 bounce() { local g; g=$(roomiest); wait_vram "$g" && CUDA_VISIBLE_DEVICES=$g stage render/bounce.py -- "$S/bounce.json" | grep -E "\[(bounce|skip)\]"; }      # light continuity over every set change
-( retry proof && retry bounce ) > "$S/.bounce.log" 2>&1 & BOU=$!      # one after the other: the GPUs already carry stills and metering
-JOBS_=("$AUD" "$MET" "$BOU")
+retry proof > "$S/.proof.log" 2>&1 & PRO=$!
+JOBS_=("$AUD" "$MET" "$PRO")
 retry render/shoot.sh "$X" 540,1150,744,1060,1260,906,470,420,355,78; lap "ten stills"
-wait $MET || { cat "$S/.meter.log"; exit 1; }; cat "$S/.meter.log"; wait $BOU || { cat "$S/.bounce.log"; exit 1; }; cat "$S/.bounce.log"; lap "metering, sign rear, bounce proof"
+wait $MET || { cat "$S/.meter.log"; exit 1; }; cat "$S/.meter.log"; wait $PRO || { cat "$S/.proof.log"; exit 1; }; lap "metering and sign rear"
+retry bounce; lap "bounce proof"                             # alone on the GPUs: eight small frames of the full scene
 gradeall "$X" 2 "$S"                                          # decodes every EXR via OpenImageIO, raises on corrupt/NaN
 mv "$S/proof_seafood_rear_dev.jpg" "$S/proof_seafood_rear.jpg"
 mv "$S/f0078_dev.jpg" "$S/i01_living.jpg"; mv "$S/f0355_dev.jpg" "$S/i02_kitchenette.jpg"; mv "$S/f0420_dev.jpg" "$S/i03_hallway.jpg"; mv "$S/f0470_dev.jpg" "$S/i04_threshold.jpg"; lap grade

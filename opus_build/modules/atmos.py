@@ -90,10 +90,10 @@ def plume(g, wx, side, seed, reach=1.0):
 
     def launch():
         fan = r.random() < .62                                 # most of it leaves the tread in one flat sheet, the rest splashes anyhow
-        el, az, v = (math.radians(r.gauss(27, 5.5)), math.radians(r.triangular(14, 66, 34)), r.triangular(2.0, 3.9, 2.9) * math.sqrt(reach)) if fan else (math.radians(r.triangular(6, 62, 22)), math.radians(r.triangular(8, 74, 38)), r.triangular(1.0, 3.3, 1.6) * math.sqrt(reach))
+        el, az, v = (math.radians(r.gauss(30, 7)), math.radians(r.triangular(14, 66, 34)), r.triangular(2.2, 4.7, 3.3) * math.sqrt(reach)) if fan else (math.radians(r.triangular(6, 62, 22)), math.radians(r.triangular(8, 74, 38)), r.triangular(1.0, 3.3, 1.6) * math.sqrt(reach))
         return -v * math.cos(el) * math.cos(az), side * v * math.cos(el) * math.sin(az), v * math.sin(el)
     x0, y0 = wx - .14, side * .80
-    for i in range(int(5200 * reach)):
+    for i in range(int(8200 * reach)):
         vx, vy, vz = launch()
         t = 2 * vz / G * r.betavariate(1.25, 1.35)
         p = np.array((x0 + r.uniform(-.12, .10) + vx * t, y0 + r.uniform(-.06, .06) + vy * t, .008 + vz * t - G * t * t / 2))
@@ -102,7 +102,7 @@ def plume(g, wx, side, seed, reach=1.0):
         if p[2] < .006 or p[2] + d[2] < .004:
             continue
         a = np.cross(d, (0, 0, 1)); a /= max(np.linalg.norm(a), 1e-6); b = np.cross(d, a); b /= max(np.linalg.norm(b), 1e-9)
-        k = r.choice((.0005, .0006, .0008, .0010, .0013, .0019))
+        k = r.choice((.0007, .0009, .0011, .0014, .0019, .0028))
         q = p + d * .5
         g.add([p, q + a * k, q - a * k * .5 + b * k * .87, q - a * k * .5 - b * k * .87, p + d], [(0, 1, 2), (0, 2, 3), (0, 3, 1), (4, 2, 1), (4, 3, 2), (4, 1, 3)], sm, smooth=True)
     for i in range(int(5 * reach) + 2):                      # veils

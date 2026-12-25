@@ -50,7 +50,7 @@ LIGHTS = [
     ("lantern", "POINT", D(1.34, -.165, 2.32), None, 7, TUNG, .05, {}),
     # inside #408: every lamp has its fixture in modules/interior.py
     ("foyer_sconce", "POINT", H(W.HALL_X[1] - .205, 1.64, 1.50), None, 135, (1, .58, .225), .035, {}),
-    ("foyer_bowl", "POINT", H(.36, 1.95, 2.10), None, 11, (1, .60, .245), .08, {}),
+    ("foyer_bowl", "POINT", H(.36, 1.95, 2.10), None, 9, (1, .60, .245), .08, {}),
     ("corridor_a", "POINT", H(*W.corridor(1.9), 2.26), None, 90, (1, .60, .235), .10, {}),
     ("corridor_b", "POINT", H(*W.corridor(4.2), 2.26), None, 90, (1, .60, .235), .10, {}),
     ("corridor_c", "POINT", H(*W.corridor(7.6), 2.26), None, 120, (1, .60, .235), .10, {}),
@@ -60,7 +60,7 @@ LIGHTS = [
     ("lamp_window", "POINT", H(1.90, .56, 1.34), None, 135, (1, .56, .215), .06, {}),
     ("lamp_chair", "POINT", H(3.88, .52, 1.06), None, 52, (1, .56, .215), .06, {}),
     ("living_bowl", "POINT", H(3.25, 1.95, 2.40), None, 92, (1, .60, .25), .10, {}),
-    ("nook_pendant", "POINT", H(6.30, 2.74, 1.62), None, 13, (1, .56, .22), .05, {}),
+    ("nook_pendant", "POINT", H(6.30, 2.74, 1.62), None, 24, (1, .56, .22), .05, {}),
     # traffic
     ("kf_beam_l", "SPOT", (2.42, .55, .76), (9, 1.2, -.6), 120, (1, .84, .58), .07, dict(cone=70, parent="TAXI_KF3627")),
     ("kf_beam_r", "SPOT", (2.42, -.55, .76), (9, -.4, -.6), 120, (1, .84, .58), .07, dict(cone=70, parent="TAXI_KF3627")),
