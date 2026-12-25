@@ -200,10 +200,10 @@ def lane(coll, parts):
     g.obj("DIST_lane", coll)
     pool = ("far_hotel", "far_sauna", "far_noodle", "far_tea", "far_salon", "far_mahjong")
     me = lambda n: parts.get(("s", n), lambda: sign(n, .2).mesh("sign_" + n, 35))
-    for i in range(11):
-        o = place(me(pool[i % 6]), f"SIGN_lane_{i:02d}", coll, ((-2.35, -.25)[i % 2], 40 + i * 6.4, r.uniform(3.4, 6.5)), -90); o.matrix_world = o.matrix_world @ S(r.uniform(.5, .8))
-    for i in range(6):
-        o = place(me(pool[(i * 5) % 6]), f"SIGN_lane_end_{i}", coll, (-5.5 + i * 1.9, YA + 11.0, r.uniform(4.5, 11)), -90); o.matrix_world = o.matrix_world @ S(r.uniform(1.3, 2.0))
+    for i in range(8):
+        o = place(me(pool[i % 6]), f"SIGN_lane_{i:02d}", coll, ((-2.35, -.25)[i % 2], 44 + i * 8.5, r.uniform(3.6, 7.5)), -90); o.matrix_world = o.matrix_world @ S(r.uniform(.42, .66))
+    for i in range(4):
+        o = place(me(pool[(i * 5) % 6]), f"SIGN_lane_end_{i}", coll, (-4.6 + i * 2.3, YA + 11.0, r.uniform(4.5, 13)), -90); o.matrix_world = o.matrix_world @ S(r.uniform(.9, 1.3))
 
 
 def skyline(coll):
@@ -223,6 +223,8 @@ def skyline(coll):
                     tower(g, r, x, y0, w, w * r.uniform(.7, 1.1), r.uniform(ha, hb), r.choice(("lod_tower", "lod_tower_b")), seed)
                     seed += 1
             x += w + r.uniform(2, 9 + 6 * t)
+    for x, y, w, h in ((-10.5, 142, 9, 118), (-1.2, 176, 12, 176), (-14, 236, 14, 168), (3.4, 128, 10, 92)):      # seen through the lane's own slot
+        tower(g, r, x, y, w, w, h, r.choice(("lod_tower", "lod_tower_b")), seed); seed += 1
     for i in range(16):                                       # and straight ahead, over the junction
         w = r.uniform(18, 30)
         tower(g, r, r.uniform(XE + 52, XE + 165), -95 + i * 13, w, w, r.uniform(90, 180), r.choice(("lod_tower", "lod_tower_b")), seed); seed += 1

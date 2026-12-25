@@ -2,7 +2,7 @@
 
 Vehicle space: +X forward, +Y left, Z up, origin on the ground mid-wheelbase.
 """
-import math
+import math, random
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
@@ -128,6 +128,13 @@ def build(coll):
         o = inst(me, nm, coll, Matrix())
         drive_root(o, nm)
         child(pl[PLATES[nm], "r"], nm + "_plateR", o, frame(Vector((x - .034, 0, z)), Vector((0, -1, 0)), Vector((0, 0, 1)), Vector((-1, 0, 0))))
+    # traffic that never comes near: platoons riding ahead of the double-decker and behind TX3, 60 to 260 m off
+    rr = random.Random(99)
+    far = (("DECKER", [(12.5 + i * 8.6 + rr.uniform(-1, 1), rr.uniform(-.25, .10), 0) for i in range(20)]), ("TAXI_TX3", [(-(16.5 + i * 11.5 + rr.uniform(-2, 2)), rr.uniform(-.12, .12), 0) for i in range(13)]),
+           ("TAXI_TX4", [(33.0 + i * 9.4 + rr.uniform(-1, 1), rr.uniform(-.10, .10), 0) for i in range(17)]))
+    for lead, spots in far:
+        for i, (dx, dy, dh) in enumerate(spots):
+            child(body, f"FARCAR_{lead[-4:]}_{i:02d}", bpy.data.objects[lead], T(dx, dy, 0) @ Rz(dh))
     sc = scooter()
     for i, (x, y, z, h) in enumerate(SCOOTERS):
         o = inst(sc, f"SCOOTER_{i}", coll, T(x, y, z) @ Rz(h) @ Rx(-5 if i == 0 else 4))

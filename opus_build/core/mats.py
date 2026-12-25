@@ -386,20 +386,23 @@ def poncho(name, color, clear=.25, transl=.35):
     p = k.obj()
     w = k.noise(p, 5, 3, .5, .7)
     ridge = lambda v, sc, d=2: k.sub(1.0, k.mul(k.m("ABSOLUTE", k.sub(k.noise(v, sc, d, .5, .9), .5)), 2.0))
-    fold = k.pow(ridge(k.map(p, (1, 1, .16)), 6.5), 6)
-    crease = k.pow(ridge(k.map(p, (1, 1, .60)), 17), 9)       # sharp vinyl creases catch the neon
-    crumple = k.pow(ridge(k.map(p, (1, 1, .85), (3, 5, 1)), 41), 7)
-    crinkle = k.bump(k.add(k.add(k.mul(fold, .55), k.mul(crease, .34)), k.mul(crumple, .13)), 1.0, .0085)
-    beads = k.mul(k.step(k.voro(p, 105), .36, .14), k.step(k.noise(p, 8, 3), .36, .56))
-    runs = k.step(k.voro(k.map(p, (1, 1, .10)), 46), .30, .10)
-    wetn = k.bump(k.m("MAXIMUM", beads, runs), .70, .0013, crinkle)
-    c = k.mix(w, tuple(x * .70 for x in color), tuple(min(1, x * 1.25) for x in color))
-    c = k.mix(k.mul(crease, .30), c, tuple(min(1, x * 2.1 + .02) for x in color))
-    b = bsdf(k, c, k.lerp(w, .16, .30), 0, crinkle, ior=1.54, coat=1.0, coat_r=.045, coat_n=wetn, coat_ior=1.62)
+    fold = k.pow(ridge(k.map(p, (1, 1, .16)), 6.5), 4)
+    crease = k.pow(ridge(k.map(p, (1, 1, .50)), 15), 6)       # soft vinyl folds, not foil
+    crinkle = k.bump(k.add(k.add(k.mul(fold, .9), k.mul(crease, .30)), k.mul(k.noise(p, 26, 4, .55), .25)), 1.0, .0024)
+    gate = k.step(k.noise(p, 7, 4), .34, .58)
+    beads = k.mul(k.m("MAXIMUM", k.step(k.voro(p, 96), .30, .12), k.mul(k.step(k.voro(p, 215), .32, .12), .75)), gate)
+    film, rb = runs(k, k.map(p, 1.25))
+    drops = k.m("MAXIMUM", beads, k.m("MAXIMUM", rb, k.mul(film, .5)))
+    sm = smears(k, k.map(p, .8))
+    wetn = k.bump(drops, .85, .0014, crinkle)
+    c = k.mix(w, tuple(x * .72 for x in color), tuple(min(1, x * 1.22) for x in color))
+    c = k.tint(c, k.mix(k.noise(p, 260, 3, .7), (.88, .88, .88), (1.10, 1.10, 1.10)))
+    c = k.mix(k.mul(sm, .20), c, tuple(min(1, x * .55 + .035) for x in color)); c = k.mix(k.mul(film, .28), c, tuple(x * .45 for x in color))
+    b = bsdf(k, c, k.lerp(sm, .34, .58), 0, crinkle, ior=1.46, coat=k.lerp(drops, .72, 1.0), coat_r=k.lerp(drops, k.lerp(sm, .15, .24), .055), coat_n=wetn, coat_ior=1.44)
     t = k.n("ShaderNodeBsdfTranslucent", {"Color": tuple(min(1, x * 1.5) for x in color) + (1,), "Normal": crinkle})
     s = k.n("ShaderNodeMixShader", {0: transl, 1: b, 2: t})
     tr = k.n("ShaderNodeBsdfTransparent", {"Color": tuple(.55 + .42 * min(1, x * 2.2) for x in color) + (1,)})
-    fr = k.n("ShaderNodeFresnel", {"IOR": 1.5, "Normal": crinkle}).outputs[0]
+    fr = k.n("ShaderNodeFresnel", {"IOR": 1.46, "Normal": crinkle}).outputs[0]
     see = k.mul(k.m("MAXIMUM", k.sub(1.0, k.mul(fr, 3.0)), 0.0), k.mul(k.sub(1.0, k.mul(fold, .7)), clear))
     out(k, k.n("ShaderNodeMixShader", {0: see, 1: s, 2: tr}))
     return m
@@ -891,17 +894,16 @@ def build_signs():
 
 
 def build_vehicles():
-    # large rectangular halogen: hot filament, faceted parabola, vertical flutes, warm falloff
-    m, k = new("head_lamp")
-    ox, oy, oz = k.xyz(k.obj())
-    dy = k.mul(k.sub(k.m("ABSOLUTE", oy), .568), .58)
-    dz = k.sub(oz, .767)
-    d = k.m("SQRT", k.add(k.mul(dy, dy), k.mul(dz, dz)))
-    flute = k.add(.55, k.mul(k.m("ABSOLUTE", k.m("SINE", k.mul(oy, 165))), .45))
-    s_ = k.mul(k.add(k.add(2.4, k.mul(k.step(d, .095, .020), 9.0)), k.mul(k.step(d, .040, .006), 34.0)), flute)
-    col = k.mix(k.step(d, .012, .085), (1, .84, .56), (1, .60, .25))
-    n = k.bump(k.m("SINE", k.mul(oy, 165)), .4, .002)
-    out(k, k.n("ShaderNodeAddShader", {0: k.n("ShaderNodeEmission", {"Color": col, "Strength": s_}), 1: bsdf(k, (.42, .40, .36), .12, .85, n)}))
+    # halogen unit: the bulb is real; the bowl carries what a traced reflection of it would be, hot in the middle, broken into flutes, mirror-dark at the rim
+    emit("head_bulb", (1, .86, .62), 260)
+    m, k = new("head_bowl")
+    u, v, _ = k.xyz(k.uv())
+    fl = k.m("ABSOLUTE", k.m("SINE", k.mul(u, 26)))
+    r2 = k.add(k.pow(k.mul(u, 1.18), 2), k.pow(k.mul(v, 1.05), 2))
+    core, body = k.m("EXPONENT", k.mul(r2, -15.0)), k.m("EXPONENT", k.mul(r2, -2.3))
+    band = k.m("EXPONENT", k.mul(k.pow(k.mul(v, 4.2), 2), -1.0))
+    st_ = k.mul(k.add(k.add(k.mul(core, 58.0), k.mul(k.mul(body, k.lerp(fl, .35, 1.0)), 7.5)), k.mul(k.mul(band, body), 5.0)), k.lerp(k.noise(k.map(k.uv(), (9, 5, 1)), 1.0, 3), .7, 1.25))
+    out(k, k.n("ShaderNodeAddShader", {0: k.n("ShaderNodeEmission", {"Color": k.mix(body, (1, .56, .22), (1, .84, .58)), "Strength": st_}), 1: bsdf(k, (.62, .61, .58), .10, 1.0, k.bump(fl, .5, .002))}))
     # coachwork: enamel under a film of road dirt, wiped by sleeves and rain, water standing in beads and running down the flanks
     for nm, col, dull in (("taxi_red", (.245, .0068, .009), .0), ("bus_red", (.215, .012, .013), .35), ("bus_cream", (.60, .44, .235), .55), ("dd_silver", (.255, .205, .165), .5), ("scooter_red", (.20, .012, .012), .2), ("car_dark", (.03, .032, .04), .2)):
         m, k = new(nm)
@@ -948,7 +950,16 @@ def build_vehicles():
     b = k.n("ShaderNodeMixShader", {0: k.add(.05, k.mul(sm, .26)), 1: tr, 2: df})
     gl = k.n("ShaderNodeBsdfAnisotropic", {"Color": (1, 1, 1, 1), "Roughness": k.lerp(sm, .02, .16), "Normal": n})
     out(k, k.n("ShaderNodeMixShader", {0: k.m("ADD", k.mul(k.mul(k.n("ShaderNodeFresnel", {"IOR": 1.52, "Normal": n}).outputs[0], ent), .95), .012, clamp=True), 1: b, 2: gl}))
-    glass("lamp_glass", (.96, .96, .94), .03, .3, .02)
+    m, k = new("lamp_glass")                                # moulded lens: vertical flutes, a horizontal cut, rain on the outside
+    p = k.obj()
+    _, y, z = k.xyz(p)
+    fl = k.m("ABSOLUTE", k.m("SINE", k.mul(y, 310)))
+    dr = k.mul(k.step(k.voro(p, 130), .33, .10), k.step(k.noise(p, 14, 3), .42, .58))
+    n = k.bump(k.add(k.mul(fl, .8), dr), .9, .0022)
+    rf = k.n("ShaderNodeBsdfRefraction", {"Color": (.95, .95, .92, 1), "Roughness": .05, "IOR": 1.16, "Normal": n})
+    gl = k.n("ShaderNodeBsdfAnisotropic", {"Color": (1, 1, 1, 1), "Roughness": .03, "Normal": n})
+    b = k.n("ShaderNodeMixShader", {0: k.mul(smears(k, k.map(p, 2.5)), .16), 1: rf, 2: k.n("ShaderNodeBsdfDiffuse", {"Color": (.30, .26, .20, 1)})})
+    out(k, k.n("ShaderNodeMixShader", {0: k.mul(k.n("ShaderNodeFresnel", {"IOR": 1.5, "Normal": n}).outputs[0], .9), 1: b, 2: gl}))
     simple("tyre", (.014, .013, .013), .62, 0, .4, 24, .7)
     simple("hubcap", (.46, .465, .47), .34, .55, .30, 18, .1, .2)
     simple("bumper", (.020, .019, .018), .33, 0, .3, 9, .2, .3)
@@ -1061,14 +1072,14 @@ def build_props():
 
 
 def build_people():
-    poncho("pon_dark", (.042, .044, .050), .13, .14)
+    poncho("pon_dark", (.040, .041, .046), .16, .22)
     poncho("pon_black", (.018, .021, .028), .10, .10)
-    poncho("pon_olive", (.205, .182, .118), .15, .24)
-    poncho("pon_clear", (.46, .47, .46), .52, .42)
+    poncho("pon_olive", (.225, .196, .128), .20, .36)
+    poncho("pon_clear", (.44, .44, .425), .40, .50)
     poncho("pon_navy", (.022, .034, .066), .12, .14)
     m, k = new("skin")                                      # pores, blotch and rain damp over the scan-based head
     p = k.obj()
-    c = k.mix(k.noise(p, 17, 5, .6), (.300, .170, .112), (.420, .262, .185))
+    c = k.mix(k.noise(p, 17, 5, .6), (.345, .190, .118), (.475, .290, .195))
     c = k.mix(k.step(k.noise(p, 42, 4), .56, .74, 0, .4), c, (.36, .16, .11))
     pore = k.voro(p, 620)
     oil = k.step(k.noise(p, 22, 5, .65), .38, .64)
@@ -1078,8 +1089,9 @@ def build_people():
     simple("eye_white", (.52, .49, .45), .08); simple("iris", (.018, .010, .007), .06)
     m, k = new("hair")
     p = k.obj()
-    st = k.noise(k.map(p, (1, 1, .06)), 190, 2, .5)
-    out(k, bsdf(k, k.mix(st, (.0040, .0032, .0028), (.017, .012, .0095)), k.lerp(st, .34, .60), 0, k.bump(st, .8, .0016), ior=1.35))
+    st, cl = k.noise(k.map(p, (1, 1, .055)), 260, 3, .6), k.noise(k.map(p, (1, 1, .10)), 46, 4, .62, .6)      # strands, and the wet clumps they gather into
+    c = k.mix(k.mul(st, k.lerp(cl, .5, 1.0)), (.0032, .0026, .0023), (.026, .0175, .0130))
+    out(k, bsdf(k, c, k.lerp(cl, .62, .36), 0, k.bump(k.add(k.mul(st, .6), k.mul(cl, 1.6)), 1.0, .0028), ior=1.42))
     m, k = new("jumper")
     p = k.obj()
     v = k.map(p, 2.4)
@@ -1095,9 +1107,28 @@ def build_people():
         out(k, bsdf(k, c, k.lerp(soak, .90, .50), 0, k.bump(k.add(k.img(gr(scan), v, True), k.mul(k.noise(k.map(p, (1, 1, .5)), 13, 5, .65, .8), 3.0)), 1.0, .0026), sheen=.08))
     simple("shoe_white", (.50, .47, .42), .5, 0, .5, 12)
     simple("shoe_dark", (.018, .017, .016), .45, 0, .4, 12)
-    simple("bag_black", (.016, .016, .018), .42, 0, .3, 24, .6, .25)
-    simple("bag_grey", (.05, .05, .055), .5, 0, .3, 24, .6, .25)
+    for nm, col in (("bag_black", (.0135, .0135, .0150)), ("bag_grey", (.046, .046, .050))):      # coated cordura: basket weave, scuffs, rain sitting on the pile
+        m, k = new(nm)
+        p = k.obj()
+        v = k.map(p, 3.2)
+        we = lv(k, gr("poly_wool_herringbone"), v, 74, 180)
+        lh = k.img(ph("fabric_leather_01", "Displacement"), k.map(p, 5.0), True)
+        sm = smears(k, k.map(p, 2.2))
+        pt = k.step(k.n("ShaderNodeNewGeometry").outputs["Pointiness"], .505, .57)
+        c = k.tint(col, k.mix(we, (.45, .45, .45), (1.7, 1.7, 1.7)))
+        c = k.mix(k.mul(sm, .40), c, (.060, .056, .050)); c = k.mix(k.mul(pt, .55), c, (.085, .082, .078))
+        bd = k.mul(k.step(k.voro(p, 150), .30, .12), k.step(k.noise(p, 10, 4), .42, .60))
+        out(k, bsdf(k, c, k.lerp(sm, .66, .88), 0, k.bump(k.add(k.add(we, k.mul(lh, .7)), k.mul(k.noise(p, 12, 5, .6, .8), 2.2)), 1.0, .0022), coat=bd, coat_r=.05, coat_n=k.bump(bd, .9, .0016)))
     simple("apron", (.46, .42, .35), .75, 0, .35, 6)
+    for nm, scan, lo, hi in (("apron_dark", "denim_fabric_06", (.010, .013, .018), (.055, .064, .080)), ("shirt_check", "Fabric083", (.055, .030, .024), (.330, .235, .175)), ("cap_cloth", "rough_linen", (.020, .026, .040), (.085, .100, .135))):
+        m, k = new(nm)
+        p = k.obj()
+        v = k.map(p, 2.2 if nm != "shirt_check" else 3.0)
+        w_ = lv(k, gr(scan, "Diffuse" if nm == "shirt_check" else "Displacement"), v, 60, 190)
+        c = k.tint(k.mix(w_, lo, hi), k.mix(k.noise(p, 5, 6, .66), (.62, .62, .62), (1.25, 1.25, 1.25)))
+        st_ = k.step(k.noise(p, 8, 7, .72), .52, .70)
+        c = k.mix(k.mul(st_, .5), c, (.060, .036, .018))
+        out(k, bsdf(k, c, .9, 0, k.bump(k.add(k.img(gr(scan), v, True), k.mul(k.noise(k.map(p, (1, 1, .5)), 11, 5, .65, .8), 3.0)), 1.0, .0026), sheen=.12))
     for nm, t in (("umb_plaid", "plaid_a"), ("umb_plaid_b", "plaid_b")):
         m, k = new(nm)
         p = k.obj()
@@ -1196,8 +1227,20 @@ def build_atmos():
         d = k.mul(k.pow(k.step(k.add(k.add(k.mul(nse, .72), k.mul(k.noise(warp, 7.5, 4, .60, .9), .28)), k.mul(env, .11)), .545, .665), 1.35), env)
         vol = k.n("ShaderNodeVolumePrincipled", {"Color": (.97, .93, .85, 1), "Density": k.mul(d, dens), "Anisotropy": .58})
         out(k, None, vol)
+    # simulated plumes (OpenVDB): the fluid's own density, breathing slowly as warped noise drifts up through it
+    for nm, dens, col, ani, sp in (("steam_vdb", 11.0, (.985, .955, .905, 1), .46, .55), ("steam_vdb_thin", 5.0, (.985, .960, .915, 1), .46, .42), ("exhaust_vdb", 2.6, (.86, .82, .77, 1), .40, .30)):
+        m, k = new(nm)
+        t = k.n("ShaderNodeValue", label="time")
+        t.outputs[0].default_value = 0.0; t.outputs[0].keyframe_insert("default_value", frame=1)
+        t.outputs[0].default_value = sp * W.FRAMES / W.FPS; t.outputs[0].keyframe_insert("default_value", frame=W.FRAMES)
+        d = k.n("ShaderNodeAttribute", attribute_name="density").outputs["Fac"]
+        p = k.pos()
+        mv = k.n("ShaderNodeVectorMath", {0: p, 1: k.comb(k.mul(t.outputs[0], .12), 0, k.mul(t.outputs[0], -1.0))}, operation="ADD").outputs[0]
+        w_ = k.n("ShaderNodeVectorMath", {0: mv, 1: k.n("ShaderNodeVectorMath", {0: k.noise(mv, 2.6, 1, .55, color=True), "Scale": .30}, operation="SCALE").outputs[0]}, operation="ADD").outputs[0]
+        b_ = k.lerp(k.step(k.noise(w_, 5.0, 3, .60), .34, .66), .16, 1.60)
+        out(k, None, k.n("ShaderNodeVolumePrincipled", {"Color": col, "Density": k.mul(k.mul(d, b_), dens), "Anisotropy": ani, "Density Attribute": ""}))
     m, k = new("mist")
-    out(k, None, k.n("ShaderNodeVolumeScatter", {"Color": (.84, .87, .92, 1), "Density": .0056, "Anisotropy": .5}))
+    out(k, None, k.n("ShaderNodeVolumeScatter", {"Color": (.84, .87, .92, 1), "Density": .0030, "Anisotropy": .55}))
     # rain streaks / splash droplets: thin water, mostly forward transmission
     m, k = new("rain")
     tr = k.n("ShaderNodeBsdfTransparent")
@@ -1213,6 +1256,16 @@ def build_atmos():
     n = k.bump(t, .7, .010)
     s = k.n("ShaderNodeMixShader", {0: .42, 1: k.n("ShaderNodeBsdfAnisotropic", {"Color": (1, 1, 1, 1), "Roughness": .10, "Normal": n}), 2: k.n("ShaderNodeBsdfTranslucent", {"Color": (.92, .94, .96, 1), "Normal": n})})
     out(k, k.n("ShaderNodeMixShader", {0: k.mul(a, .62), 1: k.n("ShaderNodeBsdfTransparent"), 2: s}))
+    m, k = new("spray_streak")                              # a drop smeared by a 1/60 s shutter: a pale thread, almost nothing of it opaque
+    t_ = k.n("ShaderNodeBsdfTranslucent", {"Color": (.92, .93, .94, 1)}); g_ = k.n("ShaderNodeBsdfAnisotropic", {"Color": (1, 1, 1, 1), "Roughness": .22})
+    out(k, k.n("ShaderNodeMixShader", {0: .30, 1: k.n("ShaderNodeBsdfTransparent"), 2: k.n("ShaderNodeMixShader", {0: .4, 1: t_, 2: g_})}))
+    m, k = new("spray_veil")                                # atomised water hanging behind the tyre, torn along the throw
+    uv = k.uv()
+    u, v, _ = k.xyz(uv)
+    n_ = k.add(k.mul(k.noise(k.map(uv, (3.2, 9, 1)), 1.0, 7, .66, .8), .7), k.mul(k.noise(k.map(uv, (14, 40, 1)), 1.0, 4, .6), .3))
+    ed = k.mul(k.mul(k.step(u, .0, .18), k.step(u, 1.0, .35)), k.mul(k.step(v, .0, .30), k.step(v, 1.0, .55)))
+    a = k.mul(k.mul(k.step(n_, .42, .70), ed), .34)
+    out(k, k.n("ShaderNodeMixShader", {0: a, 1: k.n("ShaderNodeBsdfTransparent"), 2: k.n("ShaderNodeMixShader", {0: .72, 1: k.n("ShaderNodeBsdfDiffuse", {"Color": (.78, .80, .82, 1)}), 2: k.n("ShaderNodeBsdfTranslucent", {"Color": (.90, .91, .92, 1)})})}))
     m, k = new("droplet")
     wt = k.n("ShaderNodeMixShader", {0: .5, 1: k.n("ShaderNodeBsdfAnisotropic", {"Color": (1, 1, 1, 1), "Roughness": .16}), 2: k.n("ShaderNodeBsdfTranslucent", {"Color": (.95, .95, .93, 1)})})
     out(k, k.n("ShaderNodeMixShader", {0: .82, 1: k.n("ShaderNodeBsdfTransparent"), 2: wt}))

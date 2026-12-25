@@ -8,7 +8,7 @@ from render.build import MODULES
 
 MASTER = f"{paths.PUBLISH}/master.blend"
 RENDER = dict(engine="CYCLES", device="OPTIX", samples=128, percentage=100, adaptive_threshold=.008, max_bounces=9, diffuse_bounces=3, glossy_bounces=4,
-              transmission_bounces=7, transparent_max_bounces=28, volume_bounces=1, volume_biased=True, sample_clamp_indirect=9.0, blur_glossy=.2, denoiser="OPENIMAGEDENOISE",
+              transmission_bounces=7, transparent_max_bounces=28, volume_bounces=4, volume_biased=True, sample_clamp_indirect=9.0, blur_glossy=.2, denoiser="OPENIMAGEDENOISE",
               motion_blur=True, shutter=.5, passes="RGB_ALBEDO_NORMAL", prefilter="ACCURATE", codec="ZIP", depth="16")
 
 
