@@ -252,10 +252,16 @@ def build_ground():
     chop = k.noise(p, 78, 3, .55, .7)
     hh = k.lerp(pud, k.add(k.mul(h, .80), k.add(k.mul(film, .34), k.mul(chop, .20))), k.add(k.mul(film, .085), k.add(k.mul(film2, .05), k.mul(ring, .050))))
     hh = k.sub(hh, k.mul(crack, .9))
+    # aggregate tops break the film into 15-30 mm islands, so reflections shatter
+    isl = k.add(k.mul(k.noise(p, 46, 4, .66, .4), .72), k.mul(k.noise(p, 9, 3), .28))
+    frag = k.step(isl, .455, .515)
+    fragp = k.m("MAXIMUM", frag, k.mul(k.step(lvl, .565, .60), .85))        # only the deepest water closes over
+    rough = k.lerp(fragp, k.m("ADD", rough, .34, clamp=True), rough)
+    c = k.mix(k.mul(k.sub(1.0, fragp), .55), c, (.060, .055, .050))
     wetf = k.lerp(pud, k.mul(k.step(k.noise(p, 1.9, 5, .62), .34, .56), .85), 1.0)
     grit = k.noise(p, 210, 2, .5)
     skin = k.bump(k.add(k.add(k.mul(chop, .50), k.mul(grit, .22)), k.add(k.mul(film, .60), k.add(k.mul(h, k.lerp(pud, .30, .04)), k.mul(ring, .12)))), 1.0, k.lerp(pud, .0150, .0120))   # broken water skin over the stone
-    out(k, bsdf(k, c, rough, 0, k.bump(hh, 1.0, .0115), ior=1.45, coat=wetf, coat_r=k.lerp(film, .015, .055), coat_n=skin))
+    out(k, bsdf(k, c, rough, 0, k.bump(hh, 1.0, .0115), ior=1.45, coat=k.mul(wetf, k.lerp(fragp, .06, 1.0)), coat_r=k.lerp(film, .015, .055), coat_n=skin))
 
     # ---- lane paint: worn thermoplastic ----------------------------------------
     for nm, col in (("lane_white", (.46, .44, .40)), ("lane_yellow", (.50, .31, .035))):
