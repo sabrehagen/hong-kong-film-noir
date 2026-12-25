@@ -99,7 +99,7 @@ def wallpaper():
     a = np.asarray(im).astype(np.float32)
     st = smooth(.50, .78, noise(H, W, 5, rng, 6))[..., None]                 # tea-coloured patina and fading
     a = a * (1 - .30 * st) + np.array((120, 84, 44), np.float32) * .30 * st
-    a = a * .94 + base * .06                                                 # block print sunk into the paper
+    a = np.clip((a - 118) * 1.16 + 122, 0, 255)                                                 # block print sunk into the paper
     fib = noise(H, W, 420, rng, 2, .5)[..., None] - .5                       # linen weave
     a = a * (1 + .30 * fib)
     for sx in (0, W // 2):                                                   # butt seams, slightly lifted and grimed

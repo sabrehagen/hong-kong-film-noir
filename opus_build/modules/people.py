@@ -3,7 +3,7 @@ shoulder to shin: no hand, arm, wrist or sleeve geometry is modelled at all."""
 import math, random
 import bpy
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Vector
 from core import cloth, heads, world as W
 from core.geo import Geo, T, Rx, Ry, Rz, S, fcurves, inst, key
 from core.mats import M
@@ -181,7 +181,21 @@ def figure(seed, mat, pack=None, hood_up=False, hair="short", shoes="shoe_dark",
     mt = M(mat)
     g.grid(P, mt, closed_u=True, flip=True)
     # clothes under the sheet: seen through the wet PVC
-    g.lathe([(.058, 1.46), (.066, 1.435), (.100, 1.405), (.122, 1.33), (.120, 1.10), (.112, .92), (.122, .80), (.105, .74)], M("jumper"), 28, S(.82, 1.36, 1))
+    from mathutils.bvhtree import BVHTree
+    nu, nv = P.shape[:2]
+    tree = BVHTree.FromPolygons(P.reshape(-1, 3).tolist(), [(i * nv + j, (i + 1) % nu * nv + j, (i + 1) % nu * nv + j + 1, i * nv + j + 1) for i in range(nu) for j in range(nv - 1)])
+    J_ = []
+    for a in np.linspace(0, 2 * math.pi, 41):                 # jumper: always 14 mm inside the sheet, whatever fold lies against it
+        row = []
+        for z in np.linspace(1.455, .74, 30):
+            zs = (.74, .80, .92, 1.10, 1.30, 1.36, 1.40, 1.46)      # shoulders close in to a crew neck that stays inside the lowered hood
+            rr = 1.0
+            d = Vector((np.interp(z, zs, (.086, .100, .092, .098, .098, .080, .050, .044)) * math.cos(a), np.interp(z, zs, (.143, .166, .152, .163, .160, .110, .054, .048)) * math.sin(a), 0))
+            u = d.normalized()
+            hit = min((h[3] for h in (tree.ray_cast(Vector((0, 0, z + dz)), Matrix.Rotation(t, 3, "Z") @ u) for t in (-.10, 0, .10) for dz in (-.012, 0, .012)) if h[0]), default=9)
+            row.append(tuple(u * max(.020, min(rr * d.length, hit - .014)) + Vector((0, 0, z))))
+        J_.append(row)
+    g.grid(J_, M("jumper"))
     if hood_up:
         hood(g, mt, head(g, 1.490, "short", seed, *look, locks=False), look, seed)      # long hair is tucked down the collar
     else:                                                    # hood pooled behind the neck
@@ -297,6 +311,9 @@ def vendor(seed=5, cap=True, look=(17, -22, 6)):
     from mathutils.bvhtree import BVHTree
     g = Geo()
     P = cloth.drape([stance(seed, 0, 0)], .66, .55, 7.0, .012, False, .75, GAIT // POSES)[0]
+    P = P.copy()                                              # a smock, not a cape: gathered in below the shoulders
+    k_ = 1 - .24 * np.clip((1.40 - P[..., 2]) / .22, 0, 1)
+    P[..., 0] *= k_; P[..., 1] *= k_
     g.grid(P, M("smock"), closed_u=True, flip=True)
     nu, nv = P.shape[:2]
     tree = BVHTree.FromPolygons(P.reshape(-1, 3).tolist(), [(i * nv + j, (i + 1) % nu * nv + j, (i + 1) % nu * nv + j + 1, i * nv + j + 1) for i in range(nu) for j in range(nv - 1)])
@@ -346,7 +363,7 @@ def vendor(seed=5, cap=True, look=(17, -22, 6)):
 def lane_y(x):
     """Far-side walking line: behind the hawker by the shopfronts, clear of the tanks beyond."""
     t = min(1, max(0, (x + 3.2) / 2.6))
-    return 13.12 - .60 * t * t * (3 - 2 * t)
+    return 13.11 - .59 * t * t * (3 - 2 * t)
 
 
 def build(coll):
@@ -406,9 +423,9 @@ def build(coll):
     # near stall queue: the Shot 05 trio, seen from the front three-quarter in Shot 06
     fixed("dark_pack", 2.68, 3.13, -78, "umb_plaid", 1.0, tilt=(-.12, .10), lift=.0)
     fixed("olive", 3.50, 3.32, -96, None, .99)
-    fixed("black_pack", 4.33, 3.40, -100, "umb_black", 1.0, tilt=(-.02, .10), lift=-.06)
+    fixed("black_pack", 4.27, 3.44, -100, "umb_black", 1.0, tilt=(-.02, .10), lift=-.06)
     vms = {"near": vendor(3, True, (19, 30, -5)).mesh("vendor_near", 50), "far": vendor(5, True, (12, -24, 5)).mesh("vendor_far", 50), "chestnut": vendor(8, False).mesh("vendor_chestnut", 50)}
-    for nm, x, y, h in (("near", 3.98, 1.42, 150), ("far", -5.62, 12.365, -96), ("chestnut", 11.75, 1.50, 120)):
+    for nm, x, y, h in (("near", 4.04, 1.30, 146), ("far", -5.62, 12.45, -96), ("chestnut", 11.75, 1.40, 120)):
         vm = vms[nm]
         placed.append((still(x, y), False))
         inst(vm, "VENDOR_" + nm, coll, T(x, y, .02) @ Rz(h) @ Ry(4.0))

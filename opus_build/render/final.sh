@@ -16,7 +16,7 @@ mkdir -p publish "$X" "$MV"
 exec 9>"publish/.final.lock"; flock -n 9 || { echo "another final.sh is running"; exit 3; }
 find "${X:?}" "${MV:?}" -name '.f*.tmp.exr' -type f -delete; find "${X:?}" "${MV:?}" -name '.claim.*' -type f -delete      # leftovers of an interrupted run (we hold the lock)
 rm -f "${S:?}"/*.jpg "${S:?}"/*.json "${S:?}"/*.mp4 "${MV:?}"/*/*.jpg       # derived files never outlive a round
-READY=publish/.ready.$$; rm -f "$READY" "$READY.failed"
+rm -f publish/.ready.*; READY=publish/.ready.$$            # stale handshakes of killed runs go first (we hold the lock)
 JOBS_=()
 finish() {                                                    # whatever happens: the first failing status is the script's status, no job and no handshake file survives
   local rc=$?; trap - EXIT; set +e

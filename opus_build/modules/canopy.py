@@ -247,9 +247,9 @@ def build(coll):
     for x in (-6.4, .58, 6.8):
         g.cyl((x, 6.85, 7.95), (x, YF, 10.4), .012, M("steel_dark"), 6); truss(g, (x, 6.85, 7.85), (x, YF, 7.85), .24, None, "steel_rust", .015)
     g.obj("GANTRY", coll)
-    for n, x, z, k in (("kamwah05", -1.70, 7.05, .60), ("siumei05", .72, 7.0, .72)):
+    for n, x, z, k in (("kamwah05", -2.70, 7.05, .55), ("siumei05", .55, 6.60, 1.15)):
         o = place(me(n, .24), "SIGN_gantry_" + n, coll, (x, 6.70, z), -90); o.matrix_world = o.matrix_world @ S(k)
-    place(parts.get("gourd_g", lambda: gourd(.95).mesh("pawn_gantry", 35)), "SIGN_gantry_pawn", coll, (2.75, 6.45, 7.25), -90)
+    place(parts.get("gourd_g", lambda: gourd(1.25).mesh("pawn_gantry", 35)), "SIGN_gantry_pawn", coll, (2.70, 6.45, 6.75), -90)
     # --- receding corridor and lane signage (shared meshes): depth sparkle and wet-road streaks
     r = random.Random(41)
     pool = {0: ("far_hotel", "far_sauna", "far_noodle"), 1: ("far_mahjong", "far_tea", "far_salon")}

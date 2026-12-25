@@ -34,7 +34,7 @@ LEAF, SWING, JAMB = 1.03, 89.0, 0.875  # the narrow green door hangs on the inte
 HALL_X, ARCH_X = (-1.97, 1.10), (-0.31, 1.03)      # tiled foyer and fretwork arch
 HALL_N = -0.38                        # papered partition that makes the foyer a narrow hall with the green door dead centre
 FIRE = 26.0                           # how far the corridor fire door stands open, degrees
-FLY = ((434, 446), (1692, 1706), 3.0)  # it is a flown set wall: up while he glances at the key dish, down again while he is in the window room
+FLY = ((440, 450), (1692, 1706), 3.0)  # it is a flown set wall: up while he glances at the key dish, down again while he is in the window room
 STEPS = (-1.24, 1.72)                 # stone steps, extent along the wall (frontage u)
 SEAT = dict(hip=(1.70, 1.42, .50), feet=(2.25, .125), stool=.18, back=(2.06, .115), draw=((133, 147), (141, 156)), rise=(152, 206), sit=(1748, 1786), centre=(1.665, 1.42))
 # eyes: (first frame of closing, frames to close, frames held, frames to open); none within 12 frames of a hero beat
@@ -105,19 +105,19 @@ CAM = [
     (387,  *_h(0.38, 5.40, 1.58), _n + 359, -6.0, 0.0),
     (420,  *_h(0.35, 4.20, 1.52), _n + 360, -7.4, 0.0),
     # a glance down left at the keys on the chest while the door lets itself open
-    (433,  *_h(0.34, 3.98, 1.54), _n + 388, -22.0, 0.0),
-    (446,  *_h(0.27, 3.66, 1.52), _n + 387, -20.0, 0.0),
+    (439,  *_h(0.32, 3.86, 1.53), _n + 392, -22.0, 0.0),
+    (450,  *_h(0.25, 3.64, 1.50), _n + 391.5, -20.0, 0.0),
     (470,  *_h(0.17, 3.46, 1.42), _n + 357.4, -7.2, 0.0),
     (505,  *_h(-0.08, 2.74, 1.56), _n + 358.5, -5.4, 0.0),
     # out through the door
     (540,  *_h(-0.22, 2.10, 1.60), _n + 360, -4.6, 0.0),
     (575,  *_d(0.18, -0.50, _f + 1.60), _n + 358, -8.0, 0.0),
-    (588,  *_d(0.10, 0.20, _f + 1.40), _n + 356, -11.0, 0.0),
-    (610,  *_d(-0.04, 1.02, 1.60), 454.5, -11.5, 0.0),
-    (626,  -0.44, 1.92, 1.63, 453.0, -11.0, 0.0),
-    (641,  -0.54, 2.80, 1.64, 451.5, -11.0, 0.0),
+    (589,  *_d(0.10, 0.20, _f + 1.40), _n + 356, -11.0, 0.0),
+    (609,  *_d(-0.04, 1.02, 1.60), 454.5, -11.5, 0.0),
+    (624,  -0.44, 1.92, 1.63, 453.0, -11.0, 0.0),
+    (643,  -0.54, 2.80, 1.64, 451.5, -11.0, 0.0),
     # stop at the kerb, plant both feet, only then look down
-    (652,  -0.60, 3.50, 1.64, 450.0, -11.0, 0.0),
+    (655,  -0.60, 3.50, 1.64, 450.0, -11.0, 0.0),
     (664,  -0.62, 3.80, 1.63, 450.0, -11.0, 0.0),
     (684,  -0.62, 3.80, 1.63, 450.0, -13.0, 0.0),
     (731,  -0.62, 3.88, 1.47, 450.0, -83.0, -1.0),
@@ -166,7 +166,7 @@ def cam_keys():
     """CAM with a short dwell around every hero beat (no smear in the stills)."""
     out = []
     for row in CAM:
-        out += [(row[0] + d, *row[1:]) for d in ((-HOLD, 0, HOLD) if row[0] in SHOTS else (-5, 0, 4) if row[0] == INTERIOR[3] else (-2, 0, 2) if row[0] in INTERIOR[1:3] else (0,))]
+        out += [(row[0] + d, *row[1:]) for d in ((-HOLD, 0, HOLD) if row[0] in SHOTS else (-5, 0, 4) if row[0] == INTERIOR[3] else (-3, 0, 4) if row[0] in INTERIOR[1:3] else (0,))]
     return out
 
 

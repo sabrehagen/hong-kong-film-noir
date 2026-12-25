@@ -55,11 +55,11 @@ LIGHTS = [
     ("corridor_b", "POINT", H(*W.corridor(4.2), 2.26), None, 90, (1, .60, .235), .10, {}),
     ("corridor_c", "POINT", H(*W.corridor(7.6), 2.26), None, 120, (1, .60, .235), .10, {}),
     ("rear_bowl", "POINT", H(.90, 5.20, 2.40), None, 74, (1, .58, .235), .08, {}),
-    ("kitchen_strip", "AREA", H(W.REAR[0] + .270, 4.43, 1.643), H(W.REAR[0] + .235, 4.43, 0), 60, (1, .66, .32), (.05, 1.18), dict(spread=165)),
+    ("kitchen_strip", "AREA", H(W.REAR[0] + .270, 4.43, 1.643), H(W.REAR[0] + .235, 4.43, 0), 46, (1, .66, .32), (.05, 1.18), dict(spread=165)),
     ("living_sconce", "POINT", H(4.80, 3.345, 1.64), None, 34, (1, .56, .215), .035, {}),
     ("lamp_window", "POINT", H(1.90, .56, 1.34), None, 135, (1, .56, .215), .06, {}),
     ("lamp_chair", "POINT", H(3.88, .52, 1.06), None, 52, (1, .56, .215), .06, {}),
-    ("living_bowl", "POINT", H(3.25, 1.95, 2.40), None, 58, (1, .60, .25), .10, {}),
+    ("living_bowl", "POINT", H(3.25, 1.95, 2.40), None, 92, (1, .60, .25), .10, {}),
     ("nook_pendant", "POINT", H(6.30, 2.74, 1.62), None, 5.0, (1, .56, .22), .05, {}),
     # traffic
     ("kf_beam_l", "SPOT", (2.42, .55, .76), (9, 1.2, -.6), 120, (1, .84, .58), .07, dict(cone=70, parent="TAXI_KF3627")),

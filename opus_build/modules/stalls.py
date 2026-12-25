@@ -258,10 +258,9 @@ def near_stall(coll, parts):
     for x, y, z in ((1.97, 3.05, 1.93), (1.98, 2.74, 1.88), (2.12, 2.48, 1.92), (cx + .15, cy + .1, 1.98), (cx + .95, cy + .1, 1.96)):
         bulb(g, x, y, z, 2.32)
     bulb(g, -.28, 1.69, 4.88, 5.36)                           # naked bulb on the end of the balcony batten (L_kerb_bulb)
-    for x, k in ((-3.0, 1.0), (-1.05, .8), (1.7, 1.0)):       # twin-tube fittings on a catenary across the pavement, above every frame line
-        g.box((x, 4.05, 4.86), (.20, 1.9 * k, .05), M("enamel_cream"), bev=.006)
-        for s in (-1, 1):
-            g.cyl((x + s * .055, 4.05 - .90 * k, 4.805), (x + s * .055, 4.05 + .90 * k, 4.805), .019, M("tube_warm"), 10)
+    for x, k in ((-3.0, 1.0), (-1.05, .8), (1.7, 1.0)):       # opal-bottomed fittings on a catenary across the pavement, above every frame line
+        g.box((x, 4.05, 4.87), (.62, 1.9 * k, .07), M("enamel_cream"), bev=.010)
+        g.quad((x - .28, 4.05 - .90 * k, 4.832), (x - .28, 4.05 + .90 * k, 4.832), (x + .28, 4.05 + .90 * k, 4.832), (x + .28, 4.05 - .90 * k, 4.832), M("lamp_diffuser"))
         g.cyl((x, 4.05 - .8 * k, 4.88), (x, 4.05 - .8 * k, 5.32), .004, M("cable"), 5); g.cyl((x, 4.05 + .8 * k, 4.88), (x, 4.05 + .8 * k, 5.32), .004, M("cable"), 5)
     for y in (3.35, 4.75):
         g.tube([(-7.0, y, 5.46), (-3.0, y, 5.32), (1.7, y, 5.32), (6.0, y, 5.46)], .005, M("cable"), 5)

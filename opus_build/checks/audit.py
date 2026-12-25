@@ -254,6 +254,27 @@ info.update(hooded_figures=len(hood_), hood_hair_pokes=sum(v[0] for v in hood_.v
 check("hair never pokes through a hood (every hooded figure, every stride pose, >= 2 mm of cover)", len(hood_) >= 7 and all(v[0] == 0 and v[1] >= .002 for v in hood_.values()), {k: (v[0], round(v[1] * 1000, 1)) for k, v in hood_.items()})
 check("hoods turn with the heads inside them (opening within 12 deg of the face)", all(v[2] <= 12 for v in hood_.values()), {k: round(v[2], 1) for k, v in hood_.items()})
 
+def layer_pokes(me):
+    """Vertices of the clothes underneath that lie outside the rain sheet (seen from the body's axis), over every stride pose."""
+    mat = np.empty(len(me.polygons), np.int32); me.polygons.foreach_get("material_index", mat)
+    name = [m.name if m else "" for m in me.materials]
+    of = lambda t: [tuple(me.polygons[int(i)].vertices) for i in np.where(np.isin(mat, [i for i, n in enumerate(name) if t(n)]))[0]]
+    cloth_, under, n = of(lambda s: s.startswith("pon_")), of(lambda s: s == "jumper"), 0
+    for b in (me.shape_keys.key_blocks if me.shape_keys else [me]):
+        d = b.data if me.shape_keys else b.vertices
+        a = np.empty(len(d) * 3, np.float32); d.foreach_get("co", a); a = a.reshape(-1, 3)
+        tree = BVHTree.FromPolygons(a.tolist(), cloth_)
+        for p in a[sorted({i for f in under for i in f})]:
+            v = Vector((p[0], p[1], 0))
+            q = tree.ray_cast(Vector((0, 0, p[2])), v.normalized())
+            n += bool(q[0] and q[3] < v.length)
+    return n
+
+
+pokes = {m.name: layer_pokes(m) for m in meshes if m.name.startswith("person_")}
+info["clothing_pokes"] = sum(pokes.values())
+check("nothing worn underneath cuts through a poncho (every figure, every stride pose)", len(pokes) >= 12 and not any(pokes.values()), {k: v for k, v in pokes.items() if v} or f"{len(pokes)} figures")
+
 # --- Whole-film sweep, one evaluation per frame, cut into slices that run side by side (checks/sweep.py) ---
 # Footprints are the real meshes: support functions of every vertex, not circles or boxes.
 import pickle, subprocess, tempfile, time
@@ -310,7 +331,9 @@ check("0 umbrella-awning/tarp/sign intersections (triangle test)", not hit_, sor
 info.update(pov_leg_furniture_hits=len(leg_hit), door_furniture_hits=len(door_hit), pov_leg_door_hits=len(door_leg))
 check(f"0 POV leg/boot intersections with furniture, stalls, rails and walls, {W.FRAMES} frames", not leg_hit, sorted(leg_hit.items()))
 check("0 door leaf intersections with furniture and walls through both swings", not door_hit, sorted(door_hit.items()))
-check("0 door leaf intersections with the POV legs", not door_leg, sorted(door_leg.items()))
+info.update(partition_frames_moving=R["fly_moved"], partition_frames_seen_moving=len(R["fly_seen"]))
+check("the flown hall partition moves only while it is out of the camera's view (65 x 37 rays, every frame of the move)", R["fly_moved"] >= 20 and not R["fly_seen"], sorted(R["fly_seen"].items())[:6] or f"{R['fly_moved']} frames of travel")
+check("0 door leaf or partition intersections with the POV legs", not door_leg, sorted(door_leg.items()))
 # seated opening: cast a screen grid and count what is really trouser on camera
 knee = {}
 room = []                                                    # what can stand between a seated eye and his own knees
