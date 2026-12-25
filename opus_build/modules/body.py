@@ -42,8 +42,8 @@ def boot(side):
         d = r - c
         d[:, 2] = 0
         d /= np.linalg.norm(d, axis=1, keepdims=True)
-        return r + d * (amp * np.tanh(4 * np.sin(ang * 19)))[:, None]
-    P = [lug(.98, lambda p: toe(p), .0), lug(1.030, lambda p: .002 + toe(p), .0042), lug(1.050, lambda p: .016 + toe(p), .0042), lug(1.054, lambda p: .0195 + toe(p), .0008), lug(1.062, lambda p: .024 + toe(p), .0),
+        return r + d * (amp * np.tanh(5 * np.sin(ang * 27)))[:, None]
+    P = [lug(.98, lambda p: toe(p), .0), lug(1.035, lambda p: .002 + toe(p), .0046), lug(1.056, lambda p: .016 + toe(p), .0046), lug(1.060, lambda p: .0205 + toe(p), .0010), lug(1.064, lambda p: .024 + toe(p), .0),
          lug(1.066, lambda p: .029 + toe(p), .0), lug(1.050, lambda p: .0335 + toe(p), .0), lug(.99, lambda p: .035 + toe(p), .0)]
     g.grid(np.array(P).transpose(1, 0, 2), Rb, closed_u=True)
     st = np.array(ring(1.035, lambda p: .0352 + toe(p)))
@@ -128,7 +128,16 @@ def boot(side):
     for sg in (-1, 1):                                       # bow and tails
         g.tube([(0, y, z + .011), (sg * .018, y + .010, z + .017), (sg * .034, y + .004, z + .008), (sg * .022, y - .006, z + .010), (0, y, z + .011)], .0027, Lc, 8)
         g.tube([(0, y, z + .011), (sg * .012, y + .020, z + .010), (sg * .020, y + .040, z - .004)], .0027, Lc, 8)
-    g.tube([(.020 * math.cos(a), .070 + .026 * math.sin(a), .150) for a in np.linspace(0, 2 * math.pi, 20, endpoint=False)], .007, Ms, 8, closed=True)
+    sh = []                                                   # high shaft with a padded, quilted collar
+    for i in range(40):
+        a = 2 * math.pi * i / 40
+        row = []
+        for t in np.linspace(0, 1, 12):
+            pad_ = .0030 * abs(math.sin(t * 3 * math.pi)) * (t > .30)
+            row.append(((.0405 + .0015 * t + pad_) * math.cos(a), .080 - .008 * t + (.050 - .004 * t + pad_) * math.sin(a), .098 + .092 * t + .012 * t * math.sin(a)))
+        sh.append(row)
+    g.grid(sh, B, closed_u=True)
+    g.tube([(p[-1][0] * .97, p[-1][1], p[-1][2]) for p in sh], .0062, Ms, 8, closed=True)
     for a in g.v:                                            # broad trail last: a third wider, blunter in the toe
         t = np.clip((a[:, 1] / L - .55) / .45, 0, 1)
         a[:, 0] *= 1.27 + .10 * t * (1 - t) * 4 * .5
@@ -137,6 +146,7 @@ def boot(side):
 
 
 NA, NZ = 132, 224                                         # columns round the leg, rows up it
+CUFF = {-1: .128, 1: .108}                                # hem height at rest: both boots show laces, tongue and collar
 KNEE = .52                                                # rest-pose knee height above the sole
 
 
@@ -146,7 +156,7 @@ def creases(seed, n=64):
     r = random.Random(int(seed * 100))
     F = []
     for _ in range(int(n * .40)):                             # stacked on the boot, never quite level, never all the way round
-        F.append((r.uniform(0, 6.283), r.uniform(.085, .30) ** 1.0, r.gauss(0, .30), r.uniform(.05, .13), r.uniform(.0060, .0115), r.uniform(.0050, .0125)))
+        F.append((r.uniform(0, 6.283), r.uniform(.125, .33) ** 1.0, r.gauss(0, .30), r.uniform(.05, .13), r.uniform(.0060, .0115), r.uniform(.0050, .0125)))
     for _ in range(int(n * .32)):                             # drag lines, steep, spiralling off the knee
         up = r.random() < .55
         F.append((r.uniform(0, 6.283), r.uniform(.58, .84) if up else r.uniform(.30, .47), r.choice((-1, 1)) * r.uniform(.55, 1.25), r.uniform(.09, .22), r.uniform(.0085, .0170), r.uniform(.0045, .0105)))
@@ -158,7 +168,7 @@ def creases(seed, n=64):
 def leg_cloth(side, seed):
     """One continuous baggy trouser leg in rest pose: drape, creases, seams, stacked cuff."""
     n, m = NA, NZ
-    z0, z1 = .072, .99
+    z0, z1 = CUFF[side], .99
     F = np.array(creases(seed))
     A, Z = np.meshgrid(2 * np.pi * np.arange(n) / n, z0 + (z1 - z0) * np.arange(m) / (m - 1), indexing="ij")
     R0 = .078
@@ -212,7 +222,7 @@ def pocket(g, P, side, z0_, z1_, seed):
     """Bellows cargo pocket on the outseam: pleated bag with a box pleat, bartacks, and a square flap whose
     corners curl. Everything is laid on the cloth, so it takes the leg's own folds."""
     n, m = P.shape[:2]
-    J = lambda z: int(round((z - .072) / (.99 - .072) * (m - 1)))
+    J = lambda z: int(round((z - CUFF[side]) / (.99 - CUFF[side]) * (m - 1)))
     c = int(round((.085 if side > 0 else .5 - .085) * n))     # a hand above the knee, on the outseam
     tw, st = M("twill"), M("stitch")
     ctr = P.mean(0)

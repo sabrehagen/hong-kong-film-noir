@@ -156,10 +156,15 @@ def make(name, s):
         if r["neon"]:                                     # tube-lit enamel inside each stroke, hottest by the glass
             hard = (m > .5).astype(np.uint8)
             dist = cv2.distanceTransform(hard, cv2.DIST_L2, 5) / ppm
-            strokes = np.maximum(strokes, hard * (.40 + .60 * np.exp(-dist / .016)))
+            big = r["h"] > .4
+            strokes = np.maximum(strokes, hard * (.40 + .60 * np.exp(-(np.minimum(dist, np.abs(dist - .034)) if big else dist) / .016)))
             p2 = 1400 / s["w"]
             mm = cv2.GaussianBlur(rows_mask(s, r, p2), (0, 0), 1.2)
-            cs, _ = cv2.findContours((mm > 118).astype(np.uint8), cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE)
+            lit_ = (mm > 118).astype(np.uint8)
+            dt = cv2.GaussianBlur(cv2.distanceTransform(lit_, cv2.DIST_L2, 5) / p2, (0, 0), 1.0)
+            cs = list(cv2.findContours(lit_, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE)[0])
+            if big:                                           # a second run of tube inside every stroke that has room for it
+                cs += [c for c in cv2.findContours((dt > .034).astype(np.uint8), cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE)[0] if len(c) > 60]
             for c in cs:
                 c = c[:, 0].astype(np.float64)
                 if len(c) < 24:

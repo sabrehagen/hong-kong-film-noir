@@ -130,7 +130,7 @@ def spray(coll):
     g = Geo()
     for side in (1, -1):
         plume(g, -1.385, side, 40 + side, .34)
-    adopt(root, [g.obj("SPRAY_wake_ld", coll), volume(coll, "SPRAY_mist_ld", "spray", (-2.35, 0, .20), (1.7, 1.9, .42)), plume_vdb(coll, "EXHAUST_LD7281", "smoke2", "exhaust_vdb", T(-2.46, .50, .24) @ Ry(-64) @ S(1.25, 1.9, 1), 1.75), plume_vdb(coll, "EXHAUST_LD7281_b", "smoke", "exhaust_vdb", T(-2.60, .42, .16) @ Ry(-76) @ S(1.6, 1.8, 1), 2.3)])
+    adopt(root, [g.obj("SPRAY_wake_ld", coll), volume(coll, "SPRAY_mist_ld", "spray", (-2.35, 0, .20), (1.7, 1.9, .42)), plume_vdb(coll, "EXHAUST_LD7281", "smoke2", "exhaust_vdb", T(-2.46, .50, .22) @ Ry(-76) @ S(.80, 1.5, 1), 1.25), plume_vdb(coll, "EXHAUST_LD7281_b", "smoke", "exhaust_vdb", T(-2.60, .42, .14) @ Ry(-84) @ S(.85, 1.7, 1), 1.7)])
 
 
 def plume_vdb(coll, name, src, mat, m, h):
@@ -157,17 +157,20 @@ def shear(x, y):
 
 
 def steam(coll):
-    """One plume per pot, banking as it meets the canvas; a wisp from the kettle in #408."""
+    """Thin plumes off every pot that lean with the draught as soon as they leave the lid, then roll out flat and drift
+    along under the canvas; a wisp from the kettle in #408. Nothing stands up as a column in front of the menu."""
     cx, cy = W.CART_N
-    for i, (x, y, h, w, ang, sx, sy, mt) in enumerate(((cx - .10, cy + .10, 1.24, 1.45, 20, -.20, .30, "steam_vdb"), (cx - .56, cy + .15, 1.12, 1.25, 140, -.16, .22, "steam_vdb"), (cx + .62, cy + .20, 1.10, 1.10, 250, -.06, .20, "steam_vdb_thin"), (cx - .28, cy + .02, 1.34, 1.60, 300, -.26, .36, "steam_vdb_thin"))):
-        plume_vdb(coll, f"STEAM_near_{i}", "smoke2" if i != 2 else "smoke", mt, T(x, y, .98) @ shear(sx, sy) @ S(w, w, 1) @ Rz(ang), h)
-    for i, (x, y, ang, k) in enumerate(((cx - .35, cy + .30, 100, 1.5), (cx - .85, cy + .55, 200, 1.3))):      # rolled out flat under the awning
-        plume_vdb(coll, f"STEAM_near_bank_{i}", "smoke2", "steam_vdb_thin", T(x + .5, y - .1, 2.12 + .05 * i) @ Rz(ang) @ Ry(72) @ S(1.0, 1.6, 1), k)
+    for i, (dx, dy, h, w, ang, sx, sy, mt) in enumerate(((-.10, .10, .95, 1.55, 20, -.62, .58, "steam_vdb"), (-.56, .15, .82, 1.35, 140, -.50, .44, "steam_vdb"), (.62, .20, .78, 1.15, 250, -.34, .46, "steam_vdb_thin"),
+                                                         (-.28, .02, 1.05, 1.70, 300, -.85, .74, "steam_vdb_thin"), (.34, -.04, 1.00, 1.50, 80, -.95, .85, "steam_vdb_thin"))):
+        plume_vdb(coll, f"STEAM_near_{i}", "smoke2" if i % 2 == 0 else "smoke", mt, T(cx + dx, cy + dy, .98) @ shear(sx, sy) @ S(w, w, 1) @ Rz(ang), h)
+    for i, (dx, dy, z, ang, k, flat) in enumerate(((.20, .30, 1.86, 152, 1.9, 1.9), (-.10, .62, 2.02, 170, 1.7, 1.6), (-.45, .40, 1.70, 128, 1.5, 1.7))):      # rolled out under the awning, drifting towards the road
+        plume_vdb(coll, f"STEAM_near_bank_{i}", "smoke2" if i != 1 else "smoke", "steam_vdb_thin", T(cx + dx, cy + dy, z) @ Rz(ang) @ Ry(80) @ S(.75, flat, 1), k)
     fx, fy = W.CART_F
-    for i, (x, y, h, w, ang) in enumerate(((fx - .78, fy - .10, 1.25, 1.5, 70), (fx - .36, fy - .16, 1.10, 1.3, 190), (fx - .16, fy - .20, .95, 1.1, 310))):
-        plume_vdb(coll, f"STEAM_far_{i}", "smoke2", "steam_vdb" if i < 2 else "steam_vdb_thin", T(x, y, .98) @ shear(-.12, -.10) @ S(w, w, 1) @ Rz(ang), h)
+    for i, (x, y, h, w, ang) in enumerate(((fx - .78, fy - .10, .95, 1.6, 70), (fx - .36, fy - .16, .85, 1.4, 190), (fx - .16, fy - .20, .80, 1.2, 310))):
+        plume_vdb(coll, f"STEAM_far_{i}", "smoke2" if i != 1 else "smoke", "steam_vdb" if i < 2 else "steam_vdb_thin", T(x, y, .98) @ shear(-.42 + .55 * (i == 2), -.30) @ S(w, w, 1) @ Rz(ang), h)
+    plume_vdb(coll, "STEAM_far_bank", "smoke2", "steam_vdb_thin", T(fx - .1, fy - .35, 1.80) @ Rz(188) @ Ry(80) @ S(.75, 1.7, 1), 1.7)
     plume_vdb(coll, "STEAM_chestnut", "smoke2", "steam_vdb_thin", T(11.35, 2.24, 1.04) @ shear(-.10, .15) @ S(1.4, 1.4, 1), 1.2)
-    k = home_m() @ T(-1.24, 4.81, W.HALL_Z + 1.031) @ Rz(240) @ T(.158, 0, .118)
+    k = home_m() @ T(W.REAR[0] + .41, 4.405, W.HALL_Z + 1.031) @ Rz(240) @ T(.158, 0, .118)
     plume_vdb(coll, "STEAM_kettle", "smoke2", "steam_vdb_thin", k @ shear(.22, .05) @ S(.55, .55, 1), .42)
 
 
@@ -177,8 +180,8 @@ def home_m():
 
 
 def build(coll):
-    streaks("RAIN_near", coll, 9000, ((-7.5, 9), (-.5, 9.5)), 1, .00045, .00085, .10, .24)
-    streaks("RAIN_mid", coll, 26000, ((-13, 24), (3, 13.6)), 2, .0009, .0016, .16, .36)
+    streaks("RAIN_near", coll, 12000, ((-7.5, 9), (-.5, 9.5)), 1, .00045, .00085, .10, .24)
+    streaks("RAIN_mid", coll, 34000, ((-13, 24), (3, 13.6)), 2, .0009, .0016, .16, .36)
     streaks("RAIN_far", coll, 16000, ((20, 62), (1, 13.6)), 3, .0020, .0034, .30, .60)
     streaks("RAIN_west", coll, 5000, ((-16, -3.5), (-1.5, 4)), 4, .0008, .0014, .14, .30)
     steam(coll)
@@ -186,4 +189,5 @@ def build(coll):
     volume(coll, "STEAM_near_air", "steam_b", (cx - .45, cy + .32, 1.62), (1.9, 1.3, 1.45))
     volume(coll, "STEAM_far_air", "steam_b", (W.CART_F[0] - .62, W.CART_F[1] - .02, 1.66), (1.9, 1.35, 1.55))
     volume(coll, "MIST_street", "mist", (105, 60, 60), (620, 400, 121))
+    volume(coll, "MIST_canyon", "mist_far", (190, 7, 40), (290, 260, 81))      # beyond 45 m the rain itself closes in
     spray(coll)

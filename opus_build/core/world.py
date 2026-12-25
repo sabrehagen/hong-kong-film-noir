@@ -30,9 +30,11 @@ WALL_N = CORNER_U * U[1]              # near building line (y)
 X0, X1 = -34.0, 92.0                  # built extent of the street
 
 DOOR_X, DOOR_H, PORCH = (-1.50, 1.02), 2.32, 0.36       # opening along the wall (interior left is +X)
-LEAF, SWING = 1.03, 89.0              # the narrow green door hangs on the interior left and swings in
-SLIDE = 0.76                          # the rest is a two-panel papered screen that telescopes into the right-hand wall
-HALL_X, ARCH_X = (-1.97, 1.13), (-0.69, 0.99)      # foyer and fretwork arch
+LEAF, SWING, JAMB = 1.03, 89.0, 0.875  # the narrow green door hangs on the interior left (hinge at JAMB) and swings in
+HALL_X, ARCH_X = (-1.97, 1.10), (-0.31, 1.03)      # tiled foyer and fretwork arch
+HALL_N = -0.38                        # papered partition that makes the foyer a narrow hall with the green door dead centre
+FIRE = 26.0                           # how far the corridor fire door stands open, degrees
+FLY = ((434, 446), (1692, 1706), 3.0)  # it is a flown set wall: up while he glances at the key dish, down again while he is in the window room
 STEPS = (-1.24, 1.72)                 # stone steps, extent along the wall (frontage u)
 SEAT = dict(hip=(1.70, 1.42, .50), feet=(2.25, .125), stool=.18, back=(2.06, .115), draw=((133, 147), (141, 156)), rise=(152, 206), sit=(1748, 1786), centre=(1.665, 1.42))
 # eyes: (first frame of closing, frames to close, frames held, frames to open); none within 12 frames of a hero beat
@@ -40,8 +42,8 @@ BLINKS = ((41, 4, 1, 6), (108, 4, 1, 6), (196, 4, 1, 6), (292, 4, 1, 6), (392, 4
 # --- #408, in frontage space: X = -u (interior left), Y = -v (into the building) ---
 FOYER = (0.45, 3.55)                  # y range, door frame to fretwork arch
 LIVING = (1.175, 0.30, 5.40, 3.55)     # x0, y0, x1, y1: window room
-REAR = (-1.65, 3.67, 4.35, 7.95)      # kitchenette side, open to the living room
-OPENING = (1.95, 4.30)                # broad opening between the two (x range)
+REAR = (-1.22, 3.67, 4.35, 7.95)      # kitchenette side, open to the living room
+OPENING = (2.15, 4.30)                # broad opening between the two (x range)
 NOOK = (5.50, 1.90, 7.35, 3.62)       # dining nook behind the lattice screen
 WINDOWS = ((1.80, 1.32, 3.14, 2.74), (3.36, 1.32, 5.22, 2.74))
 CEIL = 2.62
@@ -52,6 +54,12 @@ ALLEY = (-2.9, 0.35)                  # gap in the far side frontage
 def home(x, y, z=0.0):
     """Interior/frontage coordinates to world."""
     return door(-x, -y, z)
+
+
+def corridor(s):
+    """Middle of the diagonal common corridor, s metres in (interior x, y)."""
+    c, q = math.cos(math.radians(46)), math.sin(math.radians(46))
+    return HALL_X[0] - .10 - q * s + c * .70, .92 + c * s + q * .70
 
 
 def door(u, v, z=0.0):
@@ -89,15 +97,17 @@ CAM = [
     (184,  *_h(2.14, 1.48, 1.34), _n + 92, -27.0, 0.0),
     (206,  *_h(2.10, 1.52, 1.61), _n + 98, -9.0, 0.0),
     (214,  *_h(2.10, 1.56, 1.62), _n + 102, -7.0, 0.0),
-    (237,  *_h(2.34, 2.40, 1.62), _n + 146, -5.0, 0.0),
-    (263,  *_h(2.60, 3.60, 1.62), _n + 184, -4.0, 0.0),
-    (296,  *_h(1.86, 5.02, 1.62), _n + 243, -4.0, 0.0),
-    (328,  *_h(0.80, 6.18, 1.62), _n + 303, -5.0, 0.0),
-    (355,  *_h(0.30, 7.05, 1.55), _n + 356.2, -5.2, 0.0),
-    (387,  *_h(0.30, 5.75, 1.58), _n + 359, -6.0, 0.0),
-    (420,  *_h(0.40, 4.25, 1.52), _n + 360, -7.4, 0.0),
-    (447,  *_h(0.27, 3.68, 1.49), _n + 358, -6.8, 0.0),
-    (470,  *_h(0.15, 3.30, 1.46), _n + 356.5, -6.0, 0.0),
+    (237,  *_h(2.44, 2.40, 1.62), _n + 146, -5.0, 0.0),
+    (263,  *_h(2.72, 3.60, 1.62), _n + 184, -4.0, 0.0),
+    (296,  *_h(2.30, 5.20, 1.62), _n + 243, -4.0, 0.0),
+    (328,  *_h(1.22, 6.32, 1.61), _n + 306, -5.0, 0.0),
+    (355,  *_h(0.44, 6.55, 1.55), _n + 358.2, -5.8, 0.0),
+    (387,  *_h(0.38, 5.40, 1.58), _n + 359, -6.0, 0.0),
+    (420,  *_h(0.35, 4.20, 1.52), _n + 360, -7.4, 0.0),
+    # a glance down left at the keys on the chest while the door lets itself open
+    (433,  *_h(0.34, 3.98, 1.54), _n + 388, -22.0, 0.0),
+    (446,  *_h(0.27, 3.66, 1.52), _n + 387, -20.0, 0.0),
+    (470,  *_h(0.17, 3.46, 1.42), _n + 357.4, -7.2, 0.0),
     (505,  *_h(-0.08, 2.74, 1.56), _n + 358.5, -5.4, 0.0),
     # out through the door
     (540,  *_h(-0.22, 2.10, 1.60), _n + 360, -4.6, 0.0),
@@ -130,10 +140,10 @@ CAM = [
     (1468, *_d(0.08, 0.36, 1.80), _n + 180, -5.0, 0.0),
     (1494, *_d(0.05, -0.28, _f + 1.59), _n + 180, -4.0, 0.0),
     (1540, *_h(0.08, 2.30, 1.62), _n + 180, -4.0, 0.0),
-    (1578, *_h(0.22, 3.90, 1.62), _n + 174, -4.0, 0.0),
-    (1618, *_h(0.85, 4.90, 1.62), _n + 128, -4.0, 0.0),
-    (1652, *_h(2.42, 4.75, 1.62), _n + 60, -4.0, 0.0),
-    (1688, *_h(2.66, 3.56, 1.62), _n + 6, -4.0, 0.0),
+    (1578, *_h(0.34, 3.90, 1.62), _n + 174, -4.0, 0.0),
+    (1618, *_h(0.95, 5.10, 1.62), _n + 128, -4.0, 0.0),
+    (1652, *_h(2.45, 5.00, 1.62), _n + 60, -4.0, 0.0),
+    (1688, *_h(2.74, 3.56, 1.62), _n + 6, -4.0, 0.0),
     (1722, *_h(2.42, 2.34, 1.62), _n + 10, -5.0, 0.0),
     (1748, *_h(2.10, 1.54, 1.56), _n + 64, -9.0, 0.0),
     (1768, *_h(2.00, 1.44, 1.14), _n + 80, -24.0, 0.0),
@@ -156,7 +166,7 @@ def cam_keys():
     """CAM with a short dwell around every hero beat (no smear in the stills)."""
     out = []
     for row in CAM:
-        out += [(row[0] + d, *row[1:]) for d in ((-HOLD, 0, HOLD) if row[0] in SHOTS else (-2, 0, 2) if row[0] in INTERIOR[1:3] else (0,))]
+        out += [(row[0] + d, *row[1:]) for d in ((-HOLD, 0, HOLD) if row[0] in SHOTS else (-5, 0, 4) if row[0] == INTERIOR[3] else (-2, 0, 2) if row[0] in INTERIOR[1:3] else (0,))]
     return out
 
 

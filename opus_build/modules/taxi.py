@@ -104,13 +104,16 @@ def s_of_x(x):
     return float(ip(-x, -OP[_flank, 0], OS[_flank]))
 
 
+ZT = np.polyfit([-2.30, -1.9, -1.4, -.8, 0, .8, 1.3, 1.7, 2.0, 2.2], [1.008, 1.013, 1.015, 1.015, 1.013, 1.004, .990, .970, .946, .926], 4)
+
+
 def zt(x):
-    """Shoulder height: high boot, straight waist, bonnet falling gently to the lamps."""
-    return ip(x, [-2.41, -2.36, -2.22, -1.90, -1.62, -1.40, .80, .98, 1.10, 1.55, 2.00, 2.18, 2.26], [.985, 1.030, 1.052, 1.066, 1.040, 1.010, 1.004, 1.036, 1.040, 1.012, .952, .912, .885])
+    """Shoulder height: one unbroken line from boot to lamps, dead straight along the doors, dropping over the bonnet."""
+    return float(np.polyval(ZT, x)) - .55 * max(0, x - 2.02) ** 2 - .9 * max(0, -2.24 - x) ** 1.6
 
 
 INSET = [(.140, .006), (.078, -.001), (.036, -.013), (.012, -.042)]              # shoulder roll: (inward, down)
-SIDE = [(.90, .003), (.82, .0), (.74, -.001), (.66, .0), (.58, .0), (.50, .001), (.425, .004), (.355, .011), (.300, .022), (.262, .045), (.240, .11)]
+SIDE = [(.905, .006), (.880, .0015), (.862, -.0035), (.80, -.001), (.72, -.001), (.64, .0), (.58, .0), (.50, .001), (.425, .004), (.355, .011), (.300, .022), (.262, .045), (.240, .11)]
 
 
 def side_in(x, z):
@@ -121,6 +124,26 @@ def side_in(x, z):
 def side_y(x, z):
     p, _ = at(s_of_x(x))
     return p[1] - side_in(x, z)
+
+
+def lamp_holes(v, f):
+    """Cut the four lamp openings out of the finished skin, straight along the bezels."""
+    import bmesh
+    bm = bmesh.new()
+    vs = [bm.verts.new(p) for p in v]
+    for q in f:
+        bm.faces.new([vs[i] for i in q])
+    for nose, y0, y1, z0, z1 in ((True, .404, .734, .676, .858), (False, .304, .820, .678, .880)):
+        for sg in (1, -1):
+            end = lambda p, m: (p.x > 1.9 if nose else p.x < -2.2) and y0 - m < sg * p.y < y1 + m and z0 - m < p.z < z1 + m
+            for co, no in (((0, sg * y0, 0), (0, 1, 0)), ((0, sg * y1, 0), (0, 1, 0)), ((0, 0, z0), (0, 0, 1)), ((0, 0, z1), (0, 0, 1))):
+                fs = [q for q in bm.faces if end(q.calc_center_median(), .08)]
+                bmesh.ops.bisect_plane(bm, geom=list({e for q in fs for e in (*q.verts, *q.edges)}) + fs, plane_co=co, plane_no=no, dist=1e-5)
+            bmesh.ops.delete(bm, geom=[q for q in bm.faces if end(q.calc_center_median(), 0)], context="FACES")
+    bm.verts.index_update()
+    out = np.array([p.co for p in bm.verts]), [tuple(p.index for p in q.verts) for q in bm.faces]
+    bm.free()
+    return out
 
 
 def tub(g):
@@ -136,7 +159,7 @@ def tub(g):
         half = [(q[0], q[1] * f, z0 + INSET[0][1] + crown(f)) for f in (0, .34, .68)]
         half += [(*(p - n * d), z0 + h) for d, h in INSET]
         for z, d in SIDE:
-            half.append((*(p - n * d), min(z, z0 - .075) if z > .8 else z))
+            half.append((*(p - n * d), min(z, z0 - .060) if z > .89 else z))
         half = [(x, max(y, 0), z) for x, y, z in half]
         rows.append([(x, -y, z) for x, y, z in half[::-1][:-1]] + half)
     P = np.array(rows)
@@ -156,7 +179,7 @@ def tub(g):
         mask &= ~(inside[:-1, :-1] | inside[1:, :-1] | inside[1:, 1:] | inside[:-1, 1:])
     c = (P[:-1, :-1] + P[1:, 1:]) / 2                         # open deck under the cabin
     mask &= ~((c[..., 0] > -1.66) & (c[..., 0] < .82) & (np.abs(c[..., 1]) < .70) & (c[..., 2] > .97))
-    v, f = subd(P, mask, 2)
+    v, f = lamp_holes(*subd(P, mask, 2))
     g.add(v, [q[::-1] for q in f], M("taxi_red"), None, True)
     bk = M("trim_black")
     for ax in (AX_F, AX_R):                                   # rolled lips and dark wells
@@ -168,6 +191,9 @@ def tub(g):
             g.tube(pts, .0080, M("taxi_red"), 8)
             g.lathe([(R_ARCH - .010, 0), (R_ARCH - .010, .34), (.0001, .34)], bk, 36, T(ax, sg * .828, WR) @ Rx(90 * sg))
     g.box((0, 0, .275), (4.0, 1.42, .06), bk)
+    for sg in (1, -1):                                        # chassis rails and the exhaust: daylight under the sills is a hand high, no more
+        g.box((-.02, sg * .640, .195), (1.98, .07, .125), bk, bev=.008)
+    g.box((-.10, 0, .205), (2.6, .30, .10), bk, bev=.01)
 
 
 def slab(g, y0, y1, z0, z1, off, dep, mat, tail=False, n=None, edge=.006, mm=None, slope=0.0):
@@ -325,6 +351,20 @@ def cabin(g):
         g.tube([(x, q, Z0 + (ZR - Z0) * z) for x, q in zip(lv, i)], .0007, M("seat_dark"), 4)
 
 
+def bowl(g, m, hw, hh, dep, mat):
+    """Rectangular reflector well: a stepped paraboloid opening towards local +Z, rim in the plane z = dep."""
+    rows, uv = [], []
+    for i in range(29):
+        u = -1 + i / 14
+        row, q = [], []
+        for j in range(21):
+            v = -1 + j / 10
+            rr = max(abs(u) ** 2.6 + abs(v) ** 2.6, 1e-9) ** (1 / 2.6)
+            row.append((u * hw, v * hh, dep * min(1, rr) ** 2 + .0010 * math.floor(rr * 5))); q.append((u, v))
+        rows.append(row); uv.append(q)
+    g.grid(rows, M(mat), M=m, uv=uv)
+
+
 def badge(g, m, k=1.0):
     ch = M("chrome")
     for a, b, dz in ((.046, .031, 0), (.017, .031, 0), (.041, .012, .013)):
@@ -354,7 +394,7 @@ def body():
         for sg in (1, -1):
             y = side_y(xh, .845)
             g.box((xh, sg * (y - .001), .845), (.168, .010, .056), bk, bev=.004)
-            g.tube([(xh - .070, sg * (y + .006), .850), (xh - .060, sg * (y + .020), .852), (xh + .060, sg * (y + .020), .852), (xh + .070, sg * (y + .006), .850)], .0105, ch, 8)
+            g.tube([(xh - .070, sg * (y + .006), .850), (xh - .058, sg * (y + .022), .852), (xh + .058, sg * (y + .022), .852), (xh + .070, sg * (y + .006), .850)], .0120, ch, 10)
     for sg in (1, -1):                                        # bonnet and boot lid gaps on the shoulder, side repeaters
         g.tube([(x, sg * (at(s_of_x(x))[0][1] - .118), zt(x) + .0045) for x in np.linspace(.99, 1.93, 18)] + [(2.04, sg * .66, zt(2.04) + .006), (2.115, sg * .56, zt(2.115) + .008), (2.150, sg * .34, zt(2.150) + .016), (2.158, 0, zt(2.158) + .022)], .0028, bk, 5)
         g.tube([(x, sg * (at(s_of_x(x))[0][1] - .100), zt(x) + .0025) for x in np.linspace(-1.86, -2.10, 7)] + [(-2.26, sg * .62, zt(-2.26) + .002), (-2.300, sg * .56, zt(-2.30) - .010)], .0028, bk, 5)
@@ -383,35 +423,37 @@ def body():
     for sg in (1, -1):
         slab(g, sg * .392, sg * .812, .662, .673, .030, .06, ch, n=22, edge=.003, slope=-.05); slab(g, sg * .392, sg * .812, .861, .872, .020, .06, ch, n=22, edge=.003, slope=-.05)      # bezel: four sides, open middle
         slab(g, sg * .390, sg * .402, .662, .872, .030, .06, ch, n=3, edge=.002, slope=-.05); slab(g, sg * .736, sg * .744, .662, .872, .030, .06, ch, n=3, edge=.002, slope=-.05)
-        slab(g, sg * .402, sg * .735, .674, .860, .003, .02, M("trim_black"), n=18, edge=.004, slope=-.05)      # back of the housing
-        q0, q1 = at(s_of_y(.568) * sg)
-        Lm = frame(Vector((*q0, .767)), Vector((-q1[1], q1[0], 0)), Vector((0, 0, 1)), Vector((*q1, 0)))
-        rows = []                                             # rectangular reflector: a paraboloid squeezed out to the lens frame, stepped in flutes
-        for i in range(41):
-            u = -1 + i / 20
-            row = []
-            for j in range(25):
-                v = -1 + j / 12
-                rr = math.sqrt((u * .94) ** 2 + (v * .52) ** 2)
-                row.append((u * .164, v * .090, .005 + .019 * min(1, rr) ** 1.7 + .0008 * abs(math.sin(u * 26))))
-            rows.append(row)
-        g.grid(rows, M("head_bowl"), M=Lm, uv=[[(-1 + i / 20, -1 + j / 12) for j in range(25)] for i in range(41)])
-        g.lathe([(.0001, .020), (.0075, .015), (.0085, .0), (.006, -.012), (.0001, -.014)], M("head_bulb"), 14, Lm @ T(0, 0, .010) @ S(1, 1, .6)); g.lathe([(.016, .004), (.014, .009), (.009, .010)], M("chrome"), 16, Lm)
-        g.box((0, .0, .020), (.030, .010, .002), M("chrome"), Lm, bev=.001)
+        slab(g, sg * .398, sg * .738, .670, .864, -.046, .02, M("trim_black"), n=18, edge=.004, slope=-.05)      # back of the housing
+        for yc, hw, lit in ((.482, .078, "head_bowl_hi"), (.648, .084, "head_bowl")):      # main beam inboard, dipped beam outboard, a bulkhead between
+            q0, q1 = at(s_of_y(yc) * sg)
+            Lm = frame(Vector((*(q0 - q1 * .040), .767)), Vector((-q1[1], q1[0], 0)), Vector((0, 0, 1)), Vector((*q1, 0)))
+            bowl(g, Lm, hw, .090, .050, lit)
+            g.lathe([(.0001, .034), (.0060, .030), (.0070, .012), (.0055, .0), (.0001, -.002)], M("head_bulb" if lit == "head_bowl" else "chrome"), 14, Lm); g.lathe([(.016, .002), (.013, .010), (.0085, .012)], M("chrome"), 16, Lm)
+            g.lathe([(.0001, .046), (.0125, .043), (.0140, .034), (.0135, .030)], M("chrome"), 18, Lm, a0=200, a1=340)      # half shield under the filament
+        slab(g, sg * .560, sg * .566, .676, .858, .022, .06, ch, n=3, edge=.001, slope=-.05)
         slab(g, sg * .400, sg * .738, .672, .862, .029, .003, M("lamp_glass"), n=34, edge=.002, slope=-.05)
         slab(g, sg * .742, sg * .8375, .676, .858, .008, .03, M("amber_lens"), n=12, edge=.004, slope=-.05)
-    # --- tail: three-chamber clusters, chrome plate surround
+    # --- tail: bulbs in chrome wells behind ribbed lenses, amber outboard, reversing lamp inboard
     for sg in (1, -1):
-        slab(g, sg * .300, sg * .815, .678, .880, .002, .04, bk, True, n=20, edge=.006)
-        for q, xc in enumerate((.3735, .5365, .6950)):
-            slab(g, sg * (xc - .076), sg * (xc + .076), .782, .868, .012, .02, M("tail_amber" if q == 2 else "tail_lens"), True, n=6, edge=.006)
-            slab(g, sg * (xc - .076), sg * (xc + .076), .688, .776, .012, .02, M("tail_lens"), True, n=6, edge=.006)
-        slab(g, sg * .775, sg * .822, .688, .868, .010, .02, M("tail_lens"), True, n=8, edge=.004)
+        slab(g, sg * .300, sg * .822, .672, .886, -.034, .03, bk, True, n=20, edge=.004)
+        for a, b in ((.300, .306), (.4515, .4575), (.6145, .6205), (.7715, .7775), (.818, .824)):      # bulkheads
+            slab(g, sg * a, sg * b, .674, .884, .010, .050, bk, True, n=2, edge=.001)
+        for z in (.676, .779, .882):
+            slab(g, sg * .300, sg * .822, z - .003, z + .003, .010, .050, bk, True, n=20, edge=.001)
+        for q, (a, b) in enumerate(((.306, .4515), (.4575, .6145), (.6205, .7715))):
+            for up, (z0, z1) in enumerate(((.679, .776), (.782, .879))):
+                kind = ("clear_lens", "bowl_chrome") if (q, up) == (0, 0) else ("tail_amber", "bowl_chrome") if (q, up) == (2, 1) else ("tail_lens", "tail_bowl")
+                yc = (a + b) / 2
+                s = s_of_y(yc, True)
+                p, nn = at(s); p, nn = np.array((p[0], p[1] * sg)), np.array((nn[0], nn[1] * sg))
+                bowl(g, frame(Vector((*(p - nn * .030), (z0 + z1) / 2)), Vector((nn[1], -nn[0], 0)), Vector((0, 0, 1)), Vector((*nn, 0))), (b - a) / 2, (z1 - z0) / 2, .034, kind[1])
+                slab(g, sg * a, sg * b, z0, z1, .009, .003, M(kind[0]), True, n=8, edge=.002)
+        slab(g, sg * .7775, sg * .818, .679, .879, .008, .012, M("tail_lens"), True, n=6, edge=.003)
     slab(g, -.292, .292, .664, .892, .006, .04, ch, True, n=18, edge=.012)
     slab(g, -.262, .262, .690, .866, .0075, .02, bk, True, n=16, edge=.003)
     B = frame(Vector((XR, 0, 0)), Vector((0, -1, 0)), Vector((0, 0, 1)), Vector((-1, 0, 0)))
     badge(g, B @ T(0, .945, -.004), .95)
-    for s, c, w, h, z, o in (("taxi_toyota", -.555, .24, .046, .932, .040), ("taxi_crown", .50, .34, .040, .926, .036), ("taxi_yxs", .60, .17, .046, .652, .036)):
+    for s, c, w, h, z, o in (("taxi_toyota", -.555, .24, .046, .934, .048), ("taxi_crown", .50, .34, .040, .930, .046), ("taxi_yxs", .60, .17, .046, .652, .036)):
         x = lambda q: .058 * (abs(q) / .72) ** 2.5
         n = 6
         g.grid([[(c - w / 2 + w * i / n, z + dz, .004 - x(c - w / 2 + w * i / n)) for dz in (-h / 2, h / 2)] for i in range(n + 1)], M("sg_" + s), M=B, uv=[[(i / n, 0), (i / n, 1)] for i in range(n + 1)])
@@ -445,20 +487,32 @@ def body():
 
 
 def interior(g):
-    sd, bk = M("seat_dark"), M("trim_black")
-    g.box((-1.02, 0, .60), (.55, 1.30, .30), sd, bev=.06); g.box((-1.32, 0, .92), (.16, 1.30, .56), sd, bev=.05)
-    g.box((.66, 0, .86), (.34, 1.42, .20), sd, bev=.05); g.box((-1.60, 0, .90), (.34, 1.40, .08), sd, bev=.02)
+    """What the dome lamp shows through wet glass: tan vinyl under white slip covers, dash, meter, the driver."""
+    sd, bk, vy, cv, ln = M("seat_dark"), M("trim_black"), M("cab_vinyl"), M("cab_cover"), M("cab_lining")
+    g.box((-1.02, 0, .62), (.55, 1.30, .26), vy, bev=.06); g.box((-1.30, 0, .94), (.15, 1.30, .54), vy, T(-1.30, 0, .7) @ Ry(-10) @ T(1.30, 0, -.7), bev=.05); g.box((-1.255, 0, 1.12), (.12, 1.24, .26), cv, T(-1.30, 0, .7) @ Ry(-10) @ T(1.30, 0, -.7), bev=.05)
+    g.box((.66, 0, .86), (.34, 1.42, .20), sd, bev=.05); g.box((-1.60, 0, .93), (.34, 1.40, .05), vy, bev=.02)
     for sg in (1, -1):
-        g.box((-.45, sg * .730, .74), (2.3, .04, .42), sd, bev=.02)
+        g.box((-.45, sg * .730, .76), (2.3, .04, .44), vy, bev=.02)
     for y in (.36, -.36):
-        g.box((.06, y, .60), (.50, .50, .26), sd, bev=.06); g.box((-.24, y, .94), (.13, .50, .62), sd, T(-.24, 0, .9) @ Ry(-9) @ T(.24, 0, -.9), bev=.05); g.box((-.30, y, 1.29), (.08, .26, .15), sd, bev=.03)
-    g.tube([(.42 + .07 * math.sin(a), -.36 + .18 * math.cos(a), .98 + .16 * math.sin(a)) for a in np.linspace(0, 6.283, 28, endpoint=False)], .011, bk, 8, closed=True)
+        a = T(-.24, 0, .9) @ Ry(-9) @ T(.24, 0, -.9)
+        g.box((.06, y, .62), (.50, .52, .22), vy, bev=.06); g.box((-.24, y, .94), (.13, .52, .62), vy, a, bev=.05); g.box((-.245, y, 1.14), (.150, .49, .24), cv, a, bev=.04); g.box((-.30, y, 1.315), (.085, .27, .16), cv, bev=.035)
+        for q in (-.07, .07):
+            g.cyl((-.29, y + q, 1.20), (-.30, y + q, 1.27), .006, M("chrome"), 6)
+    g.tube([(.42 + .07 * math.sin(a), -.36 + .18 * math.cos(a), .98 + .16 * math.sin(a)) for a in np.linspace(0, 6.283, 36, endpoint=False)], .011, bk, 8, closed=True)
+    g.box((.43, -.36, .97), (.05, .30, .035), bk, T(.43, 0, .97) @ Ry(-24) @ T(-.43, 0, -.97), bev=.008)
     g.box((.205, 0, 1.375), (.05, .24, .06), bk, bev=.01)      # interior mirror
-    # the driver: a scanned head over plain shoulders, a silhouette behind wet glass
+    g.box((.50, .02, .985), (.10, .17, .055), bk, bev=.008); g.quad((.449, .09, .965), (.449, -.05, .965), (.449, -.05, 1.002), (.449, .09, 1.002), M("cab_meter"))      # fare meter
+    g.quad((-1.30, -.52, 1.512), (-1.30, .52, 1.512), (.10, .46, 1.512), (.10, -.46, 1.512), ln)      # headlining
+    g.box((-.62, 0, 1.503), (.16, .075, .012), M("cab_dome"), bev=.003)
+    # the driver: a scanned head over a plain polo shirt; he sits low, everything below the chest is behind the door
     (v, f, _), _ = heads.head({"asian-male-old": 1})
-    g.add(v, f, M("skin"), None, True, M=T(-.06, -.36, 1.115))
-    g.lathe([(.0001, .245), (.055, .238), (.088, .200), (.094, .150), (.088, .125)], M("hair"), 24, T(-.075, -.36, 1.115) @ S(1.12, .95, 1))
-    g.lathe([(.060, .42), (.13, .375), (.205, .30), (.222, .20), (.20, 0)], M("trouser"), 24, T(-.10, -.36, .70) @ S(.62, 1, 1))
+    g.add(v, f, M("skin"), None, True, M=T(-.05, -.36, 1.115) @ Rz(-7))
+    g.lathe([(.0001, .245), (.055, .238), (.088, .200), (.094, .150), (.090, .118)], M("hair"), 28, T(-.066, -.36, 1.115) @ S(1.12, .95, 1))
+    P = []
+    for t in np.linspace(0, 1, 18):                           # shoulders sloping from the neck into the back rest
+        q = math.sin(min(1, t * 2.2) * math.pi / 2)
+        P.append([((.062 + .070 * q + .012 * t) * math.cos(a) * (1 + .05 * math.sin(3 * a + 9 * t)), (.066 + .145 * q - .012 * t) * math.sin(a), .425 - .040 * q - .40 * max(0, t - .30) + .010 * math.sin(5 * a) * q) for a in np.linspace(0, 2 * math.pi, 40, endpoint=False)])
+    g.grid(P, M("shirt_driver"), closed_v=True, M=T(-.085, -.36, .70), flip=True)
     # FOR HIRE flag, lit, low in the nearside corner of the screen
     m = frame(Vector((.555, .44, 1.105)), Vector((0, 1, 0)), Vector((-.35, 0, .936)), Vector((.936, 0, .35)))
     g.box((0, 0, 0), (.270, .196, .016), bk, m, bev=.004)
@@ -484,26 +538,22 @@ def wheel():
         a = 2 * math.pi * i / 72
         for y in (-.052, .052):
             g.box((0, 0, 0), (.0045, .034, .006), bk, Ry(math.degrees(a)) @ T(0, y, .3125))
-    n, nr = 100, 15                                           # trim: polar cage, five windows pressed in between raised spokes
-    P = []
-    for i in range(n):
-        a = 2 * math.pi * i / n
-        w = .5 + .5 * math.cos(5 * a)                         # 1 on a spoke, 0 in a window
-        k = 1 / (1 + math.exp(-(w - .42) * 13))
-        row = []
-        for j in range(nr):
-            r = .058 + (.206 - .058) * j / (nr - 1)
-            band = max(0, 1 - abs((r - .150) / .040) ** 3)    # windows live in this ring
-            y = .074 - .022 * ((r - .058) / .148) ** 1.4 - .030 * band * (1 - k) + .006 * band * k + (.012 if j == nr - 1 else .006 if j == nr - 2 else 0)
-            row.append((r * math.cos(a), -y, r * math.sin(a)))
-        P.append(row)
-    v, f = subd(P, None, 1, closed_u=True)
-    c = np.array([v[list(q)].mean(0) for q in f])
-    rr, aa = np.hypot(c[:, 0], c[:, 2]), np.arctan2(c[:, 2], c[:, 0])
-    hole = (np.abs(rr - .150) < .026) & (np.cos(5 * aa) < -.52)
-    g.add(v, [q for q, h in zip(f, hole) if not h], hc, None, True); g.add(v, [q for q, h in zip(f, hole) if h], bk, None, True)
-    g.lathe([(.060, .074), (.057, .080), (.046, .0835), (.0001, .085)], hc, 40, m)
-    g.lathe([(.205, .05), (.205, -.07), (.10, -.07)], bk, 36, m); g.lathe([(.206, .066), (.212, .080), (.208, .086), (.200, .080)], M("chrome"), 60, m)
-    badge(g, T(0, -.0855, 0) @ Rx(90), .55)
+    n = 144                                                   # pressed steel trim: dished disc, sixteen slots under a rolled rim, raised centre cap
+    prof = [(.052, .080), (.060, .070), (.078, .0635), (.104, .062), (.122, .066), (.134, .0705), (.1375, .0700), (.1425, .0665), (.1600, .0640), (.1650, .0665), (.172, .0725), (.184, .0745), (.197, .0715), (.206, .0640)]
+    pr = np.array([(ip(t, np.arange(len(prof)), [p[0] for p in prof]), ip(t, np.arange(len(prof)), [p[1] for p in prof])) for t in np.linspace(0, len(prof) - 1, 40)])
+    for _ in range(2):
+        pr[1:-1] = (pr[:-2] + 2 * pr[1:-1] + pr[2:]) / 4
+    aa = np.arange(n) * 2 * math.pi / n
+    slot = np.cos(16 * aa)
+    P = np.stack([np.stack([pr[:, 0] * math.cos(a), -(pr[:, 1] - .0035 * np.exp(-((pr[:, 0] - .151) / .013) ** 2) * (sl > -.2)), pr[:, 0] * math.sin(a)], 1) for a, sl in zip(aa, slot)])
+    rm, am = (pr[:-1, 0] + pr[1:, 0]) / 2, aa + math.pi / n
+    hole = (np.cos(16 * am)[:, None] > .10) & (np.abs(rm - .151) < .0095)[None, :]
+    g.grid(P, hc, closed_u=True, mask=~hole)
+    g.lathe([(.120, .045), (.185, .045)], bk, 48, m)
+    for a in aa[np.r_[slot[1:] < slot[:-1], False] & np.r_[False, slot[1:] > slot[:-1]]]:
+        g.tube([(.151 * math.cos(a) + .0108 * math.cos(q) * math.cos(a) - .0125 * math.sin(q) * math.sin(a), -.0655, .151 * math.sin(a) + .0108 * math.cos(q) * math.sin(a) + .0125 * math.sin(q) * math.cos(a)) for q in np.linspace(0, 2 * math.pi, 14, endpoint=False)], .0016, hc, 5, closed=True)
+    g.lathe([(.056, .070), (.054, .0815), (.044, .0865), (.0001, .088)], M("chrome"), 48, m); g.lathe([(.060, .0705), (.064, .0735), (.068, .0650)], M("chrome"), 48, m)
+    g.lathe([(.205, .05), (.205, -.07), (.10, -.07)], bk, 36, m); g.lathe([(.203, .062), (.2075, .0745), (.2125, .0805), (.2085, .0865), (.2020, .0815), (.2005, .072)], M("chrome"), 72, m)
+    badge(g, T(0, -.0885, 0) @ Rx(90), .55)
     g.cyl((.180, -.060, 0), (.196, -.092, 0), .0035, bk, 6)
     return g.mesh("wheel_crown", 32)

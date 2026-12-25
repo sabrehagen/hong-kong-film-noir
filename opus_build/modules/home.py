@@ -83,27 +83,25 @@ def spall_panel(g):
         d = min(math.hypot((x - x0 - a) / rx, (z - z0 - b + .18) / rz) for a, b, rx, rz in LOBES)
         return d + .40 * nn(x, z, 6.5, 3.1) + .20 * nn(x, z, 19, 8.7) + .07 * nn(x, z, 60, 1.7)
 
-    def lost(i, j):
-        if min(i, j, nx - 1 - i, nz - 1 - j) < 1:
-            return 0
-        x, z = x0 + (i + .5) * TILE, z0 + (j + .5) * TILE
-        f_, h = field(x, z), noise.cell(Vector((i * 1.7 + .3, j * 1.3 + .7, 5)))
-        return 1 if f_ < .93 + .10 * h or (f_ < 1.42 and h > .93) else 2 if f_ < 1.10 and h > .35 else 0
-    L = [[lost(i, j) for j in range(nz)] for i in range(nx)]
+    C = np.array([[field(x0 + i * TILE, z0 + j * TILE) for j in range(nz + 1)] for i in range(nx + 1)])
     for i in range(nx):
         for j in range(nz):
             a, b, c, d = x0 + i * TILE, x0 + (i + 1) * TILE, z0 + j * TILE, z0 + (j + 1) * TILE
-            if L[i][j] == 0:
-                g.quad((a, 0, c), (b, 0, c), (b, 0, d), (a, 0, d), ms, ((a, c), (b, c), (b, d), (a, d)))
-            elif L[i][j] == 2:                                # snapped tile: one corner holds on
-                P = [(a, c), (b, c), (b, d), (a, d)]
-                k = (i * 7 + j * 3) % 4
-                Q = [P[k], tuple(np.array(P[k]) * .35 + np.array(P[(k + 1) % 4]) * .65), tuple(np.array(P[k]) * .55 + np.array(P[(k + 3) % 4]) * .45)]
-                g.add([(q[0], 0, q[1]) for q in Q], [(0, 1, 2)], ms, [Q]); g.add([(q[0], y, q[1]) for q in (Q[1], Q[2]) for y in (0, .014)], [(0, 1, 3, 2)], ed)
-            if L[i][j]:
-                for di, dj, p, q in ((-1, 0, (a, c), (a, d)), (1, 0, (b, d), (b, c)), (0, -1, (b, c), (a, c)), (0, 1, (a, d), (b, d))):
-                    if L[i + di][j + dj] == 0:                # broken tile edge
-                        g.quad((p[0], 0, p[1]), (q[0], 0, q[1]), (q[0], .009, q[1]), (p[0], .009, p[1]), ed)
+            sq = [((a, c), C[i, j]), ((b, c), C[i + 1, j]), ((b, d), C[i + 1, j + 1]), ((a, d), C[i, j + 1])]
+            th = -9 if min(i, j, nx - 1 - i, nz - 1 - j) < 1 else 1.0 + .10 * (noise.cell(Vector((i * 1.7 + .3, j * 1.3 + .7, 5))) - .5)
+            Q, cut = [], []
+            for (p, fp), (q, fq) in zip(sq, sq[1:] + sq[:1]):      # clip the tile where the field crosses its own breaking strength
+                if fp >= th:
+                    Q.append(p)
+                if (fp >= th) != (fq >= th):
+                    t = (th - fp) / (fq - fp)
+                    Q.append((p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t)); cut.append(Q[-1])
+            if len(Q) < 3:
+                continue
+            g.add([(q[0], 0, q[1]) for q in Q], [tuple(range(len(Q)))], ms, [Q])
+            if len(cut) == 2:                                 # the fracture face, biscuit-coloured clay
+                (p, q) = cut if len(cut) == 2 else cut[:2]
+                g.quad((p[0], 0, p[1]), (q[0], 0, q[1]), (q[0], .010, q[1]), (p[0], .010, p[1]), ed); g.quad((q[0], .0002, q[1]), (p[0], .0002, p[1]), (p[0], .010, p[1]), (q[0], .010, q[1]), ed)
     st = .0060
     mx, mz = int((x1 - x0) / st), int((z1 - z0) / st)
     X, Z = [x0 + (x1 - x0) * i / mx for i in range(mx + 1)], [z0 + (z1 - z0) * j / mz for j in range(mz + 1)]
@@ -272,6 +270,7 @@ def leaf_mesh(w):
         for s_ in (-1, 1):
             y = s_ * (t / 2 + .003)
             g.tube([(a, y, za), (b, y, za), (b, y, zb), (a, y, zb)], .0105, fr, 6, closed=True)
+    g.box((w / 2, 0, -.004), (w - .012, .014, .014), M("bag_black"))      # brush seal
     g.box(((a + b) / 2, 0, (z0 + z1) / 2), (b - a, .007, z1 - z0), M("door_glass"))
     for s_ in (-1, 1):
         g.box((w - .062, s_ * (t / 2 + .010), 1.02), (.070, .020, .135), br, bev=.004); g.lathe([(.017, 0), (.015, .007), (.0001, .009)], br, 16, T(w - .062, s_ * (t / 2 + .020), 1.045) @ Rx(90 * s_))
@@ -281,46 +280,29 @@ def leaf_mesh(w):
     return g.mesh(f"door_leaf_408_{round(w * 1000)}", 30)
 
 
-def screen_panel(name, u0, lead):
-    """One papered leaf of the sliding screen, rosewood framed: wainscot below, blossom paper above, so shut it
-    reads as the wall beside the door. Local X 0..SLIDE, room side +Y, 28 mm thick."""
-    g = Geo()
-    w, h, t = W.SLIDE, DH - .06, .028
-    rw, rl = M("rosewood"), .90
-    g.box((w / 2, 0, h / 2), (w, t - .010, h), rw)
-    g.quad((w - .022, t / 2 - .004, rl), (.022, t / 2 - .004, rl), (.022, t / 2 - .004, h - .03), (w - .022, t / 2 - .004, h - .03), M("wallpaper"), ((u0, rl), (u0 + w - .044, rl), (u0 + w - .044, h - .03), (u0, h - .03)))
-    for x in (.013, w - .013):
-        g.box((x, 0, h / 2), (.026, t, h), rw, bev=.003)
-    for z, k in ((h - .02, .04), (rl, .055), (.075, .15)):
-        g.box((w / 2, 0, z), (w - .052, t, k), rw, bev=.003)
-    g.box((w / 2, t / 2 - .006, .50), (w - .10, .010, .60), M("rosewood_red"), bev=.004)
-    g.tube([(.10, t / 2 - .001, .24), (w - .10, t / 2 - .001, .24), (w - .10, t / 2 - .001, .76), (.10, t / 2 - .001, .76)], .007, M("rosewood_red"), 6, closed=True)
-    g.box((w / 2, 0, -.004), (w - .004, .016, .010), M("bag_black"))      # brush seal: no street light under the panel
-    if lead:                                                  # the leading leaf carries the door's right-hand casing
-        g.box((w - .050, t / 2 + .006, h / 2), (.100, .016, h), rw, bev=.004); g.box((w - .050, t / 2 + .009, h / 2), (.060, .017, h), rw, bev=.004)
-    return g.mesh(name, 30)
-
-
 def doors(coll):
-    """The green leaf on the interior-left jamb and the sliding screen beside it, all moving by themselves."""
+    """The green leaf on the interior-left jamb, opening by itself. Inside, the opening is wider than the leaf:
+    modules/interior.py `partition` closes the difference and frames the door while the hall is narrow."""
     fr = Geo()
     f = M("rosewood")
-    h, mid, span_ = DH - .02, (XL + XR) / 2, XL - XR
-    fr.box((XL - .012, PD + .045, HZ + h / 2), (.045, .10, h), M("frame_green"), bev=.004)
+    h, mid, span_, xj = DH - .02, (XL + XR) / 2, XL - XR, W.JAMB + .030
+    x0 = W.JAMB + .003
+    fr.box(((x0 + XL) / 2 + .004, PD + .045, HZ + h / 2), (XL - x0 + .008, .10, h), M("frame_green"), bev=.004); fr.box((x0 - .006, PD + .021, HZ + h / 2), (.046, .022, h), M("frame_green"), bev=.002)      # jamb and its stop bead
+    fr.box((W.JAMB - W.LEAF / 2, PD + .021, HZ + h - .040), (W.LEAF, .022, .050), M("frame_green"), bev=.002)
     fr.box((mid, PD + .045, HZ + h - .015), (span_, .10, .05), M("frame_green"), bev=.004)
-    fr.box((XR - .010, PD + .004, HZ + h / 2), (.024, .012, h), f, bev=.002)      # lip of the pocket
+    fr.box((XR - .010, PD + .004, HZ + h / 2), (.024, .012, h), f, bev=.002)
     y = PD + .095
-    for x in (XR - .055, XL + .055):                          # moulded architrave on the room side
+    for x in (XR - .055, xj + .068):                          # moulded architrave on the room side
         for o_, w_, t_ in ((0, .13, .022), (0, .09, .034), (0, .03, .044)):
             fr.box((x, y + t_ / 2, HZ + h / 2 + .03), (w_, t_, h + .06), f, bev=.005)
     for w_, t_ in ((.13, .022), (.09, .034), (.03, .044)):
-        fr.box((mid, y + t_ / 2, HZ + h + .055), (span_ + .24, t_, w_), f, bev=.005)
+        fr.box(((xj + .133 + XR - .12) / 2, y + t_ / 2, HZ + h + .055), (xj + .133 - XR + .12, t_, w_), f, bev=.005)
     fr.obj("HOME_doorframe", coll, HM)
     D = W.DOOR
     k0, k1, c0, c1 = D["open_start"], D["open_peak"], D["close_start"], D["close_end"]
     span = lambda p, q, t: round(p + (q - p) * t)
     root = bpy.data.objects.new("DOOR_main_hinge", None)
-    root.matrix_world = HM @ T(XL - .032, PD + .060, HZ + .016) @ Rz(180)
+    root.matrix_world = HM @ T(W.JAMB, PD + .060, HZ + .016) @ Rz(180)
     coll.objects.link(root)
     o = bpy.data.objects.new("DOOR_main", leaf_mesh(W.LEAF))
     coll.objects.link(o)
@@ -328,14 +310,6 @@ def doors(coll):
     a = lambda d: (0, 0, -math.radians(d))
     top = W.SWING
     key(o, "rotation_euler", [(1, a(0)), (k0, a(0)), (span(k0, k1, .35), a(.25 * top)), (span(k0, k1, .75), a(.86 * top)), (k1, a(top + 1.5)), (k1 + 16, a(top)), (c0, a(top)), (span(c0, c1, .5), a(.48 * top)), (c1, a(0)), (W.FRAMES, a(0))])
-    edge = XL - .032 - W.LEAF - .006                          # where the shut leaf ends and the screen begins
-    for nm, x0, y, go, lead, u0 in (("a", edge - W.SLIDE, PD + .056, XR - .02 - edge, True, .30), ("b", edge - 2 * W.SLIDE + .035, PD + .024, XR - .02 - (edge - W.SLIDE + .035), False, 1.02)):
-        o = bpy.data.objects.new(f"DOOR_slide_{nm}", screen_panel(f"door_slide_{nm}", u0, lead))
-        root = bpy.data.objects.new(f"DOOR_slide_{nm}_track", None)
-        root.matrix_world = HM @ T(x0, y, HZ + .010)
-        coll.objects.link(root); coll.objects.link(o)
-        o.parent = root
-        key(o, "location", [(1, (0, 0, 0)), (k0 - 2, (0, 0, 0)), (span(k0, k1, .5), (.55 * go, 0, 0)), (k1, (go, 0, 0)), (c0 + 4, (go, 0, 0)), (span(c0, c1, .55), (.5 * go, 0, 0)), (c1 + 4, (0, 0, 0)), (W.FRAMES, (0, 0, 0))])
 
 
 def storm_panel(coll):

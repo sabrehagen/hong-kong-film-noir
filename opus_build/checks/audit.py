@@ -210,10 +210,53 @@ check("no exposed skin below the neck on any figure", not low, low[:4])
 grab = [o.name for o in obs if re.search(r"handle|knob|lever", o.name, re.I)]
 check("doors carry no handle/knob/lever geometry", not grab, grab)
 
+# --- hoods: worn on the head they cover ------------------------------------------------------
+from mathutils.bvhtree import BVHTree
+
+
+def hood_report(me):
+    """Per stride pose of a hooded figure: hair vertices with cloth between them and the skull (= hair outside the hood),
+    the thinnest cover of cloth over hair, and how far the face opening is turned away from the face."""
+    mat = np.empty(len(me.polygons), np.int32); me.polygons.foreach_get("material_index", mat)
+    name = [m.name if m else "" for m in me.materials]
+    vs = [tuple(p.vertices) for p in me.polygons]
+    of = lambda t: [vs[i] for i in np.where(np.isin(mat, [i for i, n in enumerate(name) if t(n)]))[0]]
+    cloth_, hair, eyes = of(lambda n: n.startswith("pon_")), of(lambda n: n == "hair"), of(lambda n: n == "iris")
+    out, cover, off = 0, 9.0, 0.0
+    for b in (me.shape_keys.key_blocks if me.shape_keys else [me]):
+        d = b.data if me.shape_keys else b.vertices
+        a = np.empty(len(d) * 3, np.float32); d.foreach_get("co", a); a = a.reshape(-1, 3)
+        tree = BVHTree.FromPolygons(a.tolist(), cloth_)
+        h = a[sorted({i for f in hair for i in f})]
+        c = Vector((h.max(0) + h.min(0)) / 2)
+        for p in h:
+            v = Vector(p) - c
+            q = tree.ray_cast(c, v.normalized())
+            if q[0]:
+                out += q[3] < v.length
+                cover = min(cover, q[3] - v.length)
+        e = [a[list({i for f in eyes for i in f if (a[i, 1] > a[[j for f in eyes for j in f], 1].mean()) == s})].mean(0) for s in (True, False)]
+        side = e[0] - e[1]
+        fwd = Vector((side[1], -side[0], 0)).normalized()      # the face looks square to the line between its eyes
+        eye = Vector((e[0] + e[1]) / 2)
+        span = []
+        for s in (-1, 1):                                     # swing out from straight ahead until cloth is met on each side
+            for t in range(0, 181, 2):
+                if tree.ray_cast(eye - fwd * .06, Matrix.Rotation(math.radians(s * t), 3, "Z") @ fwd, .6)[0]:
+                    break
+            span.append(t)
+        off = max(off, abs(span[1] - span[0]) / 2 if min(span) > 0 else 180)
+    return int(out), float(cover), float(off)
+
+
+hood_ = {m.name: hood_report(m) for m in meshes if m.get("hood_up")}
+info.update(hooded_figures=len(hood_), hood_hair_pokes=sum(v[0] for v in hood_.values()), hood_min_cover_mm=round(min(v[1] for v in hood_.values()) * 1000, 1), hood_max_misalignment_deg=round(max(v[2] for v in hood_.values()), 1))
+check("hair never pokes through a hood (every hooded figure, every stride pose, >= 2 mm of cover)", len(hood_) >= 7 and all(v[0] == 0 and v[1] >= .002 for v in hood_.values()), {k: (v[0], round(v[1] * 1000, 1)) for k, v in hood_.items()})
+check("hoods turn with the heads inside them (opening within 12 deg of the face)", all(v[2] <= 12 for v in hood_.values()), {k: round(v[2], 1) for k, v in hood_.items()})
+
 # --- Whole-film sweep, one evaluation per frame, cut into slices that run side by side (checks/sweep.py) ---
 # Footprints are the real meshes: support functions of every vertex, not circles or boxes.
 import pickle, subprocess, tempfile, time
-from mathutils.bvhtree import BVHTree
 from checks.sweep import coords_ as coords, merge
 t0_, SLICES = time.time(), int(os.environ.get("AUDIT_WORKERS", 12))
 cuts = [round(1 + W.FRAMES * i / SLICES) for i in range(SLICES + 1)]
@@ -258,7 +301,7 @@ info.update(**R["counts"], frames_swept=W.FRAMES)
 for k, lim in RULE.items():
     v, tag = best[k]
     info["min_gap_" + LABEL[k].replace("-", "_").replace(" ", "_") + "_m"] = round(v, 3)
-    check(f"0 {LABEL[k]} overlaps, gap >= {lim:.2f} m, {W.FRAMES} frames", v > 0 and v >= lim, f"{v:.3f} m {tag}")
+    check(f"0 {LABEL[k]} overlaps, gap >= {lim:.3f} m, {W.FRAMES} frames", v > 0 and v >= lim, f"{v:.3f} m {tag}")
 info.update(min_gap_ped_solid_m=round(b_solid[0], 3), min_gap_umbrella_wall_m=round(b_can[0], 3), min_kerb_margin_m=round(b_kerb[0], 3))
 check(f"0 pedestrian-wall/stall/rail overlaps, gap >= 0.025 m, {W.FRAMES} frames", b_solid[0] >= .025, f"{b_solid[0]:.3f} m {b_solid[1]}")
 check(f"0 umbrella-wall overlaps, {W.FRAMES} frames", b_can[0] > 0, f"{b_can[0]:.3f} m {b_can[1]}")
@@ -392,9 +435,12 @@ if X:
         check(f"full film rendered and inspected frame by frame ({W.FRAMES} frames)", mo.get("pass") is True and mo.get("film", {}).get("frames") == W.FRAMES, mo.get("film"))
         check("motion proof belongs to this master (master_sha256)", mo.get("master_sha256") == manifest.sha(MASTER), str(mo.get("master_sha256"))[:12])
     info["motion_proof"] = "current" if mo.get("master_sha256") == manifest.sha(MASTER) else "skipped in --fast (last full film pass: R4, run --gate for a release)"
-    left = manifest.leftovers(paths.PUBLISH, paths.STILLS)
-    check("no .tmp or .blend1 leftovers in publish/ or stills/", not left, left[:5])
+    mine = os.path.basename(arg("--ready") or "-")            # the handshake of the run that is asking is not a leftover
+    left = [p for p in manifest.leftovers(paths.PUBLISH, paths.STILLS) if not os.path.basename(p).startswith(mine)]
+    check("no .tmp, .blend1 or .ready.* leftovers in publish/ or stills/", not left, left[:5])
 
+info.update(master_sha256=manifest.sha(MASTER), audit_code_sha256=manifest.code(["checks/audit.py"]), sweep_code_sha256=manifest.code(["checks/sweep.py"]), render_code_sha256=manifest.code(manifest.RENDER_CODE),
+            grade_code_sha256=manifest.code(manifest.GRADE_CODE), blender=manifest.blender())
 print("METRICS", json.dumps(info))
 if arg("--out"):
     info.update(passed_checks=passed, checks_passed=len(passed), fails=fails)

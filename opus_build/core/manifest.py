@@ -142,7 +142,7 @@ def reusable(exr, key):
 
 def leftovers(*dirs):
     """Backup and temporary files that should never survive a run."""
-    return sorted(os.path.join(r, f) for d in dirs for r, _, fs in os.walk(d) for f in fs if ".tmp" in f or re.search(r"\.blend\d+$", f))
+    return sorted(os.path.join(r, f) for d in dirs for r, _, fs in os.walk(d) for f in fs if ".tmp" in f or f.startswith(".ready.") or re.search(r"\.blend\d+$", f))
 
 
 def stamp_frame(exr, key):
