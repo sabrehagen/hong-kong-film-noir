@@ -221,7 +221,7 @@ def build(coll):
     # low cantilever just past the Shot 05 camera: frames Shot 06, stays above Shot 05 and behind the Shot 01 pillar
     hang(coll, "pawn_shield", gourd(1.0).mesh("pawn_shield", 35), (3.00, 3.80, 4.18), 180, W.WALL_N, 1.0, 1.72, k=.37, slim=True)
     # --- west end: what the living-room window looks out on
-    for n, px, py, x, k in (("clock05", 1440, 200, -8.4, .44), ("ice_n", 1330, 218, -10.5, .42), ("siumei05", 1262, 232, -17.0, .8), ("far_tea", 1300, 180, -21.0, .8)):
+    for n, px, py, x, k in (("clock05", 1492, 184, -10.5, .28), ("ice_n", 1354, 190, -10.5, .34)):      # one whole sign per pane
         o = place(me(n, .24), "SIGN_west_" + n, coll, solve(92, px, py, 0, x), 0)
         o.matrix_world = o.matrix_world @ S(k)
     from modules.farside import awning

@@ -313,6 +313,9 @@ def glass(name, tint=(.9, .95, .93), rough=.02, drops=0.0, opacity=.10, refl=1.0
     return m
 
 
+RUT = .075                                                    # how much deeper that hollow sits
+
+
 def build_ground():
     # ---- asphalt: near-black wet bitumen + aggregate under a thin rippled film ------
     m, k = new("asphalt")
@@ -345,6 +348,8 @@ def build_ground():
     lo = k.add(k.mul(k.noise(p, .55, 4, .55, .4), .7), k.mul(k.noise(p, 2.6, 4, .6), .3))
     gut = k.m("MAXIMUM", k.step(y, 5.60, 4.45), k.step(y, 9.70, 10.50))
     lvl = k.sub(k.add(lo, k.mul(gut, .10)), k.mul(k.sub(h, .5), .11))
+    rut = k.mul(k.mul(k.step(y, 5.35, 5.85), k.step(y, 8.3, 7.3)), k.mul(k.step(x, -7.5, -6.0), k.step(x, 4.2, 2.6)))      # wheel-worn hollow in front of the cafe holds water
+    lvl = k.add(lvl, k.mul(rut, RUT))
     pud = k.step(lvl, .515, .555)
     c = k.mix(k.mul(pud, .35), c, (.0060, .0058, .0057))
     # raindrop rings: each cell re-fires on its own clock (keyed value, no driver)
