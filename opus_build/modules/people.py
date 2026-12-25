@@ -207,8 +207,9 @@ def build(coll):
         coll.objects.link(root)
         o = inst(F[kind], f"PED_{i:03d}_{kind}", coll, S(s)); o.parent = root
         if umb:
-            tx, ty = tilt or (r.uniform(-9, 9), r.uniform(-4, 9))
-            u = inst(U[umb], f"PED_{i:03d}_umbrella", coll, T(.045 * s, .02, 1.755 * s) @ Rz(r.uniform(0, 45)) @ Rx(tx) @ Ry(ty)); u.parent = root
+            lx, ly = tilt or (r.uniform(-.14, .14), r.uniform(-.16, .16))      # canopy lean in world axes
+            q = Rz(-h) @ Vector((lx, ly, 1)).normalized()
+            u = inst(U[umb], f"PED_{i:03d}_umbrella", coll, T(.05 * s, .03, 1.70 * s) @ q.to_track_quat("Z", "Y").to_matrix().to_4x4() @ Rz(r.uniform(0, 45))); u.parent = root
         root.location = (x, y, z)
         root.rotation_euler = (0, 0, math.radians(h))
         if walk:
@@ -217,17 +218,17 @@ def build(coll):
             key(root, "location", [(1, (x - math.cos(a) * walk * t0 / 30, y - math.sin(a) * walk * t0 / 30, z)), (1800, (x + math.cos(a) * walk * (1800 - t0) / 30, y + math.sin(a) * walk * (1800 - t0) / 30, z))], "LINEAR")
         return root
     # near stall queue: the Shot 05 trio, seen from the front three-quarter in Shot 06
-    person("dark_pack", 3.02, 2.58, -78, "umb_plaid", 1.0, tilt=(3, 7))
+    person("dark_pack", 3.02, 2.58, -78, "umb_plaid", 1.0, tilt=(-.30, .10))
     person("olive", 3.52, 2.80, -96, None, .99)
-    person("black_pack", 4.18, 2.88, -100, "umb_black", 1.0, tilt=(-4, 6))
+    person("black_pack", 4.18, 2.88, -100, "umb_black", 1.0, tilt=(-.24, .12))
     vm = vendor().mesh("vendor", 50)
-    inst(vm, "VENDOR_near", coll, T(3.45, 1.30, .04) @ Rz(100))
-    inst(vm, "VENDOR_far", coll, T(-5.25, 12.02, .04) @ Rz(-96))
+    inst(vm, "VENDOR_near", coll, T(3.30, 1.38, -.04) @ Rz(116))
+    inst(vm, "VENDOR_far", coll, T(-5.72, 11.98, .02) @ Rz(-96))
     inst(vm, "VENDOR_chestnut", coll, T(11.75, 1.52, .02) @ Rz(120))
     inst(vm, "VENDOR_siumei", coll, T(-3.45, 14.6, .10) @ Rz(-80))
     person("clear", 10.3, 2.95, -30, None); person("dark_walk", 10.9, 3.05, -70, "umb_clear", .97)
     # far stall queue (backs to camera)
-    person("black_pack", -4.98, 10.42, 95, "umb_black", 1.0, -.0, tilt=(4, -5)); person("dark_pack", -5.52, 10.36, 84, "umb_clear", .97, tilt=(-3, -5)); person("olive", -4.42, 10.52, 104, "umb_plaid_b", .98, tilt=(5, -4))
+    person("black_pack", -4.52, 10.42, 95, "umb_black", 1.0, -.0, tilt=(.05, -.26)); person("dark_pack", -5.04, 10.36, 84, "umb_clear", .97, tilt=(-.08, -.24)); person("olive", -3.98, 10.50, 104, "umb_plaid_b", .98, tilt=(.12, -.24))
     # far pavement traffic, both directions, clear of the 408 axis
     ks = ("navy_walk", "olive_walk", "clear_walk", "black_walk", "dark_walk", "clear", "black_pack")
     us = ("umb_black", "umb_clear", "umb_plaid_b", "umb_black", None, "umb_clear", "umb_plaid")

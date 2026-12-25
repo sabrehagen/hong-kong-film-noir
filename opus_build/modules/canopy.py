@@ -142,11 +142,11 @@ def build(coll):
     # --- the hero, once -----------------------------------------------------
     hang(coll, "SEAFOOD_JENEY_LOBSTER", me("seafood", .34), SEAFOOD["loc"], SEAFOOD["face"], YF, 4.6, 1.95, k=SEAFOOD["k"])
     # --- Shot 03 canyon, far side buildings -------------------------------------
-    for n, px, py, y, face, dy in (("kamwah_big", 262, 372, 11.4, -52, 0), ("siumei_v", 430, 150, 12.3, -62, 0), ("wingon_v", 560, 440, 12.0, -78, 0),
+    for n, px, py, y, face, dy in (("kamwah_big", 292, 372, 11.6, -55, 0), ("siumei_v", 430, 150, 12.3, -62, 0), ("wingon_v", 560, 366, 12.0, -78, 0),
                                    ("bank_v", 1165, 285, 12.2, -112, 0), ("mingwah_l", 1435, 175, 12.3, -112, 0), ("clock_l", 1115, 520, 12.0, -100, 0)):
         p = solve(860, px, py, 1, y)
         s = spec(n)
-        hang(coll, n, me(n, .30), p, face, YF, s["w"], s["h"], dbl=s["h"] < 1.5)
+        hang(coll, n, me(n, .30), p, face, YF, s["w"], s["h"], dbl=s["h"] < 1.5, k=.88 if n == "kamwah_big" else 1)
     hang(coll, "ice_l", me("ice_l", .28), (-3.35, 12.5, 4.72), -72, YF, 1.75, 1.0)
     p = solve(860, 760, 268, 1, 11.9)
     hang(coll, "pawn_coin", coin().mesh("pawn_coin", 35), p, -92, YF, 1.5, 1.5)
@@ -173,8 +173,17 @@ def build(coll):
         hang(coll, n, me(n, .24), p, face, wy, s["w"], s["h"], k=k)
     p = solve(1150, 553, 146, 0, 13.0)
     hang(coll, "pawn_corridor", bat_ring(.78, .60, "gold", "gold").mesh("pawn_corridor", 35), p, 180, YF, 1.0, .6)
-    p = solve(1260, 84, 132, 0, 14.5)
-    hang(coll, "pawn_shield", gourd(1.0).mesh("pawn_shield", 35), p, 180, YF, 1.0, 1.2)
+    p = solve(1260, 50, 138, 0, 14.5)
+    hang(coll, "pawn_shield", gourd(.85).mesh("pawn_shield", 35), p, 180, YF, 1.0, 1.2)
+    # --- cross-street signs slung over the near lane; the kerb look-down catches them in the film
+    g = Geo()
+    truss(g, (-6.6, 7.35, 7.75), (7.0, 7.35, 7.75), .26, None, "steel_rust", .018)
+    for x in (-6.4, .58, 6.8):
+        g.cyl((x, 7.35, 7.85), (x, YF, 10.4), .012, M("steel_dark"), 6); truss(g, (x, 7.35, 7.75), (x, YF, 7.75), .24, None, "steel_rust", .015)
+    g.obj("GANTRY", coll)
+    for n, x, z, k in (("kamwah05", -1.95, 6.95, .86), ("siumei05", 1.0, 6.95, 1.25)):
+        o = place(me(n, .24), "SIGN_gantry_" + n, coll, (x, 7.2, z), -90); o.matrix_world = o.matrix_world @ S(k)
+    place(parts.get("gourd_g", lambda: gourd(1.0).mesh("pawn_gantry", 35)), "SIGN_gantry_pawn", coll, (2.75, 7.2, 6.85), -90)
     # --- bracing and cable tangle ------------------------------------------------------
     g = Geo()
     r = random.Random(12)

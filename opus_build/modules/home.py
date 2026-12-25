@@ -195,8 +195,8 @@ def frontage(coll, parts):
     g.obj("HOME_pipes", coll, HM, crease=35)
     inst(parts.ac(True), "HOME_ac", coll, HM @ T(2.62, -.02, 2.98))
     # number, lamp, porch furniture
-    digits("408", .165, .016, M("brass")).obj("HOME_no408_facade", coll, HM @ T(-1.02, 0, 1.98) @ S(1.1))
-    gooseneck().obj("HOME_gooseneck", coll, HM @ T(-1.00, 0, 2.34) @ S(1.35))
+    digits("408", .165, .016, M("brass")).obj("HOME_no408_facade", coll, HM @ T(-1.08, 0, 1.98) @ S(1.1))
+    gooseneck().obj("HOME_gooseneck", coll, HM @ T(-1.12, 0, 2.34) @ S(1.35))
     R = HM @ T(-DW, 0, 0) @ Rz(90)                            # plane of the 408-side cheek: local -Y = into the porch
     g = Geo()
     g.box((.055, -.005, 2.150), (.125, .010, .075), M("mail_brown"), bev=.003)
@@ -250,7 +250,7 @@ def doors(coll):
             amt = -97
             seq += [(470, a(88)), (560, a(amt)), (600, a(amt))]
         else:
-            seq += [(520, a(amt)), (640, a(78))]; amt = 78
+            seq += [(520, a(amt)), (640, a(95))]; amt = 95
         key(o, "rotation_euler", seq + [(1500, a(amt)), (1570, a(amt * .55)), (1622, a(0)), (1800, a(0))])
 
 

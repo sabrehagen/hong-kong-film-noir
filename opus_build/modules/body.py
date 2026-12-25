@@ -122,7 +122,7 @@ KNEE = .52                                                # rest-pose knee heigh
 def leg_cloth(side, seed):
     """One continuous baggy trouser leg in rest pose: drape, seams, stacked cuff."""
     n, m = 84, 150
-    z0, z1 = .092, .99
+    z0, z1 = .108, .99
     P = []
     for i in range(n):
         a = 2 * math.pi * i / n
@@ -130,14 +130,15 @@ def leg_cloth(side, seed):
         for j in range(m):
             t = j / (m - 1)
             z = z0 + (z1 - z0) * t
-            r = .0600 + .020 * min(1, (z - z0) / .20) + .024 * max(0, (z - .30) / .7)
-            f = nz(a, z * 1.1, seed) * .0060
-            f += .0056 * math.sin(z * 50 + 2.4 * math.sin(a + seed) + 1.3 * math.sin(2 * a)) * (.30 + .70 * max(0, math.sin(a + seed)))
+            r = .0560 + .017 * min(1, (z - z0) / .22) + .024 * max(0, (z - .30) / .7)
+            f = nz(a, z * 1.1, seed) * .0075
+            f -= .0135 * abs(math.sin(z * 33 + 1.9 * math.sin(a * 1.0 + seed) + .9 * math.sin(3 * a))) ** 3   # pinched drag lines
+            f += .0085 * math.sin(z * 50 + 2.4 * math.sin(a + seed) + 1.3 * math.sin(2 * a)) * (.30 + .70 * max(0, math.sin(a + seed)))
             q = math.exp(-((z - z0) / .080) ** 2)              # fabric stacks above the boot
             f += q * (.0105 * math.sin((z - z0) * 120 + 1.7 * math.sin(a + 1) + .8 * math.sin(2 * a + seed)) + .003)
             kq = math.exp(-((z - KNEE) / .09) ** 2)            # knee break
             f += kq * .009 * math.sin(z * 92 + 2.2 * math.cos(a - .5) + seed)
-            yc = .062 + .012 * t
+            yc = .050 + .018 * t
             row.append((math.cos(a) * (r + f), yc + math.sin(a) * (r + f) * 1.10, z + .007 * math.sin(a * 2 + seed) * (1 - t) ** 4))
         P.append(row)
     P = np.array(P)
@@ -161,7 +162,7 @@ def cloth_geo(g, P, uv):
 def pocket(g, P, side, j0, j1, seed):
     """Bellows side pocket + flap, conformed to the cloth surface."""
     n = len(P)
-    c = 0 if side > 0 else n // 2
+    c = 9 if side > 0 else n // 2 - 9                     # carried forward on the thigh so it reads in the look-down
     tw = M("twill")
     ctr = P.mean(0)
     def patch(i0, i1, ja, jb, off, thick, wob=0):
@@ -226,7 +227,7 @@ def build(coll):
         g = Geo()
         P, uv = leg_cloth(side, 1.3 if side > 0 else 4.4)
         cloth_geo(g, P, uv)
-        pocket(g, P, side, 71, 106, side * 2)
+        pocket(g, P, side, 56, 92, side * 2)
         o = g.obj(f"BODY_trouser_{nm}", coll, crease=60)
         z = np.empty(len(o.data.vertices) * 3, np.float32)
         o.data.vertices.foreach_get("co", z)
@@ -319,7 +320,7 @@ def animate(coll):
                 R.translation = o
                 return R @ T(0, 0, -base_z)
             keys["boot"].append((i + 1, Mb @ Rx(-pit)))
-            keys["shin"].append((i + 1, aim(ank, knee, .09) @ T(0, -.062, 0)))
+            keys["shin"].append((i + 1, aim(ank, knee, .09) @ T(0, -.050, 0)))
             keys["thigh"].append((i + 1, aim(knee, hip, 0) @ T(0, -.068, 0)))
         for part, ks in keys.items():
             o = obs[f"BODY_{part}_{nm}"]

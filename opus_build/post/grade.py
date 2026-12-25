@@ -8,7 +8,7 @@ import os, sys
 import numpy as np
 import OpenImageIO as oiio
 
-METER_TARGET, METER_GAIN = .118, .55
+METER_TARGET, METER_GAIN = .070, .55
 EV = 0.0
 
 
@@ -61,7 +61,7 @@ LUM = np.array([.2126, .7152, .0722], np.float32)
 def curve(x):
     """Soft toe, long photographic shoulder; 1.0 is reached around 14x mid grey."""
     x = np.maximum(x, 0)
-    a, b, c, d, e = 1.72, .045, 1.62, .62, .150
+    a, b, c, d, e = 1.90, .016, 1.72, .60, .165
     return np.clip(x * (a * x + b) / (x * (c * x + d) + e), 0, 1)
 
 
@@ -88,10 +88,10 @@ def grade(rgb, seed=0):
     y = .52 * pc + .48 * hh
     y = np.clip(y, 0, 1)
     s = y ** (1 / 2.2)
-    lift = np.array((.030, .023, .019), np.float32)           # smoky black point
+    lift = np.array((.012, .008, .007), np.float32)           # smoky black point
     s = lift + s * (1 - lift)
     # local contrast + acutance
-    s = s + .20 * (s - blur(s, 22 * u)) * (1 - np.abs(2 * s - 1)) + .62 * (s - blur(s, 1.1 * u))
+    s = s + .20 * (s - blur(s, 22 * u)) * (1 - np.abs(2 * s - 1)) + .95 * (s - blur(s, 1.0 * u)) + .35 * (s - blur(s, 3.2 * u))
     # vignette + luminance-weighted grain
     yy, xx = np.mgrid[0:h, 0:w]
     r2 = ((xx / w - .5) ** 2 + ((yy / h - .5) * h / w) ** 2) / .33
@@ -99,7 +99,7 @@ def grade(rgb, seed=0):
     rng = np.random.default_rng(seed)
     g = rng.normal(0, 1, (h, w, 1)).astype(np.float32) * .75 + rng.normal(0, 1, (h, w, 3)).astype(np.float32) * .25
     g = (g + np.roll(g, 1, 0) * .5 + np.roll(g, 1, 1) * .5) / 1.22
-    s = s + g * .0155 * (1.15 - np.clip(s.mean(-1, keepdims=True), 0, 1))
+    s = s + g * .020 * (1.15 - np.clip(s.mean(-1, keepdims=True), 0, 1))
     return np.clip(s, 0, 1), dict(meter=meter, ev=float(ev))
 
 

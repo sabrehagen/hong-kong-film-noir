@@ -130,7 +130,7 @@ def alley(coll, parts):
     """Deep crowded side lane: stacked signs, AC units, drips, warm depth."""
     xa, xb = W.ALLEY
     for nm, Mw, seed in (("ALLEY_L", T(xa, Y, 0) @ Rz(90), 21), ("ALLEY_R", T(xb, Y + 32, 0) @ Rz(-90), 22)):
-        tenement(nm, coll, parts, Mw, 32, 8, M("render_c" if seed == 21 else "render_b"), seed, 3.3, 3.0, .30, 2.3)
+        tenement(nm, coll, parts, Mw, 32, 3, M("render_c" if seed == 21 else "render_b"), seed, 3.3, 3.0, .30, 2.3)
         g = Geo()
         r = random.Random(seed)
         x = 0.
@@ -160,9 +160,6 @@ def alley(coll, parts):
     g.obj("ALLEY_cables", coll)
     for nm, x, y, z, face, d in (("manlee", -1.55, Y - .45, 3.62, -90, True), ("siumei_alley", -2.35, Y - .75, 3.0, -90, True), ("takhing", -.55, 17.6, 3.9, -90, True), ("medicine", -2.0, 21.5, 4.4, -90, True), ("manlee", -.4, 25, 3.7, -90, True), ("takhing", -1.8, 29, 4.6, -90, True)):
         place(parts.get(("s", nm), lambda: sign(nm, .20, d).mesh("sign_" + nm, 35)), "SIGN_" + nm, coll, (x, y, z), face)
-    g = Geo()
-    g.quad((-14, 46.5, 0), (12, 46.5, 0), (12, 46.5, 40), (-14, 46.5, 40), M("sky_tower_b"), ((0, 0), (.8, 0), (.8, .22), (0, .22)))
-    g.obj("ALLEY_end", coll)
 
 
 def dragon(coll, parts):

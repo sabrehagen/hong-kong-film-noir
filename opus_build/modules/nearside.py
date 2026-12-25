@@ -31,7 +31,7 @@ def build(coll):
         elif x < 62:
             shopfront(f"NEARSHOP_{i}", coll, Mw @ T(.3, .02, 0), w - .6, 2.8, 1.7, ("cafe", "goods", "cafe")[i % 3], 300 + i)
             g = Geo()
-            g.box((w / 2, -.12, 3.22), (w, .3, .9), M(("render_dark", "taxi_red", "render_dark")[i % 3]), bev=.02)
+            g.box((w / 2, -.12, 3.22), (w, .3, .9), M(("render_dark", "render_c", "taxi_red")[i % 3]), bev=.02)
             awning(g, .4, w - .4, 3.0, -.1, 2.62, -1.1, ("tarp_green", "tarp_red")[i % 2], 10, .16, .06, i)
             g.obj(f"NEARSHOP_{i}_dress", coll, Mw)
         x += w; i += 1

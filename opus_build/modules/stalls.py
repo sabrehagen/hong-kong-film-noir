@@ -153,7 +153,8 @@ def cart(g, L=2.35, D=.68, H=.92, seed=0, front=1):
             x, y = sx * (L / 2 - .16), sy * (D / 2 - .08)
             g.lathe([(.03, .022), (.066, .022), (.075, .012), (.075, -.012), (.066, -.022), (.03, -.022)], M("tyre"), 20, T(x, y, .076) @ Rx(90))
             g.box((x, y, .125), (.05, .055, .07), M("steel_dark"), bev=.006)
-            g.cyl((sx * (L / 2 - .02), sy * (D / 2 - .02), H), (sx * (L / 2 - .02), sy * (D / 2 - .02), 2.28), .013, al, 8)
+            if sy < 0:
+                g.cyl((sx * (L / 2 - .02), sy * (D / 2 - .02), H), (sx * (L / 2 - .02), sy * (D / 2 - .02), 2.28), .013, al, 8)
     g.box((0, -D / 2 + .10, 1.42), (L - .06, .22, .018), al); g.box((0, -D / 2 + .10, 1.80), (L - .06, .22, .018), al)   # vendor-side shelves
     r = random.Random(seed)
     x = -L / 2 + .15
@@ -216,7 +217,7 @@ def near_stall(coll, parts):
         bulb(g, x, y, z, 2.50)
     g.obj("STALL_near_bulbs", coll)
     me = parts.get("menu", lambda: sign("menu", .03, casing="wood_dark", back=False).mesh("sign_menu", 35))
-    o = place(me, "SIGN_menu_near", coll, (cx - 1.10, 1.93, 1.82), 172); o.matrix_world = o.matrix_world @ S(.60)
+    o = place(me, "SIGN_menu_near", coll, (cx - 1.16, 2.26, 1.75), 176); o.matrix_world = o.matrix_world @ S(.60)
     # foam boxes and crates by the steps: right foreground of Shot 05, centre of Shot 06
     g = Geo()
     g.M = T(.32, .02, 0)
@@ -230,10 +231,6 @@ def near_stall(coll, parts):
     g.M = T(0, 0, 0)
     crate(g, 2.02, 1.12, 0, .52, .36, .28, "crate_blue", 5); crate(g, 2.02, 1.12, .29, .52, .36, .28, "crate_red", -4)
     g.lathe([(.0001, .0), (.13, 0), (.155, .30), (.165, .30), (.165, .31), (.148, .31), (.125, .02)], M("bucket_red"), 26, T(2.12, 1.62, 0))
-    P = []                                                    # red carrier bag on the pole
-    for t in np.linspace(0, 1, 8):
-        P.append([((.02 + .085 * math.sin(math.pi * t ** .8)) * math.cos(a) * (1 + .12 * math.sin(3 * a)), (.02 + .07 * math.sin(math.pi * t ** .8)) * math.sin(a), -t * .30) for a in np.linspace(0, 6.283, 14)])
-    g.grid(P, M("bag_plastic"), M=T(cx - 1.52, 1.10, 1.90))
     g.obj("STALL_near_boxes", coll)
 
 
@@ -250,9 +247,9 @@ def far_stall(coll, parts):
         bulb(g, x, y, z, 2.5)
     g.obj("STALL_far", coll)
     me = parts.c["menu"]
-    o = place(me, "SIGN_menu_far", coll, (cx - .86, cy - .72, 1.80), -88); o.matrix_world = o.matrix_world @ S(.92)
+    o = place(me, "SIGN_menu_far", coll, (cx - .95, cy - .72, 1.66), -88); o.matrix_world = o.matrix_world @ S(.92)
     g = Geo()
-    x0 = cx + 1.75
+    x0 = cx + 2.12
     foam(g, x0, 11.05, 0, .60, .42, .34, 4, "lobster_box", seed=21); foam(g, x0 + .02, 11.05, .345, .58, .42, .32, -3, "seafood_box", seed=22); foam(g, x0 - .01, 11.05, .67, .54, .40, .27, 2, "lobster_box", seed=23)
     foam(g, cx - 1.75, 10.98, 0, .60, .42, .33, -6, "seafood_box", seed=24); foam(g, cx - 1.73, 10.98, .335, .60, .42, .31, 3, "seafood_box", seed=25)
     foam(g, cx - 1.15, 10.92, 0, .56, .40, .30, 6, None, seed=26)

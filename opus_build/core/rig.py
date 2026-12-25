@@ -9,12 +9,12 @@ WARM, TUNG, COOL, AMB = (1, .70, .40), (1, .60, .28), (.86, 1, .93), (1, .62, .3
 # name, type, location, aim point | None, power W, colour, size, extras
 LIGHTS = [
     # street lamps on the far/near poles: the amber key of the whole street
-    ("street_0", "SPOT", (-13, 8.6, 8.6), (-11, 6.4, 0), 1500, WARM, .35, dict(cone=135)),
-    ("street_1", "SPOT", (-2.2, 9.6, 9.4), (-1.2, 7.2, 0), 1250, WARM, .35, dict(cone=130)),
-    ("street_2", "SPOT", (9.5, 8.8, 8.8), (9.0, 6.6, 0), 1500, WARM, .35, dict(cone=135)),
-    ("street_3", "SPOT", (25, 8.8, 8.8), (25, 7, 0), 1700, WARM, .35, dict(cone=135)),
-    ("street_4", "SPOT", (45, 8.8, 8.8), (45, 7, 0), 2100, WARM, .35, dict(cone=135)),
-    ("street_5", "SPOT", (66, 8.8, 8.8), (66, 7, 0), 2100, WARM, .35, dict(cone=135)),
+    ("street_0", "SPOT", (-13, 8.6, 8.6), (-11, 6.4, 0), 430, WARM, .35, dict(cone=135)),
+    ("street_1", "SPOT", (-2.2, 9.6, 9.4), (-1.2, 7.2, 0), 330, WARM, .35, dict(cone=130)),
+    ("street_2", "SPOT", (9.5, 8.8, 8.8), (9.0, 6.6, 0), 420, WARM, .35, dict(cone=135)),
+    ("street_3", "SPOT", (25, 8.8, 8.8), (25, 7, 0), 560, WARM, .35, dict(cone=135)),
+    ("street_4", "SPOT", (45, 8.8, 8.8), (45, 7, 0), 800, WARM, .35, dict(cone=135)),
+    ("street_5", "SPOT", (66, 8.8, 8.8), (66, 7, 0), 900, WARM, .35, dict(cone=135)),
     # far side shopfronts
     ("cafe_in", "AREA", (-7.0, 15.0, 2.7), (-7.0, 13.2, .6), 300, TUNG, (4.2, .7), {}),
     ("siumei_in", "AREA", (-3.7, 14.3, 2.35), (-3.7, 13.4, .8), 90, TUNG, (1.2, .4), {}),
@@ -34,21 +34,22 @@ LIGHTS = [
     ("stall_far_back", "AREA", (-5.45, 12.0, 1.9), (-5.45, 10.5, 1.0), 42, TUNG, (1.6, .35), {}),
     ("chestnut", "AREA", (11.6, 2.1, 1.92), (11.6, 2.2, 0), 60, TUNG, (.9, .4), {}),
     # #408
-    ("goose", "POINT", D(1.00, .36, 2.20), None, 20, TUNG, .05, {}),
+    ("goose", "POINT", D(1.12, .36, 2.20), None, 20, TUNG, .05, {}),
     ("lantern", "POINT", D(.33, -.06, 2.33), None, 7, TUNG, .05, {}),
-    ("hall_1", "AREA", D(.62, -2.0, W.HALL_Z + 2.50), D(.62, -2.0, 0), 60, (1, .76, .42), (.9, .12), {}),
-    ("hall_2", "AREA", D(2.05, -5.2, W.HALL_Z + 2.50), D(2.05, -5.2, 0), 80, (1, .74, .40), (.9, .12), {}),
-    ("room_lamp", "POINT", D(-2.02, -.62, 1.86), None, 24, TUNG, .07, {}),
+    ("hall_1", "AREA", D(.62, -2.0, W.HALL_Z + 2.50), D(.62, -2.0, 0), 150, (1, .76, .42), (.9, .12), {}),
+    ("hall_2", "AREA", D(2.05, -5.2, W.HALL_Z + 2.50), D(2.05, -5.2, 0), 190, (1, .74, .40), (.9, .12), {}),
+    ("room_lamp", "POINT", D(-2.02, -.62, 1.86), None, 34, TUNG, .07, {}),
     ("room_ceiling", "AREA", D(-3.0, -2.6, W.HALL_Z + 2.6), D(-3, -2.6, 0), 45, (1, .74, .44), (.8, .8), {}),
     # traffic
-    ("kf_beam_l", "SPOT", None, None, 0, (1, .84, .58), .06, dict(cone=62)),
-    ("kf_beam_r", "SPOT", None, None, 0, (1, .84, .58), .06, dict(cone=62)),
+    ("kf_beam_l", "SPOT", (2.42, .545, .69), (10, .7, -.35), 420, (1, .84, .58), .07, dict(cone=70, parent="TAXI_KF3627")),
+    ("kf_beam_r", "SPOT", (2.42, -.545, .69), (10, -.7, -.35), 420, (1, .84, .58), .07, dict(cone=70, parent="TAXI_KF3627")),
+    ("tx3_beam", "SPOT", (2.42, 0, .69), (10, 0, -.35), 130, (1, .84, .58), .07, dict(cone=70, parent="TAXI_TX3")),
     # diffuse-only skylight bounce off low cloud, the street's humid ambience
-    ("sky_fill_0", "AREA", (0, 7.2, 17), (0, 7.2, 0), 1500, (1, .80, .62), (18, 6), dict(diffuse_only=True)),
-    ("sky_fill_1", "AREA", (22, 7.2, 17), (22, 7.2, 0), 1500, (1, .80, .62), (20, 6), dict(diffuse_only=True)),
-    ("sky_fill_2", "AREA", (50, 7.2, 17), (50, 7.2, 0), 1800, (1, .80, .62), (24, 6), dict(diffuse_only=True)),
-    ("facade_far", "AREA", (1.0, 3.2, 9.5), (0, 14, 7.5), 620, (1, .74, .52), (14, 2.5), dict(diffuse_only=True)),
-    ("facade_near", "AREA", (0, 9.5, 8.0), (-1, 0, 2.8), 520, (1, .78, .55), (12, 2.5), dict(diffuse_only=True)),
+    ("sky_fill_0", "AREA", (0, 7.2, 17), (0, 7.2, 0), 620, (.92, .86, .82), (18, 6), dict(diffuse_only=True)),
+    ("sky_fill_1", "AREA", (22, 7.2, 17), (22, 7.2, 0), 620, (.92, .86, .82), (20, 6), dict(diffuse_only=True)),
+    ("sky_fill_2", "AREA", (50, 7.2, 17), (50, 7.2, 0), 800, (.92, .86, .82), (24, 6), dict(diffuse_only=True)),
+    ("facade_far", "AREA", (1.0, 3.2, 9.5), (0, 14, 7.5), 900, (1, .78, .58), (14, 2.5), dict(diffuse_only=True)),
+    ("facade_near", "AREA", (0, 9.5, 8.0), (-1, 0, 2.8), 430, (1, .82, .62), (12, 2.5), dict(diffuse_only=True)),
 ]
 
 
@@ -57,7 +58,8 @@ def lights(scene):
     c = bpy.data.collections.new("RIG_LIGHTS")
     scene.collection.children.link(c)
     for name, kind, loc, aim, power, col, size, ex in LIGHTS:
-        if loc is None:
+        par = bpy.data.objects.get(ex["parent"]) if "parent" in ex else None
+        if "parent" in ex and par is None:
             continue
         L = bpy.data.lights.new("L_" + name, kind)
         L.energy, L.color = power, col
@@ -77,6 +79,8 @@ def lights(scene):
             o.visible_glossy = False
             o.visible_volume_scatter = False
         c.objects.link(o)
+        if par is not None:                                   # headlamps ride with their cab
+            o.parent = par
     return c
 
 
@@ -91,7 +95,7 @@ def world(scene):
     d = k.n("ShaderNodeTexCoord").outputs["Generated"]
     z = k.xyz(d)[2]
     n = k.noise(d, 2.2, 4)
-    c = k.mix(k.step(z, -.05, .75), (.070, .050, .040), (.040, .034, .033))
+    c = k.mix(k.step(z, -.05, .75), (.052, .040, .034), (.034, .030, .030))
     c = k.tint(c, k.mix(n, (.75, .75, .77), (1.25, 1.2, 1.15)))
     bg = k.n("ShaderNodeBackground", {"Color": c, "Strength": 1.0})
     k.set(k.n("ShaderNodeOutputWorld").inputs[0], bg)
