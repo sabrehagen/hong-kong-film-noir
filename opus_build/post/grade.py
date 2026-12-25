@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import OpenImageIO as oiio
 
 METER_TARGET, METER_GAIN = .121, .55
-EV = 0.0
+EV = .12
 
 
 def read(path):

@@ -379,6 +379,26 @@ def bvh_moving(o, m):
 
 
 T_ = [(o.name, *bvh(o, o.matrix_world)) for o in obs if o.type == "MESH" and o.name.startswith(("STALL_", "CAFE_", "SIUMEI_", "PHARM_", "DRAGON_", "SIGN_", "ALLEY_"))]
+# canopy steel must not stripe the lettering the Shot 03 look-up reads
+scene.frame_set(906)
+eye_ = Vector(scene.camera.matrix_world.translation)
+steel = []
+for o in obs:
+    if o.type == "MESH" and o.name.startswith(("TRUSS_", "CANOPY_", "GANTRY")):
+        a_ = coords(o.data) @ np.array(o.matrix_world)[:3, :3].T + np.array(o.matrix_world)[:3, 3]
+        ok_ = [i for i, m_ in enumerate(o.data.materials) if m_ and "cable" not in m_.name]
+        fs_ = [tuple(p.vertices) for p in o.data.polygons if p.material_index in ok_]
+        if fs_:
+            steel.append(BVHTree.FromPolygons(a_.tolist(), fs_))
+striped = {}
+for n_ in ("kamwah_big", "siumei_v", "wingon_v", "bank_v", "mingwah_l", "clock_l", "pawn_coin", "pawn_gourd", "ice_l", "SEAFOOD_JENEY_LOBSTER"):
+    o = bpy.data.objects["SIGN_" + n_]
+    lo_, hi_ = coords(o.data).min(0), coords(o.data).max(0)
+    rays = [o.matrix_world @ Vector((*(lo_ + (hi_ - lo_) * (.14 + .72 * i / 24, .14 + .72 * j / 24, 0))[:2], hi_[2] + .01)) for i in range(25) for j in range(25)]
+    k_ = sum(any(t.ray_cast(eye_, (p - eye_).normalized(), (p - eye_).length)[0] for t in steel) for p in rays) / len(rays)
+    if k_ > .01:
+        striped[n_] = round(k_, 3)
+check("no canopy steel across the lettering of the 10 look-up signs", not striped, striped or 0)
 hit_ = set()
 for f in range(1, W.FRAMES + 1):                             # stride 1
     scene.frame_set(f)

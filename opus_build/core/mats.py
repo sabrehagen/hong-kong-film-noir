@@ -634,7 +634,7 @@ def build_vehicles():
     n = k.bump(k.m("SINE", k.mul(oy, 165)), .4, .002)
     out(k, k.n("ShaderNodeAddShader", {0: k.n("ShaderNodeEmission", {"Color": col, "Strength": s_}), 1: bsdf(k, (.42, .40, .36), .12, .85, n)}))
     # crimson enamel: base + clearcoat, road film, beaded water in the coat
-    for nm, col in (("taxi_red", (.180, .0055, .008)), ("bus_red", (.26, .014, .016)), ("bus_cream", (.76, .57, .28)), ("dd_silver", (.30, .22, .20)), ("scooter_red", (.20, .012, .012)), ("car_dark", (.03, .032, .04))):
+    for nm, col in (("taxi_red", (.270, .0078, .010)), ("bus_red", (.26, .014, .016)), ("bus_cream", (.76, .57, .28)), ("dd_silver", (.30, .22, .20)), ("scooter_red", (.20, .012, .012)), ("car_dark", (.03, .032, .04))):
         m, k = new(nm)
         p = k.obj()
         z = k.xyz(p)[2]
@@ -642,8 +642,8 @@ def build_vehicles():
         beads2 = k.step(k.voro(k.map(p, 1, (5, 3, 1)), 190), .36, .10)
         gate = k.step(k.noise(p, 5, 4), .36, .62)
         bn = k.bump(k.add(k.mul(beads, gate), k.mul(beads2, .45)), .22, .0010)
-        mud = k.mul(k.step(k.add(z, k.mul(k.noise(p, 5, 6, .7), .5)), .72, .36), k.step(k.noise(p, 16, 5, .7), .30, .66))
-        c = k.mix(k.mul(mud, .62), k.mix(k.noise(p, 1.8, 4), tuple(x * .8 for x in col), col), (.045, .030, .020))
+        mud = k.mul(k.step(k.add(z, k.mul(k.noise(p, 9, 6, .7), .22)), .56, .30), k.step(k.noise(p, 30, 6, .75), .26, .74))
+        c = k.mix(k.mul(mud, .55), k.mix(k.noise(p, 1.8, 4), tuple(x * .8 for x in col), col), (.045, .030, .020))
         out(k, bsdf(k, c, k.lerp(mud, .30, .75), 0, None, coat=k.lerp(mud, 1.0, .15), coat_r=.060, coat_n=bn))
     m, k = new("taxi_silver")
     p = k.obj()
@@ -905,8 +905,8 @@ def shade(name, col, warm, strength, ribs=0):
 
 def build_interior():
     """#408: Oriental heritage flat."""
-    lacquer("rosewood", (.030, .0085, .0052), (.105, .030, .016))
-    lacquer("rosewood_red", (.045, .0095, .0068), (.135, .030, .019), .10, .28, .45)
+    lacquer("rosewood", (.042, .0118, .0066), (.140, .040, .0205))
+    lacquer("rosewood_red", (.060, .0125, .0084), (.170, .038, .023), .10, .28, .45)
     # plum-blossom wallpaper: 1.06 x 1.59 m repeat, damp tide marks above the chair rail
     m, k = new("wallpaper")
     uv = k.uv()

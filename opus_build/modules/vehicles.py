@@ -168,6 +168,8 @@ def taxi_body():
             ctr = (r2[:-1, :-1] + r2[1:, :-1] + r2[1:, 1:] + r2[:-1, 1:]) / 4
             col = np.arange(P.shape[1] - 1)[None] >= 7
             mask &= ~((ctr < R_arch - .003) & col)
+        q = (P[:-1, :-1] + P[1:, 1:]) / 2                     # open the deck under the cabin: seats and dash show, not a red table
+        mask &= ~((q[..., 0] > -1.62) & (q[..., 0] < .97) & (np.abs(q[..., 1]) < .77) & (q[..., 2] > .90))
         g.grid(P, red, mask=mask, flip=sg > 0)
         # arch lips and dark wells
         for ax in (AX_F, AX_R):
@@ -224,8 +226,8 @@ def taxi_body():
     g.box((0, .690, .012), (1.56, .185, .05), bk, F, bev=.01)
     g.box((0, .690, .036), (.66, .165, .02), chrome, F, bev=.008)
     g.box((0, .690, .044), (.62, .130, .02), bk, F, bev=.004)
-    for i in range(23):
-        g.box(((i - 11) * .0268, .690, .055), (.0055, .128, .014), chrome, F)
+    for i in range(17):
+        g.box(((i - 8) * .0364, .690, .055), (.0095, .128, .014), chrome, F)
     for z in (.660, .720):
         g.box((0, z, .056), (.61, .005, .014), chrome, F)
     for a, b in ((.044, .030), (.017, .030), (.040, .012)):
@@ -293,11 +295,14 @@ def taxi_body():
     # --- cabin ----------------------------------------------------------------------------
     sd = M("seat_dark")
     g.box((-.95, 0, .62), (.55, 1.32, .30), sd, bev=.06); g.box((-1.26, 0, .92), (.16, 1.32, .52), sd, Ry(0), bev=.05)
-    g.box((.93, 0, .82), (.42, 1.40, .20), bk, bev=.04)
+    g.box((.86, 0, .85), (.40, 1.50, .20), sd, bev=.05)
+    g.box((-1.50, 0, .88), (.34, 1.44, .08), sd, bev=.02)
+    for sg in (1, -1):
+        g.box((-.35, sg * .735, .74), (2.3, .05, .40), sd, bev=.02)
     for y in (.36, -.36):
         g.box((.20, y, .62), (.50, .50, .26), sd, bev=.06); g.box((-.08, y, .93), (.13, .50, .58), sd, T(-.08, 0, .9) @ Ry(-9) @ T(.08, 0, -.9), bev=.05)
         g.box((-.13, y, 1.27), (.08, .26, .15), sd, bev=.03)
-    g.tube([(.56 + .07 * math.sin(a), -.36 + .18 * math.cos(a), .98 + .16 * math.sin(a)) for a in np.linspace(0, 6.283, 24, endpoint=False)], .012, bk, 6, closed=True)
+    g.tube([(.56 + .07 * math.sin(a), -.36 + .18 * math.cos(a), .93 + .16 * math.sin(a)) for a in np.linspace(0, 6.283, 24, endpoint=False)], .012, sd, 6, closed=True)
     # driver: head and shoulders only
     g.lathe([(.0001, .30), (.06, .29), (.085, .24), (.092, .17), (.075, .10), (.05, .04), (.05, 0)], M("hair"), 16, T(.10, -.36, 1.05))
     g.lathe([(.055, .40), (.16, .34), (.215, .22), (.20, 0)], M("trouser"), 16, T(.06, -.36, .70) @ S(.62, 1, 1))
@@ -306,8 +311,16 @@ def taxi_body():
     g.box((0, 0, 0), (.250, .180, .016), bk, m, bev=.004)
     g.quad((-.118, -.082, .010), (.118, -.082, .010), (.118, .082, .010), (-.118, .082, .010), M("sg_taxi_hire"), M=m)
     for y0 in (-.42, .12):                                   # wipers
-        g.tube([(1.045, y0, .975), (.93, y0 + .25, 1.052), (.90, y0 + .44, 1.062)], .005, bk, 5)
+        P = []
+        for dy, z in ((0, .966), (.12, 1.020), (.25, 1.056), (.44, 1.070)):      # laid on the curved screen, outside the glass
+            v = (z - .955) / .478
+            P.append((1.045 - .61 * v ** 1.15 + .055 * (1 - ((y0 + dy) / .78) ** 2) + .012, y0 + dy, z))
+        g.tube(P, .005, sd, 5)
     g.tube([(-1.75, .60, .975), (-1.95, .62, 1.670)], .0022, chrome, 5)
+    for a in g.v:                                            # plan-view sweep: nose and tail curve back to the corners, lamps, bumper and all
+        for x0, x1, k in ((1.71, XF, .155), (-1.76, XR, .085)):
+            t = np.clip((a[:, 0] - x0) / (x1 - x0), 0, 1)
+            a[:, 0] -= math.copysign(k, x1) * t * t * (3 - 2 * t) * (np.abs(a[:, 1]) / .80) ** 2.4
     return g.mesh("taxi_crown_body", 32)
 
 

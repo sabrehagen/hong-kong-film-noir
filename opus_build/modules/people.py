@@ -44,6 +44,10 @@ def head(g, z, hair="short", who=0, tilt=0.0, turn=0.0, lean=0.0):
             P.append((near[:, 0].mean() + .0006, y, zb))
         g.tube(P, [.0014 + .0014 * math.sin(math.pi * min(1, .2 + .8 * t)) for t in np.linspace(0, 1, 9)], M("hair"), 6, M=m)
     H = []
+    c0 = np.array((-.010, 0, .104))                          # the cap rides on the real skull, never inside it
+    sk = v[(v[:, 2] > .035) & ((np.abs(v[:, 1]) < .079) | (v[:, 2] > .150))] - c0
+    rs = np.linalg.norm(sk, axis=1)
+    us = sk / rs[:, None]
     nu = 44
     for i in range(nu + 1):
         a = 2 * math.pi * i / nu
@@ -55,7 +59,10 @@ def head(g, z, hair="short", who=0, tilt=0.0, turn=0.0, lean=0.0):
             k = 1.075 + .018 * math.sin(a * 9 + j * .7) + .014 * math.sin(a * 27) + .06 * max(0, -math.cos(a)) * (1 - abs(q)) * (hair != "short")
             row.append((r * math.cos(a) * .101 * k - .010, r * math.sin(a) * .082 * k, .104 + max(q, -1) * .121 * 1.04 + (0 if q > -1 else (q + 1) * .13)))
         H.append(row)
-    g.grid(H, M("hair"), M=m)
+    H = np.array(H) - c0
+    rh = np.linalg.norm(H, axis=2)
+    need = np.array([[rs[np.argsort(-(us @ (h / r)))[:6]].max() + .0065 for h, r in zip(a, b)] for a, b in zip(H, rh)])
+    g.grid(H * (np.maximum(rh, need) / rh)[..., None] + c0, M("hair"), M=m)
 
 
 GAIT, SPEED, POSES = 30, .84, 6                               # frames per cycle, m/s, shape keys

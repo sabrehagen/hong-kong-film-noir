@@ -134,6 +134,28 @@ def hang(coll, name, me, loc, face, wall_y=None, w=1.0, h=1.0, dbl=True, k=1.0, 
     return o
 
 
+FACES = []                                                    # lettered faces the Shot 03 look-up has to read
+
+
+def lettered(o, w, h):
+    q = [W.project(906, o.matrix_world @ Vector((x * w / 2, y * h / 2, .03))) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    FACES.append((np.array([p[:2] for p in q]), max(p[2] for p in q)))
+    return o
+
+
+def crosses(a, b, pad=10):
+    """Does steel from a to b pass in front of a lettered face in the look-up?"""
+    for t in np.linspace(0, 1, 40):
+        x, y, d = W.project(906, [p + (q - p) * t for p, q in zip(a, b)])
+        for q, near in FACES:
+            e = np.roll(q, -1, 0) - q
+            s = e[:, 0] * (y - q[:, 1]) - e[:, 1] * (x - q[:, 0])
+            n = np.hypot(*e.T) * pad
+            if 0 < d < near and ((s > -n).all() or (s < n).all()):
+                return True
+    return False
+
+
 def solve(frame_no, px, py, axis, v):
     return W.unproject(frame_no, px, py, axis, v)[0]
 
@@ -149,12 +171,13 @@ def build(coll):
                                    ("bank_v", 1165, 285, 12.2, -124, 0), ("mingwah_l", 1435, 175, 12.3, -120, 0), ("clock_l", 1115, 520, 12.0, -106, 0)):
         p = solve(906, px, py, 1, y)
         s = spec(n)
-        hang(coll, n, me(n, .30), p, face, YF, s["w"], s["h"], dbl=s["h"] < 1.5, k=.88 if n == "kamwah_big" else 1)
+        k = .88 if n == "kamwah_big" else 1
+        lettered(hang(coll, n, me(n, .30), p, face, YF, s["w"], s["h"], dbl=s["h"] < 1.5, k=k), s["w"], s["h"])
     hang(coll, "ice_l", me("ice_l", .28), (-4.45, 12.5, 6.68), -68, YF, 1.75, 1.0)      # above the Shot 01/04 frame line
     p = solve(906, 760, 268, 1, 11.9)
-    hang(coll, "pawn_coin", coin().mesh("pawn_coin", 35), p, -92, YF, 1.5, 1.5)
+    lettered(hang(coll, "pawn_coin", coin().mesh("pawn_coin", 35), p, -92, YF, 1.5, 1.5), 1.4, 1.4)
     q = (p[0], p[1], p[2] - 1.68)
-    place(gourd(.86).mesh("pawn_gourd", 35), "SIGN_pawn_gourd", coll, q, -96)
+    lettered(place(gourd(.86).mesh("pawn_gourd", 35), "SIGN_pawn_gourd", coll, q, -96), 1.2, 1.3)
     g = Geo()
     for sx in (-.3, .3):
         g.cyl((p[0] + sx, p[1] + .1, p[2] - .6), (p[0] + sx, p[1] + .1, p[2] - 1.3), .012, M("steel_dark"), 6)
@@ -217,6 +240,10 @@ def build(coll):
     g = Geo()
     r = random.Random(12)
     for x, z, y1 in ((-5.4, 7.6, 11.4), (-4.0, 9.0, 11.7), (.62, 8.5, 11.9), (1.5, 6.55, 11.6), (3.9, 7.35, 11.7), (5.3, 8.7, 11.8), (.62, 10.6, 11.9)):      # storey-high bays of the canopy steelwork
+        while y1 < YF - .4 and any(crosses((x + e, YF, z + q), (x + e, y1, z + q)) for q in (-.15, 0, .85, 1.0) for e in (-.13, .13)):
+            y1 += .1                                         # cut back until every sign it passes reads clean
+        if y1 >= YF - .4:
+            continue
         for zz in (z, z + .85):
             truss(g, (x, YF, zz), (x, y1, zz), .24, None, "steel_rust", .017)
         for q in range(4):
@@ -226,7 +253,11 @@ def build(coll):
     for i in range(11):
         z = r.uniform(5.2, 12.5)
         x = r.uniform(-4.5, 6)
-        truss(g, (x, YF, z), (x + r.uniform(-.6, .6), YF - r.uniform(1.2, 2.6), z), .20, None, "steel_rust", .015)
+        dx, run = r.uniform(-.6, .6), r.uniform(1.2, 2.6)
+        while run > .5 and any(crosses((x + e, YF, z), (x + dx + e, YF - run, z)) for e in (-.11, .11)):
+            dx, run = dx * .9, run * .9
+        if run > .5:
+            truss(g, (x, YF, z), (x + dx, YF - run, z), .20, None, "steel_rust", .015)
     for i in range(44):
         x, z = r.uniform(-8, 9), r.uniform(5.0, 13)
         a = (x, YF - r.uniform(.1, 1.8), z)
