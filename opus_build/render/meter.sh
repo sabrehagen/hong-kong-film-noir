@@ -9,6 +9,6 @@ fi
 . render/vram.sh
 run() { "$BL" -t 12 -b --factory-startup --python-exit-code 1 -P render/meter.py -- "$@"; }
 P=(); trap 'kill "${P[@]}" 2>/dev/null' INT TERM
-for i in $(seq 0 $((N - 1))); do g=$((i % 2)); wait_vram "$g"; CUDA_VISIBLE_DEVICES=$g run part "$i" "$N" >/dev/null 2>&1 & P+=($!); done
-for p in "${P[@]}"; do wait "$p"; done
+for i in $(seq 0 $((N - 1))); do g=$((i % 2)); wait_vram "$g"; CUDA_VISIBLE_DEVICES=$g run part "$i" "$N" > "publish/.meter.$i.log" 2>&1 & P+=($!); done
+for p in "${P[@]}"; do wait "$p" || { tail -n 4 publish/.meter.*.log; exit 1; }; done; rm -f publish/.meter.*.log
 run merge "$N" | grep "\[meter\]"

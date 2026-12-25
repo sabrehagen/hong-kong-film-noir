@@ -48,63 +48,62 @@ def blossom(d, x, y, r, a, rng, col, dark):
 
 
 def wallpaper():
-    """1.06 x 1.59 m repeat: two 53 cm drops, aged ivory ground."""
+    """1.06 x 1.59 m repeat: two 53 cm drops of aged cream paper with loose sprays of plum blossom, block printed in
+    umber, dusty rose and olive, plenty of bare ground between them."""
     W, H = 1600, 2400
-    rng = np.random.default_rng(31)
-    im = Image.new("RGB", (W, H), (0, 0, 0))
-    g = noise(H, W, 7, rng, 5)[..., None]
-    f = noise(H, W, 220, rng, 2, .12)[..., None]
-    base = np.array((218, 194, 160), np.float32) * (.80 + .28 * g) * (.94 + .12 * f)      # damp sepia-cream linen
+    rng = np.random.default_rng(47)
+    base = np.array((228, 204, 164), np.float32) * (.88 + .16 * noise(H, W, 6, rng, 5)[..., None]) * (.95 + .10 * noise(H, W, 220, rng, 2, .12)[..., None])
     im = Image.fromarray(np.clip(base, 0, 255).astype(np.uint8))
     d = ImageDraw.Draw(im)
     wrap = [(ox, oy) for ox in (-W, 0, W) for oy in (-H, 0, H)]
-    flowers, leaves = [], []
+    flowers, buds, leaves = [], [], []
+    umber = (62, 42, 31)
 
-    def branch(x, y, a, w, n, depth):
+    def twig(x, y, a, w, n, depth):
+        bend = rng.normal(0, .035)
         for i in range(n):
-            a += rng.normal(0, .20) + (.10 if rng.random() < .1 else 0) * rng.choice((-1, 1)) * 5
-            a += .06 * (-math.pi / 2 - a)
-            L = 26 * rng.uniform(.7, 1.3)
+            a += bend + rng.normal(0, .13)
+            L = 24 * rng.uniform(.8, 1.25)
             x2, y2 = x + math.cos(a) * L, y + math.sin(a) * L
-            ww = max(2, w * (1 - i / n * .75))
-            c = (58, 42, 30) if depth < 2 else (76, 57, 40)
+            ww = max(2.0, w * (1 - .72 * i / n))
             for ox, oy in wrap:
-                d.line([x + ox, y + oy, x2 + ox, y2 + oy], fill=c, width=int(ww))
-                d.ellipse([x2 + ox - ww / 2, y2 + oy - ww / 2, x2 + ox + ww / 2, y2 + oy + ww / 2], fill=c)
-                if ww > 5:
-                    d.line([x + ox - ww * .2, y + oy, x2 + ox - ww * .2, y2 + oy], fill=(48, 34, 25), width=int(ww * .35))
+                d.line([x + ox, y + oy, x2 + ox, y2 + oy], fill=umber, width=round(ww * 1.35)); d.ellipse([x2 + ox - ww / 2, y2 + oy - ww / 2, x2 + ox + ww / 2, y2 + oy + ww / 2], fill=umber)
             x, y = x2, y2
-            if depth < 3 and rng.random() < (.20 if depth else .34):
-                branch(x, y, a + rng.choice((-1, 1)) * rng.uniform(.5, 1.1), ww * .55, int(n * rng.uniform(.35, .6)), depth + 1)
-            if depth and rng.random() < .046:
-                flowers.append((x + rng.normal(0, 8), y + rng.normal(0, 8), rng.uniform(44, 78) * (1.15 if depth == 1 else .85)))
-            if rng.random() < .11:
-                leaves.append((x, y, a + rng.choice((-1, 1)) * rng.uniform(.6, 1.3), rng.uniform(34, 66)))
-    for x, y, a in ((180, 2350, -1.5), (700, 1500, -1.75), (1080, 2300, -1.4), (1480, 1250, -1.7), (420, 760, -1.45), (1180, 560, -1.6)):
-        branch(x, y, a, 19, 34, 0)
+            if depth < 2 and i > 1 and rng.random() < (.36 if depth == 0 else .16):
+                twig(x, y, a + rng.choice((-1, 1)) * rng.uniform(.5, .95), ww * .55, int(rng.integers(4, 10)), depth + 1)
+            if rng.random() < .26:
+                leaves.append((x, y, a + rng.choice((-1, 1)) * rng.uniform(.5, 1.2), rng.uniform(34, 60)))
+            if depth and rng.random() < .12:
+                buds.append((x + rng.normal(0, 6), y + rng.normal(0, 6), rng.uniform(9, 15)))
+        if depth:
+            flowers.append((x, y, rng.uniform(50, 78)))
+            if rng.random() < .18:
+                flowers.append((x + rng.normal(0, 46), y + rng.normal(0, 46), rng.uniform(32, 50)))
+    for x, y, a, n in ((150, 2300, -1.25, 25), (1010, 2160, -1.75, 24), (420, 1560, -1.45, 23), (1430, 1240, -1.9, 23), (900, 1020, -1.35, 20), (180, 760, -1.0, 21), (1180, 420, -1.7, 21)):
+        twig(x, y, a, 13, n, 0)
     for x, y, a, L in leaves:
-        P = []
-        for t in np.linspace(0, 1, 9):
-            P.append((x + math.cos(a) * L * t - math.sin(a) * L * .24 * math.sin(math.pi * t), y + math.sin(a) * L * t + math.cos(a) * L * .24 * math.sin(math.pi * t)))
-        for t in np.linspace(1, 0, 9):
-            P.append((x + math.cos(a) * L * t + math.sin(a) * L * .24 * math.sin(math.pi * t), y + math.sin(a) * L * t - math.cos(a) * L * .24 * math.sin(math.pi * t)))
-        c = tuple(int(v * rng.uniform(.80, 1.15)) for v in (66, 72, 46))
+        side = lambda s, ts: [(x + math.cos(a) * L * t - s * math.sin(a) * L * .23 * math.sin(math.pi * t) ** .8, y + math.sin(a) * L * t + s * math.cos(a) * L * .23 * math.sin(math.pi * t) ** .8) for t in ts]
+        P = side(1, np.linspace(0, 1, 9)) + side(-1, np.linspace(1, 0, 9))
+        c = tuple(int(v * rng.uniform(.85, 1.15)) for v in ((78, 80, 48), (66, 66, 44), (104, 82, 48))[rng.integers(3)])
         for ox, oy in wrap:
-            d.polygon([(p + ox, q + oy) for p, q in P], fill=c)
-            d.line([x + ox, y + oy, x + ox + math.cos(a) * L, y + oy + math.sin(a) * L], fill=(82, 82, 50), width=2)
-    for x, y, r in flowers:
-        a, col = rng.uniform(0, 6.28), [(196, 122, 108), (212, 158, 140), (182, 100, 90), (220, 178, 156)][rng.integers(4)]
+            d.polygon([(p + ox, q + oy) for p, q in P], fill=c); d.line([(p + ox, q + oy) for p, q in P + P[:1]], fill=(82, 72, 48), width=2); d.line([x + ox, y + oy, x + ox + math.cos(a) * L * .92, y + oy + math.sin(a) * L * .92], fill=(84, 76, 50), width=2)
+    for x, y, q in buds:
         for ox, oy in wrap:
-            blossom(d, x + ox, y + oy, r, a, np.random.default_rng(int(x * 7 + y) % (1 << 31)), col, (98, 48, 42))
+            d.ellipse([x + ox - q, y + oy - q * 1.2, x + ox + q, y + oy + q], fill=(198, 128, 112), outline=(112, 60, 50), width=2)
+    for x, y, q in flowers:
+        a, col = rng.uniform(0, 6.28), [(192, 104, 94), (206, 132, 118), (172, 82, 76)][rng.integers(3)]
+        for ox, oy in wrap:
+            blossom(d, x + ox, y + oy, q, a, np.random.default_rng(int(x * 7 + y) % (1 << 31)), col, (122, 70, 58))
     a = np.asarray(im).astype(np.float32)
-    st = smooth(.50, .78, noise(H, W, 5, rng, 6))[..., None]                 # tea-coloured patina and fading
-    a = a * (1 - .30 * st) + np.array((120, 84, 44), np.float32) * .30 * st
-    a = np.clip((a - 118) * 1.16 + 122, 0, 255)                                                 # block print sunk into the paper
-    fib = noise(H, W, 420, rng, 2, .5)[..., None] - .5                       # linen weave
-    a = a * (1 + .30 * fib)
-    for sx in (0, W // 2):                                                   # butt seams, slightly lifted and grimed
-        dx = np.abs((np.arange(W) - sx + W // 2) % W - W // 2)[None, :, None]
-        a = a * (1 - .55 * np.exp(-(dx / 2.2) ** 2) - .10 * np.exp(-dx / 16.0))
+    worn = smooth(.52, .74, noise(H, W, 26, rng, 5))[..., None]              # where the print has rubbed off
+    a = a * (1 - .22 * worn) + base * .22 * worn
+    st = smooth(.50, .80, noise(H, W, 4, rng, 6) * .6 + noise(H, W, 30, rng, 4, .05) * .4)[..., None]      # tea-coloured damp, drawn down by gravity
+    a = a * (1 - .26 * st) + np.array((168, 126, 78), np.float32) * .26 * st
+    fib = noise(H, W, 420, rng, 2, .5)[..., None] - .5
+    a = a * (1 + .34 * fib)
+    for sx in (0, W // 2):                                                   # butt seams: a lit lip and a hair of shadow
+        dx = (np.arange(W) - sx + W // 2) % W - W // 2
+        a = a * (1 - .34 * np.exp(-((dx - 1) / 1.6) ** 2) + .10 * np.exp(-((dx + 4) / 3.0) ** 2) - .05 * np.exp(-np.abs(dx) / 22.0))[None, :, None]
     save(a, "wallpaper")
 
 
@@ -281,44 +280,43 @@ def lace():
     A = np.asarray(im).copy()
     yy, xx = np.mgrid[0:n, 0:n]
     A[yy > n - 46 + 44 * np.abs(np.sin(xx * math.pi / s))] = 0                # scalloped hem
-    rgb = np.empty((n, n, 4), np.uint8); rgb[..., :3] = (226, 212, 182); rgb[..., 3] = A
+    rgb = np.empty((n, n, 4), np.uint8); rgb[..., :3] = (242, 236, 222); rgb[..., 3] = A
     put(Image.fromarray(rgb), f"{TEX}/home_lace.png")
 
 
 def fabric():
-    """Old-gold brocade: raised chrysanthemum medallions and leaf scrolls in satin over a ribbed ground. RGB is the
-    colour, the pattern's relief goes to home_fabric_h.png."""
+    """Faded floral tapestry: small flowers and leaves packed edge to edge in old gold, olive and rust on umber, every
+    motif shaded in stitched bands. RGB is the colour, the weave's relief goes to home_fabric_h.png."""
     n = 1536
     rng = np.random.default_rng(14)
-    im = Image.new("L", (n, n), 0)
-    d = ImageDraw.Draw(im)
-    cells = [((i + .5 * (j % 2)) * n / 3, j * n / 4 + 60) for j in range(4) for i in range(3)]
-    for k, (x, y) in enumerate(cells):
-        for ox in (-n, 0, n):
-            for oy in (-n, 0, n):
-                X, Y = x + ox, y + oy
-                for ring_, m, v in ((104, 17, 150), (78, 13, 205), (50, 9, 250)):
-                    for q in range(m):
-                        a = q * 2 * math.pi / m + ring_ + k
-                        w = ring_ * .19
-                        d.polygon([(X + math.cos(a) * L - math.sin(a) * s, Y + math.sin(a) * L + math.cos(a) * s) for L, s in ((ring_ * .25, 0), (ring_ * .6, w), (ring_ * .92, w * .8), (ring_, 0), (ring_ * .92, -w * .8), (ring_ * .6, -w))], fill=v, outline=20)
-                d.ellipse([X - 15, Y - 15, X + 15, Y + 15], fill=120, outline=255, width=3)
-                for s in (-1, 1):                              # scrolling stems with leaves
-                    P = [(X + s * (120 + 150 * t), Y + 78 * math.sin(t * 5.2) * s) for t in np.linspace(0, 1, 26)]
-                    d.line(P, fill=175, width=9, joint="curve")
-                    for t in range(3, 25, 5):
-                        a = 1.1 * (1 if t % 2 else -1) + (0 if s > 0 else math.pi); x1, y1 = P[t]
-                        d.polygon([(x1 + math.cos(a) * L - math.sin(a) * w, y1 + math.sin(a) * L + math.cos(a) * w) for L, w in ((0, 0), (18, 13), (44, 11), (62, 0), (40, -8), (16, -9))], fill=215, outline=30)
-    h = np.asarray(im.filter(ImageFilter.GaussianBlur(1.2))).astype(np.float32) / 255
+    im, hm = Image.new("RGB", (n, n), (92, 68, 38)), Image.new("L", (n, n), 40)
+    d, dh = ImageDraw.Draw(im), ImageDraw.Draw(hm)
+    wrap = [(ox, oy) for ox in (-n, 0, n) for oy in (-n, 0, n)]
+    cols = [(140, 110, 62), (122, 98, 55), (108, 95, 53), (150, 118, 70), (118, 78, 47), (98, 90, 52)]
+    for i in range(2300):
+        x, y, a, L = rng.uniform(0, n), rng.uniform(0, n), rng.uniform(0, 6.28), rng.uniform(26, 62)
+        c = np.array(cols[rng.integers(6)])
+        for s, k in ((1.0, .74), (.72, 1.0), (.40, 1.18)):
+            P = [(x + math.cos(a) * L * (t - .5) * s - math.sin(a) * L * .27 * math.sin(math.pi * t) * q * s, y + math.sin(a) * L * (t - .5) * s + math.cos(a) * L * .27 * math.sin(math.pi * t) * q * s) for q, ts in ((1, np.linspace(0, 1, 8)), (-1, np.linspace(1, 0, 8))) for t in ts]
+            for ox, oy in wrap:
+                d.polygon([(p + ox, q + oy) for p, q in P], fill=tuple(int(min(255, v * k)) for v in c)); dh.polygon([(p + ox, q + oy) for p, q in P], fill=int(110 + 90 * k * (1 - s * .4)))
+    for i in range(120):                                       # five-petalled heads
+        x, y, R, a = rng.uniform(0, n), rng.uniform(0, n), rng.uniform(26, 48), rng.uniform(0, 6.28)
+        c = np.array([(160, 124, 74), (136, 86, 54), (168, 138, 90)][rng.integers(3)])
+        for ox, oy in wrap:
+            for s, k in ((1.0, .70), (.78, 1.0), (.45, .82)):
+                for q in range(6):
+                    t = a + q * math.pi / 3
+                    X, Y, e = x + ox + math.cos(t) * R * .58 * s, y + oy + math.sin(t) * R * .58 * s, R * .42 * s
+                    d.ellipse([X - e, Y - e, X + e, Y + e], fill=tuple(int(v * k) for v in c)); dh.ellipse([X - e, Y - e, X + e, Y + e], fill=int(150 + 90 * (1 - s)))
+            d.ellipse([x + ox - R * .2, y + oy - R * .2, x + ox + R * .2, y + oy + R * .2], fill=(96, 62, 30))
     yy, xx = np.mgrid[0:n, 0:n]
-    rib, satin = .5 + .5 * np.cos(xx * 2 * np.pi / 6), .5 + .5 * np.cos((xx + yy) * 2 * np.pi / 8)
+    rib, stitch = .5 + .5 * np.cos(xx * 2 * np.pi / 6), .5 + .5 * np.cos((xx + 2 * yy) * 2 * np.pi / 8)
     wear = noise(n, n, 5, rng, 5)
-    ground = np.array((104, 74, 32), np.float32) * (.72 + .42 * rib)[..., None]
-    fig = np.array((186, 146, 78), np.float32) * (.78 + .32 * satin)[..., None]
-    p = np.clip(h * 1.25, 0, 1)[..., None]
-    a = (ground * (1 - p) + fig * p) * (.70 + .52 * wear)[..., None]
+    a = np.asarray(im).astype(np.float32) * (.70 + .34 * rib + .26 * stitch)[..., None] * (.70 + .52 * wear)[..., None]
     save(a, "fabric")
-    save(np.repeat((np.clip(h * .7 + .22 * rib * (1 - p[..., 0]) + .20 * satin * p[..., 0], 0, 1) * 255)[..., None], 3, 2), "fabric_h")
+    h = np.asarray(hm.filter(ImageFilter.GaussianBlur(1.0))).astype(np.float32) / 255
+    save(np.repeat((np.clip(h * .62 + .20 * rib + .18 * stitch, 0, 1) * 255)[..., None], 3, 2), "fabric_h")
 
 
 def book_and_fu():

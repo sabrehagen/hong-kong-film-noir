@@ -18,9 +18,10 @@ find "${X:?}" "${MV:?}" -name '.f*.tmp.exr' -type f -delete; find "${X:?}" "${MV
 rm -f "${S:?}"/*.jpg "${S:?}"/*.json "${S:?}"/*.mp4 "${MV:?}"/*/*.jpg       # derived files never outlive a round
 rm -f publish/.ready.*; READY=publish/.ready.$$            # stale handshakes of killed runs go first (we hold the lock)
 JOBS_=()
+fell() { local c; for c in $(pgrep -P "$1"); do fell "$c"; done; kill "$1" 2>/dev/null; }      # a job and everything it started
 finish() {                                                    # whatever happens: the first failing status is the script's status, no job and no handshake file survives
   local rc=$?; trap - EXIT; set +e
-  if [ $rc -ne 0 ]; then touch "$READY.failed"; [ ${#JOBS_[@]} -eq 0 ] || kill "${JOBS_[@]}" 2>/dev/null; wait 2>/dev/null; fi
+  if [ $rc -ne 0 ]; then touch "$READY.failed"; for j in "${JOBS_[@]}"; do fell "$j"; done; wait 2>/dev/null; fi
   rm -f publish/.ready.*
   exit $rc
 }
@@ -40,12 +41,13 @@ stage render/build.py -- all | grep "\[build\]"; lap libraries
 stage render/assemble.py | grep "\[assemble\]"; lap master
 G=(); [ "$MODE" = --gate ] && G=(--gate)
 ( stage checks/audit.py -- --exr "$X" --out "$S/metrics.json" --ready "$READY" "${G[@]}" > "$S/.audit.log" 2>&1 ) & AUD=$!
-render/meter.sh > "$S/.meter.log" 2>&1 & MET=$!
+retry render/meter.sh > "$S/.meter.log" 2>&1 & MET=$!
 proof() { local g; g=$(roomiest); wait_vram "$g" && CUDA_VISIBLE_DEVICES=$g stage render/proof_rear.py -- "$X/proof_seafood_rear.exr" | grep -E "\[(shot|skip)\]"; }
-retry proof & PRO=$!
-JOBS_=("$AUD" "$MET" "$PRO")
+bounce() { local g; g=$(roomiest); wait_vram "$g" && CUDA_VISIBLE_DEVICES=$g stage render/bounce.py -- "$S/bounce.json" | grep -E "\[(bounce|skip)\]"; }      # light continuity over every set change
+( retry proof && retry bounce ) > "$S/.bounce.log" 2>&1 & BOU=$!      # one after the other: the GPUs already carry stills and metering
+JOBS_=("$AUD" "$MET" "$BOU")
 retry render/shoot.sh "$X" 540,1150,744,1060,1260,906,470,420,355,78; lap "ten stills"
-wait $PRO; wait $MET || { cat "$S/.meter.log"; exit 1; }; cat "$S/.meter.log"; lap "metering and sign rear"
+wait $MET || { cat "$S/.meter.log"; exit 1; }; cat "$S/.meter.log"; wait $BOU || { cat "$S/.bounce.log"; exit 1; }; cat "$S/.bounce.log"; lap "metering, sign rear, bounce proof"
 gradeall "$X" 2 "$S"                                          # decodes every EXR via OpenImageIO, raises on corrupt/NaN
 mv "$S/proof_seafood_rear_dev.jpg" "$S/proof_seafood_rear.jpg"
 mv "$S/f0078_dev.jpg" "$S/i01_living.jpg"; mv "$S/f0355_dev.jpg" "$S/i02_kitchenette.jpg"; mv "$S/f0420_dev.jpg" "$S/i03_hallway.jpg"; mv "$S/f0470_dev.jpg" "$S/i04_threshold.jpg"; lap grade

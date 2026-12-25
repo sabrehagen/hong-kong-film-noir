@@ -89,10 +89,11 @@ def plume(g, wx, side, seed, reach=1.0):
     sm, vl, G = M("spray_streak"), M("spray_veil"), 9.81
 
     def launch():
-        el, az, v = math.radians(r.triangular(6, 58, 20)), math.radians(r.triangular(8, 74, 38)), r.triangular(1.0, 3.3, 1.6) * math.sqrt(reach)
+        fan = r.random() < .62                                 # most of it leaves the tread in one flat sheet, the rest splashes anyhow
+        el, az, v = (math.radians(r.gauss(27, 5.5)), math.radians(r.triangular(14, 66, 34)), r.triangular(2.0, 3.9, 2.9) * math.sqrt(reach)) if fan else (math.radians(r.triangular(6, 62, 22)), math.radians(r.triangular(8, 74, 38)), r.triangular(1.0, 3.3, 1.6) * math.sqrt(reach))
         return -v * math.cos(el) * math.cos(az), side * v * math.cos(el) * math.sin(az), v * math.sin(el)
     x0, y0 = wx - .14, side * .80
-    for i in range(int(2600 * reach)):
+    for i in range(int(5200 * reach)):
         vx, vy, vz = launch()
         t = 2 * vz / G * r.betavariate(1.25, 1.35)
         p = np.array((x0 + r.uniform(-.12, .10) + vx * t, y0 + r.uniform(-.06, .06) + vy * t, .008 + vz * t - G * t * t / 2))
@@ -101,10 +102,10 @@ def plume(g, wx, side, seed, reach=1.0):
         if p[2] < .006 or p[2] + d[2] < .004:
             continue
         a = np.cross(d, (0, 0, 1)); a /= max(np.linalg.norm(a), 1e-6); b = np.cross(d, a); b /= max(np.linalg.norm(b), 1e-9)
-        k = r.choice((.00035, .00045, .0006, .0006, .0008, .0012))
+        k = r.choice((.0005, .0006, .0008, .0010, .0013, .0019))
         q = p + d * .5
         g.add([p, q + a * k, q - a * k * .5 + b * k * .87, q - a * k * .5 - b * k * .87, p + d], [(0, 1, 2), (0, 2, 3), (0, 3, 1), (4, 2, 1), (4, 3, 2), (4, 1, 3)], sm, smooth=True)
-    for i in range(int(11 * reach) + 3):                      # veils
+    for i in range(int(5 * reach) + 2):                      # veils
         az, L, H = math.radians(r.uniform(8, 60)), r.uniform(.45, 1.05) * reach, r.uniform(.14, .36) * reach
         c, s = math.cos(az), math.sin(az)
         P = []
@@ -160,10 +161,10 @@ def steam(coll):
     """Thin plumes off every pot that lean with the draught as soon as they leave the lid, then roll out flat and drift
     along under the canvas; a wisp from the kettle in #408. Nothing stands up as a column in front of the menu."""
     cx, cy = W.CART_N
-    for i, (dx, dy, h, w, ang, sx, sy, mt) in enumerate(((-.10, .10, .95, 1.55, 20, -.62, .58, "steam_vdb"), (-.56, .15, .82, 1.35, 140, -.50, .44, "steam_vdb"), (.62, .20, .78, 1.15, 250, -.34, .46, "steam_vdb_thin"),
-                                                         (-.28, .02, 1.05, 1.70, 300, -.85, .74, "steam_vdb_thin"), (.34, -.04, 1.00, 1.50, 80, -.95, .85, "steam_vdb_thin"))):
+    for i, (dx, dy, h, w, ang, sx, sy, mt) in enumerate(((-.10, .10, .90, 1.55, 20, .34, .10, "steam_vdb"), (-.46, .15, .72, 1.30, 140, .46, .06, "steam_vdb"), (.62, .20, .78, 1.15, 250, .22, .30, "steam_vdb_thin"),
+                                                         (.05, .02, 1.00, 1.70, 300, .62, .22, "steam_vdb_thin"), (.34, -.04, 1.00, 1.50, 80, .40, .46, "steam_vdb_thin"))):
         plume_vdb(coll, f"STEAM_near_{i}", "smoke2" if i % 2 == 0 else "smoke", mt, T(cx + dx, cy + dy, .98) @ shear(sx, sy) @ S(w, w, 1) @ Rz(ang), h)
-    for i, (dx, dy, z, ang, k, flat) in enumerate(((.20, .30, 1.86, 152, 1.9, 1.9), (-.10, .62, 2.02, 170, 1.7, 1.6), (-.45, .40, 1.70, 128, 1.5, 1.7))):      # rolled out under the awning, drifting towards the road
+    for i, (dx, dy, z, ang, k, flat) in enumerate(((-.20, .20, 1.72, 22, 1.8, 1.8), (.15, .52, 1.96, 40, 1.7, 1.6), (.10, .30, 1.56, -8, 1.5, 1.7))):      # rolled out under the awning, drifting towards the road
         plume_vdb(coll, f"STEAM_near_bank_{i}", "smoke2" if i != 1 else "smoke", "steam_vdb_thin", T(cx + dx, cy + dy, z) @ Rz(ang) @ Ry(80) @ S(.75, flat, 1), k)
     fx, fy = W.CART_F
     for i, (x, y, h, w, ang) in enumerate(((fx - .78, fy - .10, .95, 1.6, 70), (fx - .36, fy - .16, .85, 1.4, 190), (fx - .16, fy - .20, .80, 1.2, 310))):

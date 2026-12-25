@@ -3,10 +3,13 @@ rack, menu boards, vendors' shelves, foam boxes and crates."""
 import math, random
 import numpy as np
 from core import world as W
-from core.geo import Geo, T, Rx, Rz, S, inst
+from core.geo import Geo, T, Rx, Ry, Rz, S, inst
 from core.kit import Parts, place, sign
 from core.mats import M
 from core.props import _load
+from modules.home import HM, flown
+
+HM_INV = HM.inverted()
 
 COLL = [None]
 
@@ -141,23 +144,42 @@ def bulb(g, x, y, z, top):
 
 
 def cart(g, L=2.35, D=.68, H=.92, seed=0, posts=(-1, 1)):
-    """Local: centred on x, counter y -D/2..D/2, customers on +Y side."""
-    st, al = M("stainless"), M("alu")
-    g.box((0, 0, .53), (L, D, .74), st, bev=.012)
-    g.box((0, .01, H - .012), (L + .10, D + .14, .028), st, bev=.006)
-    for i in range(4):                                        # riveted door panels on the customer side
-        x = -L / 2 + (i + .5) * L / 4
-        for sy in (-1, 1):
-            g.box((x, sy * (D / 2 + .005), .53), (L / 4 - .03, .012, .66), st, bev=.004)
-            g.cyl((x + L / 8 - .055, sy * (D / 2 + .018), .48), (x + L / 8 - .055, sy * (D / 2 + .018), .60), .007, al, 6)
+    """Stainless hawker cart on castors: folded worktop with a drip lip, drawers over doors in dished panels, an open
+    tray underneath for the gas. Local: centred on x, counter y -D/2..D/2, customers on +Y side."""
+    st, al, bk = M("stainless"), M("alu"), M("steel_dark")
+    z0 = .335
+    g.box((0, 0, (z0 + H - .03) / 2), (L - .02, D - .02, H - .03 - z0), st, bev=.006)
+    g.box((0, .01, H - .010), (L + .10, D + .14, .020), st, bev=.004)
+    for sy in (-1, 1):                                        # hemmed edge of the worktop
+        g.box((0, .01 + sy * (D / 2 + .068), H - .030), (L + .10, .006, .050), st, bev=.002); g.tube([(-L / 2 - .05, .01 + sy * (D / 2 + .068), H - .056), (L / 2 + .05, .01 + sy * (D / 2 + .068), H - .056)], .006, st, 8)
     for sx in (-1, 1):
-        g.box((sx * (L / 2 + .005), 0, .53), (.012, D - .05, .66), st, bev=.004)
-        for sy in (-1, 1):
-            x, y = sx * (L / 2 - .16), sy * (D / 2 - .08)
-            g.lathe([(.03, .022), (.066, .022), (.075, .012), (.075, -.012), (.066, -.022), (.03, -.022)], M("tyre"), 20, T(x, y, .076) @ Rx(90))
-            g.box((x, y, .125), (.05, .055, .07), M("steel_dark"), bev=.006)
+        g.box((sx * (L / 2 + .048), .01, H - .030), (.006, D + .14, .050), st, bev=.002)
+        g.tube([(sx * (L / 2 + .02), -D * .30, H - .13), (sx * (L / 2 + .085), -D * .30, H - .10), (sx * (L / 2 + .085), D * .30, H - .10), (sx * (L / 2 + .02), D * .30, H - .13)], .012, al, 10)      # push bar
+        g.box((sx * (L / 2 - .006), 0, (z0 + H) / 2 - .06), (.006, D - .10, H - z0 - .20), st, bev=.002)
+        for sy in (-1, 1):                                    # corner angle, leg, castor
+            x, y = sx * (L / 2 - .035), sy * (D / 2 - .035)
+            g.box((x, y, (H + .16) / 2), (.045, .045, H - .20), al, bev=.003)
+            g.lathe([(.03, .022), (.066, .022), (.075, .012), (.075, -.012), (.066, -.022), (.03, -.022)], M("tyre"), 24, T(x, y, .076) @ Rx(90)); g.lathe([(.032, .024), (.030, .027), (.0001, .028)], al, 16, T(x, y, .076) @ Rx(90 * -sy))
+            for q in (-.030, .030):
+                g.box((x, y + q, .105), (.040, .004, .10), bk)
+            g.box((x, y, .155), (.07, .07, .008), bk)
             if sy < 0 and sx in posts:
                 g.cyl((sx * (L / 2 - .02), sy * (D / 2 - .02), H), (sx * (L / 2 - .02), sy * (D / 2 - .02), 2.28), .013, al, 8)
+    g.box((0, 0, .185), (L - .06, D - .06, .016), al, bev=.003)
+    n = max(2, round(L / .58))
+    for i in range(n):                                        # drawer over door in every bay, both long sides
+        w = (L - .10) / n
+        x = -L / 2 + .05 + w * (i + .5)
+        for sy in (-1, 1):
+            for za, zb in ((H - .19, H - .065), (z0 + .02, H - .205)):
+                yy = sy * (D / 2 + .001)
+                g.box((x, yy, (za + zb) / 2), (w - .016, .016, zb - za), st, bev=.004)
+                g.tube([(x - w / 2 + .035, yy + sy * .009, za + .022), (x + w / 2 - .035, yy + sy * .009, za + .022), (x + w / 2 - .035, yy + sy * .009, zb - .022), (x - w / 2 + .035, yy + sy * .009, zb - .022)], .0032, st, 6, closed=True)
+                g.box((x, yy + sy * .009, zb - .030), (.105, .010, .018), bk, bev=.003); g.box((x, yy + sy * .015, zb - .021), (.115, .010, .004), al, bev=.001)
+                for q in (-1, 1):
+                    g.lathe([(.005, 0), (.004, .002), (.0001, .0028)], al, 8, T(x + q * (w / 2 - .018), yy + sy * .008, za + .014) @ Rx(-90 * sy))
+    for i, (x, c) in enumerate(((-L * .24, "bucket_red"), (L * .10, "steel_rust"))):      # gas bottles lying in the tray
+        g.lathe([(.0001, -.20), (.07, -.19), (.095, -.15), (.095, .15), (.07, .19), (.022, .205), (.022, .24), (.0001, .245)], M(c), 24, T(x, .05, .262) @ Ry(90) @ S(.68))
     r = random.Random(seed)                                   # condiments grouped at the far end of the counter
     for i in range(7):
         x, y = L / 2 - .12 - .085 * (i % 4), -D / 2 + .10 + .10 * (i // 4)
@@ -266,15 +288,21 @@ def near_stall(coll, parts):
         g.tube([(-7.0, y, 5.46), (-3.0, y, 5.32), (1.7, y, 5.32), (6.0, y, 5.46)], .005, M("cable"), 5)
     g.obj("STALL_near_bulbs", coll)
     me = parts.get("menu", lambda: sign("menu", .03, casing="wood_dark", back=False).mesh("sign_menu", 35))
-    o = place(me, "SIGN_menu_near", coll, (3.00, 1.86, 2.05), 166); o.matrix_world = o.matrix_world @ S(.58)
+    o = place(me, "SIGN_menu_near", coll, (2.30, 2.13, 2.00), 166); o.matrix_world = o.matrix_world @ S(.52)
     g = Geo()
     for sx in (-.26, .26):                                    # wires to the ridge pole
-        g.cyl((3.00 + .02, 1.86 + sx, 2.29), (3.00 + .02, 1.86 + sx, 2.52), .003, al, 4)
+        g.cyl((2.30 + .02, 2.13 + sx * .9, 2.22), (2.30 + .02, 2.13 + sx * .9, 2.44), .003, al, 4)
     # foam boxes and crates by the steps: right foreground of Shot 05, centre of Shot 06
-    crate(g, 1.77, 2.36, 0, .56, .37, .30, "crate_green", 88); crate(g, 1.77, 1.74, 0, .56, .37, .30, "crate_red", 91)
-    foam(g, 1.74, 2.34, .305, .66, .44, .33, 94, "seafood_box", seed=1)
-    foam(g, 1.76, 1.73, .305, .60, .40, .30, 88, "lobster_box", seed=2)
-    foam(g, 1.75, 2.32, .640, .58, .40, .27, 86, "lobster_box", seed=7)
+    q = Geo(); q.M = HM_INV                                    # the catch by the steps arrives with the porch set, so the doorway shots stay clear
+    n0 = len(COLL[0].objects); w_ = Geo()
+    crate(w_, 1.77, 2.36, 0, .56, .37, .30, "crate_green", 88); crate(w_, 1.77, 1.74, 0, .56, .37, .30, "crate_red", 91)
+    CR = list(COLL[0].objects)[n0:]
+    foam(q, 1.74, 2.34, .305, .66, .44, .33, 94, "seafood_box", seed=1)
+    foam(q, 1.76, 1.73, .305, .60, .40, .30, 88, "lobster_box", seed=2)
+    foam(q, 1.75, 2.32, .640, .58, .40, .27, 86, "lobster_box", seed=7)
+    o = flown(q, "HALL_crates", coll, -1.6, crease=40)
+    for c in CR:
+        b = HM_INV @ c.matrix_world; c.parent = o; c.matrix_basis = b
     crate(g, 1.94, 1.16, 0, .58, .40, .28, "crate_blue", 74)
     foam(g, 1.94, 1.16, .285, .66, .46, .24, 72, "seafood_box", lid=False, seed=4, tilt=16)      # open catch on its crate, tipped to the walker
     foam(g, 2.44, .78, 0, .56, .40, .32, 4, "lobster_box", seed=5); foam(g, 2.46, .78, .325, .54, .40, .30, -5, "seafood_box", seed=6)

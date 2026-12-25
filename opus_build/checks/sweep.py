@@ -30,8 +30,9 @@ def merge(parts):
         for k in out["boot_pos"]:
             out["boot_pos"][k] += p["boot_pos"][k]
         out["hit"] |= p["hit"]
-        out["fly_moved"] += p["fly_moved"]
-        for k in ("leg_hit", "door_hit", "door_leg", "fly_seen"):
+        for k in ("fly_moved", "strip_frames"):
+            out[k] += p[k]
+        for k in ("leg_hit", "door_hit", "door_leg", "fly_seen", "strip_seen"):
             for q, f in p[k].items():
                 out[k][q] = min(f, out[k].get(q, 9999))
     return out
@@ -182,8 +183,9 @@ def run(fa, fb):
     F_ = [(o.name, *bvh(o, o.matrix_world)) for o in FURN]
     door_ = [o for o in obs if o.type == "MESH" and o.name.startswith(("DOOR_", "HALL_"))]
     trousers = [o for o in body if "trouser" in o.name]
-    fly = next(o for o in obs if o.name == "HALL_partition")  # the set wall may only move while the camera cannot see it
-    fly_z, fly_seen, fly_moved = None, {}, 0
+    flown = [(o, W.FLY[:2] if o.name == "HALL_partition" else W.SETS) for o in obs if o.type == "MESH" and o.name.startswith("HALL_")]      # set pieces may only move while the camera cannot see them
+    fly_z, fly_seen, fly_moved, strip_seen, strip_frames = {}, {}, 0, {}, 0
+    STRIP = [Vector((*W.home(x, W.PORCH + .06, 0)[:2], z)) for x in np.linspace(W.DOOR_X[0] + .03, W.JAMB - W.LEAF - .03, 14) for z in np.linspace(W.HALL_Z + .04, W.HALL_Z + W.DOOR_H - .06, 24)]      # gap beside the shut door
     hit_, leg_hit, door_hit, door_leg = set(), {}, {}, {}
     for f in range(max(1, fa - 1), fb + 1):
         scene.frame_set(f)
@@ -219,22 +221,35 @@ def run(fa, fb):
             hx = plan_hip[f - 1] + np.array((math.sin(plan_yaw[f - 1]), -math.cos(plan_yaw[f - 1]), 0)) * gait.HIP_HW * sd
             hip_gap = max(hip_gap, (float(np.linalg.norm(th @ (0, .068, .46, 1) - (*hx, 1))), f"{nm} f{f}"))
             knee_gap = max(knee_gap, (float(np.linalg.norm(th @ (0, .068, 0, 1) - sh @ (0, .050, .52, 1))), f"{nm} f{f}"))
-        z_ = fly.matrix_world.translation.z
-        fly_z = z_ if fly_z is None else fly_z
-        if any(a - 1 <= f <= b + 1 for a, b in W.FLY[:2]):
-            fly_moved += abs(z_ - fly_z) > 1e-6
-            tr_, br_, bl_, tl_ = scene.camera.data.view_frame(scene=scene)
-            R3 = scene.camera.matrix_world.to_3x3()
-            tp = bvh_moving(fly, fly.matrix_world)
-            for ix in range(65):
-                for iy in range(37):
-                    d = (R3 @ (bl_ + (br_ - bl_) * (ix / 64) + (tl_ - bl_) * (iy / 36))).normalized()
-                    h_ = tp.ray_cast(cam, d)
-                    if h_[0] and not any(tr.ray_cast(cam, d, h_[3] - .002)[0] for _, tr, _, _ in F_):      # on screen unless something solid stands before it
-                        fly_seen[f] = fly_seen.get(f, 0) + 1
-        elif abs(z_ - fly_z) > 1e-6 and f - 1 not in (W.FLY[0][1] + 1, W.FLY[1][1] + 1):
-            fly_seen[f] = -1                                  # moved outside its window
-        fly_z = z_
+        tr_, br_, bl_, tl_ = scene.camera.data.view_frame(scene=scene)
+        R3 = scene.camera.matrix_world.to_3x3()
+        for fly, spans in flown:
+            z_ = fly.matrix_world.translation.z
+            z0_ = fly_z.get(fly.name, z_)
+            if any(a - 1 <= f <= b + 1 for a, b in spans):
+                fly_moved += abs(z_ - z0_) > 1e-6
+                tp, n_ = bvh_moving(fly, fly.matrix_world), 0
+                for ix in range(65):
+                    for iy in range(37):
+                        d = (R3 @ (bl_ + (br_ - bl_) * (ix / 64) + (tl_ - bl_) * (iy / 36))).normalized()
+                        h_ = tp.ray_cast(cam, d)
+                        if h_[0] and not any(tr.ray_cast(cam, d, h_[3] - .002)[0] for _, tr, _, _ in F_):      # on screen unless something solid stands before it
+                            n_ += 1
+                if n_:
+                    fly_seen[f"{fly.name} f{f}"] = n_
+            elif abs(z_ - z0_) > 1e-6 and f - 1 not in [b + 1 for _, b in spans]:
+                fly_seen[f"{fly.name} f{f}"] = -1             # moved outside its window
+            fly_z[fly.name] = z_
+        if W.DOOR["close_end"] <= f <= W.FLY[1][1]:            # door shut, partition still up: is the open strip next to it ever in the picture?
+            strip_frames += 1
+            Ri = scene.camera.matrix_world.inverted()
+            solid = [tr for _, tr, _, _ in F_] + [bvh_moving(d, d.matrix_world) for d in door_]
+            for p in STRIP:
+                q = Ri @ p
+                if q.z < -.05 and abs(q.x / q.z) < .5 / W.FPX and abs(q.y / q.z) < .5 / W.FPX * 9 / 16:
+                    d = p - cam
+                    if not any(tr.ray_cast(cam, d.normalized(), d.length - .01)[0] for tr in solid):
+                        strip_seen[f"f{f}"] = strip_seen.get(f"f{f}", 0) + 1
         now = np.array([o.matrix_world for o in movers])
         if was is not None:                                      # popping: nothing may teleport or snap between frames
             d_ = np.linalg.norm(now[:, :3, 3] - was[:, :3, 3], axis=1)
@@ -282,12 +297,12 @@ def run(fa, fb):
                     if t.overlap(tr):
                         hit_.add((u.name, n))
         swing_ = W.DOOR["open_start"] - 1 <= f <= W.DOOR["open_peak"] + 22 or W.DOOR["close_start"] - 1 <= f <= W.DOOR["close_end"] + 12
-        leaf_, wall_ = swing_ or f % 60 == 1 or 495 < f < 640 or 1420 < f < 1560, 395 < f < 475 or 1560 < f < 1725
+        leaf_, wall_ = swing_ or f % 60 == 1 or 495 < f < 640 or 1420 < f < 1560, 395 < f < 475 or 1395 < f < 1725
         D_ = [(d.name, bvh_moving(d, d.matrix_world)) for d in door_ if (wall_ if d.name.startswith("HALL_") else leaf_)]
         if swing_:
             for n, t in D_:
                 for q, tq in D_:                              # the leaf must clear the flown partition while both move
-                    if n < q and t.overlap(tq):
+                    if n < q and "DOOR_main" in (n, q) and t.overlap(tq):
                         door_hit.setdefault((n, q), f)
                 for m, tr, lo, hi in F_:
                     if n.startswith("DOOR_") and not m.startswith(("HOME_doorframe", "HOME_frontage")) and t.overlap(tr):
@@ -311,7 +326,7 @@ def run(fa, fb):
                     if t.overlap(td):
                         door_leg.setdefault((o.name, n), f)
     pack = dict(best=best, b_solid=b_solid, b_can=b_can, b_kerb=b_kerb, tight=tight, worst=worst, axle=axle, yaw=yaw, steer=steer, hip_gap=hip_gap, knee_gap=knee_gap, jump=jump, legs=legs, snap=snap,
-                boot_pos=boot_pos, hit=hit_, leg_hit=leg_hit, door_hit=door_hit, door_leg=door_leg, fly_seen=fly_seen, fly_moved=fly_moved, cars=[o.name for o in cars],
+                boot_pos=boot_pos, hit=hit_, leg_hit=leg_hit, door_hit=door_hit, door_leg=door_leg, fly_seen=fly_seen, fly_moved=fly_moved, strip_seen=strip_seen, strip_frames=strip_frames, cars=[o.name for o in cars],
                 counts=dict(vehicles=len(veh), parked_scooters=int((kind == "parked").sum()), pedestrians=len(ppl), umbrellas=len(can)), label={k: LABEL[k] for k in RULE}, rule=RULE,
                 base={o.name: (wheels[o.name][0].matrix_basis.translation.x - wheels[o.name][2].matrix_basis.translation.x) if wheels[o.name][0] else None for o in cars})
     return pack

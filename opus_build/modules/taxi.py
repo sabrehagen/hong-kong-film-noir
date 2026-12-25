@@ -403,12 +403,13 @@ def body():
     # TAXI roof box
     zr = ZR + .092
     g.box((-.30, 0, zr + .004), (.12, .34, .026), bk, bev=.008)
-    Mr = frame(Vector((-.30 + .052, 0, zr + .016)), Vector((0, 1, 0)), Vector((0, 0, 1)), Vector((1, 0, 0)))
-    g.prism([(-.232, 0), (.232, 0), (.200, .135), (-.200, .135)], .104, M("lens_white"), Mr @ T(0, 0, -.104))
-    for sx in (1, -1):
-        x = -.30 + sx * .0535
-        q = [(-.232, 0), (.232, 0), (.200, .135), (-.200, .135)]
-        g.add([(x, sx * p[0], zr + .016 + p[1]) for p in q], [(0, 1, 2, 3)], M("sg_taxi_roof"), [[(0, 0), (1, 0), (.93, 1), (.07, 1)]])
+    hx, hy, ht, zb = .118, .205, .140, zr + .016              # opal box, lettered on all four faces
+    V = [(-.30 + sx * hx * k, sy * hy * k2, z) for z, k, k2 in ((zb, 1, 1), (zb + ht, .80, .90)) for sx, sy in ((1, -1), (1, 1), (-1, 1), (-1, -1))]
+    g.add(V, [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7), (3, 2, 1, 0)], M("lens_white"))
+    ctr = np.array((-.30, 0, zb + ht / 2))
+    for q in ((0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)):
+        P = np.array([V[c_] for c_ in q]); n_ = np.cross(P[1] - P[0], P[3] - P[0]); n_ /= np.linalg.norm(n_); n_ *= np.sign(n_ @ (P.mean(0) - ctr))
+        g.add(P + n_ * .0012, [(0, 1, 2, 3)], M("sg_taxi_roof"), [[(.02, .02), (.98, .02), (.93, .98), (.07, .98)]])
     # --- nose: grille between flush rectangular lamps that turn the corner into the indicators
     slab(g, -.385, .385, .668, .878, .004, .05, ch, n=26, edge=.012, slope=-.05)
     slab(g, -.355, .355, .690, .856, .009, .02, bk, n=24, edge=.003, slope=-.05)
@@ -432,22 +433,31 @@ def body():
             g.lathe([(.0001, .046), (.0125, .043), (.0140, .034), (.0135, .030)], M("chrome"), 18, Lm, a0=200, a1=340)      # half shield under the filament
         slab(g, sg * .560, sg * .566, .676, .858, .022, .06, ch, n=3, edge=.001, slope=-.05)
         slab(g, sg * .400, sg * .738, .672, .862, .029, .003, M("lamp_glass"), n=34, edge=.002, slope=-.05)
-        slab(g, sg * .742, sg * .8375, .676, .858, .008, .03, M("amber_lens"), n=12, edge=.004, slope=-.05)
+        slab(g, sg * .742, sg * .8375, .668, .868, -.012, .02, bk, n=12, edge=.004, slope=-.05)
+        slab(g, sg * .752, sg * .8340, .690, .846, .004, .012, M("amber_lens"), n=12, edge=.004, slope=-.05)      # clear-amber corner lens, recessed in its own rubber
+        for q in range(9):
+            y_ = .757 + q * .0088
+            p, nn = at(s_of_y(y_) * sg)
+            g.tube([(*(p + nn * (.0045 - .05 * (z - .69))), z) for z in (.694, .842)], .0018, M("amber_lens"), 4)
     # --- tail: bulbs in chrome wells behind ribbed lenses, amber outboard, reversing lamp inboard
     for sg in (1, -1):
         slab(g, sg * .300, sg * .822, .672, .886, -.034, .03, bk, True, n=20, edge=.004)
-        for a, b in ((.300, .306), (.4515, .4575), (.6145, .6205), (.7715, .7775), (.818, .824)):      # bulkheads
-            slab(g, sg * a, sg * b, .674, .884, .010, .050, bk, True, n=2, edge=.001)
+        for a, b, z0, z1 in ((.300, .306, .674, .884), (.7715, .7775, .674, .884), (.818, .824, .674, .884), (.6145, .6205, .782, .884), (.4215, .4275, .674, .776)):      # bulkheads
+            slab(g, sg * a, sg * b, z0, z1, .010, .050, bk, True, n=2, edge=.001)
         for z in (.676, .779, .882):
             slab(g, sg * .300, sg * .822, z - .003, z + .003, .010, .050, bk, True, n=20, edge=.001)
-        for q, (a, b) in enumerate(((.306, .4515), (.4575, .6145), (.6205, .7715))):
-            for up, (z0, z1) in enumerate(((.679, .776), (.782, .879))):
-                kind = ("clear_lens", "bowl_chrome") if (q, up) == (0, 0) else ("tail_amber", "bowl_chrome") if (q, up) == (2, 1) else ("tail_lens", "tail_bowl")
-                yc = (a + b) / 2
-                s = s_of_y(yc, True)
-                p, nn = at(s); p, nn = np.array((p[0], p[1] * sg)), np.array((nn[0], nn[1] * sg))
-                bowl(g, frame(Vector((*(p - nn * .030), (z0 + z1) / 2)), Vector((nn[1], -nn[0], 0)), Vector((0, 0, 1)), Vector((*nn, 0))), (b - a) / 2, (z1 - z0) / 2, .034, kind[1])
-                slab(g, sg * a, sg * b, z0, z1, .009, .003, M(kind[0]), True, n=8, edge=.002)
+        for a, b, z0, z1, lens, back in ((.306, .6145, .782, .879, "tail_lens", "tail_bowl"), (.6205, .7715, .782, .879, "tail_amber", "bowl_chrome"), (.306, .4215, .679, .776, "clear_lens", "bowl_chrome"), (.4275, .7715, .679, .776, "tail_lens", "tail_bowl")):
+            m_ = max(1, round((b - a) / .16))                 # one stepped well per bulb behind each long lens
+            for q in range(m_):
+                ya, yb = a + (b - a) * q / m_, a + (b - a) * (q + 1) / m_
+                yc = (ya + yb) / 2
+                p, nn = at(s_of_y(yc, True)); p, nn = np.array((p[0], p[1] * sg)), np.array((nn[0], nn[1] * sg))
+                bowl(g, frame(Vector((*(p - nn * .046), (z0 + z1) / 2)), Vector((nn[1], -nn[0], 0)), Vector((0, 0, 1)), Vector((*nn, 0))), (yb - ya) / 2, (z1 - z0) / 2, .034, back)
+            slab(g, sg * a, sg * b, z0, z1, .009, .003, M(lens), True, n=14, edge=.002)
+            for q in range(1, int((b - a) / .0135)):          # moulded ribs
+                y_ = a + q * .0135
+                p, nn = at(s_of_y(y_, True)); p, nn = np.array((p[0], p[1] * sg)), np.array((nn[0], nn[1] * sg))
+                g.tube([(*(p + nn * .0092), z) for z in (z0 + .004, z1 - .004)], .0015, M(lens), 4)
         slab(g, sg * .7775, sg * .818, .679, .879, .008, .012, M("tail_lens"), True, n=6, edge=.003)
     slab(g, -.292, .292, .664, .892, .006, .04, ch, True, n=18, edge=.012)
     slab(g, -.262, .262, .690, .866, .0075, .02, bk, True, n=16, edge=.003)

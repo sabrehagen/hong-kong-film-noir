@@ -48,9 +48,9 @@ def coin():
     R = .82
     from mathutils import noise
     g.lathe([(R - .05, .035), (R, .04), (R + .02, 0), (R + .02, -.16), (.0001, -.16)], gl, 96)
-    bt = np.array([(x, y + .26) for x, y in smooth(bat(.74), 5)])
+    bt = np.array([(x, y + .34) for x, y in smooth(bat(.66), 5)])
     e0, e1 = bt, np.roll(bt, -1, 0)
-    na, nr = 360, 96                                          # beaten disc: dents, a raised bat and the cash-coin boss, all one skin
+    na, nr = 560, 150                                          # beaten disc: dents, a raised bat and the cash-coin boss, all one skin
     A, Q = np.meshgrid(np.linspace(0, 2 * math.pi, na + 1), np.linspace(.002, 1, nr) ** .75 * (R - .05), indexing="ij")
     X, Y = Q * np.cos(A), Q * np.sin(A)
     p = np.stack([X, Y], -1)[..., None, :]
@@ -59,7 +59,7 @@ def coin():
     dist = np.sqrt((((p - e0) - t[..., None] * d) ** 2).sum(-1)).min(-1)
     y0, y1 = e0[:, 1], e1[:, 1]
     cr = ((y0 > p[..., 1]) != (y1 > p[..., 1])) & (p[..., 0] < (e1[:, 0] - e0[:, 0]) * (p[..., 1] - y0) / np.where(y1 == y0, 1e-9, y1 - y0) + e0[:, 0])
-    ins = cr.sum(-1) % 2 == 1
+    ins = (cr.sum(-1) % 2 == 1) & (dist > .004)              # enamel stops under the glass
     rise = lambda q: np.clip(q, 0, 1) ** 2 * (3 - 2 * np.clip(q, 0, 1))
     def beaten(x, y):                                          # planishing-hammer facets: shallow bowls meeting in soft ridges
         s = 7.5
@@ -71,22 +71,22 @@ def coin():
     ribs = .006 * np.abs(np.sin(np.arctan2(Y - .62, np.abs(X) + 1e-6) * 9))
     Z += np.where(ins, .080 * rise(dist / .055) - ribs * rise(dist / .05), 0)
     qc = np.hypot(X, Y + .34)
-    Z += .030 * rise((.345 - qc) / .015) + .034 * rise((qc - .235) / .02) * rise((.330 - qc) / .02) - .012 * (qc < .235) * rise((.235 - qc) / .02)
+    Z += .030 * rise((.375 - qc) / .015) + .046 * rise((qc - .285) / .02) * rise((.360 - qc) / .02) - .018 * (qc < .285) * rise((.285 - qc) / .02)
     cell = ins[:-1, :-1] & ins[1:, 1:]
     g.grid(np.stack([X, Y, Z], -1), gl, mask=~cell); g.grid(np.stack([X, Y, Z], -1), M("bat_red"), mask=cell)      # the bat is enamelled over the gilt
     g.tube([(x, y, .07) for x, y in ring(R - .015, 64)], .010, M("neon_coin"), 7, closed=True)
     cy = -.34
-    g.box((0, cy, .070), (.17, .17, .04), M("trim_black")); 
+    g.box((0, cy, .074), (.20, .20, .05), M("trim_black")); 
     for q in range(4):
-        g.box((0, .115, .082), (.23, .026, .03), gl, T(0, cy, 0) @ Rz(90 * q))
+        g.box((0, .116, .090), (.262, .032, .045), gl, T(0, cy, 0) @ Rz(90 * q))
         a = math.pi / 2 * q
         for d in (-.03, 0, .03):
             g.box((.19 * math.cos(a) + (0 if q % 2 == 0 else d), cy + .19 * math.sin(a) + (d if q % 2 == 0 else 0), .072), (.055 if q % 2 == 0 else .012, .012 if q % 2 == 0 else .055, .03), gl)
     B = [tuple(q) for q in bt]
     g.tube([(x, y, .122) for x, y in B], .0110, M("neon_bat"), 8, closed=True)
     for sx in (-1, 1):                                       # wing bones, eyes
-        g.tube([(sx * .10, .38, .126), (sx * .30, .40, .126), (sx * .52, .22, .126)], .008, M("neon_bat"), 5)
-        g.tube([(sx * .16, .36, .126), (sx * .34, .34, .126), (sx * .36, .17, .126)], .008, M("neon_bat"), 5)
+        g.tube([(sx * .09, .44, .126), (sx * .27, .47, .126), (sx * .46, .31, .126)], .008, M("neon_bat"), 5)
+        g.tube([(sx * .14, .43, .126), (sx * .30, .41, .126), (sx * .32, .27, .126)], .008, M("neon_bat"), 5)
     return g
 
 
@@ -227,29 +227,29 @@ def build(coll):
     # low cantilever just past the Shot 05 camera: frames Shot 06, stays above Shot 05 and behind the Shot 01 pillar
     hang(coll, "pawn_shield", gourd(1.0).mesh("pawn_shield", 35), (3.00, 3.80, 4.18), 180, W.WALL_N, 1.0, 1.72, k=.37, slim=True)
     # --- west end: what the living-room window looks out on
-    for n, px, py, x, k in (("clock05", 1492, 184, -10.5, .28), ("ice_n", 1354, 190, -10.5, .34)):      # one whole sign per pane
+    for n, px, py, x, k in (("clock05", 1560, 196, -9.6, .50), ("ice_n", 1385, 226, -9.6, .40)):      # one whole sign per pane
         o = place(me(n, .24), "SIGN_west_" + n, coll, solve(92, px, py, 0, x), 0)
         o.matrix_world = o.matrix_world @ S(k)
     from modules.farside import awning
     g = Geo()
     g.M = Rz(90)                                              # hawker canvas square to the window: local x = world y, local y = -world x
-    awning(g, -1.6, 3.7, 2.40, 12.6, 1.98, 11.0, "tarp_green", 11, .16, .07, 5, .03)
+    awning(g, -1.6, 3.7, 2.10, 10.9, 1.66, 9.2, "tarp_green", 13, .16, .07, 5, .03)
     for i in range(6):
         x = -1.2 + i * .88
-        g.cyl((x, 11.35, 2.02), (x, 11.35, 1.78), .004, M("cable"), 5); g.lathe([(.012, .03), (.026, .0), (.024, -.02), (.0001, -.045)], M("bulb_far"), 12, T(x, 11.35, 1.75) @ S(1.5))
+        g.cyl((x, 9.45, 1.72), (x, 9.45, 1.50), .004, M("cable"), 5); g.lathe([(.012, .03), (.026, .0), (.024, -.02), (.0001, -.045)], M("bulb"), 12, T(x, 9.45, 1.47) @ S(1.6))
     for x in (-1.5, 3.6):
-        g.cyl((x, 11.05, 0), (x, 11.05, 1.98), .018, M("alu"), 8)
+        g.cyl((x, 9.25, 0), (x, 9.25, 1.66), .018, M("alu"), 8)
     g.M = T()
     g.obj("WEST_street", coll)
     # --- cross-street signs slung over the near lane; the kerb look-down catches them in the film
     g = Geo()
-    truss(g, (-6.6, 6.85, 7.85), (7.0, 6.85, 7.85), .26, None, "steel_rust", .018)
-    for x in (-6.4, .58, 6.8):
-        g.cyl((x, 6.85, 7.95), (x, YF, 10.4), .012, M("steel_dark"), 6); truss(g, (x, 6.85, 7.85), (x, YF, 7.85), .24, None, "steel_rust", .015)
+    truss(g, (-4.1, 8.40, 10.05), (4.9, 8.40, 10.05), .26, None, "steel_rust", .018)
+    for x in (-3.9, .35, 4.7):
+        g.cyl((x, 8.40, 10.15), (x, YF, 12.4), .012, M("steel_dark"), 6); truss(g, (x, 8.40, 10.05), (x, YF, 10.05), .24, None, "steel_rust", .015)
     g.obj("GANTRY", coll)
-    for n, x, z, k in (("kamwah05", -2.70, 7.05, .55), ("siumei05", .55, 6.60, 1.15)):
-        o = place(me(n, .24), "SIGN_gantry_" + n, coll, (x, 6.70, z), -90); o.matrix_world = o.matrix_world @ S(k)
-    place(parts.get("gourd_g", lambda: gourd(1.25).mesh("pawn_gantry", 35)), "SIGN_gantry_pawn", coll, (2.70, 6.45, 6.75), -90)
+    for n, x, z, k in (("kamwah05", -2.25, 9.30, .62), ("siumei05", 1.55, 9.20, 1.05)):
+        o = place(me(n, .24), "SIGN_gantry_" + n, coll, (x, 8.25, z), -90); o.matrix_world = o.matrix_world @ S(k)
+    place(parts.get("gourd_g", lambda: gourd(1.25).mesh("pawn_gantry", 35)), "SIGN_gantry_pawn", coll, (4.05, 8.10, 9.15), -90)
     # --- receding corridor and lane signage (shared meshes): depth sparkle and wet-road streaks
     r = random.Random(41)
     pool = {0: ("far_hotel", "far_sauna", "far_noodle"), 1: ("far_mahjong", "far_tea", "far_salon")}

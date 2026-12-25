@@ -71,10 +71,10 @@ def head(g, z, hair="short", who=0, tilt=0.0, turn=0.0, lean=0.0, locks=True):
     rr = random.Random(who * 31 + 7)                         # rain-soaked locks lying over the cap, some escaping the hairline
     n_u, n_v = cap.shape[:2]
     lk = M("hair")
-    for q in range(0 if not locks else 420 if hair != "short" else 330):      # none under a hood
+    for q in range(0 if not locks else 760 if hair != "short" else 620):      # none under a hood
         i0, dr = rr.uniform(0, n_u - 1), rr.uniform(-2.2, 2.2)
         j0, j1 = rr.uniform(0, 5), n_v - 1 + rr.uniform(-3, .0)
-        out_, ph = rr.uniform(.0008, .0062), rr.uniform(0, 6.28)
+        out_, ph = rr.choice((.0012, .003, .005, .008, .011)) * rr.uniform(.7, 1.2), rr.uniform(0, 6.28)
         L = []
         for t in np.linspace(0, 1, 9):
             u, v_ = (i0 + dr * t * t + .35 * math.sin(4 * t + ph)) % (n_u - 1), j0 + (j1 - j0) * t
@@ -85,7 +85,7 @@ def head(g, z, hair="short", who=0, tilt=0.0, turn=0.0, lean=0.0, locks=True):
         if rr.random() < .55:                                 # tip drips past the hem and clings to skin or collar
             d_ = L[-1] - L[-2]
             L += [L[-1] + d_ * .8 + np.array((0, 0, -.006)), L[-1] + d_ * 1.3 + np.array((0, 0, -.018))]
-        w_ = rr.choice((.0007, .0009, .0012, .0016, .0024))
+        w_ = rr.choice((.0005, .0007, .0010, .0014, .0020))
         g.tube(L, [w_ * (.55 + .45 * math.sin(math.pi * min(1, .15 + .8 * t))) * (1 - .75 * max(0, t - .7) / .3) for t in np.linspace(0, 1, len(L))], lk, 5, M=m)
     return (cap + c0).reshape(-1, 3)
 
@@ -247,12 +247,14 @@ def figure(seed, mat, pack=None, hood_up=False, hair="short", shoes="shoe_dark",
         g.tube([(-.160, -.095, .012), (-.163, 0, .018), (-.160, .095, .012)], .0035, M("alu"), 6, M=m)
         g.tube([(-.03, .05, .215), (-.05, .03, .265), (-.05, -.03, .265), (-.03, -.05, .215)], .009, b, 6, M=m)
         for s in (-1, 1):
-            W_ = [(-.13, s * .095, 1.33), (-.06, s * .120, 1.448), (.06, s * .125, 1.425), (.150, s * .130, 1.28), (.120, s * .165, 1.08), (-.05, s * .215, .96), (-.17, s * .13, .95)]
+            W_ = [(-.13, s * .095, 1.33), (-.06, s * .120, 1.448), (.06, s * .125, 1.425), (.150, s * .130, 1.30), (.128, s * .160, 1.20), (.030, s * .196, 1.13), (-.090, s * .180, 1.06), (-.17, s * .13, .98)]
             Pn = []
             for i in range(len(W_) - 1):
                 for t in np.linspace(0, 1, 5, endpoint=False):
                     Pn.append(tuple(np.array(W_[i]) * (1 - t) + np.array(W_[i + 1]) * t))
-            g.tube(Pn, .016, b, 8)
+            Pn = np.array(Pn); tn = np.gradient(Pn, axis=0); tn /= np.linalg.norm(tn, axis=1, keepdims=True)      # flat padded webbing, tucked under the cape's arm fold
+            nn = Pn - np.array((-.02, 0, 0)); nn[:, 2] = 0; nn /= np.linalg.norm(nn, axis=1, keepdims=True); sd = np.cross(tn, nn)
+            g.grid([[p + n_ * .006 + q * w for w in (-.021, -.018, .018, .021)] for p, n_, q in zip(Pn, nn, sd)], b); g.tube(Pn + nn * .0062 + sd * .017, .0016, M("trim_black"), 4); g.tube(Pn + nn * .0062 - sd * .017, .0016, M("trim_black"), 4)
     return g
 
 
@@ -312,8 +314,8 @@ def vendor(seed=5, cap=True, look=(17, -22, 6)):
     g = Geo()
     P = cloth.drape([stance(seed, 0, 0)], .66, .55, 7.0, .012, False, .75, GAIT // POSES)[0]
     P = P.copy()                                              # a smock, not a cape: gathered in below the shoulders
-    k_ = 1 - .24 * np.clip((1.40 - P[..., 2]) / .22, 0, 1)
-    P[..., 0] *= k_; P[..., 1] *= k_
+    k_ = .90 - .27 * np.clip((1.43 - P[..., 2]) / .20, 0, 1)
+    P[..., 0] *= k_; P[..., 1] *= k_ * .84
     g.grid(P, M("smock"), closed_u=True, flip=True)
     nu, nv = P.shape[:2]
     tree = BVHTree.FromPolygons(P.reshape(-1, 3).tolist(), [(i * nv + j, (i + 1) % nu * nv + j, (i + 1) % nu * nv + j + 1, i * nv + j + 1) for i in range(nu) for j in range(nv - 1)])
@@ -421,11 +423,11 @@ def build(coll):
         placed.append((still(x, y), bool(umb)))
         person(kind, x, y, h, umb, s, **k)
     # near stall queue: the Shot 05 trio, seen from the front three-quarter in Shot 06
-    fixed("dark_pack", 2.68, 3.13, -78, "umb_plaid", 1.0, tilt=(-.12, .10), lift=.0)
-    fixed("olive", 3.50, 3.32, -96, None, .99)
-    fixed("black_pack", 4.27, 3.44, -100, "umb_black", 1.0, tilt=(-.02, .10), lift=-.06)
-    vms = {"near": vendor(3, True, (19, 30, -5)).mesh("vendor_near", 50), "far": vendor(5, True, (12, -24, 5)).mesh("vendor_far", 50), "chestnut": vendor(8, False).mesh("vendor_chestnut", 50)}
-    for nm, x, y, h in (("near", 4.04, 1.30, 146), ("far", -5.62, 12.45, -96), ("chestnut", 11.75, 1.40, 120)):
+    fixed("dark_pack", 2.66, 3.14, -74, "umb_plaid", 1.0, tilt=(-.10, .14), lift=-.03)
+    fixed("olive", 3.47, 3.13, -103, None, .97)
+    fixed("black_pack", 4.27, 3.24, -92, "umb_black", 1.02, tilt=(-.06, .16), lift=-.05)
+    vms = {"near": vendor(3, True, (7, 16, -4)).mesh("vendor_near", 50), "far": vendor(5, True, (12, -24, 5)).mesh("vendor_far", 50), "chestnut": vendor(8, False).mesh("vendor_chestnut", 50)}
+    for nm, x, y, h in (("near", 4.62, 1.36, 154), ("far", -5.62, 12.45, -96), ("chestnut", 11.75, 1.40, 120)):
         vm = vms[nm]
         placed.append((still(x, y), False))
         inst(vm, "VENDOR_" + nm, coll, T(x, y, .02) @ Rz(h) @ Ry(4.0))

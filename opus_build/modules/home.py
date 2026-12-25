@@ -128,6 +128,46 @@ def spall_panel(g):
     g.grid(P, bk, uv=uv, mask=need & mk, flip=True, smooth=False); g.grid(P, ed, uv=uv, mask=need & ~mk, flip=True, smooth=False)
 
 
+def flown(g, name, coll, dz, stowed_first=True, crease=30, me=None):
+    """Set piece that waits dz below the pavement and changes over inside W.SETS, when the camera cannot see it."""
+    o = g.obj(name, coll, crease=crease) if g is not None else bpy.data.objects.new(name, me)
+    if g is None:
+        coll.objects.link(o)
+    root = bpy.data.objects.new(name + "_line", None)
+    root.matrix_world = HM
+    coll.objects.link(root)
+    o.parent = root
+    (a0, a1), (b0, b1) = W.SETS
+    s, p = ((0, 0, dz), (0, 0, 0)) if stowed_first else ((0, 0, 0), (0, 0, dz))
+    key(o, "location", [(1, s), (a0, s), (a1, p), (b0, p), (b1, s), (W.FRAMES, s)])
+    return o
+
+
+def porch_front(coll, rail, xr):
+    """The street door of Shot 06: tiled wall, cement edge and green timber frame round an opening one door wide, the old
+    leaf standing open in it. On the same tile grid as the facade behind."""
+    a, b = W.PORCH_X
+    ms, gr, ce = M("mosaic"), M("frame_green"), M("render_a")
+    zt, y = 2.50, -.046
+    g = Geo()
+    x0, x1, zc = XR - .035, XL + .115, HZ + DH + .100
+    for q in (((b + .07, y, 0), (x1, y, 0), (x1, y, zc), (b + .07, y, zc)), ((x0, y, zt + .07), (b + .07, y, zt + .07), (b + .07, y, zc), (x0, y, zc)), ((x0, y, 0), (a - .07, y, 0), (a - .07, y, zt + .07), (x0, y, zt + .07))):
+        g.quad(*q, ms)
+    for q in (((x1, y, 0), (x1, .0, 0), (x1, .0, zc), (x1, y, zc)), ((x0, .0, 0), (x0, y, 0), (x0, y, zc), (x0, .0, zc)), ((x0, y, zc), (x1, y, zc), (x1, .0, zc), (x0, .0, zc))):
+        g.quad(*q, ce)
+    g.box(((b + .06 + XL - .02) / 2, .14, (HZ + zt) / 2), (XL - .02 - b - .06, .27, zt - HZ - .02), M("plaster_white"))      # back of the wall
+    for x, s in ((a, -1), (b, 1)):                            # cement reveal, then the frame
+        g.box((x + s * .055, y + .010, (zt + HZ) / 2), (.060, .055, zt - HZ + .10), ce, bev=.008); g.box((x + s * .012, .07, (zt + HZ) / 2), (.050, .16, zt - HZ), gr, bev=.004); g.box((x - s * .010, .115, (zt + HZ) / 2), (.030, .05, zt - HZ), gr, bev=.003)
+    g.box(((a + b) / 2, y + .010, zt + .055), (b - a + .17, .055, .060), ce, bev=.008); g.box(((a + b) / 2, .07, zt + .012), (b - a + .07, .16, .050), gr, bev=.004)
+    g.box(((a + b) / 2, .20, zt + .16), (b - a + .5, .30, .26), M("plaster_white"))
+    g.box(((a + b) / 2, .05, HZ - .0135), (b - a, .16, .030), M("step_stone"), bev=.004)
+    rail(g, xr)
+    flown(g, "HALL_porch_front", coll, -3.7)
+    me = leaf_mesh(.88)
+    me.transform(T(a + .004, .045, HZ + .030) @ Rz(105))
+    flown(None, "HALL_porch_leaf", coll, -3.7, me=me)
+
+
 def frontage(coll, parts):
     x0, x1 = -W.CORNER_U, 7.7
     H0 = 3.9
@@ -176,26 +216,30 @@ def frontage(coll, parts):
     g.obj("HOME_frontage", coll, HM)
     # corner return and upper floors
     tenement("HOME_up", coll, parts, HM @ T(x0, 0, 0), x1 - x0, 6, M("mosaic_plain"), 5, H0, 3.05, .3, 1.95, True)
-    # stone steps
-    g = Geo()
+    # stone steps, in two lengths: the right-hand one is a set piece (W.SETS)
     st = M("step_stone")
-    xa, xb = -W.STEPS[1], -W.STEPS[0]
-    for i in range(3):
-        z = HZ * (3 - i) / 3
-        d = .30 * (i + 1)
-        g.box(((xa + xb) / 2, -d / 2 + .02, z / 2 - .004), (xb - xa + .02 * i, d + .04, z), st, bev=.012)
-        g.box(((xa + xb) / 2, -d + .010, z - .018), (xb - xa + .02 * i + .012, .05, .036), st, bev=.012)
-    g.box(((XL + XR) / 2, PD / 2, HZ - .06), (XL - XR, PD + .1, .12), st, bev=.004)
-    g.obj("HOME_steps", coll, HM)
-    # tube handrails
-    g = Geo()
-    rb = M("rail_black")
-    for x in (xa + .075, xb - .075):
+    xa, xs, xb = -W.STEPS[1], W.PORCH_X[1] + .16, -W.STEPS[0]
+
+    def flight(g, a, b):
+        for i in range(3):
+            z, d = HZ * (3 - i) / 3, .30 * (i + 1)
+            g.box(((a + b) / 2, -d / 2 + .02, z / 2 - .004), (b - a, d + .04, z), st, bev=.012)
+            g.worn_block(((a + b) / 2, -d + .010, z - .024), (b - a + .008, .06, .048), st, seed=i + int(a * 10), r0=.007, r1=.022, step=.012)
+
+    def rail(g, x):                                           # tube handrail
+        rb = M("rail_black")
         p = [(x, .0, 1.34), (x, -.10, 1.34), (x, -.20, 1.32), (x, -.82, 1.02), (x, -.90, .97), (x, -.93, .90), (x, -.93, 0)]
         g.tube(p, .021, rb, 12)
         g.cyl((x, -.22, 1.31), (x, -.22, HZ), .014, rb, 10); g.cyl((x, -.56, 1.145), (x, -.56, .13), .014, rb, 10)
         g.lathe([(.05, 0), (.045, .012), (.02, .018)], rb, 16, T(x, -.93, 0))
-    g.obj("HOME_handrails", coll, HM)
+    g = Geo()
+    flight(g, xa, xs)
+    g.box(((XL + XR) / 2, PD / 2, HZ - .06), (XL - XR, PD + .1, .12), st, bev=.004)
+    g.obj("HOME_steps", coll, HM)
+    g = Geo(); rail(g, xa + .075); g.obj("HOME_handrails", coll, HM)
+    g = Geo(); flight(g, xs, xb); rail(g, xb - .075)
+    flown(g, "HALL_steps_right", coll, -1.6, stowed_first=False)
+    porch_front(coll, rail, xs - .075)
     # downpipes, conduits
     g = Geo()
     pc, pr = M("pipe_cream"), M("steel_rust")
@@ -211,7 +255,7 @@ def frontage(coll, parts):
     for z, s in ((3.3, .3), (2.95, .22), (3.6, .4)):
         cable(g, (-2.2, -.05, z), (-.2, -.04, z + .1), s * .3); cable(g, (-.2, -.04, z + .1), (1.0, -.05, z), s * .4)
     g.obj("HOME_pipes", coll, HM, crease=35)
-    inst(parts.ac(True), "HOME_ac", coll, HM @ T(2.86, -.02, 2.98))
+    inst(parts.ac(True), "HOME_ac", coll, HM @ T(2.36, -.02, 2.90))
     # number, lamp, porch furniture
     digits("408", .165, .016, M("brass_dull")).obj("HOME_no408_facade", coll, HM @ T(-1.92, 0, 1.98) @ S(1.0))
     g = Geo()                                                 # balcony batten that carries L_balcony

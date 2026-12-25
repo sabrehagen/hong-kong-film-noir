@@ -331,8 +331,9 @@ check("0 umbrella-awning/tarp/sign intersections (triangle test)", not hit_, sor
 info.update(pov_leg_furniture_hits=len(leg_hit), door_furniture_hits=len(door_hit), pov_leg_door_hits=len(door_leg))
 check(f"0 POV leg/boot intersections with furniture, stalls, rails and walls, {W.FRAMES} frames", not leg_hit, sorted(leg_hit.items()))
 check("0 door leaf intersections with furniture and walls through both swings", not door_hit, sorted(door_hit.items()))
-info.update(partition_frames_moving=R["fly_moved"], partition_frames_seen_moving=len(R["fly_seen"]))
-check("the flown hall partition moves only while it is out of the camera's view (65 x 37 rays, every frame of the move)", R["fly_moved"] >= 20 and not R["fly_seen"], sorted(R["fly_seen"].items())[:6] or f"{R['fly_moved']} frames of travel")
+info.update(set_piece_moves=R["fly_moved"], set_piece_moves_seen=len(R["fly_seen"]), door_strip_frames=R["strip_frames"], door_strip_rays_seen=sum(R["strip_seen"].values()))
+check("set pieces (hall partition, porch front, steps, crates) move only while out of the camera's view (65 x 37 rays, every frame of every move)", R["fly_moved"] >= 100 and not R["fly_seen"], sorted(R["fly_seen"].items())[:6] or f"{R['fly_moved']} object-frames of travel")
+check(f"open strip beside the shut door never on camera while the partition is up (f{W.DOOR['close_end']}-{W.FLY[1][1]}, 336 rays a frame)", R["strip_frames"] == W.FLY[1][1] - W.DOOR["close_end"] + 1 and not R["strip_seen"], sorted(R["strip_seen"].items())[:6] or f"0 direct rays in {R['strip_frames']} frames")
 check("0 door leaf or partition intersections with the POV legs", not door_leg, sorted(door_leg.items()))
 # seated opening: cast a screen grid and count what is really trouser on camera
 knee = {}
@@ -451,13 +452,23 @@ if X:
     check("graded stills recorded in the manifest with current grade code", len(rec.get("files", {})) >= (16 if GATE else 13) and not bad and rec.get("grade") == manifest.code(manifest.GRADE_CODE), bad)
     pr = rec.get("proofs", {})
     bad = [n for n, v in pr.items() if n != "metrics.json" and manifest.sha(f"{rd}/{n}") != v]
-    must = {"photometrics.json", "camera_timeline.json"} | ({"motion.json"} if GATE else set())
+    must = {"photometrics.json", "camera_timeline.json", "bounce.json"} | ({"motion.json"} if GATE else set())
     check("photometric, timeline and (gate) motion proofs hashed in the manifest", must <= set(pr) and not bad, bad)
     mo = manifest.load(f"{rd}/motion.json")
     if GATE:
         check(f"full film rendered and inspected frame by frame ({W.FRAMES} frames)", mo.get("pass") is True and mo.get("film", {}).get("frames") == W.FRAMES, mo.get("film"))
         check("motion proof belongs to this master (master_sha256)", mo.get("master_sha256") == manifest.sha(MASTER), str(mo.get("master_sha256"))[:12])
-    info["motion_proof"] = "current" if mo.get("master_sha256") == manifest.sha(MASTER) else "skipped in --fast (last full film pass: R4, run --gate for a release)"
+    done = []                                                # newest round whose own proof file says the whole film passed
+    for q in sorted(os.listdir(paths.STILLS)):
+        p_ = manifest.load(f"{paths.STILLS}/{q}/motion.json")
+        if p_.get("pass") is True and p_.get("film", {}).get("frames") == W.FRAMES:
+            done.append((os.path.getmtime(f"{paths.STILLS}/{q}/motion.json"), q.upper()))
+    info["last_full_motion_round"] = max(done)[1] if done else None
+    info["motion_proof"] = "current" if mo.get("master_sha256") == manifest.sha(MASTER) else f"skipped in --fast (last full film pass: {info['last_full_motion_round'] or 'none on disk'}, run --gate for a release)"
+    bo = manifest.load(f"{rd}/bounce.json")
+    info["bounce_continuity_stops"] = {k: (v["mean_stops"], v["worst_tile_stops"]) for k, v in bo.get("moves", {}).items()}
+    check("light and bounce do not jump when a set piece changes over (same view rendered with and without it: mean <= 0.05 stop, any 1/40 of the frame <= 0.20 stop)", bo.get("master_sha256") == manifest.sha(MASTER) and len(bo.get("moves", {})) == 4
+          and all(abs(v["mean_stops"]) <= .05 and v["worst_tile_stops"] <= .20 for v in bo["moves"].values()), info["bounce_continuity_stops"])
     mine = os.path.basename(arg("--ready") or "-")            # the handshake of the run that is asking is not a leftover
     left = [p for p in manifest.leftovers(paths.PUBLISH, paths.STILLS) if not os.path.basename(p).startswith(mine)]
     check("no .tmp, .blend1 or .ready.* leftovers in publish/ or stills/", not left, left[:5])
