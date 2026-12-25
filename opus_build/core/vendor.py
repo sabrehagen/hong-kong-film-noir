@@ -5,7 +5,7 @@ import hashlib, os, shutil
 from . import paths
 
 LOCAL = paths.ROOT + "/assets"
-ROOTS = {paths.PH: "ph", paths.CC0_PH: "cc0_polyhaven", paths.CC0_AC: "cc0_ambientcg"}
+ROOTS = {paths.PH: "ph", paths.CC0_PH: "cc0_polyhaven", paths.CC0_AC: "cc0_ambientcg", paths.GRIME: "cc0_grime_v2", paths.VDB: "vdb_steam"}
 
 
 _fresh = set()                                                # verified against the shared original in this process

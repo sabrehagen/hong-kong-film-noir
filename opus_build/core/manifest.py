@@ -48,13 +48,17 @@ def listing(d, ext):
     return sorted(f"{d}/{f}" for f in os.listdir(d) if f.endswith(ext))
 
 
+# which vendored folders each stage reads; geometry modules only use the sign stroke maps (.json), never the paint
+VENDOR = {"materials": ("ph", "cc0_polyhaven", "cc0_ambientcg", "cc0_grime_v2"), "interior": ("cc0_polyhaven/models",), "stalls": ("cc0_polyhaven/models",), "home": ("cc0_polyhaven/models",),
+          "people": ("mpfb",), "vehicles": ("mpfb",), "atmos": ("vdb_steam",)}
+
+
 def sources(module):
     own = OWN.get(module, [f"modules/{module}.py"])
     out = {s: sha(f"{paths.ROOT}/{s}") for s in SHARED_SRC + own}
-    out["assets/tex/*"] = tree(listing(paths.TEX, (".png", ".json")))
-    out["assets/fonts/*"] = tree(listing(paths.FONTS, (".ttf", ".otf")))
-    if module in ("materials", "interior", "stalls", "people"):
-        out["assets/vendored"] = tree(vendored())
+    out["assets/tex/*"] = tree(listing(paths.TEX, (".png", ".json") if module == "materials" else (".json",)))
+    if module in VENDOR:
+        out["assets/vendored"] = tree(p for p in vendored() if os.path.relpath(p, paths.ROOT + "/assets").startswith(VENDOR[module]))
     if module == "people":                                    # simulated ponchos are inputs like any other artwork
         out["assets/cloth/*.npz"] = tree(listing(paths.ROOT + "/assets/cloth", (".npz",))) if os.path.isdir(paths.ROOT + "/assets/cloth") else ""
     if module == "assemble":                                  # the master is only as fresh as what it links

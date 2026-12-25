@@ -2,7 +2,7 @@
 
   blender -b --factory-startup -P render/build.py -- <module>|materials|all
 """
-import importlib, os, sys, time
+import importlib, os, subprocess, sys, tempfile, time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import bpy
 from core import mats, paths, manifest
@@ -38,13 +38,42 @@ def build(name):
     print(f"[build] {name}: {os.path.getsize(final) / 1e6:.2f} MB in {time.time() - t:.1f}s", flush=True)
 
 
+WORKERS = int(os.environ.get("BUILD_WORKERS", 6))
+SLOW = ("people", "canopy", "atmos", "nearside", "farside")               # start the long ones first
+
+
+def pool(names):
+    """One Blender per module, WORKERS at a time. Raises if any of them fails."""
+    todo, live, bad = sorted(names, key=lambda n: SLOW.index(n) if n in SLOW else 9), {}, []
+    while todo or live:
+        while todo and len(live) < WORKERS:
+            n = todo.pop(0)
+            log = tempfile.TemporaryFile("w+")                # a file, not a pipe: a chatty child can never block
+            live[n] = log, subprocess.Popen([bpy.app.binary_path, "-t", "24", "-b", "--factory-startup", "--python-exit-code", "1", "-P", os.path.abspath(__file__), "--", n],
+                                       stdout=log, stderr=subprocess.STDOUT)
+        for n, (log, p) in list(live.items()):
+            if p.poll() is not None:
+                log.seek(0)
+                t = log.read()
+                print("\n".join(l for l in t.splitlines() if "[build]" in l) if p.returncode == 0 else t, flush=True)
+                bad += [n] * (p.returncode != 0)
+                del live[n]
+        time.sleep(.05)
+    if bad:
+        raise RuntimeError(f"build failed: {bad}")
+
+
 def main(want, force):
-    """`all` rebuilds only what its hashed inputs say is out of date."""
-    for n in ["materials"] + MODULES if want == ["all"] else want:
-        if want == ["all"] and not force and not manifest.stale([n]):
-            print(f"[build] {n}: up to date", flush=True)
-            continue
-        build(n)
+    """`all` rebuilds only what its hashed inputs say is out of date, materials first, the rest side by side."""
+    if want != ["all"]:
+        for n in want:
+            build(n)
+        return
+    if force or manifest.stale(["materials"]):
+        build("materials")
+    dirty = [n for n in MODULES if force or manifest.stale([n])]
+    print(f"[build] up to date: {', '.join(n for n in ['materials'] + MODULES if n not in dirty)}", flush=True)
+    pool(dirty)
 
 
 if __name__ == "__main__":

@@ -11,6 +11,7 @@ import OpenImageIO as oiio
 
 METER_TARGET, METER_GAIN = .121, .55
 EV = .12
+GRAIN = .0115                                                 # display units at the lower mids
 # colour timing: (frame, exposure trim in stops, shadow lift 0..1, lamplight warmth 0..1), eased between keys
 TIMING = [(1, -.32, 1.7, 1.45), (100, -.32, 1.7, 1.45), (240, -.50, 1.7, 1.5), (330, -.90, 1.9, 1.6), (362, -.90, 1.9, 1.6), (405, -1.42, 1.5, 1.6), (430, -1.42, 1.5, 1.6), (470, -.66, .8, .5), (520, -.06, .25, 0), (560, -.02, .15, 0),
           (700, .24, .6, 0), (760, .24, .6, 0), (880, .04, 0, .65), (930, .04, 0, .65), (1040, .10, 0, 0), (1080, .10, 0, 0), (1140, .0, 0, 0), (1210, .10, .1, .5), (1270, .14, .2, .6), (1470, -.05, .3, .6), (1530, -1.1, 1.5, 1.5),
@@ -47,25 +48,39 @@ def read_image(path):
     return a
 
 
+def _kernel(s):
+    r = max(1, int(3 * s + .5))
+    g = np.exp(-.5 * (np.arange(-r, r + 1) / s) ** 2)
+    return (g / g.sum()).astype(np.float32)
+
+
 def blur(a, s):
-    """Gaussian via separable convolution on a decimated grid."""
+    """Gaussian blur in OpenImageIO's threaded C++: decimate, two 1D convolutions, bilinear back up."""
     h, w, _ = a.shape
     k = max(1, int(s / 2.5))
-    pad = np.pad(a, ((0, (k - h % k) % k), (0, (k - w % k) % k), (0, 0)), "edge")
-    d = pad.reshape(pad.shape[0] // k, k, pad.shape[1] // k, k, 3).mean((1, 3))
-    s2 = s / k
-    r = max(1, int(3 * s2))
-    g = np.exp(-.5 * (np.arange(-r, r + 1) / s2) ** 2); g /= g.sum()
-    for ax in (0, 1):
-        p = np.pad(d, [(r, r) if i == ax else (0, 0) for i in range(3)], "edge")
-        d = sum(gi * np.take(p, np.arange(i, i + d.shape[ax]), ax) for i, gi in enumerate(g))
+    if k > 1:
+        a = np.pad(a, ((0, (k - h % k) % k), (0, (k - w % k) % k), (0, 0)), "edge")
+        a = a.reshape(a.shape[0] // k, k, a.shape[1] // k, k, 3).mean((1, 3))
+    g = _kernel(s / k)
+    n = len(g)
+    e = n // 2
+    b = oiio.ImageBuf(np.ascontiguousarray(np.pad(a, ((e, e), (e, e), (0, 0)), "edge"), np.float32))
+    for kw, kh in ((n, 1), (1, n)):
+        sp = oiio.ImageSpec(kw, kh, 1, oiio.FLOAT)
+        sp.x, sp.y = -(kw // 2), -(kh // 2)
+        q = oiio.ImageBuf(sp)
+        q.set_pixels(sp.roi, g.reshape(kh, kw, 1))
+        b = oiio.ImageBufAlgo.convolve(b, q)
+    out = b.get_pixels(oiio.FLOAT)[e:-e, e:-e]
     if k == 1:
-        return d[:h, :w]
+        return out[:h, :w]
+    H, W_ = out.shape[:2]
     yi, xi = (np.arange(h) + .5) / k - .5, (np.arange(w) + .5) / k - .5
-    y0, x0 = np.clip(np.floor(yi).astype(int), 0, d.shape[0] - 1), np.clip(np.floor(xi).astype(int), 0, d.shape[1] - 1)
-    y1, x1 = np.minimum(y0 + 1, d.shape[0] - 1), np.minimum(x0 + 1, d.shape[1] - 1)
-    fy, fx = np.clip(yi - y0, 0, 1)[:, None, None], np.clip(xi - x0, 0, 1)[None, :, None]
-    return ((d[y0][:, x0] * (1 - fx) + d[y0][:, x1] * fx) * (1 - fy) + (d[y1][:, x0] * (1 - fx) + d[y1][:, x1] * fx) * fy).astype(np.float32)
+    y0, x0 = np.clip(np.floor(yi).astype(int), 0, H - 1), np.clip(np.floor(xi).astype(int), 0, W_ - 1)
+    y1, x1 = np.minimum(y0 + 1, H - 1), np.minimum(x0 + 1, W_ - 1)
+    fy, fx = np.clip(yi - y0, 0, 1).astype(np.float32)[:, None, None], np.clip(xi - x0, 0, 1).astype(np.float32)[None, :, None]
+    rows = out[:, x0] * (1 - fx) + out[:, x1] * fx
+    return rows[y0] * (1 - fy) + rows[y1] * fy
 
 
 LUM = np.array([.2126, .7152, .0722], np.float32)
@@ -165,16 +180,18 @@ def grade(rgb, seed=0, ev=None, blink=0.0, soft=0.0, warm=0.0):
     s = lift + s * (1 - lift)
     s = s * (s + .029 + .045 * soft) / (s + .104)             # paper-black toe, opened up for lamplit rooms
     s = s + .024 * np.exp(-((s - .22) / .11) ** 2) - .022 * np.exp(-((s - .64) / .13) ** 2)      # fuller mids, softer lightbox shoulder
-    # local contrast + acutance
-    s = s + .20 * (s - blur(s, 22 * u)) * (1 - np.abs(2 * s - 1)) + 1.15 * (s - blur(s, .9 * u)) + .32 * (s - blur(s, 3.0 * u))
-    # vignette + luminance-weighted grain
+    # gentle local contrast; the lens keeps what acutance the render really has (<= .12, no sharpening halos)
+    s = s + .14 * (s - blur(s, 22 * u)) * (1 - np.abs(2 * s - 1)) + .10 * (s - blur(s, .9 * u))
+    # vignette, then high-ISO grain: clumped silver, mostly shared between the layers, strongest in the lower mids
     yy, xx = np.mgrid[0:h, 0:w]
     r2 = ((xx / w - .5) ** 2 + ((yy / h - .5) * h / w) ** 2) / .33
     s = s * (1 - .13 * r2[..., None])
     rng = np.random.default_rng(seed)
-    g = rng.normal(0, 1, (h, w, 1)).astype(np.float32) * .75 + rng.normal(0, 1, (h, w, 3)).astype(np.float32) * .25
-    g = (g + np.roll(g, 1, 0) * .5 + np.roll(g, 1, 1) * .5) / 1.22
-    s = s + g * .0035 * (1.15 - np.clip(s.mean(-1, keepdims=True), 0, 1))
+    n = .80 * rng.standard_normal((h, w, 1), np.float32) + .45 * rng.standard_normal((h, w, 3), np.float32)
+    clump = blur(n, .80 * max(u, .7))
+    g = .80 * clump / clump.std() + .40 * n
+    L = s.mean(-1, keepdims=True)
+    s = s + g * GRAIN * (.42 + .75 * np.exp(-((L - .27) / .24) ** 2))
     return np.clip(s, 0, 1), dict(meter=meter, ev=float(ev))
 
 

@@ -4,7 +4,7 @@ A wide PVC bell is pinned at the collar and dropped over a posed collider
 (shoulders, torso, hips, legs; never exported). Standing figures settle once;
 walkers are simulated over three strides and sampled at each gait phase, so the
 hem really swings with the legs. Results are plain vertex grids, cached by the
-hash of this file and the parameters.
+hash of this file, the mesh kernel, the Blender version and the parameters.
 """
 import hashlib, json, math, os
 import bpy
@@ -118,7 +118,7 @@ def drape(poses, hem=.42, lean=0.0, turn=0.0, drop=0.0, pack=False, stiff=.55, p
     """poses: one {side: (dx, lift)} for a standing figure, or a full gait cycle of
     them (one per frame); returns one grid, or len(poses)//per grids."""
     key = json.dumps([[{str(k): [round(float(x), 5) for x in v] for k, v in p.items()} for p in poses], hem, lean, turn, drop, pack, stiff, per], sort_keys=True)
-    h = hashlib.sha256(key.encode() + open(os.path.abspath(__file__), "rb").read()).hexdigest()[:20]
+    h = hashlib.sha256(key.encode() + bpy.app.version_string.encode() + b"".join(open(f"{paths.ROOT}/core/{m}.py", "rb").read() for m in ("cloth", "geo"))).hexdigest()[:20]
     f = f"{CACHE}/{h}.npz"
     USED.add(f)
     if os.path.exists(f):
