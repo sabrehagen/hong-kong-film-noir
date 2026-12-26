@@ -1,0 +1,22 @@
+# Generated renders, stills, audio/video outputs, and heavy downloaded assets
+render/frames*/
+stills/
+audio/*.wav
+*.mp4
+*.mkv
+tools/blender/
+assets/ph/
+assets/tex/
+publish/*.blend
+publish/.*.tmp.blend
+__pycache__/
+*.pyc
+.DS_Store
+
+work/*/qa/
+work/*/*.log
+.slots/
+contact_sheet.jpg
+ref_backyard_pov/
+references/
+assets/hdri/
