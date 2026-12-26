@@ -8,7 +8,7 @@ import math, random
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector, noise
-from core import gait, world as W
+from core import gait, garments, world as W
 from core.geo import Geo, T, Rz, Rx, S, fcurves, frame
 from core.mats import M
 
@@ -163,72 +163,82 @@ CUFF = {-1: .214, 1: .170}                                # hem height at rest: 
 KNEE = .52                                                # rest-pose knee height above the sole
 
 
-def creases(seed, n=58):
-    """Folds a heavy twill leg really takes: drag lines fanning from the knee, breaks behind and before
-    it, a concertina above the boot. Each is (angle, height, tilt, length, width, depth) on the unrolled leg."""
-    r = random.Random(int(seed * 100))
-    F = []
-    for _ in range(int(n * .40)):                             # stacked on the boot, never quite level, never all the way round
-        F.append((r.uniform(0, 6.283), r.uniform(.160, .36) ** 1.0, r.gauss(0, .30), r.uniform(.05, .13), r.uniform(.0085, .0150), r.uniform(.0050, .0120)))
-    for _ in range(int(n * .32)):                             # drag lines, steep, spiralling off the knee
-        up = r.random() < .55
-        F.append((r.uniform(0, 6.283), r.uniform(.58, .84) if up else r.uniform(.30, .47), r.choice((-1, 1)) * r.uniform(.55, 1.25), r.uniform(.09, .22), r.uniform(.0130, .0260), r.uniform(.0050, .0115)))
-    for _ in range(int(n * .28)):                             # knee break
-        F.append((r.uniform(0, 6.283), KNEE + r.gauss(0, .040), r.gauss(0, .28), r.uniform(.05, .12), r.uniform(.0090, .0160), r.uniform(.0045, .0110)))
-    return F
-
-
-def leg_cloth(side, seed):
-    """One continuous baggy trouser leg in rest pose: drape, creases, seams, stacked cuff."""
-    n, m = NA, NZ
+def denim(g, side):
+    """The trousers themselves: one leg of a scanned pair of jeans (MakeHuman CC0, core/garments.py), fitted to his body, hung straight and
+    let out to the bagginess and hem he wears them at. Returns the cloth resampled as a grid (columns round, rows up) for whatever is sewn on it,
+    and the UVs of the scan, corner by corner."""
+    from mathutils.bvhtree import BVHTree
+    V, F, U = garments.leg(-side, {"asian-male-young": .9})
     z0, z1 = CUFF[side], .99
-    F = np.array(creases(seed))
-    A, Z = np.meshgrid(2 * np.pi * np.arange(n) / n, z0 + (z1 - z0) * np.arange(m) / (m - 1), indexing="ij")
-    R0 = .078
-    fold = np.zeros_like(A)
-    for a0, zc, tilt, ln, w, dep in F:
-        du = np.remainder(A - a0 + np.pi, 2 * np.pi) - np.pi
-        x, y = du * R0, Z - zc
-        c, s = math.cos(tilt), math.sin(tilt)
-        l, q = x * c + y * s, -x * s + y * c
-        q = q + .22 * l * l / ln * math.copysign(1, dep * math.sin(a0 * 7))               # folds bow
-        win = np.exp(-(l / ln) ** 4) * (.75 + .25 * np.sin(l * 55 + a0))
-        fold += dep * win * (np.exp(-(q / w) ** 2) - .72 * np.exp(-((q - 1.75 * w) / (1.15 * w)) ** 2))      # a ridge leaning over its own valley
-    fold = np.tanh(fold / .015) * .015
-    P = np.empty((n, m, 3))
-    for i in range(n):
-        a = 2 * math.pi * i / n
-        c_, s_ = math.cos(a), math.sin(a)
-        for j in range(m):
-            t = j / (m - 1)
-            z = Z[i, j]
-            r = .0555 + .007 * math.exp(-((z - z0) / .07) ** 2) + .017 * min(1, (z - z0) / .22) + .010 * max(0, (z - .30) / .7) + .0105 * math.exp(-((z - KNEE) / .12) ** 2)
-            tw = .55 * math.sin(a + seed)
-            n1 = noise.noise(Vector((c_ * 1.15 + seed, s_ * 1.15, z * 4.6 + tw)))
-            n2 = noise.noise(Vector((c_ * 2.3 - seed, s_ * 2.3 + 4, z * 9 + 1.6 * tw)))
-            f = .0120 * (.42 - abs(n1) * 1.9) + .0030 * (.40 - abs(n2) * 1.8) + fold[i, j]
-            hem = math.exp(-((z - z0) / .012) ** 2)
-            f = f * (1 - .5 * hem) + .0025 * hem             # double-turned hem stands a little proud
-            yc = .050 + .018 * t - (.040 if side < 0 else .010) * math.exp(-((z - z0) / .10) ** 2)      # the hem rides back on the ankle, clear of the laces
-            P[i, j] = c_ * (r + f), yc + s_ * (r + f) * 1.10, z + .007 * math.sin(a * 2 + seed) * (1 - t) ** 4
-    uv = [[(i / n * .44, z0 + (z1 - z0) * j / (m - 1)) for j in range(m)] for i in range(n + 1)]
-    return P, uv
+    h = V[:, 2]
+    z = np.interp(h, (0, .5, 1.0), (z0, KNEE, .985))
+    x, y = -V[:, 1], V[:, 0].copy()
+    b = np.linspace(0, 1, 41)
+    near = lambda q: np.abs(h - q) < .030
+    cx, cy = (np.array([(v[near(q)].max() + v[near(q)].min()) / 2 for q in b]) for v in (x, y))
+    k = np.ones(5) / 5
+    cx, cy = (np.convolve(np.pad(c, 2, "edge"), k, "valid") for c in (cx, cy))
+    x, y = x - np.interp(h, b, cx), y - np.interp(h, b, cy)
+    want = lambda z: .0575 + .007 * np.exp(-((z - z0) / .07) ** 2) + .017 * np.minimum(1, (z - z0) / .22) + .010 * np.maximum(0, (z - .30) / .7) + .0105 * np.exp(-((z - KNEE) / .12) ** 2)
+    have = np.array([np.hypot(x[near(q)], y[near(q)] / 1.08).mean() for q in b])
+    s = np.convolve(np.pad(want(np.interp(b, (0, .5, 1.0), (z0, KNEE, .985))) / have, 2, "edge"), k, "valid")
+    s = np.interp(h, b, s)
+    x, y = x * s, y * s
+    a, rr = np.arctan2(y, x), np.hypot(x, y)                  # let-out cloth hangs in deeper folds than it was scanned with: what departs from the smooth leg is taken further
+    H_ = lambda a: np.stack([np.ones_like(a), np.cos(a), np.sin(a), np.cos(2 * a), np.sin(2 * a)], -1)
+    co = np.array([np.linalg.lstsq(H_(a[near(q)]), rr[near(q)], rcond=None)[0] for q in b])
+    base = (H_(a) * np.stack([np.interp(h, b, np.convolve(np.pad(co[:, i], 2, "edge"), k, "valid")) for i in range(5)], -1)).sum(-1)
+    dev = rr - base
+    g_ = np.where(h > .72, 1.0, 2.1)
+    rn = base + .016 * np.tanh(g_ * dev / .016)
+    x, y = x * rn / np.maximum(rr, 1e-6), y * rn / np.maximum(rr, 1e-6)
+    t = (z - z0) / (z1 - z0)
+    yc = lambda z, t: .050 + .018 * t - (.040 if side < 0 else .010) * np.exp(-((z - z0) / .10) ** 2)      # the hem rides back on the ankle, clear of the laces
+    P = np.column_stack([x, y + yc(z, t), z + .006 * np.sin(np.arctan2(y, x) * 2 + side) * (1 - t) ** 5])
+    a = np.arctan2(P[:, 1] - yc(z, t), P[:, 0])
+    # where the two legs were one garment the cut edges are laid down on the leg's own smooth shape, and a gusset lies just under them
+    n = NZ - 1
+    zs = z0 + (z1 - z0) * np.arange(NZ) / n
+    ctr = np.stack([0 * zs, yc(zs, np.arange(NZ) / n), zs], 1)
+    c_ = np.array([-side * math.cos(2 * math.pi * i / NA) for i in range(NA)])      # 1 = the inside of the leg
 
-
-def cloth_geo(g, P, uv):
-    top = P[:, -1]                                           # waistband closes the tube: never an open cylinder from above
-    c = top.mean(0)
-    g.grid([[tuple(p), tuple(c + (p - c) * .6 + np.array((0, 0, .02))), tuple(c + np.array((0, 0, .03)))] for p in np.concatenate([top, top[:1]])], M("twill"), flip=True)
-    n = len(P)
+    def sample(P):
+        tree, G = BVHTree.FromPolygons(P.tolist(), F), np.empty((NA, NZ, 3))
+        for i in range(NA):
+            u = Vector((math.cos(2 * math.pi * i / NA), math.sin(2 * math.pi * i / NA), 0))
+            for j in range(NZ):
+                d = tree.ray_cast(Vector(ctr[j]), u, .20)[3]
+                w = float(want(zs[j]))
+                if d is None or (zs[j] > .60 and c_[i] > -.1):
+                    d = min(d or w, w * 1.06)
+                G[i, j] = ctr[j] + np.array(u) * d
+        return G
+    R_ = np.linalg.norm(sample(P) - ctr[None], axis=2)
+    for _ in range(60):
+        R_ = .5 * R_ + .125 * (np.roll(R_, 1, 0) + np.roll(R_, -1, 0) + np.pad(R_, ((0, 0), (1, 0)), "edge")[:, :-1] + np.pad(R_, ((0, 0), (0, 1)), "edge")[:, 1:])
+    q, w = np.remainder(a, 2 * np.pi) / (2 * np.pi) * NA, np.clip((z - z0) / (z1 - z0) * n, 0, n)
+    lim = R_[q.astype(int) % NA, np.round(w).astype(int)]
+    rr = np.hypot(P[:, 0], P[:, 1] - yc(z, t))
+    m_ = np.clip((np.cos(a) * -side + .05) / .25, 0, 1) * np.clip((z - .57) / .08, 0, 1)
+    k_ = 1 + m_ * (np.minimum(lim, rr) / np.maximum(rr, 1e-6) - 1)
+    P[:, 0] *= k_; P[:, 1] = yc(z, t) + (P[:, 1] - yc(z, t)) * k_
+    metric = []
+    for f in F:                                               # twill runs true: metres round the leg and up it, never torn at the back seam
+        q = np.array([a[i] for i in f]); q = q[0] + np.remainder(q - q[0] + np.pi, 2 * np.pi) - np.pi
+        metric.append([(w * .070, P[i, 2]) for w, i in zip(q, f)])
     tw = M("twill")
-    g.grid(np.concatenate([P, P[:1]]), tw, uv=uv)
-    for a0, off in ((0, 0), (n // 2, 0)):                    # double-needle outseam / inseam
-        for d in (-1, 0, 1):
-            c = np.array(P[(a0 + d) % n])
-            ctr = P.mean(0)
-            dv = c - ctr
-            dv /= np.linalg.norm(dv, axis=1, keepdims=True)
-            g.tube(c + dv * (.0008 if d else .0002), .0008 if d else .0026, M("stitch") if d else tw, 5)
+    g.add(P, F, tw, metric, True)
+    for l in garments.rims(F):                                # double-turned hem, a finger thick; the cut edge at the waist is closed below
+        if P[l, 2].mean() < z0 + .08:
+            g.tube([tuple(P[i]) for i in l[::2]], .0024, tw, 6, closed=True)
+    G = sample(P)
+    u_ = np.stack([np.cos(2 * np.pi * np.arange(NA) / NA), np.sin(2 * np.pi * np.arange(NA) / NA), 0 * np.arange(NA)], 1)
+    I_ = ctr[None] + u_[:, None] * (R_ - .0030)[..., None]
+    j0 = int((.64 - z0) / (z1 - z0) * n)
+    g.grid(I_[:, j0:], tw, closed_u=True, mask=np.array([[c_[i] > .15] * (NZ - j0 - 1) for i in range(NA)]), uv=[[(i / NA * .44, zs[j]) for j in range(j0, NZ)] for i in range(NA + 1)])
+    top = I_[:, -2]; c = top.mean(0)
+    g.grid([[tuple(p), tuple(c + (p - c) * .6 + np.array((0, 0, .02))), tuple(c + np.array((0, 0, .03)))] for p in np.concatenate([top, top[:1]])], tw, flip=True)
+    return G, U, F
 
 
 def pocket(g, P, side, z0_, z1_, seed):
@@ -328,10 +338,15 @@ def build(coll):
             e.empty_display_size = .1
             coll.objects.link(e); bones.append(e)
         g = Geo()
-        P, uv = leg_cloth(side, 1.3 if side > 0 else 4.4)
-        cloth_geo(g, P, uv)
+        P, scan, faces = denim(g, side)
         pocket(g, P, side, .590, .770, side * 2)
         o = g.obj(f"BODY_trouser_{nm}", coll, crease=60)
+        n_ = sum(map(len, faces))                             # second UV set: where each corner lies on the scanned garment (0, 0 on what was sewn on)
+        vi = np.empty(len(o.data.loops), np.int32); o.data.loops.foreach_get("vertex_index", vi)
+        if not np.array_equal(vi[:n_], np.concatenate(faces)):
+            raise RuntimeError("the scan's faces moved: its UVs would land on the wrong cloth")
+        q = np.zeros((len(vi), 2), np.float32); q[:n_] = np.concatenate(scan)
+        o.data.uv_layers.new(name="Garment").data.foreach_set("uv", q.ravel())
         z = np.empty(len(o.data.vertices) * 3, np.float32)
         o.data.vertices.foreach_get("co", z)
         t = np.clip((z[2::3] - (KNEE - .10)) / .20, 0, 1)

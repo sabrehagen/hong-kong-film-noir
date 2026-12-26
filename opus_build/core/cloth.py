@@ -6,7 +6,7 @@ walkers are simulated over three strides and sampled at each gait phase, so the
 hem really swings with the legs. Results are plain vertex grids, cached by the
 hash of this file, the mesh kernel, the Blender version and the parameters.
 """
-import hashlib, json, math, os
+import ast, hashlib, json, math, os
 import bpy
 import numpy as np
 from . import paths
@@ -39,7 +39,7 @@ def collider(legs, lean, turn, drop, pack):
     return g
 
 
-def _bell(hem):
+def _bell(hem, NU, NV):
     """Rest pattern: a flat yoke clear of the shoulders, then a skirt some three
     metres round at the hem, so it falls into broad folds."""
     P = np.empty((NU, NV, 3))
@@ -56,7 +56,9 @@ def _bell(hem):
     return P
 
 
-def _simulate(poses, hem, lean, turn, drop, pack, frames, samples, stiff):
+def _simulate(poses, hem, lean, turn, drop, pack, frames, samples, stiff, grid=(NU, NV)):
+    NU, NV = grid
+    fine = NU > 150
     sc = bpy.context.scene
     col = sc.collection
     blocks = [np.concatenate(collider(p, lean, turn, drop, pack).v).astype(np.float32) for p in poses]
@@ -76,7 +78,7 @@ def _simulate(poses, hem, lean, turn, drop, pack, frames, samples, stiff):
     co.modifiers.new("Collision", "COLLISION")
     co.collision.thickness_outer, co.collision.cloth_friction = .010, .6
     co.collision.use_culling, co.collision.use_normal = True, False
-    P = _bell(hem)
+    P = _bell(hem, NU, NV)
     g = Geo()
     g.grid(P, bpy.data.materials["_collider"], closed_u=True, flip=True)
     m = g.mesh("_poncho")
@@ -92,7 +94,11 @@ def _simulate(poses, hem, lean, turn, drop, pack, frames, samples, stiff):
     s.tension_damping = s.compression_damping = s.shear_damping = 6
     s.bending_damping = .6
     s.vertex_group_mass = "pin"
-    c.collision_quality, c.distance_min, c.use_self_collision, c.self_distance_min = 4, .008, False, .005
+    c.collision_quality, c.distance_min, c.use_self_collision, c.self_distance_min = (6, .0045, True, .0036) if fine else (4, .008, False, .005)      # near figures: the sheet lies on itself, never through itself
+    if fine:
+        s.quality, s.tension_stiffness, s.compression_stiffness, s.shear_stiffness = 11, 42, 30, 7
+        s.bending_model, s.bending_stiffness, s.bending_damping = "ANGULAR", stiff * 1.6, .35
+        c.self_friction, c.friction = 9, 8
     md.point_cache.frame_start, md.point_cache.frame_end = 1, frames + 1
     out = {}
     for f in range(1, frames + 1):
@@ -102,7 +108,7 @@ def _simulate(poses, hem, lean, turn, drop, pack, frames, samples, stiff):
             a = np.empty(len(e.data.vertices) * 3, np.float32)
             e.data.vertices.foreach_get("co", a)
             a = a.reshape(NU, NV, 3)
-            for _ in range(2):                               # film is smoother than its simulation mesh
+            if not fine:                                     # a coarse sheet far away is smoothed once; the near ones keep every crease the solver found
                 a = .5 * a + .25 * (np.roll(a, 1, 0) + np.roll(a, -1, 0))
                 a[:, 1:-1] = .5 * a[:, 1:-1] + .25 * (a[:, :-2] + a[:, 2:])
             out[f] = a
@@ -115,11 +121,22 @@ def _simulate(poses, hem, lean, turn, drop, pack, frames, samples, stiff):
     return [out[f] for f in samples]
 
 
-def drape(poses, hem=.42, lean=0.0, turn=0.0, drop=0.0, pack=False, stiff=.55, per=4):
+def recipe():
+    """Everything in the sources that decides what a simulation gives, and nothing else: this file's solver and body, and the parts of the mesh kernel they call."""
+    use = {"cloth": ("collider", "_bell", "_simulate"), "geo": ("T", "Rx", "Ry", "Rz", "S", "slot", "add", "tube", "lathe", "grid", "dedupe", "mesh")}
+    out = []
+    for m, names in use.items():
+        with open(f"{paths.ROOT}/core/{m}.py") as f:
+            t = ast.parse(f.read())
+        out += [ast.dump(n) for n in ast.walk(t) if isinstance(n, ast.FunctionDef) and n.name in names]
+    return "\n".join(out).encode()
+
+
+def drape(poses, hem=.42, lean=0.0, turn=0.0, drop=0.0, pack=False, stiff=.55, per=4, grid=(NU, NV)):
     """poses: one {side: (dx, lift)} for a standing figure, or a full gait cycle of
     them (one per frame); returns one grid, or len(poses)//per grids."""
-    key = json.dumps([[{str(k): [round(float(x), 5) for x in v] for k, v in p.items()} for p in poses], hem, lean, turn, drop, pack, stiff, per], sort_keys=True)
-    h = hashlib.sha256(key.encode() + bpy.app.version_string.encode() + b"".join(open(f"{paths.ROOT}/core/{m}.py", "rb").read() for m in ("cloth", "geo"))).hexdigest()[:20]
+    key = json.dumps([[{str(k): [round(float(x), 5) for x in v] for k, v in p.items()} for p in poses], hem, lean, turn, drop, pack, stiff, per, list(grid)], sort_keys=True)
+    h = hashlib.sha256(key.encode() + bpy.app.version_string.encode() + recipe()).hexdigest()[:20]
     f = f"{CACHE}/{h}.npz"
     USED.add(f)
     if os.path.exists(f):
@@ -127,9 +144,9 @@ def drape(poses, hem=.42, lean=0.0, turn=0.0, drop=0.0, pack=False, stiff=.55, p
         return [z[k] for k in sorted(z.files)]
     n = len(poses)
     if n == 1:
-        r = _simulate(poses, hem, lean, turn, drop, pack, 70, [70], stiff)
+        r = _simulate(poses, hem, lean, turn, drop, pack, 84, [84], stiff, grid)
     else:
-        r = _simulate(poses, hem, lean, turn, drop, pack, 3 * n + n, [3 * n + q for q in range(0, n, per)], stiff)
+        r = _simulate(poses, hem, lean, turn, drop, pack, 3 * n + n, [3 * n + q for q in range(0, n, per)], stiff, grid)
     if not all(np.isfinite(a).all() for a in r):
         raise RuntimeError("cloth solver diverged")
     os.makedirs(CACHE, exist_ok=True)

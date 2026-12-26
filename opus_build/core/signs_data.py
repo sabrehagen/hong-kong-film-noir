@@ -65,9 +65,6 @@ SIGNS = {
         row("永安藥房", "kai", 0.68, 0, 0.20, R, 0.78),
         row("WING ON DISPENSARY", "latin", 0.225, 0, -0.46, DG, 0.030)]),
     "ice05": sign(1.95, 1.18, IVW, [row("冰室", "kai", 0.74, 0, 0, DG, 0.88)]),
-    "clock06": sign(1.9, 0.80, IV, [
-        row("鐘錶", "kai", 0.42, -0.36, 0.10, BK, 0.52),
-        row("WATCHES & CLOCKS", "latin", 0.092, -0.34, -0.26, BK, 0.005)], clock=(0.60, 0, 0.29)),
     "wingon": sign(4.0, 0.95, CLEAN, [
         row("永安藥房", "kai", 0.52, 0, 0.15, R, 0.62),
         row("WING ON DISPENSARY", "latin", 0.175, 0, -0.30, DR, 0.022)], rx=(1.62, 0, 0.58)),

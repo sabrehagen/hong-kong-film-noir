@@ -5,7 +5,7 @@ import hashlib, os, shutil
 from . import paths
 
 LOCAL = paths.ROOT + "/assets"
-ROOTS = {paths.PH: "ph", paths.CC0_PH: "cc0_polyhaven", paths.CC0_AC: "cc0_ambientcg", paths.GRIME: "cc0_grime_v2", paths.VDB: "vdb_steam"}
+ROOTS = {paths.PH: "ph", paths.CC0_PH: "cc0_polyhaven", paths.CC0_AC: "cc0_ambientcg", paths.GRIME: "cc0_grime_v2"}
 
 
 _fresh = set()                                                # verified against the shared original in this process
@@ -34,4 +34,4 @@ def local(path):
 
 
 def files():
-    return sorted(os.path.join(r, f) for d in (*ROOTS.values(), "mpfb") for r, _, fs in os.walk(f"{LOCAL}/{d}") for f in fs if not f.endswith(".tmp"))
+    return sorted(os.path.join(r, f) for d in (*ROOTS.values(), "mpfb", "vdb_steam/sim") for r, _, fs in os.walk(f"{LOCAL}/{d}") for f in fs if not f.endswith(".tmp"))

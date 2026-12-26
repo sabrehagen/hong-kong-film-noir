@@ -9,9 +9,9 @@ import bpy
 import numpy as np
 from mathutils import Vector
 from core import world as W
-from core.geo import Geo, T, Rx, Ry, Rz, S, frame, key
+from core.geo import Geo, T, Rx, Ry, Rz, S, frame, inst, key, relief
 from core.mats import M
-from core.props import prop
+from core.props import baked, prop
 from modules.home import HM, HZ, XL, XR
 
 FL = T(0, 0, HZ)
@@ -450,12 +450,21 @@ def easy_chair(g, coll, m):
                 path[j] = (min(path[j][0], path[j - 1][0] + .004), path[j][1])
         P.append([(x, y - .003 * math.sin(x * 55) * (n / 26), z) for n, (y, z) in enumerate(path)]); uv.append([(i / 40, n / 25) for n in range(len(path))])
     g.grid(P, M("lacework"), M=m, uv=uv)
-    P, uv = [], []
-    for i in range(23):
-        u = -1 + i / 11
-        P.append([(u * .176 * (1 - .13 * (1 - v * v) * abs(u) ** 3), v * .176 * (1 - .13 * (1 - u * u) * abs(v) ** 3), .092 * max(0, (1 - abs(u) ** 1.9) * (1 - abs(v) ** 1.9)) ** .62 * (1 + .07 * math.sin(4 * u + 2 * v) - .16 * math.exp(-((u + .1) ** 2 + (v - .15) ** 2) / .10)) + .0035 * math.sin(9 * u * v + 3 * u) * (1 - u * u) * (1 - v * v)) for v in np.linspace(-1, 1, 23)]); uv.append([(u * .172, v * .172) for v in np.linspace(-1, 1, 23)])
-    cm = m @ T(.105, .050, .600) @ Rz(16) @ Rx(66)
-    g.grid(P, M("cushion"), uv=uv, M=cm); g.grid(P, M("cushion"), uv=uv, M=cm @ S(1, 1, -.7), flip=False)
+    me = baked("throw_pillows_01", "INT_cushion", only=("pillow02",), mat=M("cushion"))      # a real cushion, scanned with its dents and pulled corners, in his needlecord
+    co = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get("co", co); co = co.reshape(-1, 3)
+    co -= co.mean(0)
+    _, _, ax = np.linalg.svd(co[::7] - co[::7].mean(0), full_matrices=False)      # its own plane: the thin way is up
+    if np.linalg.det(ax) < 0:
+        ax[2] *= -1
+    co = co @ ax.T
+    a_ = math.radians(0)                                      # square to its edges: turn until the outline is tightest
+    a_ = min(np.radians(np.arange(0, 90, 1.0)), key=lambda t: np.ptp(co[:, 0] * math.cos(t) - co[:, 1] * math.sin(t)))
+    co = co @ np.array(((math.cos(a_), math.sin(a_), 0), (-math.sin(a_), math.cos(a_), 0), (0, 0, 1)))
+    co *= .37 / np.ptp(co[:, 0])
+    me.vertices.foreach_set("co", co.astype(np.float32).ravel())
+    li = np.empty(len(me.loops), np.int32); me.loops.foreach_get("vertex_index", li)
+    me.uv_layers.active.data.foreach_set("uv", co[li, :2].astype(np.float32).ravel()); me.update()
+    inst(me, "INT_cushion", coll, HM @ FL @ m @ T(.105, .050, .600) @ Rz(16) @ Rx(66))
 
 
 def bent_chair(g, m):
@@ -466,6 +475,20 @@ def bent_chair(g, m):
         g.tube([(c * .15, s * .15, .43), (c * .19, s * .19, 0)], .0125, f, 8, M=m)
     g.tube(sp([(-.17, .10, .45), (-.185, .17, .70), (-.13, .20, .88), (0, .21, .93), (.13, .20, .88), (.185, .17, .70), (.17, .10, .45)]), .0135, f, 8, M=m); g.tube(sp([(-.10, .14, .45), (-.11, .18, .68), (0, .195, .80), (.11, .18, .68), (.10, .14, .45)]), .0095, f, 8, M=m)
     g.tube([(.155 * math.cos(a), .155 * math.sin(a), .24) for a in np.linspace(0, 6.283, 24, endpoint=False)], .008, f, 6, closed=True, M=m)
+
+
+def table_relief(coll, m, w, l, h):
+    """The top of that table again, board by board, a quarter of a millimetre proud of it: the only part of it that is really displaced."""
+    b, tp, tx, G = .090, M("tabletop"), M("tabletop_x"), []
+    for cx, cy, sx, sy, mt in ((-(w - b) / 2, 0, b, l, tp), ((w - b) / 2, 0, b, l, tp), (0, -(l - b) / 2, w - 2 * b, b, tx), (0, (l - b) / 2, w - 2 * b, b, tx), (0, 0, w - 2 * b, l - 2 * b, tp)):
+        sx, sy = sx - .010, sy - .010
+        x, y = np.linspace(cx - sx / 2, cx + sx / 2, max(6, int(sx / .02))), np.linspace(cy - sy / 2, cy + sy / 2, max(6, int(sy / .02)))
+        X, Y = np.meshgrid(x, y, indexing="ij")
+        P = np.stack([X, Y, np.full_like(X, h + .00025)], -1)
+        corner = (np.abs(X) > w / 2 - .080) & (np.abs(Y) > l / 2 - .080)      # not under the brass
+        c = corner[1:, 1:] | corner[:-1, 1:] | corner[1:, :-1] | corner[:-1, :-1]
+        G.append((P, mt, None, False, ~c))
+    relief("INT_tabletop", coll, G, 1.6, HM, FL @ m)
 
 
 def coffee_table(g, m, w, l, h):
@@ -668,6 +691,7 @@ def window_room(coll):
     lx0, ly0, lx1, ly1 = W.LIVING
     g = geo()
     coffee_table(g, T(3.62, 1.52, 0), .88, 1.10, .42)
+    table_relief(coll, T(3.62, 1.52, 0), .88, 1.10, .42)
     tea_tray(g, coll, 3.70, 1.36, .421)
     novel(g, T(3.36, 1.76, .4215) @ Rz(-66) @ S(1.32))
     g.obj("INT_table", coll, HM)
@@ -680,8 +704,8 @@ def window_room(coll):
     cabinet(g, F(5.19, 1.28, -90), 1.14, .38, .84, [(.24, "ddd"), (.76, "cccc")], legs=.10)
     cabinet(g, F(4.14, 3.27, 0), .56, .42, 1.12, [(.22, "d"), (.25, "d"), (.25, "d"), (.28, "cc")], legs=.05)
     ginger_jar(g, 5.18, 1.71, .842, .32, "porcelain")
-    for i, (w, h, c) in enumerate(((.030, .20, "cardboard"), (.026, .21, "mail_brown"), (.034, .19, "cardboard"), (.022, .20, "border_ochre"))):
-        g.box((5.18, 1.52 - i * .034, .842 + h / 2), (.14, w, h), M(c), bev=.002)
+    for i, (c, y_, a, h) in enumerate((("23", 1.535, 0, .215), ("41", 1.500, 0, .205), ("15", 1.468, 1, .225), ("47", 1.434, 0, .200), ("62", 1.395, -9, .210))):      # scanned cloth-bound books, the last one leaning
+        prop("decorative_book_set_01", f"INT_book_{i}", coll, HM @ FL @ T(5.18, y_, .842) @ Rz(90) @ Ry(a), h=h, only=(f"book_hardcover_01_cover{c}",))
     g.lathe([(.0001, 0), (.058, 0), (.060, .024), (.056, .028), (.0001, .030)], M("brass"), 28, T(5.12, 1.345, .842))
     radio(g, F(5.19, 1.10, -90) @ T(0, 0, .842))
     pot(g, 4.05, 3.27, 1.122, .085, .14); prop("calathea_orbifolia_01", "INT_calathea_chest", coll, HM @ FL @ T(4.05, 3.27, 1.235) @ Rz(40), h=.27, only=("_a",))
@@ -701,10 +725,7 @@ def window_room(coll):
         table_lamp(g, x + .02, y, h)
     g.lathe([(.0001, 0), (.045, 0), (.058, .020), (.056, .040), (.030, .054), (.008, .058), (.010, .066), (.0001, .070)], M("porcelain_c"), 40, T(3.74, .62, .56))
     easy_chair(g, coll, T(2.80, .68, 0) @ Rz(194))
-    g.lathe([(.0001, .34), (.17, .34), (.18, .33), (.17, .31), (.0001, .305)], M("rosewood"), 30, T(4.84, .56, 0))
-    for a in range(4):
-        c, s = math.cos(a * 1.571 + .78), math.sin(a * 1.571 + .78)
-        g.tube([(4.84 + c * .13, .56 + s * .13, .31), (4.84 + c * .155, .56 + s * .155, .16), (4.84 + c * .13, .56 + s * .13, 0)], .014, M("rosewood"), 8)
+    prop("chinese_stool", "INT_plant_stool", coll, HM @ FL @ T(4.84, .56, 0) @ Rz(6), h=.34)
     pot(g, 4.84, .56, .34, .150, .23); palm(g, 4.84, .56, .53)
     for i, (dx, dy, a, k) in enumerate(((.07, .02, 20, .30), (-.06, .06, 170, .27), (.0, -.07, 280, .24))):
         prop("calathea_orbifolia_01", f"INT_calathea_{i}", coll, HM @ FL @ T(4.84 + dx, .56 + dy, .525) @ Rz(a), h=k, only=(("_a",), ("_b",), ("_c",))[i])
@@ -733,11 +754,21 @@ def window_room(coll):
         bent_chair(g, T(5.75 + .2 * c, by + .2 * s, 0) @ Rz(a + 90) @ S(.93))
     vase(g, x, y, .746, .20); twigs(g, x, y, .905, 5, 19, .36, 1.35)
     scroll(g, frame(Vector((7.346, 3.32, 1.38)), Vector((0, -1, 0)), Vector((1, 0, 0)), Vector((0, 0, 1))), .88, .40, "landscape", hung=False)
-    g.cyl((x, y, 1.92), (x, y, CL), .004, M("cable"), 6); g.lathe([(.05, CL - .03), (.045, CL)], M("brass"), 20, T(x, y, 0)); g.lathe([(.016, 1.92), (.034, 1.89), (.030, 1.86)], M("brass"), 20, T(x, y, 0))
-    n = 60                                                   # small amber cone, open below
-    P = [[((.036 + .082 * t ** .85) * (1 + .018 * math.cos(15 * 2 * math.pi * i / n) * t) * math.cos(2 * math.pi * i / n), (.036 + .082 * t ** .85) * (1 + .018 * math.cos(15 * 2 * math.pi * i / n) * t) * math.sin(2 * math.pi * i / n), 1.865 - .125 * t) for t in np.linspace(0, 1, 10)] for i in range(n)]
-    g.lathe([(.0001, 1.752), (.020, 1.758), (.027, 1.780), (.022, 1.806), (.012, 1.822)], M("lamp_core"), 20, T(x, y, 0))
-    g.grid(P, M("shade_amber"), closed_u=True, M=T(x, y, 0), uv=[[(i / n, t) for t in np.linspace(0, 1, 10)] for i in range(n + 1)])
+    zl = 1.585                                               # the lamp hangs low over the table, in front of the top of the painting
+    g.cyl((x, y, zl + .16), (x, y, CL), .0036, M("cable"), 6); g.lathe([(.05, CL - .03), (.045, CL)], M("brass"), 20, T(x, y, 0))
+    g.lathe([(.0001, .172), (.010, .170), (.013, .140), (.024, .134), (.026, .116), (.036, .110), (.052, .092), (.054, .084), (.050, .080)], M("brass_dull"), 32, T(x, y, zl)); g.lathe([(.0001, -.056), (.046, -.058), (.050, -.062), (.046, -.067), (.014, -.072), (.010, -.082), (.004, -.088), (.0001, -.096)], M("brass_dull"), 32, T(x, y, zl))      # spun drip dish: keeps the glare off the table, sends the light at the walls
+    g.lathe([(.0001, -.030), (.022, -.022), (.029, .004), (.022, .032), (.012, .050)], M("lamp_core"), 20, T(x, y, zl))
+    n = 168                                                  # fourteen-lobed blown globe, amber glass, squat as a pumpkin
+    P = []
+    for i in range(n):
+        a, row = 2 * math.pi * i / n, []
+        for t in np.linspace(0, 1, 26):
+            b_ = math.sin(math.pi * t)
+            rr = (.050 + .056 * max(b_, 0) ** .62 - .036 * t ** 5) * (1 + .055 * abs(math.sin(7 * a)) ** .8 * b_)
+            row.append((rr * math.cos(a), rr * math.sin(a), .086 - .150 * t))
+        P.append(row)
+    q_ = geo(); q_.grid(P, M("shade_amber"), closed_u=True, M=T(x, y, zl), uv=[[(i / n, t) for t in np.linspace(0, 1, 26)] for i in range(n + 1)])
+    q_.obj("INT_nook_shade", coll, HM).visible_shadow = False      # thin glass: it glows, it does not hold the light back
     g.obj("INT_nook", coll, HM)
 
 
@@ -798,8 +829,8 @@ def rear_room(coll):
     g.grid(P, M("lacework"), uv=[[(i / 12, 1 - .7 * j / 8) for j in range(9)] for i in range(13)])
     ginger_jar(g, 1.82, 3.86, .784, .30); radio(g, T(1.43, 3.87, .784) @ Rz(180))
     scroll(g, frame(Vector((1.58, ry0 + .004, 1.60)), Vector((-1, 0, 0)), Vector((0, -1, 0)), Vector((0, 0, 1))), .62, .46, "landscape", hung=False)
-    m = T(1.40, 5.50, 0) @ Rz(222)                             # cane chair with a floral cushion
-    bent_chair(g, m)
+    m = T(1.46, 5.56, -.035) @ Rz(222)                             # cane chair with a floral cushion
+    prop("chinese_armchair", "INT_yoke_chair", coll, HM @ FL @ T(1.46, 5.56, 0) @ Rz(222), h=1.13)      # Ming yoke-back armchair, scanned; the floral cushion is his
     pts = [[(x, y, .47 + .045 * max(0, (1 - abs(x / .18) ** 3) * (1 - abs(y / .18) ** 3)) ** .5) for y in np.linspace(-.18, .18, 9)] for x in np.linspace(-.18, .18, 9)]
     g.grid(pts, M("fabric"), uv=[[(p[0], p[1]) for p in r] for r in pts], M=m)
     g.obj("INT_rear_left", coll, HM)
@@ -818,6 +849,8 @@ def rear_room(coll):
     # antiques round the rear room, passed on the walk from the armchair to the arch
     prop("chinese_cabinet", "INT_cabinet", coll, HM @ FL @ T(2.60, 7.70, 0), h=2.08)
     prop("chinese_commode", "INT_commode", coll, HM @ FL @ T(4.13, 5.75, 0) @ Rz(-90), w=1.75)
+    prop("chinese_screen_panels", "INT_screen", coll, HM @ FL @ T(3.62, 7.62, 0) @ Rz(8), h=1.66)
+    prop("potted_plant_01", "INT_rear_plant", coll, HM @ FL @ T(4.13, 6.10, .79) @ Rz(70), h=.62, only=("stem", "pot_01_pot", "plant_01_pot", "leaves"))
     prop("ceramic_vase_01", "INT_vase_white", coll, HM @ FL @ T(4.13, 5.35, .79), h=.36)
     prop("chinese_tea_table", "INT_tea_table", coll, HM @ FL @ T(3.45, 6.75, 0) @ Rz(20), h=.46)
     # --- kitchenette along the -X wall
@@ -836,10 +869,16 @@ def rear_room(coll):
     for z in (ZW + .03, ZW + .36, ZW + .78):
         g.box((rx0 + .165, y0 + 1.72, z), (.33, 1.88, .026), rw, bev=.004)
     g.box((rx0 + .165, y0 + 2.66, ZW + .41), (.33, .026, .78), rw, bev=.004)
-    for q_, (yy, r, h, c) in enumerate(((.88, .064, .18, "stainless"), (1.30, .056, .15, "enamel_cream"), (1.62, .06, .16, "stainless"), (2.30, .06, .16, "stainless"))):
+    for q_, (yy, r, h, c) in enumerate(((.88, .064, .18, "stainless"), (1.30, .056, .15, "enamel_cream"), (1.62, .06, .16, "stainless"))):
         g.lathe([(.0001, 0), (r, 0), (r, h), (r * 1.04, h + .006), (r * 1.04, h + .026), (.0001, h + .032)], M(c), 28, T(rx0 + .17, y0 + yy, ZW + .044))
+    prop("brass_pot_02", "INT_shelf_pot", coll, HM @ FL @ T(rx0 + .17, y0 + 2.30, ZW + .044) @ Rz(80), h=.125)      # the preserving pan
     for yy, w_, h_ in ((1.09, .22, .17), (1.94, .24, .17)):
-        g.box((rx0 + .18, y0 + yy, ZW + .044 + h_ / 2), (.17, w_, h_), M("tin_floral"), bev=.012); g.box((rx0 + .18, y0 + yy, ZW + .044 + h_), (.176, w_ + .006, .02), M("tin_floral"), bev=.006)
+        q_ = T(rx0 + .18, y0 + yy, ZW + .044) @ Rz(45)         # square tea caddies with round lids, lithographed tin rubbed bright on the arrises
+        a_ = w_ * .60
+        g.lathe([(.0001, 0), (a_, 0), (a_ + .002, .004), (a_, .008), (a_, h_ - .016), (a_ - .006, h_ - .006), (.050, h_)], M("tin_floral"), 4, q_, smooth=False)
+        g.lathe([(.050, h_), (.052, h_ + .003), (.052, h_ + .020), (.047, h_ + .025), (.0001, h_ + .027)], M("brass_dull"), 36, q_)
+        for z_ in (.006, h_ - .012):
+            g.lathe([(a_ + .0012, z_ - .003), (a_ + .0026, z_), (a_ + .0012, z_ + .003)], M("brass_dull"), 4, q_, smooth=False)
     for q_, yy in enumerate((.92, .92, .92, 1.52, 1.52, 2.14, 2.14, 2.14)):      # upper shelf: nested bowls and a row of jars standing back in the shadow
         g.lathe([(.0001, .010), (.032, .010), (.032, 0), (.036, 0), (.064, .030), (.082, .064), (.078, .064), (.058, .034), (.0001, .018)], M("porcelain" if yy == 1.52 else "porcelain_c"), 40, T(rx0 + .19, y0 + yy, ZW + .374 + .026 * (q_ if q_ < 3 else q_ - 3 if q_ < 5 else q_ - 5)))
     for yy, h_, c_ in ((1.16, .19, "porcelain_b"), (1.32, .15, "clay_pot"), (1.78, .21, "porcelain"), (1.95, .16, "stainless"), (2.42, .18, "porcelain_b")):

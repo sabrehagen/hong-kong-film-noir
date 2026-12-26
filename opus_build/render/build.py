@@ -16,6 +16,8 @@ def wipe():
         for d in list(c):
             c.remove(d)
     mats._img.clear(); mats._linked.clear()
+    if "core.props" in sys.modules:
+        sys.modules["core.props"]._cache.clear()
 
 
 def build(name):
@@ -34,7 +36,14 @@ def build(name):
             blocks = {coll}
         bpy.data.libraries.write(tmp, blocks, path_remap="RELATIVE_ALL", fake_user=True, compress=True)
         os.replace(tmp, final)
-        manifest.record(name, final, time.time() - t)
+        extra = {}
+        if name == "materials":
+            extra["inputs"] = sorted({os.path.relpath(bpy.path.abspath(i.filepath), paths.ROOT) for i in bpy.data.images if "cc0_r12" in i.filepath and i.users})
+            manifest.update("materials", dict(manifest.load().get("materials", {}), inputs=extra["inputs"]))
+            count = len(blocks & set(bpy.data.materials))
+            if count > 392:
+                raise RuntimeError(f"{count} materials: prune core/mats.py SPARE before adding more")
+        manifest.record(name, final, time.time() - t, **extra)
     print(f"[build] {name}: {os.path.getsize(final) / 1e6:.2f} MB in {time.time() - t:.1f}s", flush=True)
 
 

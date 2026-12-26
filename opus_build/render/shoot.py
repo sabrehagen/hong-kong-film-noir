@@ -10,7 +10,7 @@ render code hash, samples and size; a frame is reused only if all of them match.
 import argparse, fcntl, os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import bpy
-from core import manifest, world as W
+from core import manifest, paths, world as W
 from post.grade import read
 from render.assemble import RENDER, open_master, settings
 
@@ -24,6 +24,22 @@ def device():
     if not any(d.use for d in p.devices):
         raise RuntimeError("no OptiX device visible")
     bpy.context.scene.cycles.device = "GPU"
+
+
+def room(need=int(os.environ.get("NEED_MB", 14336)), wait=1800):
+    """Wait, before every frame, until the card this worker owns has `need` MB to spare. Nobody else's work is ever touched to get them."""
+    import subprocess
+    g, t = os.environ.get("CUDA_VISIBLE_DEVICES", "0").split(",")[0], 0
+    mine = 0
+    while True:
+        free = int(subprocess.run(["nvidia-smi", "-i", g, "--query-gpu=memory.free", "--format=csv,noheader,nounits"], capture_output=True, text=True, check=True).stdout.split()[0])
+        apps = subprocess.run(["nvidia-smi", "-i", g, "--query-compute-apps=pid,used_memory", "--format=csv,noheader,nounits"], capture_output=True, text=True).stdout
+        mine = sum(int(l.split(",")[1]) for l in apps.splitlines() if l.split(",")[0].strip() == str(os.getpid()))      # what this process already holds counts as its own
+        if free + mine >= need:
+            return
+        if t >= wait:
+            raise RuntimeError(f"GPU {g}: only {free} MB free after {wait} s")
+        time.sleep(15); t += 15
 
 
 def valid(path, size):
@@ -41,6 +57,9 @@ def shoot(s, frame, out, size, key, force=False):
         if not force and manifest.reusable(final, key) and valid(final, size):
             print(f"[skip] f{frame:04d} matches master, build, code, settings and pixel hash", flush=True)
             return
+        if os.path.exists(f"{paths.PUBLISH}/.gpu_hold"):
+            raise SystemExit("[shot] the owner has asked for the GPUs back: stopping before the next frame")
+        room()
         tmp = f"{out}/.f{frame:04d}.{os.getpid()}.tmp.exr"
         t = time.time()
         s.frame_set(frame)
@@ -93,4 +112,4 @@ if __name__ == "__main__":
     for f in frames(a.frames):
         if a.run and not claim(a.out, a.run, f):
             continue
-        shoot(s, f, a.out, size, key, a.force)
+        shoot(s, f, a.out, size, dict(key, frame=f), a.force)

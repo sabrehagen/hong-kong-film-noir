@@ -9,7 +9,7 @@ import bpy
 import numpy as np
 from mathutils import Vector
 from core import world as W
-from core.geo import Geo, T, Rx, Ry, Rz, S, frame, inst, key
+from core.geo import Geo, T, Rx, Ry, Rz, S, frame, inst, key, relief
 from core.kit import Parts, cable, sign, tenement
 from core.mats import M
 from core.props import prop
@@ -125,7 +125,7 @@ def spall_panel(g):
     uv = [[(x, z) for z in Z] for x in X]
     need = F[:-1, :-1] < 1.75
     mk = (B[:-1, :-1] + B[1:, 1:] + B[1:, :-1] + B[:-1, 1:]) > 2.4
-    g.grid(P, bk, uv=uv, mask=need & mk, flip=True, smooth=False); g.grid(P, ed, uv=uv, mask=need & ~mk, flip=True, smooth=False)
+    return [(P, bk, uv, True, need & mk), (P, ed, uv, True, need & ~mk)]      # laid as micropolygon relief by frontage()
 
 
 def flown(g, name, coll, dz, stowed_first=True, crease=30, me=None, base=None):
@@ -157,7 +157,7 @@ def street_neon(coll):
     # what is left of two shop signs across the road once pebbled glass has had them: stacked strokes of unequal strength, a loose
     # smear of each colour and a little lamp amber low down, never one round spot
     rr = random.Random(17)
-    for cx, cz, w, h_, n, hot, dim in ((-1.62, 2.78, .30, .62, 9, "pane_red", "pane_red_dim"), (-3.06, 1.50, .26, .52, 7, "pane_green", "pane_green_dim")):
+    for cx, cz, w, h_, n, hot, dim in ((-1.62, 2.78, .17, .34, 7, "pane_red", "pane_red_dim"), (-3.06, 1.50, .17, .34, 6, "pane_green", "pane_green_dim")):
         for i in range(n):
             z = cz + h_ * ((i + .5) / n - .5) + rr.uniform(-.03, .03)
             l, x_, tl = w * rr.uniform(.18, .52), cx + rr.uniform(-.34, .34) * w, rr.uniform(-.35, .35)
@@ -200,7 +200,7 @@ def frontage(coll, parts):
     ms = M("mosaic")
     hole_s = tuple(a - (x0 if i % 2 == 0 else 0) for i, a in enumerate(SPALL))
     g.rect_wall(x1 - x0, H0, [hole_d, *holes_w, hole_s], ms, T(x0, 0, 0))
-    spall_panel(g)
+    relief("HOME_spall", coll, spall_panel(g), 1.8, HM)
     # porch reveal: mosaic both cheeks, rendered soffit
     p5 = .02
     g.quad((XR, -p5, 0), (XR, PD, 0), (XR, PD, HZ + DH), (XR, -p5, HZ + DH), ms)
@@ -359,6 +359,24 @@ def leaf_mesh(w):
     return g.mesh(f"door_leaf_408_{round(w * 1000)}", 30)
 
 
+def leaf_paint(name, coll, w):
+    """The painted wood of the leaf only, both faces, a third of a millimetre proud of it: stiles, rails, fielded panel. Glass, wire, mouldings and brass are not touched."""
+    h, t, st, d, G = DH - .06, .046, .125, M("door_green"), []
+    z1 = h - .16
+    parts = [(0, st, 0, h, t / 2), (w - st, w, 0, h, t / 2), (st, w - st, 0, .24, t * .485), (st, w - st, .92, 1.16, t * .485), (st, w - st, z1, h, t * .485), (st + .060, w - st - .060, .30, .86, .017)]
+    for sg in (-1, 1):
+        for x0, x1, za, zb, y in parts:
+            x, z = np.linspace(x0 + .006, x1 - .006, max(6, int((x1 - x0) / .02))), np.linspace(za + .006, zb - .006, max(6, int((zb - za) / .02)))
+            X, Z = np.meshgrid(x, z, indexing="ij")
+            skip = np.zeros((len(x) - 1, len(z) - 1), bool)   # lock plate and hinge flaps are screwed to bare wood
+            mx, mz = (x[1:] + x[:-1]) / 2, (z[1:] + z[:-1]) / 2
+            skip |= (np.abs(mx[:, None] - (w - .062)) < .055) & (np.abs(mz[None] - 1.02) < .090)
+            for q in (.26, 1.08, h - .24):
+                skip |= (mx[:, None] < .085) & (np.abs(mz[None] - q) < .080)
+            G.append((np.stack([X, np.full_like(X, sg * (y + .00033)), Z], -1), d, None, sg > 0, ~skip))
+    return relief(name, coll, G, 1.8)
+
+
 def doors(coll):
     """The green leaf on the interior-left jamb, opening by itself. Inside, the opening is wider than the leaf:
     modules/interior.py `partition` closes the difference and frames the door while the hall is narrow."""
@@ -371,9 +389,10 @@ def doors(coll):
     fr.box((mid, PD + .045, HZ + h - .015), (span_, .10, .05), M("frame_green"), bev=.004)
     fr.box((XR - .010, PD + .004, HZ + h / 2), (.024, .012, h), f, bev=.002)
     y = PD + .095
-    for x in (XR - .055, xj + .068):                          # moulded architrave on the room side
-        for o_, w_, t_ in ((0, .13, .022), (0, .09, .034), (0, .03, .044)):
-            fr.box((x, y + t_ / 2, HZ + h / 2 + .03), (w_, t_, h + .06), f, bev=.005)
+    for x in (XR - .055, xj + .068):                          # moulded architrave on the room side; each layer butts under the same layer of the head, so no two faces share a plane
+        for w_, t_ in ((.13, .022), (.09, .034), (.03, .044)):
+            top = h + .056 - w_ / 2
+            fr.box((x, y + t_ / 2, HZ + top / 2), (w_, t_, top), f, bev=.005)
     for w_, t_ in ((.13, .022), (.09, .034), (.03, .044)):
         fr.box(((xj + .133 + XR - .12) / 2, y + t_ / 2, HZ + h + .055), (xj + .133 - XR + .12, t_, w_), f, bev=.005)
     fr.obj("HOME_doorframe", coll, HM)
@@ -386,6 +405,7 @@ def doors(coll):
     o = bpy.data.objects.new("DOOR_main", leaf_mesh(W.LEAF))
     coll.objects.link(o)
     o.parent = root
+    leaf_paint("DOOR_paint", coll, W.LEAF).parent = o
     a = lambda d: (0, 0, -math.radians(d))
     top = W.SWING
     key(o, "rotation_euler", [(1, a(0)), (k0, a(0)), (span(k0, k1, .35), a(.25 * top)), (span(k0, k1, .75), a(.86 * top)), (k1, a(top + 1.5)), (k1 + 16, a(top)), (c0, a(top)), (span(c0, c1, .5), a(.48 * top)), (c1, a(0)), (W.FRAMES, a(0))])

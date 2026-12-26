@@ -19,9 +19,9 @@ LIGHTS = [
     ("street_4", "SPOT", (45, 8.8, 8.8), (45, 7, 0), 800, WARM, .35, dict(cone=135)),
     ("street_5", "SPOT", (66, 8.8, 8.8), (66, 7, 0), 900, WARM, .35, dict(cone=135)),
     # far side shopfronts
-    ("cafe_in", "AREA", (-7.0, 15.0, 2.7), (-7.0, 14.35, 0), 520, TUNG, (4.2, .7), dict(spread=96)),
-    ("siumei_in", "AREA", (-3.72, 13.70, 2.50), (-3.72, 14.10, 1.85), 46, (1, .70, .38), (1.25, .14), dict(spread=130)),
-    ("pharm_in", "AREA", (4.6, 14.9, 2.45), (4.6, 14.2, 0), 960, (.93, 1, .97), (6.2, .8), dict(spread=96)),
+    ("cafe_in", "AREA", (-7.0, 15.0, 2.7), (-7.0, 14.35, 0), 560, TUNG, (4.2, .7), dict(spread=96)),
+    ("siumei_in", "AREA", (-3.72, 13.70, 2.50), (-3.72, 14.10, 1.85), 120, (1, .70, .38), (1.25, .14), dict(spread=130)),
+    ("pharm_in", "AREA", (4.6, 14.9, 2.45), (4.6, 14.2, 0), 780, (.93, 1, .97), (6.2, .8), dict(spread=96)),
     ("dragon_in", "AREA", (11.6, 14.8, 2.7), (11.6, 14.1, 0), 340, (1, .78, .58), (6.0, .8), dict(spread=96)),
     ("shops_far", "AREA", (22, 14.4, 2.7), (22, 13.7, 0), 460, (1, .82, .58), (9.0, .7), dict(spread=96)),
     ("alley_a", "POINT", (-1.9, 18.5, 3.3), None, 130, TUNG, .45, {}),
@@ -32,14 +32,14 @@ LIGHTS = [
     ("near_shop", "AREA", (10.2, .2, 2.6), (10.2, .9, 0), 280, TUNG, (6.0, .7), dict(spread=96)),
     ("near_shop2", "AREA", (22, .2, 2.6), (22, .9, 0), 360, (1, .84, .62), (8.0, .7), dict(spread=96)),
     # hawker stalls (one emitter per stall: bulbs are co-planar with it)
-    ("stall_near", "AREA", (3.05, 2.10, 2.27), (3.05, 2.2, 0), 88, TUNG, (1.7, .5), dict(spread=104)),
-    ("stall_near_back", "AREA", (3.45, 1.80, 2.00), (3.75, 1.10, 1.45), 15, TUNG, (1.4, .22), {}),      # on the hawker's face, through the steam
-    ("stall_far", "AREA", (-5.45, 11.65, 2.02), (-5.45, 11.58, 0), 150, TUNG, (1.7, .5), dict(spread=112)),
-    ("stall_far_back", "AREA", (-5.45, 12.45, 1.62), (-5.45, 11.45, .5), 54, TUNG, (1.6, .35), dict(spread=112)),
+    ("stall_near", "AREA", (3.05, 2.10, 2.27), (3.05, 2.2, 0), 104, TUNG, (1.7, .5), dict(spread=117)),
+    ("stall_near_back", "AREA", (3.45, 1.80, 2.00), (3.75, 1.10, 1.45), 19, TUNG, (1.4, .22), {}),      # on the hawker's face, through the steam
+    ("stall_far", "AREA", (-5.45, 11.65, 2.02), (-5.45, 11.58, 0), 96, TUNG, (1.7, .5), dict(spread=112)),
+    ("stall_far_back", "AREA", (-5.45, 12.45, 1.62), (-5.45, 11.45, .5), 25, TUNG, (1.6, .35), dict(spread=112)),
     ("chestnut", "AREA", (11.6, 2.1, 1.92), (11.6, 2.2, 0), 60, TUNG, (.9, .4), {}),
     # corridor tube over #408's balcony: the source the wet kerbside pavement mirrors
     ("balcony", "AREA", (-1.05, 1.62, 5.30), (-.75, 3.7, 0), 64, (1, .88, .70), (1.5, .26), dict(spread=150)),
-    ("kerb_bulb", "POINT", (-.28, 1.69, 4.77), None, 130, (1, .84, .62), .045, {}),      # pin-sharp: every standing drop on the kerb mirrors it
+    ("kerb_bulb", "POINT", (-.28, 1.69, 4.77), None, 105, (1, .84, .62), .060, {}),      # pin-sharp: every standing drop on the kerb mirrors it
     ("pawn_spot", "SPOT", (-1.55, 11.25, 7.35), (-.27, 11.9, 8.42), 230, (1, .84, .58), .06, dict(cone=62)),      # clip-on spot raking the gilt coin from below left
     # neon transformers' worth of light: one soft source in front of each hero tube sign
     ("neon_seafood", "AREA", (1.98, 11.62, 4.36), (.6, 8.2, 0), 46, (1, .045, .030), (3.6, .9), dict(spread=165, diffuse_only=True)),
@@ -48,8 +48,8 @@ LIGHTS = [
     ("goose", "POINT", D(1.70, .36, 2.20), None, 36, (1, .60, .26), .05, {}),
     ("lantern", "POINT", D(1.34, -.165, 2.32), None, 9, TUNG, .05, {}),
     # inside #408: every lamp has its fixture in modules/interior.py
-    ("foyer_sconce", "POINT", H(W.HALL_X[1] - .205, 1.81, 1.605), None, 30, (1, .58, .225), .035, {}),
-    ("foyer_bowl", "POINT", H(.36, 1.95, 2.10), None, 26, (1, .60, .245), .08, {}),
+    ("foyer_sconce", "POINT", H(W.HALL_X[1] - .225, 1.81, 1.605), None, 14, (1, .60, .27), .075, {}),
+    ("foyer_bowl", "POINT", H(.36, 1.95, 2.10), None, 48, (1, .60, .245), .11, {}),
     ("foyer_right", "AREA", H(-1.36, 1.35, 2.50), H(-1.97, 1.12, 1.35), 7.5, (1, .60, .25), (.20, .20), dict(spread=62)),      # bulkhead over the wide side of the foyer: shut off from the hall while the partition stands
     ("corridor_a", "POINT", H(*W.corridor(1.9), 2.26), None, 58, (1, .56, .20), .10, {}),
     ("corridor_b", "POINT", H(*W.corridor(4.2), 2.26), None, 62, (1, .56, .20), .10, {}),
@@ -60,11 +60,13 @@ LIGHTS = [
     ("lamp_window", "POINT", H(1.90, .56, 1.34), None, 135, (1, .56, .215), .06, {}),
     ("lamp_chair", "POINT", H(3.88, .52, 1.06), None, 52, (1, .56, .215), .06, {}),
     ("living_bowl", "POINT", H(3.25, 1.95, 2.40), None, 92, (1, .60, .25), .10, {}),
-    ("nook_pendant", "SPOT", H(6.30, 2.99, 1.79), H(6.30, 2.99, 0), 30, (1, .55, .21), .03, dict(cone=150, blend=1.0)),
+    ("nook_pendant", "POINT", H(6.30, 2.99, 1.585), None, 46, (1, .56, .215), .035, {}),      # the bulb inside its fluted amber globe: it washes the back wall, the painting and the chairs as much as the table
     # traffic
-    ("kf_beam_l", "SPOT", (2.42, .55, .76), (7.2, 1.0, -.75), 230, (1, .81, .53), .07, dict(cone=104, blend=.85, parent="TAXI_KF3627")),
-    ("kf_beam_r", "SPOT", (2.42, -.55, .76), (7.2, -.6, -.75), 230, (1, .81, .53), .07, dict(cone=104, blend=.85, parent="TAXI_KF3627")),
-    ("tx3_beam", "SPOT", (2.42, 0, .69), (10, 0, -.35), 7, (1, .84, .58), .07, dict(cone=70, parent="TAXI_TX3")),
+    ("kf_beam_l", "SPOT", (2.42, .55, .76), (12, 1.0, -.35), 85, (1, .81, .53), .07, dict(cone=66, blend=.80, parent="TAXI_KF3627")),
+    ("kf_beam_r", "SPOT", (2.42, -.55, .76), (12, -.6, -.35), 85, (1, .81, .53), .07, dict(cone=66, blend=.80, parent="TAXI_KF3627")),
+    ("ld_beam_l", "SPOT", (2.42, .55, .76), (7.2, 1.0, -.75), 120, (1, .81, .53), .07, dict(cone=104, blend=.85, parent="TAXI_LD7281")),      # LD 7281 drives with its lamps lit like everybody else
+    ("ld_beam_r", "SPOT", (2.42, -.55, .76), (7.2, -.6, -.75), 120, (1, .81, .53), .07, dict(cone=104, blend=.85, parent="TAXI_LD7281")),
+    ("tx3_beam", "SPOT", (2.42, 0, .69), (10, 0, -.35), 11, (1, .84, .58), .07, dict(cone=70, parent="TAXI_TX3")),
     # diffuse-only skylight bounce off low cloud, the street's humid ambience
     ("sky_fill_0", "AREA", (0, 7.2, 17), (0, 7.2, 0), 640, (.58, .79, 1.0), (18, 6), dict(diffuse_only=True)),
     ("sky_fill_1", "AREA", (22, 7.2, 17), (22, 7.2, 0), 760, (.62, .80, 1.0), (20, 6), dict(diffuse_only=True)),
@@ -76,8 +78,8 @@ LIGHTS = [
 
 # rear lamps as real emitters, one pair a vehicle: (parent, x just behind the lens, half spacing, height, size, running W). They burn
 # at running strength and rise with drive.braking(), the vehicle's own deceleration: nothing here knows where the camera is
-TAILS = (("TAXI_LD7281", -2.432, .600, .735, (.26, .085), .85), ("TAXI_TX4", -2.432, .600, .735, (.26, .085), .85), ("TAXI_TX7", -2.432, .600, .735, (.26, .085), .85),
-         ("MINIBUS", -3.262, .815, .900, (.27, .085), 1.3), ("DECKER", -5.690, 1.035, 1.180, (.24, .085), 1.9))
+TAILS = (("TAXI_LD7281", -2.432, .600, .735, (.26, .085), 4.2), ("TAXI_TX4", -2.432, .600, .735, (.26, .085), 4.2), ("TAXI_TX7", -2.432, .600, .735, (.26, .085), 4.2),
+         ("MINIBUS", -3.262, .815, .900, (.27, .085), 2.1), ("DECKER", -5.690, 1.035, 1.180, (.24, .085), 2.4))
 BRAKE = 15.0 / 4.5                                            # brake over running strength
 
 
@@ -89,7 +91,7 @@ def tails(coll):
         E = run * (1 + (BRAKE - 1) * drive.braking(par.replace("TAXI_", "")))
         for tag, sg in (("L", 1), ("R", -1)):
             L = bpy.data.lights.new(f"BRAKE_{par.replace('TAXI_', '')}_{tag}", "AREA")
-            L.shape, L.size, L.size_y, L.spread, L.color = "RECTANGLE", *size, math.radians(165), (1, .012, .004)
+            L.shape, L.size, L.size_y, L.spread, L.color = "RECTANGLE", *size, math.radians(165), (1, .045, .016)
             L.energy = float(E[0]); L.keyframe_insert("energy", frame=1)
             fc = fcurves(L.animation_data)[0]
             keep = np.ones(len(E), bool); keep[1:-1] = (np.abs(E[1:-1] - E[:-2]) > 1e-4) | (np.abs(E[2:] - E[1:-1]) > 1e-4)

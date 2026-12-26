@@ -73,10 +73,17 @@ for par, *_, run in rig.TAILS:                                # and that is prov
         o = bpy.data.objects.get(f"BRAKE_{par.replace('TAXI_', '')}_{tag}")
         fc = fcurves(o.data.animation_data) if o and o.data.animation_data else []
         ok = len(fc) == 1 and fc[0].data_path == "energy" and o.parent and o.parent.name == par and not o.animation_data
-        if not ok or max(abs(fc[0].evaluate(f) - want[f - 1]) for f in range(1, W.FRAMES + 1, 7)) > .02:
+        if not ok or max(abs(fc[0].evaluate(f) - want[f - 1]) for f in range(1, W.FRAMES + 1)) > .02:
             off_.append(f"{par}{tag}")
 info["brake_lights"] = sum(o.name.startswith("BRAKE_") for o in lights)
-check("brake lamps are driven by vehicle deceleration alone", not off_ and info["brake_lights"] == 2 * len(rig.TAILS), off_ or f"{info['brake_lights']} lamps")
+red_ = 0.0
+for n in (*drive.CARS, *drive.HEAVY):                          # and the lenses themselves: the red channel every lamp material reads
+    fc = next(c for c in fcurves(bpy.data.objects[f"TAXI_{n}_body" if n in drive.CARS else n].animation_data) if c.data_path == "color" and c.array_index == 0)
+    want = 1 - drive.braking(n)
+    red_ = max(red_, max(abs(fc.evaluate(f) - want[f - 1]) for f in range(1, W.FRAMES + 1)))
+info["brake_lens_error"] = round(red_, 5)
+check(f"tail lenses follow the same pedal on every vehicle (all {W.FRAMES} frames)", red_ <= .001, info["brake_lens_error"])
+check(f"brake lamps are driven by vehicle deceleration alone (all {W.FRAMES} frames)", not off_ and info["brake_lights"] == 2 * len(rig.TAILS), off_ or f"{info['brake_lights']} lamps")
 check("materials <= 400", len(bpy.data.materials) <= 400, len(bpy.data.materials))
 foreign = [m.name for m in bpy.data.materials if m.library is None or os.path.basename(m.library.filepath) != "lib_materials.blend"]
 check("every material comes from lib_materials.blend", not foreign, foreign[:5])
@@ -106,8 +113,10 @@ for m in meshes:                                             # coincident flippe
         co = np.empty(len(m.vertices) * 3, np.float32); m.vertices.foreach_get("co", co)
         q = co.reshape(-1, 3)[vi].astype(np.float64) - np.repeat(c.reshape(-1, 3), np.diff(np.r_[st, len(vi)]), 0)
         mom = np.add.reduceat(np.c_[q * q, q * np.roll(q, 1, 1)], st)    # second moments: same centre AND same shape
-        k = np.round(np.c_[c.reshape(-1, 3) * 1e4, np.sqrt(np.abs(mom)) * 1e4 * np.sign(mom)]).astype(np.int64)[a > 1e-5]
-        twins += len(k) - len(np.unique(k, axis=0))
+        key_ = np.c_[c.reshape(-1, 3), np.sqrt(np.abs(mom)) * np.sign(mom)]
+        for sel, fine_ in ((a > 1e-5, 1e4), ((a <= 1e-5) & (a > 1e-12), 1e6)):      # small faces are compared on a grid a hundred times finer, not left out
+            k = np.round(key_[sel] * fine_).astype(np.int64)
+            twins += len(k) - len(np.unique(k, axis=0))
 info["coincident_faces"] = twins
 check("zero coincident duplicate surfaces", twins == 0, twins)
 src = [f"{r}/{f}" for r, _, fs in os.walk(paths.ROOT) for f in fs if f.endswith(".py")]
@@ -123,6 +132,10 @@ raw = [os.path.basename(p) for p in files if open(p, "rb").read(4) != b"\x28\xb5
 info["blend_mb"] = round(sum(map(os.path.getsize, files)) / 1e6, 2)
 check("all .blend files Zstd-compressed", not raw, f"{info['blend_mb']} MB {raw}")
 st = manifest.stale(["materials"] + MODULES + ["assemble"])
+lock_ = json.load(open(f"{paths.ROOT}/core/assets.lock.json"))  # downloaded scans: the bytes in use are the bytes that were locked
+used_ = {os.path.relpath(bpy.path.abspath(i.filepath, library=i.library), f"{paths.ROOT}/assets/cc0_r12") for i in bpy.data.images if "cc0_r12" in i.filepath}
+odd_ = [p for p in used_ if p in lock_ and manifest.sha(f"{paths.ROOT}/assets/cc0_r12/{p}") != lock_[p]["sha256"]] + [p for p in used_ if p not in lock_ and not any(k.endswith("pack.zip") and p.startswith(os.path.dirname(k)) for k in lock_)]
+check("every downloaded CC0 map in use matches core/assets.lock.json", used_ and not odd_ and all(v["licence"].startswith("CC0") for v in lock_.values()), odd_[:4] or f"{len(used_)} maps")
 check("manifest matches sources, artwork, assets and binaries (assemble included)", not st, st[:6])
 
 # --- sign continuity --------------------------------------------------------------------
@@ -137,8 +150,52 @@ up, nrm = (mw.to_3x3() @ Vector((0, 1, 0))).normalized(), (mw.to_3x3() @ Vector(
 check("sign strictly plumb", abs(up.z - 1) < 1e-6 and abs(nrm.z) < 1e-6, f"up.z={up.z:.7f} n.z={nrm.z:.7f}")
 check("sign on the far side of the road", mw.translation.y > W.KERB_F, round(mw.translation.y, 2))
 em = {i for i, m in enumerate(s.data.materials) if m.name.startswith(("sg_", "neon_"))}
-back = [p for p in s.data.polygons if p.material_index in em and p.center.z < -.02]
-check("rear casing: zero emissive faces", not back, len(back))
+def glows(m):
+    """Does any light leave this shader? Walks the live graph back from the output, through mixes, reroutes and groups; whatever is linked or
+    animated counts as lit unless it is a plain zero."""
+    if m is None or m.node_tree is None:
+        return []
+    out, seen, hot = next((n for n in m.node_tree.nodes if n.bl_idname == "ShaderNodeOutputMaterial" and n.is_active_output), None), set(), []
+    if out is None:
+        return ["no output"]
+    lit = lambda i: i.is_linked or (max(i.default_value[:3]) if hasattr(i.default_value, "__len__") else i.default_value) > 0
+    todo = [(l.from_node, l.from_socket, ()) for k in ("Surface", "Volume") for l in out.inputs[k].links if l.is_valid and not l.is_muted]
+    while todo:
+        n, sk, stack = todo.pop()
+        if (n, sk.identifier, stack) in seen:
+            continue
+        seen.add((n, sk.identifier, stack))
+        t = n.bl_idname
+        if (t == "ShaderNodeEmission" and lit(n.inputs["Strength"])) or (t in ("ShaderNodeBsdfPrincipled", "ShaderNodeVolumePrincipled") and lit(n.inputs["Emission Strength"]) and lit(n.inputs["Emission Color"])) or (t == "ShaderNodeVolumePrincipled" and lit(n.inputs["Blackbody Intensity"])) or t == "ShaderNodeBackground":
+            hot.append(f"{m.name}:{n.name}")
+        if t == "ShaderNodeGroup":
+            o_ = next(q for q in n.node_tree.nodes if q.bl_idname == "NodeGroupOutput" and q.is_active_output)
+            todo += [(l.from_node, l.from_socket, stack + (n,)) for i in o_.inputs if i.identifier == sk.identifier for l in i.links]
+            continue
+        if t == "NodeGroupInput" and stack:
+            todo += [(l.from_node, l.from_socket, stack[:-1]) for i in stack[-1].inputs if i.identifier == sk.identifier for l in i.links]
+            continue
+        todo += [(l.from_node, l.from_socket, stack) for i in n.inputs if i.type == "SHADER" or t in ("NodeReroute",) for l in i.links if l.is_valid and not l.is_muted]
+    return hot
+back, inv = [], mw.inverted()
+for o in obs:                                                  # everything that stands within the sign's own footprint, whatever it is called
+    if o.type != "MESH" or not o.data.materials:
+        continue
+    q = np.c_[np.array(o.bound_box), np.ones(8)] @ np.array(inv @ o.matrix_world).T
+    if (q[:, 0].min() > 2.4 or q[:, 0].max() < -2.4 or q[:, 1].min() > 1.1 or q[:, 1].max() < -1.1 or q[:, 2].min() > -.004 or q[:, 2].max() < -.60) or np.ptp(q[:, :3], axis=0).max() > 14:
+        continue
+    lit_ = {i: glows(m) for i, m in enumerate(o.data.materials)}
+    if not any(lit_.values()):
+        continue
+    X = np.array(inv @ o.matrix_world)
+    co = np.empty(len(o.data.vertices) * 3, np.float32); o.data.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3) @ X[:3, :3].T + X[:3, 3]
+    for p in o.data.polygons:
+        if lit_[p.material_index]:
+            v = co[list(p.vertices)]
+            if v[:, 2].min() < -.0045 and -.60 < v[:, 2].max() and (np.abs(v[:, 0]) < 2.3).any() and (np.abs(v[:, 1]) < 1.0).any():
+                back.append(f"{o.name}:{lit_[p.material_index][0]}")
+check("rear casing: nothing behind the enamel gives light (every shader graph walked, every object in its footprint)", not back, sorted(set(back)) or 0)
 sp = json.load(open(f"{paths.TEX}/signs.json"))["seafood"]
 AIR = ("RAIN", "MIST", "STEAM", "SPRAY", "EXHAUST")
 for f in (W.INTERIOR[3], W.SHOTS[0], W.SHOTS[2], W.SHOTS[3]):
@@ -204,21 +261,36 @@ info["plates"] = len(reg)
 check("every vehicle and scooter carries its own registration", not dup and len(set(texts)) == len(reg) == 13, dup or f"{len(reg)} unique")
 
 # --- STRICT NO-HANDS (static part) ----------------------------------------------------------
+from checks.sweep import coords_ as coords, merge
 BAD = re.compile(r"hand(?!rail)|finger|thumb|palm|wrist|forearm|elbow|sleeve|glove|(?<![a-z])arm(?![a-z])", re.I)
 limb = [n for n in [o.name for o in obs] + [m.name for m in meshes] if BAD.search(n)]
 check("zero forbidden limb objects scene-wide", not limb, limb)
 body = [o for o in obs if o.name.startswith("BODY")]
 check("BODY = boots + cargo trousers only", all(re.match(r"^BODY_(boot|shin|thigh|trouser)_[LR]$", o.name) for o in body), len(body))
 bm = {m.name for o in body if o.type == "MESH" for m in o.data.materials}
-check("BODY uses no skin material", not bm & {"skin", "face"}, sorted(bm))
+is_skin = lambda n: n == "face" or n.startswith("skin")
+check("BODY uses no skin material", not any(map(is_skin, bm)), sorted(bm))
 low = []
 for m in meshes:                                             # exposed skin exists only on heads and necks
-    k = [i for i, x in enumerate(m.materials) if x and x.name in ("skin", "face")]
+    k = [i for i, x in enumerate(m.materials) if x and is_skin(x.name)]
     if k:
         z = min((m.vertices[i].co.z for p in m.polygons if p.material_index in k for i in p.vertices), default=9)
         if z < (1.06 if m.name == "taxi_crown_body" else 1.35):      # the driver is seated: his collar sits lower
             low.append((m.name, round(z, 2)))
-check("no exposed skin below the neck on any figure", not low, low[:4])
+loose_ = []                                                  # real hairs: each root sits in the scalp of the head it belongs to
+for o in obs:
+    if o.type == "CURVES":
+        k_ = coords(o.data).reshape(len(o.data.curves), -1, 3)
+        me = next(q for q in ([c for c in o.parent.children] if o.parent else obs) if q.type == "MESH" and (q.name == o.name[:-5] if not o.parent else "person" in q.data.name)).data
+        from mathutils.bvhtree import BVHTree as Tree_
+        t_ = Tree_.FromPolygons([v.co for v in me.vertices], [tuple(p.vertices) for p in me.polygons if me.materials[p.material_index].name == "hair"])      # the cap the strands grow from
+        far_ = max(t_.find_nearest(Vector(p))[3] for p in k_[::97, 0])
+        if far_ > .012 or k_[..., 2].min() < 1.25:
+            loose_.append((o.name, round(far_, 4), round(float(k_[..., 2].min()), 3)))
+info["heads_of_hair"], info["hairs"] = sum(o.type == "CURVES" for o in obs), sum(len(o.data.curves) for o in obs if o.type == "CURVES")
+check("every head of hair (native curves) is rooted in its own scalp", info["heads_of_hair"] >= 8 and not loose_, loose_[:4] or f"{info['heads_of_hair']} heads, {info['hairs']} hairs")
+info["skinned_figures"] = sum(any(x and is_skin(x.name) for x in m.materials) for m in meshes)
+check("no exposed skin below the neck on any figure", not low and info["skinned_figures"] >= 12, low[:4] or info["skinned_figures"])
 grab = [o.name for o in obs if re.search(r"handle|knob|lever", o.name, re.I)]
 check("doors carry no handle/knob/lever geometry", not grab, grab)
 
@@ -290,7 +362,6 @@ check("nothing worn underneath cuts through a poncho (every figure, every stride
 # --- Whole-film sweep, one evaluation per frame, cut into slices that run side by side (checks/sweep.py) ---
 # Footprints are the real meshes: support functions of every vertex, not circles or boxes.
 import pickle, subprocess, tempfile, time
-from checks.sweep import coords_ as coords, merge
 t0_, SLICES = time.time(), int(os.environ.get("AUDIT_WORKERS", 12))
 cuts = [round(1 + W.FRAMES * i / SLICES) for i in range(SLICES + 1)]
 with tempfile.TemporaryDirectory() as td:
@@ -331,6 +402,11 @@ for n_ in ("kamwah_big", "siumei_v", "wingon_v", "bank_v", "mingwah_l", "clock_l
         striped[n_] = round(k_, 3)
 check("no canopy steel across the lettering of the 10 look-up signs", not striped, striped or 0)
 info.update(**R["counts"], frames_swept=W.FRAMES)
+check("the sweep saw every vehicle in the street", R["counts"]["vehicles"] == len(drive.CARS) + len(drive.HEAVY) + sum(bool(re.match(r"FARCAR_.+_\d+$", o.name)) for o in scene.objects), R["counts"]["vehicles"])
+back_ = {n: round(float(np.diff(drive.track(n)["travel"]).min() * 1000), 2) for n in [*drive.CARS, *drive.HEAVY]}
+check("no vehicle ever rolls backwards", min(back_.values()) > -.05, back_)
+info["min_light_gap_m"] = round(R["light_gap"][0], 3)
+check("no two lights ever come within 0.15 m, whatever they ride on (every frame)", R["light_gap"][0] >= .15, R["light_gap"])
 for k, lim in RULE.items():
     v, tag = best[k]
     info["min_gap_" + LABEL[k].replace("-", "_").replace(" ", "_") + "_m"] = round(v, 3)
@@ -456,19 +532,104 @@ for o in beads:
     up_.append((~hid).mean())
 info.update(splash_scatters=len(beads), splash_max_step_m=round(hop, 4))
 check("splash beads rise and fall without a pop: <= 0.06 m a frame, never sideways above the water, no visibility or scale keys", len(beads) >= 4 and hop <= .06 and all(fc.data_path == "location" for o in beads for fc in fcurves(o.animation_data)), f"{len(beads)} scatters, {hop:.3f} m")
-sp_ = [o for o in scene.objects if re.match(r"SPRAY_\w+_[FR][LR]_\d$", o.name)]
-from modules.atmos import PHASES, WAKES
-grp, bad_ = {}, []
-for o in sp_:
-    grp.setdefault(o.name[:-2], []).append(o)
-for g_, os_ in grp.items():                                    # one phase of a wheel's spray is up at a time, it follows the wheel's own speed, and a standing car throws nothing
-    c_ = np.array([[fc.evaluate(float(f_)) for f_ in range(1, W.FRAMES + 1, 5)] for o in sorted(os_, key=lambda o: o.name) for fc in fcurves(o.animation_data) if fc.array_index == 0])
-    v_ = drive.track(next(k for k, w in WAKES.items() if g_.split("_")[1] == w[0]))["speed"][::5]
-    up2 = (c_ > .002).sum(0)
-    if len(os_) != PHASES or up2.max() > 1 or (up2[v_ < .03] > 0).any() or (up2[v_ > .1] == 0).any() or np.corrcoef(c_.max(0), v_)[0, 1] < .75:
-        bad_.append(g_)
-info.update(spray_wheels=len(grp), spray_drops=sum(len(o.data.vertices) // 5 for o in sp_))
-check("wheel spray flies (one phase a frame) and rises and dies with each vehicle's own speed", len(grp) >= 24 and not bad_, bad_ or f"{len(grp)} wheels")
+from modules.atmos import SPAN, WAKES
+sp_ = [o for o in scene.objects if re.match(r"SPRAY_\w+_[FR][LR]$", o.name)]
+bad_ = [o.name for o in sp_ if len(o.data.vertices) != W.FRAMES or not any(m.type == "NODES" and m.node_group.name == "GN_WheelSpray" for m in o.modifiers)]
+for o in sp_:                                                  # the path each spray is thrown from is that wheel's own, frame by frame
+    car = next(k for k, w in WAKES.items() if o.name.split("_")[1] == w[0])
+    v_ = np.empty(W.FRAMES * 3, np.float32); o.data.attributes["vel"].data.foreach_get("vector", v_)
+    t_ = drive.track(car)
+    if np.abs(np.hypot(*v_.reshape(-1, 3)[:, :2].T) - t_["speed"]).max() > .06 * t_["speed"].max() + .9:
+        bad_.append(o.name + " path")
+bench = bpy.data.scenes.new("spray_bench")                     # the same node group on a wheel rolling steadily at 1, 2 and 4 m/s through 20 mm of water
+pop, fast, calm = [], [], 0
+for v in (.6, 2.0, 4.0):
+    me = bpy.data.meshes.new("bench"); me.vertices.add(120)
+    me.vertices.foreach_set("co", np.stack([np.arange(120) * v / W.FPS, np.zeros(120), np.zeros(120)], 1).astype(np.float32).ravel())
+    me.attributes.new("vel", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", np.tile((v, 0, 0), (120, 1)).astype(np.float32).ravel())
+    me.attributes.new("deep", "FLOAT", "POINT").data.foreach_set("value", np.full(120, .02, np.float32))
+    o = bpy.data.objects.new("bench", me); bench.collection.objects.link(o)
+    md = o.modifiers.new("Spray", "NODES"); md.node_group = bpy.data.node_groups["GN_WheelSpray"]
+    ids_ = {i.name: i.identifier for i in md.node_group.interface.items_tree if i.in_out == "INPUT"}
+    getattr(md.properties.inputs, ids_["Drops"]).value = WAKES["LD7281"][1]      # as many as the hero cab's own wheels throw
+    rz = bpy.data.node_groups.new("bench_realize", "GeometryNodeTree")      # production leaves the drops as instances; the bench makes them real to measure them
+    rz.interface.new_socket("Geometry", in_out="INPUT", socket_type="NodeSocketGeometry"); rz.interface.new_socket("Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
+    a_, b_, c_ = (rz.nodes.new(q) for q in ("NodeGroupInput", "GeometryNodeRealizeInstances", "NodeGroupOutput"))
+    rz.links.new(a_.outputs[0], b_.inputs[0]); rz.links.new(b_.outputs[0], c_.inputs[0])
+    o.modifiers.new("Real", "NODES").node_group = rz
+    n_ = []
+    for f_ in range(40, 40 + 2 * SPAN):
+        bench.frame_set(f_)
+        e = o.evaluated_get(bench.view_layers[0].depsgraph)
+        co = np.empty(len(e.data.vertices) * 3, np.float32); e.data.vertices.foreach_get("co", co)
+        q = co.reshape(-1, 12, 3)                               # one icosphere a drop
+        n_.append(len(q))
+        if len(q):
+            L_ = np.linalg.norm(q[:, :, None] - q[:, None], axis=3).max((1, 2))
+            fast.append((np.percentile(L_, 99.9) - .0012) / .0145 / v)      # its length is the way it flies while the shutter is open
+            fast.append(float(co[2::3].max()) / (v * v / 19.62 + .03))              # and no drop rises above what that speed can lift it
+    calm = max(calm, max(n_)) if v < .7 else calm
+    if v > 1:
+        pop.append((max(n_) - min(n_)) / np.mean(n_))
+        w_ = np.abs(np.fft.rfft(np.array(n_, float))) * 2 / len(n_) / np.mean(n_)
+        pop.append(float(w_[1:].max()))                         # and no single rhythm in it either
+    bpy.data.objects.remove(o)
+bpy.data.scenes.remove(bench)
+info.update(spray_wheels=len(sp_), spray_population_swing=round(float(max(pop)), 4), spray_speed_ratio=round(float(max(fast)), 3), atmos_mb=round(os.path.getsize(f"{paths.PUBLISH}/mod_atmos.blend") / 1e6, 2))
+check("wheel spray: thrown from each wheel's own path, no pulse (drops in the air within 5 % over two full cycles), never faster than the tyre, none at a crawl", len(sp_) >= 24 and not bad_ and max(pop) < .05 and max(fast) <= 1.05 and calm == 0,
+      bad_ or f"{len(sp_)} wheels, swing {max(pop) * 100:.1f} %, speed ratio {max(fast):.2f}, {calm} drops at 0.6 m/s")
+check("atmosphere library stays under 15 MB", info["atmos_mb"] < 15, info["atmos_mb"])
+from core import fluid
+sims_ = []
+for n in fluid.SIMS:                                           # every grid of every sequence decodes, is finite, is fog, has the pitch it should have
+    try:
+        fluid.verify(n)
+    except Exception as e:
+        sims_.append(f"{n}: {e}")
+vol_ = bpy.data.scenes.new("volume_probe")                     # and Blender itself asks for the right file on every frame of the film
+seq_, vd_ = [], [v for v in bpy.data.volumes if v.users]
+for v in vd_:
+    if not (v.is_sequence and v.sequence_mode == "REPEAT" and v.frame_offset == 0 and v.filepath.startswith("//")):
+        seq_.append(v.name + " settings")
+    vol_.collection.objects.link(bpy.data.objects.new("probe_" + v.name, v))
+for f_ in range(1, W.FRAMES + 1):
+    vol_.frame_set(f_)
+    dg_ = vol_.view_layers[0].depsgraph
+    for o in vol_.collection.objects:
+        e = o.evaluated_get(dg_).data
+        want = 1 + (f_ - e.frame_start) % e.frame_duration
+        got = os.path.basename(e.grids.frame_filepath)
+        if e.grids.frame != want or got != f"{got.split('_')[0]}_{want:04d}.vdb" or (f_ in (1, 2, 89, 90, 91, 120, 121, 906, 1150, 1800) and (not e.grids.load() or e.grids.error_message)):
+            seq_.append(f"{o.name} f{f_}: {got}, wanted {want}")
+for o in list(vol_.collection.objects):
+    bpy.data.objects.remove(o)
+bpy.data.scenes.remove(vol_)
+air_ = {o.name: o.data.name for o in scene.objects if o.type == "VOLUME"}
+info["volumes"] = len(air_)
+check("steam, mist and exhaust play whole simulated sequences: every grid decodes and every one of 1,800 frames asks for the right file", not sims_ and not seq_ and len(air_) >= 15, sims_ or seq_[:4] or f"{len(air_)} plumes from {len(fluid.SIMS)} simulations")
+diced = {o.name: o for o in scene.objects if any(m.type == "SUBSURF" and m.use_adaptive_subdivision for m in o.modifiers)}
+odd_ = [n for n in diced if n not in ("ROAD_asphalt", "KERB_hero", "HOME_spall", "INT_tabletop", "DOOR_paint")] + [n for n, o in diced.items() if o.modifiers[-1].type != "SUBSURF" and n != "ROAD_asphalt"]
+for n, o in diced.items():
+    me = o.data
+    for m in me.materials:
+        if m.displacement_method != "BOTH":
+            odd_.append(f"{n}: {m.name} is not displaced")
+        elif n != "ROAD_asphalt" and not (any(q.bl_idname == "ShaderNodeAttribute" and q.attribute_name == "diced" and q.outputs["Fac"].is_linked for q in m.node_tree.nodes)
+                                          and any(q.bl_idname == "ShaderNodeMapRange" and q.clamp and 0 < q.inputs["To Max"].default_value <= .000751 and q.inputs["To Min"].default_value == -q.inputs["To Max"].default_value for q in m.node_tree.nodes)):
+            odd_.append(f"{n}: {m.name} has no clamp")
+    if n != "ROAD_asphalt":
+        t = np.empty(len(me.vertices), np.float32); me.attributes["diced"].data.foreach_get("value", t)
+        co = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get("co", co); co = co.reshape(-1, 3)
+        e_ = np.array([q.vertices[:] for q in me.edges]); L_ = np.linalg.norm(co[e_[:, 0]] - co[e_[:, 1]], axis=1).max()
+        cnt_ = {}
+        for p in me.polygons:
+            for k in p.edge_keys:
+                cnt_[k] = cnt_.get(k, 0) + 1
+        open_ = [v for k, c in cnt_.items() if c == 1 for v in k]
+        if t[open_].max() > 0 or L_ > .060:
+            odd_.append(f"{n}: seam not at rest or cage too coarse ({L_:.3f} m)")
+info["micropolygon_objects"] = sorted(diced)
+check("micropolygon relief: road, kerb, broken brick, table top and door paint only; clamped, at rest on every seam, cage edges <= 60 mm", len(diced) == 5 and not odd_, odd_[:4] or sorted(diced))
 vis = [o.name for o in obs if o.animation_data and o.animation_data.action for fc in fcurves(o.animation_data) if fc.data_path.startswith("hide")]
 info.update(max_leg_swing_deg_per_frame=round(legs[0], 2), max_object_step_m=round(jump[0], 3), max_object_turn_deg=round(snap[0], 2), visibility_keys=len(vis))
 check("walker's legs swing within human range (<= 20 deg per frame, 600 deg/s)", legs[0] <= 20, f"{legs[0]:.1f} deg {legs[1]}")
@@ -487,6 +648,7 @@ if arg("--ready"):                                            # the geometry che
 if X:
     from post.grade import read
     want, bad = (W.RES[1] * RENDER["percentage"] // 100, W.RES[0] * RENDER["percentage"] // 100), []
+    base_ = manifest.frame_key(spp=RENDER["samples"], size=list(want))
     for f in W.SHOTS + W.INTERIOR:
         p = f"{X}/f{f:04d}.exr"
         try:
@@ -494,7 +656,7 @@ if X:
             if a.shape[:2] != want:
                 bad.append((f, a.shape))
             else:
-                k, st_ = manifest.frame_key(spp=RENDER["samples"], size=list(want)), manifest.frame_stamp(p)
+                k, st_ = dict(base_, frame=f), manifest.frame_stamp(p)
                 diff = [q for q in k if st_.get(q) != k[q]] + (["pixels"] if st_.get("sha256") != manifest.sha(p) else [])
                 if diff:
                     bad.append((f, "stamp mismatch: " + ",".join(diff)))
@@ -502,10 +664,14 @@ if X:
             bad.append((f, str(e)))
     check("10 hero EXRs finite, expected (h, w), stamped with this master, Blender build, code and sample count, pixels hashed", not bad, bad or want)
     exp = manifest.load(f"{paths.ROOT}/post/exposure.json")
-    check("exposure curve was metered from this master by this metering code", exp.get("master") == manifest.sha(MASTER) and exp.get("code") == manifest.metering())
+    check("exposure curve was metered from this scene (master and libraries) by this metering code", exp.get("scene") == manifest.scene() and exp.get("code") == manifest.metering())
     from post.grade import timeline_ev                        # metering and colour timing together, as graded
     ev = np.array([timeline_ev(f) for f in range(1, W.FRAMES + 1)])
     info["max_exposure_step_stops"] = round(float(np.abs(np.diff(ev)).max()), 4)
+    from post.grade import print_punch
+    pp_ = np.array([print_punch(f) for f in range(1, W.FRAMES + 1)])
+    info["max_punch_step"], info["max_punch_jerk"] = round(float(np.abs(np.diff(pp_)).max()), 5), round(float(np.abs(np.diff(pp_, 2)).max()), 5)
+    check("print contrast never snaps (<= .035 a frame, <= .0035 a frame of change in that)", info["max_punch_step"] <= .035 and info["max_punch_jerk"] <= .0035, (info["max_punch_step"], info["max_punch_jerk"]))
     check("exposure never moves faster than 0.08 stop per frame", info["max_exposure_step_stops"] < .08, info["max_exposure_step_stops"])
     rd = os.path.dirname(os.path.abspath(X))
     rec = manifest.load().get("stills/" + os.path.basename(rd), {})
@@ -514,21 +680,25 @@ if X:
     pr = rec.get("proofs", {})
     bad = [n for n, v in pr.items() if n != "metrics.json" and manifest.sha(f"{rd}/{n}") != v]
     must = {"photometrics.json", "camera_timeline.json", "bounce.json"} | ({"motion.json"} if GATE else set())
+    ph_ = manifest.load(f"{rd}/photometrics.json")
+    miss_ = {k: v["value"] for k, v in ph_.get("gates", {}).items() if not v["passed"]}
+    info["photometric_gates"] = {k: v["value"] for k, v in ph_.get("gates", {}).items()}
+    check("photometric gates: road reflections within 0.80 to 1.25 of Gold in Shots 01, 02, 04, 05, 06; door glass, crimson of the hero sign, exterior blacks", ph_.get("photometric_pass") is True and len(ph_.get("gates", {})) >= 12, miss_ or f"{len(ph_.get('gates', {}))} gates")
     check("photometric, timeline and (gate) motion proofs hashed in the manifest", must <= set(pr) and not bad, bad)
     mo = manifest.load(f"{rd}/motion.json")
     if GATE:
         check(f"full film rendered and inspected frame by frame ({W.FRAMES} frames)", mo.get("pass") is True and mo.get("film", {}).get("frames") == W.FRAMES, mo.get("film"))
-        check("motion proof belongs to this master (master_sha256)", mo.get("master_sha256") == manifest.sha(MASTER), str(mo.get("master_sha256"))[:12])
+        check("motion proof belongs to this scene (master and libraries)", mo.get("scene") == manifest.scene(), str(mo.get("scene"))[:12])
     done = []                                                # newest round whose own proof file says the whole film passed
     for q in sorted(os.listdir(paths.STILLS)):
         p_ = manifest.load(f"{paths.STILLS}/{q}/motion.json")
         if p_.get("pass") is True and p_.get("film", {}).get("frames") == W.FRAMES:
             done.append((os.path.getmtime(f"{paths.STILLS}/{q}/motion.json"), q.upper()))
     info["last_full_motion_round"] = max(done)[1] if done else None
-    info["motion_proof"] = "current" if mo.get("master_sha256") == manifest.sha(MASTER) else f"skipped in --fast (last full film pass: {info['last_full_motion_round'] or 'none on disk'}, run --gate for a release)"
+    info["motion_proof"] = "current" if mo.get("scene") == manifest.scene() else f"skipped in --fast (last full film pass: {info['last_full_motion_round'] or 'none on disk'}, run --gate for a release)"
     bo = manifest.load(f"{rd}/bounce.json")
     info["bounce_continuity_stops"] = {k: (v["mean_stops"], v["worst_tile_stops"]) for k, v in bo.get("moves", {}).items()}
-    check("light and bounce do not jump when a set piece changes over (both ends of every move rendered with and without it: mean <= 0.05 stop, any 1/40 of the frame < 0.12 stop)", bo.get("master_sha256") == manifest.sha(MASTER) and len(bo.get("moves", {})) == 2 + 2 + 1
+    check("light and bounce do not jump when a set piece changes over (both ends of every move rendered with and without it: mean <= 0.05 stop, any 1/40 of the frame < 0.12 stop)", bo.get("scene") == manifest.scene() and len(bo.get("moves", {})) == 2 + 2 + 1
           and all(len(v["ends"]) == 2 and abs(v["mean_stops"]) <= .05 and v["worst_tile_stops"] < .12 for v in bo["moves"].values()), info["bounce_continuity_stops"])
     mine = os.path.basename(arg("--ready") or "-")            # the handshake of the run that is asking is not a leftover
     left = [p for p in manifest.leftovers(paths.PUBLISH, paths.STILLS) if not os.path.basename(p).startswith(mine)]

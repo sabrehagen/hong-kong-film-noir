@@ -10,7 +10,7 @@ import bpy
 import numpy as np
 from core import manifest, paths, world as W
 from post.grade import EXPOSURE, log_mean, read
-from render.assemble import MASTER, open_master, settings
+from render.assemble import open_master, settings
 from render.shoot import device
 
 STEP, SIGMA = 12, 5.0
@@ -58,7 +58,7 @@ if __name__ == "__main__":
         e[i] = e[i - 1] + (c[i] - e[i - 1]) * (1 - np.exp(-1 / (W.FPS * tau)))
     c = e
     k = np.unique(np.r_[every[::3], W.FRAMES, W.SHOTS, W.INTERIOR])
-    out = dict(master=manifest.sha(MASTER), code=manifest.metering(), step=STEP, sigma=SIGMA, frames=k.tolist(), log_mean=np.round(2 ** c[k - 1], 6).tolist())
+    out = dict(scene=manifest.scene(), code=manifest.metering(), step=STEP, sigma=SIGMA, frames=k.tolist(), log_mean=np.round(2 ** c[k - 1], 6).tolist())
     t = f"{EXPOSURE}.{os.getpid()}.tmp"
     json.dump(out, open(t, "w"))
     os.replace(t, EXPOSURE)

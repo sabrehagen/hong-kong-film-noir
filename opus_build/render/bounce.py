@@ -16,10 +16,10 @@ from render.shoot import device
 out = sys.argv[sys.argv.index("--") + 1]
 os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
 RES, SPP, NX, NY = (320, 180), 288, 8, 5
-key = dict(master_sha256=manifest.sha(f"{paths.PUBLISH}/master.blend"), code=manifest.code(["render/bounce.py", "render/assemble.py", "post/grade.py"]))
+key = dict(scene=manifest.scene(), code=manifest.code(["render/bounce.py", "render/assemble.py", "post/grade.py"]))
 old = manifest.load(out)
 if all(old.get(k) == v for k, v in key.items()):
-    print("[skip] bounce proof matches master and code")
+    print("[skip] bounce proof matches scene and code")
     sys.exit(0)
 s, _ = open_master()
 settings(s, SPP, res=RES)

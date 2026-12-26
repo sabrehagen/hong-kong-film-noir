@@ -5,7 +5,7 @@ from . import paths
 from .vendor import files as vendored
 
 PATH = f"{paths.PUBLISH}/manifest.json"
-SHARED_SRC = ["core/paths.py", "core/props.py", "core/world.py", "core/geo.py", "core/nt.py", "core/kit.py", "core/vendor.py", "core/signs_data.py", "render/build.py"]
+SHARED_SRC = ["core/paths.py", "core/props.py", "core/world.py", "core/geo.py", "core/nt.py", "core/kit.py", "core/vendor.py", "core/signs_data.py", "core/assets.lock.json", "render/build.py"]
 ROOTS = {"materials": ["core/mats.py", "core/art.py", "core/art_home.py"], "assemble": ["render/assemble.py"]}      # every other stage starts from its own module
 PACKAGES = ("core", "modules", "render", "post")
 _asts = {}
@@ -89,7 +89,10 @@ def listing(d, ext):
 
 # which vendored folders each stage reads; geometry modules only use the sign stroke maps (.json), never the paint
 VENDOR = {"materials": ("ph", "cc0_polyhaven", "cc0_ambientcg", "cc0_grime_v2"), "interior": ("cc0_polyhaven/models",), "stalls": ("cc0_polyhaven/models",), "home": ("cc0_polyhaven/models",),
-          "people": ("mpfb",), "vehicles": ("mpfb",), "atmos": ("vdb_steam",)}
+          "people": ("mpfb",), "vehicles": ("mpfb",), "atmos": ("vdb_steam/sim",)}
+
+
+MODELS_IN = ("interior", "nearside", "farside", "canopy", "home", "distance", "stalls")      # everything that places a scanned model, or a tenement with scanned air conditioners
 
 
 def sources(module):
@@ -100,6 +103,15 @@ def sources(module):
         out["assets/fonts/*"] = tree(f"{paths.FONTS}/{x}" for x in sorted(os.listdir(paths.FONTS)))
     if "core/shake.py" in own:                                # tracked camera motion is an input like any other
         out["assets/shake/*"] = tree(listing(paths.ROOT + "/assets/shake", (".json",)))
+    if module == "materials":                                 # the 4K maps the last build really read: their bytes, not just the lock's promise of them
+        out["assets/cc0_r12"] = tree(p for p in (f"{paths.ROOT}/{q}" for q in load().get("materials", {}).get("inputs", [])) if os.path.exists(p))
+    if module in MODELS_IN:
+        out["assets/cc0_r12/models"] = tree(os.path.join(r, f) for r, _, fs in os.walk(f"{paths.ROOT}/assets/cc0_r12/models") for f in fs if f.endswith(".blend"))
+    if module in ("people", "body"):                          # fitted garments: their meshes and bindings
+        from . import garments
+        out["assets/cc0_r12/garments"] = tree(p for p in garments.files() if not p.endswith(".png"))
+    if module == "ground":
+        out["assets/cc0_r12/relief"] = sha(f"{paths.ROOT}/assets/cc0_r12/polyhaven/gravel_concrete_03/gravel_concrete_03_disp_4k.exr")
     if module in VENDOR:
         out["assets/vendored"] = tree(p for p in vendored() if os.path.relpath(p, paths.ROOT + "/assets").startswith(VENDOR[module]))
     if module == "people":                                    # simulated ponchos are inputs like any other artwork
@@ -168,9 +180,26 @@ def blender():
     return f"{bpy.app.version_string} {bpy.app.build_hash.decode()}"
 
 
+def libraries():
+    """One digest over every library the master links, taken from the bytes on disk (not from the memo): the master alone does not change when a library does."""
+    man, rows = load(), {}
+    for m in sorted(k for k in man if "file" in man[k] and k != "assemble"):
+        with open(f"{paths.PUBLISH}/{man[m]['file']}", "rb") as f:
+            h = hashlib.file_digest(f, "sha256").hexdigest()
+        if h != man[m]["sha256"]:
+            raise RuntimeError(f"{man[m]['file']} is not the published build")
+        rows[man[m]["file"]] = h
+    return hashlib.sha256(json.dumps(rows, sort_keys=True).encode()).hexdigest()
+
+
+def scene():
+    """The scene as it renders: the master and every library behind it. Whatever is measured or proved on the scene carries this digest."""
+    return hashlib.sha256((sha(f"{paths.PUBLISH}/master.blend") + libraries()).encode()).hexdigest()
+
+
 def frame_key(**settings):
-    """What an EXR depends on: the exact master, Blender build, render code and settings."""
-    return dict(blender=blender(), master=sha(f"{paths.PUBLISH}/master.blend"), code=code(RENDER_CODE), **settings)
+    """What an EXR depends on: the exact master, every library behind it, Blender build, render code, settings, and which frame it is."""
+    return dict(blender=blender(), master=sha(f"{paths.PUBLISH}/master.blend"), libraries=libraries(), code=code(RENDER_CODE), **settings)
 
 
 def frame_stamp(exr):

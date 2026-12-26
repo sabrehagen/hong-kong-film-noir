@@ -222,15 +222,6 @@ def build(coll):
     hang(coll, "pawn_corridor", bat_ring(.78, .60, "gold", "gold").mesh("pawn_corridor", 35), p, 180, YF, 1.0, .6)
     # low cantilever just past the Shot 05 camera: frames Shot 06, stays above Shot 05 and behind the Shot 01 pillar
     hang(coll, "pawn_shield", gourd(1.0).mesh("pawn_shield", 35), (3.00, 3.80, 4.18), 180, W.WALL_N, 1.0, 1.72, k=.37, slim=True)
-    # the watchmaker's lightbox of Shot 06 hangs where Shot 05 must stay dark: it comes in with the guard rail while he looks round at #408
-    from modules.home import flown
-    g = sign("clock06", .20, double=False)
-    m = frame(Vector((7.6, 4.02, 3.46)), Vector((0, -1, 0)), Vector((0, 0, 1)), Vector((-1, 0, 0)))
-    X = np.array(m @ S(.68))
-    g.v = [np.asarray(a, float) @ X[:3, :3].T + X[:3, 3] for a in g.v]
-    for zz in (3.66, 3.28):
-        g.cyl((7.7, 4.02 - .55, zz), (7.7, W.WALL_N, zz), .022, M("steel_rust"), 8)
-    flown(g, "HALL_clock", coll, -5.2, base=Matrix(), crease=35)
     # --- west end: what the living-room window looks out on
     for n, px, py, x, k in (("clock05", 1560, 196, -9.6, .50), ("ice_n", 1385, 226, -9.6, .40)):      # one whole sign per pane
         o = place(me(n, .24), "SIGN_west_" + n, coll, solve(92, px, py, 0, x), 0)
