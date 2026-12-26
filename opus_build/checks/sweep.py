@@ -183,7 +183,8 @@ def run(fa, fb):
     F_ = [(o.name, *bvh(o, o.matrix_world)) for o in FURN]
     door_ = [o for o in obs if o.type == "MESH" and o.name.startswith(("DOOR_", "HALL_"))]
     trousers = [o for o in body if "trouser" in o.name]
-    flown = [(o, W.FLY[:2] if o.name == "HALL_partition" else W.SETS) for o in obs if o.type == "MESH" and o.name.startswith("HALL_")]      # set pieces may only move while the camera cannot see them
+    rides = lambda o: o.name if o.name.startswith("HALL_") else o.parent.name if o.parent and o.parent.name.startswith("HALL_") else None
+    flown = [(o, W.FLOWN.get(rides(o), W.SETS)) for o in obs if o.type == "MESH" and rides(o)]      # set pieces may only move while the camera cannot see them
     fly_z, fly_seen, fly_moved, strip_seen, strip_frames = {}, {}, 0, {}, 0
     STRIP = [Vector((*W.home(x, W.PORCH + .06, 0)[:2], z)) for x in np.linspace(W.DOOR_X[0] + .03, W.JAMB - W.LEAF - .03, 14) for z in np.linspace(W.HALL_Z + .04, W.HALL_Z + W.DOOR_H - .06, 24)]      # gap beside the shut door
     hit_, leg_hit, door_hit, door_leg = set(), {}, {}, {}
@@ -233,7 +234,7 @@ def run(fa, fb):
                     for iy in range(37):
                         d = (R3 @ (bl_ + (br_ - bl_) * (ix / 64) + (tl_ - bl_) * (iy / 36))).normalized()
                         h_ = tp.ray_cast(cam, d)
-                        if h_[0] and not any(tr.ray_cast(cam, d, h_[3] - .002)[0] for _, tr, _, _ in F_):      # on screen unless something solid stands before it
+                        if h_[0] and h_[0].z > W.ROAD_Z - .03 and not any(tr.ray_cast(cam, d, h_[3] - .002)[0] for _, tr, _, _ in F_):      # on screen unless it is under the street or something solid stands before it
                             n_ += 1
                 if n_:
                     fly_seen[f"{fly.name} f{f}"] = n_
@@ -297,7 +298,7 @@ def run(fa, fb):
                     if t.overlap(tr):
                         hit_.add((u.name, n))
         swing_ = W.DOOR["open_start"] - 1 <= f <= W.DOOR["open_peak"] + 22 or W.DOOR["close_start"] - 1 <= f <= W.DOOR["close_end"] + 12
-        leaf_, wall_ = swing_ or f % 60 == 1 or 495 < f < 640 or 1420 < f < 1560, 395 < f < 475 or 1395 < f < 1725
+        leaf_, wall_ = swing_ or f % 60 == 1 or 495 < f < 640 or 1420 < f < 1560, 395 < f < 475 or 540 < f < 645 or 1395 < f < 1725
         D_ = [(d.name, bvh_moving(d, d.matrix_world)) for d in door_ if (wall_ if d.name.startswith("HALL_") else leaf_)]
         if swing_:
             for n, t in D_:
@@ -326,7 +327,7 @@ def run(fa, fb):
                     if t.overlap(td):
                         door_leg.setdefault((o.name, n), f)
     pack = dict(best=best, b_solid=b_solid, b_can=b_can, b_kerb=b_kerb, tight=tight, worst=worst, axle=axle, yaw=yaw, steer=steer, hip_gap=hip_gap, knee_gap=knee_gap, jump=jump, legs=legs, snap=snap,
-                boot_pos=boot_pos, hit=hit_, leg_hit=leg_hit, door_hit=door_hit, door_leg=door_leg, fly_seen=fly_seen, fly_moved=fly_moved, strip_seen=strip_seen, strip_frames=strip_frames, cars=[o.name for o in cars],
+                boot_pos=boot_pos, hit=hit_, leg_hit=leg_hit, door_hit=door_hit, door_leg=door_leg, fly_seen=fly_seen, fly_moved=fly_moved, strip_seen=strip_seen, strip_frames=strip_frames, flown_names=sorted({o.name for o, _ in flown}), cars=[o.name for o in cars],
                 counts=dict(vehicles=len(veh), parked_scooters=int((kind == "parked").sum()), pedestrians=len(ppl), umbrellas=len(can)), label={k: LABEL[k] for k in RULE}, rule=RULE,
                 base={o.name: (wheels[o.name][0].matrix_basis.translation.x - wheels[o.name][2].matrix_basis.translation.x) if wheels[o.name][0] else None for o in cars})
     return pack

@@ -146,6 +146,8 @@ def make(name, s):
         img[:, :4] = img[:, -4:] = 20
     for r in s["rows"]:
         m = rows_mask(s, r, ppm).astype(np.float32) / 255
+        if m.max() < .5:                                  # the bundled fonts are subsets: a missing glyph must stop the build, not vanish
+            raise ValueError(f"sign {name}: font {r['f']!r} draws nothing for {r['t']!r}")
         if lit and base != "maroon":                      # hand painted wobble and wear
             wear = smooth(0.30, 0.42, noise(H, W, 26, rng, 4))
             m = m * (0.80 + 0.20 * wear)

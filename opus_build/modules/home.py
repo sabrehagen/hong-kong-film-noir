@@ -128,19 +128,38 @@ def spall_panel(g):
     g.grid(P, bk, uv=uv, mask=need & mk, flip=True, smooth=False); g.grid(P, ed, uv=uv, mask=need & ~mk, flip=True, smooth=False)
 
 
-def flown(g, name, coll, dz, stowed_first=True, crease=30, me=None):
-    """Set piece that waits dz below the pavement and changes over inside W.SETS, when the camera cannot see it."""
+def flown(g, name, coll, dz, stowed_first=True, crease=30, me=None, base=None):
+    """Set piece that waits dz below its place and changes over inside its own windows (W.FLOWN, else W.SETS), while the
+    camera cannot see it. checks/sweep.py proves that on every frame, render/bounce.py proves the light does not jump."""
     o = g.obj(name, coll, crease=crease) if g is not None else bpy.data.objects.new(name, me)
     if g is None:
         coll.objects.link(o)
     root = bpy.data.objects.new(name + "_line", None)
-    root.matrix_world = HM
+    root.matrix_world = HM if base is None else base
     coll.objects.link(root)
     o.parent = root
-    (a0, a1), (b0, b1) = W.SETS
-    s, p = ((0, 0, dz), (0, 0, 0)) if stowed_first else ((0, 0, 0), (0, 0, dz))
-    key(o, "location", [(1, s), (a0, s), (a1, p), (b0, p), (b1, s), (W.FRAMES, s)])
+    a, b = ((0, 0, dz), (0, 0, 0)) if stowed_first else ((0, 0, 0), (0, 0, dz))
+    K = [(1, a)]
+    for f0, f1 in W.FLOWN.get(name, W.SETS):
+        K += [(f0, a), (f1, b)]
+        a, b = b, a
+    key(o, "location", K + [(W.FRAMES, a)])
     return o
+
+
+def street_neon(coll):
+    """What the pebbled glass of the shut door glows with: a high-sided lorry parked across the street, its dark flank under a
+    crimson restaurant sign and an emerald one. It drives off (W.FLOWN) before anyone can look out through the open door."""
+    from mathutils import Matrix
+    g = Geo()
+    y = 10.98
+    g.box((-2.4, y, 1.95), (5.4, .10, 3.40), M("car_dark"), bev=.03)      # the chamfered door looks down the street at x -3.9 .. -0.9
+    for x0, x1, z0, z1, n, mt in ((-2.10, -1.20, 2.50, 3.25, 4, "neon_red"), (-3.40, -2.80, 1.15, 1.70, 3, "neon_green")):
+        g.tube([(x0, y - .09, z0), (x1, y - .09, z0), (x1, y - .09, z1), (x0, y - .09, z1)], .008, M(mt), 7, closed=True)
+        for i in range(n):
+            z = z0 + (z1 - z0) * (i + .5) / n
+            g.tube([(x0 + .10, y - .09, z), (x1 - .10, y - .09, z)], .009, M(mt), 7)
+    flown(g, "HALL_street_neon", coll, -3.80, stowed_first=False, base=Matrix())
 
 
 def porch_front(coll, rail, xr):
@@ -150,7 +169,7 @@ def porch_front(coll, rail, xr):
     ms, gr, ce = M("mosaic"), M("frame_green"), M("render_a")
     zt, y = 2.50, -.046
     g = Geo()
-    x0, x1, zc = XR - .035, XL + .115, HZ + DH + .100
+    x0, x1, zc = XR - .035, 1.385, HZ + DH + .100              # right edge tucked behind the downpipe
     for q in (((b + .07, y, 0), (x1, y, 0), (x1, y, zc), (b + .07, y, zc)), ((x0, y, zt + .07), (b + .07, y, zt + .07), (b + .07, y, zc), (x0, y, zc)), ((x0, y, 0), (a - .07, y, 0), (a - .07, y, zt + .07), (x0, y, zt + .07))):
         g.quad(*q, ms)
     for q in (((x1, y, 0), (x1, .0, 0), (x1, .0, zc), (x1, y, zc)), ((x0, .0, 0), (x0, y, 0), (x0, y, zc), (x0, .0, zc)), ((x0, y, zc), (x1, y, zc), (x1, .0, zc), (x0, .0, zc))):
@@ -162,6 +181,7 @@ def porch_front(coll, rail, xr):
     g.box(((a + b) / 2, .20, zt + .16), (b - a + .5, .30, .26), M("plaster_white"))
     rail(g, xr)
     flown(g, "HALL_porch_front", coll, -3.7)
+    street_neon(coll)
     me = leaf_mesh(.88)
     me.transform(T(a + .004, .045, HZ + .030) @ Rz(105))
     flown(None, "HALL_porch_leaf", coll, -3.7, me=me)
@@ -233,7 +253,7 @@ def frontage(coll, parts):
         g.lathe([(.05, 0), (.045, .012), (.02, .018)], rb, 16, T(x, -.93, 0))
     g = Geo()
     flight(g, xa, xs)
-    g.box(((XL + XR) / 2, PD / 2, HZ - .06), (XL - XR, PD + .1, .12), st, bev=.004)
+    g.box(((XL + XR) / 2, (PD + .05 - .030) / 2, HZ - .06), (XL - XR, PD + .08, .12), st, bev=.004)
     g.obj("HOME_steps", coll, HM)
     g = Geo(); rail(g, xa + .075); g.obj("HOME_handrails", coll, HM)
     g = Geo(); flight(g, xs, xb); rail(g, xb - .075)
@@ -256,14 +276,14 @@ def frontage(coll, parts):
     g.obj("HOME_pipes", coll, HM, crease=35)
     inst(parts.ac(True), "HOME_ac", coll, HM @ T(2.36, -.02, 2.90))
     # number, lamp, porch furniture
-    digits("408", .165, .016, M("brass_dull")).obj("HOME_no408_facade", coll, HM @ T(-1.92, 0, 1.98) @ S(1.0))
+    digits("408", .165, .016, M("brass_dull")).obj("HOME_no408_facade", coll, HM @ T(-1.70, 0, 1.98) @ S(1.0))
     g = Geo()                                                 # balcony batten that carries L_balcony
     b0, b1 = HM.inverted() @ Vector((-1.85, 1.54, 5.38)), HM.inverted() @ Vector((-.25, 1.70, 5.38))
     g.tube([b0, b1], .045, M("plaster_white"), 8)
     for q in (b0.lerp(b1, .2), b0.lerp(b1, .8)):
         g.cyl(q, (q.x, 0, q.z + .1), .012, M("steel_dark"), 6)
     g.obj("HOME_balcony_batten", coll, HM)
-    gooseneck().obj("HOME_gooseneck", coll, HM @ T(-1.93, 0, 2.34) @ S(1.35))
+    gooseneck().obj("HOME_gooseneck", coll, HM @ T(-1.70, 0, 2.34) @ S(1.35))
     R = HM @ T(XR, 0, 0) @ Rz(90)                            # plane of the 408-side cheek: local -Y = into the porch
     g = Geo()
     g.box((.150, -.005, 2.100), (.150, .010, .080), M("mail_brown"), bev=.003)

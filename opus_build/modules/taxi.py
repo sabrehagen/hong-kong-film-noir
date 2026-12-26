@@ -371,12 +371,30 @@ def badge(g, m, k=1.0):
         g.tube([(a * k * math.cos(t), b * k * math.sin(t) + dz * k, 0) for t in np.linspace(0, 2 * math.pi, 30, endpoint=False)], .0038 * k, ch, 8, closed=True, M=m)
 
 
+def roof_box(sides):
+    """The lit TAXI box: one word on the front, one on the back. Cabs seen square on their flank carry it on the ends as
+    well (`sides`); black corner posts keep the faces apart, so two words never run together."""
+    g = Geo()
+    zr, bk = ZR + .092, M("trim_black")
+    g.box((-.30, 0, zr + .004), (.12, .34, .026), bk, bev=.008)
+    hx, hy, ht, zb = .092, .205, .140, zr + .016
+    V = [(-.30 + sx * hx * k, sy * hy * k2, z) for z, k, k2 in ((zb, 1, 1), (zb + ht, .80, .90)) for sx, sy in ((1, -1), (1, 1), (-1, 1), (-1, -1))]
+    g.add(V, [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7), (3, 2, 1, 0)], M("lens_white"))
+    for a, b in ((0, 4), (1, 5), (2, 6), (3, 7)):
+        g.tube([V[a], V[b]], .0050, bk, 8)
+    ctr = np.array((-.30, 0, zb + ht / 2))
+    for q, u0, u1 in (((0, 1, 5, 4), .02, .98), ((2, 3, 7, 6), .02, .98)) + ((((1, 2, 6, 5), .0, 1.0), ((3, 0, 4, 7), .0, 1.0)) if sides else ()):
+        P = np.array([V[c_] for c_ in q]); n_ = np.cross(P[1] - P[0], P[3] - P[0]); n_ /= np.linalg.norm(n_); n_ *= np.sign(n_ @ (P.mean(0) - ctr))
+        g.add(P + n_ * .0012, [(0, 1, 2, 3)], M("sg_taxi_roof"), [[(u0, .02), (u1, .02), (u1 - .05, .98), (u0 + .05, .98)]])
+    return g.mesh("taxi_roof_box_" + ("ends" if sides else "plain"), 38)
+
+
 def body():
     g = Geo()
     red, bk, ch = M("taxi_red"), M("trim_black"), M("chrome")
     tub(g); cabin(g); bumper(g, False); bumper(g, True)
 
-    def line(pts, r=.0032, m=bk):
+    def line(pts, r=.0044, m=bk):
         for sg in (1, -1):
             g.tube([(x, sg * (side_y(x, z) - .0006), z) for x, z in pts], r, m, 5)
     zz = lambda a, b, n=16: np.linspace(a, b, n)
@@ -400,16 +418,6 @@ def body():
         g.tube([(x, sg * (at(s_of_x(x))[0][1] - .100), zt(x) + .0025) for x in np.linspace(-1.86, -2.10, 7)] + [(-2.26, sg * .62, zt(-2.26) + .002), (-2.300, sg * .56, zt(-2.30) - .010)], .0028, bk, 5)
         x = 1.02
         g.box((x + .74, sg * (side_y(1.76, .745) + .003), .745), (.062, .010, .030), M("tail_amber"), bev=.004)
-    # TAXI roof box
-    zr = ZR + .092
-    g.box((-.30, 0, zr + .004), (.12, .34, .026), bk, bev=.008)
-    hx, hy, ht, zb = .118, .205, .140, zr + .016              # opal box, lettered on all four faces
-    V = [(-.30 + sx * hx * k, sy * hy * k2, z) for z, k, k2 in ((zb, 1, 1), (zb + ht, .80, .90)) for sx, sy in ((1, -1), (1, 1), (-1, 1), (-1, -1))]
-    g.add(V, [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7), (3, 2, 1, 0)], M("lens_white"))
-    ctr = np.array((-.30, 0, zb + ht / 2))
-    for q in ((0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)):
-        P = np.array([V[c_] for c_ in q]); n_ = np.cross(P[1] - P[0], P[3] - P[0]); n_ /= np.linalg.norm(n_); n_ *= np.sign(n_ @ (P.mean(0) - ctr))
-        g.add(P + n_ * .0012, [(0, 1, 2, 3)], M("sg_taxi_roof"), [[(.02, .02), (.98, .02), (.93, .98), (.07, .98)]])
     # --- nose: grille between flush rectangular lamps that turn the corner into the indicators
     slab(g, -.385, .385, .668, .878, .004, .05, ch, n=26, edge=.012, slope=-.05)
     slab(g, -.355, .355, .690, .856, .009, .02, bk, n=24, edge=.003, slope=-.05)
@@ -441,12 +449,12 @@ def body():
             g.tube([(*(p + nn * (.0045 - .05 * (z - .69))), z) for z in (.694, .842)], .0018, M("amber_lens"), 4)
     # --- tail: bulbs in chrome wells behind ribbed lenses, amber outboard, reversing lamp inboard
     for sg in (1, -1):
-        slab(g, sg * .300, sg * .822, .672, .886, -.034, .03, bk, True, n=20, edge=.004)
-        for a, b, z0, z1 in ((.300, .306, .674, .884), (.7715, .7775, .674, .884), (.818, .824, .674, .884), (.6145, .6205, .782, .884), (.4215, .4275, .674, .776)):      # bulkheads
+        slab(g, sg * .300, sg * .822, .672, .886, -.062, .03, bk, True, n=20, edge=.004)
+        for a, b, z0, z1 in ((.300, .306, .674, .884), (.7715, .7775, .674, .884), (.818, .824, .674, .884), (.4455, .4515, .782, .884)):      # bulkheads
             slab(g, sg * a, sg * b, z0, z1, .010, .050, bk, True, n=2, edge=.001)
         for z in (.676, .779, .882):
             slab(g, sg * .300, sg * .822, z - .003, z + .003, .010, .050, bk, True, n=20, edge=.001)
-        for a, b, z0, z1, lens, back in ((.306, .6145, .782, .879, "tail_lens", "tail_bowl"), (.6205, .7715, .782, .879, "tail_amber", "bowl_chrome"), (.306, .4215, .679, .776, "clear_lens", "bowl_chrome"), (.4275, .7715, .679, .776, "tail_lens", "tail_bowl")):
+        for a, b, z0, z1, lens, back in ((.306, .4455, .782, .879, "clear_lens", "tail_bowl_dim"), (.4515, .7715, .782, .879, "tail_amber", "tail_bowl"), (.306, .7715, .679, .776, "tail_lens", "tail_bowl")):      # reversing lamp and indicator over the long red tail and stop lamp
             m_ = max(1, round((b - a) / .16))                 # one stepped well per bulb behind each long lens
             for q in range(m_):
                 ya, yb = a + (b - a) * q / m_, a + (b - a) * (q + 1) / m_
@@ -467,20 +475,17 @@ def body():
         x = lambda q: .058 * (abs(q) / .72) ** 2.5
         n = 6
         g.grid([[(c - w / 2 + w * i / n, z + dz, .004 - x(c - w / 2 + w * i / n)) for dz in (-h / 2, h / 2)] for i in range(n + 1)], M("sg_" + s), M=B, uv=[[(i / n, 0), (i / n, 1)] for i in range(n + 1)])
-    for fr, c, z0, z1 in ((frame(Vector((XF, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1)), Vector((1, 0, 0))), .30, .300, .468), (B, -.50, .300, .478)):      # 5 SEATS on the valances
-        o = .056 - .095 * (abs(c) / .70) ** 2.5 * (1 if fr is not B else .5)
-        g.quad((c - .135, z0, o - .012), (c + .135, z0, o - .012), (c + .135, z1, o + .002), (c - .135, z1, o + .002), M("sg_taxi_seats"), M=fr)
     g.cyl((XR + .02, .50, .235), (XR + .4, .50, .25), .024, M("steel_dark"), 12)
     for sg in (1, -1):                                        # mudflaps
         for ax in (AX_F, AX_R):
             g.box((ax - .345, sg * .765, .20), (.010, .150, .20), bk, bev=.003)
     # fender mirrors: bullet shells on swept chrome stalks
     for sg in (1, -1):
-        bx, by = 1.62, sg * .715
+        bx, by, k_ = 1.62, sg * .715, 1.28
         bz = zt(bx) - .004
-        g.lathe([(.034, 0), (.030, .010), (.012, .018)], ch, 20, T(bx, by, bz))
-        g.tube([(bx, by, bz), (bx + .010, by + sg * .022, bz + .070), (bx - .012, by + sg * .050, bz + .135)], [.0110, .0090, .0085], ch, 12)
-        m = T(bx - .010, by + sg * .062, bz + .180) @ Rz(sg * -8) @ Ry(90)
+        g.lathe([(.040, 0), (.036, .012), (.018, .022)], ch, 24, T(bx, by, bz))
+        g.tube([(bx, by, bz), (bx + .012, by + sg * .024, bz + .075), (bx - .012, by + sg * .052, bz + .145)], [.0165, .0140, .0130], ch, 14)
+        m = T(bx - .010, by + sg * .068, bz + .198) @ Rz(sg * -8) @ Ry(90) @ S(k_)
         g.lathe([(.0001, .078), (.028, .072), (.050, .052), (.061, .022), (.063, 0), (.058, -.006)], ch, 32, m @ S(.92, 1.55, 1)); g.lathe([(.056, -.0035), (.0001, -.0035)], M("mirror"), 32, m @ S(.92, 1.55, 1))
     # decals conformed to the doors
     for sg in (1, -1):

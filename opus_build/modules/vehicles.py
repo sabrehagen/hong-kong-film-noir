@@ -73,7 +73,7 @@ def scooter():
 # ---- traffic ---------------------------------------------------------------------
 PLATES = {"KF3627": "kf", "LD7281": "ld", "TX3": "jn", "TX4": "gt", "TX5": "hl", "TX7": "ev", "MINIBUS": "mk", "DECKER": "jf",
           "SCOOTER_0": "vb", "SCOOTER_1": "tr", "SCOOTER_2": "wb", "SCOOTER_3": "ud", "SCOOTER_4": "rc"}
-SCOOTERS = ((5.70, 3.77, 0, 1), (7.0, 11.28, 0, 3), (-1.15, 11.30, 0, 6), (20.5, 3.6, 0, 6), (9.5, 11.3, 0, -4))
+SCOOTERS = ((5.82, 3.77, 0, 1), (7.0, 11.28, 0, 3), (-1.15, 11.30, 0, 6), (20.5, 3.6, 0, 6), (9.5, 11.3, 0, -4))
 
 
 def bake(o, path, V, still=1e-7):
@@ -104,6 +104,7 @@ def drive_root(o, name, dz=0.0):
 
 def build(coll):
     body, wh = taxi.body(), taxi.wheel()
+    top, top_ends = taxi.roof_box(False), taxi.roof_box(True)
     pl = {(v, e): plate(f"{v}_{e}", *((.24, .19) if v in ("vb", "tr", "wb", "ud", "rc") else (.36, .215))) for v in PLATES.values() for e in ("f", "r")}
 
     def child(me, name, root, m):
@@ -114,7 +115,7 @@ def build(coll):
     for nm in drive.CARS:
         root = bpy.data.objects.new(f"TAXI_{nm}", None)
         coll.objects.link(root)
-        child(body, f"TAXI_{nm}_body", root, Matrix())
+        child(body, f"TAXI_{nm}_body", root, Matrix()); child(top_ends if nm == "LD7281" else top, f"TAXI_{nm}_roofbox", root, Matrix())
         t = drive_root(root, nm)
         for ax in (AX_F, AX_R):
             for sg in (1, -1):
@@ -134,7 +135,7 @@ def build(coll):
            ("TAXI_TX4", [(33.0 + i * 9.4 + rr.uniform(-1, 1), rr.uniform(-.10, .10), 0) for i in range(17)]))
     for lead, spots in far:
         for i, (dx, dy, dh) in enumerate(spots):
-            child(body, f"FARCAR_{lead[-4:]}_{i:02d}", bpy.data.objects[lead], T(dx, dy, 0) @ Rz(dh))
+            child(body, f"FARCAR_{lead[-4:]}_{i:02d}", bpy.data.objects[lead], T(dx, dy, 0) @ Rz(dh)); child(top, f"FARCAR_{lead[-4:]}_{i:02d}_roofbox", bpy.data.objects[lead], T(dx, dy, 0) @ Rz(dh))
     sc = scooter()
     for i, (x, y, z, h) in enumerate(SCOOTERS):
         o = inst(sc, f"SCOOTER_{i}", coll, T(x, y, z) @ Rz(h) @ Rx(-5 if i == 0 else 4))

@@ -262,7 +262,7 @@ def near_stall(coll, parts):
     Y1 = cy + 1.08                                            # eave line over the customers
     g = Geo(); g.M = T(cx, cy, 0)
     cart(g, seed=4, posts=(1,)); pans(g, 10, near=True)
-    steamers(g, 3.60 - cx, 1.53 - cy, .93, .165, 5)          # dim sum on its own burner, right in front of the hawker
+    steamers(g, 4.62 - cx, 1.78 - cy, .925 + .012, .150, 3, False)      # dim sum at the far end, clear of the hawker
     g.obj("STALL_near_cart", coll)
     g = Geo()
     tarp(g, cx - 1.26, cx + 1.75, W.WALL_N + .04, Y1, 2.32, 2.64, .92, "tarp_green", .30, 3, .13)

@@ -12,10 +12,11 @@ import OpenImageIO as oiio
 METER_TARGET, METER_GAIN = .121, .55
 EV = .12
 GRAIN = .0064                                                 # display units at the lower mids
-# colour timing: (frame, exposure trim in stops, shadow lift 0..1, lamplight warmth 0..1), eased between keys
-TIMING = [(1, -.72, .8, 1.5), (100, -.78, .8, 1.5), (240, -.60, .9, 1.5), (330, -.86, .9, 1.6), (362, -.86, .9, 1.6), (405, -1.24, .10, 1.3), (430, -1.24, .10, 1.3), (470, -.62, .3, .6), (520, -.06, .15, .05), (560, -.02, .10, 0),
-          (700, -.32, 0, 0), (760, -.32, 0, 0), (880, .06, 0, .5), (930, .06, 0, .5), (1040, .08, 0, 0), (1080, .08, 0, 0), (1140, -.08, 0, 0), (1210, -.10, .0, .3), (1270, -.22, .0, .45), (1470, -.15, .2, .6), (1530, -1.0, .8, 1.5),
-          (1600, -.80, .9, 1.5), (1660, -.66, .9, 1.5), (1800, -.62, .9, 1.5)]
+# colour timing: (frame, exposure trim in stops, shadow lift 0..1, lamplight warmth 0..1), eased between keys; PUNCH is print contrast on its own keys
+PUNCH = [(1, 1.1), (330, .50), (362, .45), (405, 1.3), (428, 1.3), (470, .25), (540, .50), (744, .75), (906, .55), (1060, .55), (1150, .75), (1260, .70), (1500, .5), (1800, .6)]
+TIMING = [(1, -.98, 1.1, 1.4), (100, -1.04, 1.1, 1.4), (240, -.60, .9, 1.5), (330, -.80, 1.0, 1.4), (362, -.80, 1.0, 1.4), (405, -1.62, .5, 1.1), (430, -1.62, .5, 1.1), (470, -1.04, .7, .6), (520, -.06, .15, .05), (560, -.06, .10, 0),
+          (700, -.62, 0, 0), (760, -.62, 0, 0), (880, .06, 0, 1.4), (930, .06, 0, 1.4), (1040, .10, 0, 0), (1080, .10, 0, 0), (1140, -.24, 0, 0), (1210, -.10, .0, .3), (1270, -.12, .0, .45), (1470, -.15, .2, .6), (1530, -1.0, .8, 1.5),
+          (1600, -.80, .9, 1.5), (1660, -.66, .9, 1.5), (1800, -.92, .8, 1.4)]
 
 
 def read(path):
@@ -168,7 +169,7 @@ def aerial(x, z, u):
     return x + (blur(x, 42 * u) - x) * .10 * w
 
 
-def grade(rgb, seed=0, ev=None, blink=0.0, soft=0.0, warm=0.0, z=None):
+def grade(rgb, seed=0, ev=None, blink=0.0, soft=0.0, warm=0.0, z=None, punch=0.0):
     h, w, _ = rgb.shape
     u = w / 1440
     meter = log_mean(rgb)
@@ -203,6 +204,9 @@ def grade(rgb, seed=0, ev=None, blink=0.0, soft=0.0, warm=0.0, z=None):
     s = lift + s * (1 - lift)
     s = s * (s + .029 + .045 * soft) / (s + .104)             # paper-black toe, opened up for lamplit rooms
     s = s + .024 * np.exp(-((s - .22) / .11) ** 2) - .022 * np.exp(-((s - .64) / .13) ** 2)      # fuller mids, softer lightbox shoulder
+    q = np.clip((s @ LUM)[..., None], 1e-4, 1)
+    k_ = 2 * q - .62                                          # harder paper: pivots a little under mid grey, gentle in the shadows, hue untouched
+    s = s * np.clip(1 + punch * (1 - q) * np.where(k_ < 0, .45 * k_, k_), .2, 2)
     # gentle local contrast; the lens keeps what acutance the render really has (<= .12, no sharpening halos)
     s = s + .14 * (s - blur(s, 22 * u)) * (1 - np.abs(2 * s - 1)) + .12 * (s - blur(s, .9 * u))
     # vignette, then high-ISO grain: clumped silver, mostly shared between the layers, strongest in the lower mids
@@ -239,7 +243,7 @@ if __name__ == "__main__":
         if z is None:
             raise IOError(f"{p}: no depth pass, the distance haze needs it")
         f = int(n[1:]) if n[:1] == "f" and n[1:].isdigit() else None
-        img, info = grade(rgb, f or 0, (None if f is None else meter_ev(log_mean(rgb)) + timing(f)[0]) if live or f is None else timeline_ev(f), blink_at(f) if f else 0.0, *(timing(f)[1:] if f else (0.0, 0.0)), z=z if f else None)
+        img, info = grade(rgb, f or 0, (None if f is None else meter_ev(log_mean(rgb)) + timing(f)[0]) if live or f is None else timeline_ev(f), blink_at(f) if f else 0.0, *(timing(f)[1:] if f else (0.0, 0.0)), z=z if f else None, punch=float(np.interp(f, *zip(*PUNCH))) if f else 0.0)
         write(f"{out}/{n}_dev.jpg", img)
         g = np.round((img * 255) @ np.array((.299, .587, .114)))
         print(n, {k: round(v, 3) for k, v in info.items()}, "med", np.median(g), "p90", np.percentile(g, 90), "R:B", round(float(img[..., 0].mean() / img[..., 2].mean()), 2))

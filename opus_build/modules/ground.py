@@ -177,7 +177,7 @@ def build(coll):
             wear = r.uniform(-.004, .004)
             q = ((a + c) / 2, 4.226, -.092 + wear), (c - a - .008, .146, .19)
             if -3 < (a + c) / 2 < 2:                          # hero kerb: genuinely broken arrises
-                g.worn_block(*q, m, seed=int(x * 10) % 97)
+                g.worn_block(*q, m, seed=int(x * 10) % 97, r0=.012, r1=.075, step=.009)
             else:
                 g.box(*q, m, bev=.013)
         g.box((x + L / 2, 10.70, -.092 + r.uniform(-.004, .004)), (L - .008, .2, .19), M("kerb"), bev=.013)
@@ -261,20 +261,26 @@ def build(coll):
                 lf.cyl((x, y, .007), (x + .028 * math.cos(a), y + .028 * math.sin(a), .007), .0036, M("food_white"), 7)
     lf.obj("LITTER", coll)
     # pedestrian guardrail
-    g = Geo()
     ye, bk = M("rail_yellow"), M("rail_blk2")
-    for x0, x1, n in ((*W.RAIL_X, 6),):
-      for i in range(n):
-        x = x0 + (x1 - x0) * i / (n - 1)
-        g.box((x, W.RAIL_Y, .54), (.055, .055, 1.10), ye if i % 2 == 0 else bk, bev=.008)
-        for z0, z1 in ((.12, .30), (.62, .80)):
-            g.box((x, W.RAIL_Y, (z0 + z1) / 2), (.058, .058, z1 - z0), bk if i % 2 == 0 else ye, bev=.008)
-        g.box((x, W.RAIL_Y, .012), (.13, .13, .024), bk, bev=.004)
-        if i < n - 1:
-            xa = x + (x1 - x0) / (n - 1)
-            for zz, rad in ((1.07, .026), (.60, .017), (.20, .017)):
-                k = 4
-                for q in range(k):
-                    a, b = x + (xa - x) * q / k, x + (xa - x) * (q + 1) / k
-                    g.cyl((a, W.RAIL_Y, zz), (b, W.RAIL_Y, zz), rad, (ye, bk)[(q + i) % 2] if zz > 1 else bk, 12)
+
+    def railing(g, x0, x1, n, yr):
+        """Tubular Hong Kong kerb railing: posts and rails banded yellow and black, chipped where hawkers chain their carts."""
+        for i in range(n):
+            x = x0 + (x1 - x0) * i / (n - 1)
+            for q in range(6):
+                g.cyl((x, yr, .19 * q), (x, yr, .19 * (q + 1)), .030, (ye, bk)[(q + i) % 2], 14)
+            g.lathe([(.034, 1.13), (.030, 1.155), (.0001, 1.165)], (ye, bk)[i % 2], 14, T(x, yr, 0))
+            g.lathe([(.075, 0), (.072, .010), (.034, .016)], bk, 18, T(x, yr, 0))
+            if i < n - 1:
+                xa = x + (x1 - x0) / (n - 1)
+                for zz, rad, k in ((1.08, .026, 6), (.60, .019, 4), (.17, .019, 4)):
+                    for q in range(k):
+                        g.cyl((x + (xa - x) * q / k, yr, zz), (x + (xa - x) * (q + 1) / k, yr, zz), rad, (ye, bk)[(q + i) % 2], 12)
+    g = Geo()
+    railing(g, *W.RAIL_X, 5, W.RAIL_Y)
     g.obj("GUARDRAIL", coll, crease=30)
+    from mathutils import Matrix
+    from modules.home import flown
+    g = Geo()
+    railing(g, -5.9, 1.6, 7, 4.06)
+    flown(g, "HALL_guardrail", coll, -1.6, crease=30, base=Matrix())
