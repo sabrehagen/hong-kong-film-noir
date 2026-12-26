@@ -32,7 +32,7 @@ def build(name):
             coll = bpy.data.collections.new(name.upper())
             importlib.import_module("modules." + name).build(coll)
             blocks = {coll}
-        bpy.data.libraries.write(tmp, blocks, path_remap="ABSOLUTE", fake_user=True, compress=True)
+        bpy.data.libraries.write(tmp, blocks, path_remap="RELATIVE_ALL", fake_user=True, compress=True)
         os.replace(tmp, final)
         manifest.record(name, final, time.time() - t)
     print(f"[build] {name}: {os.path.getsize(final) / 1e6:.2f} MB in {time.time() - t:.1f}s", flush=True)

@@ -213,7 +213,7 @@ def cage(w, h, d=.55):
     for i in range(3):                                       # laundry
         x = .2 + i * (w - .4) / 3
         P = [[(x + .30 * a, -d * .6 + .025 * math.sin(a * 9 + b * 3), h - .06 - .52 * b) for b in np.linspace(0, 1, 6)] for a in np.linspace(0, 1, 7)]
-        g.grid(P, M(("apron", "shoe_white", "trouser_b")[i])); g.grid(P, M(("apron", "shoe_white", "trouser_b")[i]), flip=True)
+        g.grid(P, M(("apron", "shoe_white", "trouser_b")[i]))
     return g.mesh("window_cage", 35)
 
 

@@ -27,7 +27,7 @@ for i, (d, u, e, sz) in enumerate(((-5, -3.5, 420, 2.5), (-4.5, 4, 300, 2.0), (-
     L = bpy.data.lights.new(f"work_{i}", "AREA"); L.energy, L.size, L.color = e, sz, (1, .95, .88)
     o = bpy.data.objects.new(f"work_{i}", L); s.collection.objects.link(o)
     o.location = ctr + n * d + r * u + Vector((0, 0, 2.4 if i < 2 else -1.6)); o.rotation_euler = (ctr - o.location).to_track_quat("-Z", "Y").to_euler()
-settings(s, 96, 75); device(False)
+settings(s, 96, 75); device()
 s.frame_set(1)
 s.render.filepath = out
 bpy.ops.render.render(write_still=True)

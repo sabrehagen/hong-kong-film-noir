@@ -85,8 +85,12 @@ def draw_clock(img, c, r, dark=True):
     d.ellipse([x - r2, y - r2, x + r2, y + r2], fill=(240, 224, 180))
     for i in range(60):
         a = np.pi * i / 30
-        s, w = (0.80, 3) if i % 5 == 0 else (0.87, 1)
+        s, w = (0.84, 3) if i % 5 == 0 else (0.87, 1)
         d.line([x + np.sin(a) * r * s, y - np.cos(a) * r * s, x + np.sin(a) * r * .9, y - np.cos(a) * r * .9], fill=(30, 24, 18), width=max(1, int(w * r / 60)))
+    ft = ImageFont.truetype(FONT["serif"], max(8, int(r * .185)))
+    for i, t in enumerate(("XII", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI")):
+        a = np.pi * i / 6
+        d.text((x + np.sin(a) * r * .665, y - np.cos(a) * r * .665), t, font=ft, fill=(44, 26, 14), anchor="mm")
     for a, l, w in ((np.radians(305), .5, 6), (np.radians(50), .74, 4)):
         d.line([x, y, x + np.sin(a) * r * l, y - np.cos(a) * r * l], fill=(24, 18, 14), width=max(2, int(w * r / 60)))
     d.ellipse([x - r * .06, y - r * .06, x + r * .06, y + r * .06], fill=(24, 18, 14))
@@ -99,8 +103,15 @@ def rx_badge(img, c, s, white=True):
     img[y0 - 3:y0 + 3 * q + 3, x0 - 3:x0 + 3 * q + 3] = (190, 20, 24)
     for i in range(3):
         for j in range(3):
-            img[y0 + i * q:y0 + (i + 1) * q, x0 + j * q:x0 + (j + 1) * q] = (196, 22, 24) if (i + j) % 2 == 0 else (248, 248, 242)
-    return img
+            img[y0 + i * q:y0 + (i + 1) * q, x0 + j * q:x0 + (j + 1) * q] = (196, 22, 24) if (i + j) % 2 == 1 else (248, 248, 242)
+    img[y0 + q:y0 + 2 * q, x0 + q:x0 + 2 * q] = (248, 248, 242)
+    im = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8))
+    d = ImageDraw.Draw(im)
+    ink, cx, cy, w = (150, 16, 18), x0 + 1.5 * q, y0 + 1.5 * q, max(2, int(q * .075))
+    d.text((cx - q * .10, cy - q * .04), "R", font=ImageFont.truetype(FONT["serif"], int(q * .80)), fill=ink, anchor="mm")
+    for sx in (-1, 1):                                       # the crossed tail of the prescription mark
+        d.line([cx + q * .24 - sx * q * .16, cy + q * .02, cx + q * .24 + sx * q * .16, cy + q * .38], fill=ink, width=w)
+    return np.asarray(im).astype(np.float32)
 
 
 def make(name, s):
@@ -112,6 +123,7 @@ def make(name, s):
     img[:] = BASES[base]
     lit = base in ("ivory", "ivory_worn", "ivory_cool", "white", "paper", "green_lit", "maroon")
     contours = []
+    strokes = np.zeros((H, W), np.float32)
     alpha = np.zeros((H, W), np.float32) if base == "clear" else np.ones((H, W), np.float32)
     if base == "seats":
         yy, xx = np.mgrid[0:H, 0:W]
@@ -134,7 +146,10 @@ def make(name, s):
         img = img * (1 - m[..., None]) + col * m[..., None]
         if base == "clear":
             alpha = np.maximum(alpha, m)
-        if r["neon"]:
+        if r["neon"]:                                     # tube-lit enamel inside each stroke, hottest by the glass
+            hard = (m > .5).astype(np.uint8)
+            dist = cv2.distanceTransform(hard, cv2.DIST_L2, 5) / ppm
+            strokes = np.maximum(strokes, hard * (.40 + .60 * np.exp(-dist / .016)))
             p2 = 1400 / s["w"]
             mm = cv2.GaussianBlur(rows_mask(s, r, p2), (0, 0), 1.2)
             cs, _ = cv2.findContours((mm > 118).astype(np.uint8), cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE)
@@ -173,7 +188,7 @@ def make(name, s):
     ex, ey = np.minimum(xx, W - xx) / ppm, np.minimum(yy, H - yy) / ppm
     edge = np.minimum(ex, ey)
     if lit:
-        w = {"white": 0.30, "ivory": 0.85, "ivory_cool": 0.85, "ivory_worn": 1.25, "paper": 0.7, "green_lit": .5, "maroon": .35}[base]
+        w = {"white": 0.30, "ivory": 0.85, "ivory_cool": 0.85, "ivory_worn": 1.25, "paper": 1.15, "green_lit": .5, "maroon": .35}[base]
         streak = noise(H, W, 60, rng, 3, 0.04)                       # vertical drips
         blot = noise(H, W, 9, rng, 5)
         rust = smooth(.56, .80, streak * .6 + blot * .4) * np.exp(-ey / (.30 * s["h"])) + smooth(.63, .80, blot) * .5
@@ -193,11 +208,39 @@ def make(name, s):
         g = noise(H, W, 10, rng, 5)
         img = img * (0.86 + 0.2 * g)[..., None]
     out = np.dstack([np.clip(img, 0, 255), np.clip(alpha, 0, 1) * 255]).astype(np.uint8)
-    Image.fromarray(out if base in ("clear", "seats") else out[..., :3]).save(f"{TEX}/sign_{name}.png", optimize=True)
+    if base.startswith("board"):
+        out[..., 3] = (cv2.GaussianBlur(strokes, (0, 0), .8) * 255).astype(np.uint8)
+    Image.fromarray(out if base in ("clear", "seats") or base.startswith("board") else out[..., :3]).save(f"{TEX}/sign_{name}.png", optimize=True)
     return dict(w=s["w"], h=s["h"], lit=lit, border=s.get("border"), tubes=contours)
 
 
+def face():
+    """Frontal skin map for street heads: 17 cm x 25 cm, z origin 1.8 cm under the chin."""
+    S_, w, h = 3, 340, 500
+    im = Image.new("RGB", (w * S_, h * S_), (176, 118, 84))
+    X = lambda y: (y + .085) / .17 * w * S_
+    Z = lambda z: (1 - (z + .02) / .25) * h * S_
+    def blob(y, z, ry, rz, col, a, bl=9):
+        nonlocal im
+        m = Image.new("L", im.size, 0)
+        ImageDraw.Draw(m).ellipse([X(y - ry), Z(z + rz), X(y + ry), Z(z - rz)], fill=int(255 * a))
+        k = bl * S_ * 2 + 1
+        m = Image.fromarray(cv2.GaussianBlur(np.asarray(m), (k, k), 0))
+        im = Image.composite(Image.new("RGB", im.size, col), im, m)
+    blob(0, .165, .055, .035, (204, 146, 108), .7, 16); blob(0, .012, .05, .022, (120, 74, 52), .75, 14)
+    for s in (-1, 1):
+        blob(s * .040, .078, .018, .020, (196, 108, 82), .55, 14); blob(s * .068, .09, .012, .07, (122, 76, 54), .7, 14)
+        blob(s * .027, .114, .019, .011, (112, 66, 48), .65, 7); blob(s * .013, .098, .005, .022, (124, 76, 54), .55, 5)
+        blob(s * .027, .111, .0125, .0050, (226, 214, 200), 1, 1); blob(s * .0265, .1115, .0056, .0056, (26, 16, 12), 1, 1)
+        blob(s * .027, .1168, .0145, .0022, (30, 18, 14), 1, 1); blob(s * .028, .1300, .0170, .0030, (28, 19, 15), .92, 2)
+        blob(s * .0075, .0705, .0040, .0024, (66, 32, 24), .9, 1)
+    blob(0, .092, .006, .022, (214, 158, 118), .6, 5); blob(0, .064, .014, .005, (110, 62, 46), .6, 5)
+    blob(0, .0455, .0205, .0050, (146, 62, 54), .9, 2); blob(0, .0462, .0200, .0012, (74, 26, 24), .9, 1); blob(0, .034, .014, .004, (118, 68, 50), .5, 4)
+    im.resize((w, h), Image.LANCZOS).save(f"{TEX}/face.png")
+
+
 def extras():
+    face()
     rng = np.random.default_rng(7)
     # umbrella plaid (tiling)
     n = 512

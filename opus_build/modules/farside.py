@@ -31,7 +31,7 @@ def awning(g, x0, x1, z0, y0, z1, y1, mat, stripes=0, drop=.0, sag=.05, seed=0, 
             row.append((x0 + (x1 - x0) * t, y0 + (y1 - y0) * s, z0 + (z1 - z0) * s - sg))
             ur.append((t * stripes, s))
         P.append(row); uv.append(ur)
-    g.grid(P, M(mat), uv=uv); g.grid(P, M(mat), uv=uv, flip=True)
+    g.grid(P, M(mat), uv=uv)
     if drop:
         d = 1 if y1 > y0 else -1
         V, uv = [], []
@@ -41,7 +41,7 @@ def awning(g, x0, x1, z0, y0, z1, y1, mat, stripes=0, drop=.0, sag=.05, seed=0, 
             sc = scallop * abs(math.sin(t * math.pi * max(1, stripes)))
             V.append([(x, y + d * (.012 + .022 * math.sin(t * 52 + ph) * s), z - (drop - sc) * s) for s in np.linspace(0, 1, 6)])
             uv.append([(t * stripes, s) for s in np.linspace(0, 1, 6)])
-        g.grid(V, M(mat), uv=uv); g.grid(V, M(mat), uv=uv, flip=True)
+        g.grid(V, M(mat), uv=uv)
 
 
 def cafe(coll, parts):
@@ -49,19 +49,20 @@ def cafe(coll, parts):
     shopfront("CAFE_front", coll, T(x0, Y + .02, 0), x1 - x0, 2.75, 3.0, "cafe", 3)
     g = Geo()
     pier(g, x0 - .5, x0); pier(g, x1, x1 + .22)
-    g.box(((x0 + x1) / 2, Y + .1, 3.2), (x1 - x0, .24, .8), M("render_dark"))
-    awning(g, x0 - .55, x1 + .18, 5.05, Y - .02, 4.12, Y - 1.12, "tarp_red", 0, .16, .10, 1)
-    for x in (x0 - .5, (x0 + x1) / 2, x1 + .12):             # awning irons
-        g.tube([(x, Y, 4.0), (x, Y - 1.1, 4.08)], .016, M("steel_dark"), 6); g.tube([(x, Y - 1.1, 4.08), (x, Y - .02, 5.0)], .014, M("steel_dark"), 6)
-    g.cyl((x0 - .55, Y - 1.12, 4.10), (x1 + .18, Y - 1.12, 4.10), .02, M("steel_dark"), 8)
+    g.box(((x0 + x1) / 2, Y + .1, 3.7), (x1 - x0 + .4, .24, 1.8), M("render_dark"))
+    aw = (3.88, Y - .03, 3.30, Y - 1.20)                      # weathered canvas on scissor irons, straight under the fascia
+    awning(g, x0 - .55, x1 + .18, *aw, "tarp_red", 9, .40, .11, 1, .07)
+    for x in (x0 - .5, (x0 + x1) / 2, x1 + .12):
+        g.tube([(x, Y, 3.14), (x, aw[3] + .02, aw[2] - .02)], .016, M("steel_dark"), 6); g.tube([(x, Y, 3.80), (x, aw[3] + .02, aw[2] - .02)], .014, M("steel_dark"), 6)
+    g.cyl((x0 - .55, aw[3], aw[2] - .01), (x1 + .18, aw[3], aw[2] - .01), .02, M("steel_dark"), 8)
     # neon frame round the maroon fascia
-    zc, yy = 3.52, Y - 1.10
+    zc, yy = 4.40, Y - .30
     xm = -6.66
     a, b = xm - 2.09, xm + 2.09
     g.tube([(a, yy - .05, zc - .49), (b, yy - .05, zc - .49), (b, yy - .05, zc + .48), (a, yy - .05, zc + .48)], .011, M("neon_gold"), 7, closed=True)
     for i in range(5):                                       # downlights under the fascia
         x = x0 + .5 + i * 1.0
-        g.lathe([(.05, .05), (.055, 0), (.0001, .0)], M("bulb_far"), 12, T(x, Y - .55, 2.92))
+        g.lathe([(.05, .05), (.055, 0), (.0001, .0)], M("bulb_far"), 12, T(x, Y - .55, 2.90))
     g.obj("CAFE_dressing", coll)
     o = place(sign("kamwah_fascia", .14).mesh("sign_kamwah_fascia", 35), "SIGN_kamwah_fascia", coll, (xm, yy, zc), -90)
     o.matrix_world = o.matrix_world @ S(.87)
@@ -78,7 +79,7 @@ def siumei(coll, parts):
         q = [(x, Y, 0), (x, Y + 1.6, 0), (x, Y + 1.6, 3.2), (x, Y, 3.2)]
         g.quad(*(q if s < 0 else q[::-1]), M("room_wall"))
     g.quad((x0, Y, 2.62), (x0, Y + 1.6, 2.62), (x1, Y + 1.6, 2.62), (x1, Y, 2.62), M("ceiling"))
-    g.box(((x0 + x1) / 2, Y + .10, 3.05), (x1 - x0, .26, .95), M("render_dark"))
+    g.box(((x0 + x1) / 2, Y + .10, 3.60), (x1 - x0 + .3, .26, 2.05), M("render_dark"))
     for z in (1.02, 2.55):
         g.box(((x0 + x1) / 2, Y - .14, z), (x1 - x0, .04, .05), M("alu"))
     for i in range(4):
@@ -123,7 +124,7 @@ def pharmacy(coll, parts):
         for z in np.arange(.4, 9, 1.3):
             g.cyl((x, Y - .10 - .03 * i, z), (x, Y - .10 - .03 * i, z + .08), .074 - .01 * i, M(m), 12)
     g.obj("PHARM_dressing", coll)
-    place(sign("wingon", .20, casing="metal_box").mesh("sign_wingon", 35), "SIGN_wingon", coll, (4.35, Y - .34, 2.93), -90)
+    place(sign("wingon", .20, casing="metal_box").mesh("sign_wingon", 35), "SIGN_wingon", coll, (3.22, Y - .34, 2.96), -90)
 
 
 def alley(coll, parts):
@@ -158,7 +159,7 @@ def alley(coll, parts):
         g.tube([(xa if i % 2 == 0 else xb, y, z + .35), (x, y, z + .35), (x, y, z + .15)], .012, M("steel_dark"), 6)
         g.lathe([(.03, .14), (.15, .02), (.16, 0)], M("steel_dark"), 18, T(x, y, z)); g.lathe([(.0001, .03), (.045, .01), (.05, -.03), (.0001, -.075)], M("bulb_far"), 14, T(x, y, z))
     g.obj("ALLEY_cables", coll)
-    for nm, x, y, z, face, d in (("manlee", -1.55, Y - .45, 3.62, -90, True), ("siumei_alley", -2.35, Y - .75, 3.0, -90, True), ("takhing", -.55, 17.6, 3.9, -90, True), ("medicine", -2.0, 21.5, 4.4, -90, True), ("manlee", -.4, 25, 3.7, -90, True), ("takhing", -1.8, 29, 4.6, -90, True)):
+    for nm, x, y, z, face, d in (("manlee", -1.72, 16.8, 3.42, -90, True), ("takhing", -.42, 19.0, 3.35, -90, True), ("medicine", -2.0, 24.0, 4.0, -90, True)):
         place(parts.get(("s", nm), lambda: sign(nm, .20, d).mesh("sign_" + nm, 35)), "SIGN_" + nm, coll, (x, y, z), face)
 
 

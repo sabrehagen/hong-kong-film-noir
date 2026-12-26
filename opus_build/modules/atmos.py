@@ -67,37 +67,27 @@ def volume(coll, name, mat, c, s):
     return o
 
 
-def splash(coll):
-    """Tyre bow-wave for KF 3627 and droplet crowns pocking the wet ground."""
+def spray(coll):
+    """Tyre spray for KF 3627: soft misty volumes behind each near wheel plus fine flung drops."""
     r = random.Random(4)
-    g = Geo()
-    dm = M("droplet")
-    def drop(x, y, z, k):
-        g.add([(x, y, z + k), (x + k, y, z), (x, y + k, z), (x - k, y, z), (x, y - k, z), (x, y, z - k)], [(0, 1, 2), (0, 2, 3), (0, 3, 4), (0, 4, 1), (5, 2, 1), (5, 3, 2), (5, 4, 3), (5, 1, 4)], dm, smooth=True)
-    for wx in (1.40, -1.385):
-        for i in range(2600):
-            t = abs(r.gauss(0, .42))
-            a = r.gauss(0, .35)
-            h = max(0, .34 * math.sin(min(1, t / .95) * math.pi) * r.random() ** 1.2)
-            side = 1 if r.random() < .78 else -1
-            drop(wx - .10 - t * 1.05 - r.random() * .12, side * (.80 + t * (.55 + .35 * a)), .012 + h, r.uniform(.0012, .0048))
-    o = g.obj("SPLASH_KF3627", coll)
     from modules.vehicles import TRAFFIC
     ks = TRAFFIC["KF3627"][0]
-    key(o, "location", [(f, (x, y, W.ROAD_Z + .035)) for f, x, y, h in ks])
-    key(o, "rotation_euler", [(f, (0, 0, math.radians(h))) for f, x, y, h in ks])
+    root = bpy.data.objects.new("SPRAY_rig", None)
+    coll.objects.link(root)
+    key(root, "location", [(f, (x, y, W.ROAD_Z + .035)) for f, x, y, h in ks])
+    key(root, "rotation_euler", [(f, (0, 0, math.radians(h))) for f, x, y, h in ks])
+    kids = [volume(coll, f"SPRAY_mist_{i}", "spray", (wx - .62, sy * 1.02, .21), (1.45, .72, .44)) for i, (wx, sy) in enumerate(((1.40, 1), (-1.385, 1), (1.40, -1), (-1.385, -1)))]
     g = Geo()
-    for i in range(1500):
-        x, y = r.uniform(-7, 12), r.uniform(1.0, 10.5)
-        if y < 4.35 or dry(x, y, .5):
-            continue
-        z = W.ROAD_Z + .05 if y > 4.3 else .004
-        k = r.uniform(.5, 1.0)
-        for q in range(5):
-            a = q * 1.257 + r.random()
-            drop(x + .014 * k * math.cos(a), y + .014 * k * math.sin(a), z + .010 * k + r.random() * .012, .0011 * k)
-        drop(x, y, z + .028 * k, .0015 * k)
-    g.obj("SPLASH_crowns", coll)
+    dm = M("droplet")
+    for wx in (1.40, -1.385):
+        for i in range(1500):
+            t = abs(r.gauss(0, .40))
+            h = max(0, .30 * math.sin(min(1, t / .95) * math.pi) * r.random() ** 1.6)
+            x, y, z, k = wx - .16 - t * 1.0, (1 if r.random() < .7 else -1) * (.82 + t * (.42 + .3 * r.gauss(0, .35))), .010 + h, r.uniform(.0005, .0014)
+            g.add([(x, y, z + k), (x + k, y, z), (x, y + k, z), (x - k, y, z), (x, y - k, z), (x - k * 3, y, z + k)], [(0, 1, 2), (0, 2, 3), (0, 3, 4), (0, 4, 1), (5, 2, 1), (5, 3, 2), (5, 4, 3), (5, 1, 4)], dm, smooth=True)
+    kids.append(g.obj("SPRAY_drops", coll))
+    for o in kids:
+        b = o.matrix_world.copy(); o.parent = root; o.matrix_basis = b
 
 
 def build(coll):
@@ -105,7 +95,7 @@ def build(coll):
     streaks("RAIN_mid", coll, 26000, ((-13, 24), (3, 13.6)), 2, .0009, .0016, .16, .36)
     streaks("RAIN_far", coll, 16000, ((20, 62), (1, 13.6)), 3, .0020, .0034, .30, .60)
     cx, cy = W.CART_N
-    volume(coll, "STEAM_near", "steam", (cx - .15, cy + .22, 1.92), (2.9, 1.7, 1.95))
+    volume(coll, "STEAM_near", "steam", (cx - .10, cy + .02, 1.62), (2.3, 1.25, 1.45))
     volume(coll, "STEAM_far", "steam", (W.CART_F[0] + .2, W.CART_F[1] - .02, 1.92), (2.7, 1.6, 1.95))
     volume(coll, "STEAM_chestnut", "steam_b", (11.5, 2.2, 1.85), (1.4, 1.1, 1.7))
     ex = volume(coll, "EXHAUST_LD7281", "exhaust", (-2.95, .45, .34), (1.5, 1.1, .75))
@@ -117,4 +107,4 @@ def build(coll):
     key(root, "rotation_euler", [(f, (0, 0, math.radians(h))) for f, x, y, h in ks])
     b = ex.matrix_world.copy(); ex.parent = root; ex.matrix_basis = b
     volume(coll, "MIST_street", "mist", (29, 26, 24), (130, 54, 48.6))
-    splash(coll)
+    spray(coll)
