@@ -27,6 +27,8 @@ LIGHTS = [
     ("alley_a", "POINT", (-1.9, 18.5, 3.3), None, 130, TUNG, .45, {}),
     ("alley_b", "POINT", (-.6, 25.5, 3.6), None, 260, (1, .74, .48), .60, {}),
     ("alley_c", "POINT", (-1.6, 35, 4), None, 420, (1, .62, .52), .80, {}),
+    ("alley_d", "POINT", (-1.4, 58, 4.4), None, 520, TUNG, .9, {}),
+    ("alley_e", "POINT", (-1.2, 88, 5), None, 900, (1, .60, .36), 1.2, {}),
     # near side shopfronts past the stall
     ("near_shop", "AREA", (10.2, .2, 2.6), (10.2, .9, 0), 280, TUNG, (6.0, .7), dict(spread=96)),
     ("near_shop2", "AREA", (22, .2, 2.6), (22, .9, 0), 360, (1, .84, .62), (8.0, .7), dict(spread=96)),
@@ -37,22 +39,27 @@ LIGHTS = [
     ("stall_far_back", "AREA", (-5.45, 12.45, 1.62), (-5.45, 11.45, .5), 54, TUNG, (1.6, .35), dict(spread=112)),
     ("chestnut", "AREA", (11.6, 2.1, 1.92), (11.6, 2.2, 0), 60, TUNG, (.9, .4), {}),
     # corridor tube over #408's balcony: the source the wet kerbside pavement mirrors
-    ("balcony", "AREA", (-1.05, 1.62, 5.30), (-.75, 3.7, 0), 34, (1, .88, .70), (1.5, .14), dict(spread=150)),
+    ("balcony", "AREA", (-1.05, 1.62, 5.30), (-.75, 3.7, 0), 36, (1, .88, .70), (1.2, .045), dict(spread=150)),
+    ("kerb_bulb", "POINT", (-.28, 1.69, 4.77), None, 130, (1, .84, .62), .045, {}),      # pin-sharp: every standing drop on the kerb mirrors it
     # neon transformers' worth of light: one soft source in front of each hero tube sign
     ("neon_seafood", "AREA", (1.98, 11.62, 4.36), (.6, 8.2, 0), 42, (1, .05, .035), (3.6, .9), dict(spread=165)),
-    ("neon_mingwah", "AREA", D(.86, .52, 2.70), D(1.02, .0, 2.25), 2.5, (1, .03, .024), (.9, .3), dict(spread=175)),
+    ("neon_mingwah", "AREA", D(1.11, .52, 2.70), D(1.27, .0, 2.25), 2.5, (1, .03, .024), (.9, .3), dict(spread=175)),
     # #408
-    ("goose", "POINT", D(1.60, .36, 2.20), None, 46, (1, .60, .26), .05, {}),
-    ("lantern", "POINT", D(.88, -.16, 2.30), None, 7, TUNG, .05, {}),
+    ("goose", "POINT", D(1.93, .36, 2.20), None, 46, (1, .60, .26), .05, {}),
+    ("lantern", "POINT", D(1.34, -.165, 2.32), None, 7, TUNG, .05, {}),
     # inside #408: every lamp has its fixture in modules/interior.py
-    ("foyer_sconce", "POINT", H(W.HALL_HW - .205, 1.64, 1.60), None, 26, (1, .58, .225), .035, {}),
-    ("foyer_bowl", "POINT", H(0, 1.55, 2.10), None, 52, (1, .60, .245), .08, {}),
+    ("foyer_sconce", "POINT", H(W.HALL_X[1] - .205, 1.64, 1.60), None, 34, (1, .58, .225), .035, {}),
+    ("foyer_bowl", "POINT", H(.30, 1.55, 2.10), None, 52, (1, .60, .245), .08, {}),
+    ("corridor_a", "POINT", H(W.HALL_X[0] - 1.35, 1.88, 2.26), None, 62, (1, .62, .26), .10, {}),
+    ("corridor_b", "POINT", H(W.HALL_X[0] - 3.70, 1.88, 2.26), None, 62, (1, .62, .26), .10, {}),
+    ("corridor_c", "POINT", H(W.HALL_X[0] - 6.10, 1.88, 2.26), None, 62, (1, .62, .26), .10, {}),
     ("rear_bowl", "POINT", H(.90, 5.20, 2.40), None, 74, (1, .58, .235), .08, {}),
     ("kitchen_strip", "AREA", H(-1.355, 5.64, 1.655), H(-1.34, 5.64, 0), 44, (1, .63, .28), (.05, 1.2), dict(spread=150)),
-    ("living_sconce", "POINT", H(4.80, 3.345, 1.64), None, 20, (1, .56, .215), .035, {}),
-    ("lamp_window", "POINT", H(1.64, .56, 1.34), None, 64, (1, .56, .215), .06, {}),
-    ("lamp_chair", "POINT", H(3.88, .52, 1.06), None, 30, (1, .56, .215), .06, {}),
-    ("nook_pendant", "POINT", H(6.30, 2.74, 1.62), None, 3.0, (1, .56, .22), .05, {}),
+    ("living_sconce", "POINT", H(4.80, 3.345, 1.64), None, 34, (1, .56, .215), .035, {}),
+    ("lamp_window", "POINT", H(1.64, .56, 1.34), None, 112, (1, .56, .215), .06, {}),
+    ("lamp_chair", "POINT", H(3.88, .52, 1.06), None, 52, (1, .56, .215), .06, {}),
+    ("living_bowl", "POINT", H(3.25, 1.95, 2.40), None, 58, (1, .60, .25), .10, {}),
+    ("nook_pendant", "POINT", H(6.30, 2.74, 1.62), None, 5.0, (1, .56, .22), .05, {}),
     # traffic
     ("kf_beam_l", "SPOT", (2.42, .55, .76), (9, 1.2, -.6), 120, (1, .84, .58), .07, dict(cone=70, parent="TAXI_KF3627")),
     ("kf_beam_r", "SPOT", (2.42, -.55, .76), (9, -.4, -.6), 120, (1, .84, .58), .07, dict(cone=70, parent="TAXI_KF3627")),

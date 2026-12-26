@@ -14,11 +14,11 @@ shimmer  on short bursts at the exterior beats, where the walker stands still:
          anything that buzzes (noise, unstable denoising) shows up here.
 Object popping is proved on the scene itself in checks/audit.py.
 """
-import json, os, sys
+import hashlib, json, os, sys
 import cv2
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from core import gait, world as W
+from core import gait, paths, world as W
 
 LIMIT, SHIMMER = 1.8, 9.0                                    # per cent, luma levels
 K = np.array([1, -4, 6, -4, 1]) / 6
@@ -96,6 +96,7 @@ for a in sys.argv[2:]:
     res[nm] = r
     ok &= r["ok"]
 res["pass"] = bool(ok)
+res["master_sha256"] = hashlib.sha256(open(paths.PUBLISH + "/master.blend", "rb").read()).hexdigest()      # which film this proves
 json.dump(res, open(sys.argv[1], "w"), indent=1)
 print("MOTION", json.dumps(res))
 sys.exit(0 if ok else 1)

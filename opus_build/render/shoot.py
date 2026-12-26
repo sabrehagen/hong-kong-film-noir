@@ -55,6 +55,15 @@ def shoot(s, frame, out, size, key, force=False):
         print(f"[shot] f{frame:04d} {time.time() - t:.1f}s", flush=True)
 
 
+def claim(out, run, frame):
+    """Shared queue: the first worker of this run to create the ticket owns the frame."""
+    try:
+        os.close(os.open(f"{out}/.claim.{run}.{frame:04d}", os.O_CREAT | os.O_EXCL))
+        return True
+    except FileExistsError:
+        return False
+
+
 def frames(spec):
     """"385,650" or "280-460" or "280-460:2" -> list of frame numbers."""
     out = []
@@ -71,7 +80,7 @@ def frames(spec):
 if __name__ == "__main__":
     a = argparse.ArgumentParser()
     a.add_argument("out"); a.add_argument("frames"); a.add_argument("--spp", type=int, default=RENDER["samples"])
-    a.add_argument("--pct", type=int, default=RENDER["percentage"]); a.add_argument("--res", help="WxH, overrides --pct"); a.add_argument("--force", action="store_true")
+    a.add_argument("--pct", type=int, default=RENDER["percentage"]); a.add_argument("--res", help="WxH, overrides --pct"); a.add_argument("--force", action="store_true"); a.add_argument("--run", help="queue ticket shared by the workers of one run")
     a = a.parse_args(sys.argv[sys.argv.index("--") + 1:])
     s, dt = open_master()
     print(f"[master] opened in {dt:.2f}s", flush=True)
@@ -82,4 +91,6 @@ if __name__ == "__main__":
     size = res[::-1] if res else (W.RES[1] * a.pct // 100, W.RES[0] * a.pct // 100)
     key = manifest.frame_key(spp=a.spp, size=list(size))
     for f in frames(a.frames):
+        if a.run and not claim(a.out, a.run, f):
+            continue
         shoot(s, f, a.out, size, key, a.force)

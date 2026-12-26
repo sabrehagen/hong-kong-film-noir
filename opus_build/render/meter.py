@@ -2,7 +2,7 @@
 luminance smoothed over time, written to post/exposure.json. Grading reads this
 curve, so exposure can never pump or flicker between neighbouring frames.
 
-  blender -b --factory-startup -P render/meter.py
+  blender -b --factory-startup -P render/meter.py [-- part I N | merge N]
 """
 import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -16,19 +16,37 @@ from render.shoot import device
 STEP, SIGMA = 12, 5.0
 CONSTRICT, DILATE = .32, 1.05                                # iris time constants, seconds
 
-if __name__ == "__main__":
+def measure(frames):
     s, _ = open_master()
     settings(s, 12, 12)
     s.render.use_motion_blur = False
     device()
-    fr = sorted({*range(1, W.FRAMES + 1, STEP), W.FRAMES, *W.SHOTS})
-    m, tmp = [], f"{paths.PUBLISH}/.meter.{os.getpid()}.tmp.exr"
-    for f in fr:
+    tmp, out = f"{paths.PUBLISH}/.meter.{os.getpid()}.tmp.exr", {}
+    for f in frames:
         s.frame_set(f)
         s.render.filepath = tmp
         bpy.ops.render.render(write_still=True)
-        m.append(log_mean(read(tmp)[0]))
+        out[f] = log_mean(read(tmp)[0])
     os.remove(tmp)
+    return out
+
+
+if __name__ == "__main__":
+    a = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    fr = sorted({*range(1, W.FRAMES + 1, STEP), W.FRAMES, *W.SHOTS, *W.INTERIOR})
+    part = lambda i, n: f"{paths.PUBLISH}/.meter.part{i}of{n}.json"
+    if a and a[0] == "part":                                  # part I N: one interleaved share of the samples
+        i, n = map(int, a[1:])
+        json.dump(measure(fr[i::n]), open(part(i, n), "w"))
+        sys.exit(0)
+    if a and a[0] == "merge":
+        got = {}
+        for i in range(int(a[1])):
+            got.update({int(k): v for k, v in json.load(open(part(i, int(a[1])))).items()})
+            os.remove(part(i, int(a[1])))
+    else:
+        got = measure(fr)
+    m = [got[f] for f in fr]
     every = np.arange(1, W.FRAMES + 1)
     c = np.interp(every, fr, np.log2(m))
     r = int(3 * SIGMA)
@@ -39,7 +57,7 @@ if __name__ == "__main__":
         tau = CONSTRICT if c[i] > e[i - 1] else DILATE
         e[i] = e[i - 1] + (c[i] - e[i - 1]) * (1 - np.exp(-1 / (W.FPS * tau)))
     c = e
-    k = np.unique(np.r_[every[::3], W.FRAMES, W.SHOTS])
+    k = np.unique(np.r_[every[::3], W.FRAMES, W.SHOTS, W.INTERIOR])
     out = dict(master=manifest.sha(MASTER), step=STEP, sigma=SIGMA, frames=k.tolist(), log_mean=np.round(2 ** c[k - 1], 6).tolist())
     t = f"{EXPOSURE}.{os.getpid()}.tmp"
     json.dump(out, open(t, "w"))

@@ -67,7 +67,8 @@ def coin():
     Z += np.where(ins, .050 * rise(dist / .055) - ribs * rise(dist / .05), 0)
     qc = np.hypot(X, Y + .34)
     Z += .034 * rise((qc - .235) / .02) * rise((.330 - qc) / .02) - .012 * (qc < .235) * rise((.235 - qc) / .02)
-    g.grid(np.stack([X, Y, Z], -1), gl)
+    cell = ins[:-1, :-1] & ins[1:, 1:]
+    g.grid(np.stack([X, Y, Z], -1), gl, mask=~cell); g.grid(np.stack([X, Y, Z], -1), M("bat_red"), mask=cell)      # the bat is enamelled over the gilt
     g.tube([(x, y, .07) for x, y in ring(R - .015, 64)], .010, M("neon_gold"), 7, closed=True)
     cy = -.34
     g.box((0, cy, .045), (.17, .17, .03), M("trim_black")); 
@@ -77,10 +78,10 @@ def coin():
         for d in (-.03, 0, .03):
             g.box((.19 * math.cos(a) + (0 if q % 2 == 0 else d), cy + .19 * math.sin(a) + (d if q % 2 == 0 else 0), .05), (.055 if q % 2 == 0 else .012, .012 if q % 2 == 0 else .055, .02), gl)
     B = [tuple(q) for q in bt]
-    g.tube([(x, y, .092) for x, y in B], .0105, M("neon_red"), 7, closed=True)
+    g.tube([(x, y, .092) for x, y in B], .0105, M("neon_bat"), 7, closed=True)
     for sx in (-1, 1):                                       # wing bones, eyes
-        g.tube([(sx * .10, .38, .092), (sx * .30, .40, .092), (sx * .52, .22, .092)], .006, M("neon_red"), 5)
-        g.tube([(sx * .16, .36, .092), (sx * .34, .34, .092), (sx * .36, .17, .092)], .006, M("neon_red"), 5)
+        g.tube([(sx * .10, .38, .092), (sx * .30, .40, .092), (sx * .52, .22, .092)], .006, M("neon_bat"), 5)
+        g.tube([(sx * .16, .36, .092), (sx * .34, .34, .092), (sx * .36, .17, .092)], .006, M("neon_bat"), 5)
     return g
 
 
@@ -231,11 +232,10 @@ def build(coll):
     for i in range(6):
         x = -1.2 + i * .88
         g.cyl((x, 11.35, 2.02), (x, 11.35, 1.78), .004, M("cable"), 5); g.lathe([(.012, .03), (.026, .0), (.024, -.02), (.0001, -.045)], M("bulb_far"), 12, T(x, 11.35, 1.75) @ S(1.5))
-    g.quad((-1.8, 12.7, .1), (3.9, 12.7, .1), (3.9, 12.7, 2.3), (-1.8, 12.7, 2.3), M("blind_glow"), ((0, 0), (1.6, 0), (1.6, .7), (0, .7)))
+    g.quad((-1.8, 12.7, .1), (3.9, 12.7, .1), (3.9, 12.7, 2.3), (-1.8, 12.7, 2.3), M("goods_lit"), ((0, 0), (1.0, 0), (1.0, .5), (0, .5)))
     for x in (-1.5, 3.6):
         g.cyl((x, 11.05, 0), (x, 11.05, 1.98), .018, M("alu"), 8)
     g.M = T()
-    g.quad((-37, -9, 0), (-37, 18, 0), (-37, 18, 44), (-37, -9, 44), M("sky_tower"), ((0, 0), (.55, 0), (.55, .24), (0, .24)))
     g.obj("WEST_street", coll)
     # --- cross-street signs slung over the near lane; the kerb look-down catches them in the film
     g = Geo()

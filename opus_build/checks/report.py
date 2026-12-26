@@ -47,4 +47,9 @@ for tag, golds, files, frames, n in (("contact_sheet", sorted(glob.glob(GOLD + "
         rows[nm] = dict(gold=stats(load(gp), f), opus=stats(ims[-1], f))
         print(nm, "\n   gold", rows[nm]["gold"], "\n   opus", rows[nm]["opus"])
     sheet(tag, ims, n)
+from checks.crops import TARGET, ratios, sheet as crop_sheet
+F, C = ratios(d)
+crop_sheet(d, C)
+rows["micro_texture"] = dict(target=TARGET, frames=F, surfaces=C, below_target=sorted(k for k, v in {**F, **C}.items() if v < TARGET))
+print("[micro] frames  ", F, "\n[micro] surfaces", C, "\n[micro] below", TARGET, rows["micro_texture"]["below_target"])
 json.dump(rows, open(f"{d}/photometrics.json", "w"), indent=1)

@@ -3,8 +3,9 @@ Cycles volumes; nothing is faked in post)."""
 import math, random
 import bpy
 import numpy as np
-from core import world as W
-from core.geo import Geo, T, key, fcurves
+from core import plumes, world as W
+from core.geo import Geo, Rx, Ry, Rz, S, T, key, fcurves
+from mathutils import Matrix, Vector
 from core.mats import M
 from modules.vehicles import drive_root
 
@@ -82,33 +83,38 @@ def adopt(root, kids):
 
 
 def plume(g, wx, side, seed, reach=1.0):
-    """Water flung by one tyre: thousands of ballistic droplets, each a teardrop drawn
-    out along its own velocity, plus a few hair-thin ligaments tearing into beads."""
+    """What a wheel at walking pace lifts out of a puddle, seen at 1/60 s: soft overlapping veils of
+    atomised water, and drops that are only streaks along their own ballistic arc."""
     r = random.Random(seed)
-    dm, G = M("droplet"), 9.81
+    sm, vl, G = M("spray_streak"), M("spray_veil"), 9.81
 
     def launch():
-        el, az, v = math.radians(r.triangular(8, 66, 24)), math.radians(r.triangular(12, 80, 46)), r.triangular(1.1, 3.5, 1.7) * math.sqrt(reach)
+        el, az, v = math.radians(r.triangular(6, 58, 20)), math.radians(r.triangular(8, 74, 38)), r.triangular(1.0, 3.3, 1.6) * math.sqrt(reach)
         return -v * math.cos(el) * math.cos(az), side * v * math.cos(el) * math.sin(az), v * math.sin(el)
-    x0, y0 = wx - .12, side * .80
-    for i in range(int(4200 * reach)):
+    x0, y0 = wx - .14, side * .80
+    for i in range(int(2600 * reach)):
         vx, vy, vz = launch()
         t = 2 * vz / G * r.betavariate(1.25, 1.35)
-        p = np.array((x0 + r.uniform(-.10, .10) + vx * t, y0 + r.uniform(-.05, .05) + vy * t, .008 + vz * t - G * t * t / 2))
-        if p[2] < .004:
+        p = np.array((x0 + r.uniform(-.12, .10) + vx * t, y0 + r.uniform(-.06, .06) + vy * t, .008 + vz * t - G * t * t / 2))
+        vel = np.array((vx, vy, vz - G * t))
+        d = vel * r.uniform(.006, .0165)                      # distance flown while the shutter is open
+        if p[2] < .006 or p[2] + d[2] < .004:
             continue
-        d = np.array((vx, vy, vz - G * t)); d /= np.linalg.norm(d)
-        a = np.cross(d, (0, 0, 1)); a /= max(np.linalg.norm(a), 1e-6); b = np.cross(d, a)
-        k = r.choice((.0014, .0019, .0019, .0026, .0038, .0055)) * r.uniform(.8, 1.3)
-        L = k * r.uniform(2.0, 7.0)
-        g.add([p + d * k * 1.2, p + a * k, p + b * k, p - a * k, p - b * k, p - d * L], [(0, 1, 2), (0, 2, 3), (0, 3, 4), (0, 4, 1), (5, 2, 1), (5, 3, 2), (5, 4, 3), (5, 1, 4)], dm, smooth=True)
-    for i in range(int(80 * reach)):
-        vx, vy, vz = launch()
-        T_ = 2 * vz / G
-        t0 = T_ * r.uniform(.02, .35)
-        ts = np.linspace(t0, t0 + T_ * r.uniform(.10, .30), 12)
-        P = [(x0 + vx * t + .006 * math.sin(40 * t + i), y0 + vy * t, max(.004, .008 + vz * t - G * t * t / 2)) for t in ts]
-        g.tube(P, [.0030 * (.35 + .65 * abs(math.sin(9 * q + i))) * (1 - .6 * q) for q in np.linspace(0, 1, 12)], dm, 5)
+        a = np.cross(d, (0, 0, 1)); a /= max(np.linalg.norm(a), 1e-6); b = np.cross(d, a); b /= max(np.linalg.norm(b), 1e-9)
+        k = r.choice((.00035, .00045, .0006, .0006, .0008, .0012))
+        q = p + d * .5
+        g.add([p, q + a * k, q - a * k * .5 + b * k * .87, q - a * k * .5 - b * k * .87, p + d], [(0, 1, 2), (0, 2, 3), (0, 3, 1), (4, 2, 1), (4, 3, 2), (4, 1, 3)], sm, smooth=True)
+    for i in range(int(11 * reach) + 3):                      # veils
+        az, L, H = math.radians(r.uniform(8, 60)), r.uniform(.45, 1.05) * reach, r.uniform(.14, .36) * reach
+        c, s = math.cos(az), math.sin(az)
+        P = []
+        for a in np.linspace(0, 1, 15):
+            o = np.array((x0 - L * a * c * 1.15 + r.uniform(-.004, .004), y0 + side * L * a * s, 0))
+            top = H * (4 * a * (1 - .80 * a)) * .9 + .05
+            lean = .10 * math.sin(a * 5 + i)
+            P.append([tuple(o + np.array((lean * v * s, side * lean * v * c, .004 + top * v))) for v in np.linspace(0, 1, 9)])
+        u0 = r.uniform(0, 5)
+        g.grid(P, vl, uv=[[(a, v + 0 * u0) for v in np.linspace(0, 1, 9)] for a in np.linspace(0, 1, 15)])
 
 
 def spray(coll):
@@ -124,7 +130,50 @@ def spray(coll):
     g = Geo()
     for side in (1, -1):
         plume(g, -1.385, side, 40 + side, .34)
-    adopt(root, [g.obj("SPRAY_wake_ld", coll), volume(coll, "SPRAY_mist_ld", "spray", (-2.35, 0, .20), (1.7, 1.9, .42)), volume(coll, "EXHAUST_LD7281", "exhaust", (-2.95, .45, .34), (1.5, 1.1, .75))])
+    adopt(root, [g.obj("SPRAY_wake_ld", coll), volume(coll, "SPRAY_mist_ld", "spray", (-2.35, 0, .20), (1.7, 1.9, .42)), plume_vdb(coll, "EXHAUST_LD7281", "smoke2", "exhaust_vdb", T(-2.46, .50, .24) @ Ry(-64) @ S(1.25, 1.9, 1), 1.75), plume_vdb(coll, "EXHAUST_LD7281_b", "smoke", "exhaust_vdb", T(-2.60, .42, .16) @ Ry(-76) @ S(1.6, 1.8, 1), 2.3)])
+
+
+def plume_vdb(coll, name, src, mat, m, h):
+    """A simulated plume standing at matrix m, h metres tall. The files are Y-up."""
+    path, H, (cx, cz) = plumes.bake(src)
+    key_ = f"{src}_{mat}"
+    d = bpy.data.volumes.get(key_)
+    if d is None:
+        d = bpy.data.volumes.new(key_)
+        d.filepath = path
+        d.materials.append(M(mat))
+        d.render.space, d.render.step_size = "WORLD", .02
+    o = bpy.data.objects.new(name, d)
+    o.matrix_world = m @ S(h / H) @ Rx(90) @ T(-cx, 0, -cz)
+    coll.objects.link(o)
+    return o
+
+
+def shear(x, y):
+    """Lean a plume: x, y metres sideways per metre risen."""
+    m = Matrix()
+    m[0][2], m[1][2] = x, y
+    return m
+
+
+def steam(coll):
+    """One plume per pot, banking as it meets the canvas; a wisp from the kettle in #408."""
+    cx, cy = W.CART_N
+    for i, (x, y, h, w, ang, sx, sy, mt) in enumerate(((cx - .10, cy + .10, 1.24, 1.45, 20, -.20, .30, "steam_vdb"), (cx - .56, cy + .15, 1.12, 1.25, 140, -.16, .22, "steam_vdb"), (cx + .62, cy + .20, 1.10, 1.10, 250, -.06, .20, "steam_vdb_thin"), (cx - .28, cy + .02, 1.34, 1.60, 300, -.26, .36, "steam_vdb_thin"))):
+        plume_vdb(coll, f"STEAM_near_{i}", "smoke2" if i != 2 else "smoke", mt, T(x, y, .98) @ shear(sx, sy) @ S(w, w, 1) @ Rz(ang), h)
+    for i, (x, y, ang, k) in enumerate(((cx - .35, cy + .30, 100, 1.5), (cx - .85, cy + .55, 200, 1.3))):      # rolled out flat under the awning
+        plume_vdb(coll, f"STEAM_near_bank_{i}", "smoke2", "steam_vdb_thin", T(x + .5, y - .1, 2.12 + .05 * i) @ Rz(ang) @ Ry(72) @ S(1.0, 1.6, 1), k)
+    fx, fy = W.CART_F
+    for i, (x, y, h, w, ang) in enumerate(((fx - .78, fy - .10, 1.25, 1.5, 70), (fx - .36, fy - .16, 1.10, 1.3, 190), (fx - .16, fy - .20, .95, 1.1, 310))):
+        plume_vdb(coll, f"STEAM_far_{i}", "smoke2", "steam_vdb" if i < 2 else "steam_vdb_thin", T(x, y, .98) @ shear(-.12, -.10) @ S(w, w, 1) @ Rz(ang), h)
+    plume_vdb(coll, "STEAM_chestnut", "smoke2", "steam_vdb_thin", T(11.35, 2.24, 1.04) @ shear(-.10, .15) @ S(1.4, 1.4, 1), 1.2)
+    k = home_m() @ T(-1.24, 4.81, W.HALL_Z + 1.031) @ Rz(240) @ T(.158, 0, .118)
+    plume_vdb(coll, "STEAM_kettle", "smoke2", "steam_vdb_thin", k @ shear(.22, .05) @ S(.55, .55, 1), .42)
+
+
+def home_m():
+    from core.geo import frame
+    return frame(Vector((0, 0, 0)), Vector((-W.U[0], -W.U[1], 0)), Vector((-W.V[0], -W.V[1], 0)), Vector((0, 0, 1)))
 
 
 def build(coll):
@@ -132,10 +181,9 @@ def build(coll):
     streaks("RAIN_mid", coll, 26000, ((-13, 24), (3, 13.6)), 2, .0009, .0016, .16, .36)
     streaks("RAIN_far", coll, 16000, ((20, 62), (1, 13.6)), 3, .0020, .0034, .30, .60)
     streaks("RAIN_west", coll, 5000, ((-16, -3.5), (-1.5, 4)), 4, .0008, .0014, .14, .30)
-    cx, cy = W.CART_N
-    volume(coll, "STEAM_near", "steam", (cx - .50, cy + .28, 1.48), (1.65, 1.02, 1.20))
-    volume(coll, "STEAM_near_drift", "steam_b", (cx + .95, cy - .15, 2.45), (1.4, 1.2, 1.4))
-    volume(coll, "STEAM_far", "steam", (W.CART_F[0] - .62, W.CART_F[1] - .02, 1.66), (1.9, 1.35, 1.55))
-    volume(coll, "STEAM_chestnut", "steam_b", (11.5, 2.2, 1.85), (1.4, 1.1, 1.7))
-    volume(coll, "MIST_street", "mist", (29, 26, 24), (130, 54, 48.6))
+    steam(coll)
+    cx, cy = W.CART_N                                         # thin residual vapour round the simulated plumes
+    volume(coll, "STEAM_near_air", "steam_b", (cx - .45, cy + .32, 1.62), (1.9, 1.3, 1.45))
+    volume(coll, "STEAM_far_air", "steam_b", (W.CART_F[0] - .62, W.CART_F[1] - .02, 1.66), (1.9, 1.35, 1.55))
+    volume(coll, "MIST_street", "mist", (105, 60, 60), (620, 400, 121))
     spray(coll)

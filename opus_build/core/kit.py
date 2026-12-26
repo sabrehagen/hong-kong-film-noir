@@ -36,9 +36,27 @@ def octagon(w, h, step, inset):
     return P
 
 
-def tube_supports(g, pts, z, m):
-    for x, y in pts[::max(1, len(pts) // 6)]:
-        g.cyl((x, y, .0), (x, y, z), .004, m, 5, caps=False, smooth=False)
+def tube_supports(g, pts, z, m, r=.009, step=.42):
+    """Glass stand-offs under a tube: a post on a steel foot, a wire tie over the top."""
+    P = np.array(pts, float)
+    L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P[:, :2], axis=0), axis=1))]
+    for s in np.arange(step * .5, L[-1], step):
+        x, y = np.interp(s, L, P[:, 0]), np.interp(s, L, P[:, 1])
+        g.cyl((x, y, .0), (x, y, z - r), .0046, m, 6, caps=False)
+        g.lathe([(.013, .0), (.012, .005), (.006, .008)], M("alu"), 8, T(x, y, .001))
+        g.lathe([(r * 1.35, -.003), (r * 1.35, .003)], M("alu"), 8, T(x, y, z) @ Rx(90))
+
+
+def electrodes(g, pts, r, z):
+    """Where a tube ends: two blacked-out returns diving through porcelain housings into the box."""
+    P = np.array(pts, float)
+    d = P[1] - P[0]
+    d = d / max(np.linalg.norm(d), 1e-6)
+    a = np.array((*P[0][:2], z))
+    for s in (-1, 1):
+        q = a + np.array((d[0], d[1], 0)) * (.030 * s)
+        g.tube([tuple(q + np.array((d[0], d[1], 0)) * (.034 * s)), tuple(q), tuple(q - np.array((0, 0, z * .5)))], r * 1.22, M("trim_black"), 7)
+        g.lathe([(r * 2.4, .0), (r * 2.4, .008), (r * 1.7, .014), (.0001, .014)], M("enamel_cream"), 10, T(q[0], q[1], .002))
 
 
 def sign(name, depth=.26, double=False, casing="steel_case", tubes=True, back=True):
@@ -69,18 +87,29 @@ def sign(name, depth=.26, double=False, casing="steel_case", tubes=True, back=Tr
         for x in (-.22, .27):
             g.box((x * w, -.18 * h, zb - .09), (.34, .22, .11), M("metal_box"), bev=.01)
             g.tube([(x * w, -.18 * h - .1, zb - .09), (x * w + .05, -.45 * h, zb - .06), (x * w + .2, -.52 * h, zb - .02)], .009, M("cable"), 6)
-    if tubes:
+    if tubes and (s["tubes"] or s["border"]):
         for sd in ((1,) if not double else (1, -1)):
             Mx = Matrix() if sd > 0 else T(0, 0, -depth - .008) @ Ry(180)
             for t in s["tubes"]:
                 z = .036
-                g.tube([(x, y, z) for x, y in t["p"]], t["r"], M("neon_" + t["c"]), 6, closed=True, M=Mx)
+                g.tube([(x, y, z) for x, y in t["p"]], t["r"], M("neon_" + t["c"]), 8, closed=True, M=Mx)
+                if sd > 0 and h > .8:
+                    g.M = g.M @ Mx
+                    electrodes(g, t["p"], t["r"], z)
+                    tube_supports(g, [(x, y) for x, y in t["p"]], z, M("glass_post"), t["r"], .38)
             b = s["border"]
             if b:
                 for i in range(b["n"]):
                     P = octagon(w, h, b["step"], b["inset"] + i * .042)
                     g.tube([(x, y, .040) for x, y in P], .0088, M("neon_" + b["c"]), 7, closed=True, M=Mx)
-                    tube_supports(g, P, .04, M("food_white"))
+                    tube_supports(g, P + P[:1], .04, M("glass_post"))
+            if sd > 0:                                        # pop rivets round the tray and down its seams
+                rv = M("rivet")
+                nx, ny = max(2, int(w / .19)), max(2, int(h / .19))
+                pts = [(-w / 2 + .055 + (w - .11) * i / nx, s_ * (h / 2 - .052)) for i in range(nx + 1) for s_ in (-1, 1)] + [(s_ * (w / 2 - .052), -h / 2 + .055 + (h - .11) * i / ny) for i in range(1, ny) for s_ in (-1, 1)]
+                pts += [(w * q_, -h / 2 + .055 + (h - .11) * i / ny) for q_ in ((-.25, 0, .25) if w > 2.5 else ()) for i in range(1, ny)]
+                for x, y in pts:
+                    g.lathe([(.0085, .0), (.0072, .0035), (.0035, .0052), (.0001, .0056)], rv, 8, T(x, y, .003))
     return g
 
 
@@ -246,6 +275,13 @@ class Parts:
         return self.get(("c", w, h), cage, w, h)
 
 
+def leak(g, r, x, z, w, h, y=-.006, mat="leak_soot"):
+    """Hang a stain of width w and length h from (x, z) on a local XZ wall."""
+    u, v = r.randrange(40), r.randrange(40)
+    e = 1e-3
+    g.quad((x - w / 2, y, z - h), (x + w / 2, y, z - h), (x + w / 2, y, z), (x - w / 2, y, z), M(mat), ((u + e, v + e), (u + 1 - e, v + e), (u + 1 - e, v + 1 - e), (u + e, v + 1 - e)))
+
+
 def tenement(name, coll, parts, Mw, width, floors, mat, seed, z0=3.55, fh=3.05, lit=.28, bay=1.95, balcony=False, ground=None):
     """Tong-lau elevation above a shopfront. Mw maps local XZ (outward -Y)."""
     r = random.Random(seed)
@@ -286,18 +322,30 @@ def tenement(name, coll, parts, Mw, width, floors, mat, seed, z0=3.55, fh=3.05, 
     for _ in range(nb):
         x0, z = r.uniform(0, width * .7), z0 + r.uniform(0, floors * fh)
         cable(g, (x0, -.16, z), (min(width, x0 + r.uniform(1, 4)), -.16, z + r.uniform(-.4, .4)), r.uniform(.05, .3), .009)
-    g.obj(name + "_wall", coll, Mw)
+    for f in range(floors + 1):                              # every ledge weeps
+        for _ in range(int(width / 1.1)):
+            if r.random() < .8:
+                leak(g, r, r.uniform(.3, width - .3), z0 + f * fh - .06, r.uniform(.25, 1.1), r.uniform(.45, .78), -.007, "leak_soot" if r.random() < .8 else "leak_rust")
+    st = Geo()
     for x, z, f, b in spots:
         q = r.random()
         kind = "lit" if q < lit else ("dim" if q < lit + .22 else "dark")
         inst(parts.win(ww, wh, kind, r.randrange(4)), f"{name}_win", coll, Mw @ T(x, 0, z))
         q = r.random()
         if q < .36:
-            inst(parts.ac(), f"{name}_ac", coll, Mw @ T(x + r.choice((.38, ww - .38)), -.02, z - .32))
+            xa = x + r.choice((.38, ww - .38))
+            inst(parts.ac(), f"{name}_ac", coll, Mw @ T(xa, -.02, z - .32))
+            leak(st, r, xa, z - .30, r.uniform(.5, .8), r.uniform(.75, 1.15), -.009, "leak_rust" if r.random() < .5 else "leak_soot"); leak(st, r, xa + r.uniform(-.1, .1), z - .34, .9, r.uniform(.6, 1.1), -.011)
         elif q < .50:
-            inst(parts.ac(True), f"{name}_ac", coll, Mw @ T(x + ww + .30 if b < nb - 1 else x + .4, 0, z - .45))
+            xa = x + ww + .30 if b < nb - 1 else x + .4
+            inst(parts.ac(True), f"{name}_ac", coll, Mw @ T(xa, 0, z - .45))
+            leak(st, r, xa, z - .44, r.uniform(.45, .8), r.uniform(.8, 1.1), -.009, "leak_rust" if r.random() < .6 else "leak_soot")
         if r.random() < (.46 if balcony else .16) and f > 0:
             inst(parts.cage(ww + .3, 1.6), f"{name}_cage", coll, Mw @ T(x - .15, 0, z - .1))
+        for _ in range(2):                                    # and every sill
+            leak(st, r, x + r.uniform(.1, ww - .1), z - .05, r.uniform(.2, .7), r.uniform(.5, 1.1), -.013 - .001 * _)
+    g.obj(name + "_wall", coll, Mw)
+    st.obj(name + "_stains", coll, Mw)
     return H
 
 

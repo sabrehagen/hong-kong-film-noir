@@ -4,12 +4,12 @@ or sleeves exist anywhere in this module; checks/audit.py enforces it.
 Each leg is a rigid-skinned pair (shin+boot, thigh) keyed from the camera path so
 the feet plant while walking. Local axes: +Y forward, origin on the ground.
 """
-import math
+import math, random
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector, noise
 from core import gait, world as W
-from core.geo import Geo, T, Rz, Rx, fcurves
+from core.geo import Geo, T, Rz, Rx, fcurves, frame
 from core.mats import M
 
 
@@ -66,10 +66,19 @@ def boot(side):
             if t < .55:
                 yy = yy + (L * .27 - yy) * s ** 2.6 * .30
                 z += .030 * s ** 2
-            row.append((x * k * .99, yy, z))
+            fl = math.exp(-((t - .585) / .075) ** 2) * math.sin(s * math.pi) ** .5        # creased where the foot bends
+            dz = fl * (.0030 * math.sin(t * 190 + 2.2 * math.sin(i * .11)) + .0012 * math.sin(t * 430 + i * .3))
+            row.append((x * k * .99 * (1 - dz * 6), yy, z + dz))
         U.append(row)
     U = np.array(U).transpose(1, 0, 2)
     g.grid(U, B, closed_u=True)
+    for sg in (0, 1):                                        # ballistic mesh windows let into both flanks
+        i0 = ti_ = int(np.argmax([p[1] for p in rim]))
+        idx = [(ti_ + (1 if sg else -1) * q) % n for q in range(40, 62)]
+        Q = U[idx, 3:10].copy()
+        d = Q - np.array((0, L * .45, .02)); d /= np.linalg.norm(d, axis=2, keepdims=True)
+        g.grid(Q + d * .0012, Ms, flip=bool(sg)); rimq = [tuple(p) for p in np.concatenate([Q[:, 0], Q[-1, 1:], Q[::-1, -1][1:], Q[0, ::-1][1:-1]]) + np.concatenate([d[:, 0], d[-1, 1:], d[::-1, -1][1:], d[0, ::-1][1:-1]]) * .0016]
+        g.tube(rimq, .0011, B, 5, closed=True)
     # toe rand and side overlays, slightly proud of the upper
     def overlay(i0, i1, j0, j1, m, off):
         idx = [i % n for i in range(i0, i1)]
@@ -112,13 +121,13 @@ def boot(side):
         y, z = inst(t)
         y2, z2 = inst(min(1, t + .13))
         for sg in (-1, 1):
-            g.tube([(sg * .027, y, z - .001), (sg * .013, y * .55 + y2 * .45, z * .5 + z2 * .5 + .0085), (-sg * .013, y * .35 + y2 * .65, (z + z2) / 2 + .0095), (-sg * .027, y2, z2 - .001)], .0021, Lc, 6)
-            g.lathe([(.0036, 0), (.0036, .0018), (.002, .0018)], Rb, 8, T(sg * .028, y, z - .001))
-        g.tube([(-.027, y, z), (-.01, y - .001, z + .0078), (.01, y - .001, z + .0078), (.027, y, z)], .0021, Lc, 6)
+            g.tube([(sg * .027, y, z - .001), (sg * .013, y * .55 + y2 * .45, z * .5 + z2 * .5 + .0085), (-sg * .013, y * .35 + y2 * .65, (z + z2) / 2 + .0095), (-sg * .027, y2, z2 - .001)], .0027, Lc, 8)
+            g.lathe([(.0044, -.0002), (.0042, .0016), (.0032, .0022), (.0022, .0014), (.0020, -.001)], M("eyelet"), 14, T(sg * .0285, y, z - .0002))
+        g.tube([(-.027, y, z), (-.01, y - .001, z + .0078), (.01, y - .001, z + .0078), (.027, y, z)], .0027, Lc, 8)
     y, z = inst(.96)
     for sg in (-1, 1):                                       # bow and tails
-        g.tube([(0, y, z + .011), (sg * .018, y + .010, z + .017), (sg * .034, y + .004, z + .008), (sg * .022, y - .006, z + .010), (0, y, z + .011)], .0021, Lc, 6)
-        g.tube([(0, y, z + .011), (sg * .012, y + .020, z + .010), (sg * .020, y + .040, z - .004)], .0021, Lc, 6)
+        g.tube([(0, y, z + .011), (sg * .018, y + .010, z + .017), (sg * .034, y + .004, z + .008), (sg * .022, y - .006, z + .010), (0, y, z + .011)], .0027, Lc, 8)
+        g.tube([(0, y, z + .011), (sg * .012, y + .020, z + .010), (sg * .020, y + .040, z - .004)], .0027, Lc, 8)
     g.tube([(.020 * math.cos(a), .070 + .026 * math.sin(a), .150) for a in np.linspace(0, 2 * math.pi, 20, endpoint=False)], .007, Ms, 8, closed=True)
     for a in g.v:                                            # broad trail last: a third wider, blunter in the toe
         t = np.clip((a[:, 1] / L - .55) / .45, 0, 1)
@@ -127,36 +136,58 @@ def boot(side):
     return g
 
 
+NA, NZ = 132, 224                                         # columns round the leg, rows up it
 KNEE = .52                                                # rest-pose knee height above the sole
 
 
+def creases(seed, n=64):
+    """Folds a heavy twill leg really takes: drag lines fanning from the knee, breaks behind and before
+    it, a concertina above the boot. Each is (angle, height, tilt, length, width, depth) on the unrolled leg."""
+    r = random.Random(int(seed * 100))
+    F = []
+    for _ in range(int(n * .40)):                             # stacked on the boot, never quite level, never all the way round
+        F.append((r.uniform(0, 6.283), r.uniform(.085, .30) ** 1.0, r.gauss(0, .30), r.uniform(.05, .13), r.uniform(.0060, .0115), r.uniform(.0050, .0125)))
+    for _ in range(int(n * .32)):                             # drag lines, steep, spiralling off the knee
+        up = r.random() < .55
+        F.append((r.uniform(0, 6.283), r.uniform(.58, .84) if up else r.uniform(.30, .47), r.choice((-1, 1)) * r.uniform(.55, 1.25), r.uniform(.09, .22), r.uniform(.0085, .0170), r.uniform(.0045, .0105)))
+    for _ in range(int(n * .28)):                             # knee break
+        F.append((r.uniform(0, 6.283), KNEE + r.gauss(0, .040), r.gauss(0, .28), r.uniform(.05, .12), r.uniform(.0065, .0120), r.uniform(.0045, .0110)))
+    return F
+
+
 def leg_cloth(side, seed):
-    """One continuous baggy trouser leg in rest pose: drape, seams, stacked cuff."""
-    n, m = 84, 150
+    """One continuous baggy trouser leg in rest pose: drape, creases, seams, stacked cuff."""
+    n, m = NA, NZ
     z0, z1 = .072, .99
-    P = []
+    F = np.array(creases(seed))
+    A, Z = np.meshgrid(2 * np.pi * np.arange(n) / n, z0 + (z1 - z0) * np.arange(m) / (m - 1), indexing="ij")
+    R0 = .078
+    fold = np.zeros_like(A)
+    for a0, zc, tilt, ln, w, dep in F:
+        du = np.remainder(A - a0 + np.pi, 2 * np.pi) - np.pi
+        x, y = du * R0, Z - zc
+        c, s = math.cos(tilt), math.sin(tilt)
+        l, q = x * c + y * s, -x * s + y * c
+        q = q + .22 * l * l / ln * math.copysign(1, dep * math.sin(a0 * 7))               # folds bow
+        win = np.exp(-(l / ln) ** 4) * (.75 + .25 * np.sin(l * 55 + a0))
+        fold += dep * win * (np.exp(-(q / w) ** 2) - .72 * np.exp(-((q - 1.75 * w) / (1.15 * w)) ** 2))      # a ridge leaning over its own valley
+    fold = np.tanh(fold / .015) * .015
+    P = np.empty((n, m, 3))
     for i in range(n):
         a = 2 * math.pi * i / n
-        row = []
+        c_, s_ = math.cos(a), math.sin(a)
         for j in range(m):
             t = j / (m - 1)
-            z = z0 + (z1 - z0) * t
+            z = Z[i, j]
             r = .0590 + .007 * math.exp(-((z - z0) / .07) ** 2) + .017 * min(1, (z - z0) / .22) + .010 * max(0, (z - .30) / .7)
-            # drape: ridged noise sheared round the leg gives irregular diagonal drag lines
-            c_, s_ = math.cos(a), math.sin(a)
             tw = .55 * math.sin(a + seed)
             n1 = noise.noise(Vector((c_ * 1.15 + seed, s_ * 1.15, z * 4.6 + tw)))
             n2 = noise.noise(Vector((c_ * 2.3 - seed, s_ * 2.3 + 4, z * 9 + 1.6 * tw)))
-            n3 = noise.noise(Vector((c_ * 4.6, s_ * 4.6 + seed, z * 34 + 2.2 * tw)))
-            f = .0165 * (.42 - abs(n1) * 1.9) + .0042 * (.40 - abs(n2) * 1.8) + .0012 * n3
-            q = math.exp(-((z - z0) / .080) ** 2)              # fabric stacks above the boot
-            f += q * (.0062 * math.sin((z - z0) * 120 + 1.7 * math.sin(a + 1) + .8 * math.sin(2 * a + seed)) + .003)
-            kq = math.exp(-((z - KNEE) / .09) ** 2)            # knee break
-            f += kq * .004 * math.sin(z * 92 + 2.2 * math.cos(a - .5) + seed)
+            f = .0120 * (.42 - abs(n1) * 1.9) + .0030 * (.40 - abs(n2) * 1.8) + fold[i, j]
+            hem = math.exp(-((z - z0) / .012) ** 2)
+            f = f * (1 - .5 * hem) + .0025 * hem             # double-turned hem stands a little proud
             yc = .050 + .018 * t + .016 * math.exp(-((z - z0) / .06) ** 2)
-            row.append((math.cos(a) * (r + f), yc + math.sin(a) * (r + f) * 1.10, z + .007 * math.sin(a * 2 + seed) * (1 - t) ** 4))
-        P.append(row)
-    P = np.array(P)
+            P[i, j] = c_ * (r + f), yc + s_ * (r + f) * 1.10, z + .007 * math.sin(a * 2 + seed) * (1 - t) ** 4
     uv = [[(i / n * .44, z0 + (z1 - z0) * j / (m - 1)) for j in range(m)] for i in range(n + 1)]
     return P, uv
 
@@ -169,42 +200,74 @@ def cloth_geo(g, P, uv):
     tw = M("twill")
     g.grid(np.concatenate([P, P[:1]]), tw, uv=uv)
     for a0, off in ((0, 0), (n // 2, 0)):                    # double-needle outseam / inseam
-        for d in (-1, 1):
+        for d in (-1, 0, 1):
             c = np.array(P[(a0 + d) % n])
             ctr = P.mean(0)
             dv = c - ctr
             dv /= np.linalg.norm(dv, axis=1, keepdims=True)
-            g.tube(c + dv * .0008, .0008, M("stitch"), 4)
+            g.tube(c + dv * (.0008 if d else .0002), .0008 if d else .0026, M("stitch") if d else tw, 5)
 
 
-def pocket(g, P, side, j0, j1, seed):
-    """Bellows side pocket + flap, conformed to the cloth surface."""
-    n = len(P)
-    c = 7 if side > 0 else n // 2 - 7                       # on the outseam, a hand above the knee
-    tw = M("twill")
+def pocket(g, P, side, z0_, z1_, seed):
+    """Bellows cargo pocket on the outseam: pleated bag with a box pleat, bartacks, and a square flap whose
+    corners curl. Everything is laid on the cloth, so it takes the leg's own folds."""
+    n, m = P.shape[:2]
+    J = lambda z: int(round((z - .072) / (.99 - .072) * (m - 1)))
+    c = int(round((.085 if side > 0 else .5 - .085) * n))     # a hand above the knee, on the outseam
+    tw, st = M("twill"), M("stitch")
     ctr = P.mean(0)
-    def patch(i0, i1, ja, jb, off, thick, wob=0):
-        idx = [(c + i) % n for i in range(i0, i1 + 1)]
-        Q = P[idx][:, ja:jb + 1].copy()
-        d = Q - ctr[ja:jb + 1][None]
-        d /= np.linalg.norm(d, axis=2, keepdims=True)
-        a, b = Q.shape[:2]
-        for i in range(a):
-            for j in range(b):
-                e = min(i, a - 1 - i, j, b - 1 - j)
-                Q[i, j] += d[i, j] * (off + thick * min(1, e / 2) + wob * math.sin(i * 1.1 + j * .7 + seed))
-        uv = [[(i * .006, j * .006) for j in range(b)] for i in range(a)]
+
+    def surf(u, v):                                           # smooth sample of the cloth: column u (float), row v (float)
+        i0, j0 = int(math.floor(u)), int(min(m - 2, max(0, math.floor(v))))
+        fu, fv = u - i0, v - j0
+        q = lambda a, b: P[a % n, b]
+        p = (q(i0, j0) * (1 - fu) + q(i0 + 1, j0) * fu) * (1 - fv) + (q(i0, j0 + 1) * (1 - fu) + q(i0 + 1, j0 + 1) * fu) * fv
+        k = ctr[j0] * (1 - fv) + ctr[j0 + 1] * fv
+        d = p - k
+        return p, d / np.linalg.norm(d)
+
+    def patch(hw, za, zb, prof, nu=34, nv=30, curl=0.0, inset=.006):
+        """Sheet hw metres either side of the outseam between heights za..zb, standing prof(s, t) off the cloth."""
+        cols = hw / .44 * n * 1.02
+        Q, uv = [], []
+        for i in range(nu + 1):
+            s = -1 + 2 * i / nu
+            row, ur = [], []
+            for j in range(nv + 1):
+                t = j / nv
+                p, d = surf(c + s * cols, J(za) + (J(zb) - J(za)) * t)
+                k = prof(s, t) + curl * max(0, abs(s) - .72) / .28 * max(0, .35 - t) / .35
+                row.append(p + d * k); ur.append((.17 + s * hw + seed, za + (zb - za) * t))
+            Q.append(row); uv.append(ur)
+        Q = np.array(Q)
         g.grid(Q, tw, uv=uv)
-        rim = [tuple(Q[i, 0]) for i in range(a)] + [tuple(Q[-1, j]) for j in range(b)] + [tuple(Q[i, -1]) for i in range(a - 1, -1, -1)] + [tuple(Q[0, j]) for j in range(b - 1, -1, -1)]
-        g.tube(rim, .0021, tw, 5)
-        k = 1
-        s = [Q[i, k] + d[i, k] * .0012 for i in range(1, a - 1)] + [Q[-2, j] + d[-2, j] * .0012 for j in range(1, b - 1)] + [Q[i, -2] + d[i, -2] * .0012 for i in range(a - 2, 0, -1)] + [Q[1, j] + d[1, j] * .0012 for j in range(b - 2, 0, -1)]
-        g.tube(s, .0008, M("stitch"), 4)
-    patch(-11, 11, j0, j1, .0015, .010, .0016)
-    fl = j1 - int((j1 - j0) * .34)
-    patch(-12, 12, fl, j1 + 2, .0105, .0030, .0018)
-
-
+        rim = [Q[i, 0] for i in range(nu + 1)] + [Q[-1, j] for j in range(1, nv + 1)] + [Q[i, -1] for i in range(nu - 1, -1, -1)] + [Q[0, j] for j in range(nv - 1, 0, -1)]
+        g.tube(rim, .0019, tw, 6, closed=True)                # turned edge
+        base = [surf(c + (-1 + 2 * i / nu) * cols, J(za))[0] for i in range(nu + 1)]
+        for a_, b_ in ((Q[:, 0], np.array(base)),):
+            g.grid(np.stack([a_, b_], 1), tw)
+        for off in (inset, inset + .005):                     # twin-needle stitching, thread by thread
+            ku, kv = off / hw, off / (zb - za)
+            path = [(s, kv) for s in np.linspace(-1 + ku, 1 - ku, 40)] + [(1 - ku, t) for t in np.linspace(kv, 1 - kv, 30)] + [(-1 + ku, t) for t in np.linspace(1 - kv, kv, 30)]
+            pts = []
+            for s, t in path:
+                i, j = (s + 1) / 2 * nu, t * nv
+                a, b = min(nu - 1, int(i)), min(nv - 1, int(j))
+                fu, fv = i - a, j - b
+                q = (Q[a, b] * (1 - fu) + Q[a + 1, b] * fu) * (1 - fv) + (Q[a, b + 1] * (1 - fu) + Q[a + 1, b + 1] * fu) * fv
+                pts.append(q + (q - ctr[min(m - 1, J(za + (zb - za) * t))]) * .010)
+            for a, b in zip(pts[:-1], pts[1:]):
+                if np.linalg.norm(b - a) < .02:
+                    g.tube([a, a * .3 + b * .7], .00075, st, 4)
+    bag = lambda s, t: .0015 + .0145 * (1 - abs(s) ** 7) ** .5 * min(1, t / .10) ** .5 * (1 - .30 * t) + .0022 * math.sin(s * 9 + t * 5 + seed) + .0035 * math.exp(-((abs(s) - .30) / .05) ** 2) * (abs(s) < .5)
+    patch(.082, z0_, z1_, bag)
+    zf = z1_ - .066
+    flap = lambda s, t: .0175 * (1 - .20 * t) + .0018 * math.sin(s * 6 + seed * 2) * (1 - t) + .0010
+    patch(.088, zf, z1_ + .010, flap, 34, 12, curl=.0075)
+    for s in (-.52, .52):                                     # hidden press studs show as dimples and a washer
+        p, d = surf(c + s * .088 / .44 * n, J(zf + .014))
+        q = p + d * .0205
+        g.lathe([(.0058, 0), (.0050, .0012), (.0001, .0014)], M("rivet"), 12, frame(Vector(q), Vector((0, 0, 1)).cross(Vector(d)).normalized(), Vector(d).cross(Vector((0, 0, 1)).cross(Vector(d)).normalized()), Vector(d)))
 
 
 def skin_nodes(shin, thigh):
@@ -244,7 +307,7 @@ def build(coll):
         g = Geo()
         P, uv = leg_cloth(side, 1.3 if side > 0 else 4.4)
         cloth_geo(g, P, uv)
-        pocket(g, P, side, 70, 103, side * 2)
+        pocket(g, P, side, .520, .700, side * 2)
         o = g.obj(f"BODY_trouser_{nm}", coll, crease=60)
         z = np.empty(len(o.data.vertices) * 3, np.float32)
         o.data.vertices.foreach_get("co", z)

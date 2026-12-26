@@ -194,26 +194,6 @@ def dragon(coll, parts):
     g.obj("DRAGON_dressing", coll)
 
 
-def towers(coll):
-    g = Geo()
-    def tower(x0, x1, y0, y1, h, m, s):
-        ta, tb = M("sky_tower"), M("sky_tower_b")
-        mt = ta if m == 0 else tb
-        nu, nv = (24, 64) if m == 0 else (18, 60)
-        def face(a, b, z=0):
-            L = math.dist(a, b)
-            u, v = L / 2.0 / nu, h / 3.0 / nv
-            g.quad((*a, 0), (*b, 0), (*b, h), (*a, h), mt, ((s, s), (s + u, s), (s + u, s + v), (s, s + v)))
-        face((x0, y0), (x1, y0)); face((x0, y1), (x0, y0)); face((x1, y0), (x1, y1)); face((x1, y1), (x0, y1))
-    r = random.Random(4)
-    for i, (x0, w, y, h) in enumerate(((-30, 14, 40, 62), (-14, 8, 58, 88), (-5.4, 3.0, 40, 44), (-1.2, 4.2, 52, 66), (-9.0, 8.0, 70, 104), (4.6, 6.5, 55, 96), (9, 12, 44, 70), (23, 14, 60, 92), (40, 16, 48, 80), (60, 18, 55, 100),
-                                    (4, 9, 74, 120), (-24, 10, 84, 110), (110, 14, -8, 90), (128, 20, 14, 120), (104, 12, 22, 72), (118, 12, -30, 100))):
-        tower(x0, x0 + w, y, y + w, h, i % 2, r.random())
-    for i, (x0, w, y, h) in enumerate(((20, 16, -46, 70), (44, 18, -52, 92), (72, 18, -44, 84), (-26, 16, -48, 66), (92, 10, -26, 96))):
-        tower(x0, x0 + w, y, y + w, h, i % 2, r.random())
-    g.obj("SKYLINE", coll)
-
-
 def build(coll):
     parts = Parts()
     at = lambda x: T(x, Y, 0)
@@ -252,4 +232,4 @@ def build(coll):
     g = Geo()
     g.box((-13, Y - .1, 3.9), (6, .35, 1.6), M("render_dark")); pier(g, -10.35, -10.1); pier(g, -16, -15.6)
     g.obj("FAR_A2_band", coll)
-    cafe(coll, parts); siumei(coll, parts); pharmacy(coll, parts); alley(coll, parts); dragon(coll, parts); towers(coll)
+    cafe(coll, parts); siumei(coll, parts); pharmacy(coll, parts); alley(coll, parts); dragon(coll, parts)

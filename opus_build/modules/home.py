@@ -15,7 +15,7 @@ from core.mats import M
 from core.props import prop
 
 HM = frame(Vector((0, 0, 0)), Vector((-W.U[0], -W.U[1], 0)), Vector((-W.V[0], -W.V[1], 0)), Vector((0, 0, 1)))
-HZ, DH, DW, PD = W.HALL_Z, W.DOOR_H, W.DOOR_W / 2, W.PORCH
+HZ, DH, (XR, XL), PD = W.HALL_Z, W.DOOR_H, W.DOOR_X, W.PORCH      # XR, XL: right and left jamb seen from inside
 WIN = W.WINDOWS[0]
 
 
@@ -134,7 +134,7 @@ def frontage(coll, parts):
     x0, x1 = -W.CORNER_U, 7.7
     H0 = 3.9
     g = Geo()
-    hole_d = (-DW - x0, 0, DW - x0, HZ + DH)
+    hole_d = (XR - x0, 0, XL - x0, HZ + DH)
     holes_w = [tuple(a - (x0 if i % 2 == 0 else 0) for i, a in enumerate(q)) for q in W.WINDOWS]
     ms = M("mosaic")
     hole_s = tuple(a - (x0 if i % 2 == 0 else 0) for i, a in enumerate(SPALL))
@@ -142,15 +142,15 @@ def frontage(coll, parts):
     spall_panel(g)
     # porch reveal: mosaic both cheeks, rendered soffit
     p5 = .02
-    g.quad((-DW, -p5, 0), (-DW, PD, 0), (-DW, PD, HZ + DH), (-DW, -p5, HZ + DH), ms)
-    g.quad((DW, PD, 0), (DW, 0, 0), (DW, 0, HZ + DH), (DW, PD, HZ + DH), ms)
-    g.quad((-DW, 0, HZ + DH), (-DW, PD, HZ + DH), (DW, PD, HZ + DH), (DW, 0, HZ + DH), M("render_a"))
-    for sx in (-1, 1):                                       # proud piers either side
-        g.box((sx * (DW + .10), -p5 / 2 + .001, (HZ + DH) / 2), (.199, p5, HZ + DH), ms)
+    g.quad((XR, -p5, 0), (XR, PD, 0), (XR, PD, HZ + DH), (XR, -p5, HZ + DH), ms)
+    g.quad((XL, PD, 0), (XL, 0, 0), (XL, 0, HZ + DH), (XL, PD, HZ + DH), ms)
+    g.quad((XR, 0, HZ + DH), (XR, PD, HZ + DH), (XL, PD, HZ + DH), (XL, 0, HZ + DH), M("render_a"))
+    for x in (XR - .10, XL + .10):                           # proud piers either side
+        g.box((x, -p5 / 2 + .001, (HZ + DH) / 2), (.199, p5, HZ + DH), ms)
     # cement edges round the opening
-    for x in (-DW - .010, DW + .010):
+    for x in (XR - .010, XL + .010):
         g.box((x, -p5 - .004, (HZ + DH) / 2 + .02), (.026, .02, HZ + DH + .04), M("render_a"), bev=.004)
-    g.box((0, -.018, HZ + DH + .04), (2 * DW + .16, .05, .09), M("render_a"), bev=.006)
+    g.box(((XL + XR) / 2, -.018, HZ + DH + .04), (XL - XR + .16, .05, .09), M("render_a"), bev=.006)
     # windows: stone cill, steel frame, dark timber venetian blind part-raised
     for (a, z0, b, z1), drop in zip(W.WINDOWS, (.27, .58)):
         for q in (((a, 0, z0), (b, 0, z0), (b, .16, z0), (a, .16, z0)), ((a, .16, z1), (b, .16, z1), (b, 0, z1), (a, 0, z1)), ((a, .16, z0), (a, .16, z1), (a, 0, z1), (a, 0, z0)), ((b, 0, z0), (b, 0, z1), (b, .16, z1), (b, .16, z0))):
@@ -165,6 +165,14 @@ def frontage(coll, parts):
         for i in range(int((z1 - z0) / .038 * drop)):           # raised blind
             z = z1 - .06 - i * .038
             g.box(((a + b) / 2, .155, z), (b - a - .06, .050, .0042), M("rosewood"), T(0, .155, z) @ Rx(-32) @ T(0, -.155, -z))
+        ln = M("rosewood")                                      # room side: timber lining from the steel frame to the wallpaper, and its casing
+        for x in (a + .010, b - .010):
+            g.box((x, .236, (z0 + z1) / 2), (.020, .148, z1 - z0), ln)
+        for z in (z0 + .010, z1 - .010):
+            g.box(((a + b) / 2, .236, z), (b - a, .148, .020), ln)
+        for x in (a - .030, b + .030):
+            g.box((x, .309, (z0 + z1) / 2), (.080, .018, z1 - z0 + .14), ln, bev=.004)
+        g.box(((a + b) / 2, .309, z1 + .030), (b - a + .14, .020, .080), ln, bev=.004); g.box(((a + b) / 2, .322, z0 - .012), (b - a + .16, .046, .026), ln, bev=.005)
         for x in (a + .25, (a + b) / 2, b - .25):
             g.cyl((x, .155, z1 - .05), (x, .155, z1 - .06 - (z1 - z0) * drop), .0022, M("cardboard"), 4)
     g.obj("HOME_frontage", coll, HM)
@@ -179,7 +187,7 @@ def frontage(coll, parts):
         d = .30 * (i + 1)
         g.box(((xa + xb) / 2, -d / 2 + .02, z / 2 - .004), (xb - xa + .02 * i, d + .04, z), st, bev=.012)
         g.box(((xa + xb) / 2, -d + .010, z - .018), (xb - xa + .02 * i + .012, .05, .036), st, bev=.012)
-    g.box((0, PD / 2, HZ - .06), (2 * DW, PD + .1, .12), st, bev=.004)
+    g.box(((XL + XR) / 2, PD / 2, HZ - .06), (XL - XR, PD + .1, .12), st, bev=.004)
     g.obj("HOME_steps", coll, HM)
     # tube handrails
     g = Geo()
@@ -193,7 +201,7 @@ def frontage(coll, parts):
     # downpipes, conduits
     g = Geo()
     pc, pr = M("pipe_cream"), M("steel_rust")
-    for x, rr, top in ((1.40, .058, 9), (1.60, .034, 9), (-2.14, .062, 9)):
+    for x, rr, top in ((1.40, .058, 9), (1.60, .034, 9), (-2.225, .055, 9)):
         g.cyl((x, -.10, 0), (x, -.10, top), rr, pc, 18)
         for z in (.35, 1.55, 2.55, 3.7, 5.0):
             g.cyl((x, -.10, z), (x, -.10, z + .13), rr * 1.26, pc, 18); g.cyl((x, -.10, z + .13), (x, -.10, z + .15), rr * 1.36, pr, 18)
@@ -207,15 +215,15 @@ def frontage(coll, parts):
     g.obj("HOME_pipes", coll, HM, crease=35)
     inst(parts.ac(True), "HOME_ac", coll, HM @ T(2.86, -.02, 2.98))
     # number, lamp, porch furniture
-    digits("408", .165, .016, M("brass_dull")).obj("HOME_no408_facade", coll, HM @ T(-1.56, 0, 1.98) @ S(1.1))
+    digits("408", .165, .016, M("brass_dull")).obj("HOME_no408_facade", coll, HM @ T(-1.92, 0, 1.98) @ S(1.0))
     g = Geo()                                                 # balcony batten that carries L_balcony
     b0, b1 = HM.inverted() @ Vector((-1.85, 1.54, 5.38)), HM.inverted() @ Vector((-.25, 1.70, 5.38))
     g.tube([b0, b1], .045, M("plaster_white"), 8)
     for q in (b0.lerp(b1, .2), b0.lerp(b1, .8)):
         g.cyl(q, (q.x, 0, q.z + .1), .012, M("steel_dark"), 6)
     g.obj("HOME_balcony_batten", coll, HM)
-    gooseneck().obj("HOME_gooseneck", coll, HM @ T(-1.60, 0, 2.34) @ S(1.35))
-    R = HM @ T(-DW, 0, 0) @ Rz(90)                            # plane of the 408-side cheek: local -Y = into the porch
+    gooseneck().obj("HOME_gooseneck", coll, HM @ T(-1.93, 0, 2.34) @ S(1.35))
+    R = HM @ T(XR, 0, 0) @ Rz(90)                            # plane of the 408-side cheek: local -Y = into the porch
     g = Geo()
     g.box((.150, -.005, 2.100), (.150, .010, .080), M("mail_brown"), bev=.003)
     g.obj("HOME_no408_plate", coll, R)
@@ -226,12 +234,13 @@ def frontage(coll, parts):
             inst(parts.get(("mb", i * 4 + j), mailbox, .108, .182, i * 4 + j), "HOME_mailbox", coll, R @ T(x + .012, 0, z) @ S(1, .40, 1))
     # Ming Wah neon on its raking bracket
     sg = sign("mingwah", .22)
-    c = Vector((-.42, -.92, 3.10))
+    c = Vector((-.66, -.92, 3.10))
     k = .50
     n = Vector((math.sin(math.radians(30)), -math.cos(math.radians(30)), 0))
     x = Vector((0, 0, 1)).cross(n)
     m = frame(c, x, Vector((0, 0, 1)), n)
-    sg.obj("SIGN_mingwah", coll, HM @ m @ S(k), crease=35)
+    UP = HM @ T(0, 0, .075)                                   # hung high enough to leave the whole seafood sign open from the foyer
+    sg.obj("SIGN_mingwah", coll, UP @ m @ S(k), crease=35)
     g = Geo()
     e = c + x * (2.75 * k / 2) - n * .06
     w0 = Vector((e.x + .28, -.02, 0))
@@ -242,11 +251,11 @@ def frontage(coll, parts):
     b = c - x * (2.75 * k / 2) - n * .06
     g.cyl((b.x + .1, b.y, 3.36), (b.x - .25, 0, 3.95), .010, M("steel_dark"), 6); g.cyl((e.x - .2, e.y, 3.36), (e.x, 0, 3.98), .010, M("steel_dark"), 6)
     g.box((w0.x, -.012, 3.10), (.12, .024, .64), M("steel_rust"), bev=.004)
-    g.obj("HOME_sign_bracket", coll, HM)
+    g.obj("HOME_sign_bracket", coll, UP)
 
 
 def leaf_mesh(w):
-    """Bottle-green ledged door: frosted diamond-wire light over a fielded panel.
+    """Bottle-green ledged door: hammered, diamond-rolled frosted light over a fielded panel.
     Hinge edge at x=0, leaf runs along +X, outside face -Y. No handle or knob:
     only the rim lock plate and hinges (the camera never shows anyone touching it)."""
     g = Geo()
@@ -264,17 +273,6 @@ def leaf_mesh(w):
             y = s_ * (t / 2 + .003)
             g.tube([(a, y, za), (b, y, za), (b, y, zb), (a, y, zb)], .0105, fr, 6, closed=True)
     g.box(((a + b) / 2, 0, (z0 + z1) / 2), (b - a, .007, z1 - z0), M("door_glass"))
-    p = .046                                                  # diamond wire cast inside the glass
-    n = int((b - a + z1 - z0) / p) + 1
-    for q in range(n):
-        for sg in (1, -1):
-            c = q * p
-            pts = []
-            for x, z in ((max(0, c - (z1 - z0)), min(c, z1 - z0)), (min(c, b - a), max(0, c - (b - a)))):
-                pts.append((a + (x if sg > 0 else (b - a) - x), 0, z0 + z))
-            if math.dist(*pts) > .02:
-                for s_ in (-.0044, .0044):                 # reads on both faces of the frosted sheet
-                    g.cyl(*[(q_[0], s_, q_[2]) for q_ in pts], .0011, M("steel_dark"), 4, caps=False)
     for s_ in (-1, 1):
         g.box((w - .062, s_ * (t / 2 + .010), 1.02), (.070, .020, .135), br, bev=.004); g.lathe([(.017, 0), (.015, .007), (.0001, .009)], br, 16, T(w - .062, s_ * (t / 2 + .020), 1.045) @ Rx(90 * s_))
         g.box((w - .062, s_ * (t / 2 + .021), .985), (.004, .003, .018), M("trim_black"))
@@ -283,33 +281,61 @@ def leaf_mesh(w):
     return g.mesh(f"door_leaf_408_{round(w * 1000)}", 30)
 
 
+def screen_panel(name, u0, lead):
+    """One papered leaf of the sliding screen, rosewood framed: wainscot below, blossom paper above, so shut it
+    reads as the wall beside the door. Local X 0..SLIDE, room side +Y, 28 mm thick."""
+    g = Geo()
+    w, h, t = W.SLIDE, DH - .06, .028
+    rw, rl = M("rosewood"), .90
+    g.box((w / 2, 0, h / 2), (w, t - .010, h), rw)
+    g.quad((w - .022, t / 2 - .004, rl), (.022, t / 2 - .004, rl), (.022, t / 2 - .004, h - .03), (w - .022, t / 2 - .004, h - .03), M("wallpaper"), ((u0, rl), (u0 + w - .044, rl), (u0 + w - .044, h - .03), (u0, h - .03)))
+    for x in (.013, w - .013):
+        g.box((x, 0, h / 2), (.026, t, h), rw, bev=.003)
+    for z, k in ((h - .02, .04), (rl, .055), (.075, .15)):
+        g.box((w / 2, 0, z), (w - .052, t, k), rw, bev=.003)
+    g.box((w / 2, t / 2 - .006, .50), (w - .10, .010, .60), M("rosewood_red"), bev=.004)
+    g.tube([(.10, t / 2 - .001, .24), (w - .10, t / 2 - .001, .24), (w - .10, t / 2 - .001, .76), (.10, t / 2 - .001, .76)], .007, M("rosewood_red"), 6, closed=True)
+    g.box((w / 2, 0, -.004), (w - .004, .016, .010), M("bag_black"))      # brush seal: no street light under the panel
+    if lead:                                                  # the leading leaf carries the door's right-hand casing
+        g.box((w - .050, t / 2 + .006, h / 2), (.100, .016, h), rw, bev=.004); g.box((w - .050, t / 2 + .009, h / 2), (.060, .017, h), rw, bev=.004)
+    return g.mesh(name, 30)
+
+
 def doors(coll):
-    """A pair of leaves swinging into the foyer by themselves."""
+    """The green leaf on the interior-left jamb and the sliding screen beside it, all moving by themselves."""
     fr = Geo()
     f = M("rosewood")
-    h = DH - .02
-    for x in (-DW + .012, DW - .012):
-        fr.box((x, PD + .045, HZ + h / 2), (.045, .10, h), M("frame_green"), bev=.004)
-    fr.box((0, PD + .045, HZ + h - .015), (2 * DW, .10, .05), M("frame_green"), bev=.004)
+    h, mid, span_ = DH - .02, (XL + XR) / 2, XL - XR
+    fr.box((XL - .012, PD + .045, HZ + h / 2), (.045, .10, h), M("frame_green"), bev=.004)
+    fr.box((mid, PD + .045, HZ + h - .015), (span_, .10, .05), M("frame_green"), bev=.004)
+    fr.box((XR - .010, PD + .004, HZ + h / 2), (.024, .012, h), f, bev=.002)      # lip of the pocket
     y = PD + .095
-    for x in (-DW - .055, DW + .055):                         # moulded architrave on the room side
+    for x in (XR - .055, XL + .055):                          # moulded architrave on the room side
         for o_, w_, t_ in ((0, .13, .022), (0, .09, .034), (0, .03, .044)):
             fr.box((x, y + t_ / 2, HZ + h / 2 + .03), (w_, t_, h + .06), f, bev=.005)
     for w_, t_ in ((.13, .022), (.09, .034), (.03, .044)):
-        fr.box((0, y + t_ / 2, HZ + h + .055), (2 * DW + .24, t_, w_), f, bev=.005)
+        fr.box((mid, y + t_ / 2, HZ + h + .055), (span_ + .24, t_, w_), f, bev=.005)
     fr.obj("HOME_doorframe", coll, HM)
     D = W.DOOR
     k0, k1, c0, c1 = D["open_start"], D["open_peak"], D["close_start"], D["close_end"]
     span = lambda p, q, t: round(p + (q - p) * t)
-    for nm, sx, w, top, lag in (("main", 1, W.LEAVES[0], W.SWING[0], 0), ("side", -1, W.LEAVES[1], W.SWING[1], 4)):
-        root = bpy.data.objects.new(f"DOOR_{nm}_hinge", None)                 # main hangs on the interior left
-        root.matrix_world = HM @ T(sx * (DW - .032), PD + .060, HZ + .016) @ (Rz(180) if sx > 0 else S(1, -1, 1))
-        coll.objects.link(root)
-        o = bpy.data.objects.new(f"DOOR_{nm}", leaf_mesh(w))
-        coll.objects.link(o)
+    root = bpy.data.objects.new("DOOR_main_hinge", None)
+    root.matrix_world = HM @ T(XL - .032, PD + .060, HZ + .016) @ Rz(180)
+    coll.objects.link(root)
+    o = bpy.data.objects.new("DOOR_main", leaf_mesh(W.LEAF))
+    coll.objects.link(o)
+    o.parent = root
+    a = lambda d: (0, 0, -math.radians(d))
+    top = W.SWING
+    key(o, "rotation_euler", [(1, a(0)), (k0, a(0)), (span(k0, k1, .35), a(.25 * top)), (span(k0, k1, .75), a(.86 * top)), (k1, a(top + 1.5)), (k1 + 16, a(top)), (c0, a(top)), (span(c0, c1, .5), a(.48 * top)), (c1, a(0)), (W.FRAMES, a(0))])
+    edge = XL - .032 - W.LEAF - .006                          # where the shut leaf ends and the screen begins
+    for nm, x0, y, go, lead, u0 in (("a", edge - W.SLIDE, PD + .056, XR - .02 - edge, True, .30), ("b", edge - 2 * W.SLIDE + .035, PD + .024, XR - .02 - (edge - W.SLIDE + .035), False, 1.02)):
+        o = bpy.data.objects.new(f"DOOR_slide_{nm}", screen_panel(f"door_slide_{nm}", u0, lead))
+        root = bpy.data.objects.new(f"DOOR_slide_{nm}_track", None)
+        root.matrix_world = HM @ T(x0, y, HZ + .010)
+        coll.objects.link(root); coll.objects.link(o)
         o.parent = root
-        a = lambda d: (0, 0, -math.radians(d))
-        key(o, "rotation_euler", [(1, a(0)), (k0 + lag, a(0)), (span(k0, k1, .35) + lag, a(.25 * top)), (span(k0, k1, .75) + lag, a(.86 * top)), (k1 + lag, a(top + 1.5)), (k1 + 16 + lag, a(top)), (c0 + 2 * lag, a(top)), (span(c0, c1, .5) + 2 * lag, a(.48 * top)), (c1 + 2 * lag, a(0)), (W.FRAMES, a(0))])
+        key(o, "location", [(1, (0, 0, 0)), (k0 - 2, (0, 0, 0)), (span(k0, k1, .5), (.55 * go, 0, 0)), (k1, (go, 0, 0)), (c0 + 4, (go, 0, 0)), (span(c0, c1, .55), (.5 * go, 0, 0)), (c1 + 4, (0, 0, 0)), (W.FRAMES, (0, 0, 0))])
 
 
 def storm_panel(coll):
@@ -331,7 +357,7 @@ def storm_panel(coll):
         g.tube([(st, -t, za), (w - st, -t, za), (w - st, -t, zb), (st, -t, zb)], .0085, fr, 6, closed=True)
     for z in (.30, 1.05, h - .26):
         g.box((w - .016, -t - .002, z), (.030, .005, .10), M("brass"), bev=.001); g.cyl((w - .001, -t - .004, z - .05), (w - .001, -t - .004, z + .05), .007, M("brass"), 10)
-    m = HM @ T(DW - .002, -.030, HZ + .012) @ Rz(90) @ S(1, -1, 1)
+    m = HM @ T(XL - .002, -.030, HZ + .012) @ Rz(90) @ S(1, -1, 1)
     g.obj("HOME_storm_panel", coll, m)
 
 

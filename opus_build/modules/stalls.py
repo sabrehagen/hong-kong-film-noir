@@ -167,6 +167,28 @@ def cart(g, L=2.35, D=.68, H=.92, seed=0, posts=(-1, 1)):
             g.box((x, y, H + .06), (.07, .07, .12), M(r.choice(("cardboard", "stainless"))), bev=.006)
 
 
+def steamers(g, x, y, z, r, n, drum=True):
+    """Stack of split-bamboo dim sum baskets under a woven lid; with `drum` it stands on its own water pan and burner."""
+    m, rim = M("steamer"), M("steamer_rim")
+    if drum:
+        g.lathe([(.0001, 0), (r + .012, 0), (r + .012, .02), (r + .004, .03), (r + .004, .37), (r + .014, .38), (r + .014, .40), (r + .004, .41), (r + .004, .76), (r + .014, .77), (r + .014, z - .13)], M("steel_rust"), 36, T(x, y, 0))
+        g.lathe([(r + .020, z - .13), (r + .024, z - .02), (r + .030, z - .012), (.0001, z - .012)], M("stainless"), 40, T(x, y, 0))
+    for i in range(n):
+        q, zz = r * (1 - .012 * ((i * 7) % 3)), z - .012 + i * .072
+        dx, dy = .006 * math.sin(i * 2.3), .006 * math.cos(i * 3.1)
+        g.lathe([(q - .012, 0), (q, .001), (q, .066), (q - .010, .067), (q - .012, .03)], m, 44, T(x + dx, y + dy, zz))
+        for h in (.0105, .0555):
+            g.lathe([(q - .001, h - .0095), (q + .0045, h - .0075), (q + .0045, h + .0075), (q - .001, h + .0095)], rim, 44, T(x + dx, y + dy, zz))
+        for a in range(5):                                    # cane lashings
+            t = a * 1.2566 + i
+            g.box((q + .004, 0, .033), (.004, .012, .058), rim, T(x + dx, y + dy, zz) @ Rz(math.degrees(t)))
+    zt = z - .012 + n * .072
+    g.lathe([(r + .006, 0), (r + .006, .020), (r * .80, .040), (r * .40, .053), (.0001, .056)], m, 44, T(x, y, zt)); g.lathe([(r + .001, 0), (r + .010, .002), (r + .010, .018), (r + .001, .020)], rim, 44, T(x, y, zt))
+    for a in range(12):                                       # radial splits of the lid
+        g.tube([(r * .98, 0, .024), (r * .80, 0, .0415), (r * .40, 0, .0545), (.02, 0, .0575)], .0022, rim, 4, M=T(x, y, zt) @ Rz(a * 30))
+    g.box((0, 0, .062), (.075, .016, .014), rim, T(x, y, zt) @ Rz(24), bev=.003)
+
+
 def skewers(g, x, y, H, seed):
     st, r = M("stainless"), random.Random(seed)
     for q in range(3):                                        # three tins of bamboo skewers, side by side
@@ -218,6 +240,7 @@ def near_stall(coll, parts):
     Y1 = cy + 1.08                                            # eave line over the customers
     g = Geo(); g.M = T(cx, cy, 0)
     cart(g, seed=4, posts=(1,)); pans(g, 10, near=True)
+    steamers(g, 3.60 - cx, 1.53 - cy, .93, .165, 5)          # dim sum on its own burner, right in front of the hawker
     g.obj("STALL_near_cart", coll)
     g = Geo()
     tarp(g, cx - 1.26, cx + 1.75, W.WALL_N + .04, Y1, 2.32, 2.64, .92, "tarp_green", .30, 3, .13)
@@ -234,6 +257,7 @@ def near_stall(coll, parts):
     g = Geo()                                                 # three bare filament bulbs along the open eave, two over the hob
     for x, y, z in ((1.97, 3.05, 1.93), (1.98, 2.74, 1.88), (2.12, 2.48, 1.92), (cx + .15, cy + .1, 1.98), (cx + .95, cy + .1, 1.96)):
         bulb(g, x, y, z, 2.32)
+    bulb(g, -.28, 1.69, 4.88, 5.36)                           # naked bulb on the end of the balcony batten (L_kerb_bulb)
     g.obj("STALL_near_bulbs", coll)
     me = parts.get("menu", lambda: sign("menu", .03, casing="wood_dark", back=False).mesh("sign_menu", 35))
     o = place(me, "SIGN_menu_near", coll, (3.00, 1.86, 2.05), 166); o.matrix_world = o.matrix_world @ S(.58)
@@ -258,6 +282,7 @@ def far_stall(coll, parts):
     L = T(cx, cy, 0) @ Rz(180)
     g = Geo(); g.M = L
     cart(g, seed=9); pans(g, 30, -1)
+    steamers(g, -.08, -.10, .925 + .185 + .055, .150, 3, False)
     tarp(g, -1.95, 1.75, -.95, .92, 2.25, 2.50, .80, "tarp_green", .30, 8, .10)
     for x in (-1.90, 1.70):
         for y in (-.9, .88):
