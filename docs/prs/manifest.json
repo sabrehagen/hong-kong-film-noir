@@ -1,0 +1,156 @@
+[
+  {
+    "pr_number": 1,
+    "stage_tag": "stage-01",
+    "prev_tag": "stage-00-init",
+    "branch": "pr/01-foundation-gold-references",
+    "title": "Stage 01: Foundation, Backyard-POV Adaptation, HK v1 Climb (R1-R7) & Astra Gold References (hk_v2)",
+    "body_file": "docs/prs/pr_01_foundation_gold_references.md",
+    "window": "2026-12-23 11:58 -> 2026-12-24 09:20 +1100",
+    "duration_summary": "Initial POV 244.6m; HK v1 R1-R7 217.1m; hk_v2 Gold 13.3m",
+    "scores": "HK v1 Astra high: 4.9 -> 7.8 / 10"
+  },
+  {
+    "pr_number": 2,
+    "stage_tag": "stage-02",
+    "prev_tag": "stage-01",
+    "branch": "pr/02-neon-track-v2-r1-r12",
+    "title": "Stage 02: Neon Track Hill Climbing (v2-R1 -> v2-R12) & Blender 5.2.6 Architecture Overhaul",
+    "body_file": "docs/prs/pr_02_neon_track_v2_r1_r12.md",
+    "window": "2026-12-24 10:09 -> 2026-12-25 02:13 +1100",
+    "duration_summary": "R1-R9.5 ~803m; R10 60.2m; R11 55.3m; R12 50.5m",
+    "scores": "Neon-R12 3-Judge Mean: 7.39 Vis / 9.25 Tech"
+  },
+  {
+    "pr_number": 3,
+    "stage_tag": "stage-03",
+    "prev_tag": "stage-02",
+    "branch": "pr/03-opus-r0-clean-sheet",
+    "title": "Stage 03: Opus-R0 - Clean-Sheet Modular Blender 5.2.6 Recreation (Claude Opus 5.6 xhigh)",
+    "body_file": "docs/prs/pr_03_opus_r0_clean_sheet.md",
+    "window": "2026-12-25 09:35 -> 12:41 +1100",
+    "duration_summary": "~89m active (41.5s dual-4090 render)",
+    "scores": "2-Judge Mean: 7.32 Vis / 9.03 Tech (Opus hi 7.08 / 8.60)"
+  },
+  {
+    "pr_number": 4,
+    "stage_tag": "stage-04",
+    "prev_tag": "stage-03",
+    "branch": "pr/04-opus-r1-wet-shaders-zero-collisions",
+    "title": "Stage 04: Opus-R1 - Wet Bitumen/Film Shaders, Unclipped Pharmacy, Silver Hubcaps & Zero-Collision Sweep",
+    "body_file": "docs/prs/pr_04_opus_r1.md",
+    "window": "2026-12-25 12:41 -> 13:46 +1100",
+    "duration_summary": "64.7m total (90.3s dual-4090 render)",
+    "scores": "2-Judge Mean: 7.60 Vis / 9.38 Tech (Opus hi 7.36 / 9.05)"
+  },
+  {
+    "pr_number": 5,
+    "stage_tag": "stage-05",
+    "prev_tag": "stage-04",
+    "branch": "pr/05-opus-r2-noir-audio-benchmark",
+    "title": "Stage 05: Opus-R2 - Mirror Wet Film, Motion Proof, Film Noir CC0 Audio & 3-0 Benchmark Victory",
+    "body_file": "docs/prs/pr_05_opus_r2_noir_audio.md",
+    "window": "2026-12-25 13:46 -> 16:05 +1100",
+    "duration_summary": "138.8m total (50.0s render + 181f doorway proof)",
+    "scores": "3-Judge Mean: 7.94 Vis / 9.43 Tech (3-0 win over Neon R12)"
+  },
+  {
+    "pr_number": 6,
+    "stage_tag": "stage-06",
+    "prev_tag": "stage-05",
+    "branch": "pr/06-oriental-interior-refs-opus-r3",
+    "title": "Stage 06: Oriental Heritage #408 Interior Gold Refs, Backyard-POV Human Eye & Opus-R3 (10-Shot 1080p)",
+    "body_file": "docs/prs/pr_06_oriental_interior_opus_r3.md",
+    "window": "2026-12-25 14:49 -> 20:32 +1100",
+    "duration_summary": "267.1m total (--gate 1080p 128spp + doorway/lookdown)",
+    "scores": "3-Judge Mean: 8.24 Ext / 7.61 Int / 7.99 Comb / 9.60 Tech PASS"
+  },
+  {
+    "pr_number": 7,
+    "stage_tag": "stage-07",
+    "prev_tag": "stage-06",
+    "branch": "pr/07-opus-r4-subdiv-taxi-1800f-proof",
+    "title": "Stage 07: Opus-R4 - Ten-Degree Frontage, Subdiv Crown Comfort, 1800f Proof & Tightened 1:1 DSLR Rubric",
+    "body_file": "docs/prs/pr_07_opus_r4.md",
+    "window": "2026-12-25 20:32 -> 2026-12-26 02:05 +1100",
+    "duration_summary": "333.2m total (--gate ~66m final.sh incl. 1800f motion)",
+    "scores": "3-Judge Recalibrated Mean: 7.80 Ext / 7.45 Int / 7.66 Comb / 9.55 Tech"
+  },
+  {
+    "pr_number": 8,
+    "stage_tag": "stage-08",
+    "prev_tag": "stage-07",
+    "branch": "pr/08-opus-r5-fast-pipeline-openvdb-canyon",
+    "title": "Stage 08: Opus-R5 - 18x Faster --fast Pipeline (217s), 285m Canyon, Subdiv Buses, 4K Twill & OpenVDB Steam",
+    "body_file": "docs/prs/pr_08_opus_r5.md",
+    "window": "2026-12-26 02:05 -> 04:55 +1100",
+    "duration_summary": "170.0m total (final.sh --fast 217s, sweep 76.5s)",
+    "scores": "3-Judge Mean: 8.19 Ext / 7.91 Int / 8.08 Comb / 9.67 Tech (3-0 PASS)"
+  },
+  {
+    "pr_number": 9,
+    "stage_tag": "stage-09",
+    "prev_tag": "stage-08",
+    "branch": "pr/09-opus-r6-narrow-hall-wet-road-film",
+    "title": "Stage 09: Opus-R6 - Narrow Symmetrical #408 Hall, Wet Road Film, Lit Taxi Cab & Depth-Haze Fix",
+    "body_file": "docs/prs/pr_09_opus_r6.md",
+    "window": "2026-12-26 04:55 -> 06:47 +1100",
+    "duration_summary": "111.6m total (final.sh --fast 274s, sweep 81.0s)",
+    "scores": "3-Judge Mean: 8.44 Ext / 8.38 Int / 8.41 Comb / 9.61 Tech"
+  },
+  {
+    "pr_number": 10,
+    "stage_tag": "stage-10",
+    "prev_tag": "stage-09",
+    "branch": "pr/10-opus-r7-three-quarter-taxi-light-continuity",
+    "title": "Stage 10: Opus-R7 - Three-Quarter Taxi Droplet Fan, Stained Concrete Facades, Cream Wallpaper & Bounce Audits",
+    "body_file": "docs/prs/pr_10_opus_r7.md",
+    "window": "2026-12-26 06:47 -> 08:50 +1100",
+    "duration_summary": "123.2m total (final.sh --fast 299s, sweep 84.0s)",
+    "scores": "3-Judge Mean: 8.66 Ext / 8.58 Int / 8.63 Comb / 9.60 Tech"
+  },
+  {
+    "pr_number": 11,
+    "stage_tag": "stage-11",
+    "prev_tag": "stage-10",
+    "branch": "pr/11-opus-r8-3family-judge-calibration",
+    "title": "Stage 11: Opus-R8 & Landmark 3-Family Reasoning-Tier Judge Calibration Study (-1.06 Vis / -0.86 Tech)",
+    "body_file": "docs/prs/pr_11_opus_r8_calibration.md",
+    "window": "2026-12-26 08:50 -> 12:35 +1100",
+    "duration_summary": "160.7m build+lower audit (334s --fast) + 61.0m 3-family calibration",
+    "scores": "Lower: 8.78/9.64 -> Top-Tier Blind: 7.73 Vis / 8.78 Tech FAIL"
+  },
+  {
+    "pr_number": 12,
+    "stage_tag": "stage-12",
+    "prev_tag": "stage-11",
+    "branch": "pr/12-opus-r9-calibrated-top-tier",
+    "title": "Stage 12: Opus-R9 - First Calibrated Top-Tier Round (Crimson Channel Neon, Shadow Rescue & Stitched Boots)",
+    "body_file": "docs/prs/pr_12_opus_r9.md",
+    "window": "2026-12-26 11:30 -> 14:25 +1100",
+    "duration_summary": "174.2m total (402s --fast, 101.3s sweep, 24m top-tier audit)",
+    "scores": "Top-Tier Blind Mean: 7.93 Vis (+0.20) / 8.97 Tech (+0.19)"
+  },
+  {
+    "pr_number": 13,
+    "stage_tag": "stage-13",
+    "prev_tag": "stage-12",
+    "branch": "pr/13-opus-r10-wet-reflections-glass-sconces",
+    "title": "Stage 13: Opus-R10 - Wet-Road Crimson Reflections, Glass Sconces, Plum Wallpaper & AST Closure (8.08 / 9.18)",
+    "body_file": "docs/prs/pr_13_opus_r10.md",
+    "window": "2026-12-26 14:25 -> 16:48 +1100",
+    "duration_summary": "142.6m total (297s --fast, 130.2s sweep, 21m top-tier audit)",
+    "scores": "Top-Tier Blind Mean: 8.08 Vis (+0.15) / 9.18 Tech (+0.21)"
+  },
+  {
+    "pr_number": 14,
+    "stage_tag": "stage-14",
+    "prev_tag": "stage-13",
+    "branch": "pr/14-audits-blueprints-ecosystem-readme",
+    "title": "Stage 14: 24/24 Human-Eye Audit, Systemic Audit, Blueprints A/B, 6s Walking Preview, OpenDRT & Public Workflow",
+    "body_file": "docs/prs/pr_14_audits_blueprints_ecosystem_readme.md",
+    "window": "2026-12-26 15:55 -> 17:30 +1100",
+    "duration_summary": "~95m parallel audits, Blueprints, 6s GPU clip & OpenDRT A/B",
+    "scores": "24/24 Human-Eye Verified (0 Disagree); OpenDRT Umbra Winner"
+  }
+]
