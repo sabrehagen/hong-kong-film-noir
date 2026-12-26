@@ -125,17 +125,29 @@ def tight(edges, xs=(), e=.075):
     return sorted(set(round(v, 4) for v in q), reverse=True)
 
 
-def wheelset(g, x, y, r, hubm="hubcap", w=.22):
+def wheelset(g, x, y, r, w=.22):
+    """What stays with the body: dark wells and their lips. The wheels are their own meshes and turn (modules/vehicles.py)."""
     for sg in (1, -1):
         m = T(x, sg * y, r) @ Rx(90 * sg)
-        g.lathe([(r + .075, .004), (r + .075, .30), (.0001, .30)], M("trim_black"), 40, m)          # well
+        g.lathe([(r + .075, .004), (r + .075, .30), (.0001, .30)], M("trim_black"), 40, m)
         g.tube([(x + (r + .080) * math.cos(a), sg * (y + .004), r + (r + .080) * math.sin(a)) for a in np.linspace(-.35, math.pi + .35, 34)], .016, M("bumper"), 7)
-        m = T(x, sg * (y - .035), r) @ Rx(90 * sg)
-        g.lathe([(r * .62, -.010), (r * .70, -.022), (r * .93, -.020), (r, .006), (r, w), (r * .6, w)], M("tyre"), 44, m)
-        g.lathe([(r * .62, -.008), (r * .58, .020), (r * .50, .045), (r * .34, .030), (r * .24, -.010), (r * .10, -.022), (.0001, -.024)], M(hubm), 32, m)
-        for q in range(8):
-            a = q * math.pi / 4
-            g.lathe([(.016, 0), (.014, -.018), (.0001, -.020)], M("steel_dark"), 8, m @ T(r * .40 * math.cos(a), r * .40 * math.sin(a), .034))
+
+
+def bus_wheel(r, w=.22):
+    """Steel disc wheel on its hub, outer face towards -Y, centred on its axle."""
+    g = Geo()
+    m = T(0, -.0, 0) @ Rx(90)
+    g.lathe([(r * .62, -.010), (r * .70, -.022), (r * .93, -.020), (r, .006), (r, w), (r * .6, w)], M("tyre"), 56, m @ S(1, 1, -1))
+    g.lathe([(r * .62, -.008), (r * .58, .020), (r * .50, .045), (r * .34, .030), (r * .24, -.010), (r * .10, -.022), (.0001, -.024)], M("hubcap"), 40, m @ S(1, 1, -1))
+    for q in range(8):
+        a = q * math.pi / 4
+        g.lathe([(.016, 0), (.014, -.018), (.0001, -.020)], M("steel_dark"), 8, m @ S(1, 1, -1) @ T(r * .40 * math.cos(a), r * .40 * math.sin(a), .034))
+        for q2 in (.52, .555):
+            g.lathe([(.011, .0), (.0001, .001)], M("trim_black"), 7, m @ S(1, 1, -1) @ T(r * q2 * math.cos(a + .39), r * q2 * math.sin(a + .39), .040))      # hand holes: they show that it turns
+    return g.mesh(f"bus_wheel_{round(r * 1000)}_{round(w * 100)}", 34)
+
+
+WHEELS = {"MINIBUS": (.355, 1.018, ((2.02, .22), (-1.86, .22))), "DECKER": (.49, 1.238, ((2.95, .28), (-2.72, .50), (-3.92, .28)))}      # radius, outer face, (axle x, width)
 
 
 def lens(g, B, y, z, w, h, m, out=.0, chambers=1):
@@ -259,7 +271,7 @@ def decker():
             g.tube([(x, sg * (half(z) + .002), z) for x in np.linspace(-5.2, 5.0, 20)], .010, rd if z > 1.2 else al, 6)
         g.quad(*[(x, sg * (half(2.70) + .004), z) for x, z in ((-3.6, 2.58), (2.6, 2.58), (2.6, 2.82), (-3.6, 2.82))][::sg], M("goods_lit"), ((0, .2), (3, .2), (3, .32), (0, .32)))
         g.tube([(5.35, sg * 1.16, 2.62), (5.72, sg * 1.24, 2.60), (5.78, sg * 1.29, 2.36)], .017, bk, 8); g.box((5.78, sg * 1.29, 2.10), (.10, .22, .46), bk, bev=.04); g.box((5.727, sg * 1.29, 2.10), (.004, .19, .42), M("mirror"))
-    wheelset(g, 2.95, 1.238, .49, "hubcap", .28); wheelset(g, -2.72, 1.238, .49, "hubcap", .50); wheelset(g, -3.92, 1.238, .49, "hubcap", .28)
+    wheelset(g, 2.95, 1.238, .49); wheelset(g, -2.72, 1.238, .49); wheelset(g, -3.92, 1.238, .49)
     g.box((0, 0, .34), (10.8, 2.3, .10), bk)
     B = frame(Vector((-L, 0, 0)), Vector((0, -1, 0)), Vector((0, 0, 1)), Vector((-1, 0, 0)))
     R = lambda y, z: -(rear(z) + L) - .035 * (y / 1.2) ** 2
@@ -276,6 +288,12 @@ def decker():
     for s_ in (-1, 1):                                        # corner intakes
         for q in range(9):
             g.box((s_ * 1.03, 1.70 + q * .05, R(1.0, 1.8) + .002), (.26, .026, .012), bk, B)
+    for za, zb in ((2.80, 2.92), (3.72, 3.80), (1.60, 1.70), (2.10, 2.20)):      # black painted window bands right across the tail
+        g.grid([[(y, z, R(y, z) + .0045) for z in np.linspace(za, zb, 3)] for y in np.linspace(-1.16, 1.16, 21)], bk, M=B)
+    for sg in (1, -1):
+        for za, zb in ((2.92, 3.72), (1.70, 2.10)):
+            y0, y1 = (1.00, 1.19) if za > 2.5 else (.86, 1.19)
+            g.grid([[(sg * y, z, R(y, z) + .0045) for z in np.linspace(za, zb, 5)] for y in np.linspace(y0, y1, 4)], bk, M=B, flip=sg < 0)
     seam = lambda pts: g.tube([(y, z, R(y, z) + .002) for y, z in pts], .0055, bk, 5, M=B)
     seam([(y, 2.52) for y in np.linspace(-1.1, 1.1, 14)]); seam([(y, 1.60) for y in np.linspace(-1.1, 1.1, 14)]); seam([(-.95, z) for z in np.linspace(2.52, 4.1, 12)]); seam([(.95, z) for z in np.linspace(2.52, 4.1, 12)])
     for sg in (1, -1):
@@ -284,7 +302,7 @@ def decker():
         for z, m in ((1.45, "tail_amber"), (1.27, "bus_tail"), (1.09, "bus_tail"), (.89, "lens_white")):
             g.lathe([(.082, 0), (.082, .020), (.074, .030), (.0001, .036)], M(m), 26, B @ T(sg * 1.035, z, o + .010)); g.lathe([(.092, .004), (.092, .022), (.083, .024)], ch, 26, B @ T(sg * 1.035, z, o + .008))
         for z in (4.12, 2.62):
-            g.lathe([(.046, 0), (.044, .016), (.0001, .024)], M("bus_tail"), 18, B @ T(sg * 1.06, z, R(1.06, z) + .004))
+            g.lathe([(.070, 0), (.067, .016), (.0001, .026)], M("bus_tail"), 20, B @ T(sg * 1.06, z, R(1.06, z) + .004))
         g.box((sg * .62, .47, R(.6, .5) + .068), (.16, .05, .012), M("tail_dark"), B, bev=.004); g.box((sg * 1.0, .22, .02), (.46, .30, .012), bk, B, bev=.004)
     g.box((0, .50, R(0, .5) + .01), (2.42, .28, .12), bk, B, bev=.05); g.box((0, .60, R(0, .5) + .072), (2.30, .020, .006), M("lane_yellow"), B)
     g.box((0, .765, R(0, .76) + .030), (.62, .20, .012), bk, B, bev=.01)

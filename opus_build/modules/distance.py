@@ -133,7 +133,7 @@ def street(coll, parts):
             o = place(me(pool[r.randrange(len(pool))]), f"SIGN_dist_{n_:03d}", coll, (x, y, r.uniform(4.6, 13.5)), face)
             o.matrix_world = o.matrix_world @ S(r.uniform(1.0, 1.75))
             k += 1; n_ += 1
-            x += math.copysign(r.uniform(2.6, 6.2), x1 - x0)
+            x += math.copysign(r.uniform(4.2, 9.4), x1 - x0)
     g = Geo()                                                 # lamp standards with their glowing heads, gantries, cables
     sd = M("steel_dark")
     for x in [*np.arange(74, XE, 21.0), *np.arange(-46, XW, -21.0)]:

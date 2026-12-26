@@ -10,10 +10,8 @@ from core.nt import NT
 GRATE = (-1.56, 4.20, -1.04, 4.53)         # x0,y0,x1,y1
 
 
-def road_z(x, y):
-    t = (y - W.KERB_N) / (W.KERB_F - W.KERB_N)
-    wob = .006 * math.sin(x * 1.7 + 2.1 * math.sin(y * 1.3)) + .004 * math.sin(x * 4.1 - y * 3.3)
-    return W.ROAD_Z + .055 * math.sin(math.pi * min(1, max(0, t))) + wob * min(1, max(0, min(t, 1 - t) * 8))
+road_z = lambda x, y: float(W.road_z(x, y))
+path_z = lambda x, y: float(W.path_z(x, y))
 
 
 def paver_mesh(name, L, B, mat, seed, chips=1, blister=None):
@@ -111,15 +109,19 @@ def build(coll):
     r = random.Random(5)
     # road sheet: finer near the hero area
     xs = np.unique(np.concatenate([np.arange(W.X0, -8, .8), np.arange(-8, 16, .16), np.arange(16, W.X1 + 1, .8)]))
-    ys = np.linspace(W.KERB_N, W.KERB_F, 42)
+    ys = np.linspace(W.KERB_N, W.KERB_F, 100)
     xs = np.unique(np.r_[xs[np.abs(xs - GRATE[0]) > .05], GRATE[0], GRATE[2]]); xs = np.unique(np.round(xs, 4))
     ys = np.unique(np.round(np.r_[ys[np.abs(ys - GRATE[3]) > .05], GRATE[3]], 4))
-    P = [[(x, y, road_z(x, y)) for y in ys] for x in xs]
+    X_, Y_ = np.meshgrid(xs, ys, indexing="ij")
+    P = np.stack([X_, Y_, W.road_z(X_, Y_)], -1)
     hole = [[not (GRATE[0] - 1e-3 < xs[i] and xs[i + 1] < GRATE[2] + 1e-3 and ys[j + 1] < GRATE[3] + 1e-3) for j in range(len(ys) - 1)] for i in range(len(xs) - 1)]
     g = Geo()
     g.grid(P, M("asphalt"), mask=hole)
     g.quad((W.ALLEY[0] - .2, W.WALL_F - .02, -.004), (W.ALLEY[1] + .2, W.WALL_F - .02, -.004), (W.ALLEY[1] + .2, 60, -.004), (W.ALLEY[0] - .2, 60, -.004), M("asphalt"))
-    g.obj("ROAD_asphalt", coll)
+    o = g.obj("ROAD_asphalt", coll)
+    co = np.empty(len(o.data.vertices) * 3, np.float32); o.data.vertices.foreach_get("co", co); co = co.reshape(-1, 3)
+    low = np.where(co[:, 1] < W.KERB_F + .01, W.sag(co[:, 0], co[:, 1]) + .010 * np.exp(-((np.minimum(co[:, 1] - W.KERB_N, W.KERB_F - co[:, 1])) / .34) ** 2), 0)      # metres below the crown: water stands where the road is really low
+    o.data.attributes.new("low", "FLOAT", "POINT").data.foreach_set("value", low.astype(np.float32))
     # beds
     g = Geo()
     b = M("paver_bed")
@@ -143,10 +145,10 @@ def build(coll):
                 u += L
                 if lim and y < lim(x) - .15:
                     continue
-                sag = .004 * math.sin(x * 1.1 + y * 2) + .003 * math.sin(x * 3.1 - y * 1.7)
-                sk = r.random() < .05
-                pts.append((x + r.gauss(0, .0008), y + r.gauss(0, .0008), sag + r.gauss(0, .0014) - (r.uniform(.003, .008) if sk else 0)))
-                rot.append((r.gauss(0, .008) * (2.5 if sk else 1), r.gauss(0, .005) * (2.5 if sk else 1), r.gauss(0, .006) + (math.pi if r.random() < .5 else 0) + (math.pi / 2 if across else 0)))
+                calm = min(1, max(.22, max(abs(x - W.STANCE[0]) / .40, abs(y - W.STANCE[1]) / .42) - .6))      # bedded firm under his boots
+                sk = r.random() < .06
+                pts.append((x + r.gauss(0, .0008), y + r.gauss(0, .0008), path_z(x, y) + calm * (max(-.003, min(.003, r.gauss(0, .0015))) - (r.uniform(.002, .006) if sk else 0))))
+                rot.append((calm * r.choice((-1, 1)) * r.triangular(.004, .034, .012) * (1.5 if sk else 1), calm * r.choice((-1, 1)) * r.triangular(.003, .026, .009) * (1.5 if sk else 1), r.gauss(0, .006) + (math.pi if r.random() < .5 else 0) + (math.pi / 2 if across else 0)))
                 tone.append(min(1, max(0, r.gauss(.5, .26))))
                 var.append(10 + r.randrange(4) if half else r.randrange(10))
     field(-15, 1.2, -5.65, 3.95, near_limit)
@@ -157,8 +159,10 @@ def build(coll):
     tv = lib("LIB_tactile", [paver_mesh(f"tactile_{i}", .2965, .1965, M("tactile"), 40 + i, 1.2, (6, 4)) for i in range(4)])
     pts, rot, tone, var = [], [], [], []
     for i in range(-22, 5):
-        pts.append((i * .3 + .02, 4.05, .001 + r.gauss(0, .0012)))
-        rot.append((r.gauss(0, .006), r.gauss(0, .006), r.gauss(0, .003)))
+        x = i * .3 + .02
+        calm = min(1, max(.25, abs(x - W.STANCE[0]) / .5 - .4))
+        pts.append((x, 4.05, .001 + path_z(x, 4.05) + calm * r.gauss(0, .0016)))
+        rot.append((calm * r.gauss(0, .013), calm * r.gauss(0, .011), r.gauss(0, .003)))
         tone.append(r.random()); var.append(r.randrange(4))
     scatter("PAVE_tactile", coll, tree, tv, pts, rot, tone, var)
     # kerb stones
@@ -174,13 +178,14 @@ def build(coll):
             if c - a < .05:
                 continue
             m = M("kerb_hazard") if -1.05 < (a + c) / 2 < 1.1 else M("kerb")
-            wear = r.uniform(-.004, .004)
+            wear = r.uniform(-.004, .004) + path_z((a + c) / 2, 4.2)
+            yaw = T((a + c) / 2, 4.226, 0) @ Rz(r.gauss(0, .22)) @ Rx(r.gauss(0, .5)) @ T(-(a + c) / 2, -4.226, 0)
             q = ((a + c) / 2, 4.226, -.092 + wear), (c - a - .008, .146, .19)
             if -3 < (a + c) / 2 < 2:                          # hero kerb: genuinely broken arrises
                 g.worn_block(*q, m, seed=int(x * 10) % 97, r0=.012, r1=.075, step=.009)
             else:
-                g.box(*q, m, bev=.013)
-        g.box((x + L / 2, 10.70, -.092 + r.uniform(-.004, .004)), (L - .008, .2, .19), M("kerb"), bev=.013)
+                g.box(*q, m, yaw, bev=.013)
+        g.box((x + L / 2, 10.70, -.092 + r.uniform(-.004, .004) + path_z(x + L / 2, 10.75)), (L - .008, .2, .19), M("kerb"), bev=.013)
         x += L
     g.obj("KERB_stones", coll, crease=30)
     # DSD drain: real slotted casting over a pit
@@ -209,7 +214,7 @@ def build(coll):
     lw, ly = M("lane_white"), M("lane_yellow")
 
     def strip(xa, xb, y, w, m):
-        n = max(1, int((xb - xa) / .5))
+        n = max(1, int((xb - xa) / .16))
         for i in range(n):
             a, b = xa + (xb - xa) * i / n, xa + (xb - xa) * (i + 1) / n
             z = lambda x, yy: road_z(x, yy) + .0045
@@ -255,7 +260,7 @@ def build(coll):
         x, y = r.uniform(-6, 12), r.uniform(1.6, 3.9)
         if y > near_limit(x) + .3:
             if r.random() < .5:
-                leaf(x, y, .006, r.uniform(0, 360), r.uniform(.02, .05), r.choice((Y, B, B)))
+                leaf(x, y, .006 + path_z(x, y), r.uniform(0, 360), r.uniform(.02, .05), r.choice((Y, B, B)))
             else:
                 a = r.uniform(0, 6.3)
                 lf.cyl((x, y, .007), (x + .028 * math.cos(a), y + .028 * math.sin(a), .007), .0036, M("food_white"), 7)

@@ -1,9 +1,9 @@
 #!/bin/bash
-# Meter the film with four workers on two GPUs, unless exposure.json already belongs to this master.
+# Meter the film with four workers on two GPUs, unless exposure.json already belongs to this master and this metering code.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 BL=${BLENDER_BIN:-/home/erika/.t3/projects/x-demo-recreation/tools/blender/blender}; HOST=${HOST_PY:-$HOME/media-env/bin/python}; N=4
-if "$HOST" -c 'import sys; sys.path.insert(0, "."); from core import manifest, paths; sys.exit(manifest.load("post/exposure.json").get("master") != manifest.sha(paths.PUBLISH + "/master.blend"))'; then
+if "$HOST" -c 'import sys; sys.path.insert(0, "."); from core import manifest, paths; e = manifest.load("post/exposure.json"); sys.exit(e.get("master") != manifest.sha(paths.PUBLISH + "/master.blend") or e.get("code") != manifest.metering())'; then
   echo "[meter] up to date"; exit 0
 fi
 . render/vram.sh

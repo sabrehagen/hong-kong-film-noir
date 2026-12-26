@@ -111,8 +111,35 @@ def track(name):
     return o
 
 
-def road_level(y):
-    return W.ROAD_Z + .055 * np.sin(np.pi * np.clip((y - W.KERB_N) / (W.KERB_F - W.KERB_N), 0, 1)) + .002
+AXLES = {"MINIBUS": (2.02, -1.86, 1.0), "DECKER": (2.95, -3.30, 1.2)}      # front and rear axle, half track; taxis below
+
+
+def stand(name):
+    """Pose of a chassis on its own four tyres: height of the root and roll and pitch per frame, from the road under each contact."""
+    t = track(name)
+    a, b, w = AXLES.get(name, (CAR_REAR + WHEELBASE, CAR_REAR, W.TRACK))
+    c, s = np.cos(t["h"]), np.sin(t["h"])
+    z = {(p, q): gauss(W.road_z(t["x"] + c * p - s * q * w, t["y"] + s * p + c * q * w), 1.2) for p in (a, b) for q in (1, -1)}
+    zf, zr = (z[a, 1] + z[a, -1]) / 2, (z[b, 1] + z[b, -1]) / 2
+    return zr + (zf - zr) * (-b) / (a - b) + .001, np.arctan((z[a, 1] + z[b, 1] - z[a, -1] - z[b, -1]) / (4 * w)), -np.arctan((zf - zr) / (a - b))
+
+
+def braking(name):
+    """0..1 per frame: the pedal. Only longitudinal slowing counts, never the pull of a bend; the light comes on when the car
+    loses more than a foot off the throttle would, and stays on while it is held at a stand or creeps up a standing queue."""
+    t = track(name)
+    v = t["speed"]
+    k = np.ones(5) / 5
+    dec = -np.convolve(np.pad(np.gradient(v) * W.FPS, 2, "edge"), k, "valid")
+    p = np.clip((dec - .28) / .45, 0, 1)
+    held, on = 0.0, np.empty(N)
+    for i in range(N):                                        # creeping to a stop: the foot stays down until the car pulls away again
+        held = 1.0 if p[i] > .5 or v[i] < .34 else held if v[i] < .55 and dec[i] > -.20 else 0.0
+        on[i] = max(p[i], held)
+    e = on.copy()                                             # filament: up in two frames, down in four
+    for i in range(1, N):
+        e[i] = e[i - 1] + (on[i] - e[i - 1]) * (.62 if on[i] > e[i - 1] else .34)
+    return e
 
 
 if __name__ == "__main__":

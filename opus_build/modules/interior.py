@@ -34,14 +34,37 @@ def geo():
     return g
 
 
-def wall(g, a, b, holes=(), h=CL, wains=True, red=False):
+RAIL_PROF = [(.000, RAIL - .034), (.030, RAIL - .034), (.034, RAIL - .028), (.034, RAIL - .012), (.027, RAIL - .007), (.026, RAIL - .001), (.034, RAIL + .004), (.046, RAIL + .008), (.054, RAIL + .015), (.056, RAIL + .024), (.050, RAIL + .031), (.036, RAIL + .034), (.030, RAIL + .040), (.014, RAIL + .044), (.000, RAIL + .044)]
+
+
+def chair_rail(g, x0, x1, Mw, seed):
+    """One moulding run in a single length: torus, cove and cap, knocked about by sixty years of chair backs (two to four dents a
+    metre along the nosing, each with its crushed lip)."""
+    r = random.Random(seed)
+    L = x1 - x0
+    n = max(2, int(L / .009))
+    pr = np.array(RAIL_PROF)
+    X = np.linspace(x0, x1, n + 1)
+    D = np.tile(pr[None], (n + 1, 1, 1))
+    nose = np.exp(-((pr[:, 1] - RAIL - .018) / .013) ** 2) * (pr[:, 0] > .03)
+    for _ in range(int(L * r.uniform(2.2, 4.0)) + (r.random() < .5)):
+        c, w, dp = r.uniform(x0 + .02, x1 - .02), r.uniform(.006, .020), r.uniform(.0014, .0048)
+        k = np.exp(-((X - c) / w) ** 2) - .30 * np.exp(-((np.abs(X - c) - 1.7 * w) / (.6 * w)) ** 2)
+        lift = r.choice((-1, 1)) * .3
+        D[..., 0] -= k[:, None] * nose[None] * dp; D[..., 1] += k[:, None] * nose[None] * dp * lift
+    D[..., 0] += (.0006 * np.sin(X * 9 + seed) + .0004 * np.sin(X * 23))[:, None] * nose[None]
+    P = np.stack([np.repeat(X[:, None], len(pr), 1), -D[..., 0], D[..., 1]], -1)
+    g.grid(P, M("rail_wood"), M=Mw, flip=True)
+
+
+def wall(g, a, b, holes=(), h=CL, wains=True, red=False, paper="wallpaper"):
     """Papered wall over panelled dado, room on the right hand of a->b.
     holes: (s0, z0, s1, z1) along the wall."""
     A, B = Vector((*a, 0)), Vector((*b, 0))
     d = (B - A).normalized()
     Mw, w = frame(A, d, Vector((-d.y, d.x, 0)), Vector((0, 0, 1))), (B - A).length
     rw = M("rosewood_red")
-    g.rect_wall(w, h, list(holes), M("wallpaper") if wains else M("ceiling"), Mw)
+    g.rect_wall(w, h, list(holes), M(paper) if wains else M("ceiling"), Mw)
     cuts = sorted((max(0, q[0]), min(w, q[2])) for q in holes if q[1] < RAIL - .02)
     segs, x = [], 0
     for c0, c1 in cuts:
@@ -52,7 +75,7 @@ def wall(g, a, b, holes=(), h=CL, wains=True, red=False):
         if L < .02 or not wains:
             continue
         c = (x0 + x1) / 2
-        g.box((c, -.009, RAIL / 2), (L, .018, RAIL), rw, Mw)
+        g.grain = 2; g.box((c, -.009, RAIL / 2), (L, .018, RAIL), rw, Mw); g.grain = None      # boards stand upright behind the frame
         for z, k, t in ((.075, .15, .036), (RAIL - .085, .10, .030)):
             g.box((c, -t / 2, z), (L, t, k), rw, Mw, bev=.004)
         n = max(1, round(L / .47))
@@ -62,8 +85,7 @@ def wall(g, a, b, holes=(), h=CL, wains=True, red=False):
             p0, p1 = x0 + L * i / n + .058, x0 + L * (i + 1) / n - .058
             if p1 - p0 > .06:
                 g.tube([(p0, -.022, .185), (p1, -.022, .185), (p1, -.022, .735), (p0, -.022, .735)], .010, rw, 6, closed=True, M=Mw)
-        for z, k, t in ((RAIL - .018, .026, .034), (RAIL + .006, .030, .056), (RAIL + .028, .014, .036)):     # chair rail
-            g.box((c, -t / 2, z), (L, t, k), rw, Mw, bev=.005)
+        chair_rail(g, x0, x1, Mw, int(abs(A.x * 31 + A.y * 17 + x0 * 7) * 10) % 9973)
     g.box((w / 2, -.022, h - .035), (w, .044, .07), M("ceiling"), Mw, bev=.012); g.box((w / 2, -.012, h - .095), (w, .024, .026), rw if wains else M("ceiling"), Mw, bev=.004)
 
 
@@ -98,6 +120,34 @@ def lattice(g, m, w, h, nx, nz, solid, r=.0105, mat="rosewood"):
                 k = 1.45 if rim else 1.0
                 c = ((i + .5) * cx, 0, j * cz) if hor else (i * cx, 0, (j + .5) * cz)
                 g.box(c, (cx + 2 * r * k, .034 * k, 2 * r * k) if hor else (2 * r * k, .034 * k - .0016, cz + 2 * r * k), mt, m, bev=.003)
+
+
+def keyed_screen(g, m, w, h, nx, nz, r=.0095, mat="fretwork"):
+    """The lattice of an old flat: a frame three cells deep down both sides and across the top, stepping in at the corners round one
+    big opening that runs to the sill. Long bars run through; the short ones break joint from bay to bay and are keyed in at both ends."""
+    cx, cz, mt = w / nx, h / nz, M(mat)
+    solid = lambda i, j: 0 <= i < nx and 0 <= j < nz and (lambda a, t: a < 3 or t < 3 or (a == 3 and t < 6) or (a in (4, 5) and t < 4))(min(i, nx - 1 - i), nz - 1 - j)
+    side = lambda i, j: min(i, nx - 1 - i) < 3 and nz - 1 - j >= 3
+    for i in range(nx + 1):
+        for j in range(nz + 1):
+            for hor in (0, 1):
+                if (hor and i == nx) or (not hor and j == nz):
+                    continue
+                a, b = (solid(i, j), solid(i, j - 1)) if hor else (solid(i, j), solid(i - 1, j))
+                if not (a or b):
+                    continue
+                rim = a != b
+                if not rim:
+                    q = side(i, j)
+                    if (hor and q and (j + 2 * i) % 3) or (not hor and not q and (i + 2 * (nz - j)) % 4):
+                        continue
+                    if (not hor and q and min(i, nx - i) == 2 and j % 7 in (3, 4)):
+                        continue
+                k = 1.5 if rim else 1.0
+                c = ((i + .5) * cx, 0, j * cz) if hor else (i * cx, 0, (j + .5) * cz)
+                g.box(c, (cx + 2 * r * k, .036 * k, 2 * r * k) if hor else (2 * r * k, .036 * k - .0016, cz + 2 * r * k), mt, m, bev=.003)
+    for i in range(3, nx - 3):                                # rice paper behind the middle course of the head
+        g.box(((i + .5) * cx, .004, (nz - 1.5) * cz), (cx - .004, .002, cz - .004), M("food_white"), m)
 
 
 def casing(g, x0, x1, y, h, t=.16, w=.12, ax="x"):
@@ -149,13 +199,10 @@ def cabinet(g, m, w, d, h, rows, legs=.10, top=.03, mat="rosewood", cups=False):
         z -= k
 
 
-def jar(g, x, y, z, h=.30, stand=True):
-    p = M("porcelain")
-    r = h * .36
-    if stand:
-        g.lathe([(r * .70, 0), (r * .78, .008), (r * .74, .022), (r * .80, .030), (.0001, .030)], M("rosewood"), 24, T(x, y, z)); z += .030
-    g.lathe([(.0001, 0), (r * .60, 0), (r * .62, h * .05), (r * .80, h * .20), (r * 1.0, h * .48), (r * .98, h * .60), (r * .74, h * .76), (r * .50, h * .80), (r * .48, h * .84)], p, 40, T(x, y, z))
-    g.lathe([(r * .56, h * .82), (r * .60, h * .86), (r * .52, h * .93), (r * .20, h * .97), (r * .10, h * .99), (r * .14, h * 1.03), (.0001, h * 1.07)], p, 30, T(x, y, z))
+def vase(g, x, y, z, h=.20):
+    """Blue-and-white meiping with its neck open: shoulders, a short throat, a rolled lip and the dark inside."""
+    r = h * .34
+    g.lathe([(.0001, 0), (r * .56, 0), (r * .60, h * .03), (r * .66, h * .16), (r * .86, h * .40), (r * 1.0, h * .60), (r * .97, h * .71), (r * .74, h * .81), (r * .42, h * .865), (r * .36, h * .90), (r * .37, h * .95), (r * .50, h * .985), (r * .52, h), (r * .44, h * 1.0), (r * .31, h * .955), (r * .29, h * .90), (r * .30, h * .84), (.0001, h * .80)], M("porcelain"), 48, T(x, y, z))
 
 
 def sconce(g, m):
@@ -290,15 +337,15 @@ def pot(g, x, y, z, r, h):
     g.lathe([(.0001, 0), (r * .66, 0), (r * .70, h * .08), (r * .94, h * .55), (r * .98, h * .86), (r * 1.10, h * .90), (r * 1.10, h), (r * .96, h), (r * .94, h * .84), (.0001, h * .82)], M("porcelain"), 40, T(x, y, z))
 
 
-def twigs(g, x, y, z, seed, n=9, L=.34):
+def twigs(g, x, y, z, seed, n=9, L=.34, wide=1.0):
     r = random.Random(seed)
     for i in range(n):
-        a, b = r.uniform(0, 6.283), r.uniform(.15, .55)
+        a, b = r.uniform(0, 6.283), r.uniform(.15, .62) * wide
         P = [(x + math.cos(a) * b * L * t + r.uniform(-.008, .008), y + math.sin(a) * b * L * t + r.uniform(-.008, .008), z + L * t * r.uniform(.94, 1.06)) for t in np.linspace(0, 1, 7)]
         g.tube(P, .0016, M("twig"), 4)
         for p in P[2:]:
             for _ in range(2):
-                k = r.uniform(.005, .009)
+                k = r.uniform(.006, .0115)
                 g.lathe([(.0001, -k), (k, 0), (.0001, k)], M("blossom_dry"), 7, T(p[0] + r.uniform(-.012, .012), p[1] + r.uniform(-.012, .012), p[2] + r.uniform(-.008, .008)))
 
 
@@ -472,7 +519,7 @@ def shell(coll):
     ox0, ox1 = W.OPENING
     (hr, hl), (ar, al_) = W.HALL_X, W.ARCH_X                  # foyer and arch: right and left ends (interior left is +X)
     win = lambda x: [(x - b, z0 - HZ, x - a, z1 - HZ) for a, z0, b, z1 in W.WINDOWS]
-    SC = (1.96, 3.50, .25, 2.12)                              # lattice screen: y0, y1, z0, z1
+    SC = (1.96, 3.50, .58, 2.12)                              # lattice screen: y0, y1, z0, z1
     g = geo()
     wall(g, (hl, fy1), (hl, fy0)); wall(g, (hr, fy0), (hr, fy1), [(1.05 - fy0, 0, 2.45 - fy0, 2.26)])
     wall(g, (hl, fy0), (hr, fy0), [(hl - XL, 0, hl - XR, W.DOOR_H - .02)]); wall(g, (hr, fy1), (hl, fy1), [(ar - hr, 0, al_ - hr, 2.32)])
@@ -482,7 +529,7 @@ def shell(coll):
     wall(g, (lx0, ly0), (lx0, ly1))
     wall(g, (lx1, ly1), (lx1, ly0), [(ly1 - SC[1], SC[2], ly1 - SC[0], SC[3])])
     wall(g, (nx0, ny0), (nx0, ny1), [(SC[0] - ny0, SC[2], SC[1] - ny0, SC[3])])
-    wall(g, (nx0, ny1), (nx1, ny1)); wall(g, (nx1, ny1), (nx1, ny0)); wall(g, (nx1, ny0), (nx0, ny0))
+    wall(g, (nx0, ny1), (nx1, ny1), paper="wallpaper_nook"); wall(g, (nx1, ny1), (nx1, ny0), paper="wallpaper_nook"); wall(g, (nx1, ny0), (nx0, ny0), paper="wallpaper_nook")
     wall(g, (rx0, ry0), (rx0, ry1)); wall(g, (rx0, ry1), (rx1, ry1)); wall(g, (rx1, ry1), (rx1, ry0))
     g.obj("INT_walls", coll, HM)
     g = geo()
@@ -509,18 +556,21 @@ def shell(coll):
     w = al_ - ar - .16                                          # stepped fretwork hanging in the foyer arch
     nx, nz = 18, 5
     lattice(g, T((ar + al_) / 2 - w / 2, (fy1 + ry0) / 2, 2.24 - .076 * nz), w, .076 * nz, nx, nz, lambda i, j: (nz - 1 - j) < 2 or (min(i, nx - 1 - i) < 1) or (min(i, nx - 1 - i) < 3 and (nz - 1 - j) < 3), .0095)
-    n2, m2 = 12, 16                                           # the lattice screen with its stepped picture opening
-
-    def screen(i, j):
-        a, b = min(i, n2 - 1 - i), min(j, m2 - 1 - j)
-        return not (a >= 2 and b >= 2 and (a - 2) + (b - 2) >= 2)
-    lattice(g, frame(Vector(((lx1 + nx0) / 2, SC[1] - .03, SC[2] + .02)), Vector((0, -1, 0)), Vector((1, 0, 0)), Vector((0, 0, 1))), SC[1] - SC[0] - .06, SC[3] - SC[2] - .03, n2, m2, screen, .0095, "fretwork")
-    for x in (lx1 - .012, nx0 + .012):
-        g.box((x, (SC[0] + SC[1]) / 2, SC[2] / 2), (.024, SC[1] - SC[0], SC[2]), M("rosewood_red"), bev=.004)
+    keyed_screen(g, frame(Vector(((lx1 + nx0) / 2, SC[1] - .03, SC[2] + .02)), Vector((0, -1, 0)), Vector((1, 0, 0)), Vector((0, 0, 1))), SC[1] - SC[0] - .06, SC[3] - SC[2] - .03, 16, 17)
+    for x, sx in ((lx1 - .012, -1), (nx0 + .012, 1)):          # base of the screen: three sunk panels between stiles, a bolection round each
+        ya, yb, zb = SC[0], SC[1], SC[2]
+        rr = M("rosewood")
+        g.grain = 2; g.box((x - sx * .006, (ya + yb) / 2, zb / 2), (.014, yb - ya, zb), rr); g.grain = None
+        for z, k in ((.045, .09), (zb - .030, .060)):
+            g.box((x + sx * .006, (ya + yb) / 2, z), (.034, yb - ya, k), rr, bev=.004)
+        w3 = (yb - ya - .060) / 3
+        for q in range(4):
+            g.box((x + sx * .006, ya + .030 + q * w3, zb / 2 + .015), (.034, .060, zb - .15), rr, bev=.004)
         for q in range(3):
-            y0 = SC[0] + .06 + q * .49
-            sx = -1 if x < 5.45 else 1
-            g.tube([(x + sx * .014, y0, .05), (x + sx * .014, y0 + .42, .05), (x + sx * .014, y0 + .42, SC[2] - .05), (x + sx * .014, y0, SC[2] - .05)], .009, M("rosewood_red"), 6, closed=True)
+            y0, y1 = ya + .060 + q * w3 + .008, ya + (q + 1) * w3 - .008
+            g.tube([(x + sx * .008, y0, .102), (x + sx * .008, y1, .102), (x + sx * .008, y1, zb - .072), (x + sx * .008, y0, zb - .072)], .0085, rr, 8, closed=True)
+            g.box((x + sx * .001, (y0 + y1) / 2, (zb + .03) / 2), (.010, y1 - y0 - .07, zb - .26), rr, bev=.004)      # raised field
+        g.box((x + sx * .012, (ya + yb) / 2, zb + .004), (.052, yb - ya, .022), rr, bev=.005)
     lattice(g, T(5.03, ly1 - .03, .98), .32, 1.36, 3, 12, lambda i, j: True, .008); g.box((5.19, ly1 - .015, 1.66), (.38, .016, 1.44), dg, bev=.004)
     g.obj("INT_joinery", coll, HM)
 
@@ -629,15 +679,15 @@ def window_room(coll):
     F = lambda x, y, a: T(x, y, 0) @ Rz(a)                    # furniture fronts face local -Y
     cabinet(g, F(5.19, 1.28, -90), 1.14, .38, .84, [(.24, "ddd"), (.76, "cccc")], legs=.10)
     cabinet(g, F(4.14, 3.27, 0), .56, .42, 1.12, [(.22, "d"), (.25, "d"), (.25, "d"), (.28, "cc")], legs=.05)
-    ginger_jar(g, 5.18, 1.71, .842, .32, "porcelain_b")
+    ginger_jar(g, 5.18, 1.71, .842, .32, "porcelain")
     for i, (w, h, c) in enumerate(((.030, .20, "cardboard"), (.026, .21, "mail_brown"), (.034, .19, "cardboard"), (.022, .20, "border_ochre"))):
         g.box((5.18, 1.52 - i * .034, .842 + h / 2), (.14, w, h), M(c), bev=.002)
     g.lathe([(.0001, 0), (.058, 0), (.060, .024), (.056, .028), (.0001, .030)], M("brass"), 28, T(5.12, 1.345, .842))
     radio(g, F(5.19, 1.10, -90) @ T(0, 0, .842))
     pot(g, 4.05, 3.27, 1.122, .085, .14); prop("calathea_orbifolia_01", "INT_calathea_chest", coll, HM @ FL @ T(4.05, 3.27, 1.235) @ Rz(40), h=.27, only=("_a",))
     g.box((4.28, 3.27, 1.155), (.17, .13, .066), M("mail_brown"), bev=.006); g.box((4.28, 3.27, 1.176), (.174, .134, .008), M("brass"))
-    scroll(g, frame(Vector((lx1 - .004, 1.22, 1.55)), Vector((0, -1, 0)), Vector((1, 0, 0)), Vector((0, 0, 1))), .56, 1.02, "scroll")
-    sconce_down(g, T(4.80, ly1, 1.80))
+    scroll(g, frame(Vector((lx1 - .004, 1.24, 1.60)), Vector((0, -1, 0)), Vector((1, 0, 0)), Vector((0, 0, 1))), .42, .72, "scroll")
+    sconce_down(g, T(4.80, ly1, 1.64))
     g.obj("INT_window_room", coll, HM)
     if BULBS:
         lamp_bulbs(coll, "INT_living_lamp")
@@ -651,13 +701,13 @@ def window_room(coll):
         table_lamp(g, x + .02, y, h)
     g.lathe([(.0001, 0), (.045, 0), (.058, .020), (.056, .040), (.030, .054), (.008, .058), (.010, .066), (.0001, .070)], M("porcelain_c"), 40, T(3.74, .62, .56))
     easy_chair(g, coll, T(2.80, .68, 0) @ Rz(194))
-    g.lathe([(.0001, .34), (.17, .34), (.18, .33), (.17, .31), (.0001, .305)], M("rosewood"), 30, T(4.98, .62, 0))
+    g.lathe([(.0001, .34), (.17, .34), (.18, .33), (.17, .31), (.0001, .305)], M("rosewood"), 30, T(4.84, .56, 0))
     for a in range(4):
         c, s = math.cos(a * 1.571 + .78), math.sin(a * 1.571 + .78)
-        g.tube([(4.98 + c * .13, .62 + s * .13, .31), (4.98 + c * .155, .62 + s * .155, .16), (4.98 + c * .13, .62 + s * .13, 0)], .014, M("rosewood"), 8)
-    pot(g, 4.98, .62, .34, .150, .23); palm(g, 4.98, .62, .53)
+        g.tube([(4.84 + c * .13, .56 + s * .13, .31), (4.84 + c * .155, .56 + s * .155, .16), (4.84 + c * .13, .56 + s * .13, 0)], .014, M("rosewood"), 8)
+    pot(g, 4.84, .56, .34, .150, .23); palm(g, 4.84, .56, .53)
     for i, (dx, dy, a, k) in enumerate(((.07, .02, 20, .30), (-.06, .06, 170, .27), (.0, -.07, 280, .24))):
-        prop("calathea_orbifolia_01", f"INT_calathea_{i}", coll, HM @ FL @ T(4.98 + dx, .62 + dy, .525) @ Rz(a), h=k, only=(("_a",), ("_b",), ("_c",))[i])
+        prop("calathea_orbifolia_01", f"INT_calathea_{i}", coll, HM @ FL @ T(4.84 + dx, .56 + dy, .525) @ Rz(a), h=k, only=(("_a",), ("_b",), ("_c",))[i])
     g.obj("INT_easychair_plant", coll, HM)
     g = geo()                                                 # the seat the film opens in
     g.lathe([(.150, CL), (.152, CL - .018), (.140, CL - .026)], M("brass"), 28, T(3.25, 1.95, 0)); g.lathe([(.138, CL - .020), (.130, CL - .062), (.085, CL - .094), (.0001, CL - .104)], M("shade_globe"), 28, T(3.25, 1.95, 0))
@@ -672,19 +722,22 @@ def window_room(coll):
     g.obj("INT_footstool", coll, HM)
     # seen through the street window in Shot 06: framed landscape on the far wall
     g = geo()
-    scroll(g, frame(Vector((1.50, ly1 - .004, 1.72)), Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))), .74, .50, "landscape")
+    scroll(g, frame(Vector((1.63, ly1 - .004, 1.70)), Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))), .60, .42, "landscape")      # centred on its strip of wall: the opening to the kitchen starts at 2.15
     g.obj("INT_window_view", coll, HM)
     g = geo()                                                 # dining nook
-    x, y = 6.30, 2.74
+    x, y = 6.30, 2.99                                        # on the line from the armchair through the opening of the screen
     f = M("rosewood")
-    g.lathe([(.0001, .745), (.43, .745), (.44, .735), (.43, .720), (.0001, .715)], f, 44, T(x, y, 0)); g.lathe([(.045, .72), (.035, .50), (.055, .30), (.04, .12), (.17, .03), (.18, 0)], f, 24, T(x, y, 0))
-    bent_chair(g, T(x - .02, y + .52, 0) @ Rz(0)); bent_chair(g, T(x - .02, y - .52, 0) @ Rz(180))
-    jar(g, x, y, .746, .17, False); twigs(g, x, y, .89, 5, 11, .30)
-    scroll(g, frame(Vector((7.346, y, 1.52)), Vector((0, -1, 0)), Vector((1, 0, 0)), Vector((0, 0, 1))), 1.24, .66, "landscape")
+    g.lathe([(.0001, .745), (.40, .745), (.41, .735), (.40, .720), (.0001, .715)], f, 44, T(x, y, 0)); g.lathe([(.045, .72), (.035, .50), (.055, .30), (.04, .12), (.17, .03), (.18, 0)], f, 24, T(x, y, 0))
+    for by, a in ((3.23, -38), (2.59, 38)):                   # two bentwood chairs, bows towards whoever looks in, seats turned 38 degrees to the table
+        c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
+        bent_chair(g, T(5.75 + .2 * c, by + .2 * s, 0) @ Rz(a + 90) @ S(.93))
+    vase(g, x, y, .746, .20); twigs(g, x, y, .905, 5, 19, .36, 1.35)
+    scroll(g, frame(Vector((7.346, 3.32, 1.38)), Vector((0, -1, 0)), Vector((1, 0, 0)), Vector((0, 0, 1))), .88, .40, "landscape", hung=False)
     g.cyl((x, y, 1.92), (x, y, CL), .004, M("cable"), 6); g.lathe([(.05, CL - .03), (.045, CL)], M("brass"), 20, T(x, y, 0)); g.lathe([(.016, 1.92), (.034, 1.89), (.030, 1.86)], M("brass"), 20, T(x, y, 0))
-    n = 56
-    P = [[((.034 + .125 * math.sin(math.pi * min(1, t * .62 + .02)) ** .8) * (1 + .03 * math.cos(14 * 2 * math.pi * i / n)) * math.cos(2 * math.pi * i / n), (.034 + .125 * math.sin(math.pi * min(1, t * .62 + .02)) ** .8) * (1 + .03 * math.cos(14 * 2 * math.pi * i / n)) * math.sin(2 * math.pi * i / n), 1.86 - .16 * t) for t in np.linspace(0, 1, 10)] for i in range(n)]
-    g.grid(P, M("shade_milk"), closed_u=True, M=T(x, y, 0))
+    n = 60                                                   # small amber cone, open below
+    P = [[((.036 + .082 * t ** .85) * (1 + .018 * math.cos(15 * 2 * math.pi * i / n) * t) * math.cos(2 * math.pi * i / n), (.036 + .082 * t ** .85) * (1 + .018 * math.cos(15 * 2 * math.pi * i / n) * t) * math.sin(2 * math.pi * i / n), 1.865 - .125 * t) for t in np.linspace(0, 1, 10)] for i in range(n)]
+    g.lathe([(.0001, 1.752), (.020, 1.758), (.027, 1.780), (.022, 1.806), (.012, 1.822)], M("lamp_core"), 20, T(x, y, 0))
+    g.grid(P, M("shade_amber"), closed_u=True, M=T(x, y, 0), uv=[[(i / n, t) for t in np.linspace(0, 1, 10)] for i in range(n + 1)])
     g.obj("INT_nook", coll, HM)
 
 
@@ -729,9 +782,9 @@ def foyer(coll):
     g.grid(P, M("umb_black"))
     g.obj("INT_foyer_console", coll, HM)
     g = geo()
-    sconce_down(g, T(hw, 1.64, 1.66) @ Rz(-90))
+    sconce_down(g, T(hw, 1.81, 1.66) @ Rz(-90))
     g.lathe([(.150, CL), (.152, CL - .018), (.140, CL - .026)], M("brass"), 28, T(-1.36, 1.35, 0)); g.lathe([(.138, CL - .020), (.130, CL - .060), (.085, CL - .092), (.0001, CL - .102)], M("shade_corridor"), 28, T(-1.36, 1.35, 0))
-    plaque(g, T(-1.715, W.FOYER[0] + .012, 1.60) @ Rz(180), "fu", .215)      # beside the wide opening
+    plaque(g, T(-1.745, W.FOYER[0] + .012, 1.56) @ Rz(180), "fu", .150)      # beside the wide opening
     globe(g, .36, 1.95, 2.24)
     g.obj("INT_foyer_lights", coll, HM)
     lamp_bulbs(coll, "INT_foyer_lamp")
@@ -740,11 +793,11 @@ def foyer(coll):
 def rear_room(coll):
     rx0, ry0, rx1, ry1 = W.REAR
     g = geo()                                                 # radio cabinet and landscape left of the arch
-    cabinet(g, T(1.62, 3.87, 0) @ Rz(180), .80, .36, .78, [(1.0, "cc")], legs=.16)
-    P = [[(1.27 + .70 * i / 12, 3.70 + .36 * j / 8, .7825 - (.12 * max(0, (j - 7)) if j > 7 else 0)) for j in range(9)] for i in range(13)]
+    cabinet(g, T(1.58, 3.87, 0) @ Rz(180), .80, .36, .78, [(1.0, "cc")], legs=.16)
+    P = [[(1.23 + .70 * i / 12, 3.70 + .36 * j / 8, .7825 - (.12 * max(0, (j - 7)) if j > 7 else 0)) for j in range(9)] for i in range(13)]
     g.grid(P, M("lacework"), uv=[[(i / 12, 1 - .7 * j / 8) for j in range(9)] for i in range(13)])
-    ginger_jar(g, 1.86, 3.86, .784, .30); radio(g, T(1.47, 3.87, .784) @ Rz(180))
-    scroll(g, frame(Vector((1.64, ry0 + .004, 1.62)), Vector((-1, 0, 0)), Vector((0, -1, 0)), Vector((0, 0, 1))), .72, .50, "landscape")
+    ginger_jar(g, 1.82, 3.86, .784, .30); radio(g, T(1.43, 3.87, .784) @ Rz(180))
+    scroll(g, frame(Vector((1.58, ry0 + .004, 1.60)), Vector((-1, 0, 0)), Vector((0, -1, 0)), Vector((0, 0, 1))), .62, .46, "landscape", hung=False)
     m = T(1.40, 5.50, 0) @ Rz(222)                             # cane chair with a floral cushion
     bent_chair(g, m)
     pts = [[(x, y, .47 + .045 * max(0, (1 - abs(x / .18) ** 3) * (1 - abs(y / .18) ** 3)) ** .5) for y in np.linspace(-.18, .18, 9)] for x in np.linspace(-.18, .18, 9)]

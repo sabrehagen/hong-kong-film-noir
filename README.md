@@ -1,25 +1,25 @@
 # Hong Kong Film Noir — Deterministic Blender 5.3.1 POV Film & Multi-Model Hill Climbing
 
-An unbroken **60-second (`1,800 frames`, `30 fps`, `1920×1080`) first-person POV film** built **100% programmatically in Python for Blender 5.3.1 Cycles** *(historical `Neon R9.5–R12` and `Opus-R0`–`Opus-R10` rounds ran on Blender 5.2.6 LTS, with the active production pipeline upgraded to **Blender 5.3.1** to unlock Cycles Glass Dispersion, Rough Anisotropic Glass, improved thin-triangle baking, and the Compositor Effects Stack)* — following a private detective leaving a dimly lit Oriental heritage Kowloon apartment (`#408`) at night, stepping out into a rain-drenched Mong Kok neon street bustling with Crown Comfort taxis, hawker stalls, and umbrella crowds, and walking back indoors.
+An unbroken **60-second (`1,800 frames`, `30 fps`, `1920×1080`) first-person POV film** built **100% programmatically in Python for Blender 5.3.1 Cycles** *(historical `Neon R9.5–R12` and `Opus-R0`–`Opus-R10` rounds ran on Blender 5.2.6 LTS; starting with `Opus-R11`, the active production pipeline runs natively on **Blender 5.3.1 `6dba84d904e6`**, unlocking Cycles Glass Dispersion, Rough Anisotropic Glass, Adaptive Micropolygon Displacement, and the Compositor Effects Stack)* — following a private detective leaving a dimly lit Oriental heritage Kowloon apartment (`#408`) at night, stepping out into a rain-drenched Mong Kok neon street bustling with Crown Comfort taxis, hawker stalls, and umbrella crowds, and walking back indoors.
 
-Every stage of this project — from the original [`backyard-pov`](https://github.com/RezAIT00/agent-demos/tree/main/prompts/backyard-pov) adaptation and `GPT-6.3-Astra` Gold References through 12 rounds of the Neon track, a clean-sheet rebuild by `Claude Opus 5.6 (xhigh)`, a **3-family reasoning-tier judge calibration study**, human-eye & whole-scene systemic audits, spatial Film Noir audio, open-source rendering evaluations (`OpenDRT`, `Camera Shakify`), and full Python engineering architecture documentation — is archived chronologically as inspectable Pull Requests (**PR #1 → PR #16**, continuing with auto-merged PRs for `Opus-R11+`).
+Every stage of this project — from the original [`backyard-pov`](https://github.com/RezAIT00/agent-demos/tree/main/prompts/backyard-pov) adaptation and `GPT-6.3-Astra` Gold References through 12 rounds of the Neon track, a clean-sheet rebuild by `Claude Opus 5.6 (xhigh)`, a **3-family reasoning-tier judge calibration study**, human-eye & whole-scene systemic audits, Qwen3-TTS spatial Film Noir audio, `Opus-R11` native on Blender 5.3.1, and the unanimous 4-agent **Open-Source Ecosystem Breakout Blueprint** — is archived chronologically as inspectable Pull Requests (**PR #1 → PR #19**, continuing with auto-merged PRs for `Opus-R12+`).
 
 ---
 
-## Visual Showcase — Gold References vs. Latest Build (`Opus-R10`)
+## Visual Showcase — Gold References vs. Latest Build (`Opus-R11`, Blender 5.3.1)
 
 ### Exterior Mong Kok Street (6 Hero Shots)
-| Locked Exterior Gold Reference (`GPT-6.3-Astra medium`, `hk_v2`) | Latest Calibrated Build (`Opus-R10`, `1920×1080 @ 128 spp`) |
+| Locked Exterior Gold Reference (`GPT-6.3-Astra medium`, `hk_v2`) | Latest Calibrated Build (`Opus-R11`, Blender 5.3.1, `1920×1080 @ 256 spp`) |
 | :---: | :---: |
-| ![Exterior Gold Reference](docs/references/hk_v2/contact_sheet.jpg) | ![Opus-R10 Exterior Contact Sheet](docs/rounds/opus-r10/contact_sheet.jpg) |
+| ![Exterior Gold Reference](docs/references/hk_v2/contact_sheet.jpg) | ![Opus-R11 Exterior Contact Sheet](docs/rounds/opus-r11/contact_sheet.jpg) |
 
 ### Oriental Heritage `#408` Interior (4 Hero Shots)
-| Locked Interior Gold Reference (`GPT-6.3-Astra medium`, `hk_interior_v1`) | Latest Calibrated Build (`Opus-R10`, `1920×1080 @ 128 spp`) |
+| Locked Interior Gold Reference (`GPT-6.3-Astra medium`, `hk_interior_v1`) | Latest Calibrated Build (`Opus-R11`, Blender 5.3.1, `1920×1080 @ 256 spp`) |
 | :---: | :---: |
-| ![Interior Gold Reference](docs/references/hk_interior_v1/contact_sheet.jpg) | ![Opus-R10 Interior Contact Sheet](docs/rounds/opus-r10/interior_contact_sheet.jpg) |
+| ![Interior Gold Reference](docs/references/hk_interior_v1/contact_sheet.jpg) | ![Opus-R11 Interior Contact Sheet](docs/rounds/opus-r11/interior_contact_sheet.jpg) |
 
-### 1:1 100%-Zoom Surface Realism Crops (`Gold` Left vs. `Opus-R10` Right)
-![Opus-R10 1:1 Surface Realism Crops](docs/rounds/opus-r10/surface_crops_1to1.jpg)
+### 1:1 100%-Zoom Surface Realism Crops (`Gold` Left vs. `Opus-R11` Right)
+![Opus-R11 1:1 Surface Realism Crops](docs/rounds/opus-r11/surface_crops_1to1.jpg)
 
 ### 6-Second Pedestrian Walking GPU Preview (`f1030–f1209`) & `OpenDRT v1.0.0` vs. `AgX` A/B Test
 | 6s Dual-RTX-4090 Walking Stride Strip (`Opus-R10`) | `OpenDRT v1.0.0 Umbra` vs. `AgX Punchy` vs. `R10 Custom` |
@@ -54,11 +54,11 @@ Before writing scene geometry, we generated and iteratively critiqued photoreali
 
 ## 3. Engineering Architecture & Build Flow (`opus_build/`)
 
-After a 12-round Neon track (`v2-R1` → `v2-R12`) established modern Blender 5.2.6 engineering practices (slashing `20,990 → 2,327` objects via Geometry Nodes, Zstd compression, and `0` raytraced shader AO), we ran a clean-sheet benchmark where **`Claude Opus 5.6 (xhigh)`** built a fresh modular generator under [`opus_build/`](opus_build/) from scratch. After 2 hill-climb rounds (`Opus-R2`), the clean-sheet architecture beat 12-round Neon **unanimously 3–0** (`7.94` vs `7.39` Visual; `9.43` vs `9.25` Technical) and became the sole production codebase (**46 Python modules + 4 Bash orchestrators = 12,303 LOC**, plus **685 LOC** in [`audio/build_noir_audio.py`](audio/build_noir_audio.py)).
+After a 12-round Neon track (`v2-R1` → `v2-R12`) established modern Blender 5.2.6 engineering practices (slashing `20,990 → 2,327` objects via Geometry Nodes, Zstd compression, and `0` raytraced shader AO), we ran a clean-sheet benchmark where **`Claude Opus 5.6 (xhigh)`** built a fresh modular generator under [`opus_build/`](opus_build/) from scratch. After 2 hill-climb rounds (`Opus-R2`), the clean-sheet architecture beat 12-round Neon **unanimously 3–0** (`7.94` vs `7.39` Visual; `9.43` vs `9.25` Technical) and became the sole production codebase (**47 Python modules + 4 Bash orchestrators = 12,746 LOC**, plus **760 LOC** in [`audio/build_noir_audio.py`](audio/build_noir_audio.py)).
 
 ### Diagram 1 — Deterministic 6-Layer Python-to-Film Build & Render Pipeline
 
-Every build runs headlessly through [`opus_build/render/final.sh`](opus_build/render/final.sh) with zero manual Blender GUI state. Once `publish/master.blend` is assembled, GPU rendering, exposure pre-metering, sign-rear proof, and the 1,800-frame CPU BVH collision audit all execute **concurrently** *(diagrams are rendered deterministically to 2400px HiDPI PNGs by [`scripts/generate_diagrams.py`](scripts/generate_diagrams.py) for guaranteed crisp display on GitHub Mobile, Desktop, Light Mode, and Dark Mode)*:
+Every build runs headlessly through [`opus_build/render/final.sh`](opus_build/render/final.sh) with zero manual Blender GUI state. Once `publish/master.blend` is assembled, GPU rendering, exposure pre-metering, sign-rear proof, and the 1,800-frame CPU BVH collision audit all execute **concurrently** *(diagrams are rendered deterministically to 2200px HiDPI PNGs by [`scripts/generate_diagrams.py`](scripts/generate_diagrams.py) for guaranteed crisp display on GitHub Mobile, Desktop, Light Mode, and Dark Mode)*:
 
 ![Deterministic 6-Layer Python-to-Film Engineering Pipeline](docs/diagrams/engineering_pipeline.png)
 
@@ -203,21 +203,21 @@ flowchart TD
 
 </details>
 
-### Engine Upgrade: Blender 5.2.6 LTS → Blender 5.3.1
-Historical tracks (`Neon R9.5–R12` and `Opus-R0`–`Opus-R10`) were built and audited on **Blender 5.2.6 LTS**. The active production pipeline upgrades to **Blender 5.3.1** (verified locally for cutover immediately after `Opus-R11`), unlocking:
-- **Cycles Glass Dispersion & Rough Anisotropic Glass:** Authentic chromatic light refraction through rain-streaked taxi windshields, wet shopfront vitrines, frosted `#408` wired door glass, and scalloped brass wall sconces.
-- **Improved Thin-Triangle Baking:** Cleaner procedural baking and tangent-space normal fidelity on weathered facades, channel-letter metal returns, and wet road cracks.
-- **Compositor Effects Stack:** Native GPU-accelerated optical halation, glare, and lens-effect modularity directly inside the Blender 5.3.1 pipeline alongside `OpenDRT v1.0.0 Umbra`.
+### Engine Upgrade: Blender 5.2.6 LTS → Blender 5.3.1 (`Opus-R11+`)
+Historical tracks (`Neon R9.5–R12` and `Opus-R0`–`Opus-R10`) were built and audited on **Blender 5.2.6 LTS**. Starting with **`Opus-R11`** (`36f5a979`, `83/83` audit clean), the active production pipeline runs natively on **Blender 5.3.1 (`6dba84d904e6`)**, unlocking the full [`Opus-R12` Open-Source Ecosystem Breakout Blueprint](docs/reports/r12_ecosystem_blueprint.md):
+- **Cycles Adaptive Micropolygon Displacement, Glass Dispersion & Rough Anisotropic Glass:** True 4K/8K EXR/PNG height displacement on wet asphalt, Eco-Pavers, and timber plus chromatic light refraction through rain-streaked taxi windshields, wet shopfront vitrines, frosted `#408` wired door glass, and scalloped brass wall sconces.
+- **Zero-`bpy.ops` Mantaflow OpenVDB Sequences & Improved Thin-Triangle Baking:** Multi-frame turbulent hawker steam and tyre mist plumes plus cleaner tangent-space normal fidelity on weathered facades and channel-letter returns.
+- **Native Optical Compositor Effects Stack:** Physically based Spencer `Fog Glow`, built-in `35 mm Portra 400` `Film Grain`, and `.Halation 3.021` alongside `OpenDRT v1.0.0 Umbra`.
 
 ### Why the Pipeline Is Engineered This Way
-- **Parallel Headless Library Builds (`render/build.py`):** Splitting the scene into `lib_materials.blend` + 12 independent `mod_*.blend` Zstd libraries lets `BUILD_WORKERS=6` headless Blender processes build concurrently (scheduling slowest modules `people`, `canopy`, `atmos`, `nearside`, `farside` first) while keeping `master.blend` assembly down to `~1.3 s`.
-- **18× Faster `--fast` vs. `--gate` Iteration (`Opus-R5+`):** Look-dev rounds run `final.sh --fast` (`~4–6 min` for all 10 `1920×1080 @ 128 spp` stills, sign-rear proof, bounce proof, parallel OIIO grading, 1:1 native-grid crops, and concurrent 1,800-frame CPU BVH audit), reserving full 1,800-frame `854×480` motion-clip rendering (`~66 min`) for `--gate` release candidates.
+- **Parallel Headless Library Builds (`render/build.py`):** Splitting the scene into `lib_materials.blend` + 12 independent `mod_*.blend` Zstd libraries lets `BUILD_WORKERS=6` headless Blender processes build concurrently (scheduling slowest modules `people`, `canopy`, `atmos`, `nearside`, `farside` first) while keeping `master.blend` assembly down to `~1.3–6.2 s`.
+- **18× Faster `--fast` vs. `--gate` Iteration (`Opus-R5+`):** Look-dev rounds run `final.sh --fast` (`~4–9 min` for all 10 `1920×1080 @ 128–256 spp` stills, sign-rear proof, bounce proof, parallel OIIO grading, 1:1 native-grid crops, and concurrent 1,800-frame CPU BVH audit), reserving full 1,800-frame `854×480` motion-clip rendering (`~66 min`) for `--gate` release candidates.
 - **Deterministic AST-Closure Provenance (`core/manifest.py`):** Every `.blend` library, EXR frame stamp, and round scorecard is bound by SHA-256 digests under `fcntl` file locks — preventing silent stale-cache reuse even when a helper module like `modules/taxi.py` or `modules/home.py` is imported by another builder.
-- **Zero-GUI Reproducibility & 82-Check Architectural Hygiene (`checks/audit.py`):** Every mesh, shader, procedural sign, cloth drape, gait curve, and vehicle trajectory lives in git-tracked Python. `audit.py` enforces zero raytraced `ShaderNodeAmbientOcclusion`, zero `ShaderNodeLightPath` tricks, zero drivers, zero coincident Z-fighting faces, `<= 50` lights (`<= 6` diffuse-only fills), end-to-end OIIO decode of every texture, `< 0.12` stop dual-endpoint light continuity (`bounce.py`), and `0` collisions across all 1,800 frames (`checks/sweep.py`).
+- **Zero-GUI Reproducibility & 83-Check Architectural Hygiene (`checks/audit.py`):** Every mesh, shader, procedural sign, cloth drape, gait curve, and vehicle trajectory lives in git-tracked Python. `audit.py` enforces zero raytraced `ShaderNodeAmbientOcclusion`, zero `ShaderNodeLightPath` tricks, zero drivers, zero coincident Z-fighting faces, deceleration-only brake lamp physics, `<= 6` diffuse-only fills, end-to-end OIIO decode of every texture, `< 0.12` stop dual-endpoint light continuity (`bounce.py`), and `0` collisions across all 1,800 frames (`checks/sweep.py`).
 
-### Complete Python & Orchestrator Architecture Reference (`47` Python Files + `4` Bash Scripts, `12,988 LOC`)
+### Complete Python & Orchestrator Architecture Reference (`48` Python Files + `4` Bash Scripts, `13,506 LOC`)
 
-#### 1. Core Contracts, Kinematics, Art & Libraries (`opus_build/core/` — 19 files, `5,204 LOC`)
+#### 1. Core Contracts, Kinematics, Art & Libraries (`opus_build/core/` — 20 files, `5,445 LOC`)
 | File | LOC | Inputs -> Outputs | Architectural Responsibility |
 | :--- | ---: | :--- | :--- |
 | [`core/world.py`](opus_build/core/world.py) | 217 | Pure data (no `bpy`) -> Coordinate contract | Single source of truth for street geometry, `#408` footprint, shot frame indices (`1..1800`), curb/lane coordinates, and resolution (`1920×1080 @ 30 fps`). |
@@ -225,7 +225,8 @@ Historical tracks (`Neon R9.5–R12` and `Opus-R0`–`Opus-R10`) were built and 
 | [`core/signs_data.py`](opus_build/core/signs_data.py) | 124 | Pure data -> Sign specs | Declarative registry of every readable exterior sign, lightbox, and neon tube (`海鮮酒家 / JENEY LOBSTER SEAFOOD`, `金龍酒家`, `永興大押`, shops). |
 | [`core/vendor.py`](opus_build/core/vendor.py) | 37 | Vendored CC0 directories -> File list | Inventories read-only Poly Haven, AmbientCG, grime, MakeHuman (`mpfb`), and OpenVDB inputs for provenance hashing. |
 | [`core/manifest.py`](opus_build/core/manifest.py) | 182 | Python AST + assets -> `publish/manifest.json` | Transitive AST import-closure (`closure()`), SHA-256 tree hashing, `fcntl` stage locks, and EXR/grade invalidation (`RENDER_CODE` vs `GRADE_CODE`). |
-| [`core/gait.py`](opus_build/core/gait.py) | 339 | Pure `numpy` -> Camera & foot curves | Computes 1,800-frame POV camera path, vestibulo-ocular stabilization, gaze-led saccadic turns, seated-to-standing curve, 12 physiological blinks, and zero-slide footstep planner. |
+| [`core/gait.py`](opus_build/core/gait.py) | 350 | Pure `numpy` -> Camera & foot curves | Computes 1,800-frame POV camera path, vestibulo-ocular stabilization, gaze-led saccadic turns, seated-to-standing curve, 12 physiological blinks, and zero-slide footstep planner. |
+| [`core/shake.py`](opus_build/core/shake.py) | 58 | `assets/shake/walk.json` -> Micro-motion | Applies CC0 `camera_shakify` hand-held walking optical micro-motion onto the POV camera trajectory while preserving hero-shot framing. |
 | [`core/drive.py`](opus_build/core/drive.py) | 124 | Pure `numpy` -> Vehicle kinematics | `C2`-smooth rear-axle trajectory solver & body yaw/pitch kinematics ensuring `< 0.1°` max rear-axle slip for moving street traffic. |
 | [`core/timeline.py`](opus_build/core/timeline.py) | 46 | `core/gait.py` -> `camera_timeline.json` | Exports frame-accurate beats, door swing, indoor/outdoor transition, footsteps, and look-down timestamps for `audio/build_noir_audio.py`. |
 | [`core/geo.py`](opus_build/core/geo.py) | 355 | `numpy` arrays -> `bpy` mesh datablocks | High-speed vectorized vertex/face/UV/normal accumulator and F-curve animation helpers (zero slow `bpy.ops` mesh edits). |
@@ -274,7 +275,7 @@ Historical tracks (`Neon R9.5–R12` and `Opus-R0`–`Opus-R10`) were built and 
 | [`checks/sweep.py`](opus_build/checks/sweep.py) | 345 | Stage 5 (1,800f BVH) | Single stride-1 pass over all 1,800 frames checking vehicle/pedestrian/umbrella/crate/door/POV BVH collisions, `0.000 mm` look-down foot slide, rear-axle slip, camera clearance, and `533/533` hero-sign visibility rays. |
 | [`checks/report.py`](opus_build/checks/report.py) / [`crops.py`](opus_build/checks/crops.py) | 55 / 88 | Stage 5 (Visual QA) | Validates EXRs, computes Gold-vs-render `photometrics.json`, composites exterior & interior contact sheets, and cuts native-grid 1:1 100%-zoom surface realism crops (`surface_crops_1to1.jpg`). |
 | [`checks/motion.py`](opus_build/checks/motion.py) / [`record.py`](opus_build/checks/record.py) | 102 / 24 | Stage 5 (`--gate` & Provenance) | Verifies temporal flicker (`< 2%`) and blink timing across 1,800 graded frames in `--gate` mode, and stamps final SHA-256 hashes of stills, clips, and audit results into `publish/manifest.json`. |
-| [`audio/build_noir_audio.py`](audio/build_noir_audio.py) | 685 | Spatial Audio Mastering | Generates Kokoro ONNX Film Noir VO (Hungarian `Jeney` `jˈɛnɛiː`), mixes 36 CC0/PD Hong Kong field recordings synced 1:1 to `camera_timeline.json`, and masters via two-pass `ffmpeg` EBU R128 (`-16.0 LUFS`). |
+| [`audio/build_noir_audio.py`](audio/build_noir_audio.py) | 760 | Spatial Audio Mastering | Generates `Qwen3-TTS-12Hz-1.7B` (VoiceDesign + Base; Kokoro fallback) Film Noir VO (Hungarian `Jeney`), mixes 36 CC0/PD Hong Kong field recordings synced 1:1 to `camera_timeline.json`, and masters via two-pass `ffmpeg` EBU R128 (`-16.0 LUFS`). |
 
 ---
 
@@ -305,6 +306,7 @@ Top-tier judges uncovered raw pixel proof of `海鮮酒家` red-neon green-chann
 Human-eye review caught structural realism gaps that aggregate metrics masked:
 - **After `Opus-R4`:** Flagging CG-smooth flat surfaces prompted the automated flat-surface micro-texture detector, the 9-panel 1:1 surface crop sheet, 34 new CC0 grime/4K-fabric packs, OpenVDB steam, and the `285 m` street canyon.
 - **After `Opus-R9`:** 8 detailed human-eye observations were independently audited across all 3 top-tier judges with **24/24 verified (`0` Disagree)**, expanded into a **Whole-Scene Systemic Audit (Classes 1–5)** across all 10 shots, and paired with `GPT-6.3-Astra (high)`'s **Exterior & Interior Blender 5.2.6 Photorealism Blueprints (A & B)**.
+- **After `Opus-R11` ([`Opus-R12` Open-Source Ecosystem Breakout Blueprint](docs/reports/r12_ecosystem_blueprint.md)):** When `Opus-R11` achieved strong `#408` Interior (`+0.13`) and Axis B (`+0.07`) gains on Blender 5.3.1 but plateaued at `8.08 → 8.10` combined visual due to wet-road reflection collapse and static spray flipbooks, all 3 top-tier judges + the Open-Source Ecosystem Scout unanimously converged on a 5-pillar breakout plan: flat meshed puddles + Cycles 5.3.1 Adaptive Micropolygon Displacement (4K/8K CC0 EXR/PNG), zero-`bpy.ops` Mantaflow multi-frame OpenVDB steam/spray, MPFB2/MakeHuman CC0 `.mhclo` garments + crisp self-colliding cloth, 15–21 Poly Haven 4K CC0 street/`#408` models, and Blender 5.3.1's native optical compositor (`Fog Glow` + `35 mm Portra 400`).
 
 ---
 
@@ -323,7 +325,7 @@ Human-eye review caught structural realism gaps that aggregate metrics masked:
 | **`v2-R11`** | Dec 25 `00:35–01:30` | `55.3 min` | `49.1 s` | Tri-Judge *(lower)* | `7.26` (`-0.09`) | `9.02` (`+0.65`) | Zstd (`56.7 MB`), `shader_ao = 0`, 435 instanced ACs, rear proof | PR #2 |
 | **`v2-R12`** | Dec 25 `01:30–02:20` | `50.5 min` | `50.3 s` | Tri-Judge *(lower)* | **`7.39`** (`+0.13`) | **`9.25`** (`+0.23`) | `44` lights (`5` diff-only), `444` mats, `48.2 MB` Zstd (Benchmark Baseline) | PR #2 |
 
-### Track B — Clean-Sheet `Claude Opus 5.6 (xhigh)` Track (`Opus-R0` → `Opus-R10` on Blender 5.2.6 LTS; Active Pipeline Upgraded to Blender 5.3.1)
+### Track B — Clean-Sheet `Claude Opus 5.6 (xhigh)` Track (`Opus-R0` → `Opus-R10` on Blender 5.2.6 LTS; `Opus-R11+` Native on Blender 5.3.1)
 
 | Round | Date (`+1100`) | Wall-Clock Time | `final.sh` / Sweep | Judge Panel & Rubric | Exterior / Interior / **Combined Vis (`Δ`)** | **Axis B Tech (`Δ`)** | Key Breakthroughs | PR |
 | :--- | :--- | :---: | :---: | :--- | :---: | :---: | :--- | :---: |
@@ -340,8 +342,11 @@ Human-eye review caught structural realism gaps that aggregate metrics masked:
 | **`Opus-R9`** | Dec 26 `11:30–14:25` | `174.2 min` | `--fast` **`402 s`** / `101.3 s` | **Top-Tier Blind (`hi/xhi/XHi`)** | `8.00` / `7.80` / **`7.93`** (`+0.20`) | **`8.97`** (`+0.19`) | Crimson channel neon (`G/R 0.25–0.32`), shadow rescue, stitched boots, working hawker | PR #12 |
 | **`Opus-R10`** | Dec 26 `14:25–16:48` | `142.6 min` | `--fast` **`297 s`** / `130.2 s` | **Top-Tier Blind (`hi/xhi/XHi`)** | **`8.13`** / **`7.99`** / **`8.08`** (`+0.15`) | **`9.18`** (`+0.21`) | Wet crimson road reflections, real glass sconces, plum wallpaper, AST closure (`82/82`) | PR #13 |
 | **Audits & Ecosystem** | Dec 26 `15:55–17:30` | `~95 min` | 6s GPU clip + OCIO A/B | **Top-Tier Blind (`24/24`)** | `24/24` verified *(0 disagree)* | `Blueprints A/B` | Human-eye & Classes 1–5 systemic audits, 6s walking clip, `OpenDRT Umbra` & `Camera Shakify` | PR #14 |
-| **Architecture Docs** | Dec 26 `17:56` | `—` | *(documentation)* | — | — | — | Full Python module architecture (`12,988 LOC`) & engineering build-flow reference in `README.md` | PR #15 |
-| **HiDPI Diagrams & 5.3.1** | Dec 26 `18:06` | `—` | *(diagrams + docs)* | — | — | — | Replaced inline Mermaid with 3 deterministic 2400px HiDPI PNG diagrams (`docs/diagrams/`) & updated active engine docs to **Blender 5.3.1** | PR #16 |
+| **Architecture Docs** | Dec 26 `17:56` | `—` | *(documentation)* | — | — | — | Full Python module architecture (`12,988 LOC`) & engineering build-flow reference in `README.md` | [PR #15](https://github.com/sabrehagen/hong-kong-film-noir/pull/15) |
+| **HiDPI Diagrams & 5.3.1** | Dec 26 `18:06` | `—` | *(diagrams + docs)* | — | — | — | Replaced inline Mermaid with 3 deterministic HiDPI PNG diagrams (`docs/diagrams/`) & Blender 5.3.1 engine docs | [PR #16](https://github.com/sabrehagen/hong-kong-film-noir/pull/16) |
+| **Editorial Diagrams** | Dec 26 `19:11` | `—` | *(diagrams)* | — | — | — | Human-friendly light-editorial redesign of `FIG. 01–03` architecture diagrams (`GPT-6.3-Astra medium`) | [PR #17](https://github.com/sabrehagen/hong-kong-film-noir/pull/17) |
+| **Qwen3-TTS Noir VO** | Dec 26 `19:18` | `—` | *(audio upgrade)* | — | — | — | Upgraded detective voiceover to `Qwen3-TTS-12Hz-1.7B` (`VoiceDesign` + `Base` speaker-locked clone) | [PR #18](https://github.com/sabrehagen/hong-kong-film-noir/pull/18) |
+| **`Opus-R11` (5.3.1)** | Dec 26 `17:24–20:20` | `~185 min` | `--fast` **`528 s`** (`256 spp`) / `99.3 s` | **Top-Tier Blind (`hi/xhi/XHi`)** | `8.10` / **`8.11`** (`+0.13`) / **`8.10`** (`+0.02`) | **`9.25`** (`+0.07`) | **Native Blender 5.3.1 (`83/83` clean):** `#408` nook (`i01` `8.50`), boot fix (`f0744`), Shot `03` `8.83`, `camera_shakify`, brake lamps + [`Opus-R12` Ecosystem Blueprint](docs/reports/r12_ecosystem_blueprint.md) | [PR #19](https://github.com/sabrehagen/hong-kong-film-noir/pull/19) |
 
 > **Where time goes in a modern `--fast` round (`~135–160 min`):** GPU rendering is *not* the bottleneck! `final.sh --fast` takes just **4–7 min (~4%)** on dual RTX 4090s; ~63% is `Claude Opus 5.6 (xhigh)` deep reasoning & 20-file edits, ~20% is internal WIP test/audit reruns, and ~13% (`~18–24 min`) is the parallel 3-family top-tier blind judge panel (governed by `Gemini Neon XHigh`).
 
@@ -354,7 +359,7 @@ Human-eye review caught structural realism gaps that aggregate metrics masked:
 - **Color Pipeline Evaluation (`OpenDRT` vs. `AgX`):** Benchmarking MIT-licensed [`jedypod/open-display-transform`](https://github.com/jedypod/open-display-transform) (`OpenDRT v1.0.0 Umbra Rec.1886`) against Blender's built-in `AgX Punchy` and `R10 Custom` via `PyOpenColorIO` confirmed `OpenDRT Umbra` preserves crisp high-dynamic-range night neon without milky bloom veils or `#408` wood shadow crush (`i03 p10 = 14` vs Gold `12`).
 
 ### Spatial Film Noir Voiceover & CC0/PD Hong Kong Soundscape ([`audio/build_noir_audio.py`](audio/build_noir_audio.py))
-- **Voiceover:** Local Kokoro ONNX neural TTS blending **`0.78 * am_onyx + 0.22 * bm_george`** with vintage ribbon-mic EQ, dark-room plate reverb, gentle sidechain ducking, and the user-refined smooth Hungarian pronunciation **`{"Jeney": "jˈɛnɛiː"}`** (*Ye-ne-ii*, evenly stressed).
+- **Voiceover (`--vo-engine qwen3` default, PR #18):** Upgraded to local **`Qwen3-TTS-12Hz-1.7B-VoiceDesign` + `1.7B-Base`** speaker-locked gravelly Film Noir detective voiceover with 24 kHz studio ribbon-mic EQ, dark-room plate reverb, gentle sidechain ducking, and smooth Hungarian pronunciation of `"Jeney"` (retaining Kokoro ONNX `0.78 * am_onyx + 0.22 * bm_george` as `--vo-engine kokoro` fallback).
 - **36 Ear-Verified CC0 / Public Domain Field Recordings ([`audio/cc0_library/SOURCES_LICENSE.json`](audio/cc0_library/SOURCES_LICENSE.json)):** Real Hong Kong / Tai Kok Tsui / Asian rain, storm drain, wet tyre pass-bys, Kowloon horns, Cantonese street chatter (stereo-panned passing trajectories), hawker ambience, indoor-to-outdoor rain transitions, wooden door latch/creak foley, and frame-locked footsteps synced 1:1 to `camera_timeline.json`.
 - **Mastering:** Two-pass `ffmpeg` EBU R128 loudness normalization to **`-16.0 LUFS` / `-1.5 dBTP`** (`48 kHz`, 24-bit stereo).
 
@@ -372,30 +377,30 @@ Human-eye review caught structural realism gaps that aggregate metrics masked:
 
 ### Rebuild, Audit & Render Hero Stills (`opus_build/`)
 ```bash
-# Fast look-dev pass (10x 1920x1080 @ 128 spp stills + rear proof + 1:1 crops + 82-check 1800f audit, ~5 min on dual 4090s)
-opus_build/render/final.sh r10 --fast
+# Fast look-dev pass (10x 1920x1080 @ 256 spp stills + rear proof + 1:1 crops + 83-check 1800f audit on dual 4090s)
+opus_build/render/final.sh r11 --fast
 
 # Full release gate pass (adds 1,800-frame motion stability & blink detection checks)
-opus_build/render/final.sh r10 --gate
+opus_build/render/final.sh r11 --gate
 
 # Build the 60-second spatial Film Noir + CC0 Hong Kong stereo soundtrack synced to camera_timeline.json
 python3 audio/build_noir_audio.py \
   --timeline docs/rounds/opus-r10/camera_timeline.json \
-  --out audio/mix_noir_opus_r10.wav
+  --out audio/mix_noir_opus_r11.wav
 ```
 
 ---
 
-## 8. Ongoing Pull Request Workflow (`Opus-R11+`)
+## 8. Ongoing Pull Request Workflow (`Opus-R12+`)
 
-Every future hill-climbing round (`Opus-R11`, `Opus-R12`, ...) follows a standardized, auditable PR workflow using [`scripts/create_round_pr.sh`](scripts/create_round_pr.sh):
+Every future hill-climbing round (`Opus-R12`, `Opus-R13`, ...) follows a standardized, auditable PR workflow using [`scripts/create_round_pr.sh`](scripts/create_round_pr.sh):
 
 ```bash
-# Example: archive, open, and auto-merge Opus-R11 once its 3 top-tier blind judges finish
+# Example: archive, open, and auto-merge Opus-R12 once its 3 top-tier blind judges finish
 ./scripts/create_round_pr.sh \
-  --round opus-r11 \
-  --title "Stage 17: Opus-R11 — Undulating Ground, Deceleration Brake Lights, OpenDRT & Blueprints A/B" \
-  --body-file docs/prs/pr_17_opus_r11.md \
+  --round opus-r12 \
+  --title "Stage 20: Opus-R12 — Open-Source Ecosystem Photorealism Breakout on Blender 5.3.1" \
+  --body-file docs/prs/pr_20_opus_r12.md \
   --auto-merge
 ```
 
@@ -410,24 +415,24 @@ hong-kong-film-noir/
 ├── CONTRACT.md                    # Core POV film rules & coordinate contract
 ├── README.md                      # Methodology, calibration study, full history & reproduction guide
 ├── opus_build/                    # Clean-sheet modular Blender 5.3.1 / 5.2.6 LTS Python pipeline
-│   ├── core/                      # World, camera rig, gait, vehicle drive, shaders, art, AST manifest
+│   ├── core/                      # World, camera rig, gait, shake, drive, shaders, art, AST manifest
 │   ├── modules/                   # Linked scene builders (home, interior, ground, canopy, taxi, buses, people, atmos, body...)
-│   ├── checks/                    # 82-check audit, 1,800f BVH sweep, native-grid 1:1 crops, motion QA
+│   ├── checks/                    # 83-check audit, 1,800f BVH sweep, native-grid 1:1 crops, motion QA
 │   ├── post/                      # OIIO linear EXR grading & exposure schedule
 │   └── render/                    # final.sh (--fast/--gate), dual-GPU OptiX shooter, metering, bounce proofs
 ├── audio/
-│   ├── build_noir_audio.py        # Kokoro Noir VO (Hungarian Jeney) + 36 CC0/PD spatial HK soundscape builder
+│   ├── build_noir_audio.py        # Qwen3-TTS (Kokoro fallback) Noir VO + 36 CC0/PD spatial HK soundscape builder
 │   └── cc0_library/SOURCES_LICENSE.json
 ├── assets/                        # CC0 Poly Haven / AmbientCG provenance READY.json manifests (binaries gitignored)
 ├── core/, work/, post/, render/   # Historical Neon track scripts (v2-R9.5 → v2-R12, Blender 5.2.6 LTS)
 ├── docs/
-│   ├── diagrams/                  # Deterministic 2400px HiDPI PNG architecture & judging flow diagrams
+│   ├── diagrams/                  # Deterministic 2200px HiDPI PNG editorial architecture & judging flow diagrams
 │   ├── references/                # Astra Gold References (hk_v2 exterior, hk_interior_v1 #408, hk_v1, approved)
-│   ├── rounds/                    # Contact sheets, interior sheets, 1:1 crops, rear proofs, metrics & walking strip
-│   ├── reports/                   # R8 3-Family Calibration Study & R9 Human-Eye / Systemic / Blueprints Report
-│   └── prs/                       # Full markdown PR bodies (PR #1 → PR #16+) + manifest.json
+│   ├── rounds/                    # Contact sheets, interior sheets, 1:1 crops, rear proofs, metrics (Opus-R0 → R11)
+│   ├── reports/                   # R8 Calibration Study, R9 Human-Eye/Systemic Report, R12 Ecosystem Breakout Blueprint
+│   └── prs/                       # Full markdown PR bodies (PR #1 → PR #19+) + manifest.json
 └── scripts/
-    ├── generate_diagrams.py       # Deterministic 2x-supersampled HiDPI PNG architecture diagram generator
+    ├── generate_diagrams.py       # Deterministic 2x-supersampled HiDPI PNG editorial diagram generator
     ├── publish_prs.sh             # Account-guarded sequential historical PR publisher
-    └── create_round_pr.sh         # Standardized auto-merge PR helper for Opus-R11+
+    └── create_round_pr.sh         # Standardized auto-merge PR helper for Opus-R12+
 ```

@@ -6,10 +6,10 @@ heading is ever given, never pitch or roll.
 """
 import math, random
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Vector
 from core import world as W
-from core.geo import Geo, T, Rz, S
-from core.kit import Parts, cable, channel_letters, place, sign, spec, truss
+from core.geo import Geo, T, Rz, S, frame
+from core.kit import Parts, cable, channel_letters, place, regas, sign, spec, truss
 from core.mats import M
 
 SEAFOOD = dict(loc=(2.25, 12.20, 4.36), face=-113.0, k=.87)
@@ -36,7 +36,7 @@ def ring(r, n=48):
 
 
 def ngaap_tubes(g, x, y, k):
-    channel_letters(g, spec("ngaap")["tubes"], -.002, .040, k, (x, y))
+    channel_letters(g, "ngaap", -.002, .040, k, (x, y))
 
 
 def coin():
@@ -45,7 +45,7 @@ def coin():
     gl = M("gold_leaf")
     R = .82
     from mathutils import noise
-    g.lathe([(R - .05, .035), (R, .04), (R + .02, 0), (R + .02, -.16), (.0001, -.16)], gl, 96)
+    g.lathe([(R - .05, .010), (R - .01, .014), (R + .02, 0), (R + .02, -.16), (.0001, -.16)], gl, 96)
     bt = np.array([(x, y + .34) for x, y in smooth(bat(.66), 5)])
     e0, e1 = bt, np.roll(bt, -1, 0)
     na, nr = 560, 150                                          # beaten disc: dents, a raised bat and the cash-coin boss, all one skin
@@ -65,27 +65,27 @@ def coin():
         d1, d2 = noise.voronoi(w)[0][:2]
         return .017 * min(1, d1 / .75) ** 2 - .006 * math.exp(-((d2 - d1) / .10) ** 2) + .010 * noise.noise(Vector((x * 3, y * 3, 7)))
     Z = np.array([[beaten(x, y) for x, y in zip(u, v)] for u, v in zip(X, Y)])
-    Z += .034 * rise(Q / (R - .05) * 9 - 8)                     # turned-up edge
+    Z += .012 * rise(Q / (R - .05) * 16 - 15)                   # a low struck rim: it is a flat medallion, not a dish
     ribs = .006 * np.abs(np.sin(np.arctan2(Y - .62, np.abs(X) + 1e-6) * 9))
     Z += np.where(ins, .026 * rise(dist / .040) - ribs * rise(dist / .05), 0)
     qc = np.hypot(X, Y + .34)
-    Z += .030 * rise((.375 - qc) / .015) + .046 * rise((qc - .285) / .02) * rise((.360 - qc) / .02) - .018 * (qc < .285) * rise((.285 - qc) / .02)
+    Z += .012 * rise((.375 - qc) / .010) + .014 * rise((qc - .300) / .012) * rise((.362 - qc) / .012)
     cell = ins[:-1, :-1] & ins[1:, 1:]
     g.grid(np.stack([X, Y, Z], -1), gl, mask=~cell); g.grid(np.stack([X, Y, Z], -1), M("bat_red"), mask=cell)      # the bat is enamelled over the gilt
     g.tube([(x, y, .07) for x, y in ring(R - .015, 64)], .010, M("neon_coin"), 7, closed=True)
     cy = -.34
-    g.box((0, cy, .074), (.20, .20, .05), M("trim_black")); 
+    g.box((0, cy, .028), (.20, .20, .05), M("trim_black")); 
     for q in range(4):
-        g.box((0, .116, .090), (.262, .032, .045), gl, T(0, cy, 0) @ Rz(90 * q))
-    g.quad((-.37, cy - .37, .064), (.37, cy - .37, .064), (.37, cy + .37, .064), (-.37, cy + .37, .064), M("sg_coin_face"))      # 永興大押 chased round the hole (top, bottom, right, left)
+        g.box((0, .116, .040), (.262, .032, .045), gl, T(0, cy, 0) @ Rz(90 * q))
+    g.quad((-.37, cy - .37, .040), (.37, cy - .37, .040), (.37, cy + .37, .040), (-.37, cy + .37, .040), M("sg_coin_face"))      # 永興大押 chased round the hole (top, bottom, right, left)
     B = [tuple(q) for q in bt]
-    g.tube([(x, y, .074) for x, y in B], .0085, M("neon_bat"), 8, closed=True)
+    g.tube([(x, y, .074) for x, y in B], .0120, M("neon_bat"), 8, closed=True)
     q = lambda x, y: (x * .66, y * .66 + .34, .076)
     for sx in (-1, 1):                                       # finger bones run from the wrist to every point of the wing
         for tip in ((.99, -.17), (.72, -.23), (.41, -.25)):
             a, b = np.array(q(sx * .30, .28)), np.array(q(sx * tip[0], tip[1]))
-            g.tube([a * (1 - t) + b * t + np.array((0, .030 * math.sin(math.pi * t), .010 * math.sin(math.pi * t))) for t in np.linspace(0, 1, 7)], .0046, M("neon_bat"), 5)
-        g.tube([q(sx * .06, .10), q(sx * .16, .20), q(sx * .30, .28)], .0046, M("neon_bat"), 5)
+            g.tube([a * (1 - t) + b * t + np.array((0, .030 * math.sin(math.pi * t), .010 * math.sin(math.pi * t))) for t in np.linspace(0, 1, 7)], .0072, M("neon_bat"), 6)
+        g.tube([q(sx * .06, .10), q(sx * .16, .20), q(sx * .30, .28)], .0072, M("neon_bat"), 6)
     return g
 
 
@@ -111,9 +111,6 @@ def bat_ring(wing=.72, r=.44, col="gold", bcol="red"):
     g.lathe([(.0001, 0), (r + .05, 0), (r + .06, -.03), (r + .06, -.13), (.0001, -.13)], M("board_paint"), 48)
     for q in (r, r - .045):
         g.tube([(x, y, .05) for x, y in ring(q, 56)], .0088, M("neon_" + col), 7, closed=True)
-    for a in range(36):
-        t = 2 * math.pi * a / 36
-        g.lathe([(.0001, .012), (.009, .006), (.010, 0)], M("neon_gold"), 6, T((r + .032) * math.cos(t), (r + .032) * math.sin(t), .0))
     ngaap_tubes(g, 0, 0, r * 1.32)
     B = [(x, y + r + .26 * wing / .72) for x, y in smooth(bat(wing), 5)]
     A = sum(B[i][0] * B[(i + 1) % len(B)][1] - B[(i + 1) % len(B)][0] * B[i][1] for i in range(len(B)))
@@ -221,14 +218,19 @@ def build(coll):
         p = solve(fr, px, py, 0, x)
         s = spec(n)
         hang(coll, n, me(n, .24), p, face, wy, s["w"], s["h"], k=k)
-    # two crimson blades on long arms, as over any Mong Kok road. Height and distance are set by where the wet ground mirrors
-    # them: (z + eye) / distance = tan of the angle below the horizon at which the reflection lands in Shots 05 and 06
-    hang(coll, "tea_r", me("tea_r", .20), (17.4, 8.30, 6.10), 193, YF, 1.05, 2.0, k=.84, slim=True)
-    hang(coll, "hotel_r", me("hotel_r", .20), (13.5, 3.92, 3.92), 178, W.WALL_N, 1.05, 2.0, k=.58, slim=True)
     p = solve(1150, 553, 146, 0, 13.0)
     hang(coll, "pawn_corridor", bat_ring(.78, .60, "gold", "gold").mesh("pawn_corridor", 35), p, 180, YF, 1.0, .6)
     # low cantilever just past the Shot 05 camera: frames Shot 06, stays above Shot 05 and behind the Shot 01 pillar
     hang(coll, "pawn_shield", gourd(1.0).mesh("pawn_shield", 35), (3.00, 3.80, 4.18), 180, W.WALL_N, 1.0, 1.72, k=.37, slim=True)
+    # the watchmaker's lightbox of Shot 06 hangs where Shot 05 must stay dark: it comes in with the guard rail while he looks round at #408
+    from modules.home import flown
+    g = sign("clock06", .20, double=False)
+    m = frame(Vector((7.6, 4.02, 3.46)), Vector((0, -1, 0)), Vector((0, 0, 1)), Vector((-1, 0, 0)))
+    X = np.array(m @ S(.68))
+    g.v = [np.asarray(a, float) @ X[:3, :3].T + X[:3, 3] for a in g.v]
+    for zz in (3.66, 3.28):
+        g.cyl((7.7, 4.02 - .55, zz), (7.7, W.WALL_N, zz), .022, M("steel_rust"), 8)
+    flown(g, "HALL_clock", coll, -5.2, base=Matrix(), crease=35)
     # --- west end: what the living-room window looks out on
     for n, px, py, x, k in (("clock05", 1560, 196, -9.6, .50), ("ice_n", 1385, 226, -9.6, .40)):      # one whole sign per pane
         o = place(me(n, .24), "SIGN_west_" + n, coll, solve(92, px, py, 0, x), 0)
@@ -251,19 +253,19 @@ def build(coll):
         g.cyl((x, 8.40, 10.15), (x, YF, 12.4), .012, M("steel_dark"), 6); truss(g, (x, 8.40, 10.05), (x, YF, 10.05), .24, None, "steel_rust", .015)
     g.obj("GANTRY", coll)
     for n, x, z, k in (("kamwah05", -2.10, 9.30, .46), ("siumei05", 1.35, 9.20, .74)):
-        o = place(me(n, .24), "SIGN_gantry_" + n, coll, (x, 8.25, z), -90); o.matrix_world = o.matrix_world @ S(k)
-    place(parts.get("gourd_g", lambda: gourd(1.0).mesh("pawn_gantry", 35)), "SIGN_gantry_pawn", coll, (3.55, 8.10, 9.15), -90)
+        o = place(regas(me(n, .24), f"sign_{n}_new"), "SIGN_gantry_" + n, coll, (x, 8.25, z), -90); o.matrix_world = o.matrix_world @ S(k)
+    place(regas(parts.get("gourd_g", lambda: gourd(1.0).mesh("pawn_gantry", 35)), "pawn_gantry_new"), "SIGN_gantry_pawn", coll, (3.55, 8.10, 9.15), -90)
     # --- receding corridor and lane signage (shared meshes): depth sparkle and wet-road streaks
     r = random.Random(41)
     pool = {0: ("far_hotel", "far_sauna", "far_noodle"), 1: ("far_mahjong", "far_tea", "far_salon")}
-    x = 33.0
-    for i in range(8):                                       # each business stays on its own side of the road
+    x = 48.0                                                 # all of it behind the 296C: nothing hangs in front of the bus
+    for i in range(5):                                       # each business stays on its own side of the road
         side = i % 2
         n = pool[side][(i // 2) % 3]
         y = r.uniform(10.2, 12.4) if side else r.uniform(1.5, 2.6)
         o = place(me(n, .24), "SIGN_" + n, coll, (x, y, (4.4, 6.6, 8.2, 5.6)[(i // 2) % 4] + r.uniform(-.3, .3)), 180)
         o.matrix_world = o.matrix_world @ S(r.uniform(.95, 1.2))
-        x += r.uniform(4.0, 5.6)
+        x += r.uniform(5.0, 7.0)
     # --- bracing and cable tangle ------------------------------------------------------
     g = Geo()
     r = random.Random(12)

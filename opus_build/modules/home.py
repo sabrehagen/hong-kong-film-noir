@@ -154,11 +154,17 @@ def street_neon(coll):
     g = Geo()
     y = 10.98
     g.box((-2.4, y, 1.88), (5.4, .10, 3.26), M("street_haze"), bev=.03)      # the chamfered door looks down the street at x -3.9 .. -0.9
-    for x0, x1, z0, z1, n, mt in ((-1.74, -1.50, 2.72, 2.96, 4, "pane_red"), (-3.13, -2.97, 1.33, 1.48, 3, "pane_green"), (-1.62, -1.55, 1.12, 1.50, 2, "pane_white"), (-3.34, -3.29, 1.62, 1.86, 2, "pane_amber")):
-        g.tube([(x0, y - .09, z0), (x1, y - .09, z0), (x1, y - .09, z1), (x0, y - .09, z1)], .008, M(mt), 7, closed=True)
+    # what is left of two shop signs across the road once pebbled glass has had them: stacked strokes of unequal strength, a loose
+    # smear of each colour and a little lamp amber low down, never one round spot
+    rr = random.Random(17)
+    for cx, cz, w, h_, n, hot, dim in ((-1.62, 2.78, .30, .62, 9, "pane_red", "pane_red_dim"), (-3.06, 1.50, .26, .52, 7, "pane_green", "pane_green_dim")):
         for i in range(n):
-            z = z0 + (z1 - z0) * (i + .5) / n
-            g.tube([(x0 + .04, y - .09, z), (x1 - .04, y - .09, z)], .014, M(mt), 7)
+            z = cz + h_ * ((i + .5) / n - .5) + rr.uniform(-.03, .03)
+            l, x_, tl = w * rr.uniform(.18, .52), cx + rr.uniform(-.34, .34) * w, rr.uniform(-.35, .35)
+            g.tube([(x_ - l / 2, y - .09, z - tl * l / 2), (x_ + l / 2, y - .09, z + tl * l / 2)], .009, M(hot if i % 3 == 1 else dim), 7)
+        g.tube([(cx + w * .55, y - .09, cz - h_ * .7), (cx + w * .50, y - .09, cz + h_ * .5)], .007, M(dim), 7)
+    for x_, z in ((-2.35, .62), (-1.95, .80), (-2.75, .70)):
+        g.tube([(x_, y - .09, z), (x_ + .16, y - .09, z + .02)], .009, M("pane_amber"), 6)
     flown(g, "HALL_street_neon", coll, -3.56, stowed_first=False, base=Matrix())
 
 
@@ -333,7 +339,7 @@ def leaf_mesh(w):
             g.tube([(a, y, za), (b, y, za), (b, y, zb), (a, y, zb)], .0105, fr, 6, closed=True)
     g.box((w / 2, 0, -.004), (w - .012, .014, .014), M("bag_black"))      # brush seal
     g.box(((a + b) / 2, 0, (z0 + z1) / 2), (b - a, .007, z1 - z0), M("door_glass"))
-    wi = M("wire_steel")                                      # welded safety wire: 22 mm diamonds, each strand crimped over the next, standing in both skins of the pane
+    wi = M("wire_steel")                                      # welded safety wire: 22 mm diamonds, each strand crimped over the next, one net rolled into the pane just under its room face
     for sl in (.60, -.60):
         lo, hi = a - max(0, sl) * z1 + min(0, sl) * 0, b + max(0, -sl) * z1
         c_ = min(x_ - sl * z_ for x_ in (a, b) for z_ in (z0, z1)); c1 = max(x_ - sl * z_ for x_ in (a, b) for z_ in (z0, z1))
@@ -343,8 +349,7 @@ def leaf_mesh(w):
             xx = c_ + sl * zz + .0011 * np.where(np.arange(len(zz)) % 2, 1, -1) + .0012 * np.sin(zz * 21 + n_ * 1.7)
             ok = (xx > a + .001) & (xx < b - .001)
             if ok.sum() > 2:
-                for y in (-.0040, .0040):
-                    g.tube([(x_, y, z_) for x_, z_ in zip(xx[ok], zz[ok])], .00085, wi, 4, caps=False)
+                g.tube([(x_, .0022 if sl > 0 else .0011, z_) for x_, z_ in zip(xx[ok], zz[ok])], .00058, wi, 5, caps=False)
             c_ += .0255; n_ += 1
     for s_ in (-1, 1):
         g.box((w - .062, s_ * (t / 2 + .010), 1.02), (.070, .020, .135), br, bev=.004); g.lathe([(.017, 0), (.015, .007), (.0001, .009)], br, 16, T(w - .062, s_ * (t / 2 + .020), 1.045) @ Rx(90 * s_))

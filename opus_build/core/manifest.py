@@ -47,7 +47,7 @@ def closure(files):
 
 
 RENDER_CODE = ["render/shoot.py", "render/assemble.py", "render/meter.py"]       # anything here invalidates EXRs
-GRADE_CODE = ["post/grade.py", "post/exposure.json", "core/gait.py", "core/world.py"]          # anything here only means a re-grade
+GRADE_CODE = ["post/grade.py", "post/exposure.json", "core/gait.py", "core/shake.py", "core/world.py"]          # anything here only means a re-grade
 _memo = {}
 
 
@@ -75,6 +75,14 @@ def code(rel):
     return tree(f"{paths.ROOT}/{r}" for r in rel)
 
 
+def metering():
+    """Digest of everything that decides what the light meter reads: its own code, the render settings, and log_mean() itself."""
+    with open(f"{paths.ROOT}/post/grade.py") as h:
+        src = h.read()
+    fn = next(ast.get_source_segment(src, n) for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef) and n.name == "log_mean")
+    return hashlib.sha256((code(["render/meter.py", "render/meter.sh", "render/assemble.py"]) + fn).encode()).hexdigest()
+
+
 def listing(d, ext):
     return sorted(f"{d}/{f}" for f in os.listdir(d) if f.endswith(ext))
 
@@ -90,6 +98,8 @@ def sources(module):
     out["assets/tex/*"] = tree(listing(paths.TEX, (".png", ".json") if module == "materials" else (".json",)))
     if "core/art.py" in own:                                  # the lettering is only as fresh as the type it is set in
         out["assets/fonts/*"] = tree(f"{paths.FONTS}/{x}" for x in sorted(os.listdir(paths.FONTS)))
+    if "core/shake.py" in own:                                # tracked camera motion is an input like any other
+        out["assets/shake/*"] = tree(listing(paths.ROOT + "/assets/shake", (".json",)))
     if module in VENDOR:
         out["assets/vendored"] = tree(p for p in vendored() if os.path.relpath(p, paths.ROOT + "/assets").startswith(VENDOR[module]))
     if module == "people":                                    # simulated ponchos are inputs like any other artwork

@@ -4,6 +4,7 @@ callers place them as linked duplicates."""
 import json, math, random
 import numpy as np
 from mathutils import Matrix, Vector
+from mathutils.geometry import tessellate_polygon
 from . import paths
 from .geo import Geo, T, Rx, Ry, Rz, frame, inst
 from .mats import M
@@ -50,9 +51,11 @@ def tube_supports(g, pts, z, m, r=.009, step=.42):
 ART_K, TUBE_R = (.985, .97), .0118                          # artwork quad inside its tray, border tube radius (checks/audit.py measures with these)
 
 
-def channel_letters(g, tubes, z0, d, k=1.0, at=(0, 0), M_=None):
+def channel_letters(g, name, z0, d, k=1.0, at=(0, 0), M_=None):
     """Red-flashed acrylic channel letters: every stroke is a shallow lit tray standing off the board, closed at the face,
     with the bent tube run round its rim. Holes come from the nesting of the contours."""
+    s = spec(name)
+    tubes, uv_of = s["tubes"], lambda a: ((np.asarray(a, float) - np.array(at)) / k) / (s["w"], s["h"]) + .5      # the face reads its own sign's distance map
     L = [np.array(t["p"], float) * k + np.array(at) for t in tubes]
     def inside(p, q):
         x, y = q[:, 0], q[:, 1]
@@ -67,7 +70,17 @@ def channel_letters(g, tubes, z0, d, k=1.0, at=(0, 0), M_=None):
         holes = [L[j] for j in range(len(L)) if i in par[j] and len(par[j]) == len(par[i]) + 1]
         ccw = lambda a, s=1: [tuple(v) for v in (a if (a[:, 0] * np.roll(a[:, 1], -1) - np.roll(a[:, 0], -1) * a[:, 1]).sum() * s > 0 else a[::-1])]
         c = tubes[i]["c"]
-        g.prism(ccw(q), d, M("letter_" + c), (M_ or Matrix()) @ T(0, 0, z0), [ccw(h, -1) for h in holes], side=M(f"letter_{c}_side"), back=False)
+        loops = [ccw(q)] + [ccw(h, -1) for h in holes]
+        pts = [p for l in loops for p in l]
+        tri = [t if (Vector(pts[t[1]]) - Vector(pts[t[0]])).cross(Vector(pts[t[2]]) - Vector(pts[t[0]])) > 0 else t[::-1] for t in tessellate_polygon([[Vector((*p, 0)) for p in l] for l in loops])]
+        U = uv_of(pts)
+        mm = (M_ or Matrix()) @ T(0, 0, z0)
+        g.add([(*p, d) for p in pts], [tuple(t) for t in tri], M("letter_" + name), [[tuple(U[i]) for i in t] for t in tri], False, mm)
+        o = 0
+        for l in loops:                                       # returns
+            n = len(l)
+            fs = [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]
+            g.add([(*p, 0) for p in l] + [(*p, d) for p in l], fs, M(f"letter_{c}_side"), [[(0, 0), (1, 0), (1, d), (0, d)]] * n, False, mm)
     for t, q in zip(tubes, L):
         g.tube([(x, y, z0 + d + .0075) for x, y in q], max(.0042, t["r"] * .82 * min(1, k * 1.05)), M("neon_" + t["c"]), 7, closed=True, M=M_)
 
@@ -103,7 +116,8 @@ def sign(name, depth=.26, double=False, casing="steel_case", tubes=True, back=Tr
     if tubes and (s["tubes"] or s["border"]):
         for sd in ((1,) if not double else (1, -1)):
             Mx = Matrix() if sd > 0 else T(0, 0, -depth - .008) @ Ry(180)
-            channel_letters(g, s["tubes"], -.002, .050 if h > .8 else .030, M_=Mx)
+            if s["tubes"]:
+                channel_letters(g, name, -.002, .050 if h > .8 else .030, M_=Mx)
             b = s["border"]
             if b:
                 for i in range(b["n"]):
@@ -118,6 +132,15 @@ def sign(name, depth=.26, double=False, casing="steel_case", tubes=True, back=Tr
                 for x, y in pts:
                     g.lathe([(.0085, .0), (.0072, .0035), (.0035, .0052), (.0001, .0056)], rv, 8, T(x, y, .003))
     return g
+
+
+def regas(me, name):
+    """Copy of a sign mesh with its tubes swapped for new, bright ones."""
+    c = me.copy(); c.name = name
+    for i, q in enumerate(c.materials):
+        if q and q.name in ("neon_red", "neon_green", "neon_gold"):
+            c.materials[i] = M(q.name + "_new")
+    return c
 
 
 def truss(g, a, b, d=.34, n=None, m="steel_rust", r=.022, up=(0, 0, 1)):

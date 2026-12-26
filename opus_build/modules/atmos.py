@@ -9,56 +9,62 @@ from mathutils import Matrix, Vector
 from core.mats import M
 from modules.vehicles import drive_root
 
-SLANT = (.105, -.045)                                        # wind: dx, dy per metre fallen
+SLANT = (.0262, -.0112)                                       # wind: dx, dy per metre fallen; a degree and a half off plumb
+FALL = (43, 47, 53, 59, 67, 73, 83, 97)                        # frames each size of drop takes from the top of the box to the street: coprime, so the pattern never comes round again
 TOP, BOT = 13.0, -.1
-DRY = [((W.CART_N[0] - 1.75, W.WALL_N), (W.CART_N[0] + 1.85, 3.0), 2.5), ((W.CART_F[0] - 1.8, 10.3), (W.CART_F[0] + 2.0, 12.2), 2.5), ((10.4, .8), (12.8, 3.2), 2.4), ((-9.8, 12.7), (-4.4, 13.9), 4.3)]
 
 
 def dry(x, y, z):
-    for (x0, y0), (x1, y1), h in DRY:
+    for (x0, y0), (x1, y1), h in W.DRY:
         if x0 < x < x1 and y0 < y < y1 and z < h:
             return True
     v = x * W.V[0] + y * W.V[1]
     return v < .10 or (x > 2.1 and y < W.WALL_N + .05)
 
 
-def streaks(name, coll, n, box, seed, wmin, wmax, lmin, lmax):
-    r = np.random.default_rng(seed)
-    (x0, x1), (y0, y1) = box
-    p = np.stack([r.uniform(x0, x1, n), r.uniform(y0, y1, n), r.uniform(BOT, TOP, n)], 1)
-    p = p[[not dry(*q) for q in p]]
+def streaks(name, coll, n, box, seed, wmin, wmax):
+    """Rain in a box: eight sizes of drop, each falling at its own terminal speed (4 to 9 m/s) and drawn exactly as long as it
+    falls while the shutter is open. The length is in the mesh, so the renderer adds no blur of its own."""
     path = np.array([k[1:3] for k in W.CAM])                 # keep streaks off the lens: nothing closer than an arm-free metre
     path = np.concatenate([path[:-1] + (path[1:] - path[:-1]) * t for t in np.linspace(0, 1, 8)])
-    base = p[:, :2] + np.outer(p[:, 2] - 1.65, SLANT)
-    p = p[np.sqrt(((base[:, None] - path[None]) ** 2).sum(-1)).min(1) > 1.15]
-    n = len(p)
-    L = r.uniform(lmin, lmax, n)[:, None]
-    w = r.uniform(wmin, wmax, n)[:, None]
     d = np.array((SLANT[0], SLANT[1], -1.0)); d /= np.linalg.norm(d)
-    a = r.uniform(0, np.pi, n)
-    s1 = np.stack([np.cos(a), np.sin(a), np.zeros(n)], 1)
-    s2 = np.stack([-np.sin(a), np.cos(a), np.zeros(n)], 1)
-    tip, tail = p + d * L * .5, p - d * L * .5
-    mid = p + d * L * .22
-    V = np.stack([tip, mid + s1 * w, mid - s1 * w * .5 + s2 * w * .87, mid - s1 * w * .5 - s2 * w * .87, tail], 1).reshape(-1, 3)
-    F = np.array([(0, 1, 2), (0, 2, 3), (0, 3, 1), (4, 2, 1), (4, 3, 2), (4, 1, 3)])
-    F = (F[None] + np.arange(n)[:, None, None] * 5).reshape(-1, 3)
-    me = bpy.data.meshes.new(name)
-    me.from_pydata(V.tolist(), [], F.tolist())
-    me.materials.append(M("rain"))
-    me.polygons.foreach_set("use_smooth", np.ones(len(F), bool))
-    me.update()
     H = TOP - BOT
-    for k in (0, 1):                                         # two stacked copies wrap seamlessly
-        o = bpy.data.objects.new(f"{name}_{k}", me)
-        coll.objects.link(o)
-        T_ = round(H / 8.2 * 30)                             # whole frames per wrap: the jump lands between shutters
-        off = lambda t: (SLANT[0] * H * t, SLANT[1] * H * t, -H * t)
-        key(o, "location", [(.5, off(k - 1)), (.5 + T_, off(k))], "LINEAR")
-        for fc in fcurves(o.animation_data):
-            fc.modifiers.new("CYCLES")
-        o.visible_shadow = False
-        o.visible_diffuse = False
+    for q, T_ in enumerate(FALL):
+        r = np.random.default_rng(seed * 100 + q)
+        (x0, x1), (y0, y1) = box
+        m = n // len(FALL)
+        p = np.stack([r.uniform(x0, x1, m), r.uniform(y0, y1, m), r.uniform(BOT, TOP, m)], 1)
+        v = p[:, 0] * W.V[0] + p[:, 1] * W.V[1]
+        p = p[~((v < .10) | ((p[:, 0] > 2.1) & (p[:, 1] < W.WALL_N + .05)))]
+        base = p[:, :2] + np.outer(p[:, 2] - 1.65, SLANT)
+        p = p[np.sqrt(((base[:, None] - path[None]) ** 2).sum(-1)).min(1) > 1.15]
+        m = len(p)
+        speed = H / T_ * W.FPS
+        L = (speed / 60 * r.uniform(.92, 1.08, m))[:, None]
+        w = (r.uniform(wmin, wmax, m) * (.70 + .60 * (speed - 4.0) / 5.1))[:, None]      # bigger drops fall faster
+        a = r.uniform(0, np.pi, m)
+        s1 = np.stack([np.cos(a), np.sin(a), 0 * a], 1); s2 = np.stack([-np.sin(a), np.cos(a), 0 * a], 1)
+        ring = lambda t, k: [p + d * L * t + (s1 * math.cos(b) + s2 * math.sin(b)) * w * k for b in (0, 2.0944, 4.1888)]
+        V = np.stack([p - d * L * .5, *ring(-.16, .8), *ring(.24, 1.0), p + d * L * .5], 1).reshape(-1, 3)
+        F = [(0, 2, 1), (0, 3, 2), (0, 1, 3), (7, 4, 5), (7, 5, 6), (7, 6, 4)] + [f for i in range(3) for f in ((1 + i, 1 + (i + 1) % 3, 4 + (i + 1) % 3), (1 + i, 4 + (i + 1) % 3, 4 + i))]
+        F = np.array(F)
+        fs = (F[None] + np.arange(m)[:, None, None] * 8).reshape(-1, 3)
+        me = bpy.data.meshes.new(f"{name}_{T_}")
+        me.from_pydata(V.tolist(), [], fs.tolist())
+        me.materials.append(M("rain"))
+        me.polygons.foreach_set("use_smooth", np.ones(len(fs), bool))
+        t = np.array((0, .34, .34, .34, .74, .74, .74, 1.0))[fs.ravel() % 8]
+        me.uv_layers.new(name="UVMap").data.foreach_set("uv", np.stack([t, 0 * t], 1).astype(np.float32).ravel())
+        me.update()
+        for k in (0, 1):                                     # two stacked copies wrap seamlessly
+            o = bpy.data.objects.new(f"{name}_{T_}_{k}", me)
+            coll.objects.link(o)
+            off = lambda t: (SLANT[0] * H * t, SLANT[1] * H * t, -H * t)
+            key(o, "location", [(.5, off(k - 1)), (.5 + T_, off(k))], "LINEAR")
+            for fc in fcurves(o.animation_data):
+                fc.modifiers.new("CYCLES")
+            o.cycles.use_motion_blur = False
+            o.visible_shadow = o.visible_diffuse = False
 
 
 HOP = dict(sets=6, up=8, period=24, depth=.115)                 # splash beads: scatters taking turns, frames in the air, frames per turn, depth they wait at
@@ -79,8 +85,7 @@ def splashes(coll, n=5200):
         p = p[np.sqrt(((p[:, None] - path[None]) ** 2).sum(-1)).min(1) > .55]
         p = p[np.hypot(p[:, 0] - W.STANCE[0], p[:, 1] - W.STANCE[1]) > 2.1]      # looked straight down on, a bead in the air is only a white dot: there the rings tell it
         q = np.repeat(p, 3, 0) + r.normal(0, .016, (len(p) * 3, 2))
-        road = (q[:, 1] > W.KERB_N) & (q[:, 1] < W.KERB_F)
-        z0 = np.where(road, W.ROAD_Z + .055 * np.sin(np.pi * np.clip((q[:, 1] - W.KERB_N) / (W.KERB_F - W.KERB_N), 0, 1)), 0.0)
+        z0 = W.ground(q[:, 0], q[:, 1])
         k = r.choice((.0012, .0016, .0021, .0027, .0036), len(q))
         c = np.column_stack([q, z0 + .001 + np.minimum(r.exponential(.020, len(q)), .090)])
         V = (c[:, None] + O[None] * k[:, None, None]).reshape(-1, 3)
@@ -124,56 +129,109 @@ def adopt(root, kids):
         b = o.matrix_world.copy(); o.parent = root; o.matrix_basis = b
 
 
-def plume(g, wx, side, seed, reach=1.0):
-    """What a wheel at walking pace lifts out of a puddle, seen at 1/60 s: soft overlapping veils of
-    atomised water, and drops that are only streaks along their own ballistic arc."""
-    r = random.Random(seed)
-    sm, vl, G = M("spray_streak"), M("spray_veil"), 9.81
+PHASES = 4                                                    # meshes per wheel, shown in turn, one a frame
+FULL = .90                                                   # m/s at which a wheel throws the spray as modelled
 
-    def launch():
-        fan = r.random() < .62                                 # most of it leaves the tread in one flat sheet, the rest splashes anyhow
-        el, az, v = (math.radians(r.gauss(19, 5)), math.radians(r.triangular(8, 48, 20)), r.triangular(2.2, 5.0, 3.4) * math.sqrt(reach)) if fan else (math.radians(r.triangular(5, 48, 15)), math.radians(r.triangular(6, 60, 26)), r.triangular(1.0, 3.2, 1.6) * math.sqrt(reach))
-        return -v * math.cos(el) * math.cos(az), side * v * math.cos(el) * math.sin(az), v * math.sin(el)
-    x0, y0 = wx - .14, side * .80
-    for i in range(int(8500 * reach)):
-        vx, vy, vz = launch()
-        t = 2 * vz / G * r.betavariate(1.25, 1.35)
-        p = np.array((x0 + r.uniform(-.12, .10) + vx * t, y0 + r.uniform(-.06, .06) + vy * t, .008 + vz * t - G * t * t / 2))
-        vel = np.array((vx, vy, vz - G * t))
-        d = vel * r.choice((.0018, .0026, .0036, .0050, .0080))                      # distance flown while the shutter is open
-        if p[2] < .006 or p[2] + d[2] < .004:
-            continue
-        a = np.cross(d, (0, 0, 1)); a /= max(np.linalg.norm(a), 1e-6); b = np.cross(d, a); b /= max(np.linalg.norm(b), 1e-9)
-        k = r.choice((.0006, .0008, .0010, .0013, .0017, .0024, .0034))
-        q = p + d * .5
-        g.add([p, q + a * k, q - a * k * .5 + b * k * .87, q - a * k * .5 - b * k * .87, p + d], [(0, 1, 2), (0, 2, 3), (0, 3, 1), (4, 2, 1), (4, 3, 2), (4, 1, 3)], sm, smooth=True)
-    for i in range(int(4 * reach) + 1):                      # veils
-        az, L, H = math.radians(r.uniform(8, 60)), r.uniform(.45, 1.05) * reach, r.uniform(.14, .36) * reach
-        c, s = math.cos(az), math.sin(az)
-        P = []
-        for a in np.linspace(0, 1, 15):
-            o = np.array((x0 - L * a * c * 1.15 + r.uniform(-.004, .004), y0 + side * L * a * s, 0))
-            top = H * (4 * a * (1 - .80 * a)) * .9 + .05
-            lean = .10 * math.sin(a * 5 + i)
-            P.append([tuple(o + np.array((lean * v * s, side * lean * v * c, .004 + top * v))) for v in np.linspace(0, 1, 9)])
-        u0 = r.uniform(0, 5)
-        g.grid(P, vl, uv=[[(a, v + 0 * u0) for v in np.linspace(0, 1, 9)] for a in np.linspace(0, 1, 15)])
+
+def wheel_spray(name, side, seed, arcs, k=1.0):
+    """What one wheel lifts off a flooded road, as PHASES meshes that run like film. Every arc carries a train of drops exactly
+    PHASES frames apart, and mesh q has each drop q frames further along its own ballistic path: shown in turn, the drops fly, and
+    after the last mesh each has reached the place of the one ahead of it. Origin at the tyre's contact, -X behind the car."""
+    r = np.random.default_rng(seed)
+    G, dt = 9.81, 1.0 / W.FPS
+    n = arcs
+    fan = r.random(n) < .64                                    # most of it leaves the tread as one sheet, the rest splashes anyhow
+    el = np.radians(np.where(fan, r.normal(33, 7, n), r.triangular(8, 20, 60, n)))
+    az = np.radians(np.where(fan, r.triangular(6, 17, 42, n), r.triangular(4, 26, 66, n)))
+    v = np.where(fan, r.triangular(2.3, 3.5, 4.7, n), r.triangular(1.0, 1.7, 3.2, n)) * math.sqrt(k)
+    vx, vy, vz = -v * np.cos(el) * np.cos(az), side * v * np.cos(el) * np.sin(az), v * np.sin(el)
+    x0, y0 = r.uniform(-.26, -.04, n), side * r.uniform(.02, .11, n)
+    T_, ph = 2 * vz / G, r.uniform(0, PHASES * dt, n)
+    size = r.choice((.0005, .0007, .0010, .0013, .0018, .0025, .0036), n, p=(.18, .22, .21, .17, .12, .07, .03))
+    out = []
+    F = np.array([(0, 1, 2), (0, 2, 3), (0, 3, 1), (4, 2, 1), (4, 3, 2), (4, 1, 3)])
+    for q in range(PHASES):
+        V = []
+        for m in range(int(T_.max() / (PHASES * dt)) + 1):
+            t = ph + (q + m * PHASES) * dt
+            ok = t < T_
+            t_ = t[ok]
+            p = np.stack([x0[ok] + vx[ok] * t_, y0[ok] + vy[ok] * t_, .006 + vz[ok] * t_ - G * t_ ** 2 / 2], 1)
+            vel = np.stack([vx[ok], vy[ok], vz[ok] - G * t_], 1)
+            d = vel * dt * .5 * .55                          # path flown while the shutter is open
+            s = (size[ok] * (1 - .45 * t_ / T_[ok]))[:, None]      # the sheet breaks up as it goes
+            a = np.cross(d, (0, 0, 1.0)); a /= np.maximum(np.linalg.norm(a, axis=1, keepdims=True), 1e-9)
+            b = np.cross(d, a); b /= np.maximum(np.linalg.norm(b, axis=1, keepdims=True), 1e-9)
+            c = p + d * .5
+            V.append(np.stack([p, c + a * s, c - a * s * .5 + b * s * .87, c - a * s * .5 - b * s * .87, p + d], 1))
+        V = np.concatenate(V); V[..., 2] = np.maximum(V[..., 2], .003)
+        fs = (F[None] + np.arange(len(V))[:, None, None] * 5).reshape(-1, 3)
+        me = bpy.data.meshes.new(f"spray_{name}_{q}")
+        me.from_pydata(V.reshape(-1, 3).tolist(), [], fs.tolist())
+        me.materials.append(M("spray_streak"))
+        me.polygons.foreach_set("use_smooth", np.ones(len(fs), bool)); me.update()
+        out.append(me)
+    return out
+
+
+# vehicle: (tag, arcs mesh, half track, ((axle x, reach on the +Y side, reach on the -Y side), ...), mist strength)
+WAKES = {"KF3627": ("kf", "hero", .80, ((1.40, 1.35, .95), (-1.385, 1.20, .85)), 1.0), "LD7281": ("ld", "hero", .80, ((1.40, .95, 1.30), (-1.385, 1.0, 1.35)), 1.0),
+         "MINIBUS": ("mb", "lite", 1.02, ((2.02, .8, 1.0), (-1.86, .9, 1.1)), .9), "TX4": ("tx4", "lite", .80, ((1.40, .8, .8), (-1.385, .9, .9)), 0), "TX7": ("tx7", "lite", .80, ((-1.385, .9, .9),), 0),
+         "DECKER": ("dd", "lite", 1.24, ((2.95, .9, .9), (-3.92, 1.1, 1.1)), 0), "TX3": ("tx3", "lite", .80, ((1.40, 1.2, 1.2), (-1.385, 1.2, 1.2)), .8), "TX5": ("tx5", "lite", .80, ((1.40, 1.0, 1.2), (-1.385, 1.0, 1.2)), .8)}
 
 
 def spray(coll):
-    """KF 3627 through the gutter puddle; LD 7281 with a low wet wake and warm exhaust."""
-    root = rig_root(coll, "SPRAY_rig_kf", "KF3627")
-    g = Geo()
-    for wx, side, k in ((1.40, 1, 1.5), (1.40, -1, .75), (-1.385, 1, 1.15), (-1.385, -1, .6)):
-        plume(g, wx, side, int(wx * 10) + side * 7, k)
-    kids = [g.obj("SPRAY_plume_kf", coll)]
-    kids += [volume(coll, f"SPRAY_mist_{i}", "spray", (wx - .75, sy * 1.22, .22), (1.7, 1.1, .46)) for i, (wx, sy) in enumerate(((1.40, 1), (-1.385, 1), (-1.385, -1)))]
-    adopt(root, kids)
-    root = rig_root(coll, "SPRAY_rig_ld", "LD7281")
-    g = Geo()
-    for side in (1, -1):
-        plume(g, -1.385, side, 40 + side, .34)
-    adopt(root, [g.obj("SPRAY_wake_ld", coll), volume(coll, "SPRAY_mist_ld", "spray", (-2.35, 0, .20), (1.7, 1.9, .42)), plume_vdb(coll, "EXHAUST_LD7281", "smoke2", "exhaust_vdb", T(-2.46, .50, .22) @ Ry(-76) @ S(.80, 1.5, 1), 1.25), plume_vdb(coll, "EXHAUST_LD7281_b", "smoke", "exhaust_vdb", T(-2.60, .42, .14) @ Ry(-84) @ S(.85, 1.7, 1), 1.7)])
+    """Every wheel that turns in the wet throws water: as high and as far as its speed that very frame allows, down to nothing when
+    the car stands."""
+    from core import drive
+    lib = {(nm, sd): wheel_spray(f"{nm}_{'l' if sd > 0 else 'r'}", sd, 60 + 7 * q + (sd > 0), n) for q, (nm, n) in enumerate((("hero", 11000), ("lite", 2400))) for sd in (1, -1)}
+    fr = np.arange(1, W.FRAMES + 1)
+    n_ = 0
+    for car, (tag, kind, half, axles, mist) in WAKES.items():
+        root = rig_root(coll, f"SPRAY_rig_{tag}", car)
+        v = drive.track(car)["speed"]
+        s = np.minimum(1.05 * np.log1p(v / FULL), 1.6)                 # throw goes with speed; the height of an arc with its square, near enough, below
+        s = np.where(v < .04, 0, s)
+        for ax, rl, rr in axles:
+            for sd, reach in ((1, rl), (-1, rr)):
+                n_ += 1
+                for q, me in enumerate(lib[kind, sd]):
+                    o = bpy.data.objects.new(f"SPRAY_{tag}_{'F' if ax > 0 else 'R'}{'L' if sd > 0 else 'R'}_{q}", me)
+                    coll.objects.link(o)
+                    o.parent = root
+                    o.location = (ax, sd * half, -.03)
+                    on = (fr + n_) % PHASES == q
+                    k = np.where(on, s, 0) * reach
+                    o.scale = (1, 1, 1)
+                    o.keyframe_insert("scale", frame=1)
+                    for fc in fcurves(o.animation_data):
+                        z = np.maximum(k if fc.array_index < 2 else k * np.clip(s, .30, 1.10), .0004).astype(np.float32)
+                        keep = np.r_[True, np.abs(np.diff(z)) > 1e-6]
+                        i = np.where(keep)[0]
+                        fc.keyframe_points.clear(); fc.keyframe_points.add(len(i))
+                        fc.keyframe_points.foreach_set("co", np.stack([i + .5, z[i]], 1).astype(np.float32).ravel())      # changes fall between frames, never inside an open shutter
+                        fc.keyframe_points.foreach_set("interpolation", np.zeros(len(i), np.int32)); fc.update()
+                    o.visible_shadow = o.visible_diffuse = False
+                if mist:
+                    m = volume(coll, f"SPRAY_mist_{tag}_{n_}", "spray", (0, 0, 0), (1, 1, 1))
+                    m.parent = root
+                    m.matrix_basis = T(ax - .62, sd * (half + .30), .15)
+                    bake_scale(m, np.stack([s * 1.45 * reach, s * .85 * reach, np.clip(s, .2, 1.3) * .36 * reach], 1) * mist)
+    root = bpy.data.objects["SPRAY_rig_ld"]
+    adopt(root, [plume_vdb(coll, "EXHAUST_LD7281", "smoke2", "exhaust_vdb", T(-2.46, .50, .22) @ Ry(-76) @ S(.80, 1.5, 1), 1.25), plume_vdb(coll, "EXHAUST_LD7281_b", "smoke", "exhaust_vdb", T(-2.60, .42, .14) @ Ry(-84) @ S(.85, 1.7, 1), 1.7)])
+
+
+def bake_scale(o, V):
+    """Per-frame scale, linear between frames, constant runs dropped."""
+    V = np.maximum(V, .001)
+    o.keyframe_insert("scale", frame=1)
+    for fc in fcurves(o.animation_data):
+        v = V[:, fc.array_index].astype(np.float32)
+        keep = np.ones(len(v), bool)
+        keep[1:-1] = (np.abs(v[1:-1] - v[:-2]) > 1e-4) | (np.abs(v[2:] - v[1:-1]) > 1e-4)
+        i = np.where(keep)[0]
+        fc.keyframe_points.clear(); fc.keyframe_points.add(len(i))
+        fc.keyframe_points.foreach_set("co", np.stack([i + 1, v[i]], 1).astype(np.float32).ravel()); fc.keyframe_points.foreach_set("interpolation", np.ones(len(i), np.int32)); fc.update()
 
 
 def plume_vdb(coll, name, src, mat, m, h):
@@ -223,10 +281,10 @@ def home_m():
 
 
 def build(coll):
-    streaks("RAIN_near", coll, 27000, ((-7.5, 9), (-.5, 9.5)), 1, .00040, .00074, .08, .20)
-    streaks("RAIN_mid", coll, 82000, ((-13, 24), (3, 13.6)), 2, .0009, .0016, .14, .32)
-    streaks("RAIN_far", coll, 16000, ((20, 62), (1, 13.6)), 3, .0020, .0034, .30, .60)
-    streaks("RAIN_west", coll, 5000, ((-16, -3.5), (-1.5, 4)), 4, .0008, .0014, .14, .30)
+    streaks("RAIN_near", coll, 27000, ((-7.5, 9), (-.5, 9.5)), 1, .00050, .00090)
+    streaks("RAIN_mid", coll, 82000, ((-13, 24), (3, 13.6)), 2, .0010, .0017)
+    streaks("RAIN_far", coll, 16000, ((20, 62), (1, 13.6)), 3, .0022, .0036)
+    streaks("RAIN_west", coll, 5000, ((-16, -3.5), (-1.5, 4)), 4, .0009, .0015)
     splashes(coll)
     steam(coll)
     cx, cy = W.CART_N                                         # thin residual vapour round the simulated plumes

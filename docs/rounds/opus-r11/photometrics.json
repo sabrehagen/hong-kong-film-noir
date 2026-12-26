@@ -1,0 +1,237 @@
+{
+ "f0540_dev": {
+  "gold": {
+   "p10": 17.0,
+   "med": 58.0,
+   "p90": 150.0,
+   "RB": 1.79,
+   "adjP90": 23.0,
+   "road_med": 66.0,
+   "road_pct128": 14.0,
+   "road_adjP90": 17.0
+  },
+  "opus": {
+   "p10": 17.0,
+   "med": 49.0,
+   "p90": 147.0,
+   "RB": 1.76,
+   "adjP90": 18.0,
+   "road_med": 67.0,
+   "road_pct128": 14.08,
+   "road_adjP90": 15.0
+  }
+ },
+ "f0744_dev": {
+  "gold": {
+   "p10": 19.0,
+   "med": 57.0,
+   "p90": 114.0,
+   "RB": 1.9,
+   "adjP90": 23.0,
+   "road_med": 28.0,
+   "road_pct128": 3.71,
+   "road_adjP90": 28.0
+  },
+  "opus": {
+   "p10": 14.0,
+   "med": 53.0,
+   "p90": 125.0,
+   "RB": 1.84,
+   "adjP90": 20.0,
+   "road_med": 26.0,
+   "road_pct128": 2.7,
+   "road_adjP90": 17.0
+  }
+ },
+ "f0906_dev": {
+  "gold": {
+   "p10": 18.0,
+   "med": 54.0,
+   "p90": 146.0,
+   "RB": 2.61,
+   "adjP90": 24.0
+  },
+  "opus": {
+   "p10": 17.0,
+   "med": 49.0,
+   "p90": 145.0,
+   "RB": 2.39,
+   "adjP90": 21.0
+  }
+ },
+ "f1060_dev": {
+  "gold": {
+   "p10": 18.0,
+   "med": 56.0,
+   "p90": 151.0,
+   "RB": 1.86,
+   "adjP90": 26.0,
+   "road_med": 60.0,
+   "road_pct128": 9.21,
+   "road_adjP90": 20.0
+  },
+  "opus": {
+   "p10": 21.0,
+   "med": 50.0,
+   "p90": 157.0,
+   "RB": 1.76,
+   "adjP90": 18.0,
+   "road_med": 39.0,
+   "road_pct128": 1.73,
+   "road_adjP90": 14.0
+  }
+ },
+ "f1150_dev": {
+  "gold": {
+   "p10": 21.0,
+   "med": 60.0,
+   "p90": 145.0,
+   "RB": 1.89,
+   "adjP90": 22.0,
+   "road_med": 65.0,
+   "road_pct128": 7.48,
+   "road_adjP90": 20.0
+  },
+  "opus": {
+   "p10": 18.0,
+   "med": 50.0,
+   "p90": 147.0,
+   "RB": 1.88,
+   "adjP90": 17.0,
+   "road_med": 42.0,
+   "road_pct128": 1.0,
+   "road_adjP90": 13.0
+  }
+ },
+ "f1260_dev": {
+  "gold": {
+   "p10": 20.0,
+   "med": 60.0,
+   "p90": 131.0,
+   "RB": 2.2,
+   "adjP90": 26.0,
+   "road_med": 75.0,
+   "road_pct128": 17.82,
+   "road_adjP90": 28.0
+  },
+  "opus": {
+   "p10": 18.0,
+   "med": 53.0,
+   "p90": 138.0,
+   "RB": 2.15,
+   "adjP90": 20.0,
+   "road_med": 48.0,
+   "road_pct128": 7.53,
+   "road_adjP90": 20.0
+  }
+ },
+ "i01_living": {
+  "gold": {
+   "p10": 15.0,
+   "med": 41.0,
+   "p90": 111.0,
+   "RB": 3.56,
+   "adjP90": 17.0
+  },
+  "opus": {
+   "p10": 14.0,
+   "med": 40.0,
+   "p90": 103.0,
+   "RB": 3.69,
+   "adjP90": 13.0
+  }
+ },
+ "i02_kitchenette": {
+  "gold": {
+   "p10": 19.0,
+   "med": 48.0,
+   "p90": 125.0,
+   "RB": 3.31,
+   "adjP90": 16.0
+  },
+  "opus": {
+   "p10": 18.0,
+   "med": 50.0,
+   "p90": 118.0,
+   "RB": 3.43,
+   "adjP90": 13.0
+  }
+ },
+ "i03_hallway": {
+  "gold": {
+   "p10": 13.0,
+   "med": 40.0,
+   "p90": 118.0,
+   "RB": 3.47,
+   "adjP90": 13.0
+  },
+  "opus": {
+   "p10": 12.0,
+   "med": 45.0,
+   "p90": 103.0,
+   "RB": 3.51,
+   "adjP90": 13.0
+  }
+ },
+ "i04_threshold": {
+  "gold": {
+   "p10": 17.0,
+   "med": 49.0,
+   "p90": 132.0,
+   "RB": 2.26,
+   "adjP90": 24.0
+  },
+  "opus": {
+   "p10": 19.0,
+   "med": 48.0,
+   "p90": 138.0,
+   "RB": 2.25,
+   "adjP90": 15.0
+  }
+ },
+ "micro_texture": {
+  "target": 0.88,
+  "frames": {
+   "f0540_dev": 0.728,
+   "f0744_dev": 0.686,
+   "f0906_dev": 0.793,
+   "f1060_dev": 0.611,
+   "f1150_dev": 0.768,
+   "f1260_dev": 0.692,
+   "i01_living": 0.651,
+   "i02_kitchenette": 0.728,
+   "i03_hallway": 0.771,
+   "i04_threshold": 0.586
+  },
+  "surfaces": {
+   "1 Wall behind neon": 0.958,
+   "2 Sign black backing": 0.686,
+   "3 Pants and boots": 0.673,
+   "4 Pavers and kerb": 0.694,
+   "5 Steam and stall": 0.701,
+   "6 Street canyon": 0.857,
+   "7 Table and knees": 0.512,
+   "8 Kitchen benchtop": 1.072,
+   "9 Wallpaper and door": 0.641
+  },
+  "below_target": [
+   "2 Sign black backing",
+   "3 Pants and boots",
+   "4 Pavers and kerb",
+   "5 Steam and stall",
+   "6 Street canyon",
+   "7 Table and knees",
+   "9 Wallpaper and door",
+   "f0540_dev",
+   "f0744_dev",
+   "f0906_dev",
+   "f1060_dev",
+   "f1150_dev",
+   "f1260_dev",
+   "i01_living",
+   "i02_kitchenette",
+   "i03_hallway",
+   "i04_threshold"
+  ]
+ }
+}

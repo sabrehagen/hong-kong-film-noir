@@ -10,7 +10,7 @@ from core import drive, world as W
 from core.geo import Geo, T, Rz, Rx, Ry, S, fcurves, frame, inst
 from core.mats import M
 from modules import taxi
-from modules.buses import decker, minibus
+from modules.buses import WHEELS, bus_wheel, decker, minibus
 from modules.taxi import AX_F, AX_R, WR, XF, XR
 
 ip = np.interp
@@ -27,10 +27,10 @@ def plate(name, w, h):
     return g.mesh("plate_" + name)
 
 
-def scooter():
+def scooter(fairing="car_dark"):
     """Rear-view hero: delivery scooter with crate. +X forward."""
     g = Geo()
-    bk, ty, rd, ch = M("black_plastic"), M("tyre"), M("car_dark"), M("chrome")
+    bk, ty, rd, ch = M("black_plastic"), M("tyre"), M(fairing), M("chrome")
     for x in (.62, -.60):
         g.lathe([(.14, .045), (.19, .058), (.235, .050), (.255, .022), (.257, 0), (.255, -.022), (.235, -.050), (.19, -.058), (.14, -.045)], ty, 36, T(x, 0, .257) @ Rx(90))
         g.lathe([(.145, .035), (.05, .04), (.001, .045)], M("alu"), 24, T(x, 0, .257) @ Rx(90)); g.lathe([(.145, .035), (.05, .04), (.001, .045)], M("alu"), 24, T(x, 0, .257) @ Rx(-90))
@@ -67,7 +67,7 @@ def scooter():
         for t in np.linspace(-1, 1, 7):
             g.box((cx + t * .205, sg * .225, cz + .15), (.018, .012, .31), c); g.box((cx + sg * .215, t * .21, cz + .15), (.012, .018, .31), c)
     g.box((cx, 0, cz + .10), (.42, .43, .2), M("bag_black"), bev=.05)
-    return g.mesh("scooter", 32)
+    return g.mesh("scooter_" + fairing, 32)
 
 
 # ---- traffic ---------------------------------------------------------------------
@@ -94,12 +94,19 @@ def bake(o, path, V, still=1e-7):
 
 
 def drive_root(o, name, dz=0.0):
-    """Key an object along a core.drive track."""
+    """Key an object along a core.drive track, sitting on its tyres: it heaves, rolls and pitches with the road under them."""
     t = drive.track(name)
+    z, roll, pitch = drive.stand(name)
     o.rotation_mode = "XYZ"
-    bake(o, "location", np.stack([t["x"], t["y"], drive.road_level(t["y"]) + dz], 1))
-    bake(o, "rotation_euler", np.stack([np.zeros(W.FRAMES), np.zeros(W.FRAMES), t["h"]], 1))
+    bake(o, "location", np.stack([t["x"], t["y"], z + dz], 1), 2e-5)
+    bake(o, "rotation_euler", np.stack([roll, pitch, t["h"]], 1), 1e-6)
     return t
+
+
+def pedal(o, name):
+    """Hand the brake signal to the lamp materials: red channel of the object colour, 1 = running, 0 = braking."""
+    b = drive.braking(name)
+    bake(o, "color", np.stack([1 - b, 1 + 0 * b, 1 + 0 * b, 1 + 0 * b], 1), 1e-4)
 
 
 def build(coll):
@@ -119,6 +126,7 @@ def build(coll):
         for k in ("front", "rear") + (("wing",) if nm == "LD7281" else ()):
             child(seats[k], f"TAXI_{nm}_seats_{k}", root, Matrix())
         t = drive_root(root, nm)
+        pedal(bpy.data.objects[f"TAXI_{nm}_body"], nm)
         for ax in (AX_F, AX_R):
             for sg in (1, -1):
                 o = child(wh, f"TAXI_{nm}_wheel{'F' if ax > 0 else 'R'}{'L' if sg > 0 else 'R'}", root, T(ax, sg * .735, WR))
@@ -129,16 +137,24 @@ def build(coll):
         child(pl[PLATES[nm], "r"], f"TAXI_{nm}_plateR", root, frame(Vector((XR - .016, 0, .778)), Vector((0, -1, 0)), Vector((0, 0, 1)), Vector((-1, 0, 0))))
     for nm, me, x, z in (("MINIBUS", minibus(), -3.186, .890), ("DECKER", decker(), -5.616, .765)):
         o = inst(me, nm, coll, Matrix())
-        drive_root(o, nm)
+        t = drive_root(o, nm)
+        pedal(o, nm)
+        rw, yw, axs = WHEELS[nm]
+        for i, (ax, w_) in enumerate(axs):
+            for sg in (1, -1):
+                q = child(bus_wheel(rw, w_), f"{nm}_wheel{i}{'L' if sg > 0 else 'R'}", o, T(ax, sg * (yw - .035), rw))
+                q.rotation_mode = "XYZ"
+                sp = t["travel"] / rw * (1 if sg < 0 else -1)
+                bake(q, "rotation_euler", np.stack([0 * sp, sp, 0 * sp + (0 if sg < 0 else math.pi)], 1))
         child(pl[PLATES[nm], "r"], nm + "_plateR", o, frame(Vector((x - .034, 0, z)), Vector((0, -1, 0)), Vector((0, 0, 1)), Vector((-1, 0, 0))))
     # traffic that never comes near: platoons riding ahead of the double-decker and behind TX3, 60 to 260 m off
     rr = random.Random(99)
-    far = (("DECKER", [(12.5 + i * 8.6 + rr.uniform(-1, 1), rr.uniform(-.25, .10), 0) for i in range(20)]), ("TAXI_TX3", [(-(16.5 + i * 11.5 + rr.uniform(-2, 2)), rr.uniform(-.12, .12), 0) for i in range(13)]),
-           ("TAXI_TX4", [(33.0 + i * 9.4 + rr.uniform(-1, 1), rr.uniform(-.10, .10), 0) for i in range(17)]))
+    far = (("DECKER", [(12.5 + i * 8.6 + rr.uniform(-1, 1), .34 + rr.uniform(-.07, .10), 0) for i in range(20)]), ("TAXI_TX3", [(-(16.5 + i * 11.5 + rr.uniform(-2, 2)), rr.uniform(-.16, .02), 0) for i in range(13)]),
+           ("TAXI_TX4", [(33.0 + i * 9.4 + rr.uniform(-1, 1), rr.uniform(-.06, .05), 0) for i in range(17)]))
     for lead, spots in far:
         for i, (dx, dy, dh) in enumerate(spots):
             child(body, f"FARCAR_{lead[-4:]}_{i:02d}", bpy.data.objects[lead], T(dx, dy, 0) @ Rz(dh)); child(top, f"FARCAR_{lead[-4:]}_{i:02d}_roofbox", bpy.data.objects[lead], T(dx, dy, 0) @ Rz(dh))
-    sc = scooter()
+    sc, sv = scooter(), scooter("scooter_silver")
     for i, (x, y, z, h) in enumerate(SCOOTERS):
-        o = inst(sc, f"SCOOTER_{i}", coll, T(x, y, z) @ Rz(h) @ Rx(-5 if i == 0 else 4))
+        o = inst(sc if i else sv, f"SCOOTER_{i}", coll, T(x, y, z) @ Rz(h) @ Rx(-5 if i == 0 else 4))
         child(pl[PLATES[f"SCOOTER_{i}"], "r"], f"SCOOTER_{i}_plateR", o, frame(Vector((-.842, 0, .545)), Vector((0, -1, 0)), Vector((0, 0, 1)), Vector((-1, 0, 0))))

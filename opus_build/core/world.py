@@ -7,6 +7,8 @@ Traffic keeps left: +X traffic uses the far lane, -X traffic the near lane.
 """
 import math
 
+import numpy as np
+
 FPS, FRAMES, RES = 30, 1800, (1920, 1080)
 SHOTS = (540, 744, 906, 1060, 1150, 1260)          # exterior hero beats 01..06
 INTERIOR = (78, 355, 420, 470)                   # interior hero beats 01..04
@@ -36,8 +38,8 @@ HALL_N = -0.38                        # papered partition that makes the foyer a
 PORCH_X = (-1.22, 0.10)               # clear width of the street door as Shot 06 sees it, narrower than the opening the hall needs
 SETS = ((874, 894), (1584, 1604))     # porch front, right-hand steps and crates change over while he looks up at the signs, and back once he is indoors
 RAIL_IN = (1190, 1206)                # the kerb guardrail of Shot 06 rises while he glances round at the door of #408
-FLY = ((441, 450), (1692, 1706), 3.0)  # it is a flown set wall: up while he glances at the key dish, down again while he is in the window room
-FLOWN = {"HALL_partition": FLY[:2], "HALL_street_neon": FLY[:1], "HALL_guardrail": (RAIL_IN,)}      # everything else called HALL_* moves in SETS
+FLY = ((440, 449), (1692, 1706), 3.0)  # it is a flown set wall: up while he glances at the key dish, down again while he is in the window room
+FLOWN = {"HALL_partition": FLY[:2], "HALL_street_neon": FLY[:1], "HALL_guardrail": (RAIL_IN,), "HALL_clock": (RAIL_IN,)}      # everything else called HALL_* moves in SETS
 STEPS = (-1.24, 1.72)                 # stone steps, extent along the wall (frontage u)
 SEAT = dict(hip=(1.70, 1.42, .50), feet=(2.25, .125), stool=.205, back=(2.06, .115), draw=((133, 147), (141, 156)), rise=(152, 206), sit=(1748, 1786), centre=(1.665, 1.42))
 # eyes: (first frame of closing, frames to close, frames held, frames to open); none within 12 frames of a hero beat
@@ -47,7 +49,7 @@ FOYER = (0.45, 3.55)                  # y range, door frame to fretwork arch
 LIVING = (1.175, 0.30, 5.40, 3.55)     # x0, y0, x1, y1: window room
 REAR = (-1.22, 3.67, 4.35, 7.95)      # kitchenette side, open to the living room
 OPENING = (2.15, 4.30)                # broad opening between the two (x range)
-NOOK = (5.50, 1.90, 7.35, 3.62)       # dining nook behind the lattice screen
+NOOK = (5.50, 1.90, 7.35, 4.05)       # dining nook behind the lattice screen
 WINDOWS = ((1.80, 1.32, 3.14, 2.74), (3.36, 1.32, 5.22, 2.74))
 CEIL = 2.62
 STOVE_Y = 4.62                        # gas ring on the kitchen counter
@@ -63,6 +65,50 @@ def home(x, y, z=0.0):
 CORR = 53.0                                                   # the common corridor leaves the foyer on this bias
 
 
+# --- the ground itself: one height function for everything that stands, rolls, splashes or is laid on it ------------------------
+LANES = (5.33, 7.35, 8.92)                                    # centre lines the traffic keeps to
+TRACK = .735                                                  # wheel to centre line
+PADS = ((1.2, .4, 5.0, 2.75), (-7.6, 11.0, -3.0, 13.8), (10.5, 1.5, 12.8, 2.9))      # stall pitches: carts and boxes have bedded themselves level (x0, y0, x1, y1)
+_fade = lambda d, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((d - a) / (b - a), 0, 1))
+
+
+def sag(x, y):
+    """How far the carriageway has sunk below its designed crown (m, positive down): long swells left by settling trenches,
+    ruts pressed by sixty years of double-deckers, nothing at the kerbs, where the gutter was relaid."""
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    sw = .0060 * np.sin(.83 * x + .9 * np.sin(.41 * y + .3)) * np.sin(.95 * y + .7 + .5 * np.sin(.37 * x)) + .0044 * np.sin(2.05 * x - 1.3 * y + 1.1 * np.sin(.7 * x + 1.2)) + .0026 * np.sin(4.3 * x + 2.9 * y + 2.0)
+    rut = 0.0
+    for q, c in enumerate(LANES):
+        for sg in (-1, 1):
+            wob = .05 * np.sin(.31 * x + q + sg)
+            rut = np.maximum(rut, (.0110 + .0032 * np.sin(.57 * x + 2.1 * q + 1.7 * sg)) * np.exp(-((y - c - sg * TRACK - wob) / .20) ** 2))
+    return (sw + rut) * _fade(np.minimum(y - KERB_N, KERB_F - y), .06, .75)
+
+
+def road_z(x, y):
+    t = np.clip((np.asarray(y, float) - KERB_N) / (KERB_F - KERB_N), 0, 1)
+    return ROAD_Z + .055 * np.sin(np.pi * t) - sag(x, y)
+
+
+def path_z(x, y):
+    """Settled footway: +-3..8 mm of long waves, level where he stands to look down, at the steps and under the stalls."""
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    z = .0042 * np.sin(1.05 * x + 1.7 * np.sin(.6 * y)) + .0026 * np.sin(2.6 * x - 2.2 * y + .8) + .0013 * np.sin(5.1 * x + 4.4 * y)
+    k = _fade(np.maximum(np.abs(x - STANCE[0]) / .42, np.abs(y - STANCE[1]) / .50), 1.0, 2.2)
+    v = x * V[0] + y * V[1]
+    k = k * np.where(y < (KERB_N + KERB_F) / 2, _fade(v, 1.0, 1.7), 1.0)
+    for x0, y0, x1, y1 in PADS:
+        d = np.hypot(np.maximum(np.maximum(x0 - x, x - x1), 0), np.maximum(np.maximum(y0 - y, y - y1), 0))
+        k = k * _fade(d, .0, .55)
+    return z * k
+
+
+def ground(x, y):
+    """Height of the street surface at (x, y): the only place it is defined. Steps and floors belong to core/gait.py."""
+    y = np.asarray(y, float)
+    return np.where((y > KERB_N) & (y < KERB_F), road_z(x, y), path_z(x, y))
+
+
 def corridor(s):
     """Middle of the diagonal common corridor, s metres in (interior x, y)."""
     c, q = math.cos(math.radians(CORR)), math.sin(math.radians(CORR))
@@ -76,6 +122,7 @@ def door(u, v, z=0.0):
 RAIL_Y, RAIL_X = 3.96, (-11.0, -6.5)
 CART_N = (3.15, 1.90)                 # near-side hawker cart centre
 CART_F = (-5.45, 11.70)                # far-side hawker cart centre
+DRY = (((CART_N[0] - 1.75, WALL_N), (CART_N[0] + 1.85, 3.0), 2.5), ((CART_F[0] - 1.8, 10.3), (CART_F[0] + 2.0, 12.2), 2.5), ((10.4, .8), (12.8, 3.2), 2.4), ((-9.8, 12.7), (-4.4, 13.9), 4.3))      # under canvas: ((x0, y0), (x1, y1), height)
 
 # Footprints pedestrians must clear: (x0, y0, x1, y1)
 SOLIDS = {

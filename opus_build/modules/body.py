@@ -9,7 +9,7 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector, noise
 from core import gait, world as W
-from core.geo import Geo, T, Rz, Rx, fcurves, frame
+from core.geo import Geo, T, Rz, Rx, S, fcurves, frame
 from core.mats import M
 
 
@@ -20,13 +20,13 @@ def nz(a, z, s):
 def boot(side):
     g = Geo()
     B, Rb, Ms, Lc = M("boot"), M("boot_rubber"), M("boot_mesh"), M("lace")      # low trail shoe: stitched nubuck over mesh
-    L = .305
+    L = .290
     def half(t, inner):                                     # sole outline half width, heel t=0 -> toe t=1
-        heel = .036 * math.sqrt(max(0, 1 - ((t - .13) / .13) ** 2)) if t < .13 else .036
-        ball = .036 + .0175 * math.sin(min(1, max(0, (t - .22) / .52)) * math.pi / 2) if t > .13 else heel
-        if t > .74:
-            ball = .0535 * math.sqrt(max(0, 1 - ((t - .74) / .262) ** 2))
-        waist = -.006 * math.exp(-((t - .40) / .14) ** 2) if inner else -.002 * math.exp(-((t - .42) / .12) ** 2)
+        heel = .0445 * math.sqrt(max(0, 1 - ((t - .13) / .13) ** 2)) if t < .13 else .0445
+        ball = .0445 + .0150 * math.sin(min(1, max(0, (t - .16) / .46)) * math.pi / 2) if t > .13 else heel
+        if t > .65:                                           # one long taper from the ball to a rounded toe
+            ball = .0595 * max(0, 1 - ((t - .65) / .352) ** 2.35) ** .56
+        waist = -.0015 * math.exp(-((t - .40) / .14) ** 2) if inner else .0012 * math.exp(-((t - .45) / .16) ** 2)
         return max(.0015, ball + waist)
     ts = np.r_[np.linspace(0, .13, 18), np.linspace(.15, .74, 34), np.linspace(.76, 1, 28)]
     rim = [(half(t, side < 0), t * L) for t in ts] + [(-half(t, side > 0), t * L) for t in ts[::-1][1:-1]]
@@ -47,7 +47,7 @@ def boot(side):
          lug(1.050, lambda p: .0215 + toe(p), .0), lug(1.052, lambda p: .0300 + toe(p), .0), lug(1.030, lambda p: .0345 + toe(p), .0), lug(.98, lambda p: .0350 + toe(p), .0), lug(.86, lambda p: .0365 + toe(p), .0)]
     g.grid(np.array(P).transpose(1, 0, 2), Rb, closed_u=True)
     # upper: one analytic skin over the last, t from heel to toe, q across it from the outer welt to the inner
-    HT = ((0, .30, .38, .46, .54, .62, .70, .78, .86, .93, 1.0), (.150, .146, .131, .1125, .0965, .0835, .0745, .0690, .0650, .0610, .0560))
+    HT = ((0, .30, .38, .46, .54, .62, .70, .78, .86, .93, 1.0), (.150, .149, .138, .1215, .1060, .0915, .0800, .0720, .0670, .0620, .0560))
     def skin(t, q, off=0.0):
         def raw(t, q):
             t = min(max(t, 0), 1)
@@ -56,7 +56,7 @@ def boot(side):
             end = math.sqrt(max(0, 1 - (max(0, t - .80) / .205) ** 2.5))
             z0 = .0335 + toe((0, t * L))
             h = z0 + (float(np.interp(t, *HT)) - .0335) * max(.02, end)
-            w = (a if q > 0 else b) * 1.005 + .0045 * math.sin(abs(q) * math.pi) * (1 if t < .8 else end)      # the foot fills it out above the welt
+            w = (a if q > 0 else b) * 1.005 + (.0045 + .0040 * math.exp(-((t - .45) / .20) ** 2)) * math.sin(abs(q) * math.pi) * (1 if t < .8 else end)      # the foot fills it out above the welt
             z = z0 + (h - z0) * max(0, math.cos(f)) ** .78
             fl = math.exp(-((t - .665) / .055) ** 2) * math.cos(f)
             z += fl * (.0016 * math.sin(t * 175 + 2.0 * math.sin(q * 3)) + .0008 * math.sin(t * 380 + q * 6))
@@ -106,7 +106,7 @@ def boot(side):
     a, b, c, d = (skin(t, q, .0078) for t, q in ((.728, -.045), (.728, .045), (.746, .045), (.746, -.045)))
     g.quad(a, b, c, d, ey) if np.cross(b - a, d - a)[2] > 0 else g.quad(a, d, c, b, ey)
     lay(lambda u, v: (.945 + .052 * v, -.70 + 1.40 * u), 34, 8, .0030, Rb, .0016)      # rubber bumper folded up over the toe
-    rows = [.712, .650, .588, .526, .464, .402]
+    rows = [.706, .610, .514, .418]
     def ribbon(p0, p1, w, off, m, k=9):
         P = []
         for x in np.linspace(0, 1, k):
@@ -117,7 +117,7 @@ def boot(side):
             g.tube([tuple(p[e]) for p in P], .0007, m, 4)
     for i, t in enumerate(rows):
         for s in (-1, 1):
-            for dt in (-.030, .024):                          # each lace loop is anchored by two straps splayed down to the welt
+            for dt in (-.036, .030):                          # each lace loop is anchored by two straps splayed down to the welt
                 ribbon((t, s * .42), (t + dt, s * .80), .0065, .0034, B)
             ribbon((t, s * .20), (t, s * .40), .0085, .0052, wb, 7)      # webbing tab folded round a steel D-ring
             c = skin(t, s * .205, .0060); e = skin(t, s * .29, .0062) - c; e /= np.linalg.norm(e)
@@ -125,7 +125,7 @@ def boot(side):
             g.lathe([(.0021, 0), (.0017, .0008), (.0001, .0010)], ey, 10, Matrix.Translation(skin(t, s * .36, .0060)))
     def cord(P):                                              # round braided lace
         P = np.array(P); Q = np.array([(1 - x) ** 3 * P[0] + 3 * (1 - x) ** 2 * x * P[1] + 3 * (1 - x) * x * x * P[2] + x ** 3 * P[3] for x in np.linspace(0, 1, 15)])
-        g.tube(Q, .00195, Lc, 8)
+        g.tube(Q, .00215, Lc, 8)
     up = np.array((0, 0, 1.))
     A = lambda i, s, o=.0072: skin(rows[i], s * .205, o)
     cord((A(0, -1), skin(rows[0], -.08, .0120), skin(rows[0], .08, .0120), A(0, 1)))
@@ -144,6 +144,7 @@ def boot(side):
         sh.append(row)
     g.grid(sh, B, closed_u=True)
     g.tube([(p[-1][0] * .97, p[-1][1], p[-1][2]) for p in sh], .0062, Ms, 8, closed=True)
+    g.lathe([(.034, .150), (.0345, .188), (.0340, .215), (.031, .232), (.0001, .236)], M("sock"), 28, T(0, .070, 0) @ S(1, 1.06, 1))      # dark ribbed sock filling the collar
     r_ = random.Random(77 + side)                             # rain standing on the leather: real drops, 1 to 5 mm, a few run together
     for i in range(230):
         t, q = r_.uniform(.36, .985), r_.uniform(-.86, .86)
@@ -154,15 +155,11 @@ def boot(side):
         nn = (p2 - p) / np.linalg.norm(p2 - p)
         m_ = Matrix.Translation(p) @ Vector(nn).to_track_quat("Z", "Y").to_matrix().to_4x4()
         g.lathe([(k * 1.02, -.0010), (k, .0002), (k * .80, k * .42), (k * .42, k * .62), (.0001, k * .68)], M("rain_drop"), 9, m_)
-    for a in g.v:                                            # broad trail last: a third wider, blunter in the toe
-        t = np.clip((a[:, 1] / L - .55) / .45, 0, 1)
-        a[:, 0] *= 1.15 + .06 * t * (1 - t) * 4 * .5
-        a[:, 1] *= 1.03
     return g
 
 
 NA, NZ = 132, 224                                         # columns round the leg, rows up it
-CUFF = {-1: .222, 1: .188}                                # hem height at rest: both boots show laces, tongue and collar
+CUFF = {-1: .214, 1: .170}                                # hem height at rest: both boots show laces, tongue and collar
 KNEE = .52                                                # rest-pose knee height above the sole
 
 
@@ -212,7 +209,7 @@ def leg_cloth(side, seed):
             f = .0120 * (.42 - abs(n1) * 1.9) + .0030 * (.40 - abs(n2) * 1.8) + fold[i, j]
             hem = math.exp(-((z - z0) / .012) ** 2)
             f = f * (1 - .5 * hem) + .0025 * hem             # double-turned hem stands a little proud
-            yc = .050 + .018 * t - .022 * math.exp(-((z - z0) / .10) ** 2)      # the hem rides back on the ankle, clear of the laces
+            yc = .050 + .018 * t - (.040 if side < 0 else .010) * math.exp(-((z - z0) / .10) ** 2)      # the hem rides back on the ankle, clear of the laces
             P[i, j] = c_ * (r + f), yc + s_ * (r + f) * 1.10, z + .007 * math.sin(a * 2 + seed) * (1 - t) ** 4
     uv = [[(i / n * .44, z0 + (z1 - z0) * j / (m - 1)) for j in range(m)] for i in range(n + 1)]
     return P, uv
@@ -356,7 +353,7 @@ def animate(coll):
         boots = [m @ T(0, .20, 0) @ Rx(-float(q)) @ T(0, -.20, 0) for m, q in zip(boots, p["pitch"][side])]
         for i, m in enumerate(boots):                         # rolling over the ball of the foot must not press toe or heel through the floor
             up = 0.0
-            for pt in ((0, .314, .010), (0, .285, .004), (0, .0, .0), (.045, .24, .0), (-.045, .24, .0)):
+            for pt in ((0, .288, .011), (0, .262, .0045), (0, .0, .0), (.052, .222, .0), (-.052, .222, .0)):
                 q = m @ Vector(pt)
                 d_ = gait.ground_z(q.x, q.y) + .0025 - q.z
                 up = max(up, d_ if d_ < .035 else 0.0)
