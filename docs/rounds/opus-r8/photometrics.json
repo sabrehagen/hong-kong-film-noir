@@ -1,0 +1,227 @@
+{
+ "f0540_dev": {
+  "gold": {
+   "p10": 17.0,
+   "med": 58.0,
+   "p90": 150.0,
+   "RB": 1.79,
+   "adjP90": 23.0,
+   "road_med": 66.0,
+   "road_pct128": 14.0,
+   "road_adjP90": 17.0
+  },
+  "opus": {
+   "p10": 20.0,
+   "med": 53.0,
+   "p90": 148.0,
+   "RB": 1.79,
+   "adjP90": 17.0,
+   "road_med": 75.0,
+   "road_pct128": 15.89,
+   "road_adjP90": 16.0
+  }
+ },
+ "f0744_dev": {
+  "gold": {
+   "p10": 19.0,
+   "med": 57.0,
+   "p90": 114.0,
+   "RB": 1.9,
+   "adjP90": 23.0,
+   "road_med": 28.0,
+   "road_pct128": 3.71,
+   "road_adjP90": 28.0
+  },
+  "opus": {
+   "p10": 13.0,
+   "med": 44.0,
+   "p90": 100.0,
+   "RB": 1.93,
+   "adjP90": 22.0,
+   "road_med": 45.0,
+   "road_pct128": 6.5,
+   "road_adjP90": 26.0
+  }
+ },
+ "f0906_dev": {
+  "gold": {
+   "p10": 18.0,
+   "med": 54.0,
+   "p90": 146.0,
+   "RB": 2.61,
+   "adjP90": 24.0
+  },
+  "opus": {
+   "p10": 18.0,
+   "med": 52.0,
+   "p90": 155.0,
+   "RB": 2.48,
+   "adjP90": 22.0
+  }
+ },
+ "f1060_dev": {
+  "gold": {
+   "p10": 18.0,
+   "med": 56.0,
+   "p90": 151.0,
+   "RB": 1.86,
+   "adjP90": 26.0,
+   "road_med": 60.0,
+   "road_pct128": 9.21,
+   "road_adjP90": 20.0
+  },
+  "opus": {
+   "p10": 21.0,
+   "med": 54.0,
+   "p90": 163.0,
+   "RB": 1.8,
+   "adjP90": 18.0,
+   "road_med": 45.0,
+   "road_pct128": 5.76,
+   "road_adjP90": 14.0
+  }
+ },
+ "f1150_dev": {
+  "gold": {
+   "p10": 21.0,
+   "med": 60.0,
+   "p90": 145.0,
+   "RB": 1.89,
+   "adjP90": 22.0,
+   "road_med": 65.0,
+   "road_pct128": 7.48,
+   "road_adjP90": 20.0
+  },
+  "opus": {
+   "p10": 17.0,
+   "med": 51.0,
+   "p90": 158.0,
+   "RB": 1.94,
+   "adjP90": 16.0,
+   "road_med": 52.0,
+   "road_pct128": 12.78,
+   "road_adjP90": 19.0
+  }
+ },
+ "f1260_dev": {
+  "gold": {
+   "p10": 20.0,
+   "med": 60.0,
+   "p90": 131.0,
+   "RB": 2.2,
+   "adjP90": 26.0,
+   "road_med": 75.0,
+   "road_pct128": 17.82,
+   "road_adjP90": 28.0
+  },
+  "opus": {
+   "p10": 17.0,
+   "med": 58.0,
+   "p90": 145.0,
+   "RB": 1.99,
+   "adjP90": 19.0,
+   "road_med": 45.0,
+   "road_pct128": 17.49,
+   "road_adjP90": 21.0
+  }
+ },
+ "i01_living": {
+  "gold": {
+   "p10": 15.0,
+   "med": 41.0,
+   "p90": 111.0,
+   "RB": 3.56,
+   "adjP90": 17.0
+  },
+  "opus": {
+   "p10": 9.0,
+   "med": 37.0,
+   "p90": 126.0,
+   "RB": 3.39,
+   "adjP90": 12.0
+  }
+ },
+ "i02_kitchenette": {
+  "gold": {
+   "p10": 19.0,
+   "med": 48.0,
+   "p90": 125.0,
+   "RB": 3.31,
+   "adjP90": 16.0
+  },
+  "opus": {
+   "p10": 9.0,
+   "med": 45.0,
+   "p90": 141.0,
+   "RB": 2.98,
+   "adjP90": 11.0
+  }
+ },
+ "i03_hallway": {
+  "gold": {
+   "p10": 13.0,
+   "med": 40.0,
+   "p90": 118.0,
+   "RB": 3.47,
+   "adjP90": 13.0
+  },
+  "opus": {
+   "p10": 5.0,
+   "med": 47.0,
+   "p90": 116.0,
+   "RB": 3.42,
+   "adjP90": 10.0
+  }
+ },
+ "i04_threshold": {
+  "gold": {
+   "p10": 17.0,
+   "med": 49.0,
+   "p90": 132.0,
+   "RB": 2.26,
+   "adjP90": 24.0
+  },
+  "opus": {
+   "p10": 14.0,
+   "med": 45.0,
+   "p90": 142.0,
+   "RB": 2.3,
+   "adjP90": 13.0
+  }
+ },
+ "micro_texture": {
+  "target": 0.88,
+  "frames": {
+   "f0540_dev": 0.881,
+   "f0744_dev": 1.006,
+   "f0906_dev": 1.077,
+   "f1060_dev": 0.795,
+   "f1150_dev": 1.013,
+   "f1260_dev": 0.827,
+   "i01_living": 0.824,
+   "i02_kitchenette": 0.875,
+   "i03_hallway": 0.944,
+   "i04_threshold": 0.698
+  },
+  "surfaces": {
+   "1 Wall behind neon": 1.366,
+   "2 Sign black backing": 0.92,
+   "3 Pants and boots": 0.918,
+   "4 Pavers and kerb": 1.073,
+   "5 Steam and stall": 0.79,
+   "6 Street canyon": 1.079,
+   "7 Table and knees": 0.809,
+   "8 Kitchen benchtop": 1.062,
+   "9 Wallpaper and door": 0.965
+  },
+  "below_target": [
+   "5 Steam and stall",
+   "7 Table and knees",
+   "f1060_dev",
+   "f1260_dev",
+   "i01_living",
+   "i02_kitchenette",
+   "i04_threshold"
+  ]
+ }
+}

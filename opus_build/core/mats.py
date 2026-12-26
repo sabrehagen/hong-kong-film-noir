@@ -419,13 +419,13 @@ def poncho(name, color, clear=.25, transl=.35):
     sheet = k.bump(k.add(k.mul(pleat, 1.0), k.mul(crease, .30)), 1.0, .0100)
     pick = lambda v, sc, q: k.m("GREATER_THAN", k.xyz(k.voro(v, sc, "Color"))[1], q)
     lv_ = k.map(p, (1, 1, .055))
-    thread = k.mul(k.mul(k.step(k.voro(lv_, 78), .20, .07), pick(lv_, 78, .52)), k.step(k.noise(k.map(p, (1, 1, .35)), 9, 4), .40, .58))      # rivulets, 10-20 cm long
+    thread = k.mul(k.mul(k.step(k.voro(lv_, 92), .22, .07), pick(lv_, 92, .38)), k.step(k.noise(k.map(p, (1, 1, .35)), 9, 4), .40, .58))      # rivulets, 10-20 cm long
     fine = k.m("MAXIMUM", k.mul(k.mul(k.step(k.voro(p, 165), .28, .10), pick(p, 165, .42)), k.step(k.noise(p, 6, 4), .30, .52)), k.mul(k.step(k.voro(p, 88), .22, .10), pick(p, 88, .62)))
     wet = k.m("MAXIMUM", thread, k.mul(fine, .7))
-    wetn = k.bump(wet, 1.0, .0026, sheet)
+    wetn = k.bump(wet, 1.0, .0038, sheet)
     c = k.mix(k.noise(p, 4, 3, .5, .7), tuple(x * .82 for x in color), tuple(min(1, x * 1.18) for x in color))
     c = k.tint(c, k.mix(pleat, (.80, .80, .80), (1.34, 1.34, 1.34)))
-    c = k.mix(k.m("MAXIMUM", k.mul(thread, .42), k.mul(fine, .56)), c, (.76, .71, .63))
+    c = k.mix(k.m("MAXIMUM", k.mul(thread, .60), k.mul(fine, .62)), c, (.76, .71, .63))
     tl = tuple(min(1, x * 1.9 + .02) for x in color)
     under = k.n("ShaderNodeMixShader", {0: transl, 1: k.n("ShaderNodeBsdfDiffuse", {"Color": c, "Normal": sheet}), 2: k.n("ShaderNodeBsdfTranslucent", {"Color": (*tl, 1), "Normal": sheet})})
     tr = k.n("ShaderNodeBsdfTransparent", {"Color": tuple(.62 + .36 * min(1, x * 2.2) for x in color) + (1,)})
@@ -1232,7 +1232,7 @@ def build_people():
         c = k.tint(col, k.mix(we, (.45, .45, .45), (1.7, 1.7, 1.7)))
         c = k.mix(k.mul(sm, .40), c, (.060, .056, .050)); c = k.mix(k.mul(pt, .55), c, (.085, .082, .078))
         bd = k.mul(k.m("MAXIMUM", k.step(k.voro(p, 62), .26, .13), k.step(k.voro(p, 135), .29, .13)), k.step(k.noise(p, 9, 4), .38, .56))
-        c = k.mix(k.mul(bd, .75), c, (.42, .40, .37))
+        c = k.mix(k.mul(bd, .85), c, (.56, .53, .49)); c = k.tint(c, k.mix(k.noise(p, 230, 3, .7), (.62, .62, .62), (1.42, 1.42, 1.42)))
         out(k, bsdf(k, c, k.lerp(sm, .66, .88), 0, k.bump(k.add(k.add(we, k.mul(lh, .7)), k.mul(k.noise(p, 12, 5, .6, .8), 2.2)), 1.0, .0022), coat=k.m("MAXIMUM", bd, k.lerp(sm, .16, .05)), coat_r=k.lerp(bd, .40, .035), coat_n=k.bump(bd, 1.0, .0034)))
     simple("apron", (.46, .42, .35), .75, 0, .35, 6)
     simple("steamer", (.42, .255, .110), .62, 0, .55, 46, .35)      # split bamboo, tanned by steam
@@ -1407,7 +1407,7 @@ def lacquer(name, a, b, wear=.12, rough=.24, coat=.55):
     c = k.mix(k.add(k.mul(fig, .72), k.mul(fig2, .28)), tuple(x * .72 for x in a), tuple(x * 1.28 for x in b))
     c = k.tint(c, k.mix(k.step(band, .34, .66), (.42, .38, .36), (1.54, 1.49, 1.42)))
     fleck = k.noise(k.map(p, (150, 150, 7)), 1.0, 3, .74)
-    c = k.tint(c, k.mix(k.step(fleck, .36, .64), (.40, .38, .36), (1.70, 1.66, 1.60)))
+    c = k.tint(c, k.mix(k.step(fleck, .36, .64), (.31, .29, .27), (1.86, 1.82, 1.75)))
     wide = k.noise(k.map(p, (46, 46, 1.5)), 1.0, 4, .70, .8)       # broad figure that still reads from across the room
     c = k.tint(c, k.mix(k.step(wide, .36, .64), (.50, .46, .44), (1.55, 1.50, 1.44)))
     c = k.mix(k.mul(k.step(pore, .55, .70), .72), c, tuple(x * .28 for x in a))
@@ -1506,7 +1506,7 @@ def build_interior():
     top = k.step(k.add(z, k.mul(k.noise(k.map(uv, (3.2, 1.1, 1)), 1.0, 7, .7), .9)), 2.55, 3.05)      # leaks from the cornice
     c = k.tint(c, k.mix(pld, (.86, .80, .72), (1.08, 1.07, 1.05)))
     c = k.mix(k.mul(damp, .22), c, k.tint(c, (.74, .62, .44))); c = k.mix(k.mul(ring, .26), c, (.190, .112, .052)); c = k.mix(k.mul(top, .42), c, k.tint(c, (.60, .47, .30)))
-    c = k.tint(c, k.mix(k.noise(uv, 190, 5, .74), (.70, .69, .66), (1.30, 1.29, 1.26)))      # soft mottle of old distemper, no weave
+    c = k.tint(c, k.mix(k.noise(uv, 190, 5, .74), (.60, .59, .56), (1.40, 1.39, 1.36)))      # soft mottle of old distemper, no weave
     weep = k.mul(k.step(k.noise(k.map(uv, (26, .9, 1)), 1.0, 6, .68), .48, .66), k.step(k.noise(uv, 2.3, 5, .6), .40, .60))      # thin tea-coloured runs
     c = k.mix(k.mul(weep, .34), c, k.tint(c, (.62, .48, .32)))
     spot = smears(k, k.map(uv, .9), False)
