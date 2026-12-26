@@ -131,7 +131,54 @@ def sign(name, depth=.26, double=False, casing="steel_case", tubes=True, back=Tr
                 pts += [(w * q_, -h / 2 + .055 + (h - .11) * i / ny) for q_ in ((-.25, 0, .25) if w > 2.5 else ()) for i in range(1, ny)]
                 for x, y in pts:
                     g.lathe([(.0085, .0), (.0072, .0035), (.0035, .0052), (.0001, .0056)], rv, 8, T(x, y, .003))
+        if name in ("seafood", "gdragon", "mingwah"):
+            glasswork(g, s, w, h)
+            rain_beads(g, w, h, 5200 if name == "seafood" else 2600, len(name))
     return g
+
+
+def glasswork(g, s, w, h):
+    """What a glass bender leaves on a sign: silicone boots over the electrodes, high-tension jumpers looping from one letter to the
+    next, porcelain knobs that carry them, painted-out bends."""
+    bk, wh, cb = M("silicone"), M("porcelain_knob"), M("ht_cable")
+    r = np.random.default_rng(len(s["tubes"]))
+    ends = []
+    for t in s["tubes"]:
+        q = np.array(t["p"], float)
+        if np.ptp(q[:, 0]) + np.ptp(q[:, 1]) < .16:
+            continue
+        i = int(np.argmin(q[:, 1] + .15 * q[:, 0]))           # the tube starts and ends low in the letter
+        a, b = q[i], q[(i + max(1, len(q) // 40)) % len(q)]
+        d = (b - a) / max(np.linalg.norm(b - a), 1e-6)
+        for e, sg in ((a, -1), (a + d * .030, 1)):
+            g.lathe([(.0062, .0), (.0105, .004), (.0112, .030), (.0085, .044), (.0040, .050)], bk, 12, T(e[0], e[1], .052) @ Rx(180))
+        ends.append((a[0] + d[0] * .015, a[1] + d[1] * .015))
+    ends.sort()
+    for (x0, y0), (x1, y1) in zip(ends[:-1], ends[1:]):       # daisy chain
+        if math.dist((x0, y0), (x1, y1)) > .85:
+            continue
+        sag = -.030 - .05 * r.random()
+        g.tube([(x0, y0 - .004, .010), (x0 + (x1 - x0) * .25, (y0 + y1) / 2 + sag * .8, .016), ((x0 + x1) / 2, (y0 + y1) / 2 + sag, .020), (x0 + (x1 - x0) * .75, (y0 + y1) / 2 + sag * .8, .016), (x1, y1 - .004, .010)], .0042, cb, 6)
+        g.lathe([(.0001, .0), (.011, .0), (.012, .006), (.008, .010), (.008, .014), (.012, .018), (.010, .026), (.0001, .028)], wh, 12, T((x0 + x1) / 2, (y0 + y1) / 2 + sag + .009, .003))
+    b = s["border"]
+    if b:
+        for sx in (-1, 1):                                    # border tube leaves through the tray at both lower corners
+            x, y = sx * (w / 2 - b["inset"] - b["step"] * 2.4), -h / 2 + b["inset"]
+            g.lathe([(.0065, .0), (.0120, .005), (.0128, .034), (.0060, .046)], bk, 12, T(x, y, .048) @ Rx(180))
+
+
+def rain_beads(g, w, h, n, seed):
+    """Standing rain on the enamel: real drops, 2 to 8 mm, flat-bottomed, the larger ones run into teardrops. They refract the neon."""
+    r = np.random.default_rng(seed)
+    x, y = r.uniform(-w / 2 + .05, w / 2 - .05, n), r.uniform(-h / 2 + .05, h / 2 - .05, n)
+    k = np.minimum(.0011 + r.exponential(.0011, n), .0046)
+    k *= .7 + .6 * (np.sin(x * 7 + 3 * np.sin(y * 5)) > -.2)
+    tall = np.where(k > .0024, r.uniform(1.2, 2.6, n), r.uniform(1, 1.25, n))
+    ring = np.array([(math.cos(a), math.sin(a)) for a in np.linspace(0, 2 * math.pi, 9, endpoint=False)])
+    prof = ((1.0, .0), (.97, .34), (.70, .66), (.36, .82))
+    V = np.concatenate([np.stack([x[:, None] + ring[None, :, 0] * q * k[:, None] * (1 - .25 * (ring[None, :, 1] > 0) * (tall[:, None] - 1)), y[:, None] + ring[None, :, 1] * q * k[:, None] * np.where(ring[None, :, 1] > 0, tall[:, None], 1), np.full((n, 9), .0026) + z * k[:, None]], -1) for q, z in prof] + [np.stack([x, y, .0026 + .86 * k], -1)[:, None]], 1)
+    F = [(j * 9 + i, j * 9 + (i + 1) % 9, (j + 1) * 9 + (i + 1) % 9, (j + 1) * 9 + i) for j in range(3) for i in range(9)] + [(27 + i, 27 + (i + 1) % 9, 36) for i in range(9)]
+    g.add(V.reshape(-1, 3), [tuple(37 * b + i for i in f) for b in range(n) for f in F], M("rain_bead"), None, True)
 
 
 def regas(me, name):
@@ -192,25 +239,33 @@ def ac_window():
 
 
 def ac_split():
+    """Scanned outdoor unit on its bracket (CC0), rusted at the seams, its drain run down the wall. Local: outward -Y, origin at the wall."""
+    from .props import baked
+    from .geo import S
+    me = baked("exterior_aircon_unit", "ac_split_scan", T(0, -.235, -.36) @ S(1.10), only=("rusted",))
     g = Geo()
-    mb, bk = M("metal_box"), M("trim_black")
-    g.box((0, -.30, .32), (.88, .34, .62), mb, bev=.022)
-    m = T(-.13, -.472, .32) @ Rx(90)
-    g.lathe([(.265, -.004), (.265, .012), (.250, .016), (.245, .002), (.0001, -.002)], bk, 40, m)
-    for r in np.linspace(.03, .245, 12):
-        g.tube([(r * math.cos(t), r * math.sin(t), .012) for t in np.linspace(0, 6.283, 30, endpoint=False)], .0030, mb, 4, closed=True, M=m)
-    for i in range(8):
-        a = i * math.pi / 4
-        g.cyl((0, 0, .014), (.25 * math.cos(a), .25 * math.sin(a), .014), .0035, mb, 4, M=m)
-    for i in range(5):                                       # fan blades
-        g.quad((.03, -.02, .002), (.20, -.09, .002), (.21, .05, .006), (.03, .03, .004), M("black_plastic"), M=m @ Rz(i * 72))
-    for i in range(12):
-        g.box((.31, -.472, .09 + i * .042), (.20, .006, .012), bk)
-    for sx in (-1, 1):
-        g.box((sx * .34, -.27, -.012), (.045, .52, .035), M("steel_rust")); g.cyl((sx * .34, -.50, -.02), (sx * .34, -.01, -.40), .014, M("steel_rust"), 6)
-    g.box((0, -.27, -.030), (.92, .52, .010), M("steel_rust"))
-    g.tube([(.42, -.30, .12), (.50, -.22, .05), (.50, -.06, -.1), (.50, -.05, -1.4)], .018, M("pipe_grey"), 7)
-    return g.mesh("ac_split", 35)
+    g.tube([(.36, -.24, -.02), (.42, -.18, -.05), (.44, -.05, -.16), (.44, -.045, -1.4)], .016, M("pipe_grey"), 7)
+    g.tube([(.30, -.20, .10), (.47, -.12, .06), (.48, -.03, .20), (.48, -.02, .75)], .011, M("cable"), 6)
+    return merged("ac_split", me, g)
+
+
+def merged(name, me, g):
+    """A scanned mesh and what was built round it, in one datablock."""
+    import bpy
+    add = g.mesh(name + "_kit", 35)
+    n, V, F, UV, mi = 0, [], [], [], []
+    out = bpy.data.meshes.new(name)
+    for m in (me, add):
+        co = np.empty(len(m.vertices) * 3, np.float32); m.vertices.foreach_get("co", co); V.append(co.reshape(-1, 3))
+        u = np.empty(len(m.loops) * 2, np.float32); m.uv_layers.active.data.foreach_get("uv", u); UV.append(u)
+        F += [[n + i for i in p.vertices] for p in m.polygons]; mi += [len(out.materials) + p.material_index for p in m.polygons]; n += len(m.vertices)
+        for q in m.materials:
+            out.materials.append(q)
+    out.from_pydata(np.concatenate(V).tolist(), [], F)
+    out.uv_layers.new(name="UVMap").data.foreach_set("uv", np.concatenate(UV))
+    out.polygons.foreach_set("material_index", mi); out.polygons.foreach_set("use_smooth", np.ones(len(F), bool)); out.set_sharp_from_angle(angle=.7); out.update()
+    bpy.data.meshes.remove(me); bpy.data.meshes.remove(add)
+    return out
 
 
 def window(w, h, kind, seed):

@@ -10,7 +10,7 @@ import math, os, pickle, re, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import numpy as np
 
-LOW, HIGH = ("b_solid", "b_can", "b_kerb"), ("jump", "legs", "snap", "hip_gap", "knee_gap")
+LOW, HIGH = ("b_solid", "b_can", "b_kerb", "light_gap"), ("jump", "legs", "snap", "hip_gap", "knee_gap")
 
 
 def merge(parts):
@@ -41,6 +41,10 @@ def merge(parts):
 def coords_(me):
     """All vertices, unioned over shape keys so a walker's whole stride counts."""
     import numpy as np
+    if me.id_type == "CURVES":                                # a head of hair: every point of every strand
+        a = np.empty(len(me.points) * 3, np.float32)
+        me.attributes["position"].data.foreach_get("vector", a)
+        return a.reshape(-1, 3)
     blocks = me.shape_keys.key_blocks if me.shape_keys else [me]
     out = []
     for b in blocks:
@@ -105,16 +109,20 @@ def run(fa, fb):
                 m = c.matrix_basis
                 if "umbrella" in c.name:
                     items.append(("canopy", o.name, o, *support(c.data, m, 1.45)))
+                elif c.name.endswith("_hair"):
+                    items.append(("head", o.name, o, *support(c.data, m, 1.52)))
                 else:
                     items.append(("body", o.name, o, *support(c.data, m, -1, 1.44)))
                     items.append(("head", o.name, o, *support(c.data, m, 1.52)))
+        elif o.name.startswith("VENDOR") and o.name.endswith("_hair"):
+            items.append(("head", o.name[:-5], o, *support(o.data, Matrix(), 1.52)))
         elif o.name.startswith("VENDOR"):
             items.append(("body", o.name, o, *support(o.data, Matrix(), -1, 1.44)))
             items.append(("head", o.name, o, *support(o.data, Matrix(), 1.52)))
         elif re.match(r"TAXI_[A-Z0-9]+$", o.name):
             b = next(c for c in o.children if c.name.endswith("_body"))
             items.append(("vehicle", o.name, o, *support(b.data, b.matrix_basis)))
-        elif re.match(r"FARCAR_[A-Z0-9]+_\d+$", o.name):       # the platoons 60 to 260 m off keep their distance like everybody else
+        elif re.match(r"FARCAR_.+_\d+$", o.name):       # the platoons 60 to 260 m off keep their distance like everybody else
             items.append(("vehicle", o.name, o, *support(o.data, Matrix())))
         elif re.match(r"MINIBUS$|DECKER$", o.name):
             items.append(("vehicle", o.name, o, *support(o.data, Matrix())))
@@ -193,8 +201,13 @@ def run(fa, fb):
     STRIP = [Vector((*W.home(x, W.PORCH + .06, 0)[:2], z)) for x in np.linspace(W.DOOR_X[0] + .03, W.JAMB - W.LEAF - .03, 14) for z in np.linspace(W.HALL_Z + .04, W.HALL_Z + W.DOOR_H - .06, 24)]      # gap beside the shut door
     SIGHT = EARTH + [tr for _, tr, _, _ in F_]
     hit_, leg_hit, door_hit, door_leg, sway, near_set = set(), {}, {}, {}, 0, 0
+    lamps, light_gap = [o for o in scene.objects if o.type == "LIGHT"], (9.0, 0, "")
+    iu = np.triu_indices(len(lamps), 1)
     for f in range(max(1, fa - 1), fb + 1):
         scene.frame_set(f)
+        q_ = np.array([o.matrix_world.translation for o in lamps])      # headlamps and tail lamps ride with their cars: no two lights may ever meet
+        d_ = np.linalg.norm(q_[iu[0]] - q_[iu[1]], axis=1); j_ = int(d_.argmin())
+        light_gap = min(light_gap, (float(d_[j_]), f, f"{lamps[iu[0][j_]].name} / {lamps[iu[1][j_]].name}"), key=lambda v: v[0])
         if f < fa:                                         # the frame before the slice only primes the motion checks
             was = np.array([o.matrix_world for o in movers])
             fly_z = {o.name: o.matrix_world.translation.z for o, _ in flown}      # a piece already moving at the seam is counted too
@@ -318,7 +331,7 @@ def run(fa, fb):
         if swing_:
             for n, t in D_:
                 for q, tq in D_:                              # the leaf must clear the flown partition while both move
-                    if n < q and "DOOR_main" in (n, q) and t.overlap(tq):
+                    if n < q and "DOOR_main" in (n, q) and "DOOR_paint" not in (n, q) and t.overlap(tq):      # its own paint film rides on it
                         door_hit.setdefault((n, q), f)
                 for m, tr, lo, hi in F_:
                     if n.startswith("DOOR_") and not m.startswith(("HOME_doorframe", "HOME_frontage")) and t.overlap(tr):
@@ -341,7 +354,7 @@ def run(fa, fb):
                 for n, td in D_:
                     if t.overlap(td):
                         door_leg.setdefault((o.name, n), f)
-    pack = dict(near_set=near_set, best=best, b_solid=b_solid, b_can=b_can, b_kerb=b_kerb, tight=tight, worst=worst, axle=axle, yaw=yaw, steer=steer, hip_gap=hip_gap, knee_gap=knee_gap, jump=jump, legs=legs, snap=snap,
+    pack = dict(light_gap=light_gap, near_set=near_set, best=best, b_solid=b_solid, b_can=b_can, b_kerb=b_kerb, tight=tight, worst=worst, axle=axle, yaw=yaw, steer=steer, hip_gap=hip_gap, knee_gap=knee_gap, jump=jump, legs=legs, snap=snap,
                 boot_pos=boot_pos, hit=hit_, leg_hit=leg_hit, door_hit=door_hit, door_leg=door_leg, fly_seen=fly_seen, fly_moved=fly_moved, strip_seen=strip_seen, strip_frames=strip_frames, flown_names=sorted({o.name for o, _ in flown}), cars=[o.name for o in cars],
                 sway=sway, counts=dict(vehicles=len(veh), parked_scooters=int((kind == "parked").sum()), pedestrians=len(ppl), umbrellas=len(can)), label={k: LABEL[k] for k in RULE}, rule=RULE,
                 base={o.name: (wheels[o.name][0].matrix_basis.translation.x - wheels[o.name][2].matrix_basis.translation.x) if wheels[o.name][0] else None for o in cars})

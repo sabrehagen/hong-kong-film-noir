@@ -39,7 +39,7 @@ PORCH_X = (-1.22, 0.10)               # clear width of the street door as Shot 0
 SETS = ((874, 894), (1584, 1604))     # porch front, right-hand steps and crates change over while he looks up at the signs, and back once he is indoors
 RAIL_IN = (1190, 1206)                # the kerb guardrail of Shot 06 rises while he glances round at the door of #408
 FLY = ((440, 449), (1692, 1706), 3.0)  # it is a flown set wall: up while he glances at the key dish, down again while he is in the window room
-FLOWN = {"HALL_partition": FLY[:2], "HALL_street_neon": FLY[:1], "HALL_guardrail": (RAIL_IN,), "HALL_clock": (RAIL_IN,)}      # everything else called HALL_* moves in SETS
+FLOWN = {"HALL_partition": FLY[:2], "HALL_street_neon": FLY[:1], "HALL_guardrail": (RAIL_IN,)}      # everything else called HALL_* moves in SETS
 STEPS = (-1.24, 1.72)                 # stone steps, extent along the wall (frontage u)
 SEAT = dict(hip=(1.70, 1.42, .50), feet=(2.25, .125), stool=.205, back=(2.06, .115), draw=((133, 147), (141, 156)), rise=(152, 206), sit=(1748, 1786), centre=(1.665, 1.42))
 # eyes: (first frame of closing, frames to close, frames held, frames to open); none within 12 frames of a hero beat
@@ -68,6 +68,9 @@ CORR = 53.0                                                   # the common corri
 # --- the ground itself: one height function for everything that stands, rolls, splashes or is laid on it ------------------------
 LANES = (5.33, 7.35, 8.92)                                    # centre lines the traffic keeps to
 TRACK = .735                                                  # wheel to centre line
+DIPS = ((-2.9, 5.98, 1.9, .50, .027), (.25, 5.02, 1.25, .46, .028), (-4.3, 7.15, 1.2, .38, .020), (4.1, 5.08, 1.4, .30, .020), (4.6, 6.25, 2.6, .50, .023), (9.5, 5.95, 3.0, .55, .025), (3.4, 7.9, 1.9, .40, .019),
+        (15.5, 6.5, 3.4, .55, .025), (-8.2, 6.7, 2.2, .60, .023), (-5.2, 9.3, 2.2, .50, .022), (7.0, 9.4, 2.6, .45, .020), (23, 6.0, 4.0, .60, .025))      # where a trench has settled: middle, half axes, depth (m)
+GUTTER, FLOW = .013, .0042                                     # m of water running along both kerbs; how far rain still arriving stands above the spill level
 PADS = ((1.2, .4, 5.0, 2.75), (-7.6, 11.0, -3.0, 13.8), (10.5, 1.5, 12.8, 2.9))      # stall pitches: carts and boxes have bedded themselves level (x0, y0, x1, y1)
 _fade = lambda d, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((d - a) / (b - a), 0, 1))
 
@@ -82,12 +85,59 @@ def sag(x, y):
         for sg in (-1, 1):
             wob = .05 * np.sin(.31 * x + q + sg)
             rut = np.maximum(rut, (.0110 + .0032 * np.sin(.57 * x + 2.1 * q + 1.7 * sg)) * np.exp(-((y - c - sg * TRACK - wob) / .20) ** 2))
-    return (sw + rut) * _fade(np.minimum(y - KERB_N, KERB_F - y), .06, .75)
+    dip = sum(d * np.exp(-(((x - a) / u) ** 2 + ((y - b) / v) ** 2) ** 1.5) for a, b, u, v, d in DIPS)
+    return (sw + rut) * _fade(np.minimum(y - KERB_N, KERB_F - y), .06, .75) + dip * _fade(np.minimum(y - KERB_N, KERB_F - y), .0, .30)
 
 
 def road_z(x, y):
     t = np.clip((np.asarray(y, float) - KERB_N) / (KERB_F - KERB_N), 0, 1)
     return ROAD_Z + .055 * np.sin(np.pi * t) - sag(x, y)
+
+
+_pool = {}
+
+
+def pool():
+    """Standing water on the carriageway: every hollow of road_z filled to its own spill level, both gutters running full.
+    A priority flood from the edges of a 5 cm grid. Returns x, y, ground, level; dry where level < ground."""
+    if not _pool:
+        import heapq
+        xs, ys = np.arange(-16, 34.001, .05), np.linspace(KERB_N, KERB_F, 127)
+        X, Y = np.meshgrid(xs, ys, indexing="ij")
+        g = road_z(X, Y)
+        n, m = g.shape
+        lv, G, seen, q = np.full(g.shape, np.inf), g.tolist(), np.zeros(g.shape, bool), []
+        edge = [(i, j) for i in range(n) for j in (0, m - 1)] + [(i, j) for i in (0, n - 1) for j in range(1, m - 1)]
+        for i, j in edge:
+            lv[i, j] = max(G[i][j], ROAD_Z + GUTTER); seen[i, j] = True
+            heapq.heappush(q, (lv[i, j], i, j))
+        while q:
+            h, i, j = heapq.heappop(q)
+            for a, b in ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)):
+                if 0 <= a < n and 0 <= b < m and not seen[a, b]:
+                    seen[a, b] = True
+                    lv[a, b] = max(G[a][b], h)
+                    heapq.heappush(q, (lv[a, b], a, b))
+        wet = lv - g > .0015                                  # rain keeps coming: each pool stands FLOW over its brim, creeps up its own shores and runs off in a skin that thins out over half a metre
+        front = list(zip(*np.nonzero(wet)))
+        lv = np.where(wet, lv + FLOW, g - .02)
+        for t in range(1, 11):
+            nxt, skin = [], FLOW * (1 - t / 11)
+            for i, j in front:
+                for a, b in ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)):
+                    if 0 <= a < n and 0 <= b < m and not wet[a, b] and G[a][b] < lv[i, j]:
+                        wet[a, b] = True; lv[a, b] = min(lv[i, j], G[a][b] + skin); nxt.append((a, b))
+            front = nxt
+        _pool.update(x=xs, y=ys, ground=g, level=lv)
+    return _pool["x"], _pool["y"], _pool["ground"], _pool["level"]
+
+
+def depth(x, y):
+    """Metres of standing water at (x, y), 0 on the crown and off the grid."""
+    xs, ys, g, lv = pool()
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    i = np.clip(np.round((x - xs[0]) / .05).astype(int), 0, len(xs) - 1); j = np.clip(np.round((y - ys[0]) / (ys[1] - ys[0])).astype(int), 0, len(ys) - 1)
+    return np.where((x > xs[0]) & (x < xs[-1]) & (y > ys[0]) & (y < ys[-1]), np.maximum((lv - g)[i, j], 0), 0.0)
 
 
 def path_z(x, y):
@@ -131,6 +181,7 @@ SOLIDS = {
     "cart_near": (1.92, 1.52, 4.38, 2.32), "cart_far": (-6.68, 11.29, -4.22, 12.11), "cart_chestnut": (10.80, 1.86, 12.40, 2.56),
     "boxes_far_r": (-3.66, 11.27, -2.30, 11.85), "boxes_far_l": (-7.54, 11.15, -6.68, 11.67), "boxes_near": (1.36, 1.45, 2.14, 2.64), "boxes_near_b": (1.36, .55, 2.92, 1.50), "fish_near": (1.40, .82, 2.05, 1.52),
     "guardrail_06": (-5.9, 4.01, 1.65, 4.11), "guardrail": (RAIL_X[0], RAIL_Y - .05, RAIL_X[1], RAIL_Y + .05), "west_posts": (-13.4, -.6, -13.2, -.3), "tarp_pole": (4.80, 3.09, 4.90, 3.19),
+    "gas_far": (-4.16, 11.62, -3.80, 11.98), "gas_near": (4.48, 1.52, 4.84, 1.88), "hydrant": (6.47, 3.60, 6.78, 3.92), "chair": (12.70, 1.38, 13.36, 2.62), "near_wall_kit": (5.34, .50, 7.34, 1.20),
 }
 
 # --- camera -----------------------------------------------------------------

@@ -1,21 +1,24 @@
 #!/bin/bash
-# Reproducible round.   usage: [BLENDER_BIN=...] render/final.sh r5 [--fast | --gate]
+# Reproducible round.   usage: [BLENDER_BIN=...] render/final.sh r5 [--fast | --gate | --cpu]
+#   --cpu             everything that needs no graphics card: inputs checked against their lock, artwork, simulations, libraries, master and
+#                     the whole geometry, motion and shader audit. Leaves the round ready to render.
 #   --fast (default)  artwork, libraries, master, ten 1080p stills, sign-rear proof, grade, report, timeline, full audit.
 #   --gate            all of that plus every one of the 1800 frames, the clips cut from it and the motion proof.
 # Any failing stage aborts with its exit code. Incremental: only stale libraries rebuild; an EXR is reused only when
 # master, render code, samples and size all match its stamp; a grade change just re-grades.
-# Metering, stills, the rear proof and the audit's geometry sweep all need nothing but the master, so they overlap.
+# On the cards one job runs at a time, one worker a card: metering, stills, rear proof, bounce. The audit's geometry sweep is CPU work and overlaps them.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-R=${1:?round name}; MODE=${2:---fast}; case $MODE in --fast|--gate) ;; *) echo "unknown mode $MODE"; exit 2;; esac
+R=${1:?round name}; MODE=${2:---fast}; case $MODE in --fast|--gate|--cpu) ;; *) echo "unknown mode $MODE"; exit 2;; esac
 S=$PWD/stills/$R; X=$S/exr; MV=$S/motion; T0=$(date +%s)
 export BLENDER_BIN=${BLENDER_BIN:-/home/erika/.t3/projects/x-demo-recreation/tools/blender/blender}
 export BPY=${BLENDER_PY:-$(ls "$(dirname "$BLENDER_BIN")"/*/python/bin/python3.* | head -1)}; HOST=${HOST_PY:-$HOME/media-env/bin/python}
 export PYTHONDONTWRITEBYTECODE=1
 mkdir -p publish "$X" "$MV"
+if [ "$MODE" = --cpu ]; then export CUDA_VISIBLE_DEVICES=""; elif [ -e publish/.gpu_hold ]; then echo "[final] GPU hold: $(cat publish/.gpu_hold). Only --cpu may run."; exit 3; fi
 exec 9>"publish/.final.lock"; flock -n 9 || { echo "another final.sh is running"; exit 3; }
 find "${X:?}" "${MV:?}" -name '.f*.tmp.exr' -type f -delete; find "${X:?}" "${MV:?}" -name '.claim.*' -type f -delete      # leftovers of an interrupted run (we hold the lock)
-rm -f "${S:?}"/*.jpg "${S:?}"/*.json "${S:?}"/*.mp4 "${MV:?}"/*/*.jpg       # derived files never outlive a round
+rm -f "${S:?}"/.ab_sheet.png "${S:?}"/*.jpg "${S:?}"/*.png "${S:?}"/*.npy "${S:?}"/*.json "${S:?}"/*.mp4 "${MV:?}"/*/*.jpg       # derived files never outlive a round
 rm -f publish/.ready.*; READY=publish/.ready.$$            # stale handshakes of killed runs go first (we hold the lock)
 JOBS_=()
 fell() { local c; for c in $(pgrep -P "$1"); do fell "$c"; done; kill "$1" 2>/dev/null; }      # a job and everything it started
@@ -37,21 +40,29 @@ art() {                                                       # repaint only whe
   { sha256sum "$@"; find assets/tex -maxdepth 1 -type f -newer "publish/.$n.t0" ! -name '*.tmp' ! -name "$SKIP" -print0 | xargs -0 sha256sum; } > "$sum.tmp"; mv "$sum.tmp" "$sum"; rm -f "publish/.$n.t0"
 }
 (SKIP='home_*' art art core/art.py core/signs_data.py core/paths.py assets/fonts/*) & a1=$!; (SKIP='[!h]*' art art_home core/art_home.py core/art.py core/paths.py assets/fonts/*) & a2=$!; wait $a1; wait $a2; lap artwork
+"$HOST" core/fetch.py --check; lap "downloaded inputs"
+stage core/fluid.py | grep "\[fluid\]"; lap simulations
 stage render/build.py -- all | grep "\[build\]"; lap libraries
 stage render/assemble.py | grep "\[assemble\]"; lap master
+if [ "$MODE" = --cpu ]; then
+  stage checks/audit.py -- --out "$S/metrics.cpu.json" > "$S/.audit.log" 2>&1 && ok=0 || ok=$?
+  grep -E "PASS|FAIL|METRICS|AUDIT" "$S/.audit.log" || cat "$S/.audit.log"; lap "audit (CPU part)"; exit $ok
+fi
 G=(); [ "$MODE" = --gate ] && G=(--gate)
 ( stage checks/audit.py -- --exr "$X" --out "$S/metrics.json" --ready "$READY" "${G[@]}" > "$S/.audit.log" 2>&1 ) & AUD=$!
-retry render/meter.sh > "$S/.meter.log" 2>&1 & MET=$!
 proof() { local g; g=$(roomiest); wait_vram "$g" && CUDA_VISIBLE_DEVICES=$g stage render/proof_rear.py -- "$X/proof_seafood_rear.exr" | grep -E "\[(shot|skip)\]"; }
 bounce() { local g; g=$(roomiest); wait_vram "$g" && CUDA_VISIBLE_DEVICES=$g stage render/bounce.py -- "$S/bounce.json" | grep -E "\[(bounce|skip)\]"; }      # light continuity over every set change
-retry proof > "$S/.proof.log" 2>&1 & PRO=$!
-JOBS_=("$AUD" "$MET" "$PRO")
-retry render/shoot.sh "$X" 540,1150,744,1060,1260,906,470,420,355,78; lap "ten stills"
-wait $MET || { cat "$S/.meter.log"; exit 1; }; cat "$S/.meter.log"; wait $PRO || { cat "$S/.proof.log"; exit 1; }; lap "metering and sign rear"
+JOBS_=("$AUD")
+sound() { kill -0 "$AUD" 2>/dev/null || { echo "[final] the audit stopped early: no more GPU time is spent"; cat "$S/.audit.log" | tail -n 30; exit 1; }; }
+retry render/meter.sh > "$S/.meter.log" 2>&1 || { cat "$S/.meter.log"; exit 1; }; cat "$S/.meter.log"; sound; lap metering
+retry render/shoot.sh "$X" 540,1150,744,1060,1260,906,470,420,355,78; sound; lap "ten stills"
+retry proof > "$S/.proof.log" 2>&1 || { cat "$S/.proof.log"; exit 1; }; lap "sign rear"
 retry bounce; lap "bounce proof"                             # alone on the GPUs: eight small frames of the full scene
 gradeall "$X" 2 "$S"                                          # decodes every EXR via OpenImageIO, raises on corrupt/NaN
 mv "$S/proof_seafood_rear_dev.jpg" "$S/proof_seafood_rear.jpg"
 mv "$S/f0078_dev.jpg" "$S/i01_living.jpg"; mv "$S/f0355_dev.jpg" "$S/i02_kitchenette.jpg"; mv "$S/f0420_dev.jpg" "$S/i03_hallway.jpg"; mv "$S/f0470_dev.jpg" "$S/i04_threshold.jpg"; lap grade
+CUDA_VISIBLE_DEVICES=$(roomiest) stage checks/optics_ab.py -- "$X" "$S" 2>&1 | grep -E "\[ab\] (ext|dist|clos)"; lap "optics A/B"
+"$BPY" checks/road.py "$S" "$X"
 "$HOST" checks/report.py "$S"
 "$HOST" core/timeline.py "$S/camera_timeline.json"; lap report
 if [ "$MODE" = --gate ]; then                                # one pass over the film; the two clips and four bursts are cut from it

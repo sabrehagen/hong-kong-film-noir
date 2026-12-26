@@ -30,6 +30,11 @@ def stats(im, f):
 
 
 d = sys.argv[1]
+# Hard gates. A road that stops mirroring the street, a door pane gone milky, a sign gone orange or a lifted black can never pass again.
+ROAD_BAND = (.80, 1.25)                                       # share of road pixels >= 128, over Gold's
+ROAD_SHOTS = (540, 744, 1060, 1150, 1260)
+PANE = ((800, 294, 944, 474), (754, 250, 870, 422))           # glass of the green door in i02: render, Gold (x0, y0, x1, y1 on their own pixels)
+SIGN = (1040, 800, 1560, 910)                                 # red strokes of the hero sign at f906
 INT = ("i01_living", "i02_kitchenette", "i03_hallway", "i04_threshold")
 
 
@@ -45,11 +50,48 @@ for tag, golds, files, frames, n in (("contact_sheet", sorted(glob.glob(GOLD + "
     for f, nm, gp in zip(frames, files, golds):
         ims.append(load(f"{d}/{nm}.jpg"))
         rows[nm] = dict(gold=stats(load(gp), f), opus=stats(ims[-1], f))
+        m = f"{d}/{nm}.road.npy"                               # written by checks/road.py from the depth pass: only real carriageway, whatever stands in front of it
+        if os.path.exists(m):
+            g = cv2.cvtColor(cv2.imread(f"{d}/{nm}.jpg"), cv2.COLOR_BGR2GRAY)[np.load(m)]
+            rows[nm]["opus"].update(road_only_px=int(g.size), road_only_med=float(np.median(g)), road_only_pct128=round(float((g >= 128).mean() * 100), 2))
         print(nm, "\n   gold", rows[nm]["gold"], "\n   opus", rows[nm]["opus"])
     sheet(tag, ims, n)
+if os.path.exists(f"{d}/.ab_sheet.png"):                      # checks/optics_ab.py: six columns of 566, four rows of 321 under a bar of 34
+    ab = cv2.imread(f"{d}/.ab_sheet.png")
+    dist = json.load(open(f"{d}/ab_optics.json"))["distance_to_gold"]
+    for i, t in enumerate(("GOLD", *(f"{k}  |  {v:.3f}" for k, v in dist.items()))):
+        cv2.putText(ab, t, (i * 566 + 8, 23), cv2.FONT_HERSHEY_SIMPLEX, .6, (235, 235, 235), 1, cv2.LINE_AA)
+    for i, t in enumerate(("Shot 01", "Shot 03", "Shot 05", "i03")):
+        for c, w in ((0, 4), (255, 1)):
+            cv2.putText(ab, t, (8, 34 + i * 321 + 305), cv2.FONT_HERSHEY_SIMPLEX, .6, (c, c, c), w, cv2.LINE_AA)
+    cv2.imwrite(f"{d}/ab_optics_glare_grain.jpg", ab, [cv2.IMWRITE_JPEG_QUALITY, 94])
 from checks.crops import TARGET, ratios, sheet as crop_sheet
 F, C = ratios(d)
 crop_sheet(d, C)
 rows["micro_texture"] = dict(target=TARGET, frames=F, surfaces=C, below_target=sorted(k for k, v in {**F, **C}.items() if v < TARGET))
 print("[micro] frames  ", F, "\n[micro] surfaces", C, "\n[micro] below", TARGET, rows["micro_texture"]["below_target"])
+G = {}
+for f in ROAD_SHOTS:
+    o, g = (rows[f"f{f:04d}_dev"][k]["road_pct128"] for k in ("opus", "gold"))
+    G[f"road {f}"] = (o, round(g * ROAD_BAND[0], 2), round(g * ROAD_BAND[1], 2))
+
+
+def pane(im, box):
+    x0, y0, x1, y1 = box
+    g = cv2.cvtColor(im[y0:y1, x0:x1], cv2.COLOR_BGR2GRAY).astype(float)
+    p = np.percentile(g, (5, 50, 95, 98))
+    return dict(spread=p[2] - p[0], median=p[1], soft_std=float(cv2.GaussianBlur(g, (0, 0), 3).std()), glint=p[3] - p[1])
+
+
+q = pane(cv2.imread(f"{d}/i02_kitchenette.jpg"), PANE[0])
+rows["i02_door_glass"] = dict(opus={k: round(v, 2) for k, v in q.items()}, gold={k: round(v, 2) for k, v in pane(cv2.imread(sorted(glob.glob(os.path.dirname(GOLD) + "/hk_interior_v1/0*.png"))[1]), PANE[1]).items()})
+G["door glass spread"], G["door glass median"], G["door glass soft std"], G["door glass glint"] = (round(q["spread"], 1), 80, 135), (round(q["median"], 1), 50, 85), (round(q["soft_std"], 2), 19, 99), (round(q["glint"], 1), 65, 255)
+b_, g_, r_ = cv2.split(cv2.imread(f"{d}/f0906_dev.jpg")[SIGN[1]:SIGN[3], SIGN[0]:SIGN[2]].astype(float))
+G["hero sign crimson g/r"] = (round(float(g_.sum() / r_.sum()), 4), .27, .33)
+G["hero sign red pixels"] = (int(((r_ >= 180) & (r_ > 1.25 * b_)).sum()), 25000, 10 ** 6)
+G["exterior p10 (median of six)"] = (float(np.median([rows[f"f{f:04d}_dev"]["opus"]["p10"] for f in SHOTS])), 18, 21)
+rows["gates"] = {k: dict(value=v, low=a, high=b, passed=bool(a <= v <= b)) for k, (v, a, b) in G.items()}
+rows["photometric_pass"] = all(v["passed"] for v in rows["gates"].values())
+for k, v in rows["gates"].items():
+    print("[gate]", "ok  " if v["passed"] else "MISS", k, v["value"], f"[{v['low']} .. {v['high']}]")
 json.dump(rows, open(f"{d}/photometrics.json", "w"), indent=1)

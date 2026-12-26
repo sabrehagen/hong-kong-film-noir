@@ -57,7 +57,7 @@ WEAVE = [(96, NEAR), (60, NEAR), (40, NEAR), (24, NEAR), (20, NEAR), (17.55, NEA
 DRIFT = [(96, NEAR), (40, NEAR), (20, NEAR), (13, 5.55), (8, 6.10), (4.6, 6.24), (1.4, 6.04), (-2.2, 5.76), (-6, 5.52), (-12, 5.38), (-20, NEAR), (-40, NEAR), (-140, NEAR)]
 CARS = {
     "TX5": dict(way=DRIFT, keys=[(1, 58), (150, 40), (240, 23), (300, 9), (350, -4), (410, -21), (470, -41), (560, -70), (680, -98), (800, -112), (1800, -116)], sig=9),
-    "KF3627": dict(way=WEAVE, keys=[(1, 86), (120, 58), (230, 34.5), (305, 20.6), (345, 14.4), (385, 9.0), (406, 6.8), (424, 5.2), (441, 3.70), (456, 2.95), (475, 2.67), (540, 2.37), (560, 2.10), (584, .86), (612, -2.4), (640, -7.8), (680, -19), (740, -41), (830, -80), (937, -99), (1800, -102)], sig=7),
+    "KF3627": dict(way=WEAVE, keys=[(1, 86), (120, 58), (230, 34.5), (305, 20.6), (345, 14.4), (385, 9.0), (406, 6.8), (424, 5.2), (441, 3.70), (456, 3.02), (475, 2.93), (505, 2.92), (521, 2.90), (531, 2.70), (541, 2.20), (560, .42), (584, -2.20), (612, -5.0), (640, -10.2), (680, -21), (740, -42), (830, -80), (937, -99), (1800, -102)], sig=7),
     "TX3": dict(way=[(130, NEAR), (60, NEAR), (20, NEAR), (0, NEAR), (-30, NEAR), (-90, NEAR)], keys=[(1, 118), (783, 112), (975, 92), (1075, 68), (1150, 46), (1205, 28), (1260, 13.6), (1325, .2), (1412, -16), (1550, -44), (1675, -64), (1800, -72)], sig=9),
     "LD7281": dict(way=[(-60, FAR), (-40, FAR), (-24, 8.86), (-10, 8.56), (-5, 8.42), (-.9, 8.40)] + arcs(-.9, 8.40, 0, ((7, -21), (7, 21)))[::3] + [(5.6, 7.42)] + arcs(5.6, 7.42, 0, ((13, 14), (13, -14)))[::4] + [(14.5, 8.26), (19, 8.50), (26, 8.62), (50, 8.70)],
                    keys=[(1, -42), (725, -38), (860, -31), (948, -17), (1004, -5.6), (1037, -1.75), (1060, -.88), (1105, 1.20), (1135, 3.30), (1150, 3.86), (1168, 4.45), (1210, 6.9), (1260, 9.70), (1375, 13.4), (1500, 16.6), (1800, 28)], sig=8),
@@ -76,7 +76,7 @@ def track(name):
     fr = np.arange(1, N + 1, dtype=float)
     if name in HEAVY:
         y, keys = HEAVY[name]
-        x = gauss(_hermite(fr, *np.array(keys, float).T), 16)
+        x = gauss(np.maximum.accumulate(_hermite(fr, *np.array(keys, float).T)), 16)      # a bus in a queue waits, it never rolls back
         o = dict(x=x, y=np.full(N, y), h=np.zeros(N), steer=np.zeros(N), travel=x - x[0], rear=np.stack([x, np.full(N, y)], 1))
     else:
         c = CARS[name]
@@ -122,6 +122,16 @@ def stand(name):
     z = {(p, q): gauss(W.road_z(t["x"] + c * p - s * q * w, t["y"] + s * p + c * q * w), 1.2) for p in (a, b) for q in (1, -1)}
     zf, zr = (z[a, 1] + z[a, -1]) / 2, (z[b, 1] + z[b, -1]) / 2
     return zr + (zf - zr) * (-b) / (a - b) + .001, np.arctan((z[a, 1] + z[b, 1] - z[a, -1] - z[b, -1]) / (4 * w)), -np.arctan((zf - zr) / (a - b))
+
+
+def hub(name, ax, y):
+    """How far one wheel's hub moves against the body (m, up positive) so that its tyre stands on the road it is really over: the springs
+    take up what a rigid chassis on four points cannot."""
+    t = track(name)
+    z, roll, pitch = stand(name)
+    c, s = np.cos(t["h"]), np.sin(t["h"])
+    want = gauss(W.road_z(t["x"] + c * ax - s * y, t["y"] + s * ax + c * y), .8)
+    return np.clip(want - (z - .001 - np.sin(pitch) * ax + np.cos(pitch) * np.sin(roll) * y), -.045, .045)
 
 
 def braking(name):

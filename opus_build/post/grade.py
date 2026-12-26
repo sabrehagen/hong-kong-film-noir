@@ -13,10 +13,20 @@ METER_TARGET, METER_GAIN = .121, .55
 EV = .12
 GRAIN = .0085                                                 # display units at the lower mids
 # colour timing: (frame, exposure trim in stops, shadow lift 0..1, lamplight warmth 0..1), eased between keys; PUNCH is print contrast on its own keys
-PUNCH = [(1, .70), (330, .45), (362, .45), (405, 1.5), (428, 1.5), (470, .0), (540, .50), (744, .30), (906, .40), (1060, .35), (1150, .40), (1260, .35), (1500, .4), (1800, .5)]
-TIMING = [(1, -.90, .9, .7), (100, -.92, .9, .7), (240, -.60, .9, 1.4), (330, -.88, 1.0, 1.3), (362, -.88, 1.0, 1.3), (405, -1.08, 1.0, .80), (430, -1.08, 1.0, .80), (470, -.86, 1.0, .5), (520, -.10, .05, .05), (560, -.10, .0, 0),
-          (700, -.20, .15, 0), (760, -.20, .15, 0), (880, .02, 0, 1.4), (930, .02, 0, 1.4), (1040, .16, 0, .1), (1080, .16, 0, .1), (1140, -.12, .2, .1), (1210, -.10, .1, .4), (1270, -.14, .0, 1.0), (1470, -.15, .2, .8), (1530, -1.0, .8, 1.4),
+PUNCH = [(1, .70), (330, .45), (362, .45), (416, 1.5), (482, .0), (540, .50), (744, .30), (906, .40), (1060, .35), (1150, .40), (1260, .35), (1500, .4), (1800, .5)]
+
+TIMING = [(1, -.90, .9, .7), (100, -.92, .9, .7), (240, -.60, .9, 1.4), (330, -.88, 1.0, 1.3), (362, -.88, 1.0, 1.3), (405, -1.08, 1.0, .80), (430, -1.08, 1.0, .80), (470, -.86, 1.0, .5), (520, -.36, .85, .05), (560, -.36, .85, 0),
+          (700, -.24, .95, 0), (760, -.24, .95, 0), (880, .09, .45, 1.4), (930, .09, .45, 1.4), (1040, .49, 0, .1), (1080, .49, 0, .1), (1140, -.18, .90, .1), (1210, -.08, .60, .4), (1270, -.12, .35, 1.0), (1470, -.15, .2, .8), (1530, -1.0, .8, 1.4),
           (1600, -.80, .9, 1.4), (1660, -.66, .9, 1.4), (1800, -.98, .9, 1.2)]
+
+
+def print_punch(f):
+    """Print contrast at a frame. Every stretch between two keys is eased, so neither the value nor its slope ever snaps
+    (checks/audit.py: at most .035 a frame, and .003 a frame of change in that)."""
+    k = np.asarray(PUNCH, float)
+    i = int(np.clip(np.searchsorted(k[:, 0], f, side="right") - 1, 0, len(k) - 2))
+    t = float(np.clip((f - k[i, 0]) / (k[i + 1, 0] - k[i, 0]), 0, 1))
+    return float(k[i, 1] + (k[i + 1, 1] - k[i, 1]) * t * t * (3 - 2 * t))
 
 
 def read(path):
@@ -170,7 +180,20 @@ def aerial(x, z, u):
     return x + (blur(x, 42 * u) - x) * .045 * w
 
 
-def grade(rgb, seed=0, ev=None, blink=0.0, soft=0.0, warm=0.0, z=None, punch=0.0):
+RINGS = ((2.5, (.0475, .0250, .0220)), (9, (.0234, .0126, .0108)), (60, (.0096, .0064, .0048)))      # sigma in pixels at 1440 wide, share of the light over the threshold
+
+
+def halation(x, u, rings=RINGS):
+    """Light spread in the emulsion: a thin red ring round its source, then almost nothing: a lamp stops where it stops. The strength follows what
+    Blender's Fog Glow leaves round a neon tube, which is closer to Gold than the fuller rings of R11 were (checks/optics_ab.py measures all of them)."""
+    hot = np.maximum(x - .55, 0)
+    hot = hot / (1 + .12 * hot)
+    for s, k in rings:
+        x = x + blur(hot, s * u) * np.array(k, np.float32)
+    return x
+
+
+def grade(rgb, seed=0, ev=None, blink=0.0, soft=0.0, warm=0.0, z=None, punch=0.0, spread=halation, grain=GRAIN):
     h, w, _ = rgb.shape
     u = w / 1440
     meter = log_mean(rgb)
@@ -179,10 +202,7 @@ def grade(rgb, seed=0, ev=None, blink=0.0, soft=0.0, warm=0.0, z=None, punch=0.0
     if z is not None:
         x = aerial(x, z, u)
     mean = x.mean((0, 1))
-    # halation: a tight red ring
-    hot = np.maximum(x - .55, 0)
-    hot = hot / (1 + .12 * hot)
-    x = x + blur(hot, 2.5 * u) * np.array((.095, .050, .044)) + blur(hot, 9 * u) * np.array((.078, .042, .036)) + blur(hot, 60 * u) * np.array((.006, .004, .003))      # light spread in the emulsion, tight round its source; the wide veil is all but gone: a lamp stops where it stops
+    x = spread(x, u)
     m = lids(h, w, blink)
     if m is not None:                                         # light through closed lids is dim and blood-warm, never a black wipe
         x = x * (1 - m) + m * (.045 * mean + .0018) * np.array((1.9, .50, .28), np.float32)
@@ -219,7 +239,7 @@ def grade(rgb, seed=0, ev=None, blink=0.0, soft=0.0, warm=0.0, z=None, punch=0.0
     clump = blur(n, .80 * max(u, .7))
     g = .80 * clump / clump.std() + .40 * n
     L = s.mean(-1, keepdims=True)
-    s = s + g * GRAIN * (.42 + .75 * np.exp(-((L - .27) / .24) ** 2))
+    s = s + g * grain * (.42 + .75 * np.exp(-((L - .27) / .24) ** 2))
     return np.clip(s, 0, 1), dict(meter=meter, ev=float(ev))
 
 
@@ -244,7 +264,7 @@ if __name__ == "__main__":
         if z is None:
             raise IOError(f"{p}: no depth pass, the distance haze needs it")
         f = int(n[1:]) if n[:1] == "f" and n[1:].isdigit() else None
-        img, info = grade(rgb, f or 0, (None if f is None else meter_ev(log_mean(rgb)) + timing(f)[0]) if live or f is None else timeline_ev(f), blink_at(f) if f else 0.0, *(timing(f)[1:] if f else (0.0, 0.0)), z=z if f else None, punch=float(np.interp(f, *zip(*PUNCH))) if f else 0.0)
+        img, info = grade(rgb, f or 0, (None if f is None else meter_ev(log_mean(rgb)) + timing(f)[0]) if live or f is None else timeline_ev(f), blink_at(f) if f else 0.0, *(timing(f)[1:] if f else (0.0, 0.0)), z=z if f else None, punch=print_punch(f) if f else 0.0)
         write(f"{out}/{n}_dev.jpg", img)
         g = np.round((img * 255) @ np.array((.299, .587, .114)))
         print(n, {k: round(v, 3) for k, v in info.items()}, "med", np.median(g), "p90", np.percentile(g, 90), "R:B", round(float(img[..., 0].mean() / img[..., 2].mean()), 2))

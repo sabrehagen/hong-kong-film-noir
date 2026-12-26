@@ -147,6 +147,13 @@ class Geo:
 
     def worn_block(self, c, s, mat, seed=0, r0=.010, r1=.040, step=.018):
         """Box whose arrises are eroded by noise: broken, spalled stone edges."""
+        for P, flip in self.worn_faces(c, s, seed, r0, r1, step):
+            self.grid(P, mat, flip=flip)
+        return self
+
+    @staticmethod
+    def worn_faces(c, s, seed=0, r0=.010, r1=.040, step=.018):
+        """The five open faces of such a block as grids."""
         from mathutils import noise
         h = np.array(s) / 2
         off = Vector((seed * 7.31, seed * 3.17, seed * 1.73))
@@ -168,8 +175,7 @@ class Geo:
                         d = p - q
                         l = np.linalg.norm(d)
                         P[i, j] = q + d / l * r if l > 1e-9 else p
-                self.grid(P + np.array(c), mat, flip=(sg > 0) == (ax == 1))
-        return self
+                yield P + np.array(c), (sg > 0) == (ax == 1)
 
     def tube(self, path, r, mat, n=8, closed=False, caps=True, M=None, smooth=True, up=(0, 0, 1)):
         """Sweep a circle (radius scalar or per-point) along a polyline."""
@@ -347,6 +353,40 @@ class Geo:
             o.matrix_world = M
         coll.objects.link(o)
         return o
+
+
+def micro(o, px=1.0):
+    """Cycles dices this object to `px` pixel triangles at render time and moves them by the material's height map. The viewport,
+    the sweeps and the audit see the plain cage."""
+    m = o.modifiers.new("Micropolygons", "SUBSURF")
+    m.subdivision_type, m.levels, m.render_levels = "SIMPLE", 0, 1
+    m.use_adaptive_subdivision, m.adaptive_space, m.adaptive_pixel_size = True, "PIXEL", px
+    return o
+
+
+def relief(name, coll, grids, px, M=None, frame_=None):
+    """A bounded patch of micropolygon relief: `grids` = [(points, material, uv or None, flip, mask or None)]. Vertex attribute `diced` is 1 inside and falls to
+    0 over the two outermost cells of every grid (and of every hole in it), and the shaders move nothing where it is 0 (core/mats.py bounded):
+    seams stay shut and no other object wearing the material is displaced."""
+    g, tap = Geo(), []
+    if frame_ is not None:
+        g.M = frame_
+    for P, mat, uv, flip, mask in grids:
+        P = np.asarray(P, float)
+        a, b = P.shape[:2]
+        ok = np.ones((a - 1, b - 1), bool) if mask is None else np.asarray(mask, bool)
+        q = np.pad(ok, 1)                                     # a vertex counts as inside when all four cells round it do
+        v = q[1:, 1:] & q[:-1, 1:] & q[1:, :-1] & q[:-1, :-1]
+        e = np.pad(v, 1)
+        w = v & e[2:, 1:-1] & e[:-2, 1:-1] & e[1:-1, 2:] & e[1:-1, :-2]
+        g.grid(P, mat, uv=uv, flip=flip, mask=ok)
+        tap.append((.5 * v + .5 * w).ravel())
+    o = g.obj(name, coll, M)
+    t = np.concatenate(tap).astype(np.float32)
+    if len(t) != len(o.data.vertices):
+        raise RuntimeError(f"{name}: relief lost vertices")
+    o.data.attributes.new("diced", "FLOAT", "POINT").data.foreach_set("value", t)
+    return micro(o, px)
 
 
 def inst(me, name, coll, M, color=None):

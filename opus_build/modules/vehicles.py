@@ -112,7 +112,7 @@ def pedal(o, name):
 def build(coll):
     body, wh = taxi.body(), taxi.wheel()
     top, seats = taxi.roof_box(), {k: taxi.seats_badge(k) for k in ("front", "rear", "wing")}
-    pl = {(v, e): plate(f"{v}_{e}", *((.24, .19) if v in ("vb", "tr", "wb", "ud", "rc") else (.36, .215))) for v in PLATES.values() for e in ("f", "r")}
+    pl = {(v, e): plate(f"{v}_{e}", *((.24, .19) if v in ("vb", "tr", "wb", "ud", "rc") else (.36, .215))) for n, v in PLATES.items() for e in ("f", "r") if e == "r" or n in drive.CARS}      # only the cabs ever show their noses
 
     def child(me, name, root, m):
         o = inst(me, name, coll, Matrix())
@@ -133,6 +133,8 @@ def build(coll):
                 o.rotation_mode = "XYZ"                      # Rz(steer) after Ry(spin)
                 sp = t["travel"] / WR * (1 if sg < 0 else -1)
                 bake(o, "rotation_euler", np.stack([np.zeros(len(sp)), sp, (t["steer"] if ax > 0 else 0 * sp) + (0 if sg < 0 else math.pi)], 1))
+                hb = drive.hub(nm, ax, sg * .735)
+                bake(o, "location", np.stack([0 * hb + ax, 0 * hb + sg * .735, WR + hb], 1), 2e-4)
         child(pl[PLATES[nm], "f"], f"TAXI_{nm}_plateF", root, frame(Vector((XF + .066, -.27, .455)), Vector((0, 1, 0)), Vector((0, 0, 1)), Vector((1, 0, 0))))
         child(pl[PLATES[nm], "r"], f"TAXI_{nm}_plateR", root, frame(Vector((XR - .016, 0, .778)), Vector((0, -1, 0)), Vector((0, 0, 1)), Vector((-1, 0, 0))))
     for nm, me, x, z in (("MINIBUS", minibus(), -3.186, .890), ("DECKER", decker(), -5.616, .765)):
@@ -146,14 +148,35 @@ def build(coll):
                 q.rotation_mode = "XYZ"
                 sp = t["travel"] / rw * (1 if sg < 0 else -1)
                 bake(q, "rotation_euler", np.stack([0 * sp, sp, 0 * sp + (0 if sg < 0 else math.pi)], 1))
+                hb = drive.hub(nm, ax, sg * (yw - .035))
+                bake(q, "location", np.stack([0 * hb + ax, 0 * hb + sg * (yw - .035), rw + hb], 1), 2e-4)
         child(pl[PLATES[nm], "r"], nm + "_plateR", o, frame(Vector((x - .034, 0, z)), Vector((0, -1, 0)), Vector((0, 0, 1)), Vector((-1, 0, 0))))
     # traffic that never comes near: platoons riding ahead of the double-decker and behind TX3, 60 to 260 m off
     rr = random.Random(99)
-    far = (("DECKER", [(12.5 + i * 8.6 + rr.uniform(-1, 1), .34 + rr.uniform(-.07, .10), 0) for i in range(20)]), ("TAXI_TX3", [(-(16.5 + i * 11.5 + rr.uniform(-2, 2)), rr.uniform(-.16, .02), 0) for i in range(13)]),
-           ("TAXI_TX4", [(33.0 + i * 9.4 + rr.uniform(-1, 1), rr.uniform(-.06, .05), 0) for i in range(17)]))
+    far = (("DECKER", [(12.5 + i * 8.6 + rr.uniform(-1, 1), .47 + rr.uniform(-.03, .03), 0) for i in range(20)]), ("TAXI_TX3", [(-(16.5 + i * 11.5 + rr.uniform(-2, 2)), rr.uniform(-.02, .02), 0) for i in range(13)]),
+           ("TAXI_TX4", [(33.0 + i * 9.4 + rr.uniform(-1, 1), rr.uniform(-.01, .02), 0) for i in range(17)]))
     for lead, spots in far:
+        nm = lead.split("_")[-1]
+        t = drive.track(nm)
+        flat = bpy.data.objects.new(f"PLATOON_{nm}", None)    # only the leader's way along the street is shared, never its nose-dive: every follower rides its own bit of road
+        coll.objects.link(flat)
+        flat.rotation_mode = "XYZ"
+        bake(flat, "location", np.stack([t["x"], t["y"], 0 * t["x"]], 1), 2e-5); bake(flat, "rotation_euler", np.stack([0 * t["h"], 0 * t["h"], t["h"]], 1), 1e-6)
+        c, s = np.cos(t["h"]), np.sin(t["h"])
         for i, (dx, dy, dh) in enumerate(spots):
-            child(body, f"FARCAR_{lead[-4:]}_{i:02d}", bpy.data.objects[lead], T(dx, dy, 0) @ Rz(dh)); child(top, f"FARCAR_{lead[-4:]}_{i:02d}_roofbox", bpy.data.objects[lead], T(dx, dy, 0) @ Rz(dh))
+            o = child(body, f"FARCAR_{nm}_{i:02d}", flat, T(dx, dy, 0) @ Rz(dh))
+            z = drive.gauss(W.road_z(np.clip(t["x"] + c * dx - s * dy, W.X0, W.X1), t["y"] + s * dx + c * dy), 5.0) + .001
+            bake(o, "location", np.stack([0 * z + dx, 0 * z + dy, z], 1), 6e-4)
+            child(top, f"FARCAR_{nm}_{i:02d}_roofbox", o, Matrix())
+            for ax in (AX_F, AX_R):
+                for sg in (1, -1):
+                    w = child(wh, f"FARCAR_{nm}_{i:02d}_wheel{'F' if ax > 0 else 'R'}{'L' if sg > 0 else 'R'}", o, T(ax, sg * .735, WR))
+                    w.rotation_mode = "XYZ"
+                    if nm == "TX3" and i < 4:                 # these four pass the camera on its way home
+                        sp = t["travel"] / WR * (1 if sg < 0 else -1)
+                        bake(w, "rotation_euler", np.stack([0 * sp, sp, 0 * sp + (0 if sg < 0 else math.pi)], 1))
+                    else:
+                        w.rotation_euler = (0, 0, 0 if sg < 0 else math.pi)
     sc, sv = scooter(), scooter("scooter_silver")
     for i, (x, y, z, h) in enumerate(SCOOTERS):
         o = inst(sc if i else sv, f"SCOOTER_{i}", coll, T(x, y, z) @ Rz(h) @ Rx(-5 if i == 0 else 4))

@@ -1,9 +1,10 @@
 """1:1 (100 % zoom) Gold | render crop sheet of the nine surfaces the judges inspect, and
-the flat-surface micro-texture ratio that catches smooth, plastic-looking CG. Everything is measured
-and shown at the pixel grid Gold was painted on (1664 x 936): Gold is never resampled, the render is
-averaged down to it.
+the flat-surface micro-texture ratio that catches smooth, plastic-looking CG. Neither picture is ever
+resampled before it is measured: the render is read at its own 1920 x 1080 pixels, Gold at the 1664 x 936 it was
+painted on, and the sheet shows both exactly so: every tile is 384 x 280 pixels cut straight out of its picture, checked back
+against it after the sheet has been written (PNG, lossless; the JPEG beside it is for looking at).
 
-  python3 checks/crops.py STILLS_DIR        writes surface_crops_1to1.jpg
+  python3 checks/crops.py STILLS_DIR        writes surface_crops_1to1.png and .jpg
 
 Ratio: on pixels that belong to no edge (gradient of the 5x5 mean under EDGE levels per
 pixel), the RMS of luma minus its 5x5 mean, render over Gold. 1.0 = as much fine texture.
@@ -16,11 +17,13 @@ from core.paths import GOLD
 
 FULL, NATIVE, EDGE, TARGET = (1920, 1080), (1664, 936), 5.0, .88
 HOUSE = os.path.dirname(GOLD) + "/hk_interior_v1"
-# title, still, Gold set, index, window (x, y) in the 1920 x 1080 frame of a 384 x 280 px crop on the native grid
-WINDOWS = [("1 Wall behind neon", "f0906_dev", GOLD, 2, 1276, 118), ("2 Sign black backing", "f0906_dev", GOLD, 2, 1335, 618), ("3 Pants and boots", "f0744_dev", GOLD, 1, 754, 618),
-           ("4 Pavers and kerb", "f0744_dev", GOLD, 1, 236, 418), ("5 Steam and stall", "f1150_dev", GOLD, 4, 1215, 458), ("6 Street canyon", "f1150_dev", GOLD, 4, 814, 238),
-           ("7 Table and knees", "i01_living", HOUSE, 0, 296, 617), ("8 Kitchen benchtop", "i02_kitchenette", HOUSE, 1, 1475, 617), ("9 Wallpaper and door", "i03_hallway", HOUSE, 2, 154, 357)]
 CW, CH = 384, 280
+# title, still, Gold set, index, top left corner in the render (1920 x 1080), top left corner in Gold (1664 x 936)
+WINDOWS = [("1 Wall behind neon", "f0906_dev", GOLD, 2, (1276, 118), (1106, 102)), ("2 Sign black backing", "f0906_dev", GOLD, 2, (1280, 705), (1110, 610)),
+           ("3 Pants and boots", "f0744_dev", GOLD, 1, (754, 618), (653, 536)), ("4 Pavers and kerb", "f0744_dev", GOLD, 1, (236, 418), (205, 362)),
+           ("5 Hawker, steam, capes", "f1150_dev", GOLD, 4, (1536, 438), (1280, 327)), ("6 Street canyon", "f1150_dev", GOLD, 4, (814, 238), (705, 206)),
+           ("7 Coffee table and knees", "i01_living", HOUSE, 0, (627, 800), (568, 656)), ("8 Kitchen benchtop", "i02_kitchenette", HOUSE, 1, (1475, 617), (1278, 535)),
+           ("9 Wallpaper, wired door glass", "i03_hallway", HOUSE, 2, (537, 238), (431, 202))]      # Gold's table has no knees at it
 
 
 def gold(folder, i):
@@ -36,12 +39,18 @@ def native(folder, i):
 
 
 def ours(path):
-    return cv2.resize(cv2.imread(path), NATIVE, interpolation=cv2.INTER_AREA)
+    im = cv2.imread(path)
+    if im.shape[1::-1] != FULL:
+        raise ValueError(f"{path}: {im.shape}, expected {FULL}")
+    return im
 
 
-def spot(x, y):
-    """Top left corner of a window on the native grid."""
-    return min(round(x * NATIVE[0] / FULL[0]), NATIVE[0] - CW), min(round(y * NATIVE[1] / FULL[1]), NATIVE[1] - CH)
+def patch(im, at):
+    """CH x CW pixels, untouched."""
+    t = im[at[1]:at[1] + CH, at[0]:at[0] + CW]
+    if t.shape != (CH, CW, 3):
+        raise ValueError(f"window {at} leaves the picture {im.shape}")
+    return t.copy()
 
 
 def micro(im):
@@ -60,24 +69,26 @@ def ratios(d):
              ("i01_living", HOUSE, 0), ("i02_kitchenette", HOUSE, 1), ("i03_hallway", HOUSE, 2), ("i04_threshold", HOUSE, 3)]
     for n, f, i in names:
         F[n] = round(micro(ours(f"{d}/{n}.jpg"))[0] / micro(native(f, i))[0], 3)
-    for t, n, f, i, x, y in WINDOWS:
-        x, y = spot(x, y)
-        q = lambda im: im[y:y + CH, x:x + CW]
-        C[t] = round(micro(q(ours(f"{d}/{n}.jpg")))[0] / max(micro(q(native(f, i)))[0], 1e-3), 3)
+    for t, n, f, i, a, b in WINDOWS:
+        C[t] = round(micro(patch(ours(f"{d}/{n}.jpg"), a))[0] / max(micro(patch(native(f, i), b))[0], 1e-3), 3)
     return F, C
 
 
 def sheet(d, C):
-    tiles = []
-    for t, n, f, i, x, y in WINDOWS:
-        x, y = spot(x, y)
-        a, b = native(f, i)[y:y + CH, x:x + CW], ours(f"{d}/{n}.jpg")[y:y + CH, x:x + CW]
+    tiles, put = [], []
+    for q, (t, n, f, i, at, bt) in enumerate(WINDOWS):
+        a, b = patch(native(f, i), bt), patch(ours(f"{d}/{n}.jpg"), at)
         bar = np.full((30, 2 * CW + 4, 3), 24, np.uint8)
         cv2.putText(bar, f"{t}  |  GOLD   {os.path.basename(os.path.abspath(d)).upper()} (1:1)   micro {C[t]:.2f}", (8, 21), cv2.FONT_HERSHEY_SIMPLEX, .55, (235, 235, 235), 1, cv2.LINE_AA)
         tiles.append(np.vstack([bar, np.hstack([a, np.full((CH, 4, 3), 235, np.uint8), b])]))
+        y, x = q // 3 * (CH + 30) + 30, q % 3 * (2 * CW + 12)
+        put += [(y, x, a), (y, x + CW + 4, b)]
     gap = np.full((tiles[0].shape[0], 8, 3), 10, np.uint8)
-    rows = [np.hstack([tiles[k], gap, tiles[k + 1], gap, tiles[k + 2]]) for k in (0, 3, 6)]
-    cv2.imwrite(f"{d}/surface_crops_1to1.jpg", np.vstack(rows), [cv2.IMWRITE_JPEG_QUALITY, 95])
+    im = np.vstack([np.hstack([tiles[k], gap, tiles[k + 1], gap, tiles[k + 2]]) for k in (0, 3, 6)])
+    cv2.imwrite(f"{d}/surface_crops_1to1.png", im); cv2.imwrite(f"{d}/surface_crops_1to1.jpg", im, [cv2.IMWRITE_JPEG_QUALITY, 95])
+    back = cv2.imread(f"{d}/surface_crops_1to1.png")
+    if not all(np.array_equal(back[y:y + CH, x:x + CW], t) for y, x, t in put):
+        raise RuntimeError("a tile on the crop sheet is not the pixels it was cut from")
 
 
 if __name__ == "__main__":

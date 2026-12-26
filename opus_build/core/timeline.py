@@ -32,9 +32,13 @@ def export(path):
                hero_frames={**{f"interior_0{i + 1}": f for i, f in enumerate(W.INTERIOR)}, **{f"exterior_0{i + 1}": f for i, f in enumerate(W.SHOTS)}},
                door=dict(open_start_frame=D["open_start"], open_peak_frame=D["open_peak"], close_start_frame=D["close_start"], close_end_frame=D["close_end"]),
                lookdown=dict(plant_frame=W.LOOKDOWN[0], release_frame=W.LOOKDOWN[1]), seated=dict(rise_start_frame=W.SEAT["rise"][0], standing_frame=W.SEAT["rise"][1], sit_start_frame=W.SEAT["sit"][0]), footsteps=steps, vehicle_passbys=sorted(cars, key=lambda c: c["peak_frame"]),
-               blinks=[dict(close_start_frame=a, closed_frame=a + c, open_end_frame=min(W.FRAMES, a + c + h + o) if o else None) for a, c, h, o in W.BLINKS],
+               blinks=[dict(close_start_frame=a, closed_frame=a + c - 1, open_end_frame=min(W.FRAMES, a + c + h + o) if o else None) for a, c, h, o in W.BLINKS],
                camera_track=[dict(frame=f, pos=[round(float(v), 4) for v in cam[f - 1, :3]], heading_deg=round(float(cam[f - 1, 3] % 360), 2), pitch_deg=round(float(cam[f - 1, 4]), 2),
                                   speed_mps=round(float(spd[f - 1]), 3), indoors=bool(inside(cam[f - 1]))) for f in range(1, W.FRAMES + 1, 5)])
+    h = np.radians(cam[:, 3])                                  # every vehicle, continuously: how far, how fast, on which side, and how deep its tyres stand
+    out["traffic"] = {n: [dict(frame=f, range_m=round(float(q[0]), 2), pan=round(float(q[1]), 3), speed_mps=round(float(q[2]), 2), water_mm=round(float(q[3]) * 1000, 1)) for f, q in zip(range(1, W.FRAMES + 1, 5), Q[::5]) if q[0] < 45]
+                      for n in list(drive.CARS) + list(drive.HEAVY) for t in (drive.track(n),) for d in (np.stack([t["x"], t["y"]], 1) - cam[:, :2],) for rg in (np.maximum(np.hypot(*d.T), 1e-3),)
+                      for Q in (np.stack([rg, (np.sin(h) * d[:, 0] - np.cos(h) * d[:, 1]) / rg, t["speed"], W.depth(t["rear"][:, 0], t["rear"][:, 1] - drive.W.TRACK)], 1),)}
     tmp = path + ".tmp"
     json.dump(out, open(tmp, "w"), indent=1)
     os.replace(tmp, path)

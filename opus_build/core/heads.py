@@ -11,7 +11,7 @@ from . import paths
 SRC = next((p for p in (os.path.expanduser(f"~/.config/blender/{v}/extensions/user_default/mpfb/data") for v in ("5.3", "5.2")) if os.path.isdir(p)), "")      # only needed once: the files used are vendored into LOCAL
 LOCAL = paths.ROOT + "/assets/mpfb"
 FILES = {"base.obj": "3dobjs/base.obj", **{f"{t}.target.gz": f"targets/macrodetails/{t}.target.gz" for t in ("asian-male-young", "asian-female-young", "asian-male-old", "asian-female-old")}}
-JOINTS = tuple(f"joint-{s}-{j}" for s in "lr" for j in ("shoulder", "elbow", "hand"))
+JOINTS = tuple(f"joint-{s}-{j}" for s in "lr" for j in ("shoulder", "elbow", "hand", "upper-leg", "knee", "ankle")) + ("joint-pelvis",)
 _c = {}
 
 
@@ -21,6 +21,25 @@ def vendor():
         if not os.path.exists(f"{LOCAL}/{k}"):
             shutil.copyfile(f"{SRC}/{v}", f"{LOCAL}/{k}.tmp")
             os.replace(f"{LOCAL}/{k}.tmp", f"{LOCAL}/{k}")
+
+
+SKINS = ("young_asian_male", "young_asian_female", "middleage_asian_male", "middleage_asian_female", "old_asian_male")
+CROP = (.6250, .1740, 1.0, .8640)                             # the head's patch of the body scan (u0, v0, u1, v1 from the bottom left); nothing else is kept
+
+
+def skin(name):
+    """Photographic head texture (MakeHuman system assets, CC0), cut down to the head alone. Returns its path."""
+    dst = f"{LOCAL}/skin_{name}.png"
+    if not os.path.exists(dst):
+        import OpenImageIO as oiio
+        d = f"{paths.ROOT}/assets/cc0_r12/makehuman/makehuman_system_assets/skins/{name}"
+        b = oiio.ImageBuf(f"{d}/{next(f for f in sorted(os.listdir(d)) if f.endswith('.png'))}")
+        w, h = b.spec().width, b.spec().height
+        c = oiio.ImageBufAlgo.cut(b, oiio.ROI(round(CROP[0] * w), round(CROP[2] * w), round((1 - CROP[3]) * h), round((1 - CROP[1]) * h), 0, 1, 0, 3))
+        if not c.write(dst + ".tmp.png"):
+            raise IOError(oiio.geterror())
+        os.replace(dst + ".tmp.png", dst)
+    return dst
 
 
 def base():
@@ -73,41 +92,6 @@ def head(mix, collar=-.045, whole=False):
         at = {v: i for i, v in enumerate(ids)}
         return P[ids], [tuple(at[c[0]] for c in f) for f in fs], [[tuple(UV[c[1]]) for c in f] for f in fs]
     return cut(F["body"], collar), cut(F["helper-l-eye"] + F["helper-r-eye"], None)
-
-
-def garment(mix, upper, fore, cuff=.70, hem=-.62):
-    """A long-sleeved top cut from the body mesh and posed at shoulder and elbow: directions of the upper arm and forearm
-    for the left side (+Y), one pair per side. Sleeves stop at `cuff` of the forearm: no wrist, no hand is ever kept.
-    Returns verts and quads, still skin tight, plus the two cuff rings' centres."""
-    P, F = head(mix, whole=True)
-    ctr = lambda n: P[np.unique([c[0] for f in F[n] for c in f])].mean(0)
-    unit = lambda v: np.asarray(v, float) / np.linalg.norm(v)
-    ramp = lambda t, a, b: np.clip((t - a) / (b - a), 0, 1) ** 2 * (3 - 2 * np.clip((t - a) / (b - a), 0, 1))
-
-    def turn(a, b):                                           # shortest rotation taking a to b
-        v, c = np.cross(a, b), float(a @ b)
-        K = np.array(((0, -v[2], v[1]), (v[2], 0, -v[0]), (-v[1], v[0], 0)))
-        return np.eye(3) + K + K @ K / (1 + c)
-    Q, keep, cuffs = P.copy(), (P[:, 2] > hem) & ((P[:, 2] < -.056) | (np.hypot(P[:, 0] + .010, P[:, 1]) > .076) & (P[:, 2] < -.005)), []
-    for s, sg, u_, f_ in (("l", 1, upper[0], fore[0]), ("r", -1, upper[1], fore[1])):
-        S, E, H = (ctr(f"joint-{s}-{j}") for j in ("shoulder", "elbow", "hand"))
-        d1, L1, d2, L2 = unit(E - S), np.linalg.norm(E - S), unit(H - E), np.linalg.norm(H - E)
-        t1, t2 = (P - S) @ d1 / L1, (P - E) @ d2 / L2
-        r1 = np.linalg.norm(P - S - np.clip(t1, 0, 1)[:, None] * d1 * L1, axis=1)
-        r2 = np.linalg.norm(P - E - np.clip(t2, 0, 1.3)[:, None] * d2 * L2, axis=1)
-        arm = (P[:, 1] * sg > .10) & (np.minimum(r1, r2) < .105) & (P[:, 2] > hem + .1)
-        w1 = np.where(arm, ramp(t1, -.12, .34), 0)
-        w2 = np.where(arm & (t1 > .6), ramp(t2, -.20, .20), 0)
-        R1 = turn(d1, unit(u_)); A = (P - S) @ R1.T + S
-        E1 = R1 @ (E - S) + S
-        R2 = turn(R1 @ d2, unit(f_)); C = (A - E1) @ R2.T + E1
-        Q = Q + w1[:, None] * (A - P)
-        Q = Q + w2[:, None] * (C - A)
-        keep &= ~((t2 > cuff) & (P[:, 1] * sg > .2))
-        cuffs.append(E1 + unit(f_) * L2 * cuff)
-    fs = [[c[0] for c in f] for f in F["body"] if all(keep[c[0]] for c in f)]
-    ids = sorted({i for f in fs for i in f}); at = {v: i for i, v in enumerate(ids)}
-    return Q[ids], [tuple(at[i] for i in f) for f in fs], cuffs
 
 
 if __name__ == "__main__":

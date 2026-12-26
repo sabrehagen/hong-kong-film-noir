@@ -1,12 +1,13 @@
 """Rain, splashes, hawker steam, exhaust and street haze (all real geometry or
 Cycles volumes; nothing is faked in post)."""
-import math, random
+import json, math, random
 import bpy
 import numpy as np
-from core import plumes, world as W
+from core import drive, fluid, world as W
 from core.geo import Geo, Rx, Ry, Rz, S, T, key, fcurves
 from mathutils import Matrix, Vector
 from core.mats import M
+from core.nt import NT
 from modules.vehicles import drive_root
 
 SLANT = (.0262, -.0112)                                       # wind: dx, dy per metre fallen; a degree and a half off plumb
@@ -22,6 +23,34 @@ def dry(x, y, z):
     return v < .10 or (x > 2.1 and y < W.WALL_N + .05)
 
 
+def streak_nodes(coll, d):
+    """Points with a `size` (radius, radius, length) -> spindles lying along the fall, thickest two thirds down."""
+    ng = bpy.data.node_groups.get("GN_RainStreaks")
+    if ng:
+        return ng
+    V = [(0, 0, .5)] + [(math.cos(b) * k, math.sin(b) * k, z) for z, k in ((.16, .8), (-.24, 1.0)) for b in (0, 2.0944, 4.1888)] + [(0, 0, -.5)]
+    F = [(0, 1, 2), (0, 2, 3), (0, 3, 1), (7, 5, 4), (7, 6, 5), (7, 4, 6)] + [f for i in range(3) for f in ((1 + i, 4 + i, 4 + (i + 1) % 3), (1 + i, 4 + (i + 1) % 3, 1 + (i + 1) % 3))]
+    me = bpy.data.meshes.new("rain_spindle")
+    me.from_pydata(V, [], F)
+    me.materials.append(M("rain"))
+    me.polygons.foreach_set("use_smooth", np.ones(len(F), bool))
+    t = np.array((0, .34, .34, .34, .74, .74, .74, 1.0))[np.array(F).ravel()]
+    me.uv_layers.new(name="UVMap").data.foreach_set("uv", np.stack([t, 0 * t], 1).astype(np.float32).ravel()); me.update()
+    src = bpy.data.objects.new("LIB_rain_spindle", me)
+    ng = bpy.data.node_groups.new("GN_RainStreaks", "GeometryNodeTree")
+    ng.interface.new_socket("Geometry", in_out="INPUT", socket_type="NodeSocketGeometry"); ng.interface.new_socket("Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
+    k = NT(ng)
+    gi, go = k.n("NodeGroupInput").outputs, k.n("NodeGroupOutput")
+    size = k.n("GeometryNodeInputNamedAttribute", {"Name": "size"}, data_type="FLOAT_VECTOR").outputs[0]
+    spin = k.n("FunctionNodeRandomValue", {"Min": 0.0, "Max": 6.2832, "ID": k.n("GeometryNodeInputIndex").outputs[0]}, data_type="FLOAT").outputs[0]
+    aim = Vector(-d).to_track_quat("Z", "Y").to_euler()
+    lie = k.n("FunctionNodeRotateRotation", {0: k.n("FunctionNodeAxisAngleToRotation", {"Axis": (0, 0, 1), "Angle": spin}).outputs[0], 1: k.n("FunctionNodeEulerToRotation", {0: tuple(aim)}).outputs[0]}, rotation_space="GLOBAL").outputs[0]
+    ob = k.n("GeometryNodeObjectInfo", {"Object": src}).outputs["Geometry"]
+    ins = k.n("GeometryNodeInstanceOnPoints", {"Points": gi["Geometry"], "Instance": ob, "Rotation": lie, "Scale": size}).outputs[0]
+    k.set(go.inputs[0], k.n("GeometryNodeRealizeInstances", {"Geometry": ins}).outputs[0])
+    return ng
+
+
 def streaks(name, coll, n, box, seed, wmin, wmax):
     """Rain in a box: eight sizes of drop, each falling at its own terminal speed (4 to 9 m/s) and drawn exactly as long as it
     falls while the shutter is open. The length is in the mesh, so the renderer adds no blur of its own."""
@@ -29,6 +58,7 @@ def streaks(name, coll, n, box, seed, wmin, wmax):
     path = np.concatenate([path[:-1] + (path[1:] - path[:-1]) * t for t in np.linspace(0, 1, 8)])
     d = np.array((SLANT[0], SLANT[1], -1.0)); d /= np.linalg.norm(d)
     H = TOP - BOT
+    tree = streak_nodes(coll, d)
     for q, T_ in enumerate(FALL):
         r = np.random.default_rng(seed * 100 + q)
         (x0, x1), (y0, y1) = box
@@ -40,25 +70,18 @@ def streaks(name, coll, n, box, seed, wmin, wmax):
         p = p[np.sqrt(((base[:, None] - path[None]) ** 2).sum(-1)).min(1) > 1.15]
         m = len(p)
         speed = H / T_ * W.FPS
-        L = (speed / 60 * r.uniform(.92, 1.08, m))[:, None]
-        w = (r.uniform(wmin, wmax, m) * (.70 + .60 * (speed - 4.0) / 5.1))[:, None]      # bigger drops fall faster
-        a = r.uniform(0, np.pi, m)
-        s1 = np.stack([np.cos(a), np.sin(a), 0 * a], 1); s2 = np.stack([-np.sin(a), np.cos(a), 0 * a], 1)
-        ring = lambda t, k: [p + d * L * t + (s1 * math.cos(b) + s2 * math.sin(b)) * w * k for b in (0, 2.0944, 4.1888)]
-        V = np.stack([p - d * L * .5, *ring(-.16, .8), *ring(.24, 1.0), p + d * L * .5], 1).reshape(-1, 3)
-        F = [(0, 2, 1), (0, 3, 2), (0, 1, 3), (7, 4, 5), (7, 5, 6), (7, 6, 4)] + [f for i in range(3) for f in ((1 + i, 1 + (i + 1) % 3, 4 + (i + 1) % 3), (1 + i, 4 + (i + 1) % 3, 4 + i))]
-        F = np.array(F)
-        fs = (F[None] + np.arange(m)[:, None, None] * 8).reshape(-1, 3)
-        me = bpy.data.meshes.new(f"{name}_{T_}")
-        me.from_pydata(V.tolist(), [], fs.tolist())
+        L = speed / 60 * r.uniform(.92, 1.08, m)
+        w = r.uniform(wmin, wmax, m) * (.70 + .60 * (speed - 4.0) / 5.1)      # bigger drops fall faster
+        me = bpy.data.meshes.new(f"{name}_{T_}")              # only the drops' places are stored; the streaks are made from them when they are needed
+        me.vertices.add(m)
+        me.vertices.foreach_set("co", p.astype(np.float32).ravel())
+        me.attributes.new("size", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", np.stack([w, w, L], 1).astype(np.float32).ravel())
         me.materials.append(M("rain"))
-        me.polygons.foreach_set("use_smooth", np.ones(len(fs), bool))
-        t = np.array((0, .34, .34, .34, .74, .74, .74, 1.0))[fs.ravel() % 8]
-        me.uv_layers.new(name="UVMap").data.foreach_set("uv", np.stack([t, 0 * t], 1).astype(np.float32).ravel())
         me.update()
         for k in (0, 1):                                     # two stacked copies wrap seamlessly
             o = bpy.data.objects.new(f"{name}_{T_}_{k}", me)
             coll.objects.link(o)
+            o.modifiers.new("Streaks", "NODES").node_group = tree
             off = lambda t: (SLANT[0] * H * t, SLANT[1] * H * t, -H * t)
             key(o, "location", [(.5, off(k - 1)), (.5 + T_, off(k))], "LINEAR")
             for fc in fcurves(o.animation_data):
@@ -129,96 +152,131 @@ def adopt(root, kids):
         b = o.matrix_world.copy(); o.parent = root; o.matrix_basis = b
 
 
-PHASES = 4                                                    # meshes per wheel, shown in turn, one a frame
-FULL = .90                                                   # m/s at which a wheel throws the spray as modelled
+SPAN = 16                                                     # frames a drop can stay up: the slot every point of a spray comes back to
 
 
-def wheel_spray(name, side, seed, arcs, k=1.0):
-    """What one wheel lifts off a flooded road, as PHASES meshes that run like film. Every arc carries a train of drops exactly
-    PHASES frames apart, and mesh q has each drop q frames further along its own ballistic path: shown in turn, the drops fly, and
-    after the last mesh each has reached the place of the one ahead of it. Origin at the tyre's contact, -X behind the car."""
-    r = np.random.default_rng(seed)
-    G, dt = 9.81, 1.0 / W.FPS
-    n = arcs
-    fan = r.random(n) < .64                                    # most of it leaves the tread as one sheet, the rest splashes anyhow
-    el = np.radians(np.where(fan, r.normal(33, 7, n), r.triangular(8, 20, 60, n)))
-    az = np.radians(np.where(fan, r.triangular(6, 17, 42, n), r.triangular(4, 26, 66, n)))
-    v = np.where(fan, r.triangular(2.3, 3.5, 4.7, n), r.triangular(1.0, 1.7, 3.2, n)) * math.sqrt(k)
-    vx, vy, vz = -v * np.cos(el) * np.cos(az), side * v * np.cos(el) * np.sin(az), v * np.sin(el)
-    x0, y0 = r.uniform(-.26, -.04, n), side * r.uniform(.02, .11, n)
-    T_, ph = 2 * vz / G, r.uniform(0, PHASES * dt, n)
-    size = r.choice((.0005, .0007, .0010, .0013, .0018, .0025, .0036), n, p=(.18, .22, .21, .17, .12, .07, .03))
-    out = []
-    F = np.array([(0, 1, 2), (0, 2, 3), (0, 3, 1), (4, 2, 1), (4, 3, 2), (4, 1, 3)])
-    for q in range(PHASES):
-        V = []
-        for m in range(int(T_.max() / (PHASES * dt)) + 1):
-            t = ph + (q + m * PHASES) * dt
-            ok = t < T_
-            t_ = t[ok]
-            p = np.stack([x0[ok] + vx[ok] * t_, y0[ok] + vy[ok] * t_, .006 + vz[ok] * t_ - G * t_ ** 2 / 2], 1)
-            vel = np.stack([vx[ok], vy[ok], vz[ok] - G * t_], 1)
-            d = vel * dt * .5 * .55                          # path flown while the shutter is open
-            s = (size[ok] * (1 - .45 * t_ / T_[ok]))[:, None]      # the sheet breaks up as it goes
-            a = np.cross(d, (0, 0, 1.0)); a /= np.maximum(np.linalg.norm(a, axis=1, keepdims=True), 1e-9)
-            b = np.cross(d, a); b /= np.maximum(np.linalg.norm(b, axis=1, keepdims=True), 1e-9)
-            c = p + d * .5
-            V.append(np.stack([p, c + a * s, c - a * s * .5 + b * s * .87, c - a * s * .5 - b * s * .87, p + d], 1))
-        V = np.concatenate(V); V[..., 2] = np.maximum(V[..., 2], .003)
-        fs = (F[None] + np.arange(len(V))[:, None, None] * 5).reshape(-1, 3)
-        me = bpy.data.meshes.new(f"spray_{name}_{q}")
-        me.from_pydata(V.reshape(-1, 3).tolist(), [], fs.tolist())
-        me.materials.append(M("spray_streak"))
-        me.polygons.foreach_set("use_smooth", np.ones(len(fs), bool)); me.update()
-        out.append(me)
-    return out
+def spray_nodes():
+    """Water thrown by one wheel, worked out drop by drop on the frame it is asked for.
+
+    The object's mesh is the wheel's own path: one vertex a frame at the tyre's contact, with its velocity and how deep it stands in
+    water. Every point of the spray owns a slot of SPAN frames that starts at its own moment, evenly spread, so the number in the air
+    never pulses. In each slot it is thrown once, from where the wheel was at that moment, sideways, up and a little forward, never
+    faster than the wheel was turning, and then only gravity has it. The street is still: the car leaves its spray behind."""
+    ng = bpy.data.node_groups.new("GN_WheelSpray", "GeometryNodeTree")
+    for nm, io, ty, dv in (("Geometry", "INPUT", "NodeSocketGeometry", None), ("Drops", "INPUT", "NodeSocketInt", 1000), ("Side", "INPUT", "NodeSocketFloat", 1.0), ("Seed", "INPUT", "NodeSocketInt", 0), ("Material", "INPUT", "NodeSocketMaterial", None),
+                           ("Geometry", "OUTPUT", "NodeSocketGeometry", None)):
+        q = ng.interface.new_socket(nm, in_out=io, socket_type=ty)
+        if dv is not None:
+            q.default_value = dv
+    k = NT(ng)
+    gi, go = k.n("NodeGroupInput").outputs, k.n("NodeGroupOutput")
+    fm = lambda op, a, b=None, c=None: k.m(op, a, b, c)
+    vm = lambda op, a, b=None, s=None: k.n("ShaderNodeVectorMath", {0: a, **({1: b} if b is not None else {}), **({"Scale": s} if s is not None else {})}, operation=op)
+    idx = k.n("GeometryNodeInputIndex").outputs[0]
+    fr = k.n("GeometryNodeInputSceneTime").outputs["Frame"]
+    u = fm("ADD", fr, fm("MULTIPLY", fm("FRACT", fm("MULTIPLY", idx, .6180339887)), SPAN))
+    slot = fm("FLOOR", fm("DIVIDE", u, SPAN))
+    age = fm("SUBTRACT", u, fm("MULTIPLY", slot, SPAN))       # frames since it was thrown
+    born = fm("SUBTRACT", fm("SUBTRACT", fr, age), 1.0)       # index into the path
+    uid = fm("ADD", idx, fm("MULTIPLY", slot, 7919.0))
+    n_ = [0]
+    def rnd(a, b):
+        n_[0] += 1
+        q = k.n("FunctionNodeRandomValue", {"Min": a, "Max": b}, data_type="FLOAT")
+        k.set(q.inputs["ID"], uid); k.set(q.inputs["Seed"], fm("ADD", gi["Seed"], n_[0] * 131.0))
+        return q.outputs[0]
+    def at(nm, ty="FLOAT_VECTOR"):                            # the path between two frames
+        src = k.n("GeometryNodeInputPosition").outputs[0] if nm is None else k.n("GeometryNodeInputNamedAttribute", {"Name": nm}, data_type=ty).outputs[0]
+        lo = fm("FLOOR", born)
+        s = [k.n("GeometryNodeSampleIndex", {"Geometry": gi["Geometry"], "Value": src, "Index": q}, data_type=ty, clamp=True).outputs[0] for q in (lo, fm("ADD", lo, 1.0))]
+        w = fm("SUBTRACT", born, lo)
+        return k.lerp(w, *s) if ty == "FLOAT" else k.n("ShaderNodeMix", {0: w, 4: s[0], 5: s[1]}, data_type="VECTOR").outputs[1]
+    p0, vel, deep = at(None), at("vel"), at("deep", "FLOAT")
+    v = vm("LENGTH", vel).outputs["Value"]
+    fwd = vm("NORMALIZE", vel).outputs[0]
+    fx, fy, _ = k.xyz(fwd)
+    out_ = vm("SCALE", k.comb(fm("MULTIPLY", fy, -1.0), fx, 0.0), s=gi["Side"]).outputs[0]
+    sheet = fm("LESS_THAN", rnd(0, 1), .55)                   # most of it leaves the tread as one leaning sheet, the rest splashes anyhow
+    az = fm("RADIANS", k.lerp(sheet, rnd(-55, 40), rnd(-38, 16)))
+    el = fm("RADIANS", k.lerp(sheet, rnd(12, 66), fm("ADD", k.lerp(k.step(deep, .006, .018), 40.0, 60.0), fm("ADD", rnd(-8, 8), rnd(-7, 7)))))
+    sp = fm("MULTIPLY", v, k.lerp(sheet, fm("POWER", rnd(.0, 1), .8), rnd(.62, .98)))
+    sp = fm("MINIMUM", sp, 2.6)
+    lat, upv = fm("MULTIPLY", sp, fm("COSINE", el)), fm("MULTIPLY", sp, fm("SINE", el))
+    ex = vm("ADD", vm("SCALE", out_, s=fm("MULTIPLY", lat, fm("COSINE", az))).outputs[0], vm("SCALE", fwd, s=fm("MULTIPLY", lat, fm("SINE", az))).outputs[0]).outputs[0]
+    t = fm("DIVIDE", age, float(W.FPS))
+    zv = fm("SUBTRACT", upv, fm("MULTIPLY", t, 9.81))
+    now = vm("ADD", ex, k.comb(0.0, 0.0, zv)).outputs[0]
+    foot = vm("ADD", vm("SCALE", fwd, s=rnd(-.10, .09)).outputs[0], vm("SCALE", out_, s=rnd(-.02, .07)).outputs[0]).outputs[0]
+    rise = fm("SUBTRACT", fm("MULTIPLY", upv, t), fm("MULTIPLY", fm("MULTIPLY", t, t), 4.905))
+    pos = vm("ADD", vm("ADD", p0, foot).outputs[0], vm("ADD", vm("SCALE", ex, s=t).outputs[0], k.comb(0.0, 0.0, fm("ADD", rise, .004))).outputs[0]).outputs[0]
+    much = fm("MULTIPLY", k.step(v, .70, 1.9), k.step(deep, -.001, .010, .16, 1.0))      # nothing at a crawl; a wet road gives a little, a pool all it has
+    much = fm("MULTIPLY", much, fm("GREATER_THAN", born, -.5))      # nothing is thrown before the film begins
+    alive = k.n("FunctionNodeBooleanMath", {0: fm("LESS_THAN", rnd(0, 1), much), 1: fm("GREATER_THAN", rise, -.004)}, operation="AND").outputs[0]
+    pts = k.n("GeometryNodePoints", {"Count": gi["Drops"], "Position": pos}).outputs[0]
+    L = fm("ADD", fm("MULTIPLY", vm("LENGTH", now).outputs["Value"], .0145), .0012)      # drawn as long as it flies while the shutter is open
+    size = fm("MULTIPLY", fm("ADD", .00095, fm("MULTIPLY", fm("POWER", rnd(0, 1), 3.0), .0052)), fm("SUBTRACT", 1.0, fm("MULTIPLY", age, .035)))
+    rot = k.n("FunctionNodeAlignRotationToVector", {"Vector": now}, axis="Z").outputs[0]
+    bead = k.n("GeometryNodeSetMaterial", {"Geometry": k.n("GeometryNodeMeshIcoSphere", {"Radius": 1.0, "Subdivisions": 1}).outputs[0], "Material": gi["Material"]}).outputs[0]
+    ins = k.n("GeometryNodeInstanceOnPoints", {"Points": pts, "Selection": alive, "Instance": bead, "Rotation": rot, "Scale": k.comb(size, size, fm("MULTIPLY", L, .5))}).outputs[0]
+    k.set(go.inputs[0], ins)                                  # drops stay instances of one bead
+    return ng
 
 
-# vehicle: (tag, arcs mesh, half track, ((axle x, reach on the +Y side, reach on the -Y side), ...), mist strength)
-WAKES = {"KF3627": ("kf", "hero", .80, ((1.40, 1.35, .95), (-1.385, 1.20, .85)), 1.0), "LD7281": ("ld", "hero", .80, ((1.40, .95, 1.30), (-1.385, 1.0, 1.35)), 1.0),
-         "MINIBUS": ("mb", "lite", 1.02, ((2.02, .8, 1.0), (-1.86, .9, 1.1)), .9), "TX4": ("tx4", "lite", .80, ((1.40, .8, .8), (-1.385, .9, .9)), 0), "TX7": ("tx7", "lite", .80, ((-1.385, .9, .9),), 0),
-         "DECKER": ("dd", "lite", 1.24, ((2.95, .9, .9), (-3.92, 1.1, 1.1)), 0), "TX3": ("tx3", "lite", .80, ((1.40, 1.2, 1.2), (-1.385, 1.2, 1.2)), .8), "TX5": ("tx5", "lite", .80, ((1.40, 1.0, 1.2), (-1.385, 1.0, 1.2)), .8)}
+# vehicle: (tag, drops a wheel, half track to the outer face of the tyre, (axle x, ...), its mist)
+WAKES = {"KF3627": ("kf", 8200, .84, (1.40, -1.385), True), "LD7281": ("ld", 7000, .84, (1.40, -1.385), True), "MINIBUS": ("mb", 4200, 1.06, (2.02, -1.86), False), "TX4": ("tx4", 1900, .84, (1.40, -1.385), False),
+         "TX7": ("tx7", 1900, .84, (-1.385,), False), "DECKER": ("dd", 2900, 1.30, (2.95, -3.92), False), "TX3": ("tx3", 4200, .84, (1.40, -1.385), False), "TX5": ("tx5", 4200, .84, (1.40, -1.385), False)}
+
+
+def contact(car, ax, y):
+    """World path of one tyre's contact patch, its velocity, and the water it stands in."""
+    t = drive.track(car)
+    c, s = np.cos(t["h"]), np.sin(t["h"])
+    X, Y = t["x"] + c * ax - s * y, t["y"] + s * ax + c * y
+    P = np.stack([X, Y, W.road_z(X, Y)], 1)
+    V = np.gradient(P, axis=0) * W.FPS
+    V[:, 2] = 0
+    return P, V, W.depth(X, Y)
 
 
 def spray(coll):
-    """Every wheel that turns in the wet throws water: as high and as far as its speed that very frame allows, down to nothing when
-    the car stands."""
-    from core import drive
-    lib = {(nm, sd): wheel_spray(f"{nm}_{'l' if sd > 0 else 'r'}", sd, 60 + 7 * q + (sd > 0), n) for q, (nm, n) in enumerate((("hero", 11000), ("lite", 2400))) for sd in (1, -1)}
-    fr = np.arange(1, W.FRAMES + 1)
+    ng = spray_nodes()
+    ids = {i.name: i.identifier for i in ng.interface.items_tree if i.in_out == "INPUT"}
     n_ = 0
-    for car, (tag, kind, half, axles, mist) in WAKES.items():
-        root = rig_root(coll, f"SPRAY_rig_{tag}", car)
-        v = drive.track(car)["speed"]
-        s = np.minimum(1.05 * np.log1p(v / FULL), 1.6)                 # throw goes with speed; the height of an arc with its square, near enough, below
-        s = np.where(v < .04, 0, s)
-        for ax, rl, rr in axles:
-            for sd, reach in ((1, rl), (-1, rr)):
+    for car, (tag, drops, half, axles, mist) in WAKES.items():
+        for ax in axles:
+            for sd in (1, -1):
                 n_ += 1
-                for q, me in enumerate(lib[kind, sd]):
-                    o = bpy.data.objects.new(f"SPRAY_{tag}_{'F' if ax > 0 else 'R'}{'L' if sd > 0 else 'R'}_{q}", me)
-                    coll.objects.link(o)
-                    o.parent = root
-                    o.location = (ax, sd * half, -.03)
-                    on = (fr + n_) % PHASES == q
-                    k = np.where(on, s, 0) * reach
-                    o.scale = (1, 1, 1)
-                    o.keyframe_insert("scale", frame=1)
-                    for fc in fcurves(o.animation_data):
-                        z = np.maximum(k if fc.array_index < 2 else k * np.clip(s, .30, 1.10), .0004).astype(np.float32)
-                        keep = np.r_[True, np.abs(np.diff(z)) > 1e-6]
-                        i = np.where(keep)[0]
-                        fc.keyframe_points.clear(); fc.keyframe_points.add(len(i))
-                        fc.keyframe_points.foreach_set("co", np.stack([i + .5, z[i]], 1).astype(np.float32).ravel())      # changes fall between frames, never inside an open shutter
-                        fc.keyframe_points.foreach_set("interpolation", np.zeros(len(i), np.int32)); fc.update()
-                    o.visible_shadow = o.visible_diffuse = False
-                if mist:
-                    m = volume(coll, f"SPRAY_mist_{tag}_{n_}", "spray", (0, 0, 0), (1, 1, 1))
-                    m.parent = root
-                    m.matrix_basis = T(ax - .62, sd * (half + .30), .15)
-                    bake_scale(m, np.stack([s * 1.45 * reach, s * .85 * reach, np.clip(s, .2, 1.3) * .36 * reach], 1) * mist)
-    root = bpy.data.objects["SPRAY_rig_ld"]
-    adopt(root, [plume_vdb(coll, "EXHAUST_LD7281", "smoke2", "exhaust_vdb", T(-2.46, .50, .22) @ Ry(-76) @ S(.80, 1.5, 1), 1.25), plume_vdb(coll, "EXHAUST_LD7281_b", "smoke", "exhaust_vdb", T(-2.60, .42, .14) @ Ry(-84) @ S(.85, 1.7, 1), 1.7)])
+                P, V, deep = contact(car, ax, sd * half)
+                me = bpy.data.meshes.new(f"SPRAY_{tag}_{'F' if ax > 0 else 'R'}{'L' if sd > 0 else 'R'}")
+                me.vertices.add(W.FRAMES)
+                me.vertices.foreach_set("co", P.astype(np.float32).ravel())
+                me.attributes.new("vel", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", V.astype(np.float32).ravel())
+                me.attributes.new("deep", "FLOAT", "POINT").data.foreach_set("value", deep.astype(np.float32))
+                me.materials.append(M("spray_streak"))
+                o = bpy.data.objects.new(me.name, me)
+                coll.objects.link(o)
+                md = o.modifiers.new("Spray", "NODES"); md.node_group = ng
+                q = md.properties.inputs
+                getattr(q, ids["Drops"]).value, getattr(q, ids["Side"]).value, getattr(q, ids["Seed"]).value, getattr(q, ids["Material"]).value = drops, float(sd), n_ * 977, M("spray_streak")
+                o.cycles.use_motion_blur = False              # the shutter is already in the length of each drop
+                o.visible_shadow = o.visible_diffuse = False
+    root = rig_root(coll, "SPRAY_rig_ld", "LD7281")
+    adopt(root, [plume(coll, "EXHAUST_LD7281", "exhaust", "exhaust_vdb", T(-2.42, .50, .24) @ T(-.98, 0, -.20), 1.0)])
+    for car, (tag, _, half, axles, mist) in WAKES.items():    # mist beaten up behind the tyres: it rides with the car and swells with its speed
+        if not mist:
+            continue
+        rt = rig_root(coll, f"MIST_rig_{tag}", car)
+        for a, ax in enumerate(axles):
+            for sd in (1, -1):
+                P, V, deep = contact(car, ax, sd * half)      # each wheel by its own speed and its own water
+                s = np.clip((np.hypot(V[:, 0], V[:, 1]) - 1.0) / 2.6, 0, 1) ** .7 * (.40 + .60 * np.clip(deep / .012, 0, 1))
+                s = np.convolve(np.pad(s, 6, "edge"), np.ones(13) / 13, "valid")
+                o = plume(coll, f"MIST_{tag}_{'F' if ax > 0 else 'R'}{'L' if sd > 0 else 'R'}", "wake", "mist_vdb", T(), 1.0, 11 + 23 * a + 40 * (sd > 0))
+                b = o.matrix_world.copy()
+                e = bpy.data.objects.new(o.name + "_size", None); coll.objects.link(e)
+                e.parent = rt; e.matrix_basis = T(ax - .30, sd * half, .0)
+                o.parent = e; o.matrix_basis = S(1, sd, 1) @ T(-.95, .10, 0) @ b
+                bake_scale(e, np.stack([.25 + .75 * s, .25 + .75 * s, s], 1))
 
 
 def bake_scale(o, V):
@@ -234,45 +292,41 @@ def bake_scale(o, V):
         fc.keyframe_points.foreach_set("co", np.stack([i + 1, v[i]], 1).astype(np.float32).ravel()); fc.keyframe_points.foreach_set("interpolation", np.ones(len(i), np.int32)); fc.update()
 
 
-def plume_vdb(coll, name, src, mat, m, h):
-    """A simulated plume standing at matrix m, h metres tall. The files are Y-up."""
-    path, H, (cx, cz) = plumes.bake(src)
-    key_ = f"{src}_{mat}"
-    d = bpy.data.volumes.get(key_)
+def plume(coll, name, sim, mat, m, k=1.0, start=0):
+    """A baked gas simulation (core/fluid.py) playing round and round at matrix m, floor centre at its origin, k times its real size.
+    `start` sets the clock forward, so no two plumes from one simulation ever show the same picture."""
+    d_ = f"{sim}_{mat}_{start}"
+    d = bpy.data.volumes.get(d_)
     if d is None:
-        d = bpy.data.volumes.new(key_)
-        d.filepath = path
+        path = fluid.folder(sim)
+        with open(f"{path}/meta.json") as h:
+            meta = json.load(h)
+        d = bpy.data.volumes.new(d_)
+        d.filepath = f"{path}/{sim}_0001.vdb"
+        d.is_sequence, d.frame_start, d.frame_duration, d.frame_offset, d.sequence_mode = True, 1 - start % meta["frames"], meta["frames"], 0, "REPEAT"      # the clock is set by where the first round starts: an offset would run past the last file
         d.materials.append(M(mat))
-        d.render.space, d.render.step_size = "WORLD", .02
+        d.render.space, d.render.step_size = "WORLD", .022
     o = bpy.data.objects.new(name, d)
-    o.matrix_world = m @ S(h / H) @ Rx(90) @ T(-cx, 0, -cz)
+    with open(f"{fluid.folder(sim)}/meta.json") as h:
+        g = json.load(h)["origin"]
+    o.matrix_world = m @ S(k) @ T(*g)
     coll.objects.link(o)
     return o
 
 
-def shear(x, y):
-    """Lean a plume: x, y metres sideways per metre risen."""
-    m = Matrix()
-    m[0][2], m[1][2] = x, y
-    return m
-
-
 def steam(coll):
-    """Thin plumes off every pot that lean with the draught as soon as they leave the lid, then roll out flat and drift
-    along under the canvas; a wisp from the kettle in #408. Nothing stands up as a column in front of the menu."""
+    """Vapour off the hobs, simulated under the very awning it rolls along (core/fluid.py wok): it leaves the rims fast, leans with
+    the draught and drifts out over the customers. Warm, because the bulbs hang inside it."""
     cx, cy = W.CART_N
-    for i, (dx, dy, h, w, ang, sx, sy, mt) in enumerate(((-.10, .10, .44, 1.45, 20, -.34, .30, "steam_vdb"), (-.46, .15, .42, 1.25, 140, -.20, .22, "steam_vdb"), (.62, .26, .34, .90, 250, -.40, .55, "steam_vdb_thin"),
-                                                         (.02, .06, .42, 1.50, 300, -.30, .40, "steam_vdb_thin"), (.30, .04, .36, 1.05, 80, -.45, .50, "steam_vdb_thin"))):
-        plume_vdb(coll, f"STEAM_near_{i}", "smoke2" if i % 2 == 0 else "smoke", mt, T(cx + dx, cy + dy, .98) @ shear(sx, sy) @ S(w, w, 1) @ Rz(ang), h)
-    for i, (dx, dy, z, ang, k, flat) in enumerate(((-.10, .24, 1.98, 158, 1.7, 1.6), (.05, .56, 2.05, 132, 1.7, 1.6), (-.40, .30, 1.20, 176, 1.6, 1.3))):      # rolled out low over the pans and high under the awning, drifting towards the road; the hawker's face shows between the two
-        plume_vdb(coll, f"STEAM_near_bank_{i}", "smoke2" if i != 1 else "smoke", "steam_vdb_thin", T(cx + dx, cy + dy, z) @ Rz(ang) @ Ry(80) @ S(.75, flat, 1), k)
+    plume(coll, "STEAM_near", "wok", "steam_vdb", T(cx + .02, cy + .22, .985), 1.0)
+    plume(coll, "STEAM_near_b", "wok", "steam_vdb_thin", T(cx + .55, cy + .10, .985) @ Rz(24), .82, 47)
+    plume(coll, "STEAM_near_c", "wok", "steam_vdb_thin", T(cx + .92, cy + .24, .985) @ Rz(-28), .92, 95)      # and off the pans in front of the hawker
     fx, fy = W.CART_F
-    for i, (x, y, h, w, ang) in enumerate(((fx - .78, fy - .10, .95, 1.6, 70), (fx - .36, fy - .16, .85, 1.4, 190), (fx - .16, fy - .20, .80, 1.2, 310))):
-        plume_vdb(coll, f"STEAM_far_{i}", "smoke2" if i != 1 else "smoke", "steam_vdb" if i < 2 else "steam_vdb_thin", T(x, y, .98) @ shear(-.42 + .55 * (i == 2), -.30) @ S(w, w, 1) @ Rz(ang), h)
-    plume_vdb(coll, "STEAM_far_bank", "smoke2", "steam_vdb_thin", T(fx - .1, fy - .35, 1.80) @ Rz(188) @ Ry(80) @ S(.75, 1.7, 1), 1.7)
-    plume_vdb(coll, "STEAM_chestnut", "smoke2", "steam_vdb_thin", T(11.35, 2.24, 1.04) @ shear(-.10, .15) @ S(1.4, 1.4, 1), 1.2)
+    plume(coll, "STEAM_far", "wok", "steam_vdb", T(fx - .28, fy - .22, .985) @ Rz(192), 1.0, 23)
+    plume(coll, "STEAM_far_b", "wok", "steam_vdb_thin", T(fx + .45, fy - .14, .985) @ Rz(170), .80, 80)
+    plume(coll, "STEAM_chestnut", "wok", "steam_vdb_thin", T(11.40, 2.30, 1.02) @ Rz(12), .80, 61)
     k = home_m() @ T(W.REAR[0] + .41, W.STOVE_Y, W.HALL_Z + 1.031) @ Rz(240) @ T(.158, 0, .118)
-    plume_vdb(coll, "STEAM_kettle", "smoke2", "steam_vdb_thin", k @ shear(.22, .05) @ S(.55, .55, 1), .42)
+    plume(coll, "STEAM_kettle", "exhaust", "steam_vdb_thin", k @ Ry(62) @ T(-.98 * .30, 0, -.20 * .30), .30, 30)
 
 
 def home_m():

@@ -14,7 +14,7 @@ from render.assemble import open_master, settings
 from render.shoot import device, valid
 
 out = sys.argv[sys.argv.index("--") + 1]
-key = dict(blender=manifest.blender(), master=manifest.sha(f"{paths.PUBLISH}/master.blend"), code=manifest.code(["render/proof_rear.py", "render/assemble.py"]), spp=96, size=[1080, 1920])
+key = dict(blender=manifest.blender(), master=manifest.sha(f"{paths.PUBLISH}/master.blend"), libraries=manifest.libraries(), code=manifest.code(["render/proof_rear.py", "render/assemble.py"]), spp=96, size=[1080, 1920])
 if manifest.reusable(out, key) and valid(out, (1080, 1920)):
     print("[skip] proof matches master and code")
     sys.exit(0)

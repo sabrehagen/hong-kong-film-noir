@@ -2,8 +2,8 @@
 import math, random
 import bpy
 import numpy as np
-from core import world as W
-from core.geo import Geo, T, Rz, Rx
+from core import paths, world as W
+from core.geo import Geo, T, Rz, Rx, micro, relief
 from core.mats import M
 from core.nt import NT
 
@@ -14,42 +14,73 @@ road_z = lambda x, y: float(W.road_z(x, y))
 path_z = lambda x, y: float(W.path_z(x, y))
 
 
+_scan = {}
+
+
+def scan(name, metres, seed, nx, ny, step):
+    """A patch of a scanned height map (EXR, `metres` wide), nx x ny samples `step` apart, in units of its own standard deviation."""
+    if name not in _scan:
+        import OpenImageIO as oiio
+        b = oiio.ImageBuf(f"{paths.ROOT}/assets/cc0_r12/polyhaven/{name}/{name}_disp_4k.exr")
+        a = b.get_pixels(oiio.FLOAT)[..., 0]
+        _scan[name] = (a - a.mean()) / a.std()
+    a = _scan[name]
+    n = a.shape[0]
+    r = np.random.default_rng(seed)
+    k, x0, y0 = step / metres * n, r.integers(n), r.integers(n)
+    u, v = np.arange(nx) * k + x0, np.arange(ny) * k + y0
+    iu, iv = np.floor(u).astype(int), np.floor(v).astype(int)
+    fu, fv = (u - iu)[:, None], (v - iv)[None]
+    q = lambda p, s: a[np.ix_((iu + p) % n, (iv + s) % n)]
+    return (q(0, 0) * (1 - fu) + q(1, 0) * fu) * (1 - fv) + (q(0, 1) * (1 - fu) + q(1, 1) * fu) * fv
+
+
+def wander(seed, nx, ny, step, size):
+    """Smooth noise of about `size` metres, unit variance."""
+    r = np.random.default_rng(seed)
+    m, l = int(nx * step / size) + 4, int(ny * step / size) + 4
+    g = r.normal(0, 1, (m, l))
+    u, v = np.arange(nx) * step / size + r.random(), np.arange(ny) * step / size + r.random()
+    iu, iv = u.astype(int), v.astype(int)
+    s = lambda t: t * t * (3 - 2 * t)
+    fu, fv = s(u - iu)[:, None], s(v - iv)[None]
+    q = lambda p, t: g[np.ix_(iu + p, iv + t)]
+    return (q(0, 0) * (1 - fu) + q(1, 0) * fu) * (1 - fv) + (q(0, 1) * (1 - fu) + q(1, 1) * fu) * fv
+
+
 def paver_mesh(name, L, B, mat, seed, chips=1, blister=None):
-    r = random.Random(seed)
-    g = Geo()
-    hx, hy, ch = L / 2, B / 2, .0045
-    out = []
-    for cx, cy in ((1, 1), (-1, 1), (-1, -1), (1, -1)):
-        c = r.uniform(.002, .006) + (r.uniform(.006, .017) if r.random() < .13 * chips else 0)
-        c2 = c * r.uniform(.6, 1.6)
-        a, b = (cx * (hx - c), cy * hy), (cx * hx, cy * (hy - c2))
-        pts = [a, ((a[0] + b[0]) / 2 + cx * c * .1, (a[1] + b[1]) / 2 + cy * c2 * .1), b]
-        out += pts[::-1] if cx * cy > 0 else pts
-    dense = []
-    for i, p in enumerate(out):                        # wobbling worn arris
-        q = out[(i + 1) % len(out)]
-        n = max(1, int(math.dist(p, q) / .022))
-        for k in range(n):
-            t = k / n
-            j = r.uniform(-.0009, .0009) if k else 0
-            dense.append((p[0] + (q[0] - p[0]) * t + j, p[1] + (q[1] - p[1]) * t + j))
-    if sum(dense[i][0] * dense[(i + 1) % len(dense)][1] - dense[(i + 1) % len(dense)][0] * dense[i][1] for i in range(len(dense))) < 0:
-        dense.reverse()
-    n = len(dense)
-    ins = [(p[0] * (1 - ch / hx), p[1] * (1 - ch / hy)) for p in dense]
-    vs = [(*p, -.035) for p in dense] + [(*p, -ch) for p in dense] + [(*p, 0) for p in ins]
-    fs = [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]
-    fs += [(n + i, n + (i + 1) % n, 2 * n + (i + 1) % n, 2 * n + i) for i in range(n)]
-    fs.append(tuple(range(2 * n, 3 * n)))
-    g.add(vs, fs, mat)
+    """One cast block as it lies in the street after twenty years: its face is the scan's own relief at 1.4 mm pitch, the arris
+    has worn round and wanders, bites are missing from edges and corners. All of it is geometry."""
+    st = .0014
+    nx, ny = int(L / st) | 1, int(B / st) | 1
+    x, y = np.linspace(-L / 2, L / 2, nx), np.linspace(-B / 2, B / 2, ny)
+    X, Y = np.meshgrid(x, y, indexing="ij")
+    ex, ey = L / 2 - np.abs(X), B / 2 - np.abs(Y)
+    rc = .0055                                                # corners rounded by feet
+    d = np.where((ex < rc) & (ey < rc), rc - np.hypot(rc - ex, rc - ey), np.minimum(ex, ey))
+    d = d + .0011 * wander(seed, nx, ny, st, .014)
+    arris = .0062 + .0018 * wander(seed + 50, nx, ny, st, .035)
+    t = np.clip(d / np.maximum(arris, .003), 0, 1)
+    Z = -.0052 * (1 - np.sqrt(np.clip(1 - (1 - t) ** 2, 0, 1)))
+    bite = np.clip((.0105 * chips * (wander(seed + 7, nx, ny, st, .020) - .75) - d) / .004, 0, 1) if chips else 0.0      # broken arrises
+    grain = scan("gravel_concrete_03", 2.1 * .55, seed, nx, ny, st)
+    Z = Z - .0060 * bite + np.clip(grain, -2.6, 2.6) * .00042 * (.35 + .65 * t) + .00055 * wander(seed + 90, nx, ny, st, .045)
     if blister:
-        nx, ny = blister
-        for i in range(nx):
-            for j in range(ny):
-                x, y = (i + .5) / nx * L - hx, (j + .5) / ny * B - hy
-                k = 1 if r.random() > .05 else .35
-                g.lathe([(.0182, -.0004), (.0174, .0014 * k), (.0160, .0032 * k), (.0135, .0049 * k), (.0100, .0060 * k), (.0055, .0066 * k), (.0001, .0068 * k)], mat, 22, T(x, y, 0))
-    return g.mesh(name, 35)
+        bx, by = blister
+        r = random.Random(seed)
+        for i in range(bx):
+            for j in range(by):
+                q = np.hypot(X - ((i + .5) / bx * L - L / 2), Y - ((j + .5) / by * B - B / 2))
+                k = 1 if r.random() > .06 else .4
+                worn = 1 + .10 * wander(seed + 11 * i + j, nx, ny, st, .012)
+                Z = Z + .0064 * k * worn * (1 - np.clip((q - .0095) / .0092, 0, 1) ** 2 * (3 - 2 * np.clip((q - .0095) / .0092, 0, 1)))
+    g = Geo()
+    g.grid(np.stack([X, Y, Z], -1), mat)
+    rim = [(i, 0) for i in range(nx)] + [(nx - 1, j) for j in range(1, ny)] + [(i, ny - 1) for i in range(nx - 2, -1, -1)] + [(0, j) for j in range(ny - 2, 0, -1)]
+    top = np.array([(X[a], Y[a], Z[a]) for a in rim])[::3]
+    low = top.copy(); low[:, 2] = -.035
+    g.grid([low, top], mat, closed_v=True, flip=True)
+    return g.mesh(name)
 
 
 def scatter_nodes():
@@ -108,7 +139,7 @@ def near_limit(x):
 def build(coll):
     r = random.Random(5)
     # road sheet: finer near the hero area
-    xs = np.unique(np.concatenate([np.arange(W.X0, -8, .8), np.arange(-8, 16, .16), np.arange(16, W.X1 + 1, .8)]))
+    xs = np.unique(np.concatenate([np.arange(W.X0, -8, .8), np.arange(-8, 16, .06), np.arange(16, W.X1 + 1, .8)]))
     ys = np.linspace(W.KERB_N, W.KERB_F, 100)
     xs = np.unique(np.r_[xs[np.abs(xs - GRATE[0]) > .05], GRATE[0], GRATE[2]]); xs = np.unique(np.round(xs, 4))
     ys = np.unique(np.round(np.r_[ys[np.abs(ys - GRATE[3]) > .05], GRATE[3]], 4))
@@ -120,8 +151,23 @@ def build(coll):
     g.quad((W.ALLEY[0] - .2, W.WALL_F - .02, -.004), (W.ALLEY[1] + .2, W.WALL_F - .02, -.004), (W.ALLEY[1] + .2, 60, -.004), (W.ALLEY[0] - .2, 60, -.004), M("asphalt"))
     o = g.obj("ROAD_asphalt", coll)
     co = np.empty(len(o.data.vertices) * 3, np.float32); o.data.vertices.foreach_get("co", co); co = co.reshape(-1, 3)
-    low = np.where(co[:, 1] < W.KERB_F + .01, W.sag(co[:, 0], co[:, 1]) + .010 * np.exp(-((np.minimum(co[:, 1] - W.KERB_N, W.KERB_F - co[:, 1])) / .34) ** 2), 0)      # metres below the crown: water stands where the road is really low
-    o.data.attributes.new("low", "FLOAT", "POINT").data.foreach_set("value", low.astype(np.float32))
+    o.data.attributes.new("deep", "FLOAT", "POINT").data.foreach_set("value", np.where(co[:, 1] < W.KERB_F + .01, W.depth(co[:, 0], co[:, 1]), 0).astype(np.float32))
+    micro(o, 1.3)
+    # the pools: one level sheet per hollow, reaching a hand under the road all round so the displaced gravel itself draws the shoreline
+    xs, ys, gz, lv = W.pool()
+    wet = lv > gz
+    for _ in range(3):
+        q = np.pad(np.where(wet, lv, -9), 1, constant_values=-9)
+        up = np.maximum.reduce([q[2:, 1:-1], q[:-2, 1:-1], q[1:-1, 2:], q[1:-1, :-2]])
+        lv = np.where(wet, lv, np.where(up > -8, up, lv)); wet = wet | (up > -8)
+    X_, Y_ = np.meshgrid(xs, ys, indexing="ij")
+    cell = wet[:-1, :-1] & wet[1:, :-1] & wet[:-1, 1:] & wet[1:, 1:]
+    mx, my = (xs[:-1] + xs[1:]) / 2, (ys[:-1] + ys[1:]) / 2
+    cell &= ~((mx[:, None] > GRATE[0] - .03) & (mx[:, None] < GRATE[2] + .03) & (my[None] < GRATE[3] + .03))
+    g = Geo()
+    g.grid(np.stack([X_, Y_, lv], -1), M("water"), mask=cell)
+    o = g.obj("ROAD_water", coll, crease=None)
+    o.visible_shadow = False                                  # a clear skin a centimetre deep takes nothing measurable from the light
     # beds
     g = Geo()
     b = M("paver_bed")
@@ -166,7 +212,7 @@ def build(coll):
         tone.append(r.random()); var.append(r.randrange(4))
     scatter("PAVE_tactile", coll, tree, tv, pts, rot, tone, var)
     # kerb stones
-    g = Geo()
+    g, hero = Geo(), []
     x = W.X0
     while x < W.X1:
         L = .9
@@ -182,12 +228,13 @@ def build(coll):
             yaw = T((a + c) / 2, 4.226, 0) @ Rz(r.gauss(0, .22)) @ Rx(r.gauss(0, .5)) @ T(-(a + c) / 2, -4.226, 0)
             q = ((a + c) / 2, 4.226, -.092 + wear), (c - a - .008, .146, .19)
             if -3 < (a + c) / 2 < 2:                          # hero kerb: genuinely broken arrises
-                g.worn_block(*q, m, seed=int(x * 10) % 97, r0=.012, r1=.075, step=.009)
+                hero += [(P, m, None, fl, None) for P, fl in Geo.worn_faces(*q, int(x * 10) % 97, .012, .075, .009)]
             else:
                 g.box(*q, m, yaw, bev=.013)
         g.box((x + L / 2, 10.70, -.092 + r.uniform(-.004, .004) + path_z(x + L / 2, 10.75)), (L - .008, .2, .19), M("kerb"), bev=.013)
         x += L
     g.obj("KERB_stones", coll, crease=30)
+    relief("KERB_hero", coll, hero, 1.5)                      # the stones at his feet, their chipped paint and pitted concrete really in relief
     # DSD drain: real slotted casting over a pit
     g = Geo()
     ci = M("cast_iron")
@@ -217,7 +264,7 @@ def build(coll):
         n = max(1, int((xb - xa) / .16))
         for i in range(n):
             a, b = xa + (xb - xa) * i / n, xa + (xb - xa) * (i + 1) / n
-            z = lambda x, yy: road_z(x, yy) + .0045
+            z = lambda x, yy: road_z(x, yy) + .0016      # the gravel wears through it
             g.quad((a, y - w / 2, z(a, y - w / 2)), (b, y - w / 2, z(b, y - w / 2)), (b, y + w / 2, z(b, y + w / 2)), (a, y + w / 2, z(a, y + w / 2)), m)
     x = -30
     while x < 88:

@@ -16,7 +16,7 @@ if "--audit" in sys.argv:
     manifest.update(key, e)
     print("[record] metrics.json sealed")
     sys.exit()
-out = sorted(f for f in os.listdir(d) if f.endswith((".jpg", ".mp4")))
+out = sorted(f for f in os.listdir(d) if f.endswith((".jpg", ".png", ".mp4")))
 proof = sorted(f for f in os.listdir(d) if f.endswith(".json") and f != "metrics.json")
 ex = sorted(f for f in os.listdir(d + "/exr") if f.endswith(".exr") and not f.startswith("."))
 manifest.update(key, dict(files={f: manifest.sha(f"{d}/{f}") for f in out}, proofs={f: manifest.sha(f"{d}/{f}") for f in proof}, exr={f: manifest.frame_stamp(f"{d}/exr/{f}") for f in ex},
