@@ -2,7 +2,7 @@
 
 An unbroken **60-second (`1,800 frames`, `30 fps`, `1920×1080`) first-person POV film** built **100% programmatically in Python for Blender 5.2.6 LTS Cycles** — following a private detective leaving a dimly lit Oriental heritage Kowloon apartment (`#408`) at night, stepping out into a rain-drenched Mong Kok neon street bustling with Crown Comfort taxis, hawker stalls, and umbrella crowds, and walking back indoors.
 
-Every stage of this project — from the original [`backyard-pov`](https://github.com/RezAIT00/agent-demos/tree/main/prompts/backyard-pov) adaptation and `GPT-6.3-Astra` Gold References through 12 rounds of the Neon track, a clean-sheet rebuild by `Claude Opus 5.6 (xhigh)`, a **3-family reasoning-tier judge calibration study**, human-eye & whole-scene systemic audits, spatial Film Noir audio, and open-source rendering evaluations (`OpenDRT`, `Camera Shakify`) — is archived chronologically as inspectable Pull Requests (**PR #1 → PR #14**).
+Every stage of this project — from the original [`backyard-pov`](https://github.com/RezAIT00/agent-demos/tree/main/prompts/backyard-pov) adaptation and `GPT-6.3-Astra` Gold References through 12 rounds of the Neon track, a clean-sheet rebuild by `Claude Opus 5.6 (xhigh)`, a **3-family reasoning-tier judge calibration study**, human-eye & whole-scene systemic audits, spatial Film Noir audio, open-source rendering evaluations (`OpenDRT`, `Camera Shakify`), and full Python engineering architecture documentation — is archived chronologically as inspectable Pull Requests (**PR #1 → PR #15**, continuing with auto-merged PRs for `Opus-R11+`).
 
 ---
 
@@ -52,29 +52,202 @@ Before writing scene geometry, we generated and iteratively critiqued photoreali
 
 ---
 
-## 3. Deterministic Clean-Sheet Blender Architecture (`opus_build/`)
+## 3. Engineering Architecture & Build Flow (`opus_build/`)
 
-After a 12-round Neon track (`v2-R1` → `v2-R12`) established modern Blender 5.2.6 engineering practices (slashing `20,990 → 2,327` objects via Geometry Nodes, Zstd compression, and `0` raytraced shader AO), we ran a clean-sheet benchmark where **`Claude Opus 5.6 (xhigh)`** built a fresh modular generator under [`opus_build/`](opus_build/) from scratch. After 2 hill-climb rounds (`Opus-R2`), the clean-sheet architecture beat 12-round Neon **unanimously 3–0** (`7.94` vs `7.39` Visual; `9.43` vs `9.25` Technical) and became the sole production codebase.
+After a 12-round Neon track (`v2-R1` → `v2-R12`) established modern Blender 5.2.6 engineering practices (slashing `20,990 → 2,327` objects via Geometry Nodes, Zstd compression, and `0` raytraced shader AO), we ran a clean-sheet benchmark where **`Claude Opus 5.6 (xhigh)`** built a fresh modular generator under [`opus_build/`](opus_build/) from scratch. After 2 hill-climb rounds (`Opus-R2`), the clean-sheet architecture beat 12-round Neon **unanimously 3–0** (`7.94` vs `7.39` Visual; `9.43` vs `9.25` Technical) and became the sole production codebase (**46 Python modules + 4 Bash orchestrators = 12,303 LOC**, plus **685 LOC** in [`audio/build_noir_audio.py`](audio/build_noir_audio.py)).
+
+### Diagram 1 — Deterministic 6-Layer Python-to-Film Build & Render Pipeline
+
+Every build runs headlessly through [`opus_build/render/final.sh`](opus_build/render/final.sh) with zero manual Blender GUI state. Once `publish/master.blend` is assembled, GPU rendering, exposure pre-metering, sign-rear proof, and the 1,800-frame CPU BVH collision audit all execute **concurrently**:
+
+```mermaid
+flowchart TB
+    subgraph L1["Layer 1: Shared Contracts, Pure-NumPy Kinematics & 2D Art (Host Python)"]
+        direction LR
+        C_SPEC["core/world.py · core/paths.py · core/signs_data.py · core/vendor.py"]
+        C_KIN["core/gait.py · core/drive.py · core/geo.py · core/kit.py · core/nt.py"]
+        C_ASSET["core/heads.py · core/cloth.py · core/plumes.py · core/props.py"]
+        C_ART["Stage 0 Parallel 2D Art: core/art.py + core/art_home.py → assets/tex/*"]
+    end
+
+    subgraph L2["Layer 2: Shared PBR Material Library & Physical Light Rig"]
+        direction LR
+        MATS["core/mats.py (1,907 LOC) → publish/lib_materials.blend (Zstd)"]
+        RIG["core/rig.py (152 LOC) → EYE Camera, World & ≤ 50 Physical Lights"]
+    end
+
+    subgraph L3["Layer 3: Parallel Headless Blender Module Builders (render/build.py, 6 Workers)"]
+        direction LR
+        M_ARCH["Architecture: home · interior · ground · nearside · farside · distance"]
+        M_STREET["Street Craft: canopy · stalls"]
+        M_VEH["Subdiv Traffic: vehicles (+ taxi.py, buses.py)"]
+        M_LIFE["Cast & Atmosphere: people · body (boots/trousers only) · atmos (OpenVDB)"]
+    end
+
+    subgraph L4["Layer 4: Library-Linked Assembly & AST Provenance"]
+        direction LR
+        ASM["render/assemble.py → publish/master.blend (12 //mod_*.blend + lib_materials)"]
+        MAN["core/manifest.py → publish/manifest.json (AST Import-Closure SHA-256)"]
+    end
+
+    subgraph L5["Layer 5: Dual RTX 4090 Cycles OptiX Rendering & Linear Grading"]
+        direction LR
+        SHOOT["render/shoot.sh + render/shoot.py (10x 1080p 128 spp Multilayer EXR)"]
+        METER["render/meter.sh + meter.py + proof_rear.py + bounce.py (vram.sh queue)"]
+        GRADE["post/grade.py (8-way OpenImageIO Linear Grade + Exposure Curve)"]
+    end
+
+    subgraph L6["Layer 6: Automated 82-Check QA, Motion Gates & Spatial Noir Audio"]
+        direction LR
+        AUDIT["checks/audit.py + checks/sweep.py (82 Checks & Stride-1 1800f BVH)"]
+        REPORT["checks/report.py + checks/crops.py + checks/motion.py (--gate) + record.py"]
+        AUDIO["core/timeline.py → camera_timeline.json → audio/build_noir_audio.py (-16 LUFS)"]
+    end
+
+    C_SPEC --> C_ART
+    C_ART -->|"PNG paint + JSON strokes"| MATS
+    C_SPEC --> MATS
+    C_KIN --> M_ARCH
+    C_KIN --> M_STREET
+    C_KIN --> M_VEH
+    C_KIN --> M_LIFE
+    C_ASSET --> M_ARCH
+    C_ASSET --> M_LIFE
+    MATS -->|"Linked by name"| M_ARCH
+    MATS -->|"Linked by name"| M_STREET
+    MATS -->|"Linked by name"| M_VEH
+    MATS -->|"Linked by name"| M_LIFE
+    M_ARCH -->|"mod_*.blend"| ASM
+    M_STREET -->|"mod_*.blend"| ASM
+    M_VEH -->|"mod_*.blend"| ASM
+    M_LIFE -->|"mod_*.blend"| ASM
+    RIG --> ASM
+    MAN -.->|"Stale check & fcntl lock"| MATS
+    MAN -.->|"Stale check & fcntl lock"| M_ARCH
+    MAN -.->|"Library digest"| ASM
+    ASM -->|"master.blend (parallel)"| SHOOT
+    ASM -->|"master.blend (parallel)"| METER
+    ASM -->|"master.blend (parallel)"| AUDIT
+    METER -->|"post/exposure.json"| GRADE
+    SHOOT -->|"Linear 16-bit EXR"| GRADE
+    GRADE -->|"Graded JPGs + Crops"| REPORT
+    GRADE -->|"Handshake .ready"| AUDIT
+    REPORT -->|"Manifest & EXR stamps"| AUDIT
+    C_KIN --> AUDIO
+    REPORT --> AUDIO
+```
+
+### Diagram 2 — Multi-Model Hill-Climbing, Blind Tri-Judge & PR Release Loop
+
+No model grades its own work in isolation. Every round runs through automated geometric/pixel verification first, then faces three independent model families running strictly blind at maximum reasoning tier before the next engineering spec is synthesized:
 
 ```mermaid
 flowchart LR
-    A["Core Spec & Provenance<br/>world.py · rig.py · manifest.py"] --> B["Procedural Art & Assets<br/>art.py · art_home.py · vendor.py"]
-    B --> C["Parallel Module Builders<br/>home · interior · ground · canopy ·<br/>farside · stalls · taxi · buses · people · atmos · body"]
-    C --> D["Linked Master Assembly<br/>render/assemble.py → master.blend (Zstd)"]
-    D --> E["Dual RTX 4090 OptiX<br/>shoot.sh (10x 1080p 128 spp EXRs)"]
-    D --> F["82-Check Automated Audit<br/>audit.py + sweep.py (1800f BVH) + bounce.py"]
-    E --> G["Linear Grading & Crops<br/>post/grade.py + checks/crops.py + report.py"]
-    F --> H["3-Family Top-Tier Blind Judges<br/>Astra (high) · Opus (xhigh) · Neon (XHigh)"]
-    G --> H
-    H -->|"Ranked Visual & Axis B Spec"| C
+    GOLD["Gold References (GPT-6.3-Astra): hk_v2 Exterior & hk_interior_v1 #408"] --> SPEC
+    HUMAN["User Human-Eye Reviews & Whole-Scene Systemic Audits"] --> SPEC
+    SCOUT["Open-Source Ecosystem Scout (OpenDRT, Camera Shakify, CC0)"] --> SPEC
+
+    SPEC["Unified Round Engineering Spec"] --> BUILDER["Dedicated Builder: Claude Opus 5.6 (xhigh) edits opus_build/"]
+    BUILDER --> FAST["Automated Gate: final.sh --fast (10x 1080p Stills + 1:1 Crops + 82 Checks)"]
+    FAST -->|"Audit FAIL"| BUILDER
+
+    FAST -->|"82/82 PASS"| J1["Blind Judge 1: GPT-6.3-Astra (high)"]
+    FAST -->|"82/82 PASS"| J2["Blind Judge 2: Claude Opus 5.6 (xhigh)"]
+    FAST -->|"82/82 PASS"| J3["Blind Judge 3: Gemini Neon (XHigh)"]
+
+    J1 --> GATE{"Dual-Axis Gate: Visual ≥ 9.50 AND Tech ≥ 9.50?"}
+    J2 --> GATE
+    J3 --> GATE
+
+    GATE -->|"FAIL: Synthesize Ranked Visual + Axis B Deficits"| SPEC
+    GATE -->|"PASS"| FULLGATE["Release Verification: final.sh --gate (1,800f Motion & Blink QA)"]
+    FULLGATE --> PR["Auto-Merged GitHub PR Artifact (scripts/create_round_pr.sh)"]
 ```
 
-### Key Architectural Principles (Enforced by `opus_build/checks/audit.py` — 82 Checks at `Opus-R10`)
-- **Zero Manual GUI Edits:** Every mesh, shader, procedural artwork, gait curve, vehicle trajectory, cloth drape, and Cycles setting is generated deterministically in Python (`opus_build/render/final.sh`).
-- **AST Import-Closure Provenance (`core/manifest.py`):** Computes SHA-256 hashes over every module, its transitive Python AST imports, fonts, vendored CC0 textures, `master.blend`, and render/grade scripts — preventing stale `.blend` or EXR reuse across rounds.
-- **Physical Lighting & Material Hygiene:** Zero raytraced `ShaderNodeAmbientOcclusion`, zero drivers, zero coincident faces, `≤ 6` diffuse-only fills, real physical neon tubes & shop interiors driving wet-asphalt speculars, and dual-endpoint `bounce.py` light-continuity checks (`< 0.12` stop max tile delta across off-camera set-piece transitions).
-- **1,800-Frame Stride-1 Geometric & Kinematic Verification (`checks/sweep.py`):** Sweeps every vehicle, parked scooter, pedestrian, carried crate, swaying umbrella canopy, POV leg/boot, door swing, and camera clearance across all 1,800 frames in `~76–130 s` (`0` collisions, `0.000 mm` look-down foot slide, `0.062°` max rear-axle slip, `0.198 m` min camera clearance, `533/533` hero-sign rays clear).
-- **18× Faster `--fast` vs. `--gate` Pipeline (`Opus-R5+`):** Look-dev rounds run `--fast` (`~4–6 min` for all 10 `1920×1080 @ 128 spp` stills + parallel grading + concurrent 1,800-frame geometry sweep + 1:1 native-grid surface crops), reserving full 1,800-frame motion-stability rendering (`checks/motion.py`) for `--gate` release candidates.
+### Diagram 3 — Why Linked `.blend` Libraries & AST Provenance Make Iteration 18x Faster
+
+Instead of one monolithic Blender script that rebuilds 100% of the city on every tweak, [`core/manifest.py`](opus_build/core/manifest.py) parses the real Python AST (`ast.parse`) of every stage, hashes transitive project imports plus fonts/textures/vendored CC0 files, and **intentionally stops AST traversal at `core/mats.py`** (because geometry libraries link materials by name rather than baking them in). The result is surgical incremental invalidation:
+
+```mermaid
+flowchart TD
+    E1["Edit post/grade.py or exposure.json"] --> R1["Skip Build & Cycles Render → Re-grade Cached EXRs Only (~3s)"]
+    E2["Edit core/mats.py or core/art*.py"] --> R2["Rebuild lib_materials.blend + master.blend Only (0 Geometry Modules Rebuilt)"]
+    E3["Edit One modules/{name}.py"] --> R3["Rebuild Only mod_{name}.blend (+ AST Importers) + master.blend"]
+    E4["Edit SHARED_SRC (world.py, geo.py, kit.py)"] --> R4["Parallel Rebuild of All 12 mod_*.blend via 6 Headless Blender Workers"]
+
+    R2 --> REN["Dual-4090 OptiX Shoot (Stale-Stamped EXR Reuse) + Concurrent 1800f CPU Audit"]
+    R3 --> REN
+    R4 --> REN
+    REN --> OUT["Graded Stills, 1:1 Crops, Photometrics & Recorded Provenance"]
+    R1 --> OUT
+```
+
+### Why the Pipeline Is Engineered This Way
+- **Parallel Headless Library Builds (`render/build.py`):** Splitting the scene into `lib_materials.blend` + 12 independent `mod_*.blend` Zstd libraries lets `BUILD_WORKERS=6` headless Blender processes build concurrently (scheduling slowest modules `people`, `canopy`, `atmos`, `nearside`, `farside` first) while keeping `master.blend` assembly down to `~1.3 s`.
+- **18× Faster `--fast` vs. `--gate` Iteration (`Opus-R5+`):** Look-dev rounds run `final.sh --fast` (`~4–6 min` for all 10 `1920×1080 @ 128 spp` stills, sign-rear proof, bounce proof, parallel OIIO grading, 1:1 native-grid crops, and concurrent 1,800-frame CPU BVH audit), reserving full 1,800-frame `854×480` motion-clip rendering (`~66 min`) for `--gate` release candidates.
+- **Deterministic AST-Closure Provenance (`core/manifest.py`):** Every `.blend` library, EXR frame stamp, and round scorecard is bound by SHA-256 digests under `fcntl` file locks — preventing silent stale-cache reuse even when a helper module like `modules/taxi.py` or `modules/home.py` is imported by another builder.
+- **Zero-GUI Reproducibility & 82-Check Architectural Hygiene (`checks/audit.py`):** Every mesh, shader, procedural sign, cloth drape, gait curve, and vehicle trajectory lives in git-tracked Python. `audit.py` enforces zero raytraced `ShaderNodeAmbientOcclusion`, zero `ShaderNodeLightPath` tricks, zero drivers, zero coincident Z-fighting faces, `<= 50` lights (`<= 6` diffuse-only fills), end-to-end OIIO decode of every texture, `< 0.12` stop dual-endpoint light continuity (`bounce.py`), and `0` collisions across all 1,800 frames (`checks/sweep.py`).
+
+### Complete Python & Orchestrator Architecture Reference (`47` Python Files + `4` Bash Scripts, `12,988 LOC`)
+
+#### 1. Core Contracts, Kinematics, Art & Libraries (`opus_build/core/` — 19 files, `5,204 LOC`)
+| File | LOC | Inputs -> Outputs | Architectural Responsibility |
+| :--- | ---: | :--- | :--- |
+| [`core/world.py`](opus_build/core/world.py) | 217 | Pure data (no `bpy`) -> Coordinate contract | Single source of truth for street geometry, `#408` footprint, shot frame indices (`1..1800`), curb/lane coordinates, and resolution (`1920×1080 @ 30 fps`). |
+| [`core/paths.py`](opus_build/core/paths.py) | 16 | Filesystem roots -> Constants | Confines all generated outputs strictly inside `opus_build/` (`publish/`, `assets/tex/`, `stills/`). |
+| [`core/signs_data.py`](opus_build/core/signs_data.py) | 124 | Pure data -> Sign specs | Declarative registry of every readable exterior sign, lightbox, and neon tube (`海鮮酒家 / JENEY LOBSTER SEAFOOD`, `金龍酒家`, `永興大押`, shops). |
+| [`core/vendor.py`](opus_build/core/vendor.py) | 37 | Vendored CC0 directories -> File list | Inventories read-only Poly Haven, AmbientCG, grime, MakeHuman (`mpfb`), and OpenVDB inputs for provenance hashing. |
+| [`core/manifest.py`](opus_build/core/manifest.py) | 182 | Python AST + assets -> `publish/manifest.json` | Transitive AST import-closure (`closure()`), SHA-256 tree hashing, `fcntl` stage locks, and EXR/grade invalidation (`RENDER_CODE` vs `GRADE_CODE`). |
+| [`core/gait.py`](opus_build/core/gait.py) | 339 | Pure `numpy` -> Camera & foot curves | Computes 1,800-frame POV camera path, vestibulo-ocular stabilization, gaze-led saccadic turns, seated-to-standing curve, 12 physiological blinks, and zero-slide footstep planner. |
+| [`core/drive.py`](opus_build/core/drive.py) | 124 | Pure `numpy` -> Vehicle kinematics | `C2`-smooth rear-axle trajectory solver & body yaw/pitch kinematics ensuring `< 0.1°` max rear-axle slip for moving street traffic. |
+| [`core/timeline.py`](opus_build/core/timeline.py) | 46 | `core/gait.py` -> `camera_timeline.json` | Exports frame-accurate beats, door swing, indoor/outdoor transition, footsteps, and look-down timestamps for `audio/build_noir_audio.py`. |
+| [`core/geo.py`](opus_build/core/geo.py) | 355 | `numpy` arrays -> `bpy` mesh datablocks | High-speed vectorized vertex/face/UV/normal accumulator and F-curve animation helpers (zero slow `bpy.ops` mesh edits). |
+| [`core/nt.py`](opus_build/core/nt.py) | 107 | Node specs -> Shader & GeoNodes trees | Terse deterministic builder for Blender 5.2 shader graphs and Geometry Nodes trees. |
+| [`core/kit.py`](opus_build/core/kit.py) | 452 | `signs_data` + stroke JSONs -> Street meshes | Shared procedural kit for channel-letter bent-tube neon, steel trusses, opaque rear casings, shopfronts, windows, shutters, and instanced AC units. |
+| [`core/art.py`](opus_build/core/art.py) | 336 | `signs_data` + fonts -> `assets/tex/*.png, *.json` | Stage 0 host Python (`PIL`/`cv2`) generator painting exterior weathered sign artwork, decals, and neon tube centerline stroke maps. |
+| [`core/art_home.py`](opus_build/core/art_home.py) | 453 | Fonts + procedural brushes -> `assets/tex/home_*.png` | Stage 0 host Python painter for `#408` interior textures: aged ivory plum-blossom (`梅花`) wallpaper, ink-wash scroll, tear-off calendar, `福` plaque, and weathered tiles. |
+| [`core/mats.py`](opus_build/core/mats.py) | 1,907 | `assets/tex/*` + CC0 packs -> `lib_materials.blend` | Single source of truth for every PBR shader in the film (wet asphalt film, glossy neon reflections, corroded steel, 4K washed twill, rosewood lacquer, wired glass, skin). |
+| [`core/rig.py`](opus_build/core/rig.py) | 152 | `world` + `gait` -> Scene camera, world & lights | Centralized `EYE` camera, night sky/haze world shader, and the sole physical light rig (`<= 50` lights, `<= 6` diffuse-only fills, zero per-shot light animation). |
+| [`core/heads.py`](opus_build/core/heads.py) | 116 | CC0 MakeHuman (`mpfb`) -> Head meshes | Cuts and adapts anatomically grounded street heads from CC0 MakeHuman base geometry for pedestrians, vendors, and drivers. |
+| [`core/cloth.py`](opus_build/core/cloth.py) | 146 | Blender cloth solver -> `assets/cloth/*.npz` | Pre-simulates physical PVC rain ponchos draping naturally from shoulders to shins without interpenetration. |
+| [`core/plumes.py`](opus_build/core/plumes.py) | 47 | ASWF OpenVDB -> Hawker steam volumes | Scales and positions real volumetric OpenVDB smoke simulations for steaming hawker pots and vehicle exhaust. |
+| [`core/props.py`](opus_build/core/props.py) | 48 | CC0 Poly Haven scans -> Linked meshes | Imports scanned heritage furniture and street props with local transforms while overriding all shaders from `lib_materials.blend`. |
+
+#### 2. Scene Module Builders (`opus_build/modules/` — 14 files, `5,127 LOC` -> 12 Published `mod_*.blend` Libraries)
+| File | LOC | Published Library / Role | Scene Ownership |
+| :--- | ---: | :--- | :--- |
+| [`modules/home.py`](opus_build/modules/home.py) | 416 | `mod_home.blend` | `#408` building shell: living room walls, tiled hallway, chipped bottle-green frosted diamond-wire double door, porch, stone steps, and 10° frontage interface. |
+| [`modules/interior.py`](opus_build/modules/interior.py) | 888 | `mod_interior.blend` | `#408` Oriental heritage dressing: narrow symmetrical foyer, lacquered rosewood wainscoting, Chinese lattice fretwork arch, scalloped glass sconces, plum wallpaper, herringbone teak, kitchenette, and scanned furniture. |
+| [`modules/ground.py`](opus_build/modules/ground.py) | 286 | `mod_ground.blend` | Wet Mong Kok bitumen road, stone kerbs, Geometry-Nodes-instanced `200×100 mm` Eco-Pavers, `渠務署 DSD` storm drains, pedestrian kerb railings, and painted lane markings. |
+| [`modules/farside.py`](opus_build/modules/farside.py) | 236 | `mod_farside.blend` | Far side of the street: Kam Wah Cafe, siu mei roast shop, pawn alley, Wing On pharmacy, stained grey-cream tong lau upper facades, windows, and AC banks. |
+| [`modules/nearside.py`](opus_build/modules/nearside.py) | 45 | `mod_nearside.blend` | Near-side shop corridor extending past `#408` along the walking path (reusing `farside` facade builders). |
+| [`modules/distance.py`](opus_build/modules/distance.py) | 239 | `mod_distance.blend` | Deep `285 m` Mong Kok urban canyon running a quarter-kilometre in both directions for Shot `05` depth and atmospheric perspective. |
+| [`modules/canopy.py`](opus_build/modules/canopy.py) | 311 | `mod_canopy.blend` | Overhead Hong Kong neon canopy solved from hero sightlines: plumb `海鮮酒家 / JENEY LOBSTER SEAFOOD` crimson channel neon, `金龍酒家`, `永興大押` coin, trusses, and electrical conduit. |
+| [`modules/stalls.py`](opus_build/modules/stalls.py) | 387 | `mod_stalls.blend` | Bustling sidewalk hawker stalls: stainless steel carts, sagging striped PVC tarps, warm bare hanging bulbs, steaming pots, waffle irons, and street clutter. |
+| [`modules/vehicles.py`](opus_build/modules/vehicles.py) | 144 | `mod_vehicles.blend` | Street traffic orchestrator placing moving & parked taxis, buses, and scooters along `core/drive.py` trajectories. |
+| [`modules/taxi.py`](opus_build/modules/taxi.py) | 610 | *(imported by `vehicles`, `people`)* | Subdivision-surface **Toyota Crown Comfort YXS10** Hong Kong red taxi: chrome fender mirrors, lit interior cab, silver hubcaps, wiper arc, and three-quarter droplet fan. |
+| [`modules/buses.py`](opus_build/modules/buses.py) | 314 | *(imported by `vehicles`)* | Subdivision-surface red-top Hong Kong public light bus and KMB-style double-decker bus populating the Shot `05` street canyon. |
+| [`modules/people.py`](opus_build/modules/people.py) | 603 | `mod_people.blend` | Pedestrians, separated hawker queues, working street vendors, cloth-draped PVC rain ponchos, swaying umbrellas, and carried crates (all collision-checked across 1,800 frames). |
+| [`modules/body.py`](opus_build/modules/body.py) | 411 | `mod_body.blend` | First-person POV body: stitched trail boots and washed 4K twill cargo trousers **ONLY** (seated knees + zero-slide look-down boots; strictly zero torso/arms/hands). |
+| [`modules/atmos.py`](opus_build/modules/atmos.py) | 237 | `mod_atmos.blend` | Real geometry raindrops, ground impact splashes, OpenVDB hawker steam plumes, vehicle exhaust, and calibrated street atmospheric haze. |
+
+#### 3. Build, Render, Post-Processing, QA & Audio (`opus_build/{render,post,checks}/` & `audio/` — 17 files, `2,657 LOC`)
+| File | LOC | Pipeline Stage | Architectural Responsibility |
+| :--- | ---: | :--- | :--- |
+| [`render/final.sh`](opus_build/render/final.sh) | 69 | End-to-End Orchestrator | Single entry point (`final.sh <round> [--fast \| --gate]`). Holds `flock` lock, runs Stage 0 art, Stage 1 parallel build, Stage 2 master assembly, overlaps GPU shooting/metering/rear-proof with CPU audit, grades EXRs, and traps cleanup cleanly on failure. |
+| [`render/build.py`](opus_build/render/build.py) | 81 | Stage 1 (Library Build) | Checks `manifest.stale()`, builds `lib_materials.blend` first, then spawns up to `BUILD_WORKERS=6` headless Blender processes to build dirty `mod_*.blend` Zstd libraries atomically. |
+| [`render/assemble.py`](opus_build/render/assemble.py) | 94 | Stage 2 (Master Assembly) | Links all 12 `//mod_*.blend` collections + `core/rig.py` into `publish/master.blend` with Cycles OptiX, Blackman-Harris `1.0 px`, GPU OIDN `ACCURATE`, and 16-bit multilayer EXR settings. |
+| [`render/shoot.sh`](opus_build/render/shoot.sh) / [`shoot.py`](opus_build/render/shoot.py) | 29 / 96 | Stage 3 (GPU Render) | Dynamic shared-queue dual-RTX-4090 OptiX shooter (`vram.sh`-aware) rendering frames to EXR and skipping unchanged frames whose manifest + render-code stamp already matches. |
+| [`render/meter.sh`](opus_build/render/meter.sh) / [`meter.py`](opus_build/render/meter.py) | 14 / 65 | Stage 3 (Pre-Metering) | 4-worker dual-GPU tiny-render pass across the timeline computing log-mean luminance to build the smooth indoor-to-outdoor `post/exposure.json` schedule. |
+| [`render/vram.sh`](opus_build/render/vram.sh) | 17 | GPU Scheduler Helper | Selects the GPU with most free VRAM and waits cleanly if external GPU jobs are active without ever interfering with other processes. |
+| [`render/proof_rear.py`](opus_build/render/proof_rear.py) | 54 | Stage 3 (Sign Proof) | Renders a well-lit inspection still (`proof_seafood_rear.exr`) of the rear of the hero seafood neon sign directly from `master.blend` to prove opaque corroded steel backing. |
+| [`render/bounce.py`](opus_build/render/bounce.py) | 67 | Stage 3 (Light Continuity) | Renders dual-endpoint frame pairs across every off-camera set-piece transition to verify `< 0.12` stop max tile luminance jump (`bounce.json`). |
+| [`post/grade.py`](opus_build/post/grade.py) | 250 | Stage 4 (Linear Grade) | Blender-bundled `OpenImageIO` + `numpy` linear-EXR filmic grader (zero-NaN assertion, timeline exposure curve, subtle physiological blink darkening) run 8-way parallel via `xargs`. |
+| [`checks/audit.py`](opus_build/checks/audit.py) | 522 | Stage 5 (82-Check Gate) | Opens `master.blend` directly and fails non-zero on any shader AO/light-path/driver/Z-fighting/light-budget/texture-decode/provenance/continuity/no-hands/EXR-stamp violation. |
+| [`checks/sweep.py`](opus_build/checks/sweep.py) | 345 | Stage 5 (1,800f BVH) | Single stride-1 pass over all 1,800 frames checking vehicle/pedestrian/umbrella/crate/door/POV BVH collisions, `0.000 mm` look-down foot slide, rear-axle slip, camera clearance, and `533/533` hero-sign visibility rays. |
+| [`checks/report.py`](opus_build/checks/report.py) / [`crops.py`](opus_build/checks/crops.py) | 55 / 88 | Stage 5 (Visual QA) | Validates EXRs, computes Gold-vs-render `photometrics.json`, composites exterior & interior contact sheets, and cuts native-grid 1:1 100%-zoom surface realism crops (`surface_crops_1to1.jpg`). |
+| [`checks/motion.py`](opus_build/checks/motion.py) / [`record.py`](opus_build/checks/record.py) | 102 / 24 | Stage 5 (`--gate` & Provenance) | Verifies temporal flicker (`< 2%`) and blink timing across 1,800 graded frames in `--gate` mode, and stamps final SHA-256 hashes of stills, clips, and audit results into `publish/manifest.json`. |
+| [`audio/build_noir_audio.py`](audio/build_noir_audio.py) | 685 | Spatial Audio Mastering | Generates Kokoro ONNX Film Noir VO (Hungarian `Jeney` `jˈɛnɛiː`), mixes 36 CC0/PD Hong Kong field recordings synced 1:1 to `camera_timeline.json`, and masters via two-pass `ffmpeg` EBU R128 (`-16.0 LUFS`). |
 
 ---
 
@@ -140,6 +313,7 @@ Human-eye review caught structural realism gaps that aggregate metrics masked:
 | **`Opus-R9`** | Dec 26 `11:30–14:25` | `174.2 min` | `--fast` **`402 s`** / `101.3 s` | **Top-Tier Blind (`hi/xhi/XHi`)** | `8.00` / `7.80` / **`7.93`** (`+0.20`) | **`8.97`** (`+0.19`) | Crimson channel neon (`G/R 0.25–0.32`), shadow rescue, stitched boots, working hawker | PR #12 |
 | **`Opus-R10`** | Dec 26 `14:25–16:48` | `142.6 min` | `--fast` **`297 s`** / `130.2 s` | **Top-Tier Blind (`hi/xhi/XHi`)** | **`8.13`** / **`7.99`** / **`8.08`** (`+0.15`) | **`9.18`** (`+0.21`) | Wet crimson road reflections, real glass sconces, plum wallpaper, AST closure (`82/82`) | PR #13 |
 | **Audits & Ecosystem** | Dec 26 `15:55–17:30` | `~95 min` | 6s GPU clip + OCIO A/B | **Top-Tier Blind (`24/24`)** | `24/24` verified *(0 disagree)* | `Blueprints A/B` | Human-eye & Classes 1–5 systemic audits, 6s walking clip, `OpenDRT Umbra` & `Camera Shakify` | PR #14 |
+| **Architecture Docs** | Dec 26 `17:56` | `—` | *(documentation)* | — | — | — | Full Python module architecture (`12,988 LOC`) & 3 Mermaid engineering build-flow diagrams in `README.md` | PR #15 |
 
 > **Where time goes in a modern `--fast` round (`~135–160 min`):** GPU rendering is *not* the bottleneck! `final.sh --fast` takes just **4–7 min (~4%)** on dual RTX 4090s; ~63% is `Claude Opus 5.6 (xhigh)` deep reasoning & 20-file edits, ~20% is internal WIP test/audit reruns, and ~13% (`~18–24 min`) is the parallel 3-family top-tier blind judge panel (governed by `Gemini Neon XHigh`).
 
@@ -192,8 +366,8 @@ Every future hill-climbing round (`Opus-R11`, `Opus-R12`, ...) follows a standar
 # Example: archive, open, and auto-merge Opus-R11 once its 3 top-tier blind judges finish
 ./scripts/create_round_pr.sh \
   --round opus-r11 \
-  --title "Stage 15: Opus-R11 — Undulating Ground, Deceleration Brake Lights, OpenDRT & Blueprints A/B" \
-  --body-file docs/prs/pr_15_opus_r11.md \
+  --title "Stage 16: Opus-R11 — Undulating Ground, Deceleration Brake Lights, OpenDRT & Blueprints A/B" \
+  --body-file docs/prs/pr_16_opus_r11.md \
   --auto-merge
 ```
 
