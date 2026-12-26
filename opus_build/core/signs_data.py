@@ -42,6 +42,8 @@ SIGNS = {
     "teahouse": sign(3.3, 1.05, "board_red", [
         row("大來茶樓", "kai", 0.62, 0, 0, DR, 0.74, neon=nR)], border=dict(c=nG, inset=0.07, step=0.0, n=1)),
     "alley_v": sign(0.95, 1.80, "board_crimson", [row("大押", "kai", 0.70, 0, 0, DR, 0.80, True, neon=nR)], border=dict(c=nR, inset=0.06, step=0.0, n=1)),
+    "hotel_r": sign(1.05, 2.0, "board_crimson", [row("酒店", "kai", 0.80, 0, 0, DR, 0.90, True, neon=nR)], border=dict(c=nR, inset=0.06, step=0.0, n=2)),
+    "tea_r": sign(1.05, 2.0, "board_crimson", [row("茶樓", "kai", 0.80, 0, 0, DR, 0.90, True, neon=nR)], border=dict(c=nR, inset=0.06, step=0.0, n=2)),
     "ngaap": sign(0.95, 0.95, "board_red", [row("押", "brush", 0.80, 0, 0, DR, 0.9, neon=nR)]),
     "ice_n": sign(1.7, 0.90, "board_dark", [row("冰室", "kai", 0.62, 0, 0, DR, 0.76, neon=nR)], border=dict(c=nR, inset=0.06, step=0.0, n=1)),
     # --- receding corridor: distinct small businesses, one sign each side only ---

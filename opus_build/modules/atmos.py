@@ -135,7 +135,7 @@ def plume(g, wx, side, seed, reach=1.0):
         el, az, v = (math.radians(r.gauss(19, 5)), math.radians(r.triangular(8, 48, 20)), r.triangular(2.2, 5.0, 3.4) * math.sqrt(reach)) if fan else (math.radians(r.triangular(5, 48, 15)), math.radians(r.triangular(6, 60, 26)), r.triangular(1.0, 3.2, 1.6) * math.sqrt(reach))
         return -v * math.cos(el) * math.cos(az), side * v * math.cos(el) * math.sin(az), v * math.sin(el)
     x0, y0 = wx - .14, side * .80
-    for i in range(int(15000 * reach)):
+    for i in range(int(8500 * reach)):
         vx, vy, vz = launch()
         t = 2 * vz / G * r.betavariate(1.25, 1.35)
         p = np.array((x0 + r.uniform(-.12, .10) + vx * t, y0 + r.uniform(-.06, .06) + vy * t, .008 + vz * t - G * t * t / 2))

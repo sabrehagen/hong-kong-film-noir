@@ -154,7 +154,7 @@ def street_neon(coll):
     g = Geo()
     y = 10.98
     g.box((-2.4, y, 1.88), (5.4, .10, 3.26), M("street_haze"), bev=.03)      # the chamfered door looks down the street at x -3.9 .. -0.9
-    for x0, x1, z0, z1, n, mt in ((-1.74, -1.50, 2.72, 2.96, 4, "pane_red"), (-3.13, -2.97, 1.33, 1.48, 3, "pane_green")):
+    for x0, x1, z0, z1, n, mt in ((-1.74, -1.50, 2.72, 2.96, 4, "pane_red"), (-3.13, -2.97, 1.33, 1.48, 3, "pane_green"), (-1.62, -1.55, 1.12, 1.50, 2, "pane_white"), (-3.34, -3.29, 1.62, 1.86, 2, "pane_amber")):
         g.tube([(x0, y - .09, z0), (x1, y - .09, z0), (x1, y - .09, z1), (x0, y - .09, z1)], .008, M(mt), 7, closed=True)
         for i in range(n):
             z = z0 + (z1 - z0) * (i + .5) / n
@@ -274,7 +274,7 @@ def frontage(coll, parts):
     g.obj("HOME_pipes", coll, HM, crease=35)
     inst(parts.ac(True), "HOME_ac", coll, HM @ T(2.36, -.02, 2.90))
     # number, lamp, porch furniture
-    digits("408", .200, .026, M("brass_bright"), .066).obj("HOME_no408_facade", coll, HM @ T(-1.70, -.004, 1.97) @ S(1.0))
+    digits("408", .215, .020, M("brass_bright"), .058).obj("HOME_no408_facade", coll, HM @ T(-1.70, -.004, 1.97) @ S(1.0))
     g = Geo()                                                 # balcony batten that carries L_balcony
     b0, b1 = HM.inverted() @ Vector((-1.85, 1.54, 5.38)), HM.inverted() @ Vector((-.25, 1.70, 5.38))
     g.tube([b0, b1], .045, M("plaster_white"), 8)

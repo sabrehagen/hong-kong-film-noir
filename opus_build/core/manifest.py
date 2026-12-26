@@ -1,6 +1,6 @@
 """Provenance: source, artwork, font and asset hashes with atomic JSON updates
 under fcntl locks. `stale()` recomputes everything, so any edited input is caught."""
-import ast, contextlib, fcntl, hashlib, json, os, time
+import ast, contextlib, fcntl, hashlib, json, os, re, time
 from . import paths
 from .vendor import files as vendored
 
