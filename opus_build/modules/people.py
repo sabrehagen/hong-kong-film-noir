@@ -343,25 +343,45 @@ def walker(name, *args, offset=0, **kw):
     return me
 
 
+SHAFT = (.130, .090)                                         # the pole stands before the shoulder, never through the head
+
+
 def umbrella(mat, R=.56, seed=0):
-    """Eight-gore canopy, scalloped hem, steel ribs, shaft tucked into the poncho."""
+    """Eight gores cut and sewn: every panel is stretched straight between its two ribs and dished between hub and hem, the
+    seams stand up a little, the hem is folded over and scallops inwards between the tips. Origin on the canopy's axis."""
     g = Geo()
-    n, m = 64, 14
-    P = []
-    for i in range(n):
-        a = 2 * math.pi * i / n
-        gore = abs(math.sin(4 * a))
-        P.append([(R * t * (1 - .075 * gore * t ** 2) * math.cos(a), R * t * (1 - .075 * gore * t ** 2) * math.sin(a), .245 * (1 - t ** 2.1) - .028 * gore * t ** 1.4 * (1 - .5 * t)) for t in np.linspace(.001, 1, m)])
-    c = M(mat)
-    g.grid(P, c, closed_u=True)
-    al = M("alu")
+    c, al, bk = M(mat), M("alu"), M("trim_black")
+    nu, nv = 17, 25
+    rib = lambda t: (R * math.sin(1.18 * t) / math.sin(1.18), .262 * (1 - t ** 2.05) - .012 * t)      # fibreglass rib bent into its bow
+    ts = np.linspace(.0, 1, nv) ** .92
+    for q in range(8):
+        a0, a1 = q * math.pi / 4, (q + 1) * math.pi / 4
+        P, uv = [], []
+        run = np.r_[0, np.cumsum([math.dist(rib(a), rib(b)) for a, b in zip(ts[:-1], ts[1:])])]
+        for i in range(nu):
+            s = i / (nu - 1)
+            row, ur = [], []
+            for t, l in zip(ts, run):
+                x, z = rib(max(t, .012))
+                A, B_ = np.array((x * math.cos(a0), x * math.sin(a0))), np.array((x * math.cos(a1), x * math.sin(a1)))
+                b = 4 * s * (1 - s)
+                xy = (A * (1 - s) + B_ * s) * (1 - .045 * b * t ** 5)      # chord between the ribs, hem cut hollow
+                z_ = z - .017 * b * math.sin(math.pi * min(1, t * .93)) - .004 * b * t ** 6 + .0022 * (1 - min(1, min(s, 1 - s) * 22)) * (t > .05)
+                row.append((*xy, z_)); ur.append(((s - .5) * 2 * x * math.sin(math.pi / 8) + .31 * q, l + .07 * q))
+            P.append(row); uv.append(ur)
+        g.grid(P, c, uv=uv)
+        g.tube([p[-1] for p in P], .0026, c, 6)               # folded hem
     for q in range(8):
         a = q * math.pi / 4
-        g.tube([(R * t * math.cos(a), R * t * math.sin(a), .245 * (1 - t ** 2.1) - .004) for t in np.linspace(.02, 1.0, 10)], .0024, al, 5)
-        g.tube([(.012 * math.cos(a), .012 * math.sin(a), -.06), (R * .52 * math.cos(a), R * .52 * math.sin(a), .245 * (1 - .52 ** 2.1) - .008)], .0018, al, 4)
-        g.lathe([(.004, -.006), (.004, .008), (.0001, .012)], al, 6, T(R * math.cos(a), R * math.sin(a), -.002))
-    g.cyl((0, 0, -.62), (0, 0, .25), .0055, al, 8)
-    g.lathe([(.010, .235), (.008, .27), (.0035, .30), (.0001, .305)], al, 10)
+        at = lambda t, dz=0.0: (rib(t)[0] * math.cos(a), rib(t)[0] * math.sin(a), rib(t)[1] + dz)
+        g.tube([at(t, -.0045) for t in np.linspace(.03, 1.0, 14)], .0021, al, 6)
+        k = .50
+        g.tube([(.013 * math.cos(a), .013 * math.sin(a), -.075), at(k, -.010)], .0019, al, 5); g.lathe([(.0036, -.004), (.0036, .004)], al, 8, T(*at(k, -.008)))
+        e = np.array(at(1.0)); u = np.array((math.cos(a), math.sin(a), -.42)); u /= np.linalg.norm(u)
+        g.tube([e - u * .006, e + u * .010, e + u * .017], [.0030, .0030, .0040], bk, 8)      # rib tips
+    g.lathe([(.0135, -.100), (.0135, -.060), (.0165, -.056), (.0165, -.048), (.007, -.044)], bk, 16)      # runner
+    g.lathe([(.020, .246), (.024, .254), (.016, .262), (.0075, .266), (.0060, .292), (.0040, .322), (.0001, .324)], bk, 16)      # crown cap and ferrule
+    g.cyl((0, 0, -.60), (0, 0, .255), .0052, al, 10)
     return g.mesh("umbrella_" + mat, 60)
 
 
@@ -494,7 +514,7 @@ def build(coll):
     n = [0]
     placed = []                                              # (track, has umbrella)
 
-    def person(kind, x, y, h, umb=None, s=1.0, path=None, tilt=None, lift=.07):
+    def person(kind, x, y, h, umb=None, s=1.0, path=None, tilt=None, lift=.07, hand=1):
         i = n[0]; n[0] += 1
         root = bpy.data.objects.new(f"PED_{i:03d}", None)
         coll.objects.link(root)
@@ -503,11 +523,11 @@ def build(coll):
         if umb:
             lx, ly = tilt or (r.uniform(-.11, .11), r.uniform(-.12, .12))      # canopy lean in world axes
             q = Rz(-h) @ Vector((lx, ly, 1)).normalized()
-            u = inst(U[umb], f"PED_{i:03d}_umbrella", coll, T(.05 * s, .03, (1.775 + lift) * s) @ q.to_track_quat("Z", "Y").to_matrix().to_4x4() @ Rz(r.uniform(0, 45))); u.parent = root
-        root.location = (x, y, 0)
+            u = inst(U[umb], f"PED_{i:03d}_umbrella", coll, T(SHAFT[0] * s, SHAFT[1] * s * hand, (1.775 + lift) * s) @ q.to_track_quat("Z", "Y").to_matrix().to_4x4() @ Rz(r.uniform(0, 45))); u.parent = root
+        root.location = (x, y, float(W.ground(x, y)))
         root.rotation_euler = (0, 0, math.radians(h))
         if path is not None:
-            key(root, "location", [(f, (px, py, 0)) for f, px, py, _ in path], "LINEAR")
+            key(root, "location", [(f, (px, py, float(W.ground(px, py)))) for f, px, py, _ in path], "LINEAR")
             key(root, "rotation_euler", [(f, (0, 0, math.radians(a))) for f, _, _, a in path], "LINEAR")
         else:                                                # weight shifting, not a statue
             root.keyframe_insert("rotation_euler", frame=1)
@@ -523,9 +543,9 @@ def build(coll):
         placed.append((still(x, y), bool(umb)))
         person(kind, x, y, h, umb, s, **k)
     # near stall queue: the Shot 05 trio, seen from the front three-quarter in Shot 06
-    fixed("dark_pack", 2.90, 2.78, -44, "umb_plaid", 1.0, tilt=(-.16, .10), lift=-.03)
+    fixed("dark_pack", 2.90, 2.78, -44, "umb_plaid", 1.0, tilt=(-.16, .10), lift=-.03, hand=-1)
     fixed("olive", 3.52, 3.09, -58, None, .97)
-    fixed("black_pack", 4.40, 3.36, -74, "umb_black", 1.02, tilt=(-.06, .16), lift=-.05)
+    fixed("black_pack", 4.42, 3.46, -74, "umb_black", 1.02, tilt=(-.06, .16), lift=-.05, hand=-1)
     vms = {"near": vendor(5, shirt="shirt_work").mesh("vendor_near", 50), "far": vendor(1, (21, -18, 4), shirt="shirt_work").mesh("vendor_far", 50), "chestnut": vendor(3, (18, 10, -4), shirt="shirt_check").mesh("vendor_chestnut", 50)}
     for nm, x, y, h in (("near", 4.30, 1.13, 152), ("far", -5.62, 12.45, -96), ("chestnut", 11.75, 1.40, 120)):
         vm = vms[nm]
@@ -551,7 +571,7 @@ def build(coll):
     # Everyone else waits. Rejection against solids, scooters and every other track,
     # with room for both bodies and canopies; checks/audit.py re-proves it on the meshes.
     from modules.vehicles import SCOOTERS
-    R_BODY, R_UMB, R_HEAD = .50, .625, .16
+    R_BODY, R_UMB, R_HEAD = .50, .785, .16                    # canopies are held off the shoulder: their reach counts from the person
 
     TARPS = ((1.45, .9, 5.0, 3.35), (10.45, 1.2, 12.75, 3.15), (-7.35, 10.65, -3.4, 12.75))      # low canvas: hoods only
 

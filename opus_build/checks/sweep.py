@@ -30,7 +30,7 @@ def merge(parts):
         for k in out["boot_pos"]:
             out["boot_pos"][k] += p["boot_pos"][k]
         out["hit"] |= p["hit"]
-        for k in ("fly_moved", "strip_frames", "sway"):
+        for k in ("fly_moved", "strip_frames", "sway", "near_set"):
             out[k] += p[k]
         for k in ("leg_hit", "door_hit", "door_leg", "fly_seen", "strip_seen"):
             for q, f in p[k].items():
@@ -114,6 +114,8 @@ def run(fa, fb):
         elif re.match(r"TAXI_[A-Z0-9]+$", o.name):
             b = next(c for c in o.children if c.name.endswith("_body"))
             items.append(("vehicle", o.name, o, *support(b.data, b.matrix_basis)))
+        elif re.match(r"FARCAR_[A-Z0-9]+_\d+$", o.name):       # the platoons 60 to 260 m off keep their distance like everybody else
+            items.append(("vehicle", o.name, o, *support(o.data, Matrix())))
         elif re.match(r"MINIBUS$|DECKER$", o.name):
             items.append(("vehicle", o.name, o, *support(o.data, Matrix())))
         elif re.match(r"SCOOTER_\d+$", o.name):
@@ -185,11 +187,12 @@ def run(fa, fb):
     EARTH = [bvh(o, o.matrix_world)[0] for o in obs if o.type == "MESH" and o.name.startswith(("ROAD_asphalt", "PAVE_", "KERB_", "INT_floors"))]      # the real ground: a stowed set is out of sight only if these stand before it
     door_ = [o for o in obs if o.type == "MESH" and (o.name.startswith("DOOR_") or rides(o))]      # the leaf, and every set piece with whatever stands on it
     trousers = [o for o in body if "trouser" in o.name]
+    dbox = {o.name: np.c_[np.array(o.bound_box), np.ones(8)].T for o in door_}
     flown = [(o, W.FLOWN.get(rides(o), W.SETS)) for o in obs if o.type == "MESH" and rides(o)]      # set pieces may only move while the camera cannot see them
     fly_z, fly_seen, fly_moved, strip_seen, strip_frames = {}, {}, 0, {}, 0
     STRIP = [Vector((*W.home(x, W.PORCH + .06, 0)[:2], z)) for x in np.linspace(W.DOOR_X[0] + .03, W.JAMB - W.LEAF - .03, 14) for z in np.linspace(W.HALL_Z + .04, W.HALL_Z + W.DOOR_H - .06, 24)]      # gap beside the shut door
     SIGHT = EARTH + [tr for _, tr, _, _ in F_]
-    hit_, leg_hit, door_hit, door_leg, sway = set(), {}, {}, {}, 0
+    hit_, leg_hit, door_hit, door_leg, sway, near_set = set(), {}, {}, {}, 0, 0
     for f in range(max(1, fa - 1), fb + 1):
         scene.frame_set(f)
         if f < fa:                                         # the frame before the slice only primes the motion checks
@@ -302,9 +305,16 @@ def run(fa, fb):
                         hit_.add((u.name, n))
             sway += 1
         swing_ = W.DOOR["open_start"] - 1 <= f <= W.DOOR["open_peak"] + 22 or W.DOOR["close_start"] - 1 <= f <= W.DOOR["close_end"] + 12
-        leaf_, wall_ = swing_ or f % 60 == 1 or 495 < f < 640 or 1420 < f < 1560, 395 < f < 475 or 540 < f < 645 or 1395 < f < 1725
-        rail_ = W.RAIL_IN[0] - 2 <= f <= 1397                  # the guard rail stands on the pavement he walks from the moment it comes in
-        D_ = [(d.name, bvh_moving(d, d.matrix_world)) for d in door_ if (wall_ or rail_ and rides(d) == "HALL_guardrail" if rides(d) else leaf_)]
+        # set pieces and door leaves are met wherever and whenever the legs are near them: a box test on every frame of the film
+        # decides, never a list of frames
+        lb = [(np.array(o.evaluated_get(dg).matrix_world) @ np.c_[np.array(o.evaluated_get(dg).bound_box), np.ones(8)].T)[:3] for o in trousers + boots]
+        llo, lhi = np.min([q.min(1) for q in lb], 0) - .06, np.max([q.max(1) for q in lb], 0) + .06
+        D_ = []
+        for d in door_:
+            q = (np.array(d.matrix_world) @ dbox[d.name])[:3]
+            if swing_ and not rides(d) or ((q.min(1) < lhi).all() and (q.max(1) > llo).all()) or swing_ and rides(d) == "HALL_partition":
+                D_.append((d.name, bvh_moving(d, d.matrix_world)))
+        near_set += len(D_)
         if swing_:
             for n, t in D_:
                 for q, tq in D_:                              # the leaf must clear the flown partition while both move
@@ -331,7 +341,7 @@ def run(fa, fb):
                 for n, td in D_:
                     if t.overlap(td):
                         door_leg.setdefault((o.name, n), f)
-    pack = dict(best=best, b_solid=b_solid, b_can=b_can, b_kerb=b_kerb, tight=tight, worst=worst, axle=axle, yaw=yaw, steer=steer, hip_gap=hip_gap, knee_gap=knee_gap, jump=jump, legs=legs, snap=snap,
+    pack = dict(near_set=near_set, best=best, b_solid=b_solid, b_can=b_can, b_kerb=b_kerb, tight=tight, worst=worst, axle=axle, yaw=yaw, steer=steer, hip_gap=hip_gap, knee_gap=knee_gap, jump=jump, legs=legs, snap=snap,
                 boot_pos=boot_pos, hit=hit_, leg_hit=leg_hit, door_hit=door_hit, door_leg=door_leg, fly_seen=fly_seen, fly_moved=fly_moved, strip_seen=strip_seen, strip_frames=strip_frames, flown_names=sorted({o.name for o, _ in flown}), cars=[o.name for o in cars],
                 sway=sway, counts=dict(vehicles=len(veh), parked_scooters=int((kind == "parked").sum()), pedestrians=len(ppl), umbrellas=len(can)), label={k: LABEL[k] for k in RULE}, rule=RULE,
                 base={o.name: (wheels[o.name][0].matrix_basis.translation.x - wheels[o.name][2].matrix_basis.translation.x) if wheels[o.name][0] else None for o in cars})

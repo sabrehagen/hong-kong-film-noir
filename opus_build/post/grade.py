@@ -13,9 +13,9 @@ METER_TARGET, METER_GAIN = .121, .55
 EV = .12
 GRAIN = .0085                                                 # display units at the lower mids
 # colour timing: (frame, exposure trim in stops, shadow lift 0..1, lamplight warmth 0..1), eased between keys; PUNCH is print contrast on its own keys
-PUNCH = [(1, .50), (330, .40), (362, .40), (405, 1.2), (428, 1.2), (470, -.20), (540, .60), (744, .30), (906, .45), (1060, .45), (1150, .45), (1260, .35), (1500, .3), (1800, .3)]
-TIMING = [(1, -.93, 1.0, 1.1), (100, -.95, 1.0, 1.1), (240, -.60, .9, 1.4), (330, -.88, 1.0, 1.3), (362, -.88, 1.0, 1.3), (405, -1.20, 1.0, .90), (430, -1.20, 1.0, .90), (470, -.86, 1.0, .5), (520, -.10, .05, .05), (560, -.10, .0, 0),
-          (700, -.36, .15, 0), (760, -.36, .15, 0), (880, .02, 0, 1.4), (930, .02, 0, 1.4), (1040, .16, 0, .1), (1080, .16, 0, .1), (1140, -.12, .2, .1), (1210, -.10, .1, .4), (1270, -.14, .0, 1.0), (1470, -.15, .2, .8), (1530, -1.0, .8, 1.4),
+PUNCH = [(1, .70), (330, .45), (362, .45), (405, 1.5), (428, 1.5), (470, .0), (540, .50), (744, .30), (906, .40), (1060, .35), (1150, .40), (1260, .35), (1500, .4), (1800, .5)]
+TIMING = [(1, -.90, .9, .7), (100, -.92, .9, .7), (240, -.60, .9, 1.4), (330, -.88, 1.0, 1.3), (362, -.88, 1.0, 1.3), (405, -1.08, 1.0, .80), (430, -1.08, 1.0, .80), (470, -.86, 1.0, .5), (520, -.10, .05, .05), (560, -.10, .0, 0),
+          (700, -.20, .15, 0), (760, -.20, .15, 0), (880, .02, 0, 1.4), (930, .02, 0, 1.4), (1040, .16, 0, .1), (1080, .16, 0, .1), (1140, -.12, .2, .1), (1210, -.10, .1, .4), (1270, -.14, .0, 1.0), (1470, -.15, .2, .8), (1530, -1.0, .8, 1.4),
           (1600, -.80, .9, 1.4), (1660, -.66, .9, 1.4), (1800, -.98, .9, 1.2)]
 
 
@@ -154,7 +154,7 @@ def blink_at(frame):
     return float(_blink[frame - 1]) if 1 <= frame <= len(_blink) else 0.0
 
 
-AIR = (30.0, 55.0, .80)                                       # clear distance (m), fall-off (m), how much of the far image is scattered
+AIR = (52.0, 60.0, .70)                                       # clear distance (m), fall-off (m), how much of the far image is scattered
 
 
 def aerial(x, z, u):
@@ -167,7 +167,7 @@ def aerial(x, z, u):
     w = blur(np.repeat(w, 3, 2), 1.6 * u)[..., :1]
     soft_ = .72 * blur(x, .95 * u) + .28 * blur(x, 4.5 * u)
     x = x + (soft_ - x) * AIR[2] * w
-    return x + (blur(x, 42 * u) - x) * .10 * w
+    return x + (blur(x, 42 * u) - x) * .045 * w
 
 
 def grade(rgb, seed=0, ev=None, blink=0.0, soft=0.0, warm=0.0, z=None, punch=0.0):
@@ -179,10 +179,10 @@ def grade(rgb, seed=0, ev=None, blink=0.0, soft=0.0, warm=0.0, z=None, punch=0.0
     if z is not None:
         x = aerial(x, z, u)
     mean = x.mean((0, 1))
-    # halation: tight red ring + wide humid veil
+    # halation: a tight red ring
     hot = np.maximum(x - .55, 0)
     hot = hot / (1 + .12 * hot)
-    x = x + blur(hot, 3.0 * u) * np.array((.095, .052, .046)) + blur(hot, 13 * u) * np.array((.082, .046, .040)) + blur(hot, 60 * u) * np.array((.032, .021, .016)) + blur(hot, 190 * u) * np.array((.011, .0085, .0075))      # wet-air bloom plus the wide tail of ocular glare
+    x = x + blur(hot, 2.5 * u) * np.array((.095, .050, .044)) + blur(hot, 9 * u) * np.array((.078, .042, .036)) + blur(hot, 60 * u) * np.array((.006, .004, .003))      # light spread in the emulsion, tight round its source; the wide veil is all but gone: a lamp stops where it stops
     m = lids(h, w, blink)
     if m is not None:                                         # light through closed lids is dim and blood-warm, never a black wipe
         x = x * (1 - m) + m * (.045 * mean + .0018) * np.array((1.9, .50, .28), np.float32)
@@ -209,7 +209,7 @@ def grade(rgb, seed=0, ev=None, blink=0.0, soft=0.0, warm=0.0, z=None, punch=0.0
     k_ = 2 * q - .62                                          # harder paper: pivots a little under mid grey, gentle in the shadows, hue untouched
     s = s * np.clip(1 + punch * (1 - q) * np.where(k_ < 0, .45 * k_, k_), .2, 2)
     # gentle local contrast; the lens keeps what acutance the render really has (<= .12 at a pixel, no halo)
-    s = s + .14 * (s - blur(s, 22 * u)) * (1 - np.abs(2 * s - 1)) + .12 * (s - blur(s, .9 * u))
+    s = s + .24 * (s - blur(s, 22 * u)) * (1 - np.abs(2 * s - 1)) + .12 * (s - blur(s, .9 * u))
     # vignette, then high-ISO grain: clumped silver, mostly shared between the layers, strongest in the lower mids
     yy, xx = np.mgrid[0:h, 0:w]
     r2 = ((xx / w - .5) ** 2 + ((yy / h - .5) * h / w) ** 2) / .33

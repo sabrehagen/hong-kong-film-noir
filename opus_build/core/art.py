@@ -9,7 +9,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from core.paths import FONTS, TEX
-from core.signs_data import SIGNS
+from core.signs_data import SIGNS, TUBE_D
 
 FONT = {k: f"{FONTS}/{k}.{e}" for k, e in dict(kai="ttf", brush="ttf", latin="ttf", sans="otf", serif="otf").items()}
 MISSING = {"brush": set("喱錶咖雞")}
@@ -77,8 +77,8 @@ def rows_mask(spec, r, ppm):
 
 BASES = {
     "ivory": (246, 226, 178), "ivory_worn": (226, 212, 176), "ivory_cool": (228, 230, 206), "white": (246, 248, 240),
-    "maroon": (112, 14, 20), "paper": (240, 218, 166), "green_lit": (26, 120, 74), "board_red": (44, 10, 10),
-    "board_crimson": (74, 8, 12), "board_dark": (30, 20, 16), "board_green": (14, 46, 34),
+    "maroon": (112, 14, 20), "paper": (240, 218, 166), "green_lit": (26, 120, 74), "board_red": (46, 7, 9),
+    "board_crimson": (70, 8, 12), "board_dark": (27, 26, 28), "board_green": (10, 66, 44),
     "plate_w": (232, 232, 224), "plate_y": (240, 178, 20), "led_red": (196, 18, 16), "led_black": (12, 10, 9),
     "seats": (18, 104, 66), "fare": (232, 232, 220), "clear": (0, 0, 0)}
 
@@ -155,11 +155,10 @@ def make(name, s):
         img = img * (1 - m[..., None]) + col * m[..., None]
         if base == "clear":
             alpha = np.maximum(alpha, m)
-        if r["neon"]:                                     # tube-lit enamel inside each stroke, hottest by the glass
+        if r["neon"]:                                     # distance to the nearest tube, for the falloff across the letter (core/mats.py channel letters)
             hard = (m > .5).astype(np.uint8)
             dist = cv2.distanceTransform(hard, cv2.DIST_L2, 5) / ppm
-            big = r["h"] > .4
-            strokes = np.maximum(strokes, hard * (.40 + .60 * np.exp(-(np.minimum(dist, np.abs(dist - .034)) if big else dist) / .016)))
+            strokes = np.maximum(strokes, hard * np.clip(1 - dist / TUBE_D, .004, 1))      # 1 at the tube that runs round the rim, falling linearly with the distance to it
             p2 = 1400 / s["w"]
             mm = cv2.GaussianBlur(rows_mask(s, r, p2), (0, 0), 1.2)
             lit_ = (mm > 118).astype(np.uint8)
@@ -220,7 +219,7 @@ def make(name, s):
         img = img * (0.86 + 0.2 * g)[..., None]
     out = np.dstack([np.clip(img, 0, 255), np.clip(alpha, 0, 1) * 255]).astype(np.uint8)
     if base.startswith("board"):
-        out[..., 3] = (cv2.GaussianBlur(strokes, (0, 0), .8) * 255).astype(np.uint8)
+        out[..., 3] = np.round(strokes * 255).astype(np.uint8)
     put(Image.fromarray(out if base in ("clear", "seats") or base.startswith("board") else out[..., :3]), f"{TEX}/sign_{name}.png")
     return dict(w=s["w"], h=s["h"], lit=lit, border=s.get("border"), tubes=contours)
 

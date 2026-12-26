@@ -2,9 +2,9 @@
 import math
 import bpy
 import numpy as np
-from . import gait, world as W
+from . import drive, gait, world as W
 from .geo import fcurves
-from mathutils import Matrix
+from mathutils import Matrix, Vector
 
 D = W.door
 H = lambda x, y, z: W.home(x, y, W.HALL_Z + z)               # inside #408, height above the floor
@@ -32,7 +32,7 @@ LIGHTS = [
     ("near_shop", "AREA", (10.2, .2, 2.6), (10.2, .9, 0), 280, TUNG, (6.0, .7), dict(spread=96)),
     ("near_shop2", "AREA", (22, .2, 2.6), (22, .9, 0), 360, (1, .84, .62), (8.0, .7), dict(spread=96)),
     # hawker stalls (one emitter per stall: bulbs are co-planar with it)
-    ("stall_near", "AREA", (3.05, 2.16, 2.04), (3.05, 2.2, 0), 80, TUNG, (1.7, .5), {}),
+    ("stall_near", "AREA", (3.05, 2.10, 2.27), (3.05, 2.2, 0), 88, TUNG, (1.7, .5), dict(spread=104)),
     ("stall_near_back", "AREA", (3.45, 1.80, 2.00), (3.75, 1.10, 1.45), 15, TUNG, (1.4, .22), {}),      # on the hawker's face, through the steam
     ("stall_far", "AREA", (-5.45, 11.65, 2.02), (-5.45, 11.58, 0), 150, TUNG, (1.7, .5), dict(spread=112)),
     ("stall_far_back", "AREA", (-5.45, 12.45, 1.62), (-5.45, 11.45, .5), 54, TUNG, (1.6, .35), dict(spread=112)),
@@ -40,15 +40,15 @@ LIGHTS = [
     # corridor tube over #408's balcony: the source the wet kerbside pavement mirrors
     ("balcony", "AREA", (-1.05, 1.62, 5.30), (-.75, 3.7, 0), 64, (1, .88, .70), (1.5, .26), dict(spread=150)),
     ("kerb_bulb", "POINT", (-.28, 1.69, 4.77), None, 130, (1, .84, .62), .045, {}),      # pin-sharp: every standing drop on the kerb mirrors it
-    ("pawn_spot", "SPOT", (-1.55, 11.25, 7.35), (-.27, 11.9, 8.42), 1000, (1, .84, .58), .06, dict(cone=62)),      # clip-on spot raking the gilt coin from below left
+    ("pawn_spot", "SPOT", (-1.55, 11.25, 7.35), (-.27, 11.9, 8.42), 230, (1, .84, .58), .06, dict(cone=62)),      # clip-on spot raking the gilt coin from below left
     # neon transformers' worth of light: one soft source in front of each hero tube sign
-    ("neon_seafood", "AREA", (1.98, 11.62, 4.36), (.6, 8.2, 0), 36, (1, .030, .020), (3.6, .9), dict(spread=165)),
-    ("neon_mingwah", "AREA", D(1.30, .46, 2.84), D(1.42, .0, 2.80), 6.0, (1, .030, .022), (1.15, .34), dict(spread=125)),      # what the sign throws back on the wet tiles over the door head; it must not shine down through the doorway
+    ("neon_seafood", "AREA", (1.98, 11.62, 4.36), (.6, 8.2, 0), 46, (1, .045, .030), (3.6, .9), dict(spread=165, diffuse_only=True)),
+    ("neon_mingwah", "AREA", D(1.30, .46, 2.84), D(1.42, .0, 2.80), 1.5, (1, .012, .008), (1.15, .34), dict(spread=125)),      # what the sign throws back on the wet tiles over the door head; it must not shine down through the doorway
     # #408
     ("goose", "POINT", D(1.70, .36, 2.20), None, 36, (1, .60, .26), .05, {}),
     ("lantern", "POINT", D(1.34, -.165, 2.32), None, 9, TUNG, .05, {}),
     # inside #408: every lamp has its fixture in modules/interior.py
-    ("foyer_sconce", "POINT", H(W.HALL_X[1] - .205, 1.64, 1.605), None, 54, (1, .58, .225), .035, {}),
+    ("foyer_sconce", "POINT", H(W.HALL_X[1] - .205, 1.81, 1.605), None, 30, (1, .58, .225), .035, {}),
     ("foyer_bowl", "POINT", H(.36, 1.95, 2.10), None, 26, (1, .60, .245), .08, {}),
     ("foyer_right", "AREA", H(-1.36, 1.35, 2.50), H(-1.97, 1.12, 1.35), 7.5, (1, .60, .25), (.20, .20), dict(spread=62)),      # bulkhead over the wide side of the foyer: shut off from the hall while the partition stands
     ("corridor_a", "POINT", H(*W.corridor(1.9), 2.26), None, 58, (1, .56, .20), .10, {}),
@@ -56,14 +56,14 @@ LIGHTS = [
     ("corridor_c", "POINT", H(*W.corridor(7.6), 2.26), None, 92, (1, .56, .20), .10, {}),
     ("rear_bowl", "POINT", H(.90, 5.20, 2.40), None, 100, (1, .58, .235), .08, {}),
     ("kitchen_strip", "AREA", H(W.REAR[0] + .270, 4.43, 1.643), H(W.REAR[0] + .235, 4.43, 0), 40, (1, .66, .32), (.05, 1.18), dict(spread=165)),
-    ("living_sconce", "POINT", H(4.80, 3.345, 1.745), None, 34, (1, .56, .215), .035, {}),
+    ("living_sconce", "POINT", H(4.80, 3.345, 1.585), None, 34, (1, .56, .215), .035, {}),
     ("lamp_window", "POINT", H(1.90, .56, 1.34), None, 135, (1, .56, .215), .06, {}),
     ("lamp_chair", "POINT", H(3.88, .52, 1.06), None, 52, (1, .56, .215), .06, {}),
     ("living_bowl", "POINT", H(3.25, 1.95, 2.40), None, 92, (1, .60, .25), .10, {}),
-    ("nook_pendant", "POINT", H(6.30, 2.74, 1.62), None, 24, (1, .56, .22), .05, {}),
+    ("nook_pendant", "SPOT", H(6.30, 2.99, 1.79), H(6.30, 2.99, 0), 30, (1, .55, .21), .03, dict(cone=150, blend=1.0)),
     # traffic
-    ("kf_beam_l", "SPOT", (2.42, .55, .76), (9, 1.2, -.6), 120, (1, .84, .58), .07, dict(cone=70, parent="TAXI_KF3627")),
-    ("kf_beam_r", "SPOT", (2.42, -.55, .76), (9, -.4, -.6), 120, (1, .84, .58), .07, dict(cone=70, parent="TAXI_KF3627")),
+    ("kf_beam_l", "SPOT", (2.42, .55, .76), (7.2, 1.0, -.75), 230, (1, .81, .53), .07, dict(cone=104, blend=.85, parent="TAXI_KF3627")),
+    ("kf_beam_r", "SPOT", (2.42, -.55, .76), (7.2, -.6, -.75), 230, (1, .81, .53), .07, dict(cone=104, blend=.85, parent="TAXI_KF3627")),
     ("tx3_beam", "SPOT", (2.42, 0, .69), (10, 0, -.35), 7, (1, .84, .58), .07, dict(cone=70, parent="TAXI_TX3")),
     # diffuse-only skylight bounce off low cloud, the street's humid ambience
     ("sky_fill_0", "AREA", (0, 7.2, 17), (0, 7.2, 0), 640, (.58, .79, 1.0), (18, 6), dict(diffuse_only=True)),
@@ -72,6 +72,36 @@ LIGHTS = [
     ("facade_far", "AREA", (.6, 4.6, 11.0), (.3, 14, 9.8), 500, (1, .50, .20), (13, 2.0), dict(diffuse_only=True, spread=78)),
     ("facade_near", "AREA", (0, 9.5, 8.0), (-1, 0, 2.8), 140, (1, .58, .30), (12, 2.5), dict(diffuse_only=True)),
 ]
+
+
+# rear lamps as real emitters, one pair a vehicle: (parent, x just behind the lens, half spacing, height, size, running W). They burn
+# at running strength and rise with drive.braking(), the vehicle's own deceleration: nothing here knows where the camera is
+TAILS = (("TAXI_LD7281", -2.432, .600, .735, (.26, .085), .85), ("TAXI_TX4", -2.432, .600, .735, (.26, .085), .85), ("TAXI_TX7", -2.432, .600, .735, (.26, .085), .85),
+         ("MINIBUS", -3.262, .815, .900, (.27, .085), 1.3), ("DECKER", -5.690, 1.035, 1.180, (.24, .085), 1.9))
+BRAKE = 15.0 / 4.5                                            # brake over running strength
+
+
+def tails(coll):
+    for par, x, y, z, size, run in TAILS:
+        p = bpy.data.objects.get(par)
+        if p is None:
+            continue
+        E = run * (1 + (BRAKE - 1) * drive.braking(par.replace("TAXI_", "")))
+        for tag, sg in (("L", 1), ("R", -1)):
+            L = bpy.data.lights.new(f"BRAKE_{par.replace('TAXI_', '')}_{tag}", "AREA")
+            L.shape, L.size, L.size_y, L.spread, L.color = "RECTANGLE", *size, math.radians(165), (1, .012, .004)
+            L.energy = float(E[0]); L.keyframe_insert("energy", frame=1)
+            fc = fcurves(L.animation_data)[0]
+            keep = np.ones(len(E), bool); keep[1:-1] = (np.abs(E[1:-1] - E[:-2]) > 1e-4) | (np.abs(E[2:] - E[1:-1]) > 1e-4)
+            i = np.where(keep)[0]
+            fc.keyframe_points.clear(); fc.keyframe_points.add(len(i))
+            fc.keyframe_points.foreach_set("co", np.stack([i + 1, E[i]], 1).astype(np.float32).ravel()); fc.keyframe_points.foreach_set("interpolation", np.ones(len(i), np.int32)); fc.update()
+            o = bpy.data.objects.new(L.name, L)
+            o.location = (x, sg * y, z)
+            o.rotation_euler = Vector((-1, 0, -.42)).to_track_quat("-Z", "Y").to_euler()
+            o.visible_camera = False
+            o.parent = p
+            coll.objects.link(o)
 
 
 def lights(scene):
@@ -90,7 +120,7 @@ def lights(scene):
         else:
             L.shadow_soft_size = size
         if kind == "SPOT":
-            L.spot_size, L.spot_blend = math.radians(ex["cone"]), .65
+            L.spot_size, L.spot_blend = math.radians(ex["cone"]), ex.get("blend", .65)
         o = bpy.data.objects.new("L_" + name, L)
         o.location = loc
         if aim is not None:
@@ -102,6 +132,7 @@ def lights(scene):
         c.objects.link(o)
         if par is not None:                                   # headlamps ride with their cab
             o.parent = par
+    tails(c)
     return c
 
 

@@ -6,7 +6,7 @@ constant in the plan, so it cannot slide.
 """
 import math
 import numpy as np
-from . import world as W
+from . import shake, world as W
 
 N = W.FRAMES
 STEP_T, LATERAL = 15, .098                                    # swing frames, half stance width
@@ -71,7 +71,7 @@ def blink_curve():
 
 
 def ground_z(x, y):
-    """Floor height under a boot: footstool, hall, three stone steps, pavement."""
+    """Floor height under a boot: footstool, hall, three stone steps, then the street as core/world.py defines it."""
     u, v = x * W.U[0] + y * W.U[1], x * W.V[0] + y * W.V[1]
     if abs(-u - W.SEAT["feet"][0]) < .19 and abs(-v - W.SEAT["hip"][1]) < .22:
         return W.HALL_Z + W.SEAT["stool"]
@@ -79,11 +79,11 @@ def ground_z(x, y):
         return W.HALL_Z
     if W.STEPS[0] < u < W.STEPS[1] and v < .90:
         return W.HALL_Z * (1 - math.floor(v / .30) / 3)      # treads of 30 cm: landing, two thirds, one third
-    return 0.0
+    return float(W.ground(x, y))
 
 
 STAIR = [.200, .513, .126, .326, .070, 15]                      # swing up: forward starts, height reached; swing down: the same, mirrored; clearance; frames
-HEEL, TOE = .062, .252                                        # boot either side of its anchor point
+HEEL, TOE = .062, .226
 
 
 def tread(q):
@@ -149,8 +149,8 @@ def plan():
     glance = lambda v, G: np.where((fr >= G[0][0]) & (fr <= G[-1][0]), _smooth(np.interp(fr, *zip(*G)), 1.2), v)
     hd, pt = (_smooth(glance(_gaze(fr, k, [r[i] for r in K]), W.GLANCE[n]), 1.7) for i, n in ((4, "heading"), (5, "pitch")))
     turn = np.gradient(hd)                                   # big turns arc: the head dips and tips into them
-    pt = pt - 1.1 * np.clip(np.abs(turn) / 4, 0, 1) * (np.abs(turn) > .4)
-    ro = ro - .7 * np.clip(turn / 4, -1, 1)
+    pt = pt - .35 * np.clip(np.abs(turn) / 4, 0, 1) * (np.abs(turn) > .4)
+    ro = ro - .25 * np.clip(turn / 4, -1, 1)
     q = W.GLANCE["pitch"]
     pt = np.where((fr >= q[0][0]) & (fr <= q[-1][0]), _smooth(pt, 1.0), _smooth(pt, 3))      # the glance is smooth already: more would smear into the stills either side of it
     ro = _smooth(ro, 4)
@@ -193,7 +193,7 @@ def plan():
     # has carried far enough past it for the pace, or just before the leg would run out of reach;
     # it lands half a step ahead of where the body will be. Standing still, stray boots step in.
     stand = _smooth(np.clip((.42 - spd) / .34, 0, 1), 7.0)     # hips ride low while walking, full height at rest
-    crouch = .724 - .056 * stand
+    crouch = .734 - .066 * stand
     hipz = z - crouch
     trav = np.r_[0, np.cumsum(np.hypot(np.diff(bx), np.diff(by)))]
     foot = {sd: [(-99, seat_foot(sd, "feet")), (Q["draw"][n_][1], seat_foot(sd, "back"))] for n_, sd in enumerate((1, -1))}      # (contact frame, (x, y, yaw))
@@ -287,21 +287,22 @@ def plan():
         if b_ - a_ > 34:
             continue
         p = (np.arange(a_, b_) - a_) / (b_ - a_)
-        bob[a_:b_] = -.018 * np.cos(2 * np.pi * p)            # low in double support, high over the stance leg
-        sway[a_:b_] = .008 * S_[i] * np.sin(np.pi * p)        # hips drift over the loaded foot
-        roll[a_:b_] = .38 * S_[i] * np.sin(np.pi * p)
-        dip[a_:b_] = -.42 * np.exp(-((p - .10) / .10) ** 2)   # heel-strike nod
+        bob[a_:b_] = -.0082 * np.cos(2 * np.pi * p)            # low in double support, high over the stance leg
+        sway[a_:b_] = .0045 * S_[i] * np.sin(np.pi * p)        # hips drift over the loaded foot
+        roll[a_:b_] = .16 * S_[i] * np.sin(np.pi * p)
+        dip[a_:b_] = -.14 * np.exp(-((p - .10) / .10) ** 2)   # heel-strike nod
     bob, sway, roll, dip = (_smooth(v, 1.1) * gate for v in (bob, sway, roll, dip))
     # the vestibulo-ocular reflex cancels most rotation: the body bobs, the gaze holds
     roll, dip = .42 * roll, .36 * dip
+    M_ = shake.micro(N) * gate[:, None]                       # and what no formula has: a tracked walk (core/shake.py), only while he is walking
     q = fr / W.FPS
     br = np.sin(2 * np.pi * q * .25) + .25 * np.sin(2 * np.pi * q * .5 + .6)
     n1, n2, n3, n4, n5 = (_pink(N, s_) for s_ in (3, 5, 7, 11, 13))
     still = 1 - .6 * gate                                     # weight shifts show when standing or seated
-    lat = sway + .0034 * n1 * still
-    fwd = .0030 * n2 * still
+    lat = sway + .0034 * n1 * still + M_[:, 0]
+    fwd = .0030 * n2 * still - M_[:, 2]
     x2, y2 = x + s * lat + c * fwd, y - c * lat + s * fwd
-    z2 = z + bob + .0032 * br
+    z2 = z + bob + .0032 * br + M_[:, 1]
     bow = np.zeros(N)
     eye = z.copy()                                            # hips ignore the bow of the head
     eye[f0:f1 + 1] = np.interp(np.arange(f0, f1 + 1), (f0 - 1, f1 + 1), (z[f0 - 1], z[f1 + 1]))
@@ -310,7 +311,7 @@ def plan():
     chair = np.array(W.home(*Q["hip"][:2], W.HALL_Z + Q["hip"][2]))
     hip = hip * (1 - seated[:, None]) + chair * seated[:, None]
     pitch, gap = heel(track, hip, hs)
-    return dict(pitch=pitch, hip_gap=gap, cam=np.stack([x2, y2, z2, hd + .11 * n3 * still, pt + dip + .10 * n4 * still, ro + roll + .07 * n5], 1), base=np.stack([x, y, z, hd, pt, ro], 1),
+    return dict(pitch=pitch, hip_gap=gap, cam=np.stack([x2, y2, z2, hd + .11 * n3 * still + M_[:, 4], pt + dip + .10 * n4 * still + M_[:, 3], ro + roll + .07 * n5 + M_[:, 5]], 1), base=np.stack([x, y, z, hd, pt, ro], 1),
                 pelvis=np.stack([bx, by, hs], 1), hip=hip, seated=seated, speed=spd, feet=track, falls=falls, gate=gate, bob=bob, blink=blink_curve())
 
 

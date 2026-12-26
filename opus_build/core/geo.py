@@ -37,12 +37,16 @@ def frame(o, x, y, z):
     return m
 
 
+TIMBER = {"rosewood", "rosewood_red", "rail_wood", "fretwork", "teak_bent"}      # materials whose figure follows the piece (core/mats.py lacquer)
+
+
 class Geo:
     def __init__(self):
         self.v, self.nv = [], 0
         self.f, self.uv, self.m, self.s = [], [], [], []
         self.slots = []
         self.M = Matrix()
+        self.grain, self.boards = None, 0
 
     def slot(self, mat):
         if mat not in self.slots:
@@ -51,6 +55,8 @@ class Geo:
 
     def add(self, verts, faces, mat, uvs=None, smooth=False, M=None):
         a = np.asarray(verts, np.float64).reshape(-1, 3)
+        if mat is not None and mat.name in TIMBER and len(faces):
+            uvs = self.timber(a, faces)
         X = np.array(self.M @ M if M is not None else self.M)
         a = a @ X[:3, :3].T + X[:3, 3]
         flip = np.linalg.det(X[:3, :3]) < 0
@@ -67,6 +73,26 @@ class Geo:
             self.m.append(k)
             self.s.append(smooth)
         return self
+
+    def timber(self, a, faces):
+        """UVs of one wooden member in metres: U runs along its length whichever way it was built (or along axis `grain`), V goes
+        round it, and every member is cut from its own stretch of board. End grain shows the board across."""
+        e = np.ptp(a, axis=0)
+        ax = self.grain if self.grain is not None else int(np.argmax(e))
+        c = a.mean(0)
+        self.boards += 1
+        q = math.sin(self.boards * 12.9898 + c[0] * 7.1 + c[1] * 3.3 + c[2] * 5.7) * 43758.5453
+        o0, o1 = q % 7.0, (q * 1.7) % 5.0
+        rest = [k for k in range(3) if k != ax]
+        out = []
+        for f in faces:
+            p = a[list(f)]
+            n = np.abs(np.cross(p[1] - p[0], p[2] - p[0]) + (np.cross(p[2] - p[0], p[3] - p[0]) if len(f) > 3 else 0))
+            d = int(np.argmax(n))
+            u, v = rest if d == ax else (ax, next(k for k in rest if k != d))
+            s = .31 * d
+            out.append([(o0 + t[u], o1 + s + t[v]) for t in p])
+        return out
 
     # -- primitives ---------------------------------------------------------
     def quad(self, a, b, c, d, mat, uv=((0, 0), (1, 0), (1, 1), (0, 1)), M=None):

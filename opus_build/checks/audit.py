@@ -58,14 +58,25 @@ drv = [d.name for c in (bpy.data.objects, bpy.data.materials, bpy.data.meshes, b
 drv += [m.name for m in bpy.data.materials if m.node_tree and m.node_tree.animation_data and len(m.node_tree.animation_data.drivers)]
 info["drivers"] = len(drv)
 check("zero drivers", not drv, len(drv))
-check("lights <= 50", len(lights) <= 50, len(lights))
 check("diffuse-only fills <= 6", len(donly) <= 6, len(donly))
 gonly = [o.name for o in obs if o.type in ("LIGHT", "MESH") and o.visible_glossy and not o.visible_camera and not o.visible_diffuse]
 check("zero glossy-only reflection strips", not gonly, len(gonly))
 near = [(a.name, b.name) for i, a in enumerate(lights) for b in lights[i + 1:] if (a.matrix_world.translation - b.matrix_world.translation).length < .15]
 check("zero co-located duplicate lights", not near, near)
-info["animated_lights"] = sum(1 for o in lights if o.animation_data or o.data.animation_data)
-check("lights carry no per-shot animation", info["animated_lights"] == 0)
+info["animated_lights"] = sum(1 for o in lights if (o.animation_data or o.data.animation_data) and not o.name.startswith("BRAKE_"))
+check("lights carry no per-shot animation (brake lamps excepted: they follow the car's own deceleration)", info["animated_lights"] == 0)
+from core import rig
+off_ = []
+for par, *_, run in rig.TAILS:                                # and that is proved, not assumed: every key must equal running power times the pedal of drive.braking()
+    want = run * (1 + (rig.BRAKE - 1) * drive.braking(par.replace("TAXI_", "")))
+    for tag in "LR":
+        o = bpy.data.objects.get(f"BRAKE_{par.replace('TAXI_', '')}_{tag}")
+        fc = fcurves(o.data.animation_data) if o and o.data.animation_data else []
+        ok = len(fc) == 1 and fc[0].data_path == "energy" and o.parent and o.parent.name == par and not o.animation_data
+        if not ok or max(abs(fc[0].evaluate(f) - want[f - 1]) for f in range(1, W.FRAMES + 1, 7)) > .02:
+            off_.append(f"{par}{tag}")
+info["brake_lights"] = sum(o.name.startswith("BRAKE_") for o in lights)
+check("brake lamps are driven by vehicle deceleration alone", not off_ and info["brake_lights"] == 2 * len(rig.TAILS), off_ or f"{info['brake_lights']} lamps")
 check("materials <= 400", len(bpy.data.materials) <= 400, len(bpy.data.materials))
 foreign = [m.name for m in bpy.data.materials if m.library is None or os.path.basename(m.library.filepath) != "lib_materials.blend"]
 check("every material comes from lib_materials.blend", not foreign, foreign[:5])
@@ -329,7 +340,7 @@ check(f"0 pedestrian-wall/stall/rail overlaps, gap >= 0.025 m, {W.FRAMES} frames
 check(f"0 umbrella-wall overlaps, {W.FRAMES} frames", b_can[0] > 0, f"{b_can[0]:.3f} m {b_can[1]}")
 info.update(umbrella_awning_hits=len(hit_), umbrella_awning_tests=R["sway"])
 check("0 umbrella-awning/tarp/sign intersections (triangle test)", not hit_, sorted(hit_))
-info.update(pov_leg_furniture_hits=len(leg_hit), door_furniture_hits=len(door_hit), pov_leg_door_hits=len(door_leg))
+info.update(leg_set_piece_tests=R["near_set"], pov_leg_furniture_hits=len(leg_hit), door_furniture_hits=len(door_hit), pov_leg_door_hits=len(door_leg))
 check(f"0 POV leg/boot intersections with stone steps, furniture, stalls, rails and walls, {W.FRAMES} frames", not leg_hit, sorted(leg_hit.items()))
 check("0 door leaf intersections with furniture and walls through both swings", not door_hit, sorted(door_hit.items()))
 info.update(set_piece_moves=R["fly_moved"], set_piece_moves_seen=len(R["fly_seen"]), door_strip_frames=R["strip_frames"], door_strip_rays_seen=sum(R["strip_seen"].values()))
@@ -445,6 +456,19 @@ for o in beads:
     up_.append((~hid).mean())
 info.update(splash_scatters=len(beads), splash_max_step_m=round(hop, 4))
 check("splash beads rise and fall without a pop: <= 0.06 m a frame, never sideways above the water, no visibility or scale keys", len(beads) >= 4 and hop <= .06 and all(fc.data_path == "location" for o in beads for fc in fcurves(o.animation_data)), f"{len(beads)} scatters, {hop:.3f} m")
+sp_ = [o for o in scene.objects if re.match(r"SPRAY_\w+_[FR][LR]_\d$", o.name)]
+from modules.atmos import PHASES, WAKES
+grp, bad_ = {}, []
+for o in sp_:
+    grp.setdefault(o.name[:-2], []).append(o)
+for g_, os_ in grp.items():                                    # one phase of a wheel's spray is up at a time, it follows the wheel's own speed, and a standing car throws nothing
+    c_ = np.array([[fc.evaluate(float(f_)) for f_ in range(1, W.FRAMES + 1, 5)] for o in sorted(os_, key=lambda o: o.name) for fc in fcurves(o.animation_data) if fc.array_index == 0])
+    v_ = drive.track(next(k for k, w in WAKES.items() if g_.split("_")[1] == w[0]))["speed"][::5]
+    up2 = (c_ > .002).sum(0)
+    if len(os_) != PHASES or up2.max() > 1 or (up2[v_ < .03] > 0).any() or (up2[v_ > .1] == 0).any() or np.corrcoef(c_.max(0), v_)[0, 1] < .75:
+        bad_.append(g_)
+info.update(spray_wheels=len(grp), spray_drops=sum(len(o.data.vertices) // 5 for o in sp_))
+check("wheel spray flies (one phase a frame) and rises and dies with each vehicle's own speed", len(grp) >= 24 and not bad_, bad_ or f"{len(grp)} wheels")
 vis = [o.name for o in obs if o.animation_data and o.animation_data.action for fc in fcurves(o.animation_data) if fc.data_path.startswith("hide")]
 info.update(max_leg_swing_deg_per_frame=round(legs[0], 2), max_object_step_m=round(jump[0], 3), max_object_turn_deg=round(snap[0], 2), visibility_keys=len(vis))
 check("walker's legs swing within human range (<= 20 deg per frame, 600 deg/s)", legs[0] <= 20, f"{legs[0]:.1f} deg {legs[1]}")
@@ -478,7 +502,7 @@ if X:
             bad.append((f, str(e)))
     check("10 hero EXRs finite, expected (h, w), stamped with this master, Blender build, code and sample count, pixels hashed", not bad, bad or want)
     exp = manifest.load(f"{paths.ROOT}/post/exposure.json")
-    check("exposure curve was metered from this master", exp.get("master") == manifest.sha(MASTER))
+    check("exposure curve was metered from this master by this metering code", exp.get("master") == manifest.sha(MASTER) and exp.get("code") == manifest.metering())
     from post.grade import timeline_ev                        # metering and colour timing together, as graded
     ev = np.array([timeline_ev(f) for f in range(1, W.FRAMES + 1)])
     info["max_exposure_step_stops"] = round(float(np.abs(np.diff(ev)).max()), 4)

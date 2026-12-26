@@ -58,7 +58,7 @@ if __name__ == "__main__":
         e[i] = e[i - 1] + (c[i] - e[i - 1]) * (1 - np.exp(-1 / (W.FPS * tau)))
     c = e
     k = np.unique(np.r_[every[::3], W.FRAMES, W.SHOTS, W.INTERIOR])
-    out = dict(master=manifest.sha(MASTER), step=STEP, sigma=SIGMA, frames=k.tolist(), log_mean=np.round(2 ** c[k - 1], 6).tolist())
+    out = dict(master=manifest.sha(MASTER), code=manifest.metering(), step=STEP, sigma=SIGMA, frames=k.tolist(), log_mean=np.round(2 ** c[k - 1], 6).tolist())
     t = f"{EXPOSURE}.{os.getpid()}.tmp"
     json.dump(out, open(t, "w"))
     os.replace(t, EXPOSURE)

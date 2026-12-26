@@ -8,7 +8,7 @@ import gzip, os, shutil
 import numpy as np
 from . import paths
 
-SRC = os.path.expanduser("~/.config/blender/5.2/extensions/user_default/mpfb/data")
+SRC = next((p for p in (os.path.expanduser(f"~/.config/blender/{v}/extensions/user_default/mpfb/data") for v in ("5.3", "5.2")) if os.path.isdir(p)), "")      # only needed once: the files used are vendored into LOCAL
 LOCAL = paths.ROOT + "/assets/mpfb"
 FILES = {"base.obj": "3dobjs/base.obj", **{f"{t}.target.gz": f"targets/macrodetails/{t}.target.gz" for t in ("asian-male-young", "asian-female-young", "asian-male-old", "asian-female-old")}}
 JOINTS = tuple(f"joint-{s}-{j}" for s in "lr" for j in ("shoulder", "elbow", "hand"))
