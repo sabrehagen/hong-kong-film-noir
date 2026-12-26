@@ -170,6 +170,7 @@ def alley(coll, parts):
         g.tube([(xa if i % 2 == 0 else xb, y, z + .35), (x, y, z + .35), (x, y, z + .15)], .012, M("steel_dark"), 6)
         g.lathe([(.03, .14), (.15, .02), (.16, 0)], M("steel_dark"), 18, T(x, y, z)); g.lathe([(.0001, .03), (.045, .01), (.05, -.03), (.0001, -.075)], M("bulb_far"), 14, T(x, y, z))
     g.obj("ALLEY_cables", coll)
+    o = place(sign("alley_v", .14).mesh("sign_alley_v", 35), "SIGN_alley_v", coll, (-2.66, Y - .24, 2.52), -90); o.matrix_world = o.matrix_world @ S(.60)      # red blade at the alley mouth, low enough for the wet road to catch
     for nm, x, y, z, face, d in (("manlee", -2.27, 15.0, 2.58, -90, True), ("takhing", -.30, 15.4, 2.60, -90, True)):
         o = place(parts.get(("s", nm), lambda: sign(nm, .20, d).mesh("sign_" + nm, 35)), "SIGN_" + nm, coll, (x, y, z), face)
         o.matrix_world = o.matrix_world @ S(.70)

@@ -41,6 +41,9 @@ SIGNS = {
         row("金華茶餐廳", "kai", 0.60, 0, 0, GD, 0.66, neon=nY)], border=dict(c=nY, inset=0.06, step=0.0, n=1)),
     "teahouse": sign(3.3, 1.05, "board_red", [
         row("大來茶樓", "kai", 0.62, 0, 0, DR, 0.74, neon=nR)], border=dict(c=nG, inset=0.07, step=0.0, n=1)),
+    "alley_v": sign(0.95, 1.80, "board_crimson", [row("大押", "kai", 0.70, 0, 0, DR, 0.80, True, neon=nR)], border=dict(c=nR, inset=0.06, step=0.0, n=1)),
+    "hotel_r": sign(1.05, 2.0, "board_crimson", [row("酒店", "kai", 0.80, 0, 0, DR, 0.90, True, neon=nR)], border=dict(c=nR, inset=0.06, step=0.0, n=2)),
+    "tea_r": sign(1.05, 2.0, "board_crimson", [row("茶樓", "kai", 0.80, 0, 0, DR, 0.90, True, neon=nR)], border=dict(c=nR, inset=0.06, step=0.0, n=2)),
     "ngaap": sign(0.95, 0.95, "board_red", [row("押", "brush", 0.80, 0, 0, DR, 0.9, neon=nR)]),
     "ice_n": sign(1.7, 0.90, "board_dark", [row("冰室", "kai", 0.62, 0, 0, DR, 0.76, neon=nR)], border=dict(c=nR, inset=0.06, step=0.0, n=1)),
     # --- receding corridor: distinct small businesses, one sign each side only ---
@@ -93,6 +96,7 @@ SIGNS = {
     # --- plates, decals -------------------------------------------------------
     "coin_face": sign(0.74, 0.74, "clear", [row("永", "kai", 0.150, 0, 0.225, (52, 27, 8)), row("興", "kai", 0.150, 0, -0.225, (52, 27, 8)), row("大", "kai", 0.150, 0.225, 0, (52, 27, 8)), row("押", "kai", 0.150, -0.225, 0, (52, 27, 8))]),
     "taxi_roof": sign(0.42, 0.13, CLEAN, [row("TAXI", "latin", 0.085, 0, 0, R, 0.012)]),
+    "taxi_end": sign(0.21, 0.13, CLEAN, [row("的士", "kai", 0.082, 0, 0, R, 0.084)]),
     "taxi_door": sign(0.42, 0.44, "clear", [row("的士", "kai", 0.20, 0, 0.10, WH, 0.20), row("TAXI", "latin", 0.15, 0, -0.11, WH, 0.012)]),
     "taxi_hire": sign(0.24, 0.17, "led_red", [row("FOR HIRE", "latin", 0.05, 0, 0.04, WH, 0.004), row("空車", "kai", 0.08, 0, -0.035, WH, 0.085)]),
     "taxi_seats": sign(0.26, 0.19, "seats", [row("5", "latin", 0.085, 0, 0.025, WH), row("SEATS", "latin", 0.042, 0, -0.052, WH, 0.006)]),

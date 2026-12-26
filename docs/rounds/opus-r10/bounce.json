@@ -1,0 +1,145 @@
+{
+ "code": "d6f69addb7dcc8b3ce0471be1e98dbab991fd0ffe747ef767588ea95b21170c4",
+ "master_sha256": "6ed058d6ef9023695db6fd40abe6a9ced5893214fa9bd3e75fc6b74f10a07732",
+ "moves": {
+  "guardrail_in_f1190-1206": {
+   "ends": {
+    "f1190": {
+     "mean_stops": -0.0022,
+     "worst_tile": [
+      3,
+      7
+     ],
+     "worst_tile_stops": 0.0376
+    },
+    "f1206": {
+     "mean_stops": -0.0024,
+     "worst_tile": [
+      3,
+      6
+     ],
+     "worst_tile_stops": 0.0297
+    }
+   },
+   "mean_stops": -0.0024,
+   "pieces": [
+    "HALL_guardrail"
+   ],
+   "worst_tile_stops": 0.0376
+  },
+  "partition_down_f1692-1706": {
+   "ends": {
+    "f1692": {
+     "mean_stops": -0.0,
+     "worst_tile": [
+      4,
+      5
+     ],
+     "worst_tile_stops": 0.0006
+    },
+    "f1706": {
+     "mean_stops": 0.0,
+     "worst_tile": [
+      3,
+      3
+     ],
+     "worst_tile_stops": 0.0003
+    }
+   },
+   "mean_stops": -0.0,
+   "pieces": [
+    "HALL_partition"
+   ],
+   "worst_tile_stops": 0.0006
+  },
+  "partition_up_f441-450": {
+   "ends": {
+    "f441": {
+     "mean_stops": 0.0303,
+     "worst_tile": [
+      2,
+      6
+     ],
+     "worst_tile_stops": 0.0896
+    },
+    "f450": {
+     "mean_stops": 0.0312,
+     "worst_tile": [
+      2,
+      6
+     ],
+     "worst_tile_stops": 0.1084
+    }
+   },
+   "mean_stops": 0.0312,
+   "pieces": [
+    "HALL_partition",
+    "HALL_street_neon"
+   ],
+   "worst_tile_stops": 0.1084
+  },
+  "porch_in_f874-894": {
+   "ends": {
+    "f874": {
+     "mean_stops": -0.0009,
+     "worst_tile": [
+      2,
+      4
+     ],
+     "worst_tile_stops": 0.0076
+    },
+    "f894": {
+     "mean_stops": -0.0005,
+     "worst_tile": [
+      0,
+      3
+     ],
+     "worst_tile_stops": 0.0063
+    }
+   },
+   "mean_stops": -0.0009,
+   "pieces": [
+    "HALL_corridor_door",
+    "HALL_crates",
+    "HALL_porch_front",
+    "HALL_porch_leaf",
+    "HALL_steps_right"
+   ],
+   "worst_tile_stops": 0.0076
+  },
+  "porch_out_f1584-1604": {
+   "ends": {
+    "f1584": {
+     "mean_stops": 0.0054,
+     "worst_tile": [
+      4,
+      7
+     ],
+     "worst_tile_stops": 0.0377
+    },
+    "f1604": {
+     "mean_stops": 0.0051,
+     "worst_tile": [
+      3,
+      2
+     ],
+     "worst_tile_stops": 0.0252
+    }
+   },
+   "mean_stops": 0.0054,
+   "pieces": [
+    "HALL_corridor_door",
+    "HALL_crates",
+    "HALL_porch_front",
+    "HALL_porch_leaf",
+    "HALL_steps_right"
+   ],
+   "worst_tile_stops": 0.0377
+  }
+ },
+ "res": [
+  320,
+  180
+ ],
+ "spp": 288
+}

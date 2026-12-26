@@ -47,79 +47,135 @@ def blossom(d, x, y, r, a, rng, col, dark):
     d.ellipse([x - r * .09, y - r * .09, x + r * .09, y + r * .09], fill=(150, 150, 84), outline=dark)
 
 
+PAPER = (2.12, 2.65)                                         # one repeat of the wallpaper, metres (core/mats.py lays it out with this)
+
+
 def wallpaper():
-    """1.06 x 1.59 m repeat: slender vines climb the whole height without a break, throwing curling side sprays of small
-    plum blossom; umber, dusty rose and olive inks on smooth aged cream."""
-    W, H = 1600, 2400
-    rng = np.random.default_rng(61)
-    base = np.array((232, 214, 182), np.float32) * (.90 + .13 * noise(H, W, 5, rng, 5)[..., None])
+    """Plum boughs brushed by hand on tea-stained cream: knuckled old wood that zigzags up out of the paper, no two alike,
+    young shoots springing from its bends, blossom in clusters of ones, twos and threes, fat buds, small paired leaves, and
+    plenty of bare paper in between. One repeat is wider and taller than any stretch of wall seen at once."""
+    W, H = 2800, 3500
+    rng = np.random.default_rng(77)
+    base = np.array((226, 203, 164), np.float32) * (.86 + .17 * noise(H, W, 5, rng, 6)[..., None])
     im = Image.fromarray(np.clip(base, 0, 255).astype(np.uint8)); d = ImageDraw.Draw(im)
     wrap = [(ox, oy) for ox in (-W, 0, W) for oy in (-H, 0, H)]
-    umber = (80, 54, 38)
     flowers, buds, leaves = [], [], []
 
-    def stroke(P, w0, w1):
-        n = len(P)
-        for i in range(n - 1):
-            w = w0 + (w1 - w0) * i / n
-            for ox, oy in wrap:
-                d.line([P[i][0] + ox, P[i][1] + oy, P[i + 1][0] + ox, P[i + 1][1] + oy], fill=umber, width=max(2, round(w))); d.ellipse([P[i][0] + ox - w / 2, P[i][1] + oy - w / 2, P[i][0] + ox + w / 2, P[i][1] + oy + w / 2], fill=umber)
+    def brush(P, w0, w1, dark, light):
+        """One loaded stroke: a rough dark edge, the paler belly of the wood on its lit side, a dry streak here and there."""
+        P = np.array(P); n = len(P)
+        nx = np.gradient(P, axis=0); nx = np.stack([-nx[:, 1], nx[:, 0]], 1); nx /= np.maximum(np.linalg.norm(nx, axis=1, keepdims=True), 1e-6)
+        w = (w0 + (w1 - w0) * np.linspace(0, 1, n) ** .8) * (np.clip(.25 + np.arange(n) / 9, 0, 1) if w0 > 11 else 1) * (1 + .16 * np.interp(np.arange(n), np.arange(0, n + 6, 5), rng.normal(0, 1, len(np.arange(0, n + 6, 5)))))
+        for ox, oy in wrap:
+            q = P + (ox, oy)
+            if q[:, 0].max() < -40 or q[:, 0].min() > W + 40 or q[:, 1].max() < -40 or q[:, 1].min() > H + 40:
+                continue
+            for i in range(n - 1):
+                r_ = w[i] / 2
+                d.line([*q[i], *q[i + 1]], fill=dark, width=max(2, round(w[i]))); d.ellipse([q[i][0] - r_, q[i][1] - r_, q[i][0] + r_, q[i][1] + r_], fill=dark)
+            if w0 > 5:
+                for i in range(n - 1):
+                    a, b = q[i] - nx[i] * w[i] * .16, q[i + 1] - nx[i + 1] * w[i + 1] * .16
+                    d.line([*a, *b], fill=light, width=max(1, round(w[i] * .42)))
+                for i in range(2, n - 2, 3):
+                    if rng.random() < .5:                     # bark: short dry marks across the grain
+                        a = q[i] + nx[i] * w[i] * rng.uniform(-.4, .4)
+                        d.line([*a, *(a + (q[i + 1] - q[i]) * rng.uniform(.4, 1.1))], fill=dark, width=1)
 
-    def spray(x, y, a, turn, n, w, depth):
-        P = [(x, y)]
-        for i in range(n):
-            a += turn + rng.normal(0, .07)
-            x, y = x + math.cos(a) * 15, y + math.sin(a) * 15
-            P.append((x, y))
-            if i > 2 and rng.random() < .20:
-                leaves.append((x, y, a + rng.choice((-1, 1)) * rng.uniform(.6, 1.2), rng.uniform(26, 44)))
-            if depth and i == n // 2:
-                spray(x, y, a + rng.choice((-1, 1)) * .8, -turn * 1.2, int(n * .6), w * .75, 0)
-            if i > 3 and rng.random() < .07:
-                buds.append((x + rng.normal(0, 7), y + rng.normal(0, 7), rng.uniform(7, 11)))
-        stroke(P, w, 2.5)
-        flowers.append((x, y, rng.uniform(40, 58)))
-        if rng.random() < .55:
-            b = a + rng.choice((-1, 1)) * rng.uniform(.6, 1.3)
-            L_ = rng.uniform(44, 66)
-            x3, y3 = x + math.cos(b) * L_, y + math.sin(b) * L_
-            stroke([(x + (x3 - x) * t, y + (y3 - y) * t - 9 * math.sin(math.pi * t)) for t in np.linspace(0, 1, 6)], 2.6, 2.2)
-            flowers.append((x3, y3, rng.uniform(30, 44)))
-    for v, x0 in enumerate((150, 560, 930, 1350)):              # the climbing stems, closed on themselves over the repeat
-        c = [(rng.uniform(.4, 1) * (70, 42, 20)[k - 1], rng.uniform(0, 6.28), k) for k in (1, 2, 3)]
-        ys = np.linspace(0, H, 170)
-        P = [(x0 + sum(A * math.sin(2 * math.pi * k * y / H + q) for A, q, k in c), y) for y in ys]
-        stroke(P, 6.5, 6.5)
-        s = 1 if v % 2 else -1
-        for i in range(6 + 3 * v % 5, 170, 13):
-            x, y = P[i]
-            tx, ty = P[i - 1][0] - x, P[i - 1][1] - y
-            a = math.atan2(ty, tx) + s * rng.uniform(.55, .95)
-            spray(x, y, a, -s * rng.uniform(.035, .10), int(rng.integers(9, 17)), 4.6, rng.random() < .6)
-            s = -s
-            if rng.random() < .6:
-                leaves.append((x, y, a + 2.4 * s, rng.uniform(30, 48)))
+    def leaf(x, y, a, L):
+        leaves.append((x, y, a, L))
+
+    def shoot(x, y, a, L, w, depth):
+        """A twig: straight for a few centimetres, a kink at every bud, thinner each time."""
+        L = max(L, 60.0)
+        P, done, side = [(x, y)], 0.0, rng.choice((-1, 1))
+        while done < L:
+            seg = rng.uniform(26, 62) * (1 if depth else .8)
+            k = max(2, int(seg / 9))
+            b_ = rng.normal(0, .010)
+            for _ in range(k):
+                a += b_
+                x, y = x + math.cos(a) * seg / k, y + math.sin(a) * seg / k
+                P.append((x, y))
+            done += seg
+            u = done / L
+            if depth and rng.random() < .44:
+                shoot(x, y, a + side * rng.uniform(.55, 1.05), L * rng.uniform(.28, .55) * (1.1 - .5 * u), w * .58, depth - 1)
+            elif rng.random() < .42:
+                buds.append((x + math.cos(a + side) * 11, y + math.sin(a + side) * 11, rng.uniform(8, 14), a + side * .7))
+            if rng.random() < .34:
+                for s_ in ((side,) if rng.random() < .55 else (-1, 1)):
+                    leaf(x, y, a + s_ * rng.uniform(.5, 1.0), rng.uniform(34, 62))
+            a += side * rng.uniform(.10, .42); side = -side
+        brush(P, w, max(1.8, w * .35), (96, 70, 52), (138, 106, 80))
+        n = rng.choice((0, 1, 1, 2, 3), p=(.50, .32, .10, .06, .02))
+        for q in range(n):
+            t = a + rng.uniform(-1.5, 1.5)
+            flowers.append((x + math.cos(t) * 30 * (q > 0), y + math.sin(t) * 34 * (q > 0), rng.uniform(26, 48)))
+        if n == 0:
+            buds.append((x, y, rng.uniform(9, 14), a))
+
+    def bough(x, y, a, L, w):
+        """Old wood: long uneasy reaches, hard elbows, a burl where a limb was lost."""
+        P, done, side, home = [(x, y)], 0.0, rng.choice((-1, 1)), a
+        while done < L:
+            seg = rng.uniform(70, 190)
+            k = int(seg / 12)
+            b_ = rng.normal(0, .016)
+            for _ in range(k):
+                a += b_ + rng.normal(0, .035)
+                x, y = x + math.cos(a) * seg / k, y + math.sin(a) * seg / k
+                P.append((x, y))
+            done += seg
+            u = done / L
+            if rng.random() < .80:
+                shoot(x, y, a + side * rng.uniform(.6, 1.25), rng.uniform(150, 430) * (1.15 - .6 * u), max(4.2, w * (.52 - .2 * u)), 2)
+            if rng.random() < .22:
+                flowers.append((x + rng.normal(0, 16), y + rng.normal(0, 16), rng.uniform(34, 56)))
+            a = a + side * rng.uniform(.18, .75); side = -side
+            a += (home - a) * .35                             # it still knows which way is up
+        brush(P, w, max(4, w * .32), (78, 56, 42), (128, 98, 74))
+        shoot(x, y, a, rng.uniform(120, 260), max(4, w * .32), 1)
+
+    for x, y, lean, L, w in ((210, 3180, -.35, 1500, 21), (980, 3420, .42, 1050, 17), (1690, 2960, -.62, 1250, 20), (2420, 3330, .22, 1650, 19), (620, 1900, .58, 980, 15), (1330, 1640, .10, 1320, 18),
+                             (2080, 1500, -.48, 900, 14), (2700, 1420, -.20, 1180, 17), (330, 1010, .74, 760, 13), (1010, 640, -.55, 820, 14), (1820, 420, .36, 640, 12), (120, 2420, .52, 820, 14), (1500, 3480, -.12, 560, 12)):
+        bough(x, y, -math.pi / 2 + lean, L, w)
     for x, y, a, L in leaves:
-        side = lambda s, ts: [(x + math.cos(a) * L * t - s * math.sin(a) * L * .25 * math.sin(math.pi * t) ** .8, y + math.sin(a) * L * t + s * math.cos(a) * L * .25 * math.sin(math.pi * t) ** .8) for t in ts]
-        P = side(1, np.linspace(0, 1, 9)) + side(-1, np.linspace(1, 0, 9))
-        c = ((98, 104, 62), (82, 88, 54), (120, 112, 66))[rng.integers(3)]
+        c = ((104, 106, 66), (88, 94, 58), (128, 118, 72), (122, 96, 62))[rng.integers(4)]
+        bow = rng.uniform(-.22, .22)
+        ax = lambda t: (x + math.cos(a + bow * t) * L * t, y + math.sin(a + bow * t) * L * t)
+        def rimp(s, ts, k=.25):
+            return [(ax(t)[0] - s * math.sin(a + bow * t) * L * k * math.sin(math.pi * t ** .85) ** .9, ax(t)[1] + s * math.cos(a + bow * t) * L * k * math.sin(math.pi * t ** .85) ** .9) for t in ts]
+        P = rimp(1, np.linspace(0, 1, 13)) + rimp(-1, np.linspace(1, 0, 13))
+        half = rimp(1, np.linspace(0, 1, 13)) + [ax(t) for t in np.linspace(1, 0, 7)]
+        pale = tuple(int(v * .62 + p * .38) for v, p in zip(c, (226, 203, 164)))
         for ox, oy in wrap:
-            d.polygon([(p + ox, q + oy) for p, q in P], fill=c); d.line([(p + ox, q + oy) for p, q in P + P[:1]], fill=(72, 62, 42), width=2); d.line([x + ox, y + oy, x + ox + math.cos(a) * L * .92, y + oy + math.sin(a) * L * .92], fill=(74, 66, 44), width=2)
-    for x, y, q in buds:
+            if not (-90 < x + ox < W + 90 and -90 < y + oy < H + 90):
+                continue
+            o = lambda Q: [(p + ox, q + oy) for p, q in Q]
+            d.polygon(o(P), fill=c); d.polygon(o(half), fill=pale); d.line(o(P + P[:1]), fill=(66, 60, 40), width=2); d.line(o([ax(t) for t in np.linspace(0, .95, 6)]), fill=(70, 64, 42), width=2)
+    for x, y, q, a in buds:
+        ca, sa = math.cos(a), math.sin(a)
+        E = lambda k0, k1, off=0.0: [(x + ca * (q * 1.25 * k0 * math.cos(t) + off) - sa * q * .82 * k1 * math.sin(t), y + sa * (q * 1.25 * k0 * math.cos(t) + off) + ca * q * .82 * k1 * math.sin(t)) for t in np.linspace(0, 6.28, 18)]
         for ox, oy in wrap:
-            d.ellipse([x + ox - q, y + oy - q * 1.2, x + ox + q, y + oy + q], fill=(176, 74, 66), outline=(86, 36, 32), width=2)
+            o = lambda Q: [(p + ox, q_ + oy) for p, q_ in Q]
+            d.polygon(o(E(1, 1)), fill=(172, 78, 70), outline=(92, 42, 36)); d.polygon(o(E(.55, .5, q * .35)), fill=(214, 138, 122)); d.polygon(o(E(.42, .75, -q * .85)), fill=(96, 74, 50))
     for x, y, q in flowers:
-        a, col = rng.uniform(0, 6.28), [(188, 88, 78), (204, 116, 100), (166, 68, 62)][rng.integers(3)]
+        a, col = rng.uniform(0, 6.28), [(196, 112, 100), (212, 144, 128), (180, 92, 82), (218, 164, 144)][rng.integers(4)]
         for ox, oy in wrap:
-            blossom(d, x + ox, y + oy, q, a, np.random.default_rng(int(x * 7 + y) % (1 << 31)), col, (98, 52, 44))
-    a = np.asarray(im).astype(np.float32)
-    worn = smooth(.55, .76, noise(H, W, 26, rng, 5))[..., None]              # where the print has rubbed thin
-    a = a * (1 - .22 * worn) + base * .22 * worn
-    st = smooth(.52, .80, noise(H, W, 4, rng, 6) * .6 + noise(H, W, 30, rng, 4, .05) * .4)[..., None]      # tea-coloured damp, drawn down by gravity
-    a = a * (1 - .20 * st) + np.array((176, 134, 84), np.float32) * .20 * st
-    for sx in (0, W // 2):                                                   # butt seams: a lit lip and a hair of shadow
+            if -90 < x + ox < W + 90 and -90 < y + oy < H + 90:
+                blossom(d, x + ox, y + oy, q, a, np.random.default_rng(int(x * 7 + y) % (1 << 31)), col, (104, 54, 46))
+    a = cv2.GaussianBlur(np.asarray(im).astype(np.float32), (0, 0), .9)
+    grain = noise(H, W, 260, rng, 3)[..., None]              # pigment settling into the tooth of the paper
+    ink = np.clip(np.abs(a - base).sum(-1, keepdims=True) / 150, 0, 1)
+    a = a * (1 - ink * .30 * (grain - .35)) + base * np.clip(ink * .30 * (grain - .35), -.3, .3)
+    worn = smooth(.52, .74, noise(H, W, 22, rng, 6))[..., None]              # where the print has rubbed thin
+    a = a * (1 - .34 * worn) + base * .34 * worn
+    st = smooth(.48, .80, noise(H, W, 4, rng, 6) * .55 + noise(H, W, 34, rng, 5, .05) * .45)[..., None]      # tea-coloured damp, drawn down by gravity
+    a = a * (1 - .34 * st) + np.array((166, 120, 70), np.float32) * .34 * st
+    for sx in range(0, W, W // 4):                                           # butt seams: a lit lip and a hair of shadow
         dx = (np.arange(W) - sx + W // 2) % W - W // 2
-        a = a * (1 - .30 * np.exp(-((dx - 1) / 1.6) ** 2) + .10 * np.exp(-((dx + 4) / 3.0) ** 2) - .06 * np.exp(-np.abs(dx) / 26.0))[None, :, None]
+        a = a * (1 - .28 * np.exp(-((dx - 1) / 1.6) ** 2) + .10 * np.exp(-((dx + 4) / 3.0) ** 2) - .06 * np.exp(-np.abs(dx) / 26.0))[None, :, None]
     save(a, "wallpaper")
 
 

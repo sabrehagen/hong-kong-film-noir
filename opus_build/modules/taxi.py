@@ -408,8 +408,8 @@ def seats_badge(where):
 
 
 def roof_box():
-    """The lit TAXI box: one word on the front, one on the back, plain opal ends between black corner posts, so no view ever
-    shows the word twice."""
+    """The lit box: TAXI on the front and on the back, 的士 on the two ends between black corner posts. No view ever shows
+    the same word twice."""
     g = Geo()
     zr, bk = ZR + .092, M("trim_black")
     g.box((-.30, 0, zr + .004), (.12, .34, .026), bk, bev=.008)
@@ -422,6 +422,9 @@ def roof_box():
     for q, u0, u1 in (((0, 1, 5, 4), .02, .98), ((2, 3, 7, 6), .02, .98)):
         P = np.array([V[c_] for c_ in q]); n_ = np.cross(P[1] - P[0], P[3] - P[0]); n_ /= np.linalg.norm(n_); n_ *= np.sign(n_ @ (P.mean(0) - ctr))
         g.add(P + n_ * .0012, [(0, 1, 2, 3)], M("sg_taxi_roof"), [[(u0, .02), (u1, .02), (u1 - .05, .98), (u0 + .05, .98)]])
+    for q in ((1, 2, 6, 5), (3, 0, 4, 7)):
+        P = np.array([V[c_] for c_ in q]); n_ = np.cross(P[1] - P[0], P[3] - P[0]); n_ /= np.linalg.norm(n_); n_ *= np.sign(n_ @ (P.mean(0) - ctr))
+        g.add(P + n_ * .0012, [(0, 1, 2, 3)], M("sg_taxi_end"), [[(.03, .02), (.97, .02), (.90, .98), (.10, .98)]])
     return g.mesh("taxi_roof_box", 38)
 
 
@@ -473,7 +476,7 @@ def body():
         Lm = frame(Vector((*(q0 - q1 * .038), .767)), Vector((-q1[1], q1[0], 0)), Vector((0, 0, 1)), Vector((*q1, 0)))
         bowl(g, Lm, .172, .092, .046, "head_bowl")
         g.lathe([(.0001, .034), (.0060, .030), (.0070, .012), (.0055, .0), (.0001, -.002)], M("head_bulb"), 14, Lm @ T(sg * .030, 0, 0)); g.lathe([(.016, .002), (.013, .010), (.0085, .012)], M("chrome"), 16, Lm @ T(sg * .030, 0, 0))
-        slab(g, sg * .400, sg * .738, .672, .862, .029, .003, M("lamp_glass"), n=34, edge=.002, slope=-.05)
+        slab(g, sg * .400, sg * .738, .672, .862, .020, .003, M("lamp_glass"), n=34, edge=.002, slope=-.05)
         slab(g, sg * .742, sg * .8375, .668, .868, -.012, .02, bk, n=12, edge=.004, slope=-.05)
         slab(g, sg * .748, sg * .8360, .676, .860, .010, .014, M("amber_lens"), n=12, edge=.004, slope=-.05)      # clear corner lens, an amber bulb behind its flutes
         for q in range(9):
@@ -484,7 +487,7 @@ def body():
     # second tail lamp and amber over the reversing lamp. Each lens has its own bulb in its own well, burning hot in the middle
     # and dying to unlit plastic at the walls
     CELL = [(.660, .816, .782, .880, "tail_amber", "tail_bowl_dim"), (.660, .816, .678, .776, "tail_lens", "tail_bowl"),
-            (.306, .470, .782, .880, "tail_amber", "tail_bowl_mid"), (.476, .640, .782, .880, "tail_lens", "tail_bowl_dim"), (.306, .470, .678, .776, "clear_lens", "tail_bowl_dim"), (.476, .640, .678, .776, "tail_lens", "tail_bowl")]
+            (.306, .470, .782, .880, "tail_amber", "tail_bowl_mid"), (.476, .640, .782, .880, "tail_lens", "tail_bowl_dim"), (.306, .470, .678, .776, "clear_lens", "tail_bowl_off"), (.476, .640, .678, .776, "tail_lens", "tail_bowl")]
     for sg in (1, -1):
         slab(g, sg * .300, sg * .822, .672, .886, -.062, .03, bk, True, n=20, edge=.004)
         slab(g, sg * .643, sg * .657, .670, .888, .012, .055, M("taxi_red"), True, n=2, edge=.002)

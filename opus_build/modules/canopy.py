@@ -221,6 +221,10 @@ def build(coll):
         p = solve(fr, px, py, 0, x)
         s = spec(n)
         hang(coll, n, me(n, .24), p, face, wy, s["w"], s["h"], k=k)
+    # two crimson blades on long arms, as over any Mong Kok road. Height and distance are set by where the wet ground mirrors
+    # them: (z + eye) / distance = tan of the angle below the horizon at which the reflection lands in Shots 05 and 06
+    hang(coll, "tea_r", me("tea_r", .20), (17.4, 8.30, 6.10), 193, YF, 1.05, 2.0, k=.84, slim=True)
+    hang(coll, "hotel_r", me("hotel_r", .20), (13.5, 3.92, 3.92), 178, W.WALL_N, 1.05, 2.0, k=.58, slim=True)
     p = solve(1150, 553, 146, 0, 13.0)
     hang(coll, "pawn_corridor", bat_ring(.78, .60, "gold", "gold").mesh("pawn_corridor", 35), p, 180, YF, 1.0, .6)
     # low cantilever just past the Shot 05 camera: frames Shot 06, stays above Shot 05 and behind the Shot 01 pillar

@@ -327,7 +327,7 @@ for k, lim in RULE.items():
 info.update(min_gap_ped_solid_m=round(b_solid[0], 3), min_gap_umbrella_wall_m=round(b_can[0], 3), min_kerb_margin_m=round(b_kerb[0], 3))
 check(f"0 pedestrian-wall/stall/rail overlaps, gap >= 0.025 m, {W.FRAMES} frames", b_solid[0] >= .025, f"{b_solid[0]:.3f} m {b_solid[1]}")
 check(f"0 umbrella-wall overlaps, {W.FRAMES} frames", b_can[0] > 0, f"{b_can[0]:.3f} m {b_can[1]}")
-info["umbrella_awning_hits"] = len(hit_)
+info.update(umbrella_awning_hits=len(hit_), umbrella_awning_tests=R["sway"])
 check("0 umbrella-awning/tarp/sign intersections (triangle test)", not hit_, sorted(hit_))
 info.update(pov_leg_furniture_hits=len(leg_hit), door_furniture_hits=len(door_hit), pov_leg_door_hits=len(door_leg))
 check(f"0 POV leg/boot intersections with stone steps, furniture, stalls, rails and walls, {W.FRAMES} frames", not leg_hit, sorted(leg_hit.items()))
@@ -434,6 +434,17 @@ check("knees never part (<= 0.010 m)", knee_gap[0] <= .010, f"{knee_gap[0] * 100
 check("vehicles keep >= 0.06 m from the kerbs", b_kerb[0] >= .06, f"{b_kerb[0]:.3f} m {b_kerb[1]}")
 info["min_camera_clearance_m"] = round(tight[0], 3)
 check("camera clears all geometry by >= 0.165 m (every frame)", tight[0] >= .165, f"{tight[0]:.3f} m at f{tight[1]} ({tight[2]})")
+hop, up_ = 0.0, []                                          # splash beads: nothing may pop in, out or sideways while it is above the water
+beads = [o for o in scene.objects if o.name.startswith("SPRAY_splash")]
+fr_ = np.arange(1, W.FRAMES + 1)
+for o in beads:
+    c_ = {fc.array_index: np.array([fc.evaluate(float(f_)) for f_ in fr_]) for fc in fcurves(o.animation_data)}
+    hid = c_[2] <= -.095                                    # the tallest bead is drowned
+    side = np.hypot(np.diff(c_[0]), np.diff(c_[1]))
+    hop = max(hop, float(np.abs(np.diff(c_[2])).max()), float(np.where(hid[1:] & hid[:-1], 0, side).max()) * 100)
+    up_.append((~hid).mean())
+info.update(splash_scatters=len(beads), splash_max_step_m=round(hop, 4))
+check("splash beads rise and fall without a pop: <= 0.06 m a frame, never sideways above the water, no visibility or scale keys", len(beads) >= 4 and hop <= .06 and all(fc.data_path == "location" for o in beads for fc in fcurves(o.animation_data)), f"{len(beads)} scatters, {hop:.3f} m")
 vis = [o.name for o in obs if o.animation_data and o.animation_data.action for fc in fcurves(o.animation_data) if fc.data_path.startswith("hide")]
 info.update(max_leg_swing_deg_per_frame=round(legs[0], 2), max_object_step_m=round(jump[0], 3), max_object_turn_deg=round(snap[0], 2), visibility_keys=len(vis))
 check("walker's legs swing within human range (<= 20 deg per frame, 600 deg/s)", legs[0] <= 20, f"{legs[0]:.1f} deg {legs[1]}")
@@ -493,8 +504,8 @@ if X:
     info["motion_proof"] = "current" if mo.get("master_sha256") == manifest.sha(MASTER) else f"skipped in --fast (last full film pass: {info['last_full_motion_round'] or 'none on disk'}, run --gate for a release)"
     bo = manifest.load(f"{rd}/bounce.json")
     info["bounce_continuity_stops"] = {k: (v["mean_stops"], v["worst_tile_stops"]) for k, v in bo.get("moves", {}).items()}
-    check("light and bounce do not jump when a set piece changes over (same view rendered with and without it: mean <= 0.05 stop, any 1/40 of the frame <= 0.18 stop)", bo.get("master_sha256") == manifest.sha(MASTER) and len(bo.get("moves", {})) == 2 + 2 + 1
-          and all(abs(v["mean_stops"]) <= .05 and v["worst_tile_stops"] <= .18 for v in bo["moves"].values()), info["bounce_continuity_stops"])
+    check("light and bounce do not jump when a set piece changes over (both ends of every move rendered with and without it: mean <= 0.05 stop, any 1/40 of the frame < 0.12 stop)", bo.get("master_sha256") == manifest.sha(MASTER) and len(bo.get("moves", {})) == 2 + 2 + 1
+          and all(len(v["ends"]) == 2 and abs(v["mean_stops"]) <= .05 and v["worst_tile_stops"] < .12 for v in bo["moves"].values()), info["bounce_continuity_stops"])
     mine = os.path.basename(arg("--ready") or "-")            # the handshake of the run that is asking is not a leftover
     left = [p for p in manifest.leftovers(paths.PUBLISH, paths.STILLS) if not os.path.basename(p).startswith(mine)]
     check("no .tmp, .blend1 or .ready.* leftovers in publish/ or stills/", not left, left[:5])

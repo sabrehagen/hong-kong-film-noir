@@ -1,5 +1,5 @@
 """Pedestrians, customers and vendors. Rain ponchos drape over everything from shoulder to shin; the hawkers wear long
-sleeves that go down behind their counters. No hand or bare skin below the neck is modelled at all."""
+sleeves and stand with their arms behind their backs. No hand or bare skin below the neck is modelled at all."""
 import math, random
 import bpy
 import numpy as np
@@ -168,7 +168,7 @@ def drapes(seed, hem, pack, stride=0.0):
     return cloth.drape(poses, hem, r.uniform(-.9, .9), r.uniform(-9, 9), r.uniform(-.022, .022), bool(pack), r.uniform(.35, .9), GAIT // POSES)
 
 
-def crisp(P, seed, pack, amp=1.0):
+def crisp(P, seed, pack, amp=.55):
     """A closer look at a simulated sheet: twice the grid, then what the solver was too coarse for. Folds fan out under
     tension from the shoulder points, the lifted elbow and the pack straps, and the film keeps the creases it was packed with."""
     def fine(A, closed):                                      # Catmull-Rom midpoints along axis 0
@@ -365,17 +365,17 @@ def umbrella(mat, R=.56, seed=0):
     return g.mesh("umbrella_" + mat, 60)
 
 
-def vendor(seed=5, look=(24, -14, 5), arms=(((.30, .16, -.94), (.34, -.20, -.92)), ((.14, -.20, -.97), (.46, .12, -.88))), shirt="smock", hair="short", lean=7):
+def vendor(seed=5, look=(24, -14, 5), arms=(((-.16, .20, -.97), (-.42, -.66, -.62)), ((-.20, -.17, -.97), (-.44, .62, -.65))), shirt="smock", hair="short", lean=7):
     """Hawker at work: a trunk and two arms cut from the body mesh, dressed in a washed-out long-sleeved top that is a finger
     looser than he is, a canvas apron tied over it and a towel round the neck; chin down, watching the pans, one shoulder
-    dropped into the job. The forearms go down behind the counter; the sleeves end there and nothing is modelled past them."""
+    dropped, arms folded behind the back while the pans simmer. The sleeves end there, out of every view, and nothing is modelled past them."""
     from mathutils import noise
     from mathutils.bvhtree import BVHTree
     from modules.taxi import subd_mesh
     g = Geo()
     Z = 1.500
     up, fo = [a[0] for a in arms], [a[1] for a in arms]
-    V, F, cuffs = heads.garment(MIX[seed % len(MIX)], up, fo)
+    V, F, cuffs = heads.garment(MIX[seed % len(MIX)], up, fo, cuff=.97)
     def normals(V, F):
         n = np.zeros_like(V)
         for q in F:
@@ -402,9 +402,9 @@ def vendor(seed=5, look=(24, -14, 5), arms=(((.30, .16, -.94), (.34, -.20, -.92)
     d = np.empty(len(v))
     for i, p in enumerate(v):
         side = abs(p[1]) > .185
-        w = Vector((p[0] * 9 + s_, p[1] * 9, p[2] * (26 if side else 7) + (3 * p[0] + 5 * abs(p[1])) * 2))      # rings on the sleeves, long slants on the trunk
+        w = Vector((p[0] * 9 + s_, p[1] * 9, p[2] * (15 if side else 7) + (9 * p[0] + 7 * abs(p[1])) * 2))      # rings on the sleeves, long slants on the trunk
         a, b = noise.noise(w), noise.noise(w * 2.3 + Vector((4, 1, 7)))
-        d[i] = (.0085 if side else .0070) * (.34 - 1.7 * abs(a)) + .0030 * (.3 - 1.6 * abs(b))
+        d[i] = (.0088 if side else .0100) * (.42 - 1.9 * abs(a) ** .8) + .0046 * (.32 - 1.7 * abs(b) ** .85)      # creases meet in sharp valleys, cloth stays round between them
     v = v + n * d[:, None]
     me = T(0, 0, Z)
     g.add(v, f, M(shirt), None, True, M=me)
@@ -449,7 +449,7 @@ def vendor(seed=5, look=(24, -14, 5), arms=(((.30, .16, -.94), (.34, -.20, -.92)
         P[1:-1] = (P[:-2] + 2 * P[1:-1] + P[2:]) / 4
     tg = np.gradient(P, axis=0); tg /= np.linalg.norm(tg, axis=1, keepdims=True)
     out_ = P - np.array((-.012, 0, 0)); out_[:, 2] = 0; out_ /= np.linalg.norm(out_, axis=1, keepdims=True); bi = np.cross(tg, out_)
-    g.grid([[tuple(p + (o * math.cos(q) * (1 - .35 * max(0, (i - 44) / 16)) + b * math.sin(q) * (1 + .7 * max(0, (i - 44) / 16))) * (.0150 + .0030 * math.sin(5 * q + i * .55))) for q in np.linspace(0, 2 * math.pi, 16, endpoint=False)] for i, (p, o, b) in enumerate(zip(P, out_, bi))], M("cotton_towel"), closed_v=True)
+    g.grid([[tuple(p + (o * math.cos(q) * (1 - .35 * max(0, (i - 44) / 16)) + b * math.sin(q) * (1 + .7 * max(0, (i - 44) / 16))) * (.0150 + .0030 * math.sin(5 * q + i * .55))) for q in np.linspace(0, 2 * math.pi, 16, endpoint=False)] for i, (p, o, b) in enumerate(zip(P, out_, bi))], M("neck_towel"), closed_v=True)
     g.lathe([(.056, 1.425), (.060, 1.485), (.054, 1.535)], M("skin"), 24)
     head(g, Z, hair, seed, *look, neat=True)
     bend = T(0, 0, .95) @ Rx(3.5) @ Ry(lean) @ T(0, 0, -.95)      # bowed over the counter from the waist
@@ -523,10 +523,10 @@ def build(coll):
         placed.append((still(x, y), bool(umb)))
         person(kind, x, y, h, umb, s, **k)
     # near stall queue: the Shot 05 trio, seen from the front three-quarter in Shot 06
-    fixed("dark_pack", 2.90, 2.78, -52, "umb_plaid", 1.0, tilt=(-.16, .10), lift=-.03)
-    fixed("olive", 3.58, 2.99, -66, None, .97)
-    fixed("black_pack", 4.36, 3.35, -58, "umb_black", 1.02, tilt=(-.06, .16), lift=-.05)
-    vms = {"near": vendor(5).mesh("vendor_near", 50), "far": vendor(1, (21, -18, 4), shirt="shirt_work").mesh("vendor_far", 50), "chestnut": vendor(3, (18, 10, -4), shirt="shirt_check").mesh("vendor_chestnut", 50)}
+    fixed("dark_pack", 2.90, 2.78, -44, "umb_plaid", 1.0, tilt=(-.16, .10), lift=-.03)
+    fixed("olive", 3.52, 3.09, -58, None, .97)
+    fixed("black_pack", 4.40, 3.36, -74, "umb_black", 1.02, tilt=(-.06, .16), lift=-.05)
+    vms = {"near": vendor(5, shirt="shirt_work").mesh("vendor_near", 50), "far": vendor(1, (21, -18, 4), shirt="shirt_work").mesh("vendor_far", 50), "chestnut": vendor(3, (18, 10, -4), shirt="shirt_check").mesh("vendor_chestnut", 50)}
     for nm, x, y, h in (("near", 4.30, 1.13, 152), ("far", -5.62, 12.45, -96), ("chestnut", 11.75, 1.40, 120)):
         vm = vms[nm]
         placed.append((still(x, y), False))
