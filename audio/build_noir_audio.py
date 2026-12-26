@@ -234,33 +234,33 @@ def simple_plate_reverb(x_mono: np.ndarray, rt60_mix: float = 0.14) -> np.ndarra
 
 
 # ---------------------------------------------------------------------------
-# Film Noir Private Detective Voiceover (Kokoro ONNX) — paced for full 60.0 s (1800 frames)
+# Film Noir Private Detective Voiceover (Qwen3-TTS 1.7B default, Kokoro fallback) — 60.0 s (1800 frames)
 # ---------------------------------------------------------------------------
 NOIR_LINES = [
     # (target_start_s, max_end_s, text)
     (
-        0.9,
-        11.2,
+        0.55,
+        13.85,
         "Eleven-thirty in Kowloon, and the rain still won't quit. "
         "Three days ago, a woman left a brass key and a matchbook from Jeney Lobster Seafood on my desk — "
         "said her brother vanished right outside number four-oh-eight.",
     ),
     (
-        17.5,
-        25.8,
+        18.2,
+        26.8,
         "Everybody on this block swears they didn't see a thing. "
         "Funny how fast neon washes a memory straight down the storm drain.",
     ),
     (
-        31.0,
-        42.0,
+        30.2,
+        43.2,
         "Wing On Dispensary. Kam Wah Cafe. "
         "A hundred glowing signs staring down at the street, and not one witness willing to talk. "
         "Except the cook by the fishball cart — he gave me a name.",
     ),
     (
-        48.5,
-        57.0,
+        48.2,
+        56.5,
         "Someone's still paying the rent on room four-oh-eight. "
         "And tonight, I'm collecting the rest of the story.",
     ),
@@ -297,7 +297,7 @@ device = f"cuda:{{cands[0][1]}}"
 model = Qwen3TTSModel.from_pretrained("Qwen/Qwen3-TTS-12Hz-1.7B-Base", device_map=device, dtype=torch.bfloat16, attn_implementation="sdpa")
 prompt = model.create_voice_clone_prompt(ref_audio={str(anchor_wav)!r}, ref_text={anchor_txt.read_text().strip()!r}, x_vector_only_mode=False)
 lines = {json.dumps(qwen_texts)}
-seeds = [707, 202, 303, 101]
+seeds = [202, 202, 101, 101]
 for i, (text, seed) in enumerate(zip(lines, seeds)):
     torch.manual_seed(seed); torch.cuda.manual_seed_all(seed)
     wavs, sr = model.generate_voice_clone(text=text, language="English", voice_clone_prompt=prompt, non_streaming_mode=True, temperature=0.75, top_p=0.9)
@@ -432,9 +432,9 @@ def synthesize_noir_vo(
 def default_timeline() -> dict:
     fps = 30
     frames = 1800  # 60.0 s full film
-    door_open_f = 345    # 11.50s
-    door_peak_f = 378    # 12.60s
-    door_close_f = 1740  # 58.00s
+    door_open_f = 432    # 14.40s (matches Opus camera_timeline.json)
+    door_peak_f = 464    # 15.47s
+    door_close_f = 1612  # 53.73s
 
     # Natural walking cadence (~0.54s/step walking, stopped at hero beats!)
     footsteps = []
