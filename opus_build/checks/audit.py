@@ -332,8 +332,33 @@ info.update(pov_leg_furniture_hits=len(leg_hit), door_furniture_hits=len(door_hi
 check(f"0 POV leg/boot intersections with stone steps, furniture, stalls, rails and walls, {W.FRAMES} frames", not leg_hit, sorted(leg_hit.items()))
 check("0 door leaf intersections with furniture and walls through both swings", not door_hit, sorted(door_hit.items()))
 info.update(set_piece_moves=R["fly_moved"], set_piece_moves_seen=len(R["fly_seen"]), door_strip_frames=R["strip_frames"], door_strip_rays_seen=sum(R["strip_seen"].values()))
-check("set pieces (hall partition, porch front, steps, crates) move only while out of the camera's view (65 x 37 rays, every frame of every move)", R["fly_moved"] >= 100 and not R["fly_seen"], sorted(R["fly_seen"].items())[:6] or f"{R['fly_moved']} object-frames of travel")
+check("every flown set piece (hall partition, porch front and leaf, steps, fish boxes, crates, guardrail, street neon) moves only while out of the camera's view (65 x 37 rays, every frame of every move)", R["fly_moved"] >= 150 and any(n.startswith("CRATE_") for n in R["flown_names"]) and not R["fly_seen"], sorted(R["fly_seen"].items())[:6] or f"{R['fly_moved']} object-frames of travel by {len(R['flown_names'])} pieces")
 check(f"open strip beside the shut door never on camera while the partition is up (f{W.DOOR['close_end']}-{W.FLY[1][1]}, 336 rays a frame)", R["strip_frames"] == W.FLY[1][1] - W.DOOR["close_end"] + 1 and not R["strip_seen"], sorted(R["strip_seen"].items())[:6] or f"0 direct rays in {R['strip_frames']} frames")
+# nothing fixed may stand proud of the false front that Shot 06 sees
+scene.frame_set(W.SHOTS[5])
+dg = bpy.context.evaluated_depsgraph_get()
+ff = bpy.data.objects["HALL_porch_front"]
+X_, xs_ = np.array(ff.matrix_world), W.PORCH_X[1] + .17
+proud, n_ff = {}, 0
+for p in ff.data.polygons:
+    n = Vector(X_[:3, :3] @ np.array(p.normal))
+    if n.x * W.V[0] + n.y * W.V[1] < .99 or p.area < .02:       # large faces looking at the street
+        continue
+    c4 = [np.array(ff.data.vertices[i].co) for i in p.vertices]
+    if len(c4) != 4 or c4[0][1] > -.040:
+        continue
+    na, nb = max(2, int(np.linalg.norm(c4[1] - c4[0]) / .02)), max(2, int(np.linalg.norm(c4[3] - c4[0]) / .02))
+    for i in range(na):
+        for j in range(nb):
+            a, b = (i + .5) / na, (j + .5) / nb
+            q = (c4[0] * (1 - a) + c4[1] * a) * (1 - b) + (c4[3] * (1 - a) + c4[2] * a) * b
+            w = Vector(X_[:3, :3] @ q + X_[:3, 3])
+            ok, _, _, _, ob, _ = scene.ray_cast(dg, w + n * .10, -n, distance=.0985)
+            n_ff += 1
+            if ok and not ob.name.startswith(("HALL_", "RAIN", "MIST", "STEAM", "SPRAY", "HOME_handrails", "HOME_pipes", "HOME_stains")) and not (ob.name == "HOME_steps" and q[0] < xs_ and q[2] < W.HALL_Z + .01):
+                proud[ob.name] = proud.get(ob.name, 0) + 1
+info["false_front_protrusions"] = sum(proud.values())
+check("nothing pokes through the false front of Shot 06 (2 cm grid of probes over its whole face)", n_ff > 2000 and not proud, proud or f"{n_ff} probes")
 check("0 door leaf or partition intersections with the POV legs", not door_leg, sorted(door_leg.items()))
 # seated opening: cast a screen grid and count what is really trouser on camera
 knee = {}
@@ -467,8 +492,8 @@ if X:
     info["motion_proof"] = "current" if mo.get("master_sha256") == manifest.sha(MASTER) else f"skipped in --fast (last full film pass: {info['last_full_motion_round'] or 'none on disk'}, run --gate for a release)"
     bo = manifest.load(f"{rd}/bounce.json")
     info["bounce_continuity_stops"] = {k: (v["mean_stops"], v["worst_tile_stops"]) for k, v in bo.get("moves", {}).items()}
-    check("light and bounce do not jump when a set piece changes over (same view rendered with and without it: mean <= 0.05 stop, any 1/40 of the frame <= 0.20 stop)", bo.get("master_sha256") == manifest.sha(MASTER) and len(bo.get("moves", {})) == 4
-          and all(abs(v["mean_stops"]) <= .05 and v["worst_tile_stops"] <= .20 for v in bo["moves"].values()), info["bounce_continuity_stops"])
+    check("light and bounce do not jump when a set piece changes over (same view rendered with and without it: mean <= 0.05 stop, any 1/40 of the frame <= 0.18 stop)", bo.get("master_sha256") == manifest.sha(MASTER) and len(bo.get("moves", {})) == 2 + 2 + 1
+          and all(abs(v["mean_stops"]) <= .05 and v["worst_tile_stops"] <= .18 for v in bo["moves"].values()), info["bounce_continuity_stops"])
     mine = os.path.basename(arg("--ready") or "-")            # the handshake of the run that is asking is not a leftover
     left = [p for p in manifest.leftovers(paths.PUBLISH, paths.STILLS) if not os.path.basename(p).startswith(mine)]
     check("no .tmp, .blend1 or .ready.* leftovers in publish/ or stills/", not left, left[:5])

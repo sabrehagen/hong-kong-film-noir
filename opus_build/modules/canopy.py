@@ -79,14 +79,15 @@ def coin():
     g.box((0, cy, .074), (.20, .20, .05), M("trim_black")); 
     for q in range(4):
         g.box((0, .116, .090), (.262, .032, .045), gl, T(0, cy, 0) @ Rz(90 * q))
-        a = math.pi / 2 * q
-        for d in (-.03, 0, .03):
-            g.box((.19 * math.cos(a) + (0 if q % 2 == 0 else d), cy + .19 * math.sin(a) + (d if q % 2 == 0 else 0), .072), (.055 if q % 2 == 0 else .012, .012 if q % 2 == 0 else .055, .03), gl)
+    g.quad((-.37, cy - .37, .064), (.37, cy - .37, .064), (.37, cy + .37, .064), (-.37, cy + .37, .064), M("sg_coin_face"))      # 永興大押 chased round the hole (top, bottom, right, left)
     B = [tuple(q) for q in bt]
     g.tube([(x, y, .122) for x, y in B], .0110, M("neon_bat"), 8, closed=True)
-    for sx in (-1, 1):                                       # wing bones, eyes
-        g.tube([(sx * .09, .44, .126), (sx * .27, .47, .126), (sx * .46, .31, .126)], .008, M("neon_bat"), 5)
-        g.tube([(sx * .14, .43, .126), (sx * .30, .41, .126), (sx * .32, .27, .126)], .008, M("neon_bat"), 5)
+    q = lambda x, y: (x * .66, y * .66 + .34, .126)
+    for sx in (-1, 1):                                       # finger bones run from the wrist to every point of the wing
+        for tip in ((.95, -.02), (.69, -.15), (.40, -.18)):
+            a, b = np.array(q(sx * .30, .28)), np.array(q(sx * tip[0], tip[1]))
+            g.tube([a * (1 - t) + b * t + np.array((0, .030 * math.sin(math.pi * t), 0)) for t in np.linspace(0, 1, 7)], .0046, M("neon_bat"), 5)
+        g.tube([q(sx * .06, .10), q(sx * .16, .20), q(sx * .30, .28)], .0046, M("neon_bat"), 5)
     return g
 
 
@@ -247,9 +248,9 @@ def build(coll):
     for x in (-3.9, .35, 4.7):
         g.cyl((x, 8.40, 10.15), (x, YF, 12.4), .012, M("steel_dark"), 6); truss(g, (x, 8.40, 10.05), (x, YF, 10.05), .24, None, "steel_rust", .015)
     g.obj("GANTRY", coll)
-    for n, x, z, k in (("kamwah05", -2.25, 9.30, .62), ("siumei05", 1.55, 9.20, 1.05)):
+    for n, x, z, k in (("kamwah05", -2.10, 9.30, .46), ("siumei05", 1.35, 9.20, .74)):
         o = place(me(n, .24), "SIGN_gantry_" + n, coll, (x, 8.25, z), -90); o.matrix_world = o.matrix_world @ S(k)
-    place(parts.get("gourd_g", lambda: gourd(1.25).mesh("pawn_gantry", 35)), "SIGN_gantry_pawn", coll, (4.05, 8.10, 9.15), -90)
+    place(parts.get("gourd_g", lambda: gourd(1.0).mesh("pawn_gantry", 35)), "SIGN_gantry_pawn", coll, (3.55, 8.10, 9.15), -90)
     # --- receding corridor and lane signage (shared meshes): depth sparkle and wet-road streaks
     r = random.Random(41)
     pool = {0: ("far_hotel", "far_sauna", "far_noodle"), 1: ("far_mahjong", "far_tea", "far_salon")}

@@ -247,7 +247,7 @@ def figure(seed, mat, pack=None, hood_up=False, hair="short", shoes="shoe_dark",
         g.tube([(-.160, -.095, .012), (-.163, 0, .018), (-.160, .095, .012)], .0035, M("alu"), 6, M=m)
         g.tube([(-.03, .05, .215), (-.05, .03, .265), (-.05, -.03, .265), (-.03, -.05, .215)], .009, b, 6, M=m)
         for s in (-1, 1):
-            W_ = [(-.13, s * .095, 1.33), (-.06, s * .120, 1.448), (.06, s * .125, 1.425), (.150, s * .130, 1.30), (.128, s * .160, 1.20), (.030, s * .196, 1.13), (-.090, s * .180, 1.06), (-.17, s * .13, .98)]
+            W_ = [(-.13, s * .095, 1.33), (-.06, s * .110, 1.448), (.06, s * .112, 1.425), (.150, s * .112, 1.30), (.166, s * .108, 1.22)]
             Pn = []
             for i in range(len(W_) - 1):
                 for t in np.linspace(0, 1, 5, endpoint=False):
@@ -341,7 +341,7 @@ def vendor(seed=5, cap=True, look=(17, -22, 6)):
         g.tube(L + [(.02, s * .072, 1.478), (-.055, s * .040, 1.490), (-.070, 0, 1.492)], .0075, ap, 6)
     P = []                                                    # a wrung-out towel round the neck
     for i in range(49):
-        a = math.radians(-150 + 300 * i / 48)
+        a = math.radians(-128 + 256 * i / 48)              # both ends tucked under the collar
         e = abs(a) / math.radians(150)
         c = np.array((.078 * math.cos(a + math.pi) + .006 + .090 * max(0, e - .62), .086 * math.sin(a + math.pi), 1.468 - .020 * math.cos(a) - .20 * max(0, e - .66) ** 1.2))
         P.append([tuple(c + np.array((math.cos(a + math.pi) * math.cos(q), math.sin(a + math.pi) * math.cos(q), math.sin(q))) * (.0150 + .0035 * math.sin(5 * q + 9 * a))) for q in np.linspace(0, 2 * math.pi, 14, endpoint=False)])
@@ -423,11 +423,11 @@ def build(coll):
         placed.append((still(x, y), bool(umb)))
         person(kind, x, y, h, umb, s, **k)
     # near stall queue: the Shot 05 trio, seen from the front three-quarter in Shot 06
-    fixed("dark_pack", 2.66, 3.14, -74, "umb_plaid", 1.0, tilt=(-.10, .14), lift=-.03)
-    fixed("olive", 3.47, 3.13, -103, None, .97)
-    fixed("black_pack", 4.27, 3.24, -92, "umb_black", 1.02, tilt=(-.06, .16), lift=-.05)
-    vms = {"near": vendor(3, True, (7, 16, -4)).mesh("vendor_near", 50), "far": vendor(5, True, (12, -24, 5)).mesh("vendor_far", 50), "chestnut": vendor(8, False).mesh("vendor_chestnut", 50)}
-    for nm, x, y, h in (("near", 4.62, 1.36, 154), ("far", -5.62, 12.45, -96), ("chestnut", 11.75, 1.40, 120)):
+    fixed("dark_pack", 2.90, 2.74, -52, "umb_plaid", 1.0, tilt=(-.16, .10), lift=-.03)
+    fixed("olive", 3.58, 2.99, -66, None, .97)
+    fixed("black_pack", 4.36, 3.35, -58, "umb_black", 1.02, tilt=(-.06, .16), lift=-.05)
+    vms = {"near": vendor(3, True, (1, 12, -4)).mesh("vendor_near", 50), "far": vendor(5, True, (12, -24, 5)).mesh("vendor_far", 50), "chestnut": vendor(8, False).mesh("vendor_chestnut", 50)}
+    for nm, x, y, h in (("near", 4.30, 1.13, 152), ("far", -5.62, 12.45, -96), ("chestnut", 11.75, 1.40, 120)):
         vm = vms[nm]
         placed.append((still(x, y), False))
         inst(vm, "VENDOR_" + nm, coll, T(x, y, .02) @ Rz(h) @ Ry(4.0))

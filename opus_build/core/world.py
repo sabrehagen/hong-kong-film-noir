@@ -10,7 +10,7 @@ import math
 FPS, FRAMES, RES = 30, 1800, (1920, 1080)
 SHOTS = (540, 744, 906, 1060, 1150, 1260)          # exterior hero beats 01..06
 INTERIOR = (78, 355, 420, 470)                   # interior hero beats 01..04
-DOOR = dict(open_start=424, open_peak=466, close_start=1548, close_end=1612)
+DOOR = dict(open_start=432, open_peak=464, close_start=1548, close_end=1612)
 LOOKDOWN = (678, 813)                 # both boots stay planted through this whole window
 STANCE = (-0.62, 3.74)                # ankle line while looking down
 FOCAL, SENSOR = 26.7, 36.0            # one POV lens for the whole take
@@ -35,7 +35,9 @@ HALL_X, ARCH_X = (-1.97, 1.10), (-0.31, 1.03)      # tiled foyer and fretwork ar
 HALL_N = -0.38                        # papered partition that makes the foyer a narrow hall with the green door dead centre
 PORCH_X = (-1.22, 0.10)               # clear width of the street door as Shot 06 sees it, narrower than the opening the hall needs
 SETS = ((874, 894), (1584, 1604))     # porch front, right-hand steps and crates change over while he looks up at the signs, and back once he is indoors
-FLY = ((440, 450), (1692, 1706), 3.0)  # it is a flown set wall: up while he glances at the key dish, down again while he is in the window room
+RAIL_IN = (1190, 1206)                # the kerb guardrail of Shot 06 rises while he glances round at the door of #408
+FLY = ((438, 448), (1692, 1706), 3.0)  # it is a flown set wall: up while he glances at the key dish, down again while he is in the window room
+FLOWN = {"HALL_partition": FLY[:2], "HALL_street_neon": ((438, 449),), "HALL_guardrail": (RAIL_IN,)}      # everything else called HALL_* moves in SETS
 STEPS = (-1.24, 1.72)                 # stone steps, extent along the wall (frontage u)
 SEAT = dict(hip=(1.70, 1.42, .50), feet=(2.25, .125), stool=.205, back=(2.06, .115), draw=((133, 147), (141, 156)), rise=(152, 206), sit=(1748, 1786), centre=(1.665, 1.42))
 # eyes: (first frame of closing, frames to close, frames held, frames to open); none within 12 frames of a hero beat
@@ -48,6 +50,7 @@ OPENING = (2.15, 4.30)                # broad opening between the two (x range)
 NOOK = (5.50, 1.90, 7.35, 3.62)       # dining nook behind the lattice screen
 WINDOWS = ((1.80, 1.32, 3.14, 2.74), (3.36, 1.32, 5.22, 2.74))
 CEIL = 2.62
+STOVE_Y = 4.62                        # gas ring on the kitchen counter
 
 ALLEY = (-2.9, 0.35)                  # gap in the far side frontage
 
@@ -68,16 +71,16 @@ def door(u, v, z=0.0):
 
 
 RAIL_Y, RAIL_X = 3.96, (-11.0, -6.5)
-CART_N = (3.15, 2.12)                 # near-side hawker cart centre
+CART_N = (3.15, 1.90)                 # near-side hawker cart centre
 CART_F = (-5.45, 11.70)                # far-side hawker cart centre
 
 # Footprints pedestrians must clear: (x0, y0, x1, y1)
 SOLIDS = {
     "far_wall_l": (-34, WALL_F - .02, ALLEY[0], 60), "far_wall_r": (ALLEY[1], WALL_F - .02, 92, 60),
     "near_wall": (CORNER_U * U[0], -20, 92, WALL_N), "siumei_counter": (-4.5, WALL_F - .18, -2.9, 14), "fish_tanks": (8.7, WALL_F - .75, 15.4, 14),
-    "cart_near": (1.92, 1.74, 4.38, 2.54), "cart_far": (-6.68, 11.29, -4.22, 12.11), "cart_chestnut": (10.80, 1.86, 12.40, 2.56),
-    "boxes_far_r": (-3.66, 11.27, -2.30, 11.85), "boxes_far_l": (-7.54, 11.15, -6.68, 11.67), "boxes_near": (1.36, .82, 2.72, 2.72), "fish_near": (1.40, .82, 2.05, 1.52),
-    "guardrail": (RAIL_X[0], RAIL_Y - .05, RAIL_X[1], RAIL_Y + .05), "west_posts": (-13.4, -.6, -13.2, -.3), "tarp_pole": (4.80, 3.09, 4.90, 3.19),
+    "cart_near": (1.92, 1.52, 4.38, 2.32), "cart_far": (-6.68, 11.29, -4.22, 12.11), "cart_chestnut": (10.80, 1.86, 12.40, 2.56),
+    "boxes_far_r": (-3.66, 11.27, -2.30, 11.85), "boxes_far_l": (-7.54, 11.15, -6.68, 11.67), "boxes_near": (1.36, 1.45, 2.14, 2.64), "boxes_near_b": (1.36, .55, 2.92, 1.50), "fish_near": (1.40, .82, 2.05, 1.52),
+    "guardrail_06": (-5.9, 4.01, 1.65, 4.11), "guardrail": (RAIL_X[0], RAIL_Y - .05, RAIL_X[1], RAIL_Y + .05), "west_posts": (-13.4, -.6, -13.2, -.3), "tarp_pole": (4.80, 3.09, 4.90, 3.19),
 }
 
 # --- camera -----------------------------------------------------------------
@@ -106,8 +109,8 @@ CAM = [
     (387,  *_h(0.45, 5.70, 1.58), _n + 359, -6.0, 0.0),
     (420,  *_h(0.35, 4.20, 1.52), _n + 360, -7.4, 0.0),
     # a glance down left at the keys on the chest while the door lets itself open
-    (439,  *_h(0.32, 3.86, 1.53), _n + 394, -23.0, 0.0),
-    (450,  *_h(0.26, 3.66, 1.50), _n + 393.5, -21.0, 0.0),
+    (437,  *_h(0.32, 3.89, 1.53), _n + 408, -38.0, 0.0),            # a glance down at the keys on the chest while the door lets itself open
+    (450,  *_h(0.26, 3.66, 1.50), _n + 407.5, -37.0, 0.0),
     (470,  *_h(0.18, 3.42, 1.42), _n + 358.2, -6.8, 0.0),
     (505,  *_h(-0.08, 2.74, 1.56), _n + 358.5, -5.4, 0.0),
     # out through the door
@@ -132,14 +135,15 @@ CAM = [
     (1060,  -1.20, 1.45, 1.66, 450.0, 0.4, 0.0),
     (1105,  -1.30, 2.70, 1.65, 410.0, -1.5, 0.0),
     (1150,  -2.10, 3.84, 1.66, 368.4, -2.9, 0.0),
-    (1200, -3.70, 3.72, 1.65, 351.0, -1.4, 0.0),
+    (1186, -2.95, 3.62, 1.65, 312.0, -3.0, 0.0),            # a look round at his own front door as he backs away
+    (1212, -3.90, 3.62, 1.65, 309.5, -2.4, 0.0),
     (1260, -5.30, 3.80, 1.62, 333.0, 0.4, 0.0),
     (1350, -2.45, 2.62, 1.65, 314.0, -6.0, 0.0),
     # home again; the door swings shut behind
-    (1406, *_d(0.55, 1.85, 1.64), _n + 181, -8.0, 0.0),
-    (1438, *_d(0.62, 1.02, 1.62), _n + 180, -7.0, 0.0),
-    (1468, *_d(0.64, 0.36, 1.80), _n + 178, -5.0, 0.0),
-    (1494, *_d(0.58, -0.28, _f + 1.59), _n + 174, -4.0, 0.0),
+    (1403, *_d(0.6000, 1.9912, 1.64), _n + 181, -8.0, 0.0),
+    (1447, *_d(0.6200, 1.0544, 1.62), _n + 180, -7.0, 0.0),
+    (1470, *_d(0.6212, 0.4812, 1.80), _n + 178, -5.0, 0.0),
+    (1496, *_d(0.5842, -0.2402, _f + 1.59), _n + 174, -4.0, 0.0),
     (1540, *_h(-0.05, 2.30, 1.62), _n + 172, -4.0, 0.0),
     (1578, *_h(0.34, 3.90, 1.62), _n + 174, -4.0, 0.0),
     (1618, *_h(0.92, 4.72, 1.62), _n + 128, -4.0, 0.0),
@@ -167,7 +171,7 @@ def cam_keys():
     """CAM with a short dwell around every hero beat (no smear in the stills)."""
     out = []
     for row in CAM:
-        out += [(row[0] + d, *row[1:]) for d in ((-HOLD, 0, HOLD) if row[0] in SHOTS else (-5, 0, 4) if row[0] == INTERIOR[3] else (-3, 0, 4) if row[0] in INTERIOR[1:3] else (0,))]
+        out += [(row[0] + d, *row[1:]) for d in ((-HOLD, 0, HOLD) if row[0] in SHOTS else (-5, 0, 4) if row[0] == INTERIOR[3] else (-4, 0, 4) if row[0] == INTERIOR[2] else (-3, 0, 4) if row[0] == INTERIOR[1] else (0,))]
     return out
 
 

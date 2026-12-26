@@ -48,62 +48,78 @@ def blossom(d, x, y, r, a, rng, col, dark):
 
 
 def wallpaper():
-    """1.06 x 1.59 m repeat: two 53 cm drops of aged cream paper with loose sprays of plum blossom, block printed in
-    umber, dusty rose and olive, plenty of bare ground between them."""
+    """1.06 x 1.59 m repeat: slender vines climb the whole height without a break, throwing curling side sprays of small
+    plum blossom; umber, dusty rose and olive inks on smooth aged cream."""
     W, H = 1600, 2400
-    rng = np.random.default_rng(47)
-    base = np.array((228, 204, 164), np.float32) * (.88 + .16 * noise(H, W, 6, rng, 5)[..., None]) * (.95 + .10 * noise(H, W, 220, rng, 2, .12)[..., None])
-    im = Image.fromarray(np.clip(base, 0, 255).astype(np.uint8))
-    d = ImageDraw.Draw(im)
+    rng = np.random.default_rng(61)
+    base = np.array((232, 214, 182), np.float32) * (.90 + .13 * noise(H, W, 5, rng, 5)[..., None])
+    im = Image.fromarray(np.clip(base, 0, 255).astype(np.uint8)); d = ImageDraw.Draw(im)
     wrap = [(ox, oy) for ox in (-W, 0, W) for oy in (-H, 0, H)]
+    umber = (92, 66, 48)
     flowers, buds, leaves = [], [], []
-    umber = (62, 42, 31)
 
-    def twig(x, y, a, w, n, depth):
-        bend = rng.normal(0, .035)
-        for i in range(n):
-            a += bend + rng.normal(0, .13)
-            L = 24 * rng.uniform(.8, 1.25)
-            x2, y2 = x + math.cos(a) * L, y + math.sin(a) * L
-            ww = max(2.0, w * (1 - .72 * i / n))
+    def stroke(P, w0, w1):
+        n = len(P)
+        for i in range(n - 1):
+            w = w0 + (w1 - w0) * i / n
             for ox, oy in wrap:
-                d.line([x + ox, y + oy, x2 + ox, y2 + oy], fill=umber, width=round(ww * 1.35)); d.ellipse([x2 + ox - ww / 2, y2 + oy - ww / 2, x2 + ox + ww / 2, y2 + oy + ww / 2], fill=umber)
-            x, y = x2, y2
-            if depth < 2 and i > 1 and rng.random() < (.36 if depth == 0 else .16):
-                twig(x, y, a + rng.choice((-1, 1)) * rng.uniform(.5, .95), ww * .55, int(rng.integers(4, 10)), depth + 1)
-            if rng.random() < .26:
-                leaves.append((x, y, a + rng.choice((-1, 1)) * rng.uniform(.5, 1.2), rng.uniform(34, 60)))
-            if depth and rng.random() < .12:
-                buds.append((x + rng.normal(0, 6), y + rng.normal(0, 6), rng.uniform(9, 15)))
-        if depth:
-            flowers.append((x, y, rng.uniform(50, 78)))
-            if rng.random() < .18:
-                flowers.append((x + rng.normal(0, 46), y + rng.normal(0, 46), rng.uniform(32, 50)))
-    for x, y, a, n in ((150, 2300, -1.25, 25), (1010, 2160, -1.75, 24), (420, 1560, -1.45, 23), (1430, 1240, -1.9, 23), (900, 1020, -1.35, 20), (180, 760, -1.0, 21), (1180, 420, -1.7, 21)):
-        twig(x, y, a, 13, n, 0)
+                d.line([P[i][0] + ox, P[i][1] + oy, P[i + 1][0] + ox, P[i + 1][1] + oy], fill=umber, width=max(2, round(w))); d.ellipse([P[i][0] + ox - w / 2, P[i][1] + oy - w / 2, P[i][0] + ox + w / 2, P[i][1] + oy + w / 2], fill=umber)
+
+    def spray(x, y, a, turn, n, w, depth):
+        P = [(x, y)]
+        for i in range(n):
+            a += turn + rng.normal(0, .07)
+            x, y = x + math.cos(a) * 15, y + math.sin(a) * 15
+            P.append((x, y))
+            if i > 2 and rng.random() < .20:
+                leaves.append((x, y, a + rng.choice((-1, 1)) * rng.uniform(.6, 1.2), rng.uniform(26, 44)))
+            if depth and i == n // 2:
+                spray(x, y, a + rng.choice((-1, 1)) * .8, -turn * 1.2, int(n * .6), w * .75, 0)
+            if i > 3 and rng.random() < .07:
+                buds.append((x + rng.normal(0, 7), y + rng.normal(0, 7), rng.uniform(7, 11)))
+        stroke(P, w, 2.5)
+        flowers.append((x, y, rng.uniform(30, 44)))
+        if rng.random() < .55:
+            b = a + rng.choice((-1, 1)) * rng.uniform(.6, 1.3)
+            L_ = rng.uniform(44, 66)
+            x3, y3 = x + math.cos(b) * L_, y + math.sin(b) * L_
+            stroke([(x + (x3 - x) * t, y + (y3 - y) * t - 9 * math.sin(math.pi * t)) for t in np.linspace(0, 1, 6)], 2.6, 2.2)
+            flowers.append((x3, y3, rng.uniform(24, 34)))
+    for v, x0 in enumerate((150, 560, 930, 1350)):              # the climbing stems, closed on themselves over the repeat
+        c = [(rng.uniform(.4, 1) * (70, 42, 20)[k - 1], rng.uniform(0, 6.28), k) for k in (1, 2, 3)]
+        ys = np.linspace(0, H, 170)
+        P = [(x0 + sum(A * math.sin(2 * math.pi * k * y / H + q) for A, q, k in c), y) for y in ys]
+        stroke(P, 6.5, 6.5)
+        s = 1 if v % 2 else -1
+        for i in range(6 + 3 * v % 5, 170, 13):
+            x, y = P[i]
+            tx, ty = P[i - 1][0] - x, P[i - 1][1] - y
+            a = math.atan2(ty, tx) + s * rng.uniform(.55, .95)
+            spray(x, y, a, -s * rng.uniform(.035, .10), int(rng.integers(9, 17)), 4.6, rng.random() < .6)
+            s = -s
+            if rng.random() < .6:
+                leaves.append((x, y, a + 2.4 * s, rng.uniform(30, 48)))
     for x, y, a, L in leaves:
-        side = lambda s, ts: [(x + math.cos(a) * L * t - s * math.sin(a) * L * .23 * math.sin(math.pi * t) ** .8, y + math.sin(a) * L * t + s * math.cos(a) * L * .23 * math.sin(math.pi * t) ** .8) for t in ts]
+        side = lambda s, ts: [(x + math.cos(a) * L * t - s * math.sin(a) * L * .25 * math.sin(math.pi * t) ** .8, y + math.sin(a) * L * t + s * math.cos(a) * L * .25 * math.sin(math.pi * t) ** .8) for t in ts]
         P = side(1, np.linspace(0, 1, 9)) + side(-1, np.linspace(1, 0, 9))
-        c = tuple(int(v * rng.uniform(.85, 1.15)) for v in ((78, 80, 48), (66, 66, 44), (104, 82, 48))[rng.integers(3)])
+        c = ((116, 112, 74), (100, 96, 66), (134, 116, 78))[rng.integers(3)]
         for ox, oy in wrap:
-            d.polygon([(p + ox, q + oy) for p, q in P], fill=c); d.line([(p + ox, q + oy) for p, q in P + P[:1]], fill=(82, 72, 48), width=2); d.line([x + ox, y + oy, x + ox + math.cos(a) * L * .92, y + oy + math.sin(a) * L * .92], fill=(84, 76, 50), width=2)
+            d.polygon([(p + ox, q + oy) for p, q in P], fill=c); d.line([(p + ox, q + oy) for p, q in P + P[:1]], fill=(72, 62, 42), width=2); d.line([x + ox, y + oy, x + ox + math.cos(a) * L * .92, y + oy + math.sin(a) * L * .92], fill=(74, 66, 44), width=2)
     for x, y, q in buds:
         for ox, oy in wrap:
-            d.ellipse([x + ox - q, y + oy - q * 1.2, x + ox + q, y + oy + q], fill=(198, 128, 112), outline=(112, 60, 50), width=2)
+            d.ellipse([x + ox - q, y + oy - q * 1.2, x + ox + q, y + oy + q], fill=(192, 118, 104), outline=(98, 50, 42), width=2)
     for x, y, q in flowers:
-        a, col = rng.uniform(0, 6.28), [(192, 104, 94), (206, 132, 118), (172, 82, 76)][rng.integers(3)]
+        a, col = rng.uniform(0, 6.28), [(200, 128, 114), (212, 150, 134), (184, 108, 98)][rng.integers(3)]
         for ox, oy in wrap:
-            blossom(d, x + ox, y + oy, q, a, np.random.default_rng(int(x * 7 + y) % (1 << 31)), col, (122, 70, 58))
+            blossom(d, x + ox, y + oy, q, a, np.random.default_rng(int(x * 7 + y) % (1 << 31)), col, (98, 52, 44))
     a = np.asarray(im).astype(np.float32)
-    worn = smooth(.52, .74, noise(H, W, 26, rng, 5))[..., None]              # where the print has rubbed off
+    worn = smooth(.55, .76, noise(H, W, 26, rng, 5))[..., None]              # where the print has rubbed thin
     a = a * (1 - .22 * worn) + base * .22 * worn
-    st = smooth(.50, .80, noise(H, W, 4, rng, 6) * .6 + noise(H, W, 30, rng, 4, .05) * .4)[..., None]      # tea-coloured damp, drawn down by gravity
-    a = a * (1 - .26 * st) + np.array((168, 126, 78), np.float32) * .26 * st
-    fib = noise(H, W, 420, rng, 2, .5)[..., None] - .5
-    a = a * (1 + .34 * fib)
+    st = smooth(.52, .80, noise(H, W, 4, rng, 6) * .6 + noise(H, W, 30, rng, 4, .05) * .4)[..., None]      # tea-coloured damp, drawn down by gravity
+    a = a * (1 - .20 * st) + np.array((176, 134, 84), np.float32) * .20 * st
     for sx in (0, W // 2):                                                   # butt seams: a lit lip and a hair of shadow
         dx = (np.arange(W) - sx + W // 2) % W - W // 2
-        a = a * (1 - .34 * np.exp(-((dx - 1) / 1.6) ** 2) + .10 * np.exp(-((dx + 4) / 3.0) ** 2) - .05 * np.exp(-np.abs(dx) / 22.0))[None, :, None]
+        a = a * (1 - .30 * np.exp(-((dx - 1) / 1.6) ** 2) + .10 * np.exp(-((dx + 4) / 3.0) ** 2) - .06 * np.exp(-np.abs(dx) / 26.0))[None, :, None]
     save(a, "wallpaper")
 
 

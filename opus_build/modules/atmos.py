@@ -93,19 +93,19 @@ def plume(g, wx, side, seed, reach=1.0):
         el, az, v = (math.radians(r.gauss(30, 7)), math.radians(r.triangular(14, 66, 34)), r.triangular(2.2, 4.7, 3.3) * math.sqrt(reach)) if fan else (math.radians(r.triangular(6, 62, 22)), math.radians(r.triangular(8, 74, 38)), r.triangular(1.0, 3.3, 1.6) * math.sqrt(reach))
         return -v * math.cos(el) * math.cos(az), side * v * math.cos(el) * math.sin(az), v * math.sin(el)
     x0, y0 = wx - .14, side * .80
-    for i in range(int(8200 * reach)):
+    for i in range(int(15000 * reach)):
         vx, vy, vz = launch()
         t = 2 * vz / G * r.betavariate(1.25, 1.35)
         p = np.array((x0 + r.uniform(-.12, .10) + vx * t, y0 + r.uniform(-.06, .06) + vy * t, .008 + vz * t - G * t * t / 2))
         vel = np.array((vx, vy, vz - G * t))
-        d = vel * r.uniform(.006, .0165)                      # distance flown while the shutter is open
+        d = vel * r.choice((.0012, .0018, .0025, .0035, .0060))                      # distance flown while the shutter is open
         if p[2] < .006 or p[2] + d[2] < .004:
             continue
         a = np.cross(d, (0, 0, 1)); a /= max(np.linalg.norm(a), 1e-6); b = np.cross(d, a); b /= max(np.linalg.norm(b), 1e-9)
-        k = r.choice((.0007, .0009, .0011, .0014, .0019, .0028))
+        k = r.choice((.0006, .0008, .0010, .0013, .0017, .0024, .0034))
         q = p + d * .5
         g.add([p, q + a * k, q - a * k * .5 + b * k * .87, q - a * k * .5 - b * k * .87, p + d], [(0, 1, 2), (0, 2, 3), (0, 3, 1), (4, 2, 1), (4, 3, 2), (4, 1, 3)], sm, smooth=True)
-    for i in range(int(5 * reach) + 2):                      # veils
+    for i in range(int(11 * reach) + 3):                      # veils
         az, L, H = math.radians(r.uniform(8, 60)), r.uniform(.45, 1.05) * reach, r.uniform(.14, .36) * reach
         c, s = math.cos(az), math.sin(az)
         P = []
@@ -161,8 +161,8 @@ def steam(coll):
     """Thin plumes off every pot that lean with the draught as soon as they leave the lid, then roll out flat and drift
     along under the canvas; a wisp from the kettle in #408. Nothing stands up as a column in front of the menu."""
     cx, cy = W.CART_N
-    for i, (dx, dy, h, w, ang, sx, sy, mt) in enumerate(((-.10, .10, .90, 1.55, 20, .34, .10, "steam_vdb"), (-.46, .15, .72, 1.30, 140, .46, .06, "steam_vdb"), (.62, .20, .78, 1.15, 250, .22, .30, "steam_vdb_thin"),
-                                                         (.05, .02, 1.00, 1.70, 300, .62, .22, "steam_vdb_thin"), (.34, -.04, 1.00, 1.50, 80, .40, .46, "steam_vdb_thin"))):
+    for i, (dx, dy, h, w, ang, sx, sy, mt) in enumerate(((-.10, .10, .90, 1.55, 20, .10, .30, "steam_vdb"), (-.46, .15, .72, 1.30, 140, .30, .16, "steam_vdb"), (.62, .20, .60, 1.15, 250, -.10, .40, "steam_vdb_thin"),
+                                                         (.05, .02, .90, 1.70, 300, .20, .40, "steam_vdb_thin"), (.34, -.04, .70, 1.50, 80, -.10, .50, "steam_vdb_thin"))):
         plume_vdb(coll, f"STEAM_near_{i}", "smoke2" if i % 2 == 0 else "smoke", mt, T(cx + dx, cy + dy, .98) @ shear(sx, sy) @ S(w, w, 1) @ Rz(ang), h)
     for i, (dx, dy, z, ang, k, flat) in enumerate(((-.20, .20, 1.72, 22, 1.8, 1.8), (.15, .52, 1.96, 40, 1.7, 1.6), (.10, .30, 1.56, -8, 1.5, 1.7))):      # rolled out under the awning, drifting towards the road
         plume_vdb(coll, f"STEAM_near_bank_{i}", "smoke2" if i != 1 else "smoke", "steam_vdb_thin", T(cx + dx, cy + dy, z) @ Rz(ang) @ Ry(80) @ S(.75, flat, 1), k)
@@ -171,7 +171,7 @@ def steam(coll):
         plume_vdb(coll, f"STEAM_far_{i}", "smoke2" if i != 1 else "smoke", "steam_vdb" if i < 2 else "steam_vdb_thin", T(x, y, .98) @ shear(-.42 + .55 * (i == 2), -.30) @ S(w, w, 1) @ Rz(ang), h)
     plume_vdb(coll, "STEAM_far_bank", "smoke2", "steam_vdb_thin", T(fx - .1, fy - .35, 1.80) @ Rz(188) @ Ry(80) @ S(.75, 1.7, 1), 1.7)
     plume_vdb(coll, "STEAM_chestnut", "smoke2", "steam_vdb_thin", T(11.35, 2.24, 1.04) @ shear(-.10, .15) @ S(1.4, 1.4, 1), 1.2)
-    k = home_m() @ T(W.REAR[0] + .41, 4.405, W.HALL_Z + 1.031) @ Rz(240) @ T(.158, 0, .118)
+    k = home_m() @ T(W.REAR[0] + .41, W.STOVE_Y, W.HALL_Z + 1.031) @ Rz(240) @ T(.158, 0, .118)
     plume_vdb(coll, "STEAM_kettle", "smoke2", "steam_vdb_thin", k @ shear(.22, .05) @ S(.55, .55, 1), .42)
 
 
