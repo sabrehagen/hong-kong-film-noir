@@ -1,0 +1,225 @@
+"""Overhead neon canopy. Signs are solved from the hero compositions (Gold
+pixel -> world plane) so one physical set serves every shot. All plumb: only a
+heading is ever given, never pitch or roll.
+
+海鮮酒家 / JENEY LOBSTER SEAFOOD exists exactly once, far side, single-sided.
+"""
+import math, random
+import bpy
+import numpy as np
+from mathutils import Matrix, Vector
+from core import world as W
+from core.geo import Geo, T, Rx, Ry, Rz, S, frame
+from core.kit import Parts, cable, place, sign, spec, truss
+from core.mats import M
+
+SEAFOOD = dict(loc=(2.25, 12.20, 4.36), face=-113.0, k=.87)
+
+
+def bat(s=1.0):
+    """Symmetric bat outline in XY, wingspan 2*s."""
+    h = [(0, .20), (.05, .30), (.085, .21), (.13, .15), (.22, .20), (.36, .33), (.58, .40), (.80, .34), (.94, .17), (1.0, -.10), (.88, -.02), (.76, -.06), (.70, -.20), (.60, -.08), (.48, -.09), (.40, -.24), (.32, -.10), (.20, -.10), (.10, -.20), (.0, -.36)]
+    return [(x * s, y * s) for x, y in h] + [(-x * s, y * s) for x, y in h[::-1][1:-1]]
+
+
+def smooth(P, n=6):
+    """Closed Catmull-Rom."""
+    P = np.array(P); k = len(P); out = []
+    for i in range(k):
+        a, b, c, d = P[i - 1], P[i], P[(i + 1) % k], P[(i + 2) % k]
+        for t in np.linspace(0, 1, n, endpoint=False):
+            out.append(tuple(.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3)))
+    return out
+
+
+def ring(r, n=48):
+    return [(r * math.cos(a), r * math.sin(a)) for a in np.linspace(0, 2 * math.pi, n, endpoint=False)]
+
+
+def ngaap_tubes(g, x, y, k):
+    s = spec("ngaap")
+    for t in s["tubes"]:
+        g.tube([(x + a * k, y + b * k, .05) for a, b in t["p"]], .0085, M("neon_red"), 6, closed=True)
+
+
+def coin():
+    """Hammered gilt coin, cash-coin boss and a red bent-tube bat."""
+    g = Geo()
+    gl = M("gold_leaf")
+    R = .82
+    g.lathe([(.0001, 0), (R - .07, .0), (R - .05, .035), (R, .04), (R + .02, 0), (R + .02, -.16), (.0001, -.16)], gl, 64)
+    g.tube([(x, y, .07) for x, y in ring(R - .015, 64)], .010, M("neon_gold"), 7, closed=True)
+    cy = -.34
+    g.lathe([(.0001, .03), (.25, .03), (.27, .055), (.31, .055), (.325, .03), (.33, 0)], gl, 44, T(0, cy, 0))
+    g.box((0, cy, .045), (.17, .17, .03), M("trim_black")); 
+    for q in range(4):
+        g.box((0, .115, .052), (.20, .022, .02), gl, T(0, cy, 0) @ Rz(90 * q))
+        a = math.pi / 2 * q
+        for d in (-.03, 0, .03):
+            g.box((.19 * math.cos(a) + (0 if q % 2 == 0 else d), cy + .19 * math.sin(a) + (d if q % 2 == 0 else 0), .05), (.055 if q % 2 == 0 else .012, .012 if q % 2 == 0 else .055, .02), gl)
+    B = smooth(bat(.74), 5)
+    B = [(x, y + .26) for x, y in B]
+    g.prism([p for p in B][::-1] if sum(B[i][0] * B[(i + 1) % len(B)][1] - B[(i + 1) % len(B)][0] * B[i][1] for i in range(len(B))) < 0 else B, .035, M("taxi_red"))
+    g.tube([(x, y, .055) for x, y in B], .0105, M("neon_red"), 7, closed=True)
+    for sx in (-1, 1):                                       # wing bones, eyes
+        g.tube([(sx * .10, .38, .055), (sx * .30, .40, .055), (sx * .52, .22, .055)], .006, M("neon_red"), 5)
+        g.tube([(sx * .16, .36, .055), (sx * .34, .34, .055), (sx * .36, .17, .055)], .006, M("neon_red"), 5)
+    return g
+
+
+def gourd(k=1.0):
+    """押 inside the pawnbroker's gourd: green double border on a dark board."""
+    g = Geo()
+    out = [(0, .86), (.13, .83), (.17, .72), (.10, .62), (.13, .55), (.34, .54), (.60, .50), (.66, .34), (.58, .20), (.60, -.05), (.56, -.36), (.40, -.60), (.18, -.72), (0, -.75)]
+    P = smooth([(x * k, y * k) for x, y in out] + [(-x * k, y * k) for x, y in out[::-1][1:-1]], 6)
+    A = sum(P[i][0] * P[(i + 1) % len(P)][1] - P[(i + 1) % len(P)][0] * P[i][1] for i in range(len(P)))
+    P = P if A > 0 else P[::-1]
+    big = [(x * 1.07, y * 1.06) for x, y in P]
+    g.prism(big, .16, M("steel_case"), T(0, 0, -.16))
+    g.prism([(x * 1.03, y * 1.03) for x, y in P], .006, M("board_paint"))
+    for q in (1.0, .93):
+        g.tube([(x * q, y * q, .055) for x, y in P], .0095, M("neon_green"), 7, closed=True)
+    ngaap_tubes(g, 0, -.12 * k, .92 * k)
+    return g
+
+
+def bat_ring(wing=.72, r=.44, col="gold", bcol="red"):
+    """Bat over a ringed 押: the alley-mouth and corridor pawn signs."""
+    g = Geo()
+    g.lathe([(.0001, 0), (r + .05, 0), (r + .06, -.03), (r + .06, -.13), (.0001, -.13)], M("board_paint"), 48)
+    for q in (r, r - .045):
+        g.tube([(x, y, .05) for x, y in ring(q, 56)], .0088, M("neon_" + col), 7, closed=True)
+    for a in range(36):
+        t = 2 * math.pi * a / 36
+        g.lathe([(.0001, .012), (.009, .006), (.010, 0)], M("neon_gold"), 6, T((r + .032) * math.cos(t), (r + .032) * math.sin(t), .0))
+    ngaap_tubes(g, 0, 0, r * 1.32)
+    B = [(x, y + r + .26 * wing / .72) for x, y in smooth(bat(wing), 5)]
+    A = sum(B[i][0] * B[(i + 1) % len(B)][1] - B[(i + 1) % len(B)][0] * B[i][1] for i in range(len(B)))
+    g.prism(B if A > 0 else B[::-1], .05, M("board_paint"), T(0, 0, -.06))
+    g.tube([(x, y, .05) for x, y in B], .0095, M("neon_" + bcol), 7, closed=True)
+    for sx in (-1, 1):
+        for dx, dy, ex, ey in ((.18, .14, .58, .05), (.22, .08, .38, .0)):
+            y0 = r + .26 * wing / .72
+            g.tube([(sx * .10 * wing, y0 + .14 * wing, .05), (sx * (dx + ex) / 2 * wing, y0 + (.30) * wing, .05), (sx * ex * wing, y0 + ey * wing, .05)], .006, M("neon_" + bcol), 5)
+    return g
+
+
+def hang(coll, name, me, loc, face, wall_y=None, w=1.0, h=1.0, dbl=True, k=1.0):
+    """Place a sign and carry it on lattice arms back to its own building."""
+    o = place(me, "SIGN_" + name, coll, loc, face)
+    o.matrix_world = o.matrix_world @ S(k)
+    if wall_y is None:
+        return o
+    g = Geo()
+    m = o.matrix_world
+    s = 1 if wall_y > loc[1] else -1
+    for zz in ((h * .42, -h * .42) if dbl else (h * .5 + .12,)):
+        for xx in (-w * .38, w * .38):
+            a = m @ Vector((xx, zz, -.30))
+            if abs(wall_y - a.y) > .25:
+                truss(g, a, (a.x, wall_y, a.z), .22, None, "steel_rust", .017)
+    a, b = m @ Vector((-w * .5, h * .5 + .10, -.16)), m @ Vector((w * .5, h * .5 + .10, -.16))
+    truss(g, a, b, .18, None, "steel_rust", .015)
+    for xx in (-w * .45, w * .45):                           # guy rods to the wall above
+        a = m @ Vector((xx, h * .5, -.16))
+        g.cyl(a, (a.x + .3 * (1 if xx < 0 else -1), wall_y, a.z + abs(wall_y - a.y) * .8 + .4), .009, M("steel_dark"), 6)
+        c = m @ Vector((xx, -h * .5, -.16))
+        g.cyl(a, c, .02, M("steel_rust"), 6)
+    g.obj("TRUSS_" + name, coll)
+    return o
+
+
+def solve(frame_no, px, py, axis, v):
+    return W.unproject(frame_no, px, py, axis, v)[0]
+
+
+def build(coll):
+    parts = Parts()
+    YF = W.WALL_F
+    me = lambda n, d=.26, **k: parts.get(("s", n), lambda: sign(n, d, **k).mesh("sign_" + n, 35))
+    # --- the hero, once -----------------------------------------------------
+    hang(coll, "SEAFOOD_JENEY_LOBSTER", me("seafood", .34), SEAFOOD["loc"], SEAFOOD["face"], YF, 4.6, 1.95, k=SEAFOOD["k"])
+    # --- Shot 03 canyon, far side buildings -------------------------------------
+    for n, px, py, y, face, dy in (("kamwah_big", 292, 372, 11.6, -55, 0), ("siumei_v", 430, 150, 12.3, -62, 0), ("wingon_v", 588, 366, 12.0, -78, 0),
+                                   ("bank_v", 1165, 285, 12.2, -112, 0), ("mingwah_l", 1435, 175, 12.3, -112, 0), ("clock_l", 1115, 520, 12.0, -100, 0)):
+        p = solve(860, px, py, 1, y)
+        s = spec(n)
+        hang(coll, n, me(n, .30), p, face, YF, s["w"], s["h"], dbl=s["h"] < 1.5, k=.88 if n == "kamwah_big" else 1)
+    hang(coll, "ice_l", me("ice_l", .28), (-3.55, 12.5, 4.72), -72, YF, 1.75, 1.0)
+    p = solve(860, 760, 268, 1, 11.9)
+    hang(coll, "pawn_coin", coin().mesh("pawn_coin", 35), p, -92, YF, 1.5, 1.5)
+    q = (p[0], p[1], p[2] - 1.68)
+    place(gourd(.86).mesh("pawn_gourd", 35), "SIGN_pawn_gourd", coll, q, -92)
+    g = Geo()
+    for sx in (-.3, .3):
+        g.cyl((p[0] + sx, p[1] + .1, p[2] - .6), (p[0] + sx, p[1] + .1, p[2] - 1.3), .012, M("steel_dark"), 6)
+    # --- alley mouth pawn sign, Shots 01 and 04 --------------------------------------
+    place(bat_ring(.66, .40).mesh("pawn_alley", 35), "SIGN_pawn_alley", coll, (-1.42, 12.55, 4.52), -90)
+    for zz in (4.52, 5.05):
+        g.tube([(W.ALLEY[0], 12.75, zz), (W.ALLEY[1], 12.75, zz)], .022, M("steel_rust"), 8)
+        for x in W.ALLEY:
+            g.tube([(x, 12.75, zz), (x, YF, zz)], .022, M("steel_rust"), 8)
+    for i in range(6):
+        x = W.ALLEY[0] + .54 * i
+        g.cyl((x, 12.75, 4.52 + .53 * (i % 2)), (x + .54, 12.75, 4.52 + .53 * ((i + 1) % 2)), .012, M("steel_rust"), 5)
+    g.obj("CANOPY_frames", coll)
+    # --- corridor: Shots 05 and 06 ----------------------------------------------------
+    for n, fr, px, py, x, face, wy, k in (("gdragon", 1150, 250, 158, 9.6, -145, YF, .90), ("kamwah05", 1150, 706, 226, 18.0, 180, YF, 1), ("wingon05", 1150, 968, 128, 22.0, 180, W.WALL_N, 1),
+                                          ("ice05", 1150, 1186, 104, 12.0, 180, W.WALL_N, .67), ("siumei05", 1150, 1127, 214, 13.6, 180, W.WALL_N, 1), ("clock05", 1150, 1513, 74, 3.4, 178, W.WALL_N, .56)):
+        p = solve(fr, px, py, 0, x)
+        s = spec(n)
+        hang(coll, n, me(n, .24), p, face, wy, s["w"], s["h"], k=k)
+    p = solve(1150, 553, 146, 0, 13.0)
+    hang(coll, "pawn_corridor", bat_ring(.78, .60, "gold", "gold").mesh("pawn_corridor", 35), p, 180, YF, 1.0, .6)
+    p = solve(1260, 50, 138, 0, 14.5)
+    hang(coll, "pawn_shield", gourd(.85).mesh("pawn_shield", 35), p, 180, YF, 1.0, 1.2)
+    # --- cross-street signs slung over the near lane; the kerb look-down catches them in the film
+    g = Geo()
+    truss(g, (-6.6, 6.85, 7.85), (7.0, 6.85, 7.85), .26, None, "steel_rust", .018)
+    for x in (-6.4, .58, 6.8):
+        g.cyl((x, 6.85, 7.95), (x, YF, 10.4), .012, M("steel_dark"), 6); truss(g, (x, 6.85, 7.85), (x, YF, 7.85), .24, None, "steel_rust", .015)
+    g.obj("GANTRY", coll)
+    for n, x, z, k in (("kamwah05", -1.95, 7.05, 1.0), ("siumei05", 1.05, 7.0, 1.05)):
+        o = place(me(n, .24), "SIGN_gantry_" + n, coll, (x, 6.70, z), -90); o.matrix_world = o.matrix_world @ S(k)
+    place(parts.get("gourd_g", lambda: gourd(1.15).mesh("pawn_gantry", 35)), "SIGN_gantry_pawn", coll, (2.75, 6.45, 7.25), -90)
+    # --- receding corridor and lane signage (shared meshes): depth sparkle and wet-road streaks
+    r = random.Random(41)
+    pool = {0: ("far_hotel", "far_sauna", "far_noodle"), 1: ("far_mahjong", "far_tea", "far_salon")}
+    x = 25.0
+    for i in range(26):                                      # each business stays on its own side of the road
+        side = i % 2
+        n = pool[side][(i // 2) % 3]
+        y = r.uniform(8.6, 12.2) if side else r.uniform(1.9, 3.9)
+        o = place(me(n, .24), "SIGN_" + n, coll, (x, y, r.uniform(3.4, 8.2)), 180)
+        o.matrix_world = o.matrix_world @ S(r.uniform(.9, 1.35))
+        x += r.uniform(1.4, 2.5)
+    for n, x, y, z, k in (("far_mahjong", -1.9, 19.0, 3.7, .55), ("far_salon", -.65, 22.5, 4.3, .55), ("far_tea", -2.0, 26.0, 3.7, .62), ("far_mahjong", -.75, 32.5, 3.6, .75), ("far_salon", -1.5, 38.0, 4.2, .8)):
+        o = place(me(n, .24), "SIGN_lane_" + n, coll, (x, y, z), -90); o.matrix_world = o.matrix_world @ S(k)
+    # --- bracing and cable tangle ------------------------------------------------------
+    g = Geo()
+    r = random.Random(12)
+    for i in range(11):
+        z = r.uniform(5.2, 12.5)
+        x = r.uniform(-4.5, 6)
+        truss(g, (x, YF, z), (x + r.uniform(-.6, .6), YF - r.uniform(1.2, 2.6), z), .20, None, "steel_rust", .015)
+    for i in range(44):
+        x, z = r.uniform(-8, 9), r.uniform(5.0, 13)
+        a = (x, YF - r.uniform(.1, 1.8), z)
+        b = (x + r.uniform(-5, 5), YF - r.uniform(.1, 1.8), z + r.uniform(-1.4, 1.4))
+        cable(g, a, b, r.uniform(.1, .8), r.choice((.007, .010, .014)))
+    for i in range(16):                                      # across the road
+        x, z = r.uniform(-7, 40), r.uniform(8.0, 13)
+        cable(g, (x, YF, z), (x + r.uniform(-4, 4), W.WALL_N, z + r.uniform(-1, 1)), r.uniform(.5, 1.4), .010, n=22)
+    for i in range(16):
+        x, z = r.uniform(3, 40), r.uniform(4.6, 9)
+        cable(g, (x, W.WALL_N + r.uniform(.1, 1.4), z), (x + r.uniform(2, 7), W.WALL_N + r.uniform(.1, 1.4), z + r.uniform(-.8, .8)), r.uniform(.1, .5), .010)
+    # bamboo scaffold poles by the corridor flank
+    for i in range(7):
+        x = 7.2 + i * 1.15
+        g.cyl((x, W.WALL_N + .5, 3.4), (x + .1, W.WALL_N + .5, 11), .022, M("steel_dark"), 6)
+    for z in np.arange(3.6, 11, 1.1):
+        g.cyl((6.8, W.WALL_N + .53, z), (14.6, W.WALL_N + .53, z + .05), .020, M("steel_dark"), 6)
+    # street lamp standard in the corridor
+    g.cyl((13.3, 4.0, 0), (13.3, 4.0, 8.9), .055, M("pipe_grey"), 12, r2=.040); g.lathe([(.12, 0), (.10, .3), (.06, .36)], M("pipe_grey"), 16, T(13.3, 4.0, 0))
+    g.tube([(13.3, 4.0, 8.8), (13.3, 4.6, 9.1), (13.3, 5.6, 9.1)], .035, M("pipe_grey"), 8); g.box((13.3, 5.8, 9.08), (.22, .55, .10), M("bulb_far"), bev=.02)
+    g.obj("CANOPY_steel_cables", coll)
