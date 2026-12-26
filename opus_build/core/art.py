@@ -89,7 +89,7 @@ def draw_clock(img, c, r, dark=True):
     x, y = c
     d.ellipse([x - r, y - r, x + r, y + r], fill=(60, 44, 24))
     r2 = r * 0.92
-    d.ellipse([x - r2, y - r2, x + r2, y + r2], fill=(240, 224, 180))
+    d.ellipse([x - r2, y - r2, x + r2, y + r2], fill=(214, 190, 134))
     for i in range(60):
         a = np.pi * i / 30
         s, w = (0.84, 3) if i % 5 == 0 else (0.87, 1)
@@ -163,10 +163,7 @@ def make(name, s):
             p2 = 1400 / s["w"]
             mm = cv2.GaussianBlur(rows_mask(s, r, p2), (0, 0), 1.2)
             lit_ = (mm > 118).astype(np.uint8)
-            dt = cv2.GaussianBlur(cv2.distanceTransform(lit_, cv2.DIST_L2, 5) / p2, (0, 0), 1.0)
             cs = list(cv2.findContours(lit_, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE)[0])
-            if big:                                           # a second run of tube inside every stroke that has room for it
-                cs += [c for c in cv2.findContours((dt > .034).astype(np.uint8), cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE)[0] if len(c) > 60]
             for c in cs:
                 c = c[:, 0].astype(np.float64)
                 if len(c) < 24:

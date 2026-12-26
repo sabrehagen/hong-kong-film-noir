@@ -168,12 +168,13 @@ for f in (W.INTERIOR[3], W.SHOTS[0], W.SHOTS[2], W.SHOTS[3]):
     check(f"f{f:04d} whole sign face open to the eye (100 %)", clear == n_, f"{clear}/{n_}")
     check(f"f{f:04d} sign fully in frame, English line unobstructed", box[0] > 0 and box[1] < 1 and box[2] > 0 and box[3] < 1 and hit == tot,
           f"x {box[0]:.3f}-{box[1]:.3f} y {box[2]:.3f}-{box[3]:.3f} visible {hit}/{tot}")
+from core.kit import ART_K, TUBE_R
 from post.grade import read_image
 art = read_image(f"{paths.TEX}/sign_seafood.png")[..., :3] @ np.array((.2126, .7152, .0722))
 rows_ = np.where((art > .40).sum(1) > 6)[0]                  # cream English lettering
-low_text = sp["h"] / 2 - (rows_.max() + 1) / art.shape[0] * sp["h"]
+low_text = (.5 - (rows_.max() + 1) / art.shape[0]) * sp["h"] * ART_K[1]      # the artwork quad is inset inside its tray
 bd = sp["border"]
-tube = -sp["h"] / 2 + bd["inset"] + (bd["n"] - 1) * .042 + .0088
+tube = -sp["h"] / 2 + bd["inset"] + (bd["n"] - 1) * .042 + TUBE_R      # crown of the innermost green tube
 info["english_to_tube_gap_mm"] = round(float(low_text - tube) * mw.to_scale().x * 1000, 1)
 check("JENEY LOBSTER SEAFOOD clears the lower green tube", info["english_to_tube_gap_mm"] > 25, f"{info['english_to_tube_gap_mm']} mm")
 gd = [o for o in obs if o.name.startswith("SIGN_gdragon")]

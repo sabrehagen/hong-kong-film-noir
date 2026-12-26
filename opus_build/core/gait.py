@@ -146,7 +146,8 @@ def plan():
     K = W.cam_keys()
     k = [r[0] for r in K]
     x, y, z, ro = (_smooth(_hermite(fr, k, [r[i] for r in K]), 2.4) for i in (1, 2, 3, 6))
-    hd, pt = (_smooth(_gaze(fr, k, [r[i] for r in K]), 1.7) for i in (4, 5))
+    glance = lambda v, G: np.where((fr >= G[0][0]) & (fr <= G[-1][0]), _hermite(fr, *zip(*G)), v)
+    hd, pt = (_smooth(glance(_gaze(fr, k, [r[i] for r in K]), W.GLANCE[n]), 1.7) for i, n in ((4, "heading"), (5, "pitch")))
     turn = np.gradient(hd)                                   # big turns arc: the head dips and tips into them
     pt = pt - 1.1 * np.clip(np.abs(turn) / 4, 0, 1) * (np.abs(turn) > .4)
     ro = ro - .7 * np.clip(turn / 4, -1, 1)

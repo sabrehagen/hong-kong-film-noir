@@ -47,16 +47,29 @@ def tube_supports(g, pts, z, m, r=.009, step=.42):
         g.lathe([(r * 1.35, -.003), (r * 1.35, .003)], M("alu"), 8, T(x, y, z) @ Rx(90))
 
 
-def electrodes(g, pts, r, z):
-    """Where a tube ends: two blacked-out returns diving through porcelain housings into the box."""
-    P = np.array(pts, float)
-    d = P[1] - P[0]
-    d = d / max(np.linalg.norm(d), 1e-6)
-    a = np.array((*P[0][:2], z))
-    for s in (-1, 1):
-        q = a + np.array((d[0], d[1], 0)) * (.030 * s)
-        g.tube([tuple(q + np.array((d[0], d[1], 0)) * (.034 * s)), tuple(q), tuple(q - np.array((0, 0, z * .5)))], r * 1.22, M("trim_black"), 7)
-        g.lathe([(r * 2.4, .0), (r * 2.4, .008), (r * 1.7, .014), (.0001, .014)], M("enamel_cream"), 10, T(q[0], q[1], .002))
+ART_K, TUBE_R = (.985, .97), .0118                          # artwork quad inside its tray, border tube radius (checks/audit.py measures with these)
+
+
+def channel_letters(g, tubes, z0, d, k=1.0, at=(0, 0), M_=None):
+    """Red-flashed acrylic channel letters: every stroke is a shallow lit tray standing off the board, closed at the face,
+    with the bent tube run round its rim. Holes come from the nesting of the contours."""
+    L = [np.array(t["p"], float) * k + np.array(at) for t in tubes]
+    def inside(p, q):
+        x, y = q[:, 0], q[:, 1]
+        x1, y1 = np.roll(x, -1), np.roll(y, -1)
+        c = ((y > p[1]) != (y1 > p[1])) & (p[0] < (x1 - x) * (p[1] - y) / np.where(y1 == y, 1e-9, y1 - y) + x)
+        return c.sum() % 2 == 1
+    area = [float((q[:, 0] * np.roll(q[:, 1], -1) - np.roll(q[:, 0], -1) * q[:, 1]).sum()) / 2 for q in L]
+    par = [[j for j in range(len(L)) if j != i and abs(area[j]) > abs(area[i]) and inside(q[0], L[j])] for i, q in enumerate(L)]
+    for i, q in enumerate(L):
+        if len(par[i]) % 2:
+            continue
+        holes = [L[j] for j in range(len(L)) if i in par[j] and len(par[j]) == len(par[i]) + 1]
+        ccw = lambda a, s=1: [tuple(v) for v in (a if (a[:, 0] * np.roll(a[:, 1], -1) - np.roll(a[:, 0], -1) * a[:, 1]).sum() * s > 0 else a[::-1])]
+        c = tubes[i]["c"]
+        g.prism(ccw(q), d, M("letter_" + c), (M_ or Matrix()) @ T(0, 0, z0), [ccw(h, -1) for h in holes], side=M(f"letter_{c}_side"), back=False)
+    for t, q in zip(tubes, L):
+        g.tube([(x, y, z0 + d + .0075) for x, y in q], max(.0042, t["r"] * .82 * min(1, k * 1.05)), M("neon_" + t["c"]), 7, closed=True, M=M_)
 
 
 def sign(name, depth=.26, double=False, casing="steel_case", tubes=True, back=True):
@@ -67,7 +80,7 @@ def sign(name, depth=.26, double=False, casing="steel_case", tubes=True, back=Tr
     g = Geo()
     ca, fr = M(casing), M("steel_rust")
     g.box((0, 0, -depth / 2 - .004), (w, h, depth), ca, bev=.012)
-    q = lambda z, sx: [(-sx * w / 2 * .985, -h / 2 * .97, z), (sx * w / 2 * .985, -h / 2 * .97, z), (sx * w / 2 * .985, h / 2 * .97, z), (-sx * w / 2 * .985, h / 2 * .97, z)]
+    q = lambda z, sx: [(a * sx * w / 2 * ART_K[0], b * h / 2 * ART_K[1], z) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
     g.quad(*q(.002, 1), M("sg_" + name))
     if double:
         g.quad(*q(-depth - .010, -1), M("sg_" + name))
@@ -90,18 +103,12 @@ def sign(name, depth=.26, double=False, casing="steel_case", tubes=True, back=Tr
     if tubes and (s["tubes"] or s["border"]):
         for sd in ((1,) if not double else (1, -1)):
             Mx = Matrix() if sd > 0 else T(0, 0, -depth - .008) @ Ry(180)
-            for t in s["tubes"]:
-                z = .036
-                g.tube([(x, y, z) for x, y in t["p"]], t["r"] * 1.6, M("neon_" + t["c"]), 8, closed=True, M=Mx)
-                if sd > 0 and h > .8:
-                    g.M = g.M @ Mx
-                    electrodes(g, t["p"], t["r"], z)
-                    tube_supports(g, [(x, y) for x, y in t["p"]], z, M("glass_post"), t["r"], .38)
+            channel_letters(g, s["tubes"], -.002, .050 if h > .8 else .030, M_=Mx)
             b = s["border"]
             if b:
                 for i in range(b["n"]):
                     P = octagon(w, h, b["step"], b["inset"] + i * .042)
-                    g.tube([(x, y, .040) for x, y in P], .0118, M("neon_" + b["c"]), 7, closed=True, M=Mx)
+                    g.tube([(x, y, .040) for x, y in P], TUBE_R, M("neon_" + b["c"]), 7, closed=True, M=Mx)
                     tube_supports(g, P + P[:1], .04, M("glass_post"))
             if sd > 0:                                        # pop rivets round the tray and down its seams
                 rv = M("rivet")
@@ -367,21 +374,40 @@ def shopfront(name, coll, Mw, w, h=2.75, depth=2.2, style="goods", seed=0, wall=
         g.box((x, depth * .45, h - .06), (1.1, .07, .05), M("tube_cool" if style in ("goods", "phone") else "tube_warm"))
     if style in ("goods", "phone"):
         gd = M("goods_lit")
-        for back, y0 in ((True, depth - .32),):
-            for z in np.arange(.25, h - .35, .36):
-                g.box((w / 2, y0 + .12, z), (w * .97, .30, .025), M("alu"))
-                g.box((w / 2, y0 - .034, z - .004), (w * .97, .006, .034), M("food_white"))      # price rail
-                x, left = .08, 0
-                while x < w - .15:
-                    if left <= 0:                             # facings: the same product two to six abreast
-                        left, u, v = r.randrange(2, 7), r.randrange(16) / 16, r.randrange(8) / 8
-                        fw, fh, y = r.uniform(.055, .13), r.uniform(.13, .29), y0 + r.uniform(0, .05)
-                    left -= 1
-                    bw, bh = fw, fh
-                    if r.random() < .95:
-                        g.box((x + bw / 2, y + .10, z + .014 + bh / 2), (bw, .16, bh), cw)
-                        g.quad((x, y + .018, z + .014), (x + bw, y + .018, z + .014), (x + bw, y + .018, z + .014 + bh), (x, y + .018, z + .014 + bh), gd, ((u, v), (u + 1 / 16, v), (u + 1 / 16, v + 1 / 8), (u, v + 1 / 8)))
-                    x += bw + (r.uniform(.002, .006) if left else r.uniform(.012, .05))
+        y0 = depth - .32
+        edges = [.02]
+        while edges[-1] < w - .6:                             # bays of different width, each shelved to its own heights
+            edges.append(edges[-1] + r.choice((.72, .84, .96, 1.10)))
+        edges[-1] = w - .02
+        for xa, xb in zip(edges, edges[1:]):
+            g.box((xa, y0 + .11, h / 2), (.028, .30, h), M("alu"))
+            z = r.uniform(.12, .30)
+            while z < h - .30:
+                gap = r.choice((.24, .28, .33, .38, .46))
+                g.box(((xa + xb) / 2, y0 + .12, z), (xb - xa - .006, .30, .022), M("alu"))
+                for q in range(int((xb - xa) / .16)):         # price tickets, not a white stripe
+                    if r.random() < .7:
+                        tx = xa + .05 + q * .16 + r.uniform(0, .05)
+                        g.box((tx + .02, y0 - .034, z - .002), (.045, .004, .026), M("food_white"))
+                x = xa + .03
+                while x < xb - .05:
+                    if r.random() < .10:                      # somebody bought the last one
+                        x += r.uniform(.05, .16); continue
+                    left, u, v = r.choice((1, 1, 2, 2, 3, 4)), r.randrange(16) / 16, r.randrange(8) / 8
+                    bw, bh, yq = r.uniform(.045, .15), min(gap - .05, r.uniform(.07, .30)), y0 + r.uniform(0, .07)
+                    st = r.choice((1, 1, 1, 2, 3)) if bh < gap * .42 else 1
+                    for _ in range(left):
+                        if x + bw > xb - .02:
+                            break
+                        for lv in range(st):
+                            zb, dy = z + .013 + lv * (bh + .001), yq + r.uniform(0, .012)
+                            if zb + bh > z + gap - .02:
+                                break
+                            g.box((x + bw / 2, dy + .08, zb + bh / 2), (bw, .13, bh), cw)
+                            g.quad((x, dy + .012, zb), (x + bw, dy + .012, zb), (x + bw, dy + .012, zb + bh), (x, dy + .012, zb + bh), gd, ((u, v), (u + 1 / 16, v), (u + 1 / 16, v + 1 / 8), (u, v + 1 / 8)))
+                        x += bw + r.uniform(.001, .005)
+                    x += r.uniform(.004, .030)
+                z += gap
         for k in range(int(w / 1.4)):                        # counters / gondolas behind the glass
             x0 = .15 + k * 1.4
             g.box((x0 + .55, .62, .45), (1.1, .42, .86), M("alu"), bev=.01)

@@ -36,8 +36,8 @@ HALL_N = -0.38                        # papered partition that makes the foyer a
 PORCH_X = (-1.22, 0.10)               # clear width of the street door as Shot 06 sees it, narrower than the opening the hall needs
 SETS = ((874, 894), (1584, 1604))     # porch front, right-hand steps and crates change over while he looks up at the signs, and back once he is indoors
 RAIL_IN = (1190, 1206)                # the kerb guardrail of Shot 06 rises while he glances round at the door of #408
-FLY = ((438, 448), (1692, 1706), 3.0)  # it is a flown set wall: up while he glances at the key dish, down again while he is in the window room
-FLOWN = {"HALL_partition": FLY[:2], "HALL_street_neon": ((438, 449),), "HALL_guardrail": (RAIL_IN,)}      # everything else called HALL_* moves in SETS
+FLY = ((439, 448), (1692, 1706), 3.0)  # it is a flown set wall: up while he glances at the key dish, down again while he is in the window room
+FLOWN = {"HALL_partition": FLY[:2], "HALL_street_neon": FLY[:1], "HALL_guardrail": (RAIL_IN,)}      # everything else called HALL_* moves in SETS
 STEPS = (-1.24, 1.72)                 # stone steps, extent along the wall (frontage u)
 SEAT = dict(hip=(1.70, 1.42, .50), feet=(2.25, .125), stool=.205, back=(2.06, .115), draw=((133, 147), (141, 156)), rise=(152, 206), sit=(1748, 1786), centre=(1.665, 1.42))
 # eyes: (first frame of closing, frames to close, frames held, frames to open); none within 12 frames of a hero beat
@@ -60,9 +60,12 @@ def home(x, y, z=0.0):
     return door(-x, -y, z)
 
 
+CORR = 53.0                                                   # the common corridor leaves the foyer on this bias
+
+
 def corridor(s):
     """Middle of the diagonal common corridor, s metres in (interior x, y)."""
-    c, q = math.cos(math.radians(46)), math.sin(math.radians(46))
+    c, q = math.cos(math.radians(CORR)), math.sin(math.radians(CORR))
     return HALL_X[0] - .10 - q * s + c * .50, 1.05 + c * s + q * .50
 
 
@@ -104,7 +107,7 @@ CAM = [
     (237,  *_h(2.44, 2.40, 1.62), _n + 146, -5.0, 0.0),
     (263,  *_h(2.72, 3.60, 1.62), _n + 184, -4.0, 0.0),
     (296, *_h(2.36, 5.25, 1.62), _n + 243, -4.0, 0.0),
-    (328, *_h(1.52, 6.80, 1.61), _n + 300, -5.0, 0.0),
+    (328, *_h(1.52, 6.80, 1.61), _n + 302, -5.0, 0.0),
     (355,  *_h(0.58, 7.05, 1.55), _n + 354.5, -5.4, 0.0),
     (387,  *_h(0.45, 5.70, 1.58), _n + 359, -6.0, 0.0),
     (420,  *_h(0.35, 4.20, 1.52), _n + 360, -7.4, 0.0),
@@ -155,6 +158,11 @@ CAM = [
     (1786, *_h(1.42, 1.42, 1.12), _n + 90, -8.0, 0.0),
     (1800, *_h(1.415, 1.42, 1.115), _n + 91, -11.0, 0.0),
 ]
+
+
+# the glance at the key dish turns the head on its own clock, slower than the body walks and clear of both stills: (frame, value)
+GLANCE = {"heading": [(416, _n + 360), (424, _n + 360), (440, _n + 408.5), (449, _n + 407.5), (464, _n + 358.2), (474, _n + 358.2)],
+          "pitch": [(416, -7.4), (427, -7.4), (441, -38.0), (448, -37.5), (462, -6.8), (474, -6.8)]}
 
 
 def cam_at(frame):

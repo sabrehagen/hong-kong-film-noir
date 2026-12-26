@@ -13,9 +13,9 @@ METER_TARGET, METER_GAIN = .121, .55
 EV = .12
 GRAIN = .0064                                                 # display units at the lower mids
 # colour timing: (frame, exposure trim in stops, shadow lift 0..1, lamplight warmth 0..1), eased between keys; PUNCH is print contrast on its own keys
-PUNCH = [(1, 1.1), (330, .50), (362, .45), (405, 1.7), (428, 1.7), (470, -.35), (540, .50), (744, .75), (906, .55), (1060, .55), (1150, .60), (1260, .70), (1500, .5), (1800, .6)]
-TIMING = [(1, -.98, 1.1, 1.4), (100, -1.04, 1.1, 1.4), (240, -.60, .9, 1.5), (330, -.80, 1.0, 1.4), (362, -.80, 1.0, 1.4), (405, -1.52, .5, 1.1), (430, -1.52, .5, 1.1), (470, -1.16, .9, .6), (520, -.06, .15, .05), (560, -.06, .10, 0),
-          (700, -.62, 0, 0), (760, -.62, 0, 0), (880, .06, 0, 1.4), (930, .06, 0, 1.4), (1040, .10, 0, 0), (1080, .10, 0, 0), (1140, -.24, 0, 0), (1210, -.10, .0, .3), (1270, -.12, .0, .45), (1470, -.15, .2, .6), (1530, -1.0, .8, 1.5),
+PUNCH = [(1, .35), (330, .20), (362, .20), (405, 1.0), (428, 1.0), (470, .10), (540, .45), (744, .25), (906, .45), (1060, .35), (1150, .35), (1260, .35), (1500, .3), (1800, .3)]
+TIMING = [(1, -.98, 1.1, 1.4), (100, -1.04, 1.1, 1.4), (240, -.60, .9, 1.5), (330, -1.02, 1.5, 1.4), (362, -1.02, 1.5, 1.4), (405, -2.16, 2.8, 1.1), (430, -2.16, 2.8, 1.1), (470, -.90, .9, .6), (520, -.06, .15, .05), (560, -.06, .10, 0),
+          (700, -.34, .25, 0), (760, -.34, .25, 0), (880, .06, 0, 1.4), (930, .06, 0, 1.4), (1040, .02, 0, 0), (1080, .02, 0, 0), (1140, -.20, .3, 0), (1210, -.06, .2, .5), (1270, -.10, .1, 1.2), (1470, -.15, .2, .8), (1530, -1.0, .8, 1.5),
           (1600, -.80, .9, 1.5), (1660, -.66, .9, 1.5), (1800, -.92, .8, 1.4)]
 
 
@@ -39,9 +39,10 @@ def read(path):
         f.close()
     pick = lambda *sfx: next((ch[q] for q in ch if any(q.endswith(x) for x in sfx)), None)
     rgb = np.stack([pick(f"Combined.{c}") for c in "RGB"], -1)
-    if not np.isfinite(rgb).all():
+    z = pick("Depth.Z", "Depth.V", "Depth.R")
+    if not np.isfinite(rgb).all() or (z is not None and np.isnan(z).any()):      # a GPU hiccup can spoil the depth pass alone: the renderer must do that frame again
         raise IOError(f"{path}: non-finite pixels")
-    return rgb.astype(np.float32), pick("Depth.Z", "Depth.V", "Depth.R")
+    return rgb.astype(np.float32), z
 
 
 def read_image(path):
@@ -207,8 +208,8 @@ def grade(rgb, seed=0, ev=None, blink=0.0, soft=0.0, warm=0.0, z=None, punch=0.0
     q = np.clip((s @ LUM)[..., None], 1e-4, 1)
     k_ = 2 * q - .62                                          # harder paper: pivots a little under mid grey, gentle in the shadows, hue untouched
     s = s * np.clip(1 + punch * (1 - q) * np.where(k_ < 0, .45 * k_, k_), .2, 2)
-    # gentle local contrast; the lens keeps what acutance the render really has (<= .12, no sharpening halos)
-    s = s + .14 * (s - blur(s, 22 * u)) * (1 - np.abs(2 * s - 1)) + .12 * (s - blur(s, .9 * u))
+    # gentle local contrast; the lens keeps what acutance the render really has (<= .20 at a pixel, no halo)
+    s = s + .14 * (s - blur(s, 22 * u)) * (1 - np.abs(2 * s - 1)) + .20 * (s - blur(s, .9 * u))
     # vignette, then high-ISO grain: clumped silver, mostly shared between the layers, strongest in the lower mids
     yy, xx = np.mgrid[0:h, 0:w]
     r2 = ((xx / w - .5) ** 2 + ((yy / h - .5) * h / w) ** 2) / .33

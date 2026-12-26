@@ -6,15 +6,33 @@ from .vendor import files as vendored
 
 PATH = f"{paths.PUBLISH}/manifest.json"
 SHARED_SRC = ["core/paths.py", "core/props.py", "core/world.py", "core/geo.py", "core/nt.py", "core/kit.py", "core/vendor.py", "core/signs_data.py", "render/build.py"]
-OWN = {"materials": ["core/mats.py", "core/art.py", "core/art_home.py"], "assemble": ["render/assemble.py", "core/rig.py", "modules/vehicles.py", "modules/taxi.py"],
-       "people": ["modules/people.py", "modules/vehicles.py"], "atmos": ["modules/atmos.py", "modules/vehicles.py", "core/plumes.py"], "nearside": ["modules/nearside.py", "modules/farside.py"],
-       "canopy": ["modules/canopy.py", "core/rig.py"], "body": ["modules/body.py", "core/gait.py"], "interior": ["modules/interior.py", "modules/home.py"]}
-OWN["vehicles"] = ["modules/vehicles.py", "modules/taxi.py", "modules/buses.py", "core/drive.py", "core/heads.py"]
-OWN["people"] = ["modules/people.py", "modules/vehicles.py", "modules/taxi.py", "core/cloth.py", "core/heads.py"]
-for _m in ("vehicles", "atmos", "people"):
-    OWN.setdefault(_m, [f"modules/{_m}.py"])
-    OWN[_m] += ["core/drive.py", "core/gait.py"]
-OWN["assemble"] += ["core/gait.py", "core/drive.py"]
+ROOTS = {"materials": ["core/mats.py", "core/art.py", "core/art_home.py"], "assemble": ["render/assemble.py"]}      # every other stage starts from its own module
+_IMP = re.compile(r"^[ \t]*(?:from[ \t]+([\w.]*)[ \t]+import[ \t]+([^\n#]+)|import[ \t]+([\w., \t]+))", re.M)
+
+
+def closure(files):
+    """Every project source a stage really runs, followed import by import (nested ones included), so an edit to a module
+    another one borrows from can never leave the borrower looking up to date. Materials are linked by name, not baked in:
+    geometry does not follow core/mats.py."""
+    seen, todo = set(), list(files)
+    while todo:
+        p = todo.pop()
+        if p in seen or not os.path.exists(f"{paths.ROOT}/{p}"):
+            continue
+        seen.add(p)
+        with open(f"{paths.ROOT}/{p}") as h:
+            src = h.read()
+        here = os.path.dirname(p).replace("/", ".")
+        for a, b, c in _IMP.findall(src):
+            if a.startswith("."):
+                a = here + ("." + a[1:] if len(a) > 1 else "")
+            for n in [a] + [f"{a}.{q.split(' as ')[0].strip(' ()')}" for q in b.split(",") if a] + [q.split(" as ")[0].strip() for q in c.split(",")]:
+                q = n.replace(".", "/") + ".py"
+                if q.split("/")[0] in ("core", "modules", "render", "post") and q != "core/mats.py":
+                    todo.append(q)
+    return sorted(seen)
+
+
 RENDER_CODE = ["render/shoot.py", "render/assemble.py", "render/meter.py"]       # anything here invalidates EXRs
 GRADE_CODE = ["post/grade.py", "post/exposure.json", "core/gait.py", "core/world.py"]          # anything here only means a re-grade
 _memo = {}
@@ -54,8 +72,8 @@ VENDOR = {"materials": ("ph", "cc0_polyhaven", "cc0_ambientcg", "cc0_grime_v2"),
 
 
 def sources(module):
-    own = OWN.get(module, [f"modules/{module}.py"])
-    out = {s: sha(f"{paths.ROOT}/{s}") for s in SHARED_SRC + own}
+    own = closure(ROOTS.get(module, [f"modules/{module}.py"]))
+    out = {s: sha(f"{paths.ROOT}/{s}") for s in sorted({*SHARED_SRC, *own})}
     out["assets/tex/*"] = tree(listing(paths.TEX, (".png", ".json") if module == "materials" else (".json",)))
     if module in VENDOR:
         out["assets/vendored"] = tree(p for p in vendored() if os.path.relpath(p, paths.ROOT + "/assets").startswith(VENDOR[module]))

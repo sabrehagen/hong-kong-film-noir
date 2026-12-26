@@ -13,7 +13,7 @@ WARM, TUNG, COOL, AMB = (1, .82, .62), (1, .60, .28), (.86, 1, .93), (1, .62, .3
 LIGHTS = [
     # street lamps on the far/near poles: the amber key of the whole street
     ("street_0", "SPOT", (-13, 8.6, 8.6), (-11, 6.4, 0), 430, WARM, .35, dict(cone=135)),
-    ("street_1", "SPOT", (.4, 9.95, 9.4), (.2, 7.0, 0), 600, WARM, .35, dict(cone=130)),
+    ("street_1", "SPOT", (.4, 9.95, 9.4), (.2, 7.0, 0), 600, WARM, .15, dict(cone=130)),
     ("street_2", "SPOT", (9.5, 8.8, 8.8), (9.0, 6.6, 0), 420, WARM, .35, dict(cone=135)),
     ("street_3", "SPOT", (25, 8.8, 8.8), (25, 7, 0), 560, WARM, .35, dict(cone=135)),
     ("street_4", "SPOT", (45, 8.8, 8.8), (45, 7, 0), 800, WARM, .35, dict(cone=135)),
@@ -32,8 +32,8 @@ LIGHTS = [
     ("near_shop", "AREA", (10.2, .2, 2.6), (10.2, .9, 0), 280, TUNG, (6.0, .7), dict(spread=96)),
     ("near_shop2", "AREA", (22, .2, 2.6), (22, .9, 0), 360, (1, .84, .62), (8.0, .7), dict(spread=96)),
     # hawker stalls (one emitter per stall: bulbs are co-planar with it)
-    ("stall_near", "AREA", (3.05, 2.16, 2.04), (3.05, 2.2, 0), 68, TUNG, (1.7, .5), {}),
-    ("stall_near_back", "AREA", (3.45, 1.80, 2.00), (3.75, 1.10, 1.45), 34, TUNG, (1.4, .22), {}),      # on the hawker's face, through the steam
+    ("stall_near", "AREA", (3.05, 2.16, 2.04), (3.05, 2.2, 0), 80, TUNG, (1.7, .5), {}),
+    ("stall_near_back", "AREA", (3.45, 1.80, 2.00), (3.75, 1.10, 1.45), 22, TUNG, (1.4, .22), {}),      # on the hawker's face, through the steam
     ("stall_far", "AREA", (-5.45, 11.65, 2.02), (-5.45, 11.58, 0), 150, TUNG, (1.7, .5), dict(spread=112)),
     ("stall_far_back", "AREA", (-5.45, 12.45, 1.62), (-5.45, 11.45, .5), 54, TUNG, (1.6, .35), dict(spread=112)),
     ("chestnut", "AREA", (11.6, 2.1, 1.92), (11.6, 2.2, 0), 60, TUNG, (.9, .4), {}),
@@ -42,19 +42,19 @@ LIGHTS = [
     ("kerb_bulb", "POINT", (-.28, 1.69, 4.77), None, 130, (1, .84, .62), .045, {}),      # pin-sharp: every standing drop on the kerb mirrors it
     ("pawn_spot", "SPOT", (-1.55, 11.25, 7.35), (-.27, 11.9, 8.42), 620, (1, .92, .78), .04, dict(cone=62)),      # clip-on spot raking the gilt coin from below left
     # neon transformers' worth of light: one soft source in front of each hero tube sign
-    ("neon_seafood", "AREA", (1.98, 11.62, 4.36), (.6, 8.2, 0), 72, (1, .05, .035), (3.6, .9), dict(spread=165)),
-    ("neon_mingwah", "AREA", D(1.11, .52, 2.70), D(1.27, .0, 2.25), 2.5, (1, .03, .024), (.9, .3), dict(spread=175)),
+    ("neon_seafood", "AREA", (1.98, 11.62, 4.36), (.6, 8.2, 0), 46, (1, .045, .030), (3.6, .9), dict(spread=165, diffuse_only=True)),
+    ("neon_mingwah", "AREA", D(1.11, .52, 2.70), D(1.27, .0, 2.25), .3, (1, .03, .024), (.9, .3), dict(spread=175)),
     # #408
     ("goose", "POINT", D(1.70, .36, 2.20), None, 20, (1, .60, .26), .05, {}),
-    ("lantern", "POINT", D(1.34, -.165, 2.32), None, 7, TUNG, .05, {}),
+    ("lantern", "POINT", D(1.34, -.165, 2.32), None, 9, TUNG, .05, {}),
     # inside #408: every lamp has its fixture in modules/interior.py
-    ("foyer_sconce", "POINT", H(W.HALL_X[1] - .205, 1.64, 1.50), None, 52, (1, .58, .225), .035, {}),
-    ("foyer_bowl", "POINT", H(.36, 1.95, 2.10), None, 20, (1, .60, .245), .08, {}),
-    ("foyer_right", "AREA", H(-1.36, 1.35, 2.50), H(-1.97, 1.12, 1.35), 10, (1, .60, .25), (.20, .20), dict(spread=62)),      # bulkhead over the wide side of the foyer: shut off from the hall while the partition stands
-    ("corridor_a", "POINT", H(*W.corridor(1.9), 2.26), None, 90, (1, .60, .235), .10, {}),
-    ("corridor_b", "POINT", H(*W.corridor(4.2), 2.26), None, 90, (1, .60, .235), .10, {}),
-    ("corridor_c", "POINT", H(*W.corridor(7.6), 2.26), None, 120, (1, .60, .235), .10, {}),
-    ("rear_bowl", "POINT", H(.90, 5.20, 2.40), None, 27, (1, .58, .235), .08, {}),
+    ("foyer_sconce", "POINT", H(W.HALL_X[1] - .205, 1.64, 1.50), None, 24, (1, .58, .225), .035, {}),
+    ("foyer_bowl", "POINT", H(.36, 1.95, 2.10), None, 62, (1, .60, .245), .08, {}),
+    ("foyer_right", "AREA", H(-1.36, 1.35, 2.50), H(-1.97, 1.12, 1.35), 11, (1, .60, .25), (.20, .20), dict(spread=62)),      # bulkhead over the wide side of the foyer: shut off from the hall while the partition stands
+    ("corridor_a", "POINT", H(*W.corridor(1.9), 2.26), None, 58, (1, .56, .20), .10, {}),
+    ("corridor_b", "POINT", H(*W.corridor(4.2), 2.26), None, 62, (1, .56, .20), .10, {}),
+    ("corridor_c", "POINT", H(*W.corridor(7.6), 2.26), None, 92, (1, .56, .20), .10, {}),
+    ("rear_bowl", "POINT", H(.90, 5.20, 2.40), None, 100, (1, .58, .235), .08, {}),
     ("kitchen_strip", "AREA", H(W.REAR[0] + .270, 4.43, 1.643), H(W.REAR[0] + .235, 4.43, 0), 40, (1, .66, .32), (.05, 1.18), dict(spread=165)),
     ("living_sconce", "POINT", H(4.80, 3.345, 1.64), None, 34, (1, .56, .215), .035, {}),
     ("lamp_window", "POINT", H(1.90, .56, 1.34), None, 135, (1, .56, .215), .06, {}),

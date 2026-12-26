@@ -61,6 +61,43 @@ def streaks(name, coll, n, box, seed, wmin, wmax, lmin, lmax):
         o.visible_diffuse = False
 
 
+def splashes(coll, sets=4, hold=2, n=8000):
+    """Rain hitting the street: every impact throws up two or three beads. Four different scatters take turns, two frames
+    each, so the ground prickles without a single drop having to travel."""
+    path = np.array([k[1:3] for k in W.CAM])
+    path = np.concatenate([path[:-1] + (path[1:] - path[:-1]) * t for t in np.linspace(0, 1, 8)])
+    O = np.array([(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1.25), (0, 0, -1.25)])
+    T6 = np.array([(0, 2, 4), (2, 1, 4), (1, 3, 4), (3, 0, 4), (2, 0, 5), (1, 2, 5), (3, 1, 5), (0, 3, 5)])
+    for s in range(sets):
+        r = np.random.default_rng(500 + s)
+        p = np.stack([r.uniform(-11, 16, n), r.uniform(-1.6, 12.6, n)], 1)
+        p = p[[not dry(x, y, .3) for x, y in p]]
+        p = p[np.sqrt(((p[:, None] - path[None]) ** 2).sum(-1)).min(1) > .42]
+        q = np.repeat(p, 3, 0) + r.normal(0, .016, (len(p) * 3, 2))
+        road = (q[:, 1] > W.KERB_N) & (q[:, 1] < W.KERB_F)
+        z0 = np.where(road, W.ROAD_Z + .055 * np.sin(np.pi * np.clip((q[:, 1] - W.KERB_N) / (W.KERB_F - W.KERB_N), 0, 1)), 0.0)
+        k = r.choice((.0014, .0019, .0025, .0032, .0042), len(q))
+        c = np.column_stack([q, z0 + .002 + np.minimum(r.exponential(.020, len(q)), .090)])
+        V = (c[:, None] + O[None] * k[:, None, None]).reshape(-1, 3)
+        F = (T6[None] + np.arange(len(q))[:, None, None] * 6).reshape(-1, 3)
+        me = bpy.data.meshes.new(f"SPRAY_splash_{s}")
+        me.from_pydata(V.tolist(), [], F.tolist())
+        me.materials.append(M("splash"))
+        me.polygons.foreach_set("use_smooth", np.ones(len(F), bool)); me.update()
+        o = bpy.data.objects.new(f"SPRAY_splash_{s}", me)
+        coll.objects.link(o)
+        o.visible_shadow = o.visible_diffuse = False
+        me.transform(T(0, -8, 2))                             # a scatter that is not up is folded to a point two metres under the road
+        o.location = (0, 8, -2)
+        for f, on in ((.5, s == 0), (.5 + s * hold, True), (.5 + (s + 1) * hold, False), (.5 + sets * hold, s == 0)):      # changes fall between frames, never inside an open shutter
+            o.scale = (1, 1, 1) if on else (.0005,) * 3
+            o.keyframe_insert("scale", frame=f)
+        for fc in fcurves(o.animation_data):
+            for kp in fc.keyframe_points:
+                kp.interpolation = "CONSTANT"
+            fc.modifiers.new("CYCLES")
+
+
 def volume(coll, name, mat, c, s):
     g = Geo()
     g.box((0, 0, 0), s, M(mat))
@@ -161,11 +198,11 @@ def steam(coll):
     """Thin plumes off every pot that lean with the draught as soon as they leave the lid, then roll out flat and drift
     along under the canvas; a wisp from the kettle in #408. Nothing stands up as a column in front of the menu."""
     cx, cy = W.CART_N
-    for i, (dx, dy, h, w, ang, sx, sy, mt) in enumerate(((-.10, .10, .90, 1.55, 20, .10, .30, "steam_vdb"), (-.46, .15, .72, 1.30, 140, .30, .16, "steam_vdb"), (.62, .20, .60, 1.15, 250, -.10, .40, "steam_vdb_thin"),
-                                                         (.05, .02, .90, 1.70, 300, .20, .40, "steam_vdb_thin"), (.34, -.04, .70, 1.50, 80, -.10, .50, "steam_vdb_thin"))):
+    for i, (dx, dy, h, w, ang, sx, sy, mt) in enumerate(((-.10, .10, .56, 1.55, 20, -.22, .30, "steam_vdb"), (-.46, .15, .50, 1.30, 140, -.05, .22, "steam_vdb"), (.62, .26, .42, .95, 250, -.40, .55, "steam_vdb_thin"),
+                                                         (.02, .06, .55, 1.60, 300, -.30, .40, "steam_vdb_thin"), (.30, .04, .46, 1.10, 80, -.45, .50, "steam_vdb_thin"))):
         plume_vdb(coll, f"STEAM_near_{i}", "smoke2" if i % 2 == 0 else "smoke", mt, T(cx + dx, cy + dy, .98) @ shear(sx, sy) @ S(w, w, 1) @ Rz(ang), h)
-    for i, (dx, dy, z, ang, k, flat) in enumerate(((-.20, .20, 1.72, 22, 1.8, 1.8), (.15, .52, 1.96, 40, 1.7, 1.6), (.10, .30, 1.56, -8, 1.5, 1.7))):      # rolled out under the awning, drifting towards the road
-        plume_vdb(coll, f"STEAM_near_bank_{i}", "smoke2" if i != 1 else "smoke", "steam_vdb_thin", T(cx + dx, cy + dy, z) @ Rz(ang) @ Ry(80) @ S(.75, flat, 1), k)
+    for i, (dx, dy, z, ang, k, flat) in enumerate(((-.10, .24, 1.98, 158, 1.7, 1.6), (.05, .56, 2.05, 132, 1.7, 1.6), (.02, .40, 1.26, 186, 1.6, 1.5), (-.15, .16, 1.20, 170, 1.8, 1.3), (-.45, .36, 1.30, 196, 1.8, 1.3))):      # rolled out low over the pans and high under the awning, drifting towards the road; the hawker's face shows between the two
+        plume_vdb(coll, f"STEAM_near_bank_{i}", "smoke2" if i not in (1, 4) else "smoke", "steam_vdb_thin", T(cx + dx, cy + dy, z) @ Rz(ang) @ Ry(80) @ S(.75, flat, 1), k)
     fx, fy = W.CART_F
     for i, (x, y, h, w, ang) in enumerate(((fx - .78, fy - .10, .95, 1.6, 70), (fx - .36, fy - .16, .85, 1.4, 190), (fx - .16, fy - .20, .80, 1.2, 310))):
         plume_vdb(coll, f"STEAM_far_{i}", "smoke2" if i != 1 else "smoke", "steam_vdb" if i < 2 else "steam_vdb_thin", T(x, y, .98) @ shear(-.42 + .55 * (i == 2), -.30) @ S(w, w, 1) @ Rz(ang), h)
@@ -181,13 +218,14 @@ def home_m():
 
 
 def build(coll):
-    streaks("RAIN_near", coll, 12000, ((-7.5, 9), (-.5, 9.5)), 1, .00045, .00085, .10, .24)
-    streaks("RAIN_mid", coll, 34000, ((-13, 24), (3, 13.6)), 2, .0009, .0016, .16, .36)
+    streaks("RAIN_near", coll, 15000, ((-7.5, 9), (-.5, 9.5)), 1, .00036, .00066, .09, .22)
+    streaks("RAIN_mid", coll, 82000, ((-13, 24), (3, 13.6)), 2, .0009, .0016, .14, .32)
     streaks("RAIN_far", coll, 16000, ((20, 62), (1, 13.6)), 3, .0020, .0034, .30, .60)
     streaks("RAIN_west", coll, 5000, ((-16, -3.5), (-1.5, 4)), 4, .0008, .0014, .14, .30)
+    splashes(coll)
     steam(coll)
     cx, cy = W.CART_N                                         # thin residual vapour round the simulated plumes
-    volume(coll, "STEAM_near_air", "steam_b", (cx - .45, cy + .32, 1.62), (1.9, 1.3, 1.45))
+    volume(coll, "STEAM_near_air", "steam_b", (cx - .62, cy + .40, 1.30), (1.7, 1.2, .80))
     volume(coll, "STEAM_far_air", "steam_b", (W.CART_F[0] - .62, W.CART_F[1] - .02, 1.66), (1.9, 1.35, 1.55))
     volume(coll, "MIST_street", "mist", (105, 60, 60), (620, 400, 121))
     volume(coll, "MIST_canyon", "mist_far", (190, 7, 40), (290, 260, 81))      # beyond 45 m the rain itself closes in

@@ -104,7 +104,7 @@ def drive_root(o, name, dz=0.0):
 
 def build(coll):
     body, wh = taxi.body(), taxi.wheel()
-    top, top_ends = taxi.roof_box(False), taxi.roof_box(True)
+    top, seats = taxi.roof_box(), {k: taxi.seats_badge(k) for k in ("front", "rear", "wing")}
     pl = {(v, e): plate(f"{v}_{e}", *((.24, .19) if v in ("vb", "tr", "wb", "ud", "rc") else (.36, .215))) for v in PLATES.values() for e in ("f", "r")}
 
     def child(me, name, root, m):
@@ -115,7 +115,9 @@ def build(coll):
     for nm in drive.CARS:
         root = bpy.data.objects.new(f"TAXI_{nm}", None)
         coll.objects.link(root)
-        child(body, f"TAXI_{nm}_body", root, Matrix()); child(top_ends if nm == "LD7281" else top, f"TAXI_{nm}_roofbox", root, Matrix())
+        child(body, f"TAXI_{nm}_body", root, Matrix()); child(top, f"TAXI_{nm}_roofbox", root, Matrix())
+        for k in ("front", "rear") + (("wing",) if nm == "LD7281" else ()):
+            child(seats[k], f"TAXI_{nm}_seats_{k}", root, Matrix())
         t = drive_root(root, nm)
         for ax in (AX_F, AX_R):
             for sg in (1, -1):

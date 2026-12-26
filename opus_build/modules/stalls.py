@@ -94,6 +94,34 @@ def crate(g, x, y, z, L, D, H, mat, rz=0):
         inst(me, f"CRATE_{_n[0]:02d}_{i}", COLL[0], m @ k @ q)
 
 
+def mackerel(g, m, L, bend=0.0):
+    """One whole fish lying on its flank: snout to +X, back to +Y, resting on z = 0 of m."""
+    fm = M("fish")
+    T_ = (0, .03, .08, .15, .24, .36, .50, .64, .76, .86, .93, .97)
+    H_ = (.006, .042, .082, .118, .144, .158, .154, .128, .088, .046, .026, .030)
+    P, uv = [], []
+    sp = lambda t: bend * L * math.sin(math.pi * t) - .25 * bend * L
+    for t in np.linspace(0, .97, 30):
+        hh = L * float(np.interp(t, T_, H_)) / 2 * 1.25
+        wd = hh * (.62 if t < .8 else .62 - .40 * (t - .8) / .17)
+        P.append([((.5 - t) * L, sp(t) + hh * math.cos(a), wd * (1 + math.sin(a)) * .98) for a in np.linspace(0, 2 * math.pi, 19)]); uv.append([(t, a / (2 * math.pi)) for a in np.linspace(0, 2 * math.pi, 19)])
+    g.grid(P, fm, M=m, uv=uv)
+    x1, zc = (.5 - .955) * L, L * .012
+    for s in (1, -1):                                         # forked tail, first dorsal, pelvic fin
+        P = [[(x1 - L * (.02 + .16 * u) + L * .030 * v * (1 - u), sp(1) + s * L * (.006 + .115 * u ** .9) - s * L * .050 * v * (1 - .3 * u), zc + L * .004 * math.sin(9 * v + 3 * u)) for v in np.linspace(0, 1, 5)] for u in np.linspace(0, 1, 7)]
+        g.grid(P, fm, M=m, uv=[[(.99, .06)] * 5 for _ in range(7)]); g.grid(P, fm, M=m @ T(0, 0, -.0012), uv=[[(.99, .06)] * 5 for _ in range(7)], flip=True)
+    for t0, t1, s, hf in ((.34, .50, 1, .055), (.62, .74, 1, .040), (.62, .74, -1, .040), (.28, .36, -1, .045)):
+        P = []
+        for u in np.linspace(0, 1, 7):
+            t = t0 + (t1 - t0) * u
+            hh = L * float(np.interp(t, T_, H_)) / 2 * 1.22
+            P.append([((.5 - t - .05 * v) * L, sp(t) + s * (hh * .96 + L * hf * v * (1 - u) ** .8), L * .036 + .0015 * math.sin(20 * u)) for v in (0, .5, 1)])
+        g.grid(P, fm, M=m, uv=[[(.5, .06)] * 3 for _ in range(7)])
+    hh = L * .055
+    e = m @ T((.5 - .072) * L, sp(.07) + L * .012, L * .0385 + L * .0105)
+    g.lathe([(.0135 * L, -.004 * L), (.0130 * L, .004 * L), (.0080 * L, .0068 * L)], M("eye_white"), 16, e); g.lathe([(.0082 * L, .0064 * L), (.0060 * L, .0080 * L), (.0001, .0086 * L)], M("iris"), 14, e)
+
+
 def foam(g, x, y, z, L, D, H, rz=0, label=None, lid=True, seed=0, tilt=0):
     """Expanded-polystyrene seafood box with proud lid, straps and stencil."""
     # tilt props the back edge up so the catch faces the customer (local +Y is the low side)
@@ -116,15 +144,12 @@ def foam(g, x, y, z, L, D, H, rz=0, label=None, lid=True, seed=0, tilt=0):
             k = r.uniform(.008, .021)
             Q = T(a, b, H * .90 + r.uniform(0, .022) + .018 * max(abs(a) / L, abs(b) / D)) @ Rz(r.uniform(0, 360)) @ Rx(r.uniform(-60, 60))
             g.add([(k, 0, 0), (-k * .5, k * .8, 0), (-k * .6, -k * .7, 0), (0, 0, k), (0, 0, -k * .7)], [(0, 1, 3), (1, 2, 3), (2, 0, 3), (1, 0, 4), (2, 1, 4), (0, 2, 4)], M("ice"), M=m @ Q)
-        for i in range(8):                                    # whole fish heaped on ice
-            y0 = (i - 2.5) * D * .145 if i < 6 else (i - 6.5) * D * .26
-            zf = .018 if i < 6 else .068
-            P = []
-            for t in np.linspace(0, 1, 13):
-                w = .042 * math.sin(math.pi * min(1, t * 1.12) ** .7) if t < .86 else .012 + (t - .86) * .16
-                P.append([((t - .5) * L * .86, y0 + .020 * math.sin(t * 5 + i) + w * .55 * math.cos(a), H * .95 + zf + w * math.sin(a) * (1 if t < .86 else 1.3)) for a in np.linspace(0, 6.283, 11)])
-            g.grid(P, M("fish"), M=m)
-            g.lathe([(.004, 0), (.0001, .002)], M("trim_black"), 8, m @ T(-.40 * L, y0 - .020, H * .95 + zf + .010) @ Rx(80))
+        n1 = 6
+        for i in range(n1 + 3):                               # whole fish, side by side on their flanks, three more thrown over them
+            top_ = i >= n1
+            yy = (-.34 + .68 * i / (n1 - 1)) * D if not top_ else (-.22 + .22 * (i - n1)) * D
+            q = T(r.uniform(-.03, .03) * L, yy, H * .955 + (.006 if not top_ else .034)) @ Rz((180 if i % 5 == 3 else 0) + r.uniform(-7, 7) + (16 * (-1) ** i if top_ else 0)) @ Rx(r.uniform(-5, 5))
+            mackerel(g, m @ q, L * r.uniform(.70, .80), r.uniform(-.05, .05))
     if r.random() < .6 and lid:
         g.box((r.choice((-.2, .22)) * L, 0, H * .5), (.022, D + .028, H + .022), M("tape"), m)
     if label:

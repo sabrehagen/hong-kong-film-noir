@@ -15,7 +15,7 @@ from core.props import prop
 from modules.home import HM, HZ, XL, XR
 
 FL = T(0, 0, HZ)
-CORR_LAMPS = (1.9, 4.2, 6.6, 9.0)                              # metres down the common corridor
+CORR_LAMPS = (1.9, 4.2, 7.6)                              # metres down the common corridor
 CL, RAIL = W.CEIL, .90
 
 
@@ -171,7 +171,7 @@ def sconce(g, m):
             r = .030 + .045 * t ** .55 + .018 * max(0, t - .7) * 3.3
             row.append((r * (1 + .045 * t * math.cos(8 * a)) * math.cos(a), r * (1 + .045 * t * math.cos(8 * a)) * math.sin(a), .020 + .125 * t + .006 * t * math.cos(8 * a)))
         P.append(row)
-    g.grid(P, M("shade_milk"), M=m @ T(0, -.205, 0))
+    g.grid(P, M("shade_flute"), M=m @ T(0, -.205, 0), uv=[[(i / 48, j / 8) for j in range(9)] for i in range(49)])
 
 
 def sconce_down(g, m):
@@ -181,15 +181,15 @@ def sconce_down(g, m):
     g.tube(sp([(0, -.022, 0), (0, -.060, .010), (0, -.085, .060), (0, -.115, .118), (0, -.160, .132), (0, -.198, .108), (0, -.205, .060)]), .0088, br, 10, M=m)
     g.lathe([(.0001, .072), (.015, .070), (.022, .056), (.030, .046), (.034, .030), (.030, .022)], br, 24, m @ T(0, -.205, 0))
     P = []
-    for i in range(65):
-        a = 2 * math.pi * i / 64
+    for i in range(121):
+        a = 2 * math.pi * i / 120
         row = []
-        for t in np.linspace(0, 1, 12):
+        for t in np.linspace(0, 1, 16):
             rr = .030 + .034 * math.sin(min(1, t * 1.7) * math.pi / 2) + .012 * t + .016 * max(0, t - .82) / .18
-            fl = 1 + (.035 + .045 * max(0, t - .7) / .3) * math.cos(10 * a) * min(1, t * 4)
+            fl = 1 + (.050 + .050 * max(0, t - .7) / .3) * math.cos(10 * a) * min(1, t * 4)
             row.append((rr * fl * math.cos(a), rr * fl * math.sin(a), .034 - .150 * t - .008 * max(0, t - .8) / .2 * math.cos(10 * a)))
         P.append(row)
-    g.grid(P, M("shade_milk"), M=m @ T(0, -.205, 0), uv=[[(i / 64, j / 11) for j in range(12)] for i in range(65)])
+    g.grid(P, M("shade_flute"), M=m @ T(0, -.205, 0), uv=[[(i / 120, j / 15) for j in range(16)] for i in range(121)])
 
 
 def globe(g, x, y, z, r=.115):
@@ -285,14 +285,36 @@ def twigs(g, x, y, z, seed, n=9, L=.34):
 
 
 def radio(g, m):
-    """Bakelite-and-walnut table set, front -Y."""
-    g.box((0, 0, .105), (.40, .17, .21), M("rosewood"), m, bev=.030); g.box((0, -.086, .122), (.335, .006, .105), M("radio_cloth"), m, bev=.003)
-    for i in range(11):
-        g.box((0, -.090, .076 + i * .0093), (.335, .004, .0018), M("brass"), m)
-    g.box((0, -.087, .048), (.20, .006, .030), M("dial"), m, bev=.002); g.box((.01, -.0915, .048), (.0016, .003, .026), M("taxi_red"), m)
-    for x in (-.145, .145):
-        g.lathe([(.020, 0), (.020, .012), (.017, .018), (.0001, .018)], M("brass"), 20, m @ T(x, -.086, .048) @ Rx(90))
-    g.box((0, 0, .006), (.38, .15, .012), M("trim_black"), m)
+    """Walnut valve set, front -Y: rolled case, brass bezel, speaker cloth behind nine wooden slats, a lit tuning scale with
+    its needle, two ribbed Bakelite knobs and a push-button between them."""
+    w, br, bk = M("rosewood_red"), M("brass"), M("trim_black")
+    g.box((0, .006, .112), (.420, .172, .208), w, m, bev=.034)
+    g.box((0, 0, .006), (.36, .14, .012), bk, m)
+    g.box((0, -.0795, .114), (.372, .008, .164), w, m, bev=.004)
+    g.box((0, -.0830, .134), (.340, .006, .106), M("radio_cloth"), m, bev=.002)
+    for x in (-.1725, .1725):
+        g.box((x, -.0870, .134), (.0060, .008, .112), br, m, bev=.001)
+    for z in (.0785, .1895):
+        g.box((0, -.0870, z), (.351, .008, .0055), br, m, bev=.001)
+    for i in range(8):                                        # slats, each with its lit upper edge
+        g.box((0, -.0885, .0905 + i * .0125), (.339, .0075, .0052), w, m, bev=.0015)
+    for x in (-.058, .058):
+        g.box((x, -.0905, .134), (.0050, .006, .106), w, m, bev=.001)
+    g.box((0, -.0845, .0535), (.196, .006, .034), M("dial"), m, bev=.001)
+    for z in (.0355, .0715):
+        g.box((0, -.0870, z), (.204, .007, .0030), br, m, bev=.0008)
+    for x in (-.1005, .1005):
+        g.box((x, -.0870, .0535), (.0030, .007, .039), br, m, bev=.0008)
+    for i in range(37):                                       # engraved scale
+        g.box((-.090 + i * .005, -.0880, .0480 if i % 4 else .0505), (.0008, .0012, .0060 if i % 4 else .0110), bk, m)
+    for i in range(9):
+        g.box((-.080 + i * .020, -.0880, .0635), (.0085 if i % 2 else .0060, .0012, .0034), bk, m)
+    g.box((.022, -.0892, .0535), (.0014, .0014, .031), M("taxi_red"), m)
+    for x in (-.142, .142):
+        k = m @ T(x, -.083, .0535) @ Rx(90)
+        g.lathe([(.0245, 0), (.0245, .003), (.0215, .005)], br, 32, k)
+        g.grid([[((q + (.0008 * math.cos(24 * a) if n in (1, 2) else 0)) * math.cos(a), (q + (.0008 * math.cos(24 * a) if n in (1, 2) else 0)) * math.sin(a), h) for n, (q, h) in enumerate(((.0205, .004), (.0200, .008), (.0185, .020), (.0165, .0225), (.0001, .0230)))] for a in np.linspace(0, 2 * math.pi, 97)], bk, M=k)
+        g.box((0, .010, .0232), (.0018, .012, .0010), M("food_white"), k)
 
 
 def armchair(g, m):
@@ -508,14 +530,14 @@ def partition(coll):
     key(o, "location", [(1, (0, 0, 0)), (u0, (0, 0, 0)), (u1, (0, 0, h)), (d0, (0, 0, h)), (d1, (0, 0, 0)), (W.FRAMES, (0, 0, 0))])
 
 
-CORR = 46.0                                                   # (W.corridor uses the same bias) the common corridor leaves the foyer on the bias, like the chamfered corner outside
+CORR = W.CORR                                                 # like the chamfered corner outside; turned so the street looks along the letter-box wall
 
 
 def corridor(coll):
     """The common corridor of the block, running off the right of the foyer on the diagonal: Shot 06 looks straight
     down it from the street."""
     hr = W.HALL_X[0]
-    ya, yb, h, S_ = 1.05, 2.45, 2.46, 10.5
+    ya, yb, h, S_ = 1.05, 2.45, 2.46, 9.6
     c, s = math.cos(math.radians(CORR)), math.sin(math.radians(CORR))
     A = Vector((hr - .10, ya, 0))
     X_, Y_ = Vector((-s, c, 0)), Vector((c, s, 0))            # along the corridor; across it, left wall to right wall
@@ -543,15 +565,15 @@ def corridor(coll):
         g.quad(*(q if t else q[::-1]), M("fu"), M=m)
         for s_ in (-1, 1):
             g.box((x + s_ * (w / 2 + .16), t + o * .010, 1.42), (.11, .006, 1.05), M("taxi_red"), m)
-    for x, t in ((5.0, wd), (7.7, wd), (3.4, 0), (6.3, 0), (8.9, 0)):
+    for x, t in ((5.9, wd), (8.1, wd), (3.4, 0), (6.3, 0)):
         flat(x, t)
     g.box((S_ - .015, wd / 2, 1.06), (.05, 1.02, 2.14), sk, m, bev=.006); g.box((S_ - .035, wd / 2, 1.03), (.03, .84, 2.04), M("door_green_b"), m, bev=.004)      # the door at the far end
     for z, k in ((.52, .70), (1.48, .86)):
         g.tube([(S_ - .053, wd / 2 + a, z + b) for a, b in ((-.28, -k / 2), (.28, -k / 2), (.28, k / 2), (-.28, k / 2))], .011, M("frame_green"), 6, closed=True, M=m)
     for i in range(16):                                       # three ranks of letter boxes on the wall the street sees
-        x = s1 + .46 + i * .145
+        x = s1 + .95 + i * .145
         for z in (1.72, 1.485, 1.25):
-            g.box((x, wd - .055, z), (.130, .10, .222), M("mail_brown"), m, bev=.006); g.box((x, wd - .108, z + .070), (.082, .006, .016), M("trim_black"), m); g.lathe([(.007, 0), (.0001, .005)], M("brass"), 8, m @ T(x + .04, wd - .106, z) @ Rx(90))
+            g.box((x, wd - .055, z), (.138, .10, .226), M("trim_black"), m, bev=.003); g.box((x, wd - .104, z), (.124, .012, .208), M("mail_brown"), m, bev=.005); g.box((x, wd - .111, z + .066), (.086, .005, .017), M("trim_black"), m); g.box((x, wd - .1125, z + .080), (.092, .009, .005), M("brass"), m, bev=.001); g.box((x, wd - .1110, z + .034), (.046, .003, .020), M("food_white"), m); g.lathe([(.007, 0), (.0001, .005)], M("brass"), 8, m @ T(x + .04, wd - .106, z) @ Rx(90))
         if i % 3 != 1:
             g.quad((x - .032, wd - .1065, 1.20), (x + .030, wd - .1065, 1.20), (x + .030, wd - .1065, 1.29), (x - .032, wd - .1065, 1.29), M("food_white"), M=m)
     g.box((s1 + 3.25, wd - .006, 1.66), (.52, .010, .40), M("cardboard"), m)      # management notices, half torn off
@@ -757,7 +779,7 @@ def rear_room(coll):
 
     def hook(yy):
         g.tube([(xr, y0 + yy, zr + .008), (xr + .008, y0 + yy, zr), (xr + .004, y0 + yy, zr - .03), (xr + .014, y0 + yy, zr - .038), (xr + .018, y0 + yy, zr - .028)], .0024, br, 6)
-    for yy in (.17, .40, .66, .80, .97, 1.30):
+    for yy in (.17, .40, .66, .885, 1.30):
         hook(yy)
     ir = M("cast_iron")                                       # iron wok, black with seasoning, hung by its loop with the hollow to the room
     w = T(xr + .012, y0 + .40, zr - .205) @ Ry(90)
@@ -772,10 +794,24 @@ def rear_room(coll):
             t = a * 2 * math.pi / n
             g.lathe([(.0040, .0), (.0001, .0003)], M("trim_black"), 8, k_ @ T(q * math.cos(t), q * math.sin(t), -.0150 + .0145 * (q / .055) ** 2 + .0010))
     g.tube([(xr + .018, y_, zr - .282), (xr + .012, y_, zr - .20), (xr + .008, y_, zr - .035)], [.0050, .0042, .0036], st, 10)
-    P = [[(xr + .012 + .011 * math.sin(i * .9) + .004 * math.sin(j * .6), y0 + .78 + .21 * i / 16 + .008 * math.sin(j * .5) * (i - 8) / 8, zr - .035 - (.40 + .015 * math.sin(i * .7)) * j / 20 - .030 * math.sin(math.pi * i / 16) * (1 - j / 20)) for j in range(21)] for i in range(17)]
-    g.grid(P, M("cotton_towel"))
-    for j in (11, 12, 14, 16, 17):                            # woven stripes
-        g.grid([[(p[j][0] + .0012, p[j][1], p[j][2] + d) for d in (.0045, -.0045)] for p in P], M("taxi_red" if j in (12, 14, 16) else "seat_blue"))
+    for off, len_, sh in ((.0, .385, 0), (.014, .330, 1.7)):      # tea towel caught up by its loop on one hook: gathered at the top, falling open in deep soft folds, front lap longer than the back
+        P, uv = [], []
+        for i in range(61):
+            u = -1 + i / 30
+            row = []
+            for t in np.linspace(0, 1, 34):
+                hw_ = .010 + .076 * min(1, t * 1.25) ** .62 + .006 * t
+                fold = (.0165 * math.sin(u * 7.6 + sh + .9 * t) + .0075 * math.sin(u * 15 + 2 * sh - 1.6 * t)) * (.40 + .60 * min(1, t * 2.2)) * (1 - .30 * t)
+                row.append((xr + .026 - off + fold, y0 + .885 + u * hw_ + .012 * t * t, zr - .034 - len_ * t * (1 - .055 * u * u) - .020 * t * math.sin(u * 2.2 + sh) - .012 * (1 - t) * abs(u)))
+            P.append(row)
+        g.grid(P, M("cotton_towel"))
+        for t0 in (.72, .765, .81, .855):                     # woven stripes, carried round every fold
+            n_ = lambda t: int(round(t * 33))
+            j_ = n_(t0)
+            nm_ = lambda i: np.array((1, 0, 0))
+            for sd in (.0012, -.0012):
+                g.grid([[(p[j_][0] + sd, p[j_][1], p[j_][2] + d) for d in ((.0042, -.0042) if t0 != .765 else (.0020, -.0020))] for p in P], M("taxi_red"))
+    g.tube([(xr + .020, y0 + .877, zr - .046), (xr + .016, y0 + .880, zr - .020), (xr + .020, y0 + .891, zr - .044)], .0018, M("cotton_towel"), 6)
     # counter: stock pots, chopsticks, soy crock, rice bowl
     zc = .904
     cx = rx0 + .35

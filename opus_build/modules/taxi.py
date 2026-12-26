@@ -45,6 +45,23 @@ def subd(P, mask=None, levels=2, closed_u=False):
     return v.reshape(-1, 3)[used], [tuple(at[i] for i in f) for f in q]
 
 
+def subd_mesh(v, f, levels=2):
+    """Catmull-Clark for any quad mesh (garments cut from the body mesh)."""
+    me = bpy.data.meshes.new("cage")
+    me.from_pydata([tuple(map(float, p)) for p in v], [], [tuple(q) for q in f])
+    o = bpy.data.objects.new("cage", me)
+    bpy.context.scene.collection.objects.link(o)
+    md = o.modifiers.new("Subdivision", "SUBSURF")
+    md.levels = md.render_levels = levels
+    bpy.context.view_layer.update()
+    m2 = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+    a = np.empty(len(m2.vertices) * 3, np.float32)
+    m2.vertices.foreach_get("co", a)
+    q = [tuple(p.vertices) for p in m2.polygons]
+    bpy.data.objects.remove(o); bpy.data.meshes.remove(me)
+    return a.reshape(-1, 3).astype(float), q
+
+
 def rim_curve(path, closed=False, levels=2):
     """The same boundary rule as `subd`, so trims sit exactly on a subdivided edge."""
     p = np.asarray(path, float)
@@ -371,9 +388,28 @@ def badge(g, m, k=1.0):
         g.tube([(a * k * math.cos(t), b * k * math.sin(t) + dz * k, 0) for t in np.linspace(0, 2 * math.pi, 30, endpoint=False)], .0038 * k, ch, 8, closed=True, M=m)
 
 
-def roof_box(sides):
-    """The lit TAXI box: one word on the front, one on the back. Cabs seen square on their flank carry it on the ends as
-    well (`sides`); black corner posts keep the faces apart, so two words never run together."""
+def seats_badge(where):
+    """5 SEATS: a half-moon enamel plate, screwed to the bumper front or rear, or a transfer on both front wings."""
+    g = Geo()
+    if where == "wing":
+        for sg in (1, -1):
+            a, b = (.985 - .1175, .985 + .1175)[::sg * -1]
+            g.grid([[(a + (b - a) * i / 8, sg * (side_y(a + (b - a) * i / 8, z) + .0024), z) for z in np.linspace(.622, .802, 9)] for i in range(9)], M("sg_taxi_seats"), uv=[[(i / 8, j / 8) for j in range(9)] for i in range(9)])
+        return g.mesh("taxi_seats_wing", 38)
+    tail = where == "rear"
+    yc, w, z0, h = (.44, .215, .402, .160) if tail else (.300, .205, .398, .154)
+    P, uv = [], []
+    for i in range(11):
+        y = yc + w * (.5 - i / 10) * (1 if tail else -1)
+        p, n = at(s_of_y(abs(y), tail)); q = p + n * .0735
+        P.append([(*q, z0 + h * t) for t in np.linspace(0, 1, 5)]); uv.append([(i / 10, t) for t in np.linspace(0, 1, 5)])
+    g.grid(P, M("sg_taxi_seats"), uv=uv)
+    return g.mesh("taxi_seats_" + where, 38)
+
+
+def roof_box():
+    """The lit TAXI box: one word on the front, one on the back, plain opal ends between black corner posts, so no view ever
+    shows the word twice."""
     g = Geo()
     zr, bk = ZR + .092, M("trim_black")
     g.box((-.30, 0, zr + .004), (.12, .34, .026), bk, bev=.008)
@@ -383,10 +419,10 @@ def roof_box(sides):
     for a, b in ((0, 4), (1, 5), (2, 6), (3, 7)):
         g.tube([V[a], V[b]], .0050, bk, 8)
     ctr = np.array((-.30, 0, zb + ht / 2))
-    for q, u0, u1 in (((0, 1, 5, 4), .02, .98), ((2, 3, 7, 6), .02, .98)) + ((((1, 2, 6, 5), .0, 1.0), ((3, 0, 4, 7), .0, 1.0)) if sides else ()):
+    for q, u0, u1 in (((0, 1, 5, 4), .02, .98), ((2, 3, 7, 6), .02, .98)):
         P = np.array([V[c_] for c_ in q]); n_ = np.cross(P[1] - P[0], P[3] - P[0]); n_ /= np.linalg.norm(n_); n_ *= np.sign(n_ @ (P.mean(0) - ctr))
         g.add(P + n_ * .0012, [(0, 1, 2, 3)], M("sg_taxi_roof"), [[(u0, .02), (u1, .02), (u1 - .05, .98), (u0 + .05, .98)]])
-    return g.mesh("taxi_roof_box_" + ("ends" if sides else "plain"), 38)
+    return g.mesh("taxi_roof_box", 38)
 
 
 def body():
@@ -419,56 +455,54 @@ def body():
         x = 1.02
         g.box((x + .74, sg * (side_y(1.76, .745) + .003), .745), (.062, .010, .030), M("tail_amber"), bev=.004)
     # --- nose: grille between flush rectangular lamps that turn the corner into the indicators
-    slab(g, -.385, .385, .668, .878, .004, .05, ch, n=26, edge=.012, slope=-.05)
-    slab(g, -.355, .355, .690, .856, .009, .02, bk, n=24, edge=.003, slope=-.05)
-    for i in range(9):
-        z = .702 + i * .0178
-        g.tube([(*(at(s if abs(s) > 1e-9 else 1e-9)[0] + at(s if abs(s) > 1e-9 else 1e-9)[1] * (.013 - .05 * (z - .69))), z) for s in np.linspace(-.352, .352, 21)], .0034, ch, 6)
-    for i in range(13):
-        s = -.33 + .055 * i
-        p, n = at(s if abs(s) > 1e-9 else 1e-9)
-        g.tube([(*(p + n * (.010 - .05 * (z - .69))), z) for z in (.694, .77, .852)], .0022, ch, 5)
-    badge(g, frame(Vector((XF + .020, 0, .772)), Vector((0, 1, 0)), Vector((0, 0, 1)), Vector((1, 0, 0))), 1.05)
+    slab(g, -.385, .385, .666, .882, .012, .05, bk, n=26, edge=.006, slope=-.05)
+    nose = lambda s, z, o: (*(at(s if abs(s) > 1e-9 else 1e-9)[0] + at(s if abs(s) > 1e-9 else 1e-9)[1] * (o - .05 * (z - .69))), z)
+    for i in range(7):                                        # broad horizontal blades: a bright upper lip, a dark throat under each
+        z = .704 + i * .0232
+        for dz, o, rr in ((.0030, .0225, .0042), (-.0026, .0185, .0034)):
+            g.tube([nose(s, z + dz, o) for s in np.linspace(-.368, .368, 25)], rr, ch, 7)
+    g.tube([nose(s, .8755, .021) for s in np.linspace(-.380, .380, 25)], .0115, ch, 9); g.tube([nose(s, .6725, .019) for s in np.linspace(-.380, .380, 25)], .0050, ch, 8)
+    for sg in (1, -1):
+        g.tube([nose(sg * .379, z, .020) for z in np.linspace(.6725, .8755, 5)], .0090, ch, 9)
+    badge(g, frame(Vector((XF + .034, 0, .772)), Vector((0, 1, 0)), Vector((0, 0, 1)), Vector((1, 0, 0))), 1.05)
     for sg in (1, -1):
         slab(g, sg * .392, sg * .812, .662, .673, .030, .06, ch, n=22, edge=.003, slope=-.05); slab(g, sg * .392, sg * .812, .861, .872, .020, .06, ch, n=22, edge=.003, slope=-.05)      # bezel: four sides, open middle
         slab(g, sg * .390, sg * .402, .662, .872, .030, .06, ch, n=3, edge=.002, slope=-.05); slab(g, sg * .736, sg * .744, .662, .872, .030, .06, ch, n=3, edge=.002, slope=-.05)
         slab(g, sg * .398, sg * .738, .670, .864, -.046, .02, M("trim_black"), n=18, edge=.004, slope=-.05)      # back of the housing
-        for yc, hw, lit in ((.482, .078, "head_bowl_hi"), (.648, .084, "head_bowl")):      # main beam inboard, dipped beam outboard, a bulkhead between
-            q0, q1 = at(s_of_y(yc) * sg)
-            Lm = frame(Vector((*(q0 - q1 * .040), .767)), Vector((-q1[1], q1[0], 0)), Vector((0, 0, 1)), Vector((*q1, 0)))
-            bowl(g, Lm, hw, .090, .050, lit)
-            g.lathe([(.0001, .034), (.0060, .030), (.0070, .012), (.0055, .0), (.0001, -.002)], M("head_bulb" if lit == "head_bowl" else "chrome"), 14, Lm); g.lathe([(.016, .002), (.013, .010), (.0085, .012)], M("chrome"), 16, Lm)
-            g.lathe([(.0001, .046), (.0125, .043), (.0140, .034), (.0135, .030)], M("chrome"), 18, Lm, a0=200, a1=340)      # half shield under the filament
-        slab(g, sg * .560, sg * .566, .676, .858, .022, .06, ch, n=3, edge=.001, slope=-.05)
+        q0, q1 = at(s_of_y(.568) * sg)                        # one broad halogen reflector filling the whole opening
+        Lm = frame(Vector((*(q0 - q1 * .038), .767)), Vector((-q1[1], q1[0], 0)), Vector((0, 0, 1)), Vector((*q1, 0)))
+        bowl(g, Lm, .172, .092, .046, "head_bowl")
+        g.lathe([(.0001, .034), (.0060, .030), (.0070, .012), (.0055, .0), (.0001, -.002)], M("head_bulb"), 14, Lm @ T(sg * .030, 0, 0)); g.lathe([(.016, .002), (.013, .010), (.0085, .012)], M("chrome"), 16, Lm @ T(sg * .030, 0, 0))
         slab(g, sg * .400, sg * .738, .672, .862, .029, .003, M("lamp_glass"), n=34, edge=.002, slope=-.05)
         slab(g, sg * .742, sg * .8375, .668, .868, -.012, .02, bk, n=12, edge=.004, slope=-.05)
-        slab(g, sg * .752, sg * .8340, .690, .846, .004, .012, M("amber_lens"), n=12, edge=.004, slope=-.05)      # clear-amber corner lens, recessed in its own rubber
+        slab(g, sg * .748, sg * .8360, .676, .860, .010, .014, M("amber_lens"), n=12, edge=.004, slope=-.05)      # clear corner lens, an amber bulb behind its flutes
         for q in range(9):
             y_ = .757 + q * .0088
             p, nn = at(s_of_y(y_) * sg)
-            g.tube([(*(p + nn * (.0045 - .05 * (z - .69))), z) for z in (.694, .842)], .0018, M("amber_lens"), 4)
-    # --- tail: bulbs in chrome wells behind ribbed lenses, amber outboard, reversing lamp inboard
+            g.tube([(*(p + nn * (.0105 - .05 * (z - .69))), z) for z in (.682, .856)], .0018, M("amber_lens"), 4)
+    # --- tail: two blocks a side with a painted bar between them. Outboard, amber over the stop lamp; inboard, red over the
+    # second tail lamp and amber over the reversing lamp. Each lens has its own bulb in its own well, burning hot in the middle
+    # and dying to unlit plastic at the walls
+    CELL = [(.660, .816, .782, .880, "tail_amber", "tail_bowl_dim"), (.660, .816, .678, .776, "tail_lens", "tail_bowl"),
+            (.306, .470, .782, .880, "tail_amber", "tail_bowl_mid"), (.476, .640, .782, .880, "tail_lens", "tail_bowl_dim"), (.306, .470, .678, .776, "clear_lens", "tail_bowl_dim"), (.476, .640, .678, .776, "tail_lens", "tail_bowl")]
     for sg in (1, -1):
         slab(g, sg * .300, sg * .822, .672, .886, -.062, .03, bk, True, n=20, edge=.004)
-        for a, b, z0, z1 in ((.300, .306, .674, .884), (.7715, .7775, .674, .884), (.818, .824, .674, .884), (.4455, .4515, .782, .884)):      # bulkheads
-            slab(g, sg * a, sg * b, z0, z1, .010, .050, bk, True, n=2, edge=.001)
-        for z in (.676, .779, .882):
-            slab(g, sg * .300, sg * .822, z - .003, z + .003, .010, .050, bk, True, n=20, edge=.001)
-        for a, b, z0, z1, lens, back in ((.306, .4455, .782, .879, "clear_lens", "tail_bowl_dim"), (.4515, .7715, .782, .879, "tail_amber", "tail_bowl"), (.306, .7715, .679, .776, "tail_lens", "tail_bowl")):      # reversing lamp and indicator over the long red tail and stop lamp
-            m_ = max(1, round((b - a) / .16))                 # one stepped well per bulb behind each long lens
-            for q in range(m_):
-                ya, yb = a + (b - a) * q / m_, a + (b - a) * (q + 1) / m_
-                yc = (ya + yb) / 2
-                p, nn = at(s_of_y(yc, True)); p, nn = np.array((p[0], p[1] * sg)), np.array((nn[0], nn[1] * sg))
-                bowl(g, frame(Vector((*(p - nn * .046), (z0 + z1) / 2)), Vector((nn[1], -nn[0], 0)), Vector((0, 0, 1)), Vector((*nn, 0))), (yb - ya) / 2, (z1 - z0) / 2, .034, back)
-            slab(g, sg * a, sg * b, z0, z1, .009, .003, M(lens), True, n=14, edge=.002)
+        slab(g, sg * .643, sg * .657, .670, .888, .012, .055, M("taxi_red"), True, n=2, edge=.002)
+        for a, b in ((.300, .306), (.470, .476), (.638, .643), (.657, .662), (.816, .822)):      # bulkheads
+            slab(g, sg * a, sg * b, .674, .884, .008, .050, bk, True, n=2, edge=.001)
+        for z in (.675, .779, .883):
+            slab(g, sg * .300, sg * .822, z - .003, z + .003, .008, .050, bk, True, n=20, edge=.001)
+        for a, b, z0, z1, lens, back in CELL:
+            p, nn = at(s_of_y((a + b) / 2, True)); p, nn = np.array((p[0], p[1] * sg)), np.array((nn[0], nn[1] * sg))
+            bowl(g, frame(Vector((*(p - nn * .046), (z0 + z1) / 2)), Vector((nn[1], -nn[0], 0)), Vector((0, 0, 1)), Vector((*nn, 0))), (b - a) / 2, (z1 - z0) / 2, .034, back)
+            slab(g, sg * a, sg * b, z0, z1, .009, .003, M(lens), True, n=10, edge=.002)
             for q in range(1, int((b - a) / .0135)):          # moulded ribs
-                y_ = a + q * .0135
-                p, nn = at(s_of_y(y_, True)); p, nn = np.array((p[0], p[1] * sg)), np.array((nn[0], nn[1] * sg))
+                p, nn = at(s_of_y(a + q * .0135, True)); p, nn = np.array((p[0], p[1] * sg)), np.array((nn[0], nn[1] * sg))
                 g.tube([(*(p + nn * .0092), z) for z in (z0 + .004, z1 - .004)], .0015, M(lens), 4)
-        slab(g, sg * .7775, sg * .818, .679, .879, .008, .012, M("tail_lens"), True, n=6, edge=.003)
-    slab(g, -.292, .292, .664, .892, .006, .04, ch, True, n=18, edge=.012)
-    slab(g, -.262, .262, .690, .866, .0075, .02, bk, True, n=16, edge=.003)
+    slab(g, -.280, .280, .660, .896, .0075, .03, bk, True, n=16, edge=.003)
+    back_ = lambda y, z, o: (*((at(s_of_y(abs(y), True))[0] + at(s_of_y(abs(y), True))[1] * o) * (1, 1 if y >= 0 else -1)), z)
+    P_ = [back_(y, .660, .012) for y in np.linspace(-.272, .272, 13)] + [back_(.280, z, .012) for z in (.670, .778, .886)] + [back_(y, .896, .012) for y in np.linspace(.272, -.272, 13)] + [back_(-.280, z, .012) for z in (.886, .778, .670)]
+    g.tube(P_, .0088, ch, 9, closed=True)                     # rolled chrome surround of the plate recess
     B = frame(Vector((XR, 0, 0)), Vector((0, -1, 0)), Vector((0, 0, 1)), Vector((-1, 0, 0)))
     badge(g, B @ T(0, .945, -.004), .95)
     for s, c, w, h, z, o in (("taxi_toyota", -.555, .24, .046, .934, .048), ("taxi_crown", .50, .34, .040, .930, .046), ("taxi_yxs", .60, .17, .046, .652, .036)):
@@ -496,7 +530,6 @@ def body():
             g.grid(rows, M("sg_" + s), uv=[[(i / n, j / n) for j in range(n + 1)] for i in range(n + 1)])
         dec("taxi_door", -.700, .735, .33, .335)
         dec("taxi_fare", .310, .715, .460, .275)
-        dec("taxi_seats", .985, .712, .235, .180)
     interior(g)
     return g.mesh("taxi_crown_body", 38)
 
