@@ -4,7 +4,7 @@ exposure meter that behaves like the eye settling as the walker moves.
 
   python post/grade.py OUTDIR in.exr [in2.exr ...]
 """
-import os, sys
+import json, os, sys
 import numpy as np
 import OpenImageIO as oiio
 
@@ -37,7 +37,6 @@ def blur(a, s):
     """Gaussian via separable convolution on a decimated grid."""
     h, w, _ = a.shape
     k = max(1, int(s / 2.5))
-    H, W = h // k * k, w // k * k
     pad = np.pad(a, ((0, (k - h % k) % k), (0, (k - w % k) % k), (0, 0)), "edge")
     d = pad.reshape(pad.shape[0] // k, k, pad.shape[1] // k, k, 3).mean((1, 3))
     s2 = s / k
@@ -65,13 +64,33 @@ def curve(x):
     return np.clip(x * (a * x + b) / (x * (c * x + d) + e), 0, 1)
 
 
-def grade(rgb, seed=0):
+EXPOSURE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "exposure.json")
+_curve = None
+
+
+def meter_ev(m):
+    return float(np.clip(METER_GAIN * np.log2(METER_TARGET / max(m, 1e-4)) + EV, -2.5, 3.5))
+
+
+def log_mean(rgb):
+    return float(np.exp(np.mean(np.log(np.clip(rgb @ LUM, 1e-3, 4)))))
+
+
+def timeline_ev(frame):
+    """Exposure from the pre-metered, temporally smoothed film curve (render/meter.py)."""
+    global _curve
+    if _curve is None:
+        d = json.load(open(EXPOSURE))
+        _curve = np.array(d["frames"], float), np.array(d["log_mean"], float)
+    return meter_ev(float(2 ** np.interp(frame, _curve[0], np.log2(_curve[1]))))
+
+
+def grade(rgb, seed=0, ev=None):
     h, w, _ = rgb.shape
     u = w / 1440
-    L = rgb @ LUM
-    meter = float(np.exp(np.mean(np.log(np.clip(L, 1e-3, 4)))))
-    ev = METER_GAIN * np.log2(METER_TARGET / max(meter, 1e-4)) + EV
-    x = np.minimum(rgb * 2.0 ** np.clip(ev, -2.5, 3.5), 24)
+    meter = log_mean(rgb)
+    ev = meter_ev(meter) if ev is None else ev
+    x = np.minimum(rgb * 2.0 ** ev, 24)
     # halation: tight red ring + wide humid veil
     hot = np.maximum(x - .55, 0)
     hot = hot / (1 + .12 * hot)
@@ -79,7 +98,7 @@ def grade(rgb, seed=0):
     # colour film: warm sepia bias in the low/mid tones, slate left in the cools
     l = (x @ LUM)[..., None]
     t = l / (l + .10)                                         # split tone: wet-slate shadows, tungsten highlights
-    x = x * (np.array((.92, 1.00, 1.18), np.float32) * (1 - t) + np.array((1.00, 1.00, 1.03), np.float32) * t)
+    x = x * (np.array((.885, 1.00, 1.265), np.float32) * (1 - t) + np.array((.97, 1.00, 1.125), np.float32) * t)
     l = (x @ LUM)[..., None]
     sat = 1.02 - .10 * np.clip(1 - l / .10, 0, 1)
     x = np.maximum(l + (x - l) * sat, 0)
@@ -93,8 +112,9 @@ def grade(rgb, seed=0):
     lift = np.array((.012, .008, .007), np.float32)           # smoky black point
     s = lift + s * (1 - lift)
     s = s * (s + .034) / (s + .104)                           # paper-black toe
+    s = s + .024 * np.exp(-((s - .22) / .11) ** 2) - .022 * np.exp(-((s - .64) / .13) ** 2)      # fuller mids, softer lightbox shoulder
     # local contrast + acutance
-    s = s + .20 * (s - blur(s, 22 * u)) * (1 - np.abs(2 * s - 1)) + .35 * (s - blur(s, 1.0 * u)) + .12 * (s - blur(s, 3.2 * u))
+    s = s + .20 * (s - blur(s, 22 * u)) * (1 - np.abs(2 * s - 1)) + .35 * (s - blur(s, 1.0 * u)) + .20 * (s - blur(s, 3.2 * u))
     # vignette + luminance-weighted grain
     yy, xx = np.mgrid[0:h, 0:w]
     r2 = ((xx / w - .5) ** 2 + ((yy / h - .5) * h / w) ** 2) / .33
@@ -117,12 +137,15 @@ def write(path, a, q=94):
 
 
 if __name__ == "__main__":
-    out = sys.argv[1]
+    live = "--live-meter" in sys.argv                         # look-dev only: meter each frame on its own
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    out = args[0]
     os.makedirs(out, exist_ok=True)
-    for p in sys.argv[2:]:
+    for p in args[1:]:
         rgb, _ = read(p)
         n = os.path.splitext(os.path.basename(p))[0]
-        img, info = grade(rgb, int("".join(c for c in n if c.isdigit()) or 0))
+        f = int(n[1:]) if n[:1] == "f" and n[1:].isdigit() else None
+        img, info = grade(rgb, f or 0, None if live or f is None else timeline_ev(f))
         write(f"{out}/{n}_dev.jpg", img)
         g = np.round((img * 255) @ np.array((.299, .587, .114)))
         print(n, {k: round(v, 3) for k, v in info.items()}, "med", np.median(g), "p90", np.percentile(g, 90), "R:B", round(float(img[..., 0].mean() / img[..., 2].mean()), 2))

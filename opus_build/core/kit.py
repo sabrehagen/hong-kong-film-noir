@@ -2,11 +2,10 @@
 units, pipework, cages and shopfronts. Repeated parts are returned as meshes so
 callers place them as linked duplicates."""
 import json, math, random
-import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 from . import paths
-from .geo import Geo, T, Rx, Ry, Rz, S, frame, inst
+from .geo import Geo, T, Rx, Ry, Rz, frame, inst
 from .mats import M
 
 _signs = None
@@ -210,6 +209,15 @@ def cage(w, h, d=.55):
     for i in range(4):
         s = r.uniform(.16, .30)
         g.box((r.uniform(.2, w - .2), -r.uniform(.15, d - .15), s / 2 + .01), (s * 1.3, s, s), M(r.choice(("cardboard", "crate_blue", "bin_grey", "bucket_red"))), bev=.01)
+    for i in range(5):                                       # potted greenery crowding the rail
+        x, y = .14 + i * (w - .28) / 4, -d + .11
+        g.lathe([(.0001, 0), (.05, 0), (.07, .11), (.062, .11), (.05, .09)], M("pot_clay"), 12, T(x, y, .01))
+        for q in range(16):
+            a, l, u = r.uniform(0, 6.283), r.uniform(.10, .24), r.uniform(.10, .30)
+            tip = (x + l * math.cos(a), y + l * math.sin(a), .12 + u)
+            n_ = (-math.sin(a) * .028, math.cos(a) * .028, 0)
+            mid = ((x + tip[0]) / 2, (y + tip[1]) / 2, .12 + u * .75)
+            g.add([(x, y, .11), (mid[0] + n_[0], mid[1] + n_[1], mid[2]), tip, (mid[0] - n_[0], mid[1] - n_[1], mid[2])], [(0, 1, 2, 3)], M("leaf_green"))
     for i in range(3):                                       # laundry
         x = .2 + i * (w - .4) / 3
         P = [[(x + .30 * a, -d * .6 + .025 * math.sin(a * 9 + b * 3), h - .06 - .52 * b) for b in np.linspace(0, 1, 6)] for a in np.linspace(0, 1, 7)]
@@ -258,10 +266,14 @@ def tenement(name, coll, parts, Mw, width, floors, mat, seed, z0=3.55, fh=3.05, 
         g.box((width / 2, -.05, z0 + f * fh + .02), (width, .16, .16), M("render_dark"), bev=.015)
     for x in np.arange(0, width + .1, bay * 2):              # pilasters
         g.box((min(width - .12, max(.12, x)), -.06, (H + gz) / 2), (.24, .14, H - gz), mat, bev=.012)
+    taken = []
     for _ in range(int(nb * 1.2) + 1):                       # vertical services
         x = r.uniform(.15, width - .15)
         x = off + round((x - off) / bay) * bay + r.uniform(-.12, .12)
         x = min(width - .12, max(.12, x))
+        if any(abs(x - q) < .13 for q in taken):              # one stack per slot: no coincident pipes
+            continue
+        taken.append(x)
         rad = r.choice((.055, .038, .028, .055))
         m = M(r.choice(("pipe_cream", "pipe_grey", "steel_rust")))
         top = z0 + r.uniform(.5, 1) * floors * fh
@@ -284,7 +296,7 @@ def tenement(name, coll, parts, Mw, width, floors, mat, seed, z0=3.55, fh=3.05, 
             inst(parts.ac(), f"{name}_ac", coll, Mw @ T(x + r.choice((.38, ww - .38)), -.02, z - .32))
         elif q < .50:
             inst(parts.ac(True), f"{name}_ac", coll, Mw @ T(x + ww + .30 if b < nb - 1 else x + .4, 0, z - .45))
-        if r.random() < (.30 if balcony else .16) and f > 0:
+        if r.random() < (.46 if balcony else .16) and f > 0:
             inst(parts.cage(ww + .3, 1.6), f"{name}_cage", coll, Mw @ T(x - .15, 0, z - .1))
     return H
 
@@ -310,15 +322,18 @@ def shopfront(name, coll, Mw, w, h=2.75, depth=2.2, style="goods", seed=0, wall=
         for back, y0 in ((True, depth - .32),):
             for z in np.arange(.25, h - .35, .36):
                 g.box((w / 2, y0 + .12, z), (w * .97, .30, .025), M("alu"))
-                x = .08
+                g.box((w / 2, y0 - .034, z - .004), (w * .97, .006, .034), M("food_white"))      # price rail
+                x, left = .08, 0
                 while x < w - .15:
-                    bw, bh = r.uniform(.07, .17), r.uniform(.14, .30)
-                    if r.random() < .93:
-                        u, v = r.randrange(16) / 16, r.randrange(8) / 8
-                        y = y0 + r.uniform(0, .05)
+                    if left <= 0:                             # facings: the same product two to six abreast
+                        left, u, v = r.randrange(2, 7), r.randrange(16) / 16, r.randrange(8) / 8
+                        fw, fh, y = r.uniform(.055, .13), r.uniform(.13, .29), y0 + r.uniform(0, .05)
+                    left -= 1
+                    bw, bh = fw, fh
+                    if r.random() < .95:
                         g.box((x + bw / 2, y + .10, z + .014 + bh / 2), (bw, .16, bh), cw)
                         g.quad((x, y + .018, z + .014), (x + bw, y + .018, z + .014), (x + bw, y + .018, z + .014 + bh), (x, y + .018, z + .014 + bh), gd, ((u, v), (u + 1 / 16, v), (u + 1 / 16, v + 1 / 8), (u, v + 1 / 8)))
-                    x += bw + r.uniform(.004, .03)
+                    x += bw + (r.uniform(.002, .006) if left else r.uniform(.012, .05))
         for k in range(int(w / 1.4)):                        # counters / gondolas behind the glass
             x0 = .15 + k * 1.4
             g.box((x0 + .55, .62, .45), (1.1, .42, .86), M("alu"), bev=.01)

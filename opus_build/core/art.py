@@ -258,26 +258,36 @@ def extras():
     # goods atlas 16x8: medicine boxes, bottles, posters
     A = Image.new("RGB", (2048, 1024))
     d = ImageDraw.Draw(A)
-    pal = [(236, 236, 228), (30, 84, 160), (196, 34, 36), (36, 130, 84), (240, 196, 60), (238, 128, 40), (244, 244, 240), (120, 170, 210), (214, 150, 170), (90, 60, 120)]
+    paper = [(232, 224, 200), (240, 236, 222), (222, 206, 166), (206, 40, 34), (150, 22, 24), (196, 146, 50), (22, 82, 58), (28, 52, 104), (238, 214, 120), (92, 54, 30)]
+    ink = [(150, 20, 22), (24, 40, 80), (20, 70, 50), (40, 28, 20), (214, 170, 70), (244, 236, 214)]
     txt = "永安藥房利明華金海家大福記中"
-    ft = ImageFont.truetype(FONT["kai"], 46)
+    big, small = ImageFont.truetype(FONT["kai"], 40), ImageFont.truetype(FONT["kai"], 22)
     for i in range(16):
         for j in range(8):
-            c = pal[rng.integers(len(pal))]; a = pal[rng.integers(len(pal))]
-            X, Y = i * 128, j * 128
-            d.rectangle([X, Y, X + 127, Y + 127], fill=c)
-            k = rng.integers(4)
-            if k == 0: d.rectangle([X, Y + 78, X + 127, Y + 110], fill=a)
-            elif k == 1: d.ellipse([X + 26, Y + 20, X + 100, Y + 94], fill=a)
-            elif k == 2: d.rectangle([X + 12, Y + 12, X + 60, Y + 116], fill=a)
-            else: d.polygon([(X, Y + 127), (X + 127, Y + 40), (X + 127, Y + 127)], fill=a)
-            for q in range(2):
-                d.text((X + 14 + 50 * q, Y + 30), txt[rng.integers(9)], font=ft, fill=pal[rng.integers(len(pal))])
-            for q in range(3):
-                d.line([X + 16, Y + 96 + q * 8, X + 60 + rng.integers(50), Y + 96 + q * 8], fill=(60, 60, 60), width=2)
+            X, Y, kind = i * 128, j * 128, rng.integers(5)
+            c, a = paper[rng.integers(10)], ink[rng.integers(6)]
+            if sum(abs(p - q) for p, q in zip(c, a)) < 190:
+                a = (244, 236, 214) if sum(c) < 380 else (60, 24, 20)
+            if kind == 0:                                     # brown bottle with a paper label
+                d.rectangle([X, Y, X + 127, Y + 127], fill=(16, 11, 8)); d.rounded_rectangle([X + 22, Y + 30, X + 106, Y + 126], 12, fill=(84, 40, 14))
+                d.rectangle([X + 48, Y + 6, X + 80, Y + 32], fill=(210, 196, 160)); d.rectangle([X + 24, Y + 56, X + 104, Y + 112], fill=(236, 226, 198)); d.rectangle([X + 24, Y + 56, X + 104, Y + 64], fill=a)
+                d.text((X + 64, Y + 88), txt[rng.integers(9)], font=big, fill=(120, 20, 20), anchor="mm")
+            elif kind == 1:                                   # tin with a medallion
+                d.rectangle([X, Y, X + 127, Y + 127], fill=c); d.rectangle([X, Y, X + 127, Y + 12], fill=(190, 150, 70)); d.rectangle([X, Y + 115, X + 127, Y + 127], fill=(190, 150, 70))
+                d.ellipse([X + 30, Y + 26, X + 98, Y + 94], fill=(240, 228, 196), outline=a, width=4); d.text((X + 64, Y + 60), txt[rng.integers(9)], font=big, fill=a if sum(a) < 500 else (120, 20, 20), anchor="mm")
+            else:                                             # carton: vertical title, band, small print
+                d.rectangle([X, Y, X + 127, Y + 127], fill=c)
+                if kind == 2: d.rectangle([X, Y + 88, X + 127, Y + 127], fill=a)
+                elif kind == 3: d.rectangle([X, Y, X + 40, Y + 127], fill=a)
+                else: d.rectangle([X + 5, Y + 5, X + 122, Y + 122], outline=a, width=4)
+                for q in range(3):
+                    d.text((X + (84 if kind == 3 else 64), Y + 22 + q * 28), txt[rng.integers(14)], font=small, fill=a, anchor="mm")
+                for q in range(3):
+                    d.line([X + 50, Y + 98 + q * 8, X + 92 + rng.integers(26), Y + 98 + q * 8], fill=(90, 80, 66), width=2)
+            d.line([X, Y, X, Y + 127], fill=(20, 16, 12), width=2); d.line([X, Y + 127, X + 127, Y + 127], fill=(20, 16, 12), width=3)
     A.save(f"{TEX}/goods.png")
     # tower / tong-lau window map: lit fraction, warm + cool + dark
-    for nm, nx, ny, lit in (("tower", 24, 64, .20), ("tower_b", 18, 60, .15)):
+    for nm, nx, ny, lit in (("tower", 24, 64, .40), ("tower_b", 18, 60, .34)):
         W, H = nx * 32, ny * 32
         im = np.zeros((H, W, 3), np.float32); im[:] = (13, 12, 13)
         im *= (0.7 + 0.6 * noise(H, W, 8, rng, 5))[..., None]
@@ -286,7 +296,7 @@ def extras():
                 x0, y0 = i * 32 + 7, j * 32 + 7
                 w, h = 18, 15
                 on = rng.random() < lit
-                c = np.array([(255, 196, 110), (255, 214, 140), (226, 236, 230), (255, 172, 80)][rng.integers(4)], np.float32) * rng.uniform(.35, 1.0) if on else np.array((9, 9, 11), np.float32)
+                c = np.array([(255, 186, 96), (255, 204, 124), (232, 226, 206), (255, 160, 66)][rng.integers(4)], np.float32) * rng.uniform(.35, 1.0) if on else np.array((9, 9, 11), np.float32)
                 g = np.ones((h, w, 1), np.float32)
                 if on:
                     g = (0.55 + .45 * noise(h, w, 3, rng, 2))[..., None]

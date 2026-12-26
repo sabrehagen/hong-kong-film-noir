@@ -119,6 +119,32 @@ class Geo:
                     fs.append(r if x * y * z > 0 else r[::-1])
         return self.add(vs, fs, mat, None, smooth, M)
 
+    def worn_block(self, c, s, mat, seed=0, r0=.010, r1=.040, step=.018):
+        """Box whose arrises are eroded by noise: broken, spalled stone edges."""
+        from mathutils import noise
+        h = np.array(s) / 2
+        off = Vector((seed * 7.31, seed * 3.17, seed * 1.73))
+        for ax in range(3):
+            o = [k for k in range(3) if k != ax]
+            n = [max(2, int(s[k] / step)) for k in o]
+            for sg in (-1, 1):
+                if ax == 2 and sg < 0:
+                    continue                                  # bedded face
+                P = np.empty((n[0] + 1, n[1] + 1, 3))
+                for i in range(n[0] + 1):
+                    for j in range(n[1] + 1):
+                        p = np.empty(3)
+                        p[ax], p[o[0]], p[o[1]] = sg * h[ax], (2 * i / n[0] - 1) * h[o[0]], (2 * j / n[1] - 1) * h[o[1]]
+                        v = Vector(p) * 11 + off
+                        a = noise.noise(v) * .6 + noise.noise(v * 2.7) * .4
+                        r = min(r0 + (r1 - r0) * max(0, a - .06) * 2.6, h.min() * .9)
+                        q = np.clip(p, -(h - r), h - r)
+                        d = p - q
+                        l = np.linalg.norm(d)
+                        P[i, j] = q + d / l * r if l > 1e-9 else p
+                self.grid(P + np.array(c), mat, flip=(sg > 0) == (ax == 1))
+        return self
+
     def tube(self, path, r, mat, n=8, closed=False, caps=True, M=None, smooth=True, up=(0, 0, 1)):
         """Sweep a circle (radius scalar or per-point) along a polyline."""
         P = np.asarray(path, float)

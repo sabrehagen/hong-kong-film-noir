@@ -1,10 +1,10 @@
 """Near side beyond #408: the lane of shops the corridor shot walks into, plus
 the dark tenements behind the camera that only ever appear in reflections."""
-import math, random
+import random
 import numpy as np
 from core import world as W
-from core.geo import Geo, T, Rx, Ry, Rz, inst
-from core.kit import Parts, cable, place, shopfront, sign, tenement, truss
+from core.geo import Geo, T, Rz
+from core.kit import Parts, shopfront, tenement
 from core.mats import M
 from modules.farside import awning
 

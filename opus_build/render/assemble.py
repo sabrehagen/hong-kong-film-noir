@@ -9,15 +9,15 @@ from render.build import MODULES
 MASTER = f"{paths.PUBLISH}/master.blend"
 RENDER = dict(engine="CYCLES", device="OPTIX", samples=64, percentage=75, adaptive_threshold=.008, max_bounces=9, diffuse_bounces=3, glossy_bounces=4,
               transmission_bounces=7, transparent_max_bounces=28, volume_bounces=1, sample_clamp_indirect=9.0, blur_glossy=.2, denoiser="OPENIMAGEDENOISE",
-              passes="RGB_ALBEDO_NORMAL", prefilter="NONE", codec="ZIP", depth="16")
+              motion_blur=True, shutter=.5, passes="RGB_ALBEDO_NORMAL", prefilter="NONE", codec="ZIP", depth="16")
 
 
-def settings(s, spp=RENDER["samples"], pct=RENDER["percentage"]):
+def settings(s, spp=RENDER["samples"], pct=RENDER["percentage"], res=None):
     R, c = RENDER, s.cycles
     s.render.engine = R["engine"]
     s.frame_start, s.frame_end = 1, W.FRAMES
     s.render.fps = W.FPS
-    s.render.resolution_x, s.render.resolution_y, s.render.resolution_percentage = *W.RES, pct
+    s.render.resolution_x, s.render.resolution_y, s.render.resolution_percentage = *(res or W.RES), 100 if res else pct
     c.samples, c.use_adaptive_sampling, c.adaptive_threshold = spp, True, R["adaptive_threshold"]
     c.use_light_tree = True
     for k in ("max_bounces", "diffuse_bounces", "glossy_bounces", "transmission_bounces", "transparent_max_bounces", "volume_bounces", "sample_clamp_indirect", "blur_glossy"):
@@ -28,7 +28,8 @@ def settings(s, spp=RENDER["samples"], pct=RENDER["percentage"]):
     c.denoising_input_passes, c.denoising_prefilter, c.denoising_use_gpu = R["passes"], R["prefilter"], True
     s.view_settings.view_transform = "Raw"
     s.render.use_persistent_data = True
-    s.render.use_motion_blur = False
+    s.render.use_motion_blur, s.render.motion_blur_shutter = R["motion_blur"], R["shutter"]
+    s.render.motion_blur_position = "CENTER"
     s.view_layers[0].use_pass_z = True
     im = s.render.image_settings
     if hasattr(im, "media_type"):
@@ -83,4 +84,7 @@ def open_master():
 
 
 if __name__ == "__main__":
-    print(f"[assemble] {publish():.2f}s")
+    if "--force" in sys.argv or manifest.stale(["assemble"]):
+        print(f"[assemble] {publish():.2f}s")
+    else:
+        print("[assemble] up to date")

@@ -38,7 +38,15 @@ def build(name):
     print(f"[build] {name}: {os.path.getsize(final) / 1e6:.2f} MB in {time.time() - t:.1f}s", flush=True)
 
 
-if __name__ == "__main__":
-    want = sys.argv[sys.argv.index("--") + 1:]
-    for n in (["materials"] + MODULES if want == ["all"] else want):
+def main(want, force):
+    """`all` rebuilds only what its hashed inputs say is out of date."""
+    for n in ["materials"] + MODULES if want == ["all"] else want:
+        if want == ["all"] and not force and not manifest.stale([n]):
+            print(f"[build] {n}: up to date", flush=True)
+            continue
         build(n)
+
+
+if __name__ == "__main__":
+    argv = sys.argv[sys.argv.index("--") + 1:]
+    main([a for a in argv if a != "--force"], "--force" in argv)

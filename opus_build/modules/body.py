@@ -4,12 +4,12 @@ or sleeves exist anywhere in this module; checks/audit.py enforces it.
 Each leg is a rigid-skinned pair (shin+boot, thigh) keyed from the camera path so
 the feet plant while walking. Local axes: +Y forward, origin on the ground.
 """
-import math, random
+import math
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector, noise
 from core import world as W
-from core.geo import Geo, T, Rz, Rx, S, fcurves
+from core.geo import Geo, T, Rz, Rx, fcurves
 from core.mats import M
 
 
@@ -31,13 +31,11 @@ def boot(side):
     ts = np.r_[np.linspace(0, .13, 9), np.linspace(.17, .74, 16), np.linspace(.78, 1, 13)]
     rim = [(half(t, side < 0), t * L) for t in ts] + [(-half(t, side > 0), t * L) for t in ts[::-1][1:-1]]
     n = len(rim)
-    cx = sum(p[0] for p in rim) / n
     def ring(k, z, dy=0):
         return [(p[0] * k, L * .5 + (p[1] - L * .5) * (1 + (k - 1) * .55) + dy, z(p) if callable(z) else z) for p in rim]
     toe = lambda p: .012 * max(0, (p[1] / L - .72) / .28) ** 2
     P = [ring(.99, lambda p: toe(p)), ring(1.10, lambda p: .006 + toe(p)), ring(1.12, lambda p: .022 + toe(p)), ring(1.06, lambda p: .032 + toe(p)), ring(1.0, lambda p: .036 + toe(p))]
     g.grid(np.array(P).transpose(1, 0, 2), Rb, closed_u=True)
-    r = random.Random(3)
     for i in range(n):                                       # lug blocks around the welt
         if i % 2:
             continue
@@ -48,7 +46,6 @@ def boot(side):
     # upper: stacked rings from welt to ankle collar
     levels = 15
     U = []
-    m = len(rim)
     for j in range(levels):
         s = j / (levels - 1)
         row = []
@@ -243,7 +240,7 @@ def build(coll):
 
 def cam_path():
     """Dense interpolation of the camera keys for gait synthesis."""
-    K = W.CAM
+    K = W.cam_keys()
     fr = np.arange(1, W.FRAMES + 1)
     fs = [k[0] for k in K]
     x, y, z = (np.interp(fr, fs, [k[i] for k in K]) for i in (1, 2, 3))
@@ -329,7 +326,6 @@ def animate(coll):
         for part, ks in keys.items():
             o = obs[f"BODY_{part}_{nm}"]
             o.rotation_mode = "QUATERNION"
-            act = None
             q0 = None
             L, Q = [], []
             for f, m in ks:

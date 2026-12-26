@@ -1,14 +1,16 @@
-"""Provenance: source, artwork and asset hashes with atomic JSON updates under
-fcntl locks. `stale()` recomputes everything, so any edited input is caught."""
+"""Provenance: source, artwork, font and asset hashes with atomic JSON updates
+under fcntl locks. `stale()` recomputes everything, so any edited input is caught."""
 import contextlib, fcntl, hashlib, json, os, time
 from . import paths
 from .vendor import files as vendored
 
 PATH = f"{paths.PUBLISH}/manifest.json"
 SHARED_SRC = ["core/paths.py", "core/world.py", "core/geo.py", "core/nt.py", "core/kit.py", "core/vendor.py", "core/signs_data.py", "render/build.py"]
-OWN = {"materials": ["core/mats.py", "core/art.py"], "artwork": ["core/art.py", "core/signs_data.py"], "assemble": ["render/assemble.py", "core/rig.py", "modules/vehicles.py"],
-       "stills": ["render/shoot.py", "render/shoot.sh", "post/grade.py", "render/assemble.py", "core/rig.py"],
-       "people": ["modules/people.py", "modules/vehicles.py"], "atmos": ["modules/atmos.py", "modules/vehicles.py"], "nearside": ["modules/nearside.py", "modules/farside.py"]}
+OWN = {"materials": ["core/mats.py", "core/art.py"], "assemble": ["render/assemble.py", "core/rig.py", "modules/vehicles.py"],
+       "people": ["modules/people.py", "modules/vehicles.py"], "atmos": ["modules/atmos.py", "modules/vehicles.py"], "nearside": ["modules/nearside.py", "modules/farside.py"],
+       "canopy": ["modules/canopy.py", "core/rig.py"]}
+RENDER_CODE = ["render/shoot.py", "render/assemble.py"]       # anything here invalidates EXRs
+GRADE_CODE = ["post/grade.py", "post/exposure.json"]          # anything here only means a re-grade
 _memo = {}
 
 
@@ -24,24 +26,32 @@ def sha(path):
     return _memo[k]
 
 
-def tree(paths_):
+def tree(files):
     """One digest over many files (name + content)."""
     h = hashlib.sha256()
-    for p in sorted(paths_):
+    for p in sorted(files):
         h.update(os.path.relpath(p, paths.ROOT).encode() + bytes.fromhex(sha(p)))
     return h.hexdigest()
 
 
-def artwork():
-    return sorted(f"{paths.TEX}/{f}" for f in os.listdir(paths.TEX) if f.endswith((".png", ".json")))
+def code(rel):
+    return tree(f"{paths.ROOT}/{r}" for r in rel)
+
+
+def listing(d, ext):
+    return sorted(f"{d}/{f}" for f in os.listdir(d) if f.endswith(ext))
 
 
 def sources(module):
     own = OWN.get(module, [f"modules/{module}.py"])
     out = {s: sha(f"{paths.ROOT}/{s}") for s in SHARED_SRC + own}
-    out["assets/tex/*"] = tree(artwork())
+    out["assets/tex/*"] = tree(listing(paths.TEX, (".png", ".json")))
+    out["assets/fonts/*"] = tree(listing(paths.FONTS, (".ttf", ".otf")))
     if module in ("materials", "home"):
         out["assets/ph/*"] = tree(vendored())
+    if module == "assemble":                                  # the master is only as fresh as what it links
+        man = load()
+        out["libraries"] = hashlib.sha256("".join(man[m]["sha256"] for m in sorted(man) if "sha256" in man[m] and m != "assemble").encode()).hexdigest()
     return out
 
 
@@ -56,19 +66,23 @@ def lock(name):
             fcntl.flock(f, fcntl.LOCK_UN)
 
 
-def load():
-    return json.load(open(PATH)) if os.path.exists(PATH) else {}
+def load(path=PATH):
+    return json.load(open(path)) if os.path.exists(path) else {}
+
+
+def dump(path, d):
+    tmp = f"{path}.{os.getpid()}.tmp"
+    with open(tmp, "w") as f:
+        json.dump(d, f, indent=1, sort_keys=True)
+        f.flush(); os.fsync(f.fileno())
+    os.replace(tmp, path)
 
 
 def update(key, value):
     with lock("manifest"):
         d = load()
         d[key] = value
-        tmp = f"{PATH}.{os.getpid()}.tmp"
-        with open(tmp, "w") as f:
-            json.dump(d, f, indent=1, sort_keys=True)
-            f.flush(); os.fsync(f.fileno())
-        os.replace(tmp, PATH)
+        dump(PATH, d)
 
 
 def record(module, path, secs, **extra):
@@ -90,3 +104,17 @@ def stale(modules):
         now = sources(m)
         bad += [(m, k) for k in now if e["sources"].get(k) != now[k]]
     return bad
+
+
+# ---- frames --------------------------------------------------------------------
+def frame_key(**settings):
+    """What an EXR depends on: the exact master, the render code and the settings."""
+    return dict(master=sha(f"{paths.PUBLISH}/master.blend"), code=code(RENDER_CODE), **settings)
+
+
+def frame_stamp(exr):
+    return load(exr + ".json")
+
+
+def stamp_frame(exr, key):
+    dump(exr + ".json", dict(key, sha256=sha(exr)))

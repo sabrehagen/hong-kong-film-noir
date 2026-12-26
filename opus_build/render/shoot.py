@@ -2,14 +2,15 @@
 
   blender -b --factory-startup -P render/shoot.py -- OUT FRAMES [--spp N] [--pct N] [--force]
 
-Each frame takes an fcntl lock, renders to a private .tmp file, is decoded and
+FRAMES is "385,650" or a range "280-460[:step]". Each frame takes an fcntl lock, renders to a private .tmp file, is decoded and
 validated, then moved into place, so parallel workers and restarts are safe and
-a half-written EXR can never be seen. Valid existing frames are skipped.
+a half-written EXR can never be seen. A sidecar stamp records the master hash,
+render code hash, samples and size; a frame is reused only if all of them match.
 """
 import argparse, fcntl, os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import bpy
-from core import world as W
+from core import manifest, world as W
 from post.grade import read
 from render.assemble import RENDER, open_master, settings
 
@@ -33,12 +34,13 @@ def valid(path, size):
         return False
 
 
-def shoot(s, frame, out, size, force=False):
+def shoot(s, frame, out, size, key, force=False):
     final = f"{out}/f{frame:04d}.exr"
     with open(f"{out}/.f{frame:04d}.lock", "w") as lk:
         fcntl.flock(lk, fcntl.LOCK_EX)
-        if not force and os.path.exists(final) and valid(final, size):
-            print(f"[skip] f{frame:04d} already valid", flush=True)
+        old = manifest.frame_stamp(final)
+        if not force and os.path.exists(final) and all(old.get(k) == v for k, v in key.items()) and valid(final, size):
+            print(f"[skip] f{frame:04d} matches master, code and settings", flush=True)
             return
         tmp = f"{out}/.f{frame:04d}.{os.getpid()}.tmp.exr"
         t = time.time()
@@ -47,20 +49,38 @@ def shoot(s, frame, out, size, force=False):
         bpy.ops.render.render(write_still=True)
         if not valid(tmp, size):
             raise RuntimeError(f"f{frame:04d}: rendered EXR failed validation")
+        if os.path.exists(final + ".json"):                   # never leave an old stamp beside a new image
+            os.remove(final + ".json")
         os.replace(tmp, final)
+        manifest.stamp_frame(final, key)
         print(f"[shot] f{frame:04d} {time.time() - t:.1f}s", flush=True)
+
+
+def frames(spec):
+    """"385,650" or "280-460" or "280-460:2" -> list of frame numbers."""
+    out = []
+    for p in spec.split(","):
+        if "-" in p:
+            r, _, st = p.partition(":")
+            a, b = map(int, r.split("-"))
+            out += range(a, b + 1, int(st or 1))
+        else:
+            out.append(int(p))
+    return out
 
 
 if __name__ == "__main__":
     a = argparse.ArgumentParser()
     a.add_argument("out"); a.add_argument("frames"); a.add_argument("--spp", type=int, default=RENDER["samples"])
-    a.add_argument("--pct", type=int, default=RENDER["percentage"]); a.add_argument("--force", action="store_true")
+    a.add_argument("--pct", type=int, default=RENDER["percentage"]); a.add_argument("--res", help="WxH, overrides --pct"); a.add_argument("--force", action="store_true")
     a = a.parse_args(sys.argv[sys.argv.index("--") + 1:])
     s, dt = open_master()
     print(f"[master] opened in {dt:.2f}s", flush=True)
-    settings(s, a.spp, a.pct)
+    res = tuple(map(int, a.res.split("x"))) if a.res else None
+    settings(s, a.spp, a.pct, res)
     device()
     os.makedirs(a.out, exist_ok=True)
-    size = (W.RES[1] * a.pct // 100, W.RES[0] * a.pct // 100)
-    for f in map(int, a.frames.split(",")):
-        shoot(s, f, a.out, size, a.force)
+    size = res[::-1] if res else (W.RES[1] * a.pct // 100, W.RES[0] * a.pct // 100)
+    key = manifest.frame_key(spp=a.spp, size=list(size))
+    for f in frames(a.frames):
+        shoot(s, f, a.out, size, key, a.force)

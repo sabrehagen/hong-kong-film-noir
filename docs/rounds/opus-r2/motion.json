@@ -1,0 +1,15 @@
+{
+ "frames": 181,
+ "first": 280,
+ "last": 460,
+ "gaps": 0,
+ "luma_min": 59.89,
+ "luma_max": 75.74,
+ "max_global_flicker": 0.5,
+ "flicker_frame": 310,
+ "limit": 0.6,
+ "injected_3pct_blinks_caught": "35/35",
+ "largest_local_change": 5.75,
+ "largest_local_change_frame": 338,
+ "pass": true
+}

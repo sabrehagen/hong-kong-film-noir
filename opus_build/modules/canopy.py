@@ -5,11 +5,10 @@ heading is ever given, never pitch or roll.
 海鮮酒家 / JENEY LOBSTER SEAFOOD exists exactly once, far side, single-sided.
 """
 import math, random
-import bpy
 import numpy as np
-from mathutils import Matrix, Vector
+from mathutils import Vector
 from core import world as W
-from core.geo import Geo, T, Rx, Ry, Rz, S, frame
+from core.geo import Geo, T, Rz, S
 from core.kit import Parts, cable, place, sign, spec, truss
 from core.mats import M
 
@@ -146,8 +145,8 @@ def build(coll):
     # --- the hero, once -----------------------------------------------------
     hang(coll, "SEAFOOD_JENEY_LOBSTER", me("seafood", .34), SEAFOOD["loc"], SEAFOOD["face"], YF, 4.6, 1.95, k=SEAFOOD["k"])
     # --- Shot 03 canyon, far side buildings -------------------------------------
-    for n, px, py, y, face, dy in (("kamwah_big", 270, 300, 11.6, -55, 0), ("siumei_v", 455, 112, 12.3, -62, 0), ("wingon_v", 588, 366, 12.0, -78, 0),
-                                   ("bank_v", 1165, 285, 12.2, -112, 0), ("mingwah_l", 1435, 175, 12.3, -112, 0), ("clock_l", 1115, 520, 12.0, -100, 0)):
+    for n, px, py, y, face, dy in (("kamwah_big", 270, 300, 11.6, -55, 0), ("siumei_v", 455, 112, 12.3, -50, 0), ("wingon_v", 588, 366, 12.0, -66, 0),
+                                   ("bank_v", 1165, 285, 12.2, -124, 0), ("mingwah_l", 1435, 175, 12.3, -120, 0), ("clock_l", 1115, 520, 12.0, -106, 0)):
         p = solve(860, px, py, 1, y)
         s = spec(n)
         hang(coll, n, me(n, .30), p, face, YF, s["w"], s["h"], dbl=s["h"] < 1.5, k=.88 if n == "kamwah_big" else 1)
@@ -155,19 +154,20 @@ def build(coll):
     p = solve(860, 760, 268, 1, 11.9)
     hang(coll, "pawn_coin", coin().mesh("pawn_coin", 35), p, -92, YF, 1.5, 1.5)
     q = (p[0], p[1], p[2] - 1.68)
-    place(gourd(.86).mesh("pawn_gourd", 35), "SIGN_pawn_gourd", coll, q, -92)
+    place(gourd(.86).mesh("pawn_gourd", 35), "SIGN_pawn_gourd", coll, q, -96)
     g = Geo()
     for sx in (-.3, .3):
         g.cyl((p[0] + sx, p[1] + .1, p[2] - .6), (p[0] + sx, p[1] + .1, p[2] - 1.3), .012, M("steel_dark"), 6)
-    # --- corner pawn sign over the siu mei shop: Shots 01 and 04, and its own slot low left in Shot 03
-    px, pz = -2.72, 4.46
-    place(bat_ring(.66, .40).mesh("pawn_alley", 35), "SIGN_pawn_alley", coll, (px, 12.55, pz), -90)
-    for zz in (pz - .12, pz + .58):
-        for dx in (-.28, .28):
-            g.cyl((px + dx, 12.68, zz), (px + dx, YF, zz), .020, M("steel_rust"), 8)
-        g.cyl((px - .55, 12.70, zz), (px + .55, 12.70, zz), .020, M("steel_rust"), 8)
-    for dx in (-.28, .28):
-        g.cyl((px + dx, 12.68, pz - .12), (px + dx, YF, pz + .58), .012, M("steel_rust"), 5)
+    # --- the big pawn sign strung across the alley: Shots 01 and 04. It hangs 8 m in, so the
+    # Shot 03 look-up (which has its own coin and gourd) passes clean over it.
+    px, py, pz, pk = -1.32, 22.0, 3.30, 1.60
+    o = place(bat_ring(.66, .40).mesh("pawn_alley", 35), "SIGN_pawn_alley", coll, (px, py, pz), -90)
+    o.matrix_world = o.matrix_world @ S(pk)
+    for zz in (pz + .15, pz + 1.02):
+        g.cyl((W.ALLEY[0], py + .22, zz), (W.ALLEY[1], py + .22, zz), .026, M("steel_rust"), 8)
+    for q in range(6):
+        x0_, w_ = W.ALLEY[0], (W.ALLEY[1] - W.ALLEY[0]) / 6
+        g.cyl((x0_ + w_ * q, py + .22, pz + (.15 if q % 2 else 1.02)), (x0_ + w_ * (q + 1), py + .22, pz + (1.02 if q % 2 else .15)), .014, M("steel_rust"), 5)
     g.obj("CANOPY_frames", coll)
     # --- corridor: Shots 05 and 06 ----------------------------------------------------
     for n, fr, px, py, x, face, wy, k in (("gdragon", 1150, 250, 158, 9.6, -145, YF, .90), ("kamwah05", 1150, 706, 226, 18.0, 180, YF, 1), ("wingon05", 1150, 968, 128, 22.0, 180, W.WALL_N, 1),
@@ -191,19 +191,24 @@ def build(coll):
     # --- receding corridor and lane signage (shared meshes): depth sparkle and wet-road streaks
     r = random.Random(41)
     pool = {0: ("far_hotel", "far_sauna", "far_noodle"), 1: ("far_mahjong", "far_tea", "far_salon")}
-    x = 27.0
-    for i in range(12):                                      # each business stays on its own side of the road
+    x = 33.0
+    for i in range(8):                                       # each business stays on its own side of the road
         side = i % 2
         n = pool[side][(i // 2) % 3]
-        y = r.uniform(9.6, 12.2) if side else r.uniform(1.7, 3.0)
-        o = place(me(n, .24), "SIGN_" + n, coll, (x, y, (4.0, 6.2, 7.6, 5.0)[(i // 2) % 4] + r.uniform(-.3, .3)), 180)
-        o.matrix_world = o.matrix_world @ S(r.uniform(.95, 1.25))
-        x += r.uniform(2.6, 3.8)
-    for n, x, y, z, k in (("far_mahjong", -.75, 21.0, 4.15, .62), ("far_tea", -2.1, 27.0, 4.3, .70), ("far_salon", -.9, 34.0, 4.6, .85)):
-        o = place(me(n, .24), "SIGN_lane_" + n, coll, (x, y, z), -90); o.matrix_world = o.matrix_world @ S(k)
+        y = r.uniform(10.2, 12.4) if side else r.uniform(1.5, 2.6)
+        o = place(me(n, .24), "SIGN_" + n, coll, (x, y, (4.4, 6.6, 8.2, 5.6)[(i // 2) % 4] + r.uniform(-.3, .3)), 180)
+        o.matrix_world = o.matrix_world @ S(r.uniform(.95, 1.2))
+        x += r.uniform(4.0, 5.6)
     # --- bracing and cable tangle ------------------------------------------------------
     g = Geo()
     r = random.Random(12)
+    for x, z, y1 in ((-5.4, 7.6, 11.4), (-4.0, 9.0, 11.7), (.62, 8.5, 11.9), (1.5, 6.55, 11.6), (3.9, 7.35, 11.7), (5.3, 8.7, 11.8), (.62, 10.6, 11.9)):      # storey-high bays of the canopy steelwork
+        for zz in (z, z + .85):
+            truss(g, (x, YF, zz), (x, y1, zz), .24, None, "steel_rust", .017)
+        for q in range(4):
+            ya, yb = YF + (y1 - YF) * q / 4, YF + (y1 - YF) * (q + 1) / 4
+            g.cyl((x, ya, z), (x, yb, z + .85), .013, M("steel_rust"), 5); g.cyl((x, ya, z + .85), (x, yb, z), .013, M("steel_rust"), 5)
+        g.cyl((x, y1, z - .15), (x, y1, z + 1.0), .024, M("steel_rust"), 6)
     for i in range(11):
         z = r.uniform(5.2, 12.5)
         x = r.uniform(-4.5, 6)
@@ -230,7 +235,4 @@ def build(coll):
         if nm_.startswith("street_"):
             cable(g, (lx, YF, lz + .55), (lx, W.WALL_N, lz + .55), .42, .010, n=20)
             g.box((lx, ly, lz + .16), (.62, .26, .10), M("pipe_grey"), bev=.03); g.box((lx, ly, lz + .095), (.50, .18, .035), M("bulb_far"), bev=.01)
-    # street lamp standard in the corridor
-    g.cyl((13.3, 4.0, 0), (13.3, 4.0, 8.9), .055, M("pipe_grey"), 12, r2=.040); g.lathe([(.12, 0), (.10, .3), (.06, .36)], M("pipe_grey"), 16, T(13.3, 4.0, 0))
-    g.tube([(13.3, 4.0, 8.8), (13.3, 4.6, 9.1), (13.3, 5.6, 9.1)], .035, M("pipe_grey"), 8); g.box((13.3, 5.8, 9.08), (.22, .55, .10), M("bulb_far"), bev=.02)
     g.obj("CANOPY_steel_cables", coll)

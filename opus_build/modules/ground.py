@@ -3,7 +3,7 @@ import math, random
 import bpy
 import numpy as np
 from core import world as W
-from core.geo import Geo, T, Rz, Rx, Ry, inst
+from core.geo import Geo, T, Rz, Rx
 from core.mats import M
 from core.nt import NT
 
@@ -108,7 +108,6 @@ def near_limit(x):
 
 
 def build(coll):
-    rng = np.random.default_rng(11)
     r = random.Random(5)
     # road sheet: finer near the hero area
     xs = np.unique(np.concatenate([np.arange(W.X0, -8, .8), np.arange(-8, 16, .16), np.arange(16, W.X1 + 1, .8)]))
@@ -132,22 +131,25 @@ def build(coll):
     pv = lib("LIB_pavers", [paver_mesh(f"paver_{i}", .1965, .0965, M("paver"), i, 1.3 if i < 6 else .4) for i in range(10)])
     pts, rot, tone, var = [], [], [], []
 
-    def field(x0, x1, y0, y1, lim=None):
-        nr = int(round((y1 - y0) / .1))
-        for j in range(nr):
-            y = y0 + (j + .5) * .1
-            for i in range(int((x1 - x0) / .2)):
-                x = x0 + (i + .5 + (.5 if j % 2 else 0)) * .2
+    def field(x0, x1, y0, y1, lim=None, across=False):
+        """Running bond. `across` turns the bricks 90 degrees (courses step along x)."""
+        du, dv = (y1 - y0, x1 - x0) if across else (x1 - x0, y1 - y0)
+        for j in range(int(round(dv / .1))):
+            for i in range(int(du / .2) + across):
+                u, v = (i + .5 + (.5 if j % 2 else 0) - .5 * across) * .2, (j + .5) * .1
+                x, y = (x0 + v, y0 + u) if across else (x0 + u, y0 + v)
+                if across and y > y1 - .02:
+                    continue
                 if lim and y < lim(x) - .15:
                     continue
                 sag = .004 * math.sin(x * 1.1 + y * 2) + .003 * math.sin(x * 3.1 - y * 1.7)
                 sk = r.random() < .05
                 pts.append((x + r.gauss(0, .0007), y + r.gauss(0, .0007), sag + r.gauss(0, .0013) - (r.uniform(.003, .008) if sk else 0)))
-                rot.append((r.gauss(0, .008) * (2.5 if sk else 1), r.gauss(0, .005) * (2.5 if sk else 1), r.gauss(0, .004) + (math.pi if r.random() < .5 else 0)))
+                rot.append((r.gauss(0, .008) * (2.5 if sk else 1), r.gauss(0, .005) * (2.5 if sk else 1), r.gauss(0, .004) + (math.pi if r.random() < .5 else 0) + (math.pi / 2 if across else 0)))
                 tone.append(min(1, max(0, r.gauss(.5, .24))))
                 var.append(r.randrange(10))
     field(-15, 1.2, -5.65, 3.95, near_limit)
-    field(1.4, 62, .55, 4.15, near_limit)
+    field(1.25, 62, .55, 4.15, near_limit, across=True)     # kerbside run laid across the footway
     field(-18, 62, 10.8, 13.9)
     scatter("PAVE_ecopavers", coll, tree, pv, pts, rot, tone, var)
     # tactile strip along the near kerb
@@ -172,7 +174,11 @@ def build(coll):
                 continue
             m = M("kerb_hazard") if -1.05 < (a + c) / 2 < 1.1 else M("kerb")
             wear = r.uniform(-.004, .004)
-            g.box(((a + c) / 2, 4.226, -.092 + wear), (c - a - .008, .146, .19), m, bev=.013)
+            q = ((a + c) / 2, 4.226, -.092 + wear), (c - a - .008, .146, .19)
+            if -3 < (a + c) / 2 < 2:                          # hero kerb: genuinely broken arrises
+                g.worn_block(*q, m, seed=int(x * 10) % 97)
+            else:
+                g.box(*q, m, bev=.013)
         g.box((x + L / 2, 10.70, -.092 + r.uniform(-.004, .004)), (L - .008, .2, .19), M("kerb"), bev=.013)
         x += L
     g.obj("KERB_stones", coll, crease=30)
@@ -256,9 +262,8 @@ def build(coll):
     # pedestrian guardrail
     g = Geo()
     ye, bk = M("rail_yellow"), M("rail_blk2")
-    x0, x1 = W.RAIL_X
-    n = 6
-    for i in range(n):
+    for x0, x1, n in ((*W.RAIL_X, 6), (*W.RAIL_X2, 5)):
+      for i in range(n):
         x = x0 + (x1 - x0) * i / (n - 1)
         g.box((x, W.RAIL_Y, .54), (.055, .055, 1.10), ye if i % 2 == 0 else bk, bev=.008)
         for z0, z1 in ((.12, .30), (.62, .80)):
