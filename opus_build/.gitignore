@@ -6,3 +6,8 @@ __pycache__/
 *.log
 assets/tex/*.png
 assets/ph/
+assets/cc0_polyhaven/
+assets/cc0_ambientcg/
+assets/mpfb/
+assets/cloth/
+stills/

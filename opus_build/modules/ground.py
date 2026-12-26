@@ -245,7 +245,7 @@ def build(coll):
     Y, B = M("leaf_y"), M("leaf_b")
     for px, py, rz, s, m, z in ((388, 132, 60, .066, Y, -.085), (366, 212, 118, .088, B, -.085), (1198, 212, 158, .075, B, -.10), (1524, 208, 170, .064, Y, -.10),
                                 (470, 281, 20, .040, Y, -.10), (287, 380, 165, .055, Y, .006), (376, 42, 70, .035, B, -.10), (424, 18, 30, .032, Y, -.10), (40, 8, 5, .055, B, -.10), (1420, 272, 10, .03, B, -.10)):
-        (wx, wy, wz), _ = W.unproject(650, px, py, 2, z)
+        (wx, wy, wz), _ = W.unproject(744, px, py, 2, z)
         leaf(wx, wy, road_z(wx, wy) + .006 if z < -.09 else z, rz, s, m)
     for _ in range(46):
         x, y = r.uniform(-7, 14), 4.32 + abs(r.gauss(0, .22))
@@ -262,7 +262,7 @@ def build(coll):
     # pedestrian guardrail
     g = Geo()
     ye, bk = M("rail_yellow"), M("rail_blk2")
-    for x0, x1, n in ((*W.RAIL_X, 6), (*W.RAIL_X2, 5)):
+    for x0, x1, n in ((*W.RAIL_X, 6),):
       for i in range(n):
         x = x0 + (x1 - x0) * i / (n - 1)
         g.box((x, W.RAIL_Y, .54), (.055, .055, 1.10), ye if i % 2 == 0 else bk, bev=.008)

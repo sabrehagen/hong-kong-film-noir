@@ -11,7 +11,7 @@ from core.world import SHOTS
 
 W, H = 1440, 810
 # matched road windows (fractions x0,y0,x1,y1), identical for Gold and render
-ROAD = {385: (.17, .66, .42, .86), 650: (.32, .0, 1, .27), 1060: (.0, .84, 1, 1), 1150: (.36, .56, .50, 1), 1260: (.0, .62, .07, .80)}
+ROAD = {540: (.17, .66, .42, .86), 744: (.32, .0, 1, .27), 1060: (.0, .84, 1, 1), 1150: (.36, .56, .50, 1), 1260: (.0, .62, .07, .80)}
 
 
 def load(p):
@@ -30,12 +30,21 @@ def stats(im, f):
 
 
 d = sys.argv[1]
-gold = sorted(glob.glob(GOLD + "/0*.png"))
-rows, tiles = {}, []
-for f, gp in zip(SHOTS, gold):
-    im = load(f"{d}/f{f:04d}_dev.jpg")
-    rows[f"f{f:04d}"] = dict(gold=stats(load(gp), f), opus=stats(im, f))
-    tiles.append(cv2.resize(im, (960, 540), interpolation=cv2.INTER_AREA))
-    print(f"f{f:04d}", "\n   gold", rows[f"f{f:04d}"]["gold"], "\n   opus", rows[f"f{f:04d}"]["opus"])
-cv2.imwrite(f"{d}/contact_sheet.jpg", np.vstack([np.hstack(tiles[:3]), np.hstack(tiles[3:])]), [cv2.IMWRITE_JPEG_QUALITY, 93])
+INT = ("i01_living", "i02_kitchenette", "i03_hallway", "i04_threshold")
+
+
+def sheet(name, tiles, n):
+    tiles = [cv2.resize(t, (960, 540), interpolation=cv2.INTER_AREA) for t in tiles]
+    cv2.imwrite(f"{d}/{name}.jpg", np.vstack([np.hstack(tiles[i:i + n]) for i in range(0, len(tiles), n)]), [cv2.IMWRITE_JPEG_QUALITY, 93])
+
+
+rows = {}
+for tag, golds, files, frames, n in (("contact_sheet", sorted(glob.glob(GOLD + "/0*.png")), [f"f{f:04d}_dev" for f in SHOTS], SHOTS, 3),
+                                     ("interior_contact_sheet", sorted(glob.glob(os.path.dirname(GOLD) + "/hk_interior_v1/0*.png")), INT, [None] * 4, 2)):
+    ims = []
+    for f, nm, gp in zip(frames, files, golds):
+        ims.append(load(f"{d}/{nm}.jpg"))
+        rows[nm] = dict(gold=stats(load(gp), f), opus=stats(ims[-1], f))
+        print(nm, "\n   gold", rows[nm]["gold"], "\n   opus", rows[nm]["opus"])
+    sheet(tag, ims, n)
 json.dump(rows, open(f"{d}/photometrics.json", "w"), indent=1)

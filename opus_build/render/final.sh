@@ -11,10 +11,10 @@ BPY=${BLENDER_PY:-$(ls "$(dirname "$BLENDER_BIN")"/*/python/bin/python3.* | head
 export PYTHONDONTWRITEBYTECODE=1
 mkdir -p publish "$X" "$MV"
 exec 9>"publish/.final.lock"; flock -n 9 || { echo "another final.sh is running"; exit 3; }
-rm -f "${S:?}"/*.jpg "${S:?}"/*.json "${S:?}"/*.mp4 "${MV:?}"/*.jpg       # derived files never outlive a round
+rm -f "${S:?}"/*.jpg "${S:?}"/*.json "${S:?}"/*.mp4 "${MV:?}"/*/*.jpg       # derived files never outlive a round
 . render/vram.sh
 stage() { "$BLENDER_BIN" -t "${BLENDER_THREADS:-48}" -b --factory-startup --python-exit-code 1 -P "$@"; }
-"$HOST" core/art.py
+"$HOST" core/art.py; "$HOST" core/art_home.py
 stage render/build.py -- all | grep "\[build\]"
 stage render/assemble.py | grep "\[assemble\]"
 if "$HOST" -c 'import sys; sys.path.insert(0, "."); from core import manifest, paths; sys.exit(manifest.load("post/exposure.json").get("master") != manifest.sha(paths.PUBLISH + "/master.blend"))'; then
@@ -23,16 +23,23 @@ else
   meter() { local g; g=$(roomiest); wait_vram "$g" && CUDA_VISIBLE_DEVICES=$g stage render/meter.py | grep "\[meter\]"; }
   retry meter
 fi
-retry render/shoot.sh "$X" 385,1060,1260 1150,650,860
+retry render/shoot.sh "$X" 540,1060,1260,78,355 744,906,1150,420,470
 proof() { local g; g=$(roomiest); wait_vram "$g" && CUDA_VISIBLE_DEVICES=$g stage render/proof_rear.py -- "$X/proof_seafood_rear.exr" | grep -E "\[(shot|skip)\]"; }
 retry proof
 "$BPY" post/grade.py "$S" "$X"/f*.exr "$X/proof_seafood_rear.exr"        # decodes every EXR via OpenImageIO, raises on corrupt/NaN
 mv "$S/proof_seafood_rear_dev.jpg" "$S/proof_seafood_rear.jpg"
+mv "$S/f0078_dev.jpg" "$S/i01_living.jpg"; mv "$S/f0355_dev.jpg" "$S/i02_kitchenette.jpg"; mv "$S/f0420_dev.jpg" "$S/i03_hallway.jpg"; mv "$S/f0470_dev.jpg" "$S/i04_threshold.jpg"
 "$HOST" checks/report.py "$S"
-clip() { render/shoot.sh "$MV" 280-460:2 281-459:2 --res 854x480 --spp 16 >"$MV/clip.log" 2>&1; }
-retry clip
-"$BPY" post/grade.py "$MV" "$MV"/f*.exr >/dev/null
-ffmpeg -y -loglevel error -framerate 30 -start_number 280 -i "$MV/f%04d_dev.jpg" -c:v libx264 -crf 17 -pix_fmt yuv420p -movflags +faststart "$S/doorway_motion_280_460.mp4"
-"$HOST" checks/motion.py "$MV" "$S/motion.json"
+"$HOST" core/timeline.py "$S/camera_timeline.json"
+clip() {                                                     # name, frames gpu0, frames gpu1
+  mkdir -p "$MV/$1"; render/shoot.sh "$MV/$1" "$2" "$3" --res 854x480 --spp 16 >"$MV/$1/clip.log" 2>&1
+}
+film() { ffmpeg -y -loglevel error -framerate 30 -start_number "$2" -i "$MV/$1/f%04d_dev.jpg" -c:v libx264 -crf 17 -pix_fmt yuv420p -movflags +faststart "$S/$1_motion.mp4"; }
+retry clip doorway 410-560:2 411-559:2
+retry clip lookdown 632-868:2 633-867:2
+retry clip beats 902-910,1056-1064 1146-1154,1256-1264
+for c in doorway lookdown beats; do "$BPY" post/grade.py "$MV/$c" "$MV/$c"/f*.exr >/dev/null; done
+film doorway 410; film lookdown 632
+"$HOST" checks/motion.py "$S/motion.json" "$MV/doorway=410-560" "$MV/lookdown=632-868" "$MV/beats=burst:906,1060,1150,1260"
 "$HOST" checks/record.py "$S"
 stage checks/audit.py -- --exr "$X" --out "$S/metrics.json" | grep -E "PASS|FAIL|METRICS|AUDIT"

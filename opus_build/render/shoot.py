@@ -38,9 +38,8 @@ def shoot(s, frame, out, size, key, force=False):
     final = f"{out}/f{frame:04d}.exr"
     with open(f"{out}/.f{frame:04d}.lock", "w") as lk:
         fcntl.flock(lk, fcntl.LOCK_EX)
-        old = manifest.frame_stamp(final)
-        if not force and os.path.exists(final) and all(old.get(k) == v for k, v in key.items()) and valid(final, size):
-            print(f"[skip] f{frame:04d} matches master, code and settings", flush=True)
+        if not force and manifest.reusable(final, key) and valid(final, size):
+            print(f"[skip] f{frame:04d} matches master, build, code, settings and pixel hash", flush=True)
             return
         tmp = f"{out}/.f{frame:04d}.{os.getpid()}.tmp.exr"
         t = time.time()

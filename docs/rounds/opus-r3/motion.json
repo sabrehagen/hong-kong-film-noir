@@ -1,0 +1,53 @@
+{
+ "doorway": {
+  "frames": 151,
+  "first": 410,
+  "last": 560,
+  "max_global_flicker_pct": 1.127,
+  "flicker_frame": 449,
+  "limit_pct": 1.8,
+  "injected_3pct_blinks_caught": "25/25",
+  "luma_min": 11.26,
+  "luma_max": 77.28,
+  "eye_blinks": 1,
+  "ok": true
+ },
+ "lookdown": {
+  "frames": 237,
+  "first": 632,
+  "last": 868,
+  "max_global_flicker_pct": 1.461,
+  "flicker_frame": 778,
+  "limit_pct": 1.8,
+  "injected_3pct_blinks_caught": "40/40",
+  "luma_min": 13.47,
+  "luma_max": 82.13,
+  "eye_blinks": 2,
+  "ok": true
+ },
+ "beat_906": {
+  "shimmer": 3.68,
+  "shimmer_limit": 9.0,
+  "max_global_flicker_pct": 0.2,
+  "ok": true
+ },
+ "beat_1060": {
+  "shimmer": 5.39,
+  "shimmer_limit": 9.0,
+  "max_global_flicker_pct": 0.306,
+  "ok": true
+ },
+ "beat_1150": {
+  "shimmer": 4.69,
+  "shimmer_limit": 9.0,
+  "max_global_flicker_pct": 0.256,
+  "ok": true
+ },
+ "beat_1260": {
+  "shimmer": 3.92,
+  "shimmer_limit": 9.0,
+  "max_global_flicker_pct": 0.24,
+  "ok": true
+ },
+ "pass": true
+}

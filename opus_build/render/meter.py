@@ -13,7 +13,8 @@ from post.grade import EXPOSURE, log_mean, read
 from render.assemble import MASTER, open_master, settings
 from render.shoot import device
 
-STEP, SIGMA = 20, 16.0
+STEP, SIGMA = 12, 5.0
+CONSTRICT, DILATE = .32, 1.05                                # iris time constants, seconds
 
 if __name__ == "__main__":
     s, _ = open_master()
@@ -33,7 +34,12 @@ if __name__ == "__main__":
     r = int(3 * SIGMA)
     g = np.exp(-.5 * (np.arange(-r, r + 1) / SIGMA) ** 2)
     c = np.convolve(np.pad(c, r, "edge"), g / g.sum(), "valid")
-    k = np.unique(np.r_[every[::10], W.FRAMES, W.SHOTS])
+    e = c.copy()                                             # the pupil closes fast on bright neon and opens slowly in the dark
+    for i in range(1, len(c)):
+        tau = CONSTRICT if c[i] > e[i - 1] else DILATE
+        e[i] = e[i - 1] + (c[i] - e[i - 1]) * (1 - np.exp(-1 / (W.FPS * tau)))
+    c = e
+    k = np.unique(np.r_[every[::3], W.FRAMES, W.SHOTS])
     out = dict(master=manifest.sha(MASTER), step=STEP, sigma=SIGMA, frames=k.tolist(), log_mean=np.round(2 ** c[k - 1], 6).tolist())
     t = f"{EXPOSURE}.{os.getpid()}.tmp"
     json.dump(out, open(t, "w"))

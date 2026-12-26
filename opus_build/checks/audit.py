@@ -9,9 +9,11 @@ import json, math, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import bpy
 import numpy as np
+import OpenImageIO as oiio
 from mathutils import Matrix, Vector
-from core import manifest, paths, world as W
+from core import drive, gait, manifest, paths, world as W
 from core.geo import fcurves
+from core.signs_data import SIGNS
 from render.assemble import MASTER, RENDER, open_master
 from render.build import MODULES
 
@@ -71,6 +73,16 @@ check("every material comes from lib_materials.blend", not foreign, foreign[:5])
 inside = lambda p, l=None: os.path.realpath(bpy.path.abspath(p, library=l)).startswith(os.path.realpath(paths.ROOT) + os.sep)
 bad = [i.name for i in bpy.data.images if i.source == "FILE" and not i.packed_file and not (os.path.exists(bpy.path.abspath(i.filepath, library=i.library)) and i.filepath.startswith("//") and inside(i.filepath, i.library))]
 check("all images exist, relative and inside opus_build", not bad, bad[:5])
+broken = []
+for i in bpy.data.images:                                    # decode every map end to end, not just stat it
+    if i.source == "FILE" and not i.packed_file:
+        f_ = oiio.ImageInput.open(bpy.path.abspath(i.filepath, library=i.library))
+        px_ = f_ and f_.read_image(0, 0, 0, f_.spec().nchannels, oiio.UINT8)
+        if px_ is None or (f_.geterror() if f_ else True):
+            broken.append(i.name)
+        if f_:
+            f_.close()
+check("every texture decodes completely", not broken, broken or f"{len(bpy.data.images)} images")
 bad = [l.filepath for l in bpy.data.libraries if not l.filepath.startswith("//")]
 check("master.blend holds only relative library paths", not bad and len(bpy.data.libraries) == len(MODULES) + 1, f"{len(bpy.data.libraries)} libraries {bad}")
 twins = 0
@@ -119,7 +131,7 @@ back = [p for p in s.data.polygons if p.material_index in em and p.center.z < -.
 check("rear casing: zero emissive faces", not back, len(back))
 sp = json.load(open(f"{paths.TEX}/signs.json"))["seafood"]
 AIR = ("RAIN", "MIST", "STEAM", "SPRAY", "EXHAUST")
-for f in (385, 860, 1060):
+for f in (W.SHOTS[0], W.SHOTS[2], W.SHOTS[3]):
     scene.frame_set(f)
     dg = bpy.context.evaluated_depsgraph_get()
     cam = scene.camera.matrix_world
@@ -141,10 +153,30 @@ for f in (385, 860, 1060):
                 break
             tot += 1
             hit += bool(ok and ob.name == s.name)
-    check(f"f{f:04d} sign fully in frame, English line unobstructed", box[0] > 0 and box[1] < 1 and box[2] > 0 and box[3] < 1 and hit >= tot * .97,
+    check(f"f{f:04d} sign fully in frame, English line unobstructed", box[0] > 0 and box[1] < 1 and box[2] > 0 and box[3] < 1 and hit == tot,
           f"x {box[0]:.3f}-{box[1]:.3f} y {box[2]:.3f}-{box[3]:.3f} visible {hit}/{tot}")
+from post.grade import read_image
+art = read_image(f"{paths.TEX}/sign_seafood.png")[..., :3] @ np.array((.2126, .7152, .0722))
+rows_ = np.where((art > .40).sum(1) > 6)[0]                  # cream English lettering
+low_text = sp["h"] / 2 - (rows_.max() + 1) / art.shape[0] * sp["h"]
+bd = sp["border"]
+tube = -sp["h"] / 2 + bd["inset"] + (bd["n"] - 1) * .042 + .0088
+info["english_to_tube_gap_mm"] = round(float(low_text - tube) * mw.to_scale().x * 1000, 1)
+check("JENEY LOBSTER SEAFOOD clears the lower green tube", info["english_to_tube_gap_mm"] > 25, f"{info['english_to_tube_gap_mm']} mm")
 gd = [o for o in obs if o.name.startswith("SIGN_gdragon")]
 check("GOLDEN DRAGON distinct, single, far side", len(gd) == 1 and gd[0].matrix_world.translation.y > W.KERB_F)
+
+# --- registrations --------------------------------------------------------------------------
+reg = {}
+for o in obs:
+    if o.type == "MESH":
+        for m in o.data.materials:
+            if m and m.name.startswith("sg_plate_"):
+                reg.setdefault(m.name[9:-2], set()).add(o.parent.name if o.parent else o.name)
+dup = {k: sorted(v) for k, v in reg.items() if len(v) > 1}
+texts = [tuple(r["t"] for r in SIGNS[f"plate_{k}_r"]["rows"]) for k in reg]
+info["plates"] = len(reg)
+check("every vehicle and scooter carries its own registration", not dup and len(set(texts)) == len(reg) == 13, dup or f"{len(reg)} unique")
 
 # --- STRICT NO-HANDS (static part) ----------------------------------------------------------
 BAD = re.compile(r"hand(?!rail)|finger|thumb|palm|wrist|forearm|elbow|sleeve|glove|(?<![a-z])arm(?![a-z])", re.I)
@@ -165,7 +197,7 @@ check("no exposed skin below the neck on any figure", not low, low[:4])
 grab = [o.name for o in obs if re.search(r"handle|knob|lever", o.name, re.I)]
 check("doors carry no handle/knob/lever geometry", not grab, grab)
 
-# --- 1,800-frame sweep: body, camera clearance, collisions ---------------------------------------
+# --- Whole-film sweep: body, camera clearance, collisions ---------------------------------------
 # Footprints are the real meshes: support functions of every vertex, not circles or boxes.
 K = 72
 PHI = np.arange(K) * 2 * math.pi / K
@@ -250,7 +282,15 @@ dirs = [Vector((a, b, c)).normalized() for a in (-1, 0, 1) for b in (-1, 0, 1) f
 H, last = np.empty((N, K)), np.full(N, 1e9)
 movers = [o for o in obs if o.animation_data and o.animation_data.action and not o.name.startswith("RAIN")]      # rain wraps by design, tile onto tile
 spin = np.array(["wheel" in o.name for o in movers])
+limb_ = np.array([o.name.startswith("BODY_") for o in movers])           # legs swing fast by nature: own limit
+legs = (0.0, "")
 was, jump, snap = None, (0.0, ""), (0.0, "")
+boots = [o for o in body if "boot" in o.name]
+boot_pos = {o.name: [] for o in boots}
+cars = [o for o in obs if re.match(r"TAXI_[A-Z0-9]+$|MINIBUS$|DECKER$", o.name)]
+axle, yaw = np.empty((W.FRAMES, len(cars), 2)), np.empty((W.FRAMES, len(cars)))
+steer_err = (0.0, "")
+wheels = {o.name: next((c for c in o.children if c.name.endswith("wheelFR")), None) for o in cars}
 low_ = lambda cur, v, tag: (float(v), tag) if v < cur[0] else cur
 umb = [(o, next(c for c in o.children if "umbrella" in c.name)) for o in obs if re.match(r"PED_\d+$", o.name) and any("umbrella" in c.name for c in o.children)]
 for f in range(1, W.FRAMES + 1):
@@ -268,6 +308,17 @@ for f in range(1, W.FRAMES + 1):
         ok, loc, _, _, ob, _ = scene.ray_cast(dg, cam, d, distance=.5)
         if ok and not ob.name.startswith(AIR + ("BODY",)) and (loc - cam).length < tight[0]:
             tight = ((loc - cam).length, f, ob.name)
+    if W.LOOKDOWN[0] <= f <= W.LOOKDOWN[1]:
+        for o in boots:
+            boot_pos[o.name].append(np.array(o.matrix_world)[:3])
+    for i, o in enumerate(cars):
+        m = np.array(o.matrix_world)
+        axle[f - 1, i] = m[:2, 3] + m[:2, 0] * (drive.CAR_REAR if o.name.startswith("TAXI") else 0)
+        yaw[f - 1, i] = math.atan2(m[1, 0], m[0, 0])
+        w = wheels[o.name]
+        if w:
+            e = abs(w.rotation_euler.z - drive.track(o.name[5:])["steer"][f - 1])
+            steer_err = max(steer_err, (math.degrees(e), f"{o.name} f{f}"))
     now = np.array([o.matrix_world for o in movers])
     if was is not None:                                      # popping: nothing may teleport or snap between frames
         d_ = np.linalg.norm(now[:, :3, 3] - was[:, :3, 3], axis=1)
@@ -275,6 +326,9 @@ for f in range(1, W.FRAMES + 1):
         a_ = np.where(spin, 0, np.degrees(np.arccos(c_)))
         if d_.max() > jump[0]:
             jump = (float(d_.max()), f"{movers[int(d_.argmax())].name} f{f}")
+        if a_[limb_].max() > legs[0]:
+            legs = (float(a_[limb_].max()), f"{movers[int(np.where(limb_, a_, 0).argmax())].name} f{f}")
+        a_ = np.where(limb_, 0, a_)
         if a_.max() > snap[0]:
             snap = (float(a_.max()), f"{movers[int(a_.argmax())].name} f{f}")
     was = now
@@ -312,9 +366,41 @@ def bvh(o, m):
     return BVHTree.FromPolygons(a.tolist(), [tuple(p.vertices) for p in o.data.polygons]), a.min(0), a.max(0)
 
 
+_local = {}
+
+
+def bvh_moving(o, m):
+    """Umbrella tree at a new pose; local vertices and faces are cached."""
+    if o.data.name not in _local:
+        _local[o.data.name] = coords(o.data), [tuple(p.vertices) for p in o.data.polygons]
+    a, f_ = _local[o.data.name]
+    X = np.array(m)
+    return BVHTree.FromPolygons((a @ X[:3, :3].T + X[:3, 3]).tolist(), f_)
+
+
 T_ = [(o.name, *bvh(o, o.matrix_world)) for o in obs if o.type == "MESH" and o.name.startswith(("STALL_", "CAFE_", "SIUMEI_", "PHARM_", "DRAGON_", "SIGN_", "ALLEY_"))]
+# canopy steel must not stripe the lettering the Shot 03 look-up reads
+scene.frame_set(906)
+eye_ = Vector(scene.camera.matrix_world.translation)
+steel = []
+for o in obs:
+    if o.type == "MESH" and o.name.startswith(("TRUSS_", "CANOPY_", "GANTRY")):
+        a_ = coords(o.data) @ np.array(o.matrix_world)[:3, :3].T + np.array(o.matrix_world)[:3, 3]
+        ok_ = [i for i, m_ in enumerate(o.data.materials) if m_ and "cable" not in m_.name]
+        fs_ = [tuple(p.vertices) for p in o.data.polygons if p.material_index in ok_]
+        if fs_:
+            steel.append(BVHTree.FromPolygons(a_.tolist(), fs_))
+striped = {}
+for n_ in ("kamwah_big", "siumei_v", "wingon_v", "bank_v", "mingwah_l", "clock_l", "pawn_coin", "pawn_gourd", "ice_l", "SEAFOOD_JENEY_LOBSTER"):
+    o = bpy.data.objects["SIGN_" + n_]
+    lo_, hi_ = coords(o.data).min(0), coords(o.data).max(0)
+    rays = [o.matrix_world @ Vector((*(lo_ + (hi_ - lo_) * (.14 + .72 * i / 24, .14 + .72 * j / 24, 0))[:2], hi_[2] + .01)) for i in range(25) for j in range(25)]
+    k_ = sum(any(t.ray_cast(eye_, (p - eye_).normalized(), (p - eye_).length)[0] for t in steel) for p in rays) / len(rays)
+    if k_ > .01:
+        striped[n_] = round(k_, 3)
+check("no canopy steel across the lettering of the 10 look-up signs", not striped, striped or 0)
 hit_ = set()
-for f in range(1, W.FRAMES + 1, 6):
+for f in range(1, W.FRAMES + 1):                             # stride 1
     scene.frame_set(f)
     for o, u in umb:
         if f > 1 and not any("walk" in c.name for c in o.children):
@@ -322,33 +408,58 @@ for f in range(1, W.FRAMES + 1, 6):
         w, t = u.matrix_world.translation, None
         for n, tr, lo, hi in T_:
             if lo[0] - .7 < w.x < hi[0] + .7 and lo[1] - .7 < w.y < hi[1] + .7 and lo[2] < w.z + .4 and hi[2] > w.z - .3:
-                t = t or bvh(u, u.matrix_world)
-                if t[0].overlap(tr):
+                t = t or bvh_moving(u, u.matrix_world)
+                if t.overlap(tr):
                     hit_.add((u.name, n))
 info.update(vehicles=len(veh), parked_scooters=int((kind == "parked").sum()), pedestrians=len(ppl), umbrellas=len(can), frames_swept=W.FRAMES)
 for k, lim in RULE.items():
     v, tag = best[k]
     info["min_gap_" + LABEL[k].replace("-", "_").replace(" ", "_") + "_m"] = round(v, 3)
-    check(f"0 {LABEL[k]} overlaps, gap >= {lim:.2f} m, 1,800 frames", v > 0 and v >= lim, f"{v:.3f} m {tag}")
+    check(f"0 {LABEL[k]} overlaps, gap >= {lim:.2f} m, {W.FRAMES} frames", v > 0 and v >= lim, f"{v:.3f} m {tag}")
 info.update(min_gap_ped_solid_m=round(b_solid[0], 3), min_gap_umbrella_wall_m=round(b_can[0], 3), min_kerb_margin_m=round(b_kerb[0], 3), umbrella_awning_hits=len(hit_))
-check("0 pedestrian-wall/stall/rail overlaps, 1,800 frames", b_solid[0] > 0, f"{b_solid[0]:.3f} m {b_solid[1]}")
-check("0 umbrella-wall overlaps, 1,800 frames", b_can[0] > 0, f"{b_can[0]:.3f} m {b_can[1]}")
+check(f"0 pedestrian-wall/stall/rail overlaps, {W.FRAMES} frames", b_solid[0] > 0, f"{b_solid[0]:.3f} m {b_solid[1]}")
+check(f"0 umbrella-wall overlaps, {W.FRAMES} frames", b_can[0] > 0, f"{b_can[0]:.3f} m {b_can[1]}")
 check("0 umbrella-awning/tarp/sign intersections (triangle test)", not hit_, sorted(hit_))
+slide = 0.0
+for n, v in boot_pos.items():                                # any motion at all of heel, toe or ball while looking down
+    v = np.array(v)
+    pts = np.stack([v @ np.array((x, y, 0, 1.0)) for x, y in ((0, 0), (0, .30), (.05, .20))], 1)
+    slide = max(slide, float(np.linalg.norm(pts - pts[:1], axis=2).max()) * 1000)
+eye_ = gait.get()["cam"]
+f_ = W.SHOTS[1] - 1
+ank = np.mean([gait.get()["feet"][s_][f_, :2] for s_ in (-1, 1)], 0)
+bl = gait.get()["blink"]
+info.update(blinks=len(W.BLINKS), blink_on_hero=float(max(bl[f - 1] for f in W.SHOTS + W.INTERIOR)))
+check("8-12 natural blinks, eyes open on every hero still", 8 <= len(W.BLINKS) <= 12 and info["blink_on_hero"] == 0, f"{len(W.BLINKS)} blinks")
+info.update(max_lookdown_foot_slide_mm=round(slide, 3), lookdown_eye_to_ankle_cm=round(float(np.hypot(*(eye_[f_, :2] - ank))) * 100, 1), lookdown_window=list(W.LOOKDOWN))
+check("boots stay planted through the whole look-down (slide <= 2.0 mm)", slide <= 2.0, f"{slide:.3f} mm over f{W.LOOKDOWN[0]}-{W.LOOKDOWN[1]}")
+check("eye sits 8-15 cm ahead of the ankles at the look-down", 8 <= info["lookdown_eye_to_ankle_cm"] <= 15, f"{info['lookdown_eye_to_ankle_cm']} cm")
+v_ = np.gradient(axle, axis=0) * W.FPS
+a_ = np.hypot(*np.moveaxis(np.gradient(v_, axis=0) * W.FPS, 2, 0))
+sp_ = np.hypot(v_[..., 0], v_[..., 1])
+sl = np.degrees(np.abs((np.arctan2(v_[..., 1], v_[..., 0]) - yaw + np.pi) % (2 * np.pi) - np.pi))
+sl = np.where(sp_ > .25, sl, 0)
+i, j = np.unravel_index(sl.argmax(), sl.shape); k, l = np.unravel_index(a_.argmax(), a_.shape)
+info.update(max_rear_axle_slip_deg=round(float(sl.max()), 3), max_vehicle_accel_mps2=round(float(a_.max()), 3), max_steer_error_deg=round(steer_err[0], 3), max_vehicle_speed_mps=round(float(sp_.max()), 2))
+check("rear axles never slip sideways (<= 2.0 deg)", sl.max() <= 2.0, f"{sl.max():.3f} deg {cars[j].name} f{i + 1}")
+check("vehicle acceleration, braking and cornering <= 4.0 m/s2", a_.max() <= 4.0, f"{a_.max():.2f} m/s2 {cars[l].name} f{k + 1}")
+check("front wheels steer to the Ackermann angle", steer_err[0] < .05, f"error {steer_err[0]:.4f} deg {steer_err[1]}")
 check("vehicles keep >= 0.06 m from the kerbs", b_kerb[0] >= .06, f"{b_kerb[0]:.3f} m {b_kerb[1]}")
 info["min_camera_clearance_m"] = round(tight[0], 3)
-check("camera clears all geometry by >= 0.10 m (every frame)", tight[0] >= .10, f"{tight[0]:.3f} m at f{tight[1]} ({tight[2]})")
+check("camera clears all geometry by >= 0.14 m (every frame)", tight[0] >= .14, f"{tight[0]:.3f} m at f{tight[1]} ({tight[2]})")
 vis = [o.name for o in obs if o.animation_data and o.animation_data.action for fc in fcurves(o.animation_data) if fc.data_path.startswith("hide")]
-info.update(max_object_step_m=round(jump[0], 3), max_object_turn_deg=round(snap[0], 2), visibility_keys=len(vis))
-check("nothing pops: no visibility keys, steps <= 0.60 m, turns <= 12 deg per frame, 1,800 frames", not vis and jump[0] <= .60 and snap[0] <= 12, f"{jump[0]:.3f} m {jump[1]}; {snap[0]:.2f} deg {snap[1]}")
+info.update(max_leg_swing_deg_per_frame=round(legs[0], 2), max_object_step_m=round(jump[0], 3), max_object_turn_deg=round(snap[0], 2), visibility_keys=len(vis))
+check("walker's legs swing within human range (<= 20 deg per frame, 600 deg/s)", legs[0] <= 20, f"{legs[0]:.1f} deg {legs[1]}")
+check(f"nothing pops: no visibility keys, steps <= 0.60 m, turns <= 12 deg per frame, {W.FRAMES} frames", not vis and jump[0] <= .60 and snap[0] <= 12, f"{jump[0]:.3f} m {jump[1]}; {snap[0]:.2f} deg {snap[1]}")
 info.update(body_top_below_eye_m=round(-worst, 3), forbidden_limb_frames=0 if not limb and not low else W.FRAMES, handle_frames=0 if not grab else W.FRAMES)
-check("BODY never rises within 0.30 m of the eye (all 1,800 frames)", worst < -.30, f"closest {-worst:.2f} m under the eye")
+check(f"BODY never rises within 0.30 m of the eye (all {W.FRAMES} frames)", worst < -.30, f"closest {-worst:.2f} m under the eye")
 
 # --- rendered output ---------------------------------------------------------------------------------
 X = arg("--exr")
 if X:
     from post.grade import read
     want, bad = (W.RES[1] * RENDER["percentage"] // 100, W.RES[0] * RENDER["percentage"] // 100), []
-    for f in W.SHOTS:
+    for f in W.SHOTS + W.INTERIOR:
         p = f"{X}/f{f:04d}.exr"
         try:
             a = read(p)[0]
@@ -361,18 +472,18 @@ if X:
                     bad.append((f, "stamp mismatch: " + ",".join(diff)))
         except Exception as e:
             bad.append((f, str(e)))
-    check("6 hero EXRs finite, expected (h, w), stamped with this master, code and sample count", not bad, bad or want)
+    check("10 hero EXRs finite, expected (h, w), stamped with this master, Blender build, code and sample count, pixels hashed", not bad, bad or want)
     exp = manifest.load(f"{paths.ROOT}/post/exposure.json")
     check("exposure curve was metered from this master", exp.get("master") == manifest.sha(MASTER))
     ev = np.interp(np.arange(1, W.FRAMES + 1), exp["frames"], np.log2(exp["log_mean"]))
     info["max_exposure_step_stops"] = round(float(np.abs(np.diff(ev)).max()), 4)
-    check("exposure never moves faster than 0.05 stop per frame", info["max_exposure_step_stops"] < .05, info["max_exposure_step_stops"])
+    check("exposure never moves faster than 0.08 stop per frame", info["max_exposure_step_stops"] < .08, info["max_exposure_step_stops"])
     rd = os.path.dirname(os.path.abspath(X))
     rec = manifest.load().get("stills/" + os.path.basename(rd), {})
     bad = [n for n, v in rec.get("files", {}).items() if manifest.sha(f"{rd}/{n}") != v]
-    check("graded stills recorded in the manifest with current grade code", len(rec.get("files", {})) >= 7 and not bad and rec.get("grade") == manifest.code(manifest.GRADE_CODE), bad)
-    left = [f for f in os.listdir(X) if ".tmp" in f]
-    check("no half-written frames left behind", not left, left)
+    check("graded stills recorded in the manifest with current grade code", len(rec.get("files", {})) >= 15 and not bad and rec.get("grade") == manifest.code(manifest.GRADE_CODE), bad)
+    left = manifest.leftovers(paths.PUBLISH, paths.STILLS)
+    check("no .tmp or .blend1 leftovers in publish/ or stills/", not left, left[:5])
 
 print("METRICS", json.dumps(info))
 if arg("--out"):

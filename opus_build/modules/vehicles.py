@@ -7,8 +7,8 @@ import math
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
-from core import world as W
-from core.geo import Geo, T, Rz, Rx, Ry, S, frame, inst, key
+from core import drive, world as W
+from core.geo import Geo, T, Rz, Rx, Ry, S, fcurves, frame, inst
 from core.mats import M
 
 AX_F, AX_R, WR = 1.40, -1.385, .312
@@ -22,9 +22,10 @@ def zt(x):
 
 def hw(x):
     w = .848 - .030 * max(0, (x - 1.0) / 1.25) ** 2 - .026 * max(0, (-1.2 - x) / 1.2) ** 2
-    for e, r in ((XF - x, .27), (x - XR, .21)):
+    w += .013 * (math.exp(-((x - AX_F) / .34) ** 2) + math.exp(-((x - AX_R) / .34) ** 2))      # fender swell
+    for e, r in ((XF - x, .36), (x - XR, .27)):
         if e < r:
-            w -= r * .62 * (1 - math.sqrt(max(0, 1 - ((r - e) / r) ** 2)))
+            w -= r * .66 * (1 - math.sqrt(max(0, 1 - ((r - e) / r) ** 2)))
     return w
 
 
@@ -55,12 +56,11 @@ def wheel():
     for i in range(56):                                      # tread sipes
         a = 2 * math.pi * i / 56
         g.box((0, 0, 0), (.004, .15, .010), bk, Ry(math.degrees(a)) @ T(0, 0, .3095))
-    # pressed steel wheel cover, dished with 14 slots and a raised hub
-    g.lathe([(.207, .070), (.205, .080), (.196, .083), (.186, .074), (.160, .062), (.120, .060), (.100, .067), (.070, .080), (.055, .083), (.0001, .084)], hc, 56, Rx(90))
-    for i in range(14):
-        a = 360 * i / 14
-        g.box((0, 0, 0), (.026, .008, .020), bk, Ry(a) @ T(0, -.0655, .148), bev=.003)
-    g.lathe([(.030, .083), (.028, .090), (.0001, .091)], hc, 20, Rx(90))
+    # 15 inch steel cover: rolled lip, deep dish, raised hub with ten pressed vents
+    g.lathe([(.208, .068), (.207, .082), (.200, .087), (.191, .082), (.182, .062), (.160, .044), (.132, .038), (.108, .042), (.086, .056), (.066, .072), (.050, .078), (.0001, .080)], hc, 64, Rx(90))
+    for i in range(10):
+        g.box((0, 0, 0), (.020, .007, .034), bk, Ry(36 * i) @ T(0, -.0405, .146) @ Rx(-6), bev=.004)
+    g.lathe([(.034, .078), (.032, .088), (.020, .092), (.0001, .093)], hc, 24, Rx(90)); g.tube([(.171 * math.cos(a), -.056, .171 * math.sin(a)) for a in np.linspace(0, 6.283, 48, endpoint=False)], .0022, M("chrome"), 5, closed=True)
     g.lathe([(.205, .05), (.205, -.07), (.10, -.07)], bk, 32, Rx(90))
     return g.mesh("wheel_crown", 32)
 
@@ -69,9 +69,86 @@ def ellipse_tube(g, cx, cz, a, b, r, m, M_):
     g.tube([(cx + a * math.cos(t), 0, cz + b * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 26, endpoint=False)], r, m, 6, closed=True, M=M_)
 
 
+def greenhouse(g):
+    """Cabin as one rounded shell: stacked rounded-rectangle outlines whose columns
+    follow the pillars, so every window edge is a clean grid line and the glass is
+    properly curved round the corners. Returns nothing; adds shell, glass, trims."""
+    sil, bk, chrome, glass = M("taxi_silver"), M("trim_black"), M("chrome"), M("car_glass")
+    nf, nc, ns = 14, 5, 56                                    # columns: half screen, corner, side
+    side = np.linspace(0, 1, ns + 1)
+    snap = (.030, .462, .498, .845, .868, .962)               # A, B, C pillar lines as fractions of the side
+    for q in snap:
+        side[int(np.abs(side - q).argmin())] = q
+
+    def outline(v):
+        e = v ** 1.15                                         # slight barrel in the pillars
+        xf, xr = 1.045 + (.435 - 1.045) * e, -1.70 + (-1.255 + 1.70) * e
+        b, rc = .812 + (.622 - .812) * e + .012 * math.sin(math.pi * v), .115 + .045 * v
+        z = .955 + .478 * v
+        bow, P = .055, []
+        for t in np.linspace(0, 1, nf + 1)[:-1]:              # screen, centre to corner (left half, +y)
+            y = t * (b - rc)
+            P.append((xf + bow * (1 - (y / b) ** 2), y))
+        x0 = xf + bow * (1 - ((b - rc) / b) ** 2)
+        for t in np.linspace(0, 1, nc + 1)[:-1]:
+            a = t * math.pi / 2
+            P.append((x0 - rc + rc * math.cos(a), b - rc + rc * math.sin(a)))
+        xs0, xs1 = x0 - rc, xr + rc
+        for t in side[:-1]:
+            P.append((xs0 + (xs1 - xs0) * t, b + .010 * math.sin(math.pi * t)))
+        for t in np.linspace(0, 1, nc + 1)[:-1]:
+            a = t * math.pi / 2
+            P.append((xs1 - rc * math.sin(a), b - rc + rc * math.cos(a)))
+        for t in np.linspace(1, 0, nf + 1):
+            y = t * (b - rc)
+            P.append((xs1 - rc - .040 * (1 - (y / b) ** 2) + .040 * (1 - ((b - rc) / b) ** 2), y))
+        return [(x, y, z) for x, y in P]
+    vs = np.unique(np.round(np.r_[np.linspace(0, .075, 3), np.linspace(.075, .885, 12), np.linspace(.885, 1, 4)], 5))
+    half = np.array([outline(v) for v in vs]).transpose(1, 0, 2)          # [column][level]
+    v0, v1 = int(np.abs(vs - .075).argmin()), int(np.abs(vs - .885).argmin())
+    c0 = nf + nc
+    col = lambda q: c0 + int(np.abs(side - q).argmin())
+    n = len(half)
+    WIN = [(0, nf + 2)] + [(col(a), col(b)) for a, b in ((.030, .462), (.498, .845), (.868, .962))] + [(n - 1 - nf - 2, n - 1)]
+    is_glass = np.zeros((n - 1, len(vs) - 1), bool)
+    for a, b in WIN:
+        is_glass[a:b, v0:v1] = True
+    ctr = np.array((-.33, 0, 0))
+    for sg in (1, -1):
+        P = half.copy()
+        P[..., 1] *= sg
+        g.grid(P, sil, mask=~is_glass, flip=sg > 0)
+        d = P - ctr
+        d[..., 2] = 0
+        d /= np.maximum(np.linalg.norm(d, axis=2, keepdims=True), 1e-6)
+        g.grid(P - d * .007, glass, mask=is_glass, flip=sg > 0)
+        for k, (a, b) in enumerate(WIN):                      # rubber then thin bright trim round each light
+            ends = (k == 0, k == len(WIN) - 1)
+            path = [P[c, v0] for c in range(a, b + 1)] + ([] if ends[1] else [P[b, q] for q in range(v0 + 1, v1 + 1)]) + [P[c, v1] for c in range(b - (0 if ends[1] else 1), a - 1, -1)]
+            if not ends[0] and not ends[1]:
+                path += [P[a, q] for q in range(v1 - 1, v0 - 1, -1)]
+            if ends[1]:
+                path = [P[c, v0] for c in range(b, a - 1, -1)] + [P[a, q] for q in range(v0 + 1, v1 + 1)] + [P[c, v1] for c in range(a + 1, b + 1)]
+            O = np.array([d[int(np.argmin(np.abs(half - np.array((p[0], abs(p[1]), p[2]))).sum(2)) // half.shape[1]), 0] for p in path])
+            g.tube(np.array(path) - O * .002, .0085, bk, 6); g.tube(np.array(path) + O * .0045, .0042, chrome, 6)
+        # roof: the top outline drawn inwards to a crowned centre line
+        ring, cl = P[:, -1], np.array([(np.clip(p[0], -.98, .22), 0, 0) for p in P[:, -1]])
+        rows = []
+        for t in np.linspace(0, 1, 13):
+            q = ring * (1 - t) + (cl + np.array((0, 0, ring[0, 2]))) * t
+            q[:, 2] = ring[:, 2] + .064 * math.sin(t * math.pi / 2) ** .62
+            rows.append(q)
+        g.grid(np.array(rows).transpose(1, 0, 2), sil, flip=sg > 0)
+        g.tube(P[nf + 2:n - nf - 2, -1] + d[nf + 2:n - nf - 2, -1] * .006 + np.array((0, 0, .004)), .0075, chrome, 6)      # drip rail
+        g.tube([p + d[i, 0] * .006 for i, p in enumerate(P[:, 0])], .0060, chrome, 6)                                      # belt moulding
+        for v in np.linspace(.20, .84, 9):                    # rear screen heater lines
+            lv = int(np.abs(vs - (.075 + .81 * v)).argmin())
+            g.tube(P[n - 1 - nf:n, lv] - d[n - 1 - nf:n, lv] * .012, .0007, M("seat_dark"), 4)
+
+
 def taxi_body():
     g = Geo()
-    red, sil, bk, chrome, bump, glass = M("taxi_red"), M("taxi_silver"), M("trim_black"), M("chrome"), M("bumper"), M("car_glass")
+    red, bk, chrome, bump = M("taxi_red"), M("trim_black"), M("chrome"), M("bumper")
     xs = np.unique(np.round(np.r_[np.linspace(XR, -2.2, 9), np.linspace(-2.2, 2.0, 170), np.linspace(2.0, XF, 11)], 4))
     half = np.array([[(x, y, z) for y, z in section(x)] for x in xs])
     R_arch = .350
@@ -91,6 +168,8 @@ def taxi_body():
             ctr = (r2[:-1, :-1] + r2[1:, :-1] + r2[1:, 1:] + r2[:-1, 1:]) / 4
             col = np.arange(P.shape[1] - 1)[None] >= 7
             mask &= ~((ctr < R_arch - .003) & col)
+        q = (P[:-1, :-1] + P[1:, 1:]) / 2                     # open the deck under the cabin: seats and dash show, not a red table
+        mask &= ~((q[..., 0] > -1.62) & (q[..., 0] < .97) & (np.abs(q[..., 1]) < .77) & (q[..., 2] > .90))
         g.grid(P, red, mask=mask, flip=sg > 0)
         # arch lips and dark wells
         for ax in (AX_F, AX_R):
@@ -131,67 +210,7 @@ def taxi_body():
     for sg in (1, -1):
         g.tube([(x, sg * (hw(x) - .135), zt(x) + .0005) for x in np.linspace(.98, 2.16, 16)], .003, bk, 5)
         g.tube([(x, sg * (hw(x) - .115), zt(x) - .0005) for x in np.linspace(-1.70, -2.32, 10)], .003, bk, 5)
-    # --- greenhouse ---------------------------------------------------------
-    for sg in (1, -1):
-        o = Vector((0, sg * .805, .945))
-        top = Vector((0, sg * .632, 1.475))
-        up = (top - o).normalized()
-        x_ax = Vector((1, 0, 0)) if sg < 0 else Vector((-1, 0, 0))
-        nrm = x_ax.cross(up)
-        Ms = frame(o, x_ax, up, nrm)
-        H = (top - o).length
-        f = 1 if sg < 0 else -1
-        out = [(1.03, 0), (.43, H), (-1.28, H), (-1.67, 0)]
-        w1 = [(.850, .040), (.395, H - .042), (-.055, H - .042), (-.055, .040)]
-        w2 = [(-.150, .040), (-.150, H - .042), (-.985, H - .042), (-1.060, .040)]
-        w3 = [(-1.135, .040), (-1.060, H - .042), (-1.170, H - .042), (-1.330, .040)]
-        P2 = lambda L: [(f * x, y) for x, y in L]
-        ccw = lambda L: L if sum(L[i][0] * L[(i + 1) % len(L)][1] - L[(i + 1) % len(L)][0] * L[i][1] for i in range(len(L))) > 0 else L[::-1]
-        holes = [ccw(P2(w)) for w in (w1, w2, w3)]
-        g.prism(ccw(P2(out)), .016, sil, Ms @ T(0, 0, -.016), holes)
-        for w in (w1, w2, w3):
-            q = P2(w)
-            g.tube([(x, y, .002) for x, y in q + q[:1]], .0065, bk, 5, M=Ms)
-            g.prism(ccw(q), .003, glass, Ms @ T(0, 0, -.011))
-        g.tube([(f * .845, .012, .006), (f * -1.45, .012, .006)], .006, chrome, 6, M=Ms)
-        g.box((f * -.1025, H / 2 - .005, .001), (.055, H - .09, .004), bk, Ms)
-    # screens (slightly bowed)
-    def screen(b, t, wb, wt, bow, sgx, heat):
-        nU, nV = 15, 8
-        def pt(u, v):
-            y = (wb * (1 - v) + wt * v) * u
-            x = b[0] * (1 - v) + t[0] * v + sgx * bow * (1 - u * u)
-            return (x, y, b[1] * (1 - v) + t[1] * v + .004 * math.sin(v * math.pi))
-        us, vs = np.linspace(-1, 1, nU), np.linspace(0, 1, nV)
-        P = np.array([[pt(u, v) for v in vs] for u in us])
-        g.grid(P, glass, flip=sgx < 0)
-        edge = [pt(u, 0) for u in us] + [pt(1, v) for v in vs[1:]] + [pt(u, 1) for u in us[::-1][1:]] + [pt(-1, v) for v in vs[::-1][1:]]
-        g.tube([(p[0] + sgx * .004, p[1], p[2]) for p in edge], .0125, bk, 6)
-        g.tube([(p[0] + sgx * .012, p[1] * .985, p[2]) for p in edge], .0045, chrome, 5)
-        for s2 in (1, -1):                                   # body-colour A/C pillar faces
-            a = [pt(s2, v) for v in vs]
-            e = [(p[0] - sgx * .035, s2 * (abs(p[1]) + .045), p[2] - .003) for p in a]
-            g.grid([[p, q] for p, q in zip(a, e)], sil, flip=(s2 > 0) == (sgx > 0))
-        if heat:
-            for v in np.linspace(.18, .88, 11):
-                g.tube([(pt(u, v)[0] - sgx * .004, *pt(u, v)[1:]) for u in np.linspace(-.86, .86, 9)], .0008, M("seat_dark"), 4)
-        return pt
-    screen((1.030, .965), (.412, 1.470), .735, .585, .085, 1, False)
-    screen((-1.690, .975), (-1.275, 1.465), .730, .585, .070, -1, True)
-    # roof
-    us, vs = np.linspace(-1, 1, 23), np.linspace(0, 1, 26)
-    P = []
-    for u in us:
-        row = []
-        for v in vs:
-            x = .440 + (-1.305 - .440) * v
-            e = 1 - abs(u) ** 2.5
-            f = 1 - abs(2 * v - 1) ** 4.0
-            row.append((x + (.045 * (1 - u * u)) * (1 if v < .5 else -1) * abs(2 * v - 1) ** 3, u * .640, 1.465 + .082 * min(1, e * 1.2) ** .7 * min(1, f * 1.5) ** .7 + .020 * (1 - u * u) * f))
-        P.append(row)
-    g.grid(P, sil, flip=False)
-    for sg in (1, -1):                                       # drip rails
-        g.tube([(x, sg * .643, 1.471) for x in np.linspace(.43, -1.29, 8)], .008, chrome, 6)
+    greenhouse(g)
     # TAXI roof box with faces front and rear
     g.box((-.24, 0, 1.547), (.10, .30, .022), bk, bev=.006)
     poly = [(-.215, 0), (.215, 0), (.185, .125), (-.185, .125)]
@@ -207,8 +226,8 @@ def taxi_body():
     g.box((0, .690, .012), (1.56, .185, .05), bk, F, bev=.01)
     g.box((0, .690, .036), (.66, .165, .02), chrome, F, bev=.008)
     g.box((0, .690, .044), (.62, .130, .02), bk, F, bev=.004)
-    for i in range(23):
-        g.box(((i - 11) * .0268, .690, .055), (.0055, .128, .014), chrome, F)
+    for i in range(17):
+        g.box(((i - 8) * .0364, .690, .055), (.0095, .128, .014), chrome, F)
     for z in (.660, .720):
         g.box((0, z, .056), (.61, .005, .014), chrome, F)
     for a, b in ((.044, .030), (.017, .030), (.040, .012)):
@@ -270,17 +289,20 @@ def taxi_body():
             n = 6
             rows = [[(a + (b - a) * i / n, y(a + (b - a) * i / n, z), z) for z in np.linspace(zc - h / 2, zc + h / 2, n + 1)] for i in range(n + 1)]
             g.grid(rows, M("sg_" + s), uv=[[(i / n, j / n) for j in range(n + 1)] for i in range(n + 1)])
-        dec("taxi_door", -.585, .712, .27, .285)
-        dec("taxi_fare", .420, .665, .355, .200)
+        dec("taxi_door", -.560, .715, .31, .325)
+        dec("taxi_fare", .405, .690, .500, .290)
         dec("taxi_seats", 1.045, .660, .200, .150)
     # --- cabin ----------------------------------------------------------------------------
     sd = M("seat_dark")
     g.box((-.95, 0, .62), (.55, 1.32, .30), sd, bev=.06); g.box((-1.26, 0, .92), (.16, 1.32, .52), sd, Ry(0), bev=.05)
-    g.box((.93, 0, .82), (.42, 1.40, .20), bk, bev=.04)
+    g.box((.86, 0, .85), (.40, 1.50, .20), sd, bev=.05)
+    g.box((-1.50, 0, .88), (.34, 1.44, .08), sd, bev=.02)
+    for sg in (1, -1):
+        g.box((-.35, sg * .735, .74), (2.3, .05, .40), sd, bev=.02)
     for y in (.36, -.36):
         g.box((.20, y, .62), (.50, .50, .26), sd, bev=.06); g.box((-.08, y, .93), (.13, .50, .58), sd, T(-.08, 0, .9) @ Ry(-9) @ T(.08, 0, -.9), bev=.05)
         g.box((-.13, y, 1.27), (.08, .26, .15), sd, bev=.03)
-    g.tube([(.56 + .07 * math.sin(a), -.36 + .18 * math.cos(a), .98 + .16 * math.sin(a)) for a in np.linspace(0, 6.283, 24, endpoint=False)], .012, bk, 6, closed=True)
+    g.tube([(.56 + .07 * math.sin(a), -.36 + .18 * math.cos(a), .93 + .16 * math.sin(a)) for a in np.linspace(0, 6.283, 24, endpoint=False)], .012, sd, 6, closed=True)
     # driver: head and shoulders only
     g.lathe([(.0001, .30), (.06, .29), (.085, .24), (.092, .17), (.075, .10), (.05, .04), (.05, 0)], M("hair"), 16, T(.10, -.36, 1.05))
     g.lathe([(.055, .40), (.16, .34), (.215, .22), (.20, 0)], M("trouser"), 16, T(.06, -.36, .70) @ S(.62, 1, 1))
@@ -289,15 +311,23 @@ def taxi_body():
     g.box((0, 0, 0), (.250, .180, .016), bk, m, bev=.004)
     g.quad((-.118, -.082, .010), (.118, -.082, .010), (.118, .082, .010), (-.118, .082, .010), M("sg_taxi_hire"), M=m)
     for y0 in (-.42, .12):                                   # wipers
-        g.tube([(1.045, y0, .975), (.93, y0 + .25, 1.052), (.90, y0 + .44, 1.062)], .005, bk, 5)
+        P = []
+        for dy, z in ((0, .966), (.12, 1.020), (.25, 1.056), (.44, 1.070)):      # laid on the curved screen, outside the glass
+            v = (z - .955) / .478
+            P.append((1.045 - .61 * v ** 1.15 + .055 * (1 - ((y0 + dy) / .78) ** 2) + .012, y0 + dy, z))
+        g.tube(P, .005, sd, 5)
     g.tube([(-1.75, .60, .975), (-1.95, .62, 1.670)], .0022, chrome, 5)
+    for a in g.v:                                            # plan-view sweep: nose and tail curve back to the corners, lamps, bumper and all
+        for x0, x1, k in ((1.71, XF, .155), (-1.76, XR, .085)):
+            t = np.clip((a[:, 0] - x0) / (x1 - x0), 0, 1)
+            a[:, 0] -= math.copysign(k, x1) * t * t * (3 - 2 * t) * (np.abs(a[:, 1]) / .80) ** 2.4
     return g.mesh("taxi_crown_body", 32)
 
 
 def plate(name, w, h):
     g = Geo()
     g.box((0, 0, -.004), (w, h, .008), M("trim_black"), bev=.002)
-    g.quad((-w / 2, -h / 2, .0015), (w / 2, -h / 2, .0015), (w / 2, h / 2, .0015), (-w / 2, h / 2, .0015), M("sg_" + name))
+    g.quad((-w / 2, -h / 2, .0015), (w / 2, -h / 2, .0015), (w / 2, h / 2, .0015), (-w / 2, h / 2, .0015), M("sg_plate_" + name))
     return g.mesh("plate_" + name)
 
 
@@ -344,7 +374,6 @@ def minibus():
     g.quad((-.86, 1.27, .008), (.86, 1.27, .008), (.86, 1.39, .008), (-.86, 1.39, .008), M("sg_bus_side"), M=B)
     ellipse_tube(g, 0, 0, .075, .05, .007, ch, B @ T(0, 1.13, .02) @ Rx(90)); ellipse_tube(g, 0, 0, .028, .05, .006, ch, B @ T(0, 1.13, .02) @ Rx(90))
     g.box((0, .93, .010), (.44, .24, .03), bk, B, bev=.02)
-    g.quad((-.17, .835, .03), (.17, .835, .03), (.17, 1.035, .03), (-.17, 1.035, .03), M("sg_plate_mt"), M=B)
     g.box((0, .50, .05), (2.0, .22, .16), cr, B, bev=.05); g.box((0, .50, .134), (1.7, .06, .01), rd, B)
     g.box((0, .70, .004), (1.9, .02, .02), bk, B)
     # nose
@@ -382,7 +411,6 @@ def decker():
             g.lathe([(.085, 0), (.080, .03), (.001, .035)], M("tail_lens"), 18, B @ T(sg * 1.03, z, .04))
         g.lathe([(.05, 0), (.045, .02), (.001, .025)], M("tail_lens"), 14, B @ T(sg * 1.05, 4.05, .02))
     g.box((0, .52, .03), (2.45, .30, .08), bk, B, bev=.03)
-    g.quad((-.17, .66, .045), (.17, .66, .045), (.17, .86, .045), (-.17, .86, .045), M("sg_plate_mt"), M=B)
     return g.mesh("double_decker", 34)
 
 
@@ -414,8 +442,6 @@ def scooter():
     # tail lamp, plate, mudguard
     g.box((-.80, 0, .70), (.05, .19, .065), M("tail_lens"), bev=.015)
     g.box((-.83, 0, .47), (.012, .20, .34), bk, Ry(0), bev=.004)
-    m = frame(Vector((-.842, 0, .545)), Vector((0, -1, 0)), Vector((0, 0, 1)), Vector((-1, 0, 0)))
-    g.quad((-.105, -.083, 0), (.105, -.083, 0), (.105, .083, 0), (-.105, .083, 0), M("sg_plate_vb"), M=m)
     g.cyl((-.95, -.14, .30), (-.35, -.13, .24), .042, M("steel_dark"), 14)
     # rack and lattice crate
     for y in (-.13, .13):
@@ -432,51 +458,64 @@ def scooter():
 
 
 # ---- traffic ---------------------------------------------------------------------
-# name -> ([(frame, x, y, heading)], front plate, rear plate). Far lane runs +X, near lane -X.
-# Order along each lane never changes, so headway (checked every frame by checks/audit.py) is by design.
-TRAFFIC = {
-    "KF3627": ([(1, 30, 5.36, 180), (262, 22, 5.33, 180), (300, 15.2, 5.37, 179), (332, 8.4, 6.35, 172), (360, 4.0, 7.45, 196), (379, .80, 6.77, 221), (391, .66, 6.64, 220), (404, -.90, 6.36, 205), (418, -2.9, 5.80, 192), (445, -6.2, 5.45, 182), (470, -9.6, 5.4, 180), (560, -26, 5.4, 180), (640, -58, 5.4, 180), (760, -92, 5.4, 180), (1800, -96, 5.4, 180)], "plate_kf", None),
-    "TX5": ([(1, 12, 5.36, 180), (90, -14, 5.36, 180), (170, -44, 5.36, 180), (260, -84, 5.36, 180), (1800, -110, 5.36, 180)], "plate_mt", None),
-    "TX3": ([(1, 78, 5.33, 180), (1090, 70, 5.33, 180), (1150, 50, 5.33, 180), (1260, 12.2, 5.33, 180), (1340, -4, 5.3, 180), (1480, -40, 5.35, 180), (1800, -58, 5.35, 180)], "plate_mt", None),
-    "LD7281": ([(1, -30, 8.9, 0), (930, -22, 8.9, 0), (1030, -.2, 8.92, 0), (1060, .72, 8.90, 0), (1108, 2.8, 7.80, -21), (1143, 4.92, 6.96, -5), (1157, 5.08, 6.94, -5), (1200, 7.9, 7.45, 9), (1260, 11.2, 8.4, 5), (1500, 17.0, 8.7, 0), (1800, 29.5, 8.8, 0)], None, "plate_ld"),
-    "TX4": ([(1, 21.4, 7.36, 0), (1150, 23.2, 7.36, 0), (1260, 27.4, 7.32, 0), (1500, 35.6, 7.4, 0), (1800, 50, 7.4, 0)], None, "plate_mt"),
-    "TX7": ([(1, 26.9, 7.37, 0), (1150, 30.0, 7.37, 0), (1260, 34.4, 7.28, 0), (1500, 42.6, 7.4, 0), (1800, 57, 7.4, 0)], None, "plate_mt"),
-}
-HEAVY = {"MINIBUS": [(1, 13.0, 9.0), (1060, 14.2, 9.0), (1150, 15.0, 9.0), (1260, 18.8, 8.98), (1500, 27.2, 8.98), (1800, 41.4, 8.98)],
-         "DECKER": [(1, 35.6, 9.05), (1150, 38.8, 9.05), (1260, 43.4, 9.05), (1500, 51.6, 9.05), (1800, 66, 9.05)]}
+PLATES = {"KF3627": "kf", "LD7281": "ld", "TX3": "jn", "TX4": "gt", "TX5": "hl", "TX7": "ev", "MINIBUS": "mk", "DECKER": "jf",
+          "SCOOTER_0": "vb", "SCOOTER_1": "tr", "SCOOTER_2": "wb", "SCOOTER_3": "ud", "SCOOTER_4": "rc"}
 SCOOTERS = ((6.15, 3.60, 0, 3), (7.0, 11.28, 0, 3), (-1.15, 11.30, 0, 6), (20.5, 3.6, 0, 6), (9.5, 11.3, 0, -4))
+
+
+def bake(o, path, V, still=1e-7):
+    """Per-frame linear keys from an (N, 3) array, constant runs collapsed."""
+    o.keyframe_insert(path, frame=1)
+    for fc in fcurves(o.animation_data):
+        if fc.data_path != path:
+            continue
+        v = np.asarray(V, np.float32)[:, fc.array_index]
+        keep = np.ones(len(v), bool)
+        keep[1:-1] = (np.abs(v[1:-1] - v[:-2]) > still) | (np.abs(v[2:] - v[1:-1]) > still)
+        i = np.where(keep)[0]
+        fc.keyframe_points.clear()
+        fc.keyframe_points.add(len(i))
+        fc.keyframe_points.foreach_set("co", np.stack([i + 1, v[i]], 1).astype(np.float32).ravel())
+        fc.keyframe_points.foreach_set("interpolation", np.ones(len(i), np.int32))
+        fc.update()
+
+
+def drive_root(o, name, dz=0.0):
+    """Key an object along a core.drive track."""
+    t = drive.track(name)
+    o.rotation_mode = "XYZ"
+    bake(o, "location", np.stack([t["x"], t["y"], drive.road_level(t["y"]) + dz], 1))
+    bake(o, "rotation_euler", np.stack([np.zeros(W.FRAMES), np.zeros(W.FRAMES), t["h"]], 1))
+    return t
 
 
 def build(coll):
     body, wh = taxi_body(), wheel()
-    pl = {n: plate(n, w, h) for n, w, h in (("plate_kf", .36, .215), ("plate_ld", .36, .215), ("plate_mt", .36, .215))}
-    for nm, (keys, pf, pr) in TRAFFIC.items():
+    pl = {(v, e): plate(f"{v}_{e}", *((.24, .19) if v in ("vb", "tr", "wb", "ud", "rc") else (.36, .215))) for v in PLATES.values() for e in ("f", "r")}
+
+    def child(me, name, root, m):
+        o = inst(me, name, coll, Matrix())
+        o.parent = root
+        o.matrix_basis = m
+        return o
+    for nm in drive.CARS:
         root = bpy.data.objects.new(f"TAXI_{nm}", None)
         coll.objects.link(root)
-        def child(me, name, m):
-            o = inst(me, name, coll, Matrix())
-            o.parent = root
-            o.matrix_basis = m
-            return o
-        child(body, f"TAXI_{nm}_body", Matrix())
-        dist = np.r_[0, np.cumsum([math.hypot(keys[i + 1][1] - keys[i][1], keys[i + 1][2] - keys[i][2]) for i in range(len(keys) - 1)])]
+        child(body, f"TAXI_{nm}_body", root, Matrix())
+        t = drive_root(root, nm)
         for ax in (AX_F, AX_R):
             for sg in (1, -1):
-                o = child(wh, f"TAXI_{nm}_wheel{'F' if ax > 0 else 'R'}{'L' if sg > 0 else 'R'}", T(ax, sg * .735, WR) @ (Matrix() if sg < 0 else Rz(180)))
-                o.rotation_mode = "XYZ"
-                e = o.rotation_euler.copy()
-                key(o, "rotation_euler", [(k[0], (e[0], e[1] + (d / WR) * (1 if sg < 0 else -1), e[2])) for k, d in zip(keys, dist)], "LINEAR")
-        if pf:
-            child(pl[pf], f"TAXI_{nm}_plateF", frame(Vector((XF + .099, -.02, .405)), Vector((0, 1, 0)), Vector((0, 0, 1)), Vector((1, 0, 0))))
-        if pr:
-            child(pl[pr], f"TAXI_{nm}_plateR", frame(Vector((XR - .060, 0, .712)), Vector((0, -1, 0)), Vector((0, 0, 1)), Vector((-1, 0, 0))))
-        rz = lambda y: W.ROAD_Z + .055 * math.sin(math.pi * (y - W.KERB_N) / (W.KERB_F - W.KERB_N)) + .002
-        key(root, "location", [(f, (x, y, rz(y))) for f, x, y, h in keys])
-        key(root, "rotation_euler", [(f, (0, 0, math.radians(h))) for f, x, y, h in keys])
-    for nm, me in (("MINIBUS", minibus()), ("DECKER", decker())):
-        ks = HEAVY[nm]
+                o = child(wh, f"TAXI_{nm}_wheel{'F' if ax > 0 else 'R'}{'L' if sg > 0 else 'R'}", root, T(ax, sg * .735, WR))
+                o.rotation_mode = "XYZ"                      # Rz(steer) after Ry(spin)
+                sp = t["travel"] / WR * (1 if sg < 0 else -1)
+                bake(o, "rotation_euler", np.stack([np.zeros(len(sp)), sp, (t["steer"] if ax > 0 else 0 * sp) + (0 if sg < 0 else math.pi)], 1))
+        child(pl[PLATES[nm], "f"], f"TAXI_{nm}_plateF", root, frame(Vector((XF + .099, -.02, .405)), Vector((0, 1, 0)), Vector((0, 0, 1)), Vector((1, 0, 0))))
+        child(pl[PLATES[nm], "r"], f"TAXI_{nm}_plateR", root, frame(Vector((XR - .060, 0, .712)), Vector((0, -1, 0)), Vector((0, 0, 1)), Vector((-1, 0, 0))))
+    for nm, me, x, z in (("MINIBUS", minibus(), -3.2, .935), ("DECKER", decker(), -5.6, .76)):
         o = inst(me, nm, coll, Matrix())
-        key(o, "location", [(f, (x, y, W.ROAD_Z + .04)) for f, x, y in ks])
+        drive_root(o, nm)
+        child(pl[PLATES[nm], "r"], nm + "_plateR", o, frame(Vector((x - .034, 0, z)), Vector((0, -1, 0)), Vector((0, 0, 1)), Vector((-1, 0, 0))))
     sc = scooter()
     for i, (x, y, z, h) in enumerate(SCOOTERS):
-        inst(sc, f"SCOOTER_{i}", coll, T(x, y, z) @ Rz(h) @ Rx(-5 if i == 0 else 4))
+        o = inst(sc, f"SCOOTER_{i}", coll, T(x, y, z) @ Rz(h) @ Rx(-5 if i == 0 else 4))
+        child(pl[PLATES[f"SCOOTER_{i}"], "r"], f"SCOOTER_{i}_plateR", o, frame(Vector((-.842, 0, .545)), Vector((0, -1, 0)), Vector((0, 0, 1)), Vector((-1, 0, 0))))

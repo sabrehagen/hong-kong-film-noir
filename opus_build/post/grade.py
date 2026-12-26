@@ -6,10 +6,11 @@ exposure meter that behaves like the eye settling as the walker moves.
 """
 import json, os, sys
 import numpy as np
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import OpenImageIO as oiio
 
 METER_TARGET, METER_GAIN = .121, .55
-EV = 0.0
+EV = .12
 
 
 def read(path):
@@ -31,6 +32,15 @@ def read(path):
     if not np.isfinite(rgb).all():
         raise IOError(f"{path}: non-finite pixels")
     return rgb.astype(np.float32), z
+
+
+def read_image(path):
+    """Any 8-bit image as float 0..1 display values (used by the audit)."""
+    c = oiio.ImageSpec(); c.attribute("oiio:UnassociatedAlpha", 1)       # sign art packs a stroke map in alpha
+    f = oiio.ImageInput.open(path, c)
+    a = f.read_image(0, 0, 0, f.spec().nchannels, oiio.FLOAT)
+    f.close()
+    return a
 
 
 def blur(a, s):
@@ -65,7 +75,8 @@ def curve(x):
 
 
 EXPOSURE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "exposure.json")
-_curve = None
+_curve = _blink = None
+W_FOCAL, W_SENSOR = 26.7, 36.0                                # same eye as core/world.py
 
 
 def meter_ev(m):
@@ -85,16 +96,44 @@ def timeline_ev(frame):
     return meter_ev(float(2 ** np.interp(frame, _curve[0], np.log2(_curve[1]))))
 
 
-def grade(rgb, seed=0, ev=None):
+def lids(h, w, b):
+    """Occlusion mask of out-of-focus eyelids at closure b (0..1), in degrees of view:
+    the upper lid does most of the travel, its edge bowed, the lower rises a little."""
+    if b <= 0:
+        return None
+    f = (W_FOCAL / W_SENSOR) * w
+    az = np.degrees(np.arctan((np.arange(w) + .5 - w / 2) / f))[None, :]
+    el = np.degrees(np.arctan((h / 2 - np.arange(h) - .5) / f))[:, None]
+    up = 31.0 - 53.0 * b - .0075 * (az - 3.0) ** 2 * (.5 + .5 * b)
+    lo = -33.0 + 21.0 * b + .0050 * (az + 2.0) ** 2
+    m = 1 / (1 + np.exp(np.clip((up - el) / 2.6, -30, 30)))
+    m = 1 - (1 - m) * (1 - 1 / (1 + np.exp(np.clip((el - lo) / 3.0, -30, 30))))
+    k = np.clip((b - .82) / .18, 0, 1)
+    return (m + (1 - m) * k * k * (3 - 2 * k)).astype(np.float32)[..., None]
+
+
+def blink_at(frame):
+    global _blink
+    if _blink is None:
+        from core.gait import blink_curve
+        _blink = blink_curve()
+    return float(_blink[frame - 1]) if 1 <= frame <= len(_blink) else 0.0
+
+
+def grade(rgb, seed=0, ev=None, blink=0.0):
     h, w, _ = rgb.shape
     u = w / 1440
     meter = log_mean(rgb)
     ev = meter_ev(meter) if ev is None else ev
     x = np.minimum(rgb * 2.0 ** ev, 24)
+    mean = x.mean((0, 1))
     # halation: tight red ring + wide humid veil
     hot = np.maximum(x - .55, 0)
     hot = hot / (1 + .12 * hot)
-    x = x + blur(hot, 3.0 * u) * np.array((.060, .026, .018)) + blur(hot, 13 * u) * np.array((.050, .024, .016)) + blur(hot, 60 * u) * np.array((.026, .017, .012))
+    x = x + blur(hot, 3.0 * u) * np.array((.060, .026, .018)) + blur(hot, 13 * u) * np.array((.050, .024, .016)) + blur(hot, 60 * u) * np.array((.026, .017, .012)) + blur(hot, 190 * u) * np.array((.011, .0085, .0075))      # wet-air bloom plus the wide tail of ocular glare
+    m = lids(h, w, blink)
+    if m is not None:                                         # light through closed lids is dim and blood-warm, never a black wipe
+        x = x * (1 - m) + m * (.045 * mean + .0018) * np.array((1.9, .50, .28), np.float32)
     # colour film: warm sepia bias in the low/mid tones, slate left in the cools
     l = (x @ LUM)[..., None]
     t = l / (l + .10)                                         # split tone: wet-slate shadows, tungsten highlights
@@ -114,7 +153,7 @@ def grade(rgb, seed=0, ev=None):
     s = s * (s + .034) / (s + .104)                           # paper-black toe
     s = s + .024 * np.exp(-((s - .22) / .11) ** 2) - .022 * np.exp(-((s - .64) / .13) ** 2)      # fuller mids, softer lightbox shoulder
     # local contrast + acutance
-    s = s + .20 * (s - blur(s, 22 * u)) * (1 - np.abs(2 * s - 1)) + .35 * (s - blur(s, 1.0 * u)) + .20 * (s - blur(s, 3.2 * u))
+    s = s + .20 * (s - blur(s, 22 * u)) * (1 - np.abs(2 * s - 1)) + .85 * (s - blur(s, 1.0 * u)) + .20 * (s - blur(s, 3.2 * u))
     # vignette + luminance-weighted grain
     yy, xx = np.mgrid[0:h, 0:w]
     r2 = ((xx / w - .5) ** 2 + ((yy / h - .5) * h / w) ** 2) / .33
@@ -122,7 +161,7 @@ def grade(rgb, seed=0, ev=None):
     rng = np.random.default_rng(seed)
     g = rng.normal(0, 1, (h, w, 1)).astype(np.float32) * .75 + rng.normal(0, 1, (h, w, 3)).astype(np.float32) * .25
     g = (g + np.roll(g, 1, 0) * .5 + np.roll(g, 1, 1) * .5) / 1.22
-    s = s + g * .020 * (1.15 - np.clip(s.mean(-1, keepdims=True), 0, 1))
+    s = s + g * .0035 * (1.15 - np.clip(s.mean(-1, keepdims=True), 0, 1))
     return np.clip(s, 0, 1), dict(meter=meter, ev=float(ev))
 
 
@@ -145,7 +184,7 @@ if __name__ == "__main__":
         rgb, _ = read(p)
         n = os.path.splitext(os.path.basename(p))[0]
         f = int(n[1:]) if n[:1] == "f" and n[1:].isdigit() else None
-        img, info = grade(rgb, f or 0, None if live or f is None else timeline_ev(f))
+        img, info = grade(rgb, f or 0, None if live or f is None else timeline_ev(f), blink_at(f) if f else 0.0)
         write(f"{out}/{n}_dev.jpg", img)
         g = np.round((img * 255) @ np.array((.299, .587, .114)))
         print(n, {k: round(v, 3) for k, v in info.items()}, "med", np.median(g), "p90", np.percentile(g, 90), "R:B", round(float(img[..., 0].mean() / img[..., 2].mean()), 2))

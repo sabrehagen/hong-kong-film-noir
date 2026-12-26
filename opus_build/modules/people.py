@@ -4,7 +4,7 @@ import math, random
 import bpy
 import numpy as np
 from mathutils import Vector
-from core import world as W
+from core import cloth, heads, world as W
 from core.geo import Geo, T, Rx, Ry, Rz, S, fcurves, inst, key
 from core.mats import M
 
@@ -18,41 +18,54 @@ def hairline(a, style):
     return .50 + (side - .50) * f(t, .27, .37) + (lo - side) * f(t, .47, .60)
 
 
-def head(g, z, hair="short", face=True, tilt=0.0):
-    """Head facing +X, chin near height z: sculpted skull, painted face map, hair cap."""
-    m = T(.012, 0, z) @ Ry(tilt)
-    nu, nv = 40, 28
-    P, uv = [], []
-    for i in range(nu + 1):
-        a = 2 * math.pi * i / nu
-        row, ur = [], []
-        for j in range(nv):
-            t = math.pi * j / (nv - 1)
-            x, y, zz = math.sin(t) * math.cos(a), math.sin(t) * math.sin(a), -math.cos(t)
-            r = np.array((x * .094, y * .073, zz * .116))
-            if zz < 0:                                       # cheeks narrow smoothly into the jaw
-                r[1] *= 1 + .30 * zz; r[0] *= 1 + .10 * zz * (1 if x < 0 else .2)
-            if face and x > .2:
-                r[0] += .014 * math.exp(-((y / .15) ** 2 + ((zz + .12) / .20) ** 2)) - .007 * math.exp(-(((abs(y) - .37) / .16) ** 2 + ((zz - .10) / .09) ** 2)) + .005 * math.exp(-((y / .26) ** 2 + ((zz + .48) / .07) ** 2)) + .004 * math.exp(-(((abs(y) - .37) / .22) ** 2 + ((zz - .24) / .07) ** 2))
-            row.append(r)
-            ur.append(((r[1] + .085) / .17, (r[2] + .10 + .02) / .25) if x > 0 else (.03, .5))
-        P.append(row); uv.append(ur)
-    g.grid(P, M("face"), M=m @ T(0, 0, .10), uv=uv)
-    g.cyl((-.012, 0, z - .07), (0, 0, z + .04), .050, M("skin"), 14, r2=.048)
-    for s in (-1, 1):
-        g.lathe([(.0001, .010), (.016, .005), (.020, -.004), (.0001, -.008)], M("skin"), 10, m @ T(-.004, s * .071, .10) @ Rx(-90 * s) @ S(1.0, 1.5, 1))
+MIX = ({"asian-male-young": .9}, {"asian-female-young": 1.0}, {"asian-male-old": .55, "asian-male-young": .45}, {"asian-female-old": .5, "asian-female-young": .5},
+       {"asian-male-young": .5, "asian-female-young": .5}, {"asian-male-old": .85})
+
+
+def head(g, z, hair="short", who=0, tilt=0.0, turn=0.0, lean=0.0):
+    """MakeHuman head facing +X, chin near height z, with brows, lips, eyes and a hair cap."""
+    m = T(.004, 0, z) @ Rz(turn) @ Ry(tilt) @ Rx(lean)
+    (v, f, _), (ev, ef, _) = heads.head(MIX[who % len(MIX)])
+    c = np.array([v[list(q)].mean(0) for q in f])
+    lips = (np.abs(c[:, 1]) < .0245) & (np.abs(c[:, 2] - .0445) < .0088 - .12 * np.abs(c[:, 1])) & (c[:, 0] > .068)
+    for mk, mt in ((~lips, "skin"), (lips, "lip")):
+        g.add(v, [q for q, k in zip(f, mk) if k], M(mt), None, True, M=m)
+    ec = np.array([ev[list(q)].mean(0) for q in ef])
+    side = np.sign(ec[:, 1])
+    pole = np.array([[ev[ev[:, 1] * s_ > 0].max(0)[0], np.mean(ev[ev[:, 1] * s_ > 0][:, 1]), np.mean(ev[ev[:, 1] * s_ > 0][:, 2])] for s_ in side])
+    iris = np.linalg.norm(ec - pole, axis=1) < .0078
+    for mk, mt in ((~iris, "eye_white"), (iris, "iris")):
+        g.add(ev, [q for q, k in zip(ef, mk) if k], M(mt), None, True, M=m)
+    for s in (-1, 1):                                        # brows laid on the skin
+        P = []
+        for t in np.linspace(0, 1, 9):
+            y, zb = s * (.0145 + .0345 * t), .1335 + .0055 * math.sin(math.pi * (.15 + .7 * t)) - .004 * t
+            near = v[np.argsort(np.abs(v[:, 1] - y) + np.abs(v[:, 2] - zb) + 9 * (v[:, 0] < .03))[:4]]
+            P.append((near[:, 0].mean() + .0006, y, zb))
+        g.tube(P, [.0014 + .0014 * math.sin(math.pi * min(1, .2 + .8 * t)) for t in np.linspace(0, 1, 9)], M("hair"), 6, M=m)
     H = []
+    c0 = np.array((-.010, 0, .104))                          # the cap rides on the real skull, never inside it
+    sk = v[(v[:, 2] > .035) & ((np.abs(v[:, 1]) < .079) | (v[:, 2] > .150))] - c0
+    rs = np.linalg.norm(sk, axis=1)
+    us = sk / rs[:, None]
+    nu = 44
     for i in range(nu + 1):
         a = 2 * math.pi * i / nu
         lim = hairline(a, hair) + .035 * math.sin(a * 31) * math.sin(a * 7 + 1)      # uneven wet ends
         row = []
-        for j in range(14):
-            q = 1 - (1 - lim) * j / 13
+        for j in range(16):
+            q = 1 - (1 - lim) * j / 15
             r = math.sqrt(max(0, 1 - max(q, -.42) ** 2))
-            k = 1.10 + .020 * math.sin(a * 9 + j * .7) + .016 * math.sin(a * 27) + .05 * max(0, -math.cos(a)) * (1 - abs(q)) * (hair != "short")
-            row.append((r * math.cos(a) * .097 * k - .006, r * math.sin(a) * .077 * k, .10 + max(q, -1) * .121 * 1.04 + (0 if q > -1 else (q + 1) * .13)))
+            k = 1.075 + .018 * math.sin(a * 9 + j * .7) + .014 * math.sin(a * 27) + .06 * max(0, -math.cos(a)) * (1 - abs(q)) * (hair != "short")
+            row.append((r * math.cos(a) * .101 * k - .010, r * math.sin(a) * .082 * k, .104 + max(q, -1) * .121 * 1.04 + (0 if q > -1 else (q + 1) * .13)))
         H.append(row)
-    g.grid(H, M("hair"), M=m)
+    H = np.array(H) - c0
+    rh = np.linalg.norm(H, axis=2)
+    need = np.array([[rs[np.argsort(-(us @ (h / r)))[:6]].max() + .0065 for h, r in zip(a, b)] for a, b in zip(H, rh)])
+    g.grid(H * (np.maximum(rh, need) / rh)[..., None] + c0, M("hair"), M=m)
+
+
+GAIT, SPEED, POSES = 30, .84, 6                               # frames per cycle, m/s, shape keys
 
 
 def leg_pose(phase, stride):
@@ -67,47 +80,37 @@ def leg_pose(phase, stride):
     return stride * (-.2436 + .4872 * e), .085 * math.sin(math.pi * q), 22 * math.sin(math.pi * q) * (1 - q)
 
 
-def figure(seed, mat, pack=None, hood=False, hair="short", shoes="shoe_dark", trousers="trouser", hem=.42, stride=0.0, phase=0.0):
-    """Poncho figure facing +X, ~1.70 m tall. `phase` poses one step of the walk
-    cycle; topology is identical for every phase, so poses stack as shape keys."""
+def stance(seed, stride, phase):
+    """Feet of a figure: {side: (dx, lift)}; standing people rest on one leg."""
+    if stride:
+        return {s: leg_pose(phase + (.5 if s > 0 else 0), stride)[:2] for s in (-1, 1)}
+    r = random.Random(seed * 7 + 1)
+    return {-1: (r.uniform(-.05, .09), 0.0), 1: (r.uniform(-.07, .06), 0.0)}
+
+
+def drapes(seed, hem, pack, stride=0.0):
+    """Simulated poncho grids for a figure: one, or POSES of them round the stride."""
+    r = random.Random(seed * 13 + 5)
+    poses = [stance(seed, stride, q / GAIT) for q in range(GAIT)] if stride else [stance(seed, 0, 0)]
+    return cloth.drape(poses, hem, r.uniform(-.9, .9), r.uniform(-9, 9), r.uniform(-.022, .022), bool(pack), r.uniform(.35, .9), GAIT // POSES)
+
+
+def figure(seed, mat, pack=None, hood=False, hair="short", shoes="shoe_dark", trousers="trouser", hem=.42, stride=0.0, phase=0.0, sheet=None):
+    """Poncho figure facing +X, ~1.70 m tall: cloth-simulated PVC over real clothes.
+    Topology is identical for every phase, so walk poses stack as shape keys."""
     r = random.Random(seed)
     g = Geo()
     ph = [r.uniform(0, 6.283) for _ in range(6)]
-    nu, nv = 168, 48
-    top = 1.455
-    legs = {s: leg_pose(phase + (.5 if s > 0 else 0), stride) for s in (-1, 1)}
+    pose = stance(seed, stride, phase)
+    legs = {s: (*pose[s], leg_pose(phase + (.5 if s > 0 else 0), stride)[2]) for s in (-1, 1)}
     bob = -.012 * math.cos(4 * math.pi * phase) if stride else 0.0
-    swing = .5 * (legs[-1][0] - legs[1][0])
     g.M = T(0, 0, bob)
-    pleat = lambda q: 1 - 2.0 * abs(math.sin(q / 2)) ** .55   # sharp outward ridge, broad valley
-    P = []
-    for i in range(nu):
-        a = 2 * math.pi * i / nu
-        ca, sa = math.cos(a), math.sin(a)
-        row = []
-        for j in range(nv):
-            t = j / (nv - 1)
-            z = top - .02 * (t < .02) - (top - hem) * (t ** 1.10)
-            sh = math.sin(min(1, t / .16) * math.pi / 2)
-            rx = .062 + (.108 + .050 * t) * sh               # depth
-            ry = .062 + (.178 + .034 * t) * sh               # shoulder breadth
-            if t < .16:
-                z = top - .125 * (t / .16) ** 2.0
-            f = t ** .85
-            fold = (.021 * pleat(7 * a + ph[0] + .9 * math.sin(2.0 * t + ph[1])) + .013 * pleat(13 * a + ph[2] + 1.3 * t) + .010 * math.sin(3 * a + ph[4]) + .005 * math.sin(23 * a + ph[3] - 2 * t)) * f
-            fold += .0045 * math.sin(14 * t + 4 * a + ph[5]) * sh
-            if pack and ca < -.25:
-                fold += .035 * math.exp(-((t - .42) / .22) ** 2) * (-ca - .25)
-            pin = -.018 * abs(ca) ** 3 * math.sin(math.pi * min(1, t * 1.6))      # weight hangs from the shoulders
-            zz = z + (.020 * math.sin(5 * a + ph[0]) + .010 * math.sin(9 * a + ph[2])) * (t > .97)
-            side = 1 if sa > 0 else -1
-            kick = .50 * legs[side][0] * t ** 3 * abs(sa)      # hem follows the leading knee
-            row.append(((rx + fold + pin) * ca + kick, (ry + fold) * sa + .015 * swing * t, zz))
-        P.append(row)
+    P = sheet if sheet is not None else drapes(seed, hem, pack, stride)[0]
+    look = (r.uniform(-3, 13), r.uniform(-24, 24) * (not stride), r.uniform(-6, 6))      # chin down against the rain, heads turned
     mt = M(mat)
     g.grid(P, mt, closed_u=True, flip=True)
     # clothes under the sheet: seen through the wet PVC
-    g.lathe([(.060, 1.44), (.105, 1.405), (.128, 1.33), (.126, 1.10), (.118, .92), (.128, .80), (.110, .74)], M("jumper"), 28, S(.82, 1.38, 1))
+    g.lathe([(.058, 1.46), (.066, 1.435), (.100, 1.405), (.122, 1.33), (.120, 1.10), (.112, .92), (.122, .80), (.105, .74)], M("jumper"), 28, S(.82, 1.36, 1))
     if hood:
         Q = []
         for i in range(25):
@@ -120,14 +123,14 @@ def figure(seed, mat, pack=None, hood=False, hair="short", shoes="shoe_dark", tr
             Q.append(row)
         g.grid(Q, mt)
         g.tube([Q[0][j] for j in range(14)] + [Q[-1][j] for j in range(13, -1, -1)], .005, mt, 6)
-        head(g, 1.475, hair, True)
+        head(g, 1.490, hair, seed, *look)
     else:                                                    # hood pooled behind the neck
         Q = []
         for i in range(29):
             a = math.radians(60 + 240 * i / 28)
             Q.append([((.066 + .046 * math.sin(t * math.pi) + .026 * t) * math.cos(a) * 1.15 - .015, (.070 + .040 * math.sin(t * math.pi) + .016 * t) * math.sin(a), 1.488 - .100 * t + .026 * math.sin(t * math.pi) * (1 + .5 * math.sin(5 * a + ph[1]))) for t in np.linspace(0, 1, 9)])
         g.grid(Q, mt)
-        head(g, 1.485, hair, True)
+        head(g, 1.500, hair, seed, *look)
     # trousers and shoes
     tm, sm = M(trousers), M(shoes)
     for s in (-1, 1):
@@ -164,17 +167,17 @@ def figure(seed, mat, pack=None, hood=False, hair="short", shoes="shoe_dark", tr
     return g
 
 
-GAIT, SPEED, POSES = 30, .84, 6                               # frames per cycle, m/s, shape keys
 
 
 def walker(name, *args, offset=0, **kw):
     """Walking figure: POSES phases as shape keys driven by plain cyclic keyframes."""
-    me = figure(*args, stride=1.0, phase=0.0, **kw).mesh(name, 50)
+    sheets = drapes(args[0], args[7], args[2], 1.0)
+    me = figure(*args, stride=1.0, phase=0.0, sheet=sheets[0], **kw).mesh(name, 50)
     o = bpy.data.objects.new(name + "_tmp", me)
     o.shape_key_add(name="phase_0")
     n = len(me.vertices)
     for q in range(1, POSES):
-        co = np.concatenate(figure(*args, stride=1.0, phase=q / POSES, **kw).v).astype(np.float32)
+        co = np.concatenate(figure(*args, stride=1.0, phase=q / POSES, sheet=sheets[q], **kw).v).astype(np.float32)
         assert len(co) == n, name
         o.shape_key_add(name=f"phase_{q}").data.foreach_set("co", co.ravel())
     sk = me.shape_keys
@@ -226,7 +229,7 @@ def vendor():
     for s in (-1, 1):
         g.tube([(.13, s * .10, 1.33), (.05, s * .07, 1.47), (-.05, s * .05, 1.475)], .008, M("apron"), 6)
     g.cyl((0, 0, .0), (0, 0, .85), .14, M("trouser"), 16)
-    head(g, 1.485, "short", True, 8)
+    head(g, 1.500, "short", 5, 10)
     m = T(.012, 0, 1.485) @ Ry(8)                             # white cotton cap
     g.lathe([(.099, .142), (.101, .165), (.100, .205), (.088, .222), (.0001, .228)], M("apron"), 28, m @ S(1.0, .82, 1))
     return g
@@ -235,7 +238,7 @@ def vendor():
 def lane_y(x):
     """Far-side walking line: behind the hawker by the shopfronts, clear of the tanks beyond."""
     t = min(1, max(0, (x + 3.2) / 2.6))
-    return 13.20 - .58 * t * t * (3 - 2 * t)
+    return 13.12 - .60 * t * t * (3 - 2 * t)
 
 
 def build(coll):
@@ -252,9 +255,9 @@ def build(coll):
     }
     F = {k: g.mesh("person_" + k, 50) for k, g in F.items()}
     F["walk_navy"] = walker("person_walk_navy", 16, "pon_navy", None, True, "short", "shoe_dark", "trouser", .50)
-    F["walk_clear"] = walker("person_walk_clear", 18, "pon_clear", None, True, "bob", "shoe_white", "trouser", .48, offset=8)
-    F["walk_black"] = walker("person_walk_black", 19, "pon_black", "bag_grey", False, "short", "shoe_white", "trouser_b", .50, offset=17)
-    F["walk_olive"] = walker("person_walk_olive", 20, "pon_olive", None, True, "long", "shoe_dark", "trouser", .47, offset=23)
+    F["walk_clear"] = walker("person_walk_clear", 18, "pon_clear", None, True, "bob", "shoe_white", "trouser", .48, offset=6)
+    F["walk_black"] = walker("person_walk_black", 19, "pon_black", "bag_grey", False, "short", "shoe_white", "trouser_b", .50, offset=13)
+    F["walk_olive"] = walker("person_walk_olive", 20, "pon_olive", None, True, "long", "shoe_dark", "trouser", .47, offset=18)
     U = {m: umbrella(m) for m in ("umb_black", "umb_clear", "umb_plaid", "umb_plaid_b")}
     n = [0]
     placed = []                                              # (track, has umbrella)
@@ -287,22 +290,22 @@ def build(coll):
         placed.append((still(x, y), bool(umb)))
         person(kind, x, y, h, umb, s, **k)
     # near stall queue: the Shot 05 trio, seen from the front three-quarter in Shot 06
-    fixed("dark_pack", 2.86, 3.02, -78, "umb_plaid", 1.0, tilt=(-.12, .10), lift=.0)
-    fixed("olive", 3.60, 3.20, -96, None, .99)
-    fixed("black_pack", 4.24, 3.27, -100, "umb_black", 1.0, tilt=(-.04, .10), lift=-.04)
+    fixed("dark_pack", 2.66, 3.08, -78, "umb_plaid", 1.0, tilt=(-.12, .10), lift=.0)
+    fixed("olive", 3.50, 3.32, -96, None, .99)
+    fixed("black_pack", 4.33, 3.40, -100, "umb_black", 1.0, tilt=(-.02, .10), lift=-.06)
     vm = vendor().mesh("vendor", 50)
-    for nm, x, y, h in (("near", 3.98, 1.42, 150), ("far", -5.62, 12.46, -96), ("chestnut", 11.75, 1.50, 120)):
+    for nm, x, y, h in (("near", 3.98, 1.42, 150), ("far", -5.62, 12.34, -96), ("chestnut", 11.75, 1.50, 120)):
         placed.append((still(x, y), False))
         inst(vm, "VENDOR_" + nm, coll, T(x, y, .02) @ Rz(h))
-    fixed("clear", 11.15, 3.06, -80); fixed("dark", 12.05, 3.10, -104)
+    fixed("clear", 11.08, 3.08, -80); fixed("dark", 12.18, 3.10, -104)
     # far stall queue: umbrella, hood, umbrella, so no two canopies meet
-    fixed("dark_pack", -5.24, 10.93, 84, "umb_clear", .97, tilt=(-.06, -.08), lift=-.05); fixed("black_pack", -4.48, 10.98, 95); fixed("olive", -3.70, 10.86, 104, "umb_plaid_b", .98, tilt=(.06, -.08), lift=-.05)
+    fixed("dark_pack", -5.32, 10.79, 84, "umb_clear", .97, tilt=(-.06, -.08), lift=-.05); fixed("black_pack", -4.40, 10.80, 95); fixed("olive", -3.44, 10.78, 104, "umb_plaid_b", .98, tilt=(.06, -.08), lift=-.05)
     # far-side foot traffic: one file at one pace, so spacing never changes
     x = -30.0
     kinds = ("walk_navy", "walk_clear", "walk_black", "walk_olive")
     i = 0
-    while x < 92:
-        fr = list(range(1, W.FRAMES + 1, 30)) + [W.FRAMES]
+    while x < 86:
+        fr = list(range(1, W.FRAMES, GAIT)) + [W.FRAMES]
         px = [x - SPEED * (f - 1) / 30 for f in fr]
         path = [(f, q, lane_y(q), 180 + math.degrees(math.atan2(-(lane_y(q + .2) - lane_y(q - .2)), .4)) * -1) for f, q in zip(fr, px)]
         u = (None, "umb_black", None, "umb_clear", None, "umb_plaid")[i % 6] if px[-1] > .4 else None      # no room for a canopy behind the hawker
@@ -313,7 +316,7 @@ def build(coll):
     # Everyone else waits. Rejection against solids, scooters and every other track,
     # with room for both bodies and canopies; checks/audit.py re-proves it on the meshes.
     from modules.vehicles import SCOOTERS
-    R_BODY, R_UMB, R_HEAD = .40, .60, .16
+    R_BODY, R_UMB, R_HEAD = .50, .60, .16
 
     TARPS = ((1.45, .9, 5.0, 3.35), (10.45, 1.2, 12.75, 3.15), (-7.35, 10.65, -3.4, 12.75))      # low canvas: hoods only
 
@@ -354,8 +357,8 @@ def build(coll):
         crowd(1.2 + i * .85, 11.35, r.choice((86, 94, 170, 10)), .4, .30)
     for x, y, h in ((-7.9, 11.3, 60), (-9.0, 11.6, 100), (-10.3, 11.4, 84), (-12.0, 11.6, 95), (-13.6, 11.5, 90)):
         crowd(x, y, h)
-    for i in range(26):                                      # the alley, layered with depth
-        crowd(-1.9 if i % 2 else -.7, 15.4 + i * .95, 270 if i % 2 else 90, .30, .6)
+    for i in range(36):                                      # the alley, layered with depth
+        crowd(-1.9 if i % 2 else -.7, 14.9 + i * .74, 270 if i % 2 else 90, .30, .6)
     for i in range(44):                                      # Golden Dragon side and beyond
         crowd(8.4 + i * .66, 11.45, r.choice((92, 84, 176, 4, 268)), .5, .40)
     for x, y, h in ((8.2, 3.1, 0), (9.5, 2.6, 6), (14.8, 3.1, 0), (15.7, 2.1, 180), (17.1, 3.1, 170), (18.5, 2.1, 0), (22.4, 3.0, 180), (24, 2.2, 0), (26, 3.1, 0), (28, 2.6, 180), (31, 2.8, 0), (33, 2.4, 0)):

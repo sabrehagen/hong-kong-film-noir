@@ -1,0 +1,136 @@
+"""Rain ponchos from Blender's cloth solver.
+
+A wide PVC bell is pinned at the collar and dropped over a posed collider
+(shoulders, torso, hips, legs; never exported). Standing figures settle once;
+walkers are simulated over three strides and sampled at each gait phase, so the
+hem really swings with the legs. Results are plain vertex grids, cached by the
+hash of this file and the parameters.
+"""
+import hashlib, json, math, os
+import bpy
+import numpy as np
+from . import paths
+from .geo import Geo, T, Rx, Ry, Rz, S
+
+NU, NV = 116, 46
+CACHE = paths.ROOT + "/assets/cloth"
+
+
+class _Mat:
+    """Stand-in slot so colliders need no library material."""
+
+
+def collider(legs, lean, turn, drop, pack):
+    """Smooth mannequin: list of (N,3) blocks sharing one topology."""
+    g = Geo()
+    me = bpy.data.materials.get("_collider") or bpy.data.materials.new("_collider")
+    top = Rz(turn) @ Rx(lean * 5) @ Ry(3 + 2 * abs(lean))
+    g.lathe([(.001, 1.50), (.052, 1.49), (.060, 1.44), (.10, 1.415), (.150, 1.385), (.172, 1.33), (.165, 1.20), (.150, 1.02), (.155, .92), (.160, .84), (.10, .76), (.001, .74)][::-1], me, 32, top @ S(.80, 1.28, 1))
+    for s in (-1, 1):                                        # deltoid and a crooked elbow give the sheet its corners
+        z = 1.345 - drop * s
+        g.lathe([(.001, .075), (.055, .055), (.078, 0), (.062, -.07), (.056, -.17), (.050, -.24), (.001, -.29)][::-1], me, 18, top @ T(.0, s * .185, z) @ Rx(s * 9))
+        g.tube([(.00, s * .215, z - .24), (.07, s * .225, z - .30), (.165, s * .165, z - .30), (.20, s * .09, z - .27)], [.050, .052, .044, .036], me, 12, M=top)
+        dx, lift = legs[s]
+        g.tube([(0, s * .085, .86), (dx * .5 + (.05 if lift else 0), s * .090, .50 + .5 * lift), (dx, s * .092, .10 + lift), (dx + .05, s * .092, .03 + lift)], [.105, .088, .070, .060], me, 14)
+    if pack:
+        g.lathe([(.001, -.23), (.10, -.215), (.135, -.12), (.140, .10), (.11, .20), (.001, .225)], me, 20, top @ T(-.20, 0, 1.11) @ S(.62, 1.05, 1))
+    return g
+
+
+def _bell(hem):
+    """Rest pattern: a flat yoke clear of the shoulders, then a skirt some three
+    metres round at the hem, so it falls into broad folds."""
+    P = np.empty((NU, NV, 3))
+    total = 1.462 - hem + .10
+    yoke = .30
+    for j in range(NV):
+        L = total * (j / (NV - 1)) ** .92
+        a_, b_ = min(L, yoke), max(0.0, L - yoke)
+        r = .064 + a_ * .94 + b_ * .20
+        z = 1.462 - a_ * .05 - b_ * .97
+        for i in range(NU):
+            a = 2 * math.pi * i / NU
+            P[i, j] = r * math.cos(a) * .95, r * math.sin(a), z
+    return P
+
+
+def _simulate(poses, hem, lean, turn, drop, pack, frames, samples, stiff):
+    sc = bpy.context.scene
+    col = sc.collection
+    blocks = [np.concatenate(collider(p, lean, turn, drop, pack).v).astype(np.float32) for p in poses]
+    cm = collider(poses[0], lean, turn, drop, pack).mesh("_collider")
+    co = bpy.data.objects.new("_collider", cm)
+    col.objects.link(co)
+    if len(poses) > 1:
+        co.shape_key_add(name="b")
+        for q, b in enumerate(blocks[1:], 1):
+            co.shape_key_add(name=f"p{q}").data.foreach_set("co", b.ravel())
+        n = len(poses)
+        for f in range(1, frames + 2):
+            for q in range(1, n):
+                kb = cm.shape_keys.key_blocks[q]
+                kb.value = 1.0 if f % n == q else 0.0
+                kb.keyframe_insert("value", frame=f)
+    co.modifiers.new("Collision", "COLLISION")
+    co.collision.thickness_outer, co.collision.cloth_friction = .010, .6
+    co.collision.use_culling, co.collision.use_normal = True, False
+    P = _bell(hem)
+    g = Geo()
+    g.grid(P, bpy.data.materials["_collider"], closed_u=True, flip=True)
+    m = g.mesh("_poncho")
+    o = bpy.data.objects.new("_poncho", m)
+    col.objects.link(o)
+    pin = o.vertex_groups.new(name="pin")
+    pin.add([i * NV + j for i in range(NU) for j in range(2)], 1.0, "REPLACE")
+    md = o.modifiers.new("Cloth", "CLOTH")
+    s, c = md.settings, md.collision_settings
+    s.quality, s.mass, s.air_damping = 8, .22, 1.0
+    s.tension_stiffness = s.compression_stiffness = 30
+    s.shear_stiffness, s.bending_stiffness = 4, stiff         # PVC film: little stretch, wide stiff folds
+    s.tension_damping = s.compression_damping = s.shear_damping = 6
+    s.bending_damping = .6
+    s.vertex_group_mass = "pin"
+    c.collision_quality, c.distance_min, c.use_self_collision, c.self_distance_min = 4, .008, False, .005
+    md.point_cache.frame_start, md.point_cache.frame_end = 1, frames + 1
+    out = {}
+    for f in range(1, frames + 1):
+        sc.frame_set(f)
+        if f in samples:
+            e = o.evaluated_get(bpy.context.evaluated_depsgraph_get())
+            a = np.empty(len(e.data.vertices) * 3, np.float32)
+            e.data.vertices.foreach_get("co", a)
+            a = a.reshape(NU, NV, 3)
+            for _ in range(2):                               # film is smoother than its simulation mesh
+                a = .5 * a + .25 * (np.roll(a, 1, 0) + np.roll(a, -1, 0))
+                a[:, 1:-1] = .5 * a[:, 1:-1] + .25 * (a[:, :-2] + a[:, 2:])
+            out[f] = a
+    sc.frame_set(1)
+    for x in (o, co):
+        d = x.data
+        bpy.data.objects.remove(x)
+        bpy.data.meshes.remove(d)
+    bpy.data.materials.remove(bpy.data.materials["_collider"])
+    return [out[f] for f in samples]
+
+
+def drape(poses, hem=.42, lean=0.0, turn=0.0, drop=0.0, pack=False, stiff=.55, per=4):
+    """poses: one {side: (dx, lift)} for a standing figure, or a full gait cycle of
+    them (one per frame); returns one grid, or len(poses)//per grids."""
+    key = json.dumps([[{str(k): [round(float(x), 5) for x in v] for k, v in p.items()} for p in poses], hem, lean, turn, drop, pack, stiff, per], sort_keys=True)
+    h = hashlib.sha256(key.encode() + open(os.path.abspath(__file__), "rb").read()).hexdigest()[:20]
+    f = f"{CACHE}/{h}.npz"
+    if os.path.exists(f):
+        z = np.load(f)
+        return [z[k] for k in sorted(z.files)]
+    n = len(poses)
+    if n == 1:
+        r = _simulate(poses, hem, lean, turn, drop, pack, 70, [70], stiff)
+    else:
+        r = _simulate(poses, hem, lean, turn, drop, pack, 3 * n + n, [3 * n + q for q in range(0, n, per)], stiff)
+    if not all(np.isfinite(a).all() for a in r):
+        raise RuntimeError("cloth solver diverged")
+    os.makedirs(CACHE, exist_ok=True)
+    tmp = f"{f}.{os.getpid()}.tmp.npz"
+    np.savez_compressed(tmp, **{f"g{i:02d}": a.astype(np.float32) for i, a in enumerate(r)})
+    os.replace(tmp, f)
+    return r

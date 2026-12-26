@@ -7,9 +7,9 @@ from core import manifest, paths, rig, world as W
 from render.build import MODULES
 
 MASTER = f"{paths.PUBLISH}/master.blend"
-RENDER = dict(engine="CYCLES", device="OPTIX", samples=64, percentage=75, adaptive_threshold=.008, max_bounces=9, diffuse_bounces=3, glossy_bounces=4,
+RENDER = dict(engine="CYCLES", device="OPTIX", samples=128, percentage=100, adaptive_threshold=.008, max_bounces=9, diffuse_bounces=3, glossy_bounces=4,
               transmission_bounces=7, transparent_max_bounces=28, volume_bounces=1, sample_clamp_indirect=9.0, blur_glossy=.2, denoiser="OPENIMAGEDENOISE",
-              motion_blur=True, shutter=.5, passes="RGB_ALBEDO_NORMAL", prefilter="NONE", codec="ZIP", depth="16")
+              motion_blur=True, shutter=.5, passes="RGB_ALBEDO_NORMAL", prefilter="ACCURATE", codec="ZIP", depth="16")
 
 
 def settings(s, spp=RENDER["samples"], pct=RENDER["percentage"], res=None):
@@ -61,12 +61,14 @@ def assemble(only=None, light=True):
 
 
 def publish():
+    bpy.context.preferences.filepaths.save_version = 0       # no .blend1 backups beside the master
     s, dt = assemble()
     tmp = f"{paths.PUBLISH}/.master.{os.getpid()}.tmp.blend"
     with manifest.lock("assemble"):
         bpy.ops.wm.save_as_mainfile(filepath=tmp, compress=True, relative_remap=True)
         for lib in bpy.data.libraries:                        # portable: every library sits beside the master
             lib.filepath = "//" + os.path.basename(lib.filepath)
+        os.remove(tmp)                                        # a fresh name each time, so Blender has nothing to back up
         bpy.ops.wm.save_as_mainfile(filepath=tmp, compress=True, relative_remap=False)
         os.replace(tmp, MASTER)
         manifest.record("assemble", MASTER, dt, render=RENDER)
