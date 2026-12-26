@@ -3,12 +3,15 @@
 Cinema-grade Film Noir + CC0/Public Domain Hong Kong Kowloon POV Soundscape Builder.
 
 Replaces harsh synthetic noise with ear-verified CC0 / Public Domain studio WAVs &
-real Hong Kong / Asian field recordings (audio/cc0_library/), plus a gravelly
-Film Noir private detective voiceover (Kokoro ONNX `am_onyx` + subtle `bm_george`
-warmth, ribbon-mic EQ, dark-room plate, gentle sidechain ducking).
+real Hong Kong / Asian field recordings (audio/cc0_library/), plus a high-fidelity
+gravelly Film Noir private detective voiceover:
+  - Default (`--vo-engine qwen3`): Qwen3-TTS-12Hz-1.7B-VoiceDesign + 1.7B-Base
+    speaker-locked noir detective clone with gentle 24 kHz studio ribbon-mic EQ,
+    dark-room plate, and smooth sidechain ducking.
+  - Legacy fallback (`--vo-engine kokoro`): Kokoro-82M ONNX (`0.78*am_onyx + 0.22*bm_george`).
 
 Usage:
-    python3 audio/build_noir_audio.py [--timeline path/to/camera_timeline.json] [--out audio/mix_noir.wav]
+    python3 audio/build_noir_audio.py [--vo-engine qwen3|kokoro] [--timeline path/to/camera_timeline.json] [--out audio/mix_noir_qwen3_preview.wav]
 """
 import argparse
 import json
@@ -33,6 +36,8 @@ SCRATCH_VO = Path(
 KOKORO_PY = SCRATCH_VO / "tts_venv" / "bin" / "python"
 KOKORO_MODEL = SCRATCH_VO / "kokoro_models" / "kokoro-v1.0.onnx"
 KOKORO_VOICES = SCRATCH_VO / "kokoro_models" / "voices-v1.0.bin"
+QWEN_PY = SCRATCH_VO / "qwen_tts_venv" / "bin" / "python"
+QWEN_VO_DIR = SCRATCH_VO / "noir_vo_qwen3"
 DECODE_CACHE = SCRATCH_VO / "cc0_decoded_48k"
 
 
@@ -262,8 +267,49 @@ NOIR_LINES = [
 ]
 
 
-def synthesize_noir_vo(duration_s: float, door_open_s: float, door_close_s: float) -> tuple[np.ndarray, np.ndarray]:
-    """Generate the hardboiled private detective monologue via Kokoro ONNX and process with noir ribbon-mic EQ."""
+def _ensure_qwen3_lines() -> Path:
+    """Return directory containing speaker-consistent Qwen3-TTS 1.7B WAVs (generating via Base clone if missing)."""
+    final_dir = QWEN_VO_DIR / "final_lines"
+    final_dir.mkdir(parents=True, exist_ok=True)
+    if all((final_dir / f"line_{i}.wav").exists() for i in range(len(NOIR_LINES))):
+        return final_dir
+
+    anchor_wav = QWEN_VO_DIR / "noir_voice_anchor.wav"
+    anchor_txt = QWEN_VO_DIR / "noir_voice_anchor.txt"
+    if not anchor_wav.exists() or not anchor_txt.exists():
+        raise FileNotFoundError(
+            f"Missing Qwen3-TTS noir voice anchor at {anchor_wav}. Run voice casting first or pass --vo-engine kokoro."
+        )
+
+    # Phonetic spelling verified by ear: "Yenay" gives smooth Hungarian Ye-ne-ii / Yenay with zero stagger
+    qwen_texts = [t.replace("Jeney", "Yenay") for _, _, t in NOIR_LINES]
+    helper = f"""
+import gc, subprocess, sys
+from pathlib import Path
+import numpy as np, soundfile as sf, torch
+from qwen_tts import Qwen3TTSModel
+
+out = subprocess.check_output(["nvidia-smi", "--query-gpu=index,memory.free", "--format=csv,noheader,nounits"], text=True)
+cands = sorted([(int(l.split(",")[1].strip()), int(l.split(",")[0].strip())) for l in out.strip().splitlines()], reverse=True)
+if cands[0][0] < 12288:
+    sys.exit("Insufficient GPU VRAM (<12 GB free) for Qwen3-TTS-1.7B.")
+device = f"cuda:{{cands[0][1]}}"
+model = Qwen3TTSModel.from_pretrained("Qwen/Qwen3-TTS-12Hz-1.7B-Base", device_map=device, dtype=torch.bfloat16, attn_implementation="sdpa")
+prompt = model.create_voice_clone_prompt(ref_audio={str(anchor_wav)!r}, ref_text={anchor_txt.read_text().strip()!r}, x_vector_only_mode=False)
+lines = {json.dumps(qwen_texts)}
+seeds = [707, 202, 303, 101]
+for i, (text, seed) in enumerate(zip(lines, seeds)):
+    torch.manual_seed(seed); torch.cuda.manual_seed_all(seed)
+    wavs, sr = model.generate_voice_clone(text=text, language="English", voice_clone_prompt=prompt, non_streaming_mode=True, temperature=0.75, top_p=0.9)
+    sf.write(f"{final_dir}/line_{{i}}.wav", wavs[0], sr)
+del model; gc.collect(); torch.cuda.empty_cache()
+"""
+    subprocess.run([str(QWEN_PY), "-c", helper], check=True)
+    return final_dir
+
+
+def _ensure_kokoro_lines() -> Path:
+    """Return directory containing legacy Kokoro-82M ONNX WAVs."""
     vo_dir = SCRATCH_VO / "noir_vo_lines"
     vo_dir.mkdir(parents=True, exist_ok=True)
     spec_path = vo_dir / "lines_spec.json"
@@ -303,6 +349,22 @@ for i, text in enumerate(lines):
 """
         subprocess.run([str(KOKORO_PY), "-c", helper], check=True)
         spec_path.write_text(json.dumps(spec, indent=2))
+    return vo_dir
+
+
+def synthesize_noir_vo(
+    duration_s: float,
+    door_open_s: float,
+    door_close_s: float,
+    vo_engine: str = "qwen3",
+) -> tuple[np.ndarray, np.ndarray]:
+    """Generate/load the hardboiled private detective monologue and process with noir ribbon-mic EQ."""
+    if vo_engine == "qwen3":
+        vo_dir = _ensure_qwen3_lines()
+    elif vo_engine == "kokoro":
+        vo_dir = _ensure_kokoro_lines()
+    else:
+        raise ValueError(f"Unsupported --vo-engine {vo_engine!r} (expected 'qwen3' or 'kokoro')")
 
     n_total = int(round(duration_s * SR))
     vo_mono = np.zeros(n_total, dtype=np.float32)
@@ -314,33 +376,44 @@ for i, text in enumerate(lines):
         p48 = vo_dir / f"line_{i}_48k.wav"
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(raw_p), "-ar", str(SR), "-ac", "1", str(p48)], check=True)
         clip, _ = sf.read(str(p48), dtype="float32")
-        clip = fade_edges(clip, 0.015, 0.06)
-        # Keep line 0 finishing cleanly before door opens!
+        clip = fade_edges(clip, 0.015, 0.05)
+        # Keep line 0 finishing cleanly before door opens; keep line 2 finishing cleanly by t_max_end!
         ts = t_start * scale
         if i == 0:
             ts = max(0.35, min(ts, door_open_s - len(clip) / SR - 0.55))
+        elif i == 2:
+            ts = min(ts, max(0.0, t_max_end * scale - len(clip) / SR - 0.03))
         elif i == len(NOIR_LINES) - 1:
             ts = min(ts, max(0.0, door_close_s - len(clip) / SR + 0.4))
-        clip = rms_normalize(clip, target_dbfs=-19.5)
+        clip = rms_normalize(clip, target_dbfs=-19.2 if vo_engine == "qwen3" else -19.5)
         add_at(vo_mono, clip, ts, 1.0)
-        print(f"  [VO line {i}] {ts:5.2f}s -> {ts + len(clip)/SR:5.2f}s ({len(clip)/SR:.2f}s)")
+        print(f"  [VO/{vo_engine} line {i}] {ts:5.2f}s -> {ts + len(clip)/SR:5.2f}s ({len(clip)/SR:.2f}s)")
 
-    # Classic Film Noir ribbon-mic EQ chain:
-    # 1. Sub-rumble HPF at 75 Hz
-    vo_eq = butter_filter(vo_mono, 75.0, "high", order=3)
-    # 2. Warm chest presence boost (+3 dB around 130 Hz) + intimate midrange clarity (+2.5 dB around 2.1 kHz)
-    chest = butter_filter(vo_eq, (95.0, 210.0), "band", order=2)
-    presence = butter_filter(vo_eq, (1500.0, 3200.0), "band", order=2)
-    vo_eq = vo_eq + 0.32 * chest + 0.25 * presence
-    # 3. Gentle silky high roll-off at 6.8 kHz (vintage cinema ribbon mic warmth, zero harsh sibilance)
-    vo_eq = butter_filter(vo_eq, 6800.0, "low", order=2)
-    # 4. Gentle soft-knee tube warmth saturation
-    vo_eq = np.tanh(vo_eq * 1.35) / 1.35
-    # 5. Subtle intimate dark-room plate
-    vo_stereo = simple_plate_reverb(vo_eq, rt60_mix=0.11)
+    if vo_engine == "qwen3":
+        # Mastering-grade Film Noir cinema ribbon-mic EQ chain tuned for Qwen3-TTS's rich 24 kHz spectrum:
+        # Preserves natural chest grit, human breath intimacy, and silky airy close-mic presence without muffling!
+        vo_eq = butter_filter(vo_mono, 68.0, "high", order=3)
+        chest = butter_filter(vo_eq, (95.0, 200.0), "band", order=2)
+        presence = butter_filter(vo_eq, (1800.0, 3600.0), "band", order=2)
+        air = butter_filter(vo_eq, (4500.0, 8800.0), "band", order=2)
+        vo_eq = vo_eq + 0.14 * chest + 0.18 * presence + 0.10 * air
+        # Silky vintage studio roll-off at 10.5 kHz (retains full close-mic realism, smooths only extreme top)
+        vo_eq = butter_filter(vo_eq, 10500.0, "low", order=2)
+        # Subtle analog tube warmth
+        vo_eq = np.tanh(vo_eq * 1.15) / 1.15
+        # Intimate dark-room noir plate (slightly tighter/closer than legacy Kokoro mix)
+        vo_stereo = simple_plate_reverb(vo_eq, rt60_mix=0.09)
+    else:
+        # Classic Film Noir ribbon-mic EQ chain (legacy Kokoro-82M):
+        vo_eq = butter_filter(vo_mono, 75.0, "high", order=3)
+        chest = butter_filter(vo_eq, (95.0, 210.0), "band", order=2)
+        presence = butter_filter(vo_eq, (1500.0, 3200.0), "band", order=2)
+        vo_eq = vo_eq + 0.32 * chest + 0.25 * presence
+        vo_eq = butter_filter(vo_eq, 6800.0, "low", order=2)
+        vo_eq = np.tanh(vo_eq * 1.35) / 1.35
+        vo_stereo = simple_plate_reverb(vo_eq, rt60_mix=0.11)
 
-    # Smooth sidechain ducking envelope (1.0 when silent, 0.68 when detective speaks)
-    hop = int(0.02 * SR)
+    # Smooth sidechain ducking envelope (1.0 when silent, 0.70 when detective speaks)
     env = np.abs(vo_mono)
     # Fast O(N) 0.35s moving average via cumsum (instantaneous vs direct convolve!)
     win_n = int(0.35 * SR)
@@ -420,7 +493,7 @@ def default_timeline() -> dict:
     }
 
 
-def build_mix(tl: dict, out_path: Path):
+def build_mix(tl: dict, out_path: Path, vo_engine: str = "qwen3"):
     fps = float(tl.get("fps", 30.0))
     frames = int(tl.get("frames", 1440))
     dur = float(tl.get("duration_s", frames / fps))
@@ -621,8 +694,9 @@ def build_mix(tl: dict, out_path: Path):
     # Ensure outdoor events also respect indoor occlusion cleanly!
     bed_events = time_varying_door_muffle(bed_events, outdoor_env)
 
-    print("6/7 Synthesizing Film Noir Private Detective Voiceover (Kokoro ONNX)...")
-    vo_stereo, duck = synthesize_noir_vo(dur, t_open0, t_close1)
+    engine_label = "Qwen3-TTS 1.7B VoiceDesign+Base" if vo_engine == "qwen3" else "Kokoro-82M ONNX (legacy)"
+    print(f"6/7 Synthesizing Film Noir Private Detective Voiceover ({engine_label})...")
+    vo_stereo, duck = synthesize_noir_vo(dur, t_open0, t_close1, vo_engine=vo_engine)
 
     print("7/7 Mastering stereo mix with sidechain ducking & EBU R128 (-16.0 LUFS / -1.5 dBTP)...")
     # Gentle sidechain ducking on ambience & distant events when detective speaks; foley (door/steps) stays present!
@@ -670,7 +744,8 @@ def build_mix(tl: dict, out_path: Path):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--timeline", type=str, default=None, help="Path to camera_timeline.json exported by Opus-R3+")
-    ap.add_argument("--out", type=str, default=str(ROOT / "audio" / "mix_noir_preview.wav"))
+    ap.add_argument("--vo-engine", type=str, choices=["qwen3", "kokoro"], default="qwen3", help="Voiceover synthesis engine (default: qwen3)")
+    ap.add_argument("--out", type=str, default=str(ROOT / "audio" / "mix_noir_qwen3_preview.wav"))
     args = ap.parse_args()
     if args.timeline and os.path.exists(args.timeline):
         tl = json.loads(Path(args.timeline).read_text())
@@ -678,7 +753,7 @@ def main():
     else:
         tl = default_timeline()
         print(f"Using default 60.0s timeline: {tl['frames']} frames ({tl['duration_s']:.1f}s)")
-    build_mix(tl, Path(args.out))
+    build_mix(tl, Path(args.out), vo_engine=args.vo_engine)
 
 
 if __name__ == "__main__":
