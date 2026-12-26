@@ -490,7 +490,7 @@ def build_ground():
     h = k.lerp(patch, h4, h2)
     hero = k.mul(k.step(y, 6.1, 5.0), k.mul(k.step(x, -3.2, -2.2), k.step(x, 2.6, 1.6)))      # kerbside pool the walker looks down into
     stone = k.xyz(k.voro(p, 150, "Color"))
-    c = k.tint(c, k.mix(k.step(y, 5.1, 6.3), (.012, .0115, .0112), (.185, .174, .160)))      # crown of the road is worn pale
+    c = k.tint(c, k.mix(k.step(y, 5.1, 6.3), (.012, .0115, .0112), (.265, .250, .230)))      # crown of the road is worn pale
     chip = k.mix(hero, (.330, .310, .280), (.075, .070, .064))      # bright chippings in the carriageway, dark bitumen at the kerb
     c = k.mix(k.step(stone[0], .74, .92, 0, .62), c, chip)
     c = k.mix(k.step(k.xyz(k.voro(p, 62, "Color"))[1], .80, .95, 0, k.lerp(hero, .55, .15)), c, (.008, .0075, .007))
@@ -778,7 +778,7 @@ def build_arch():
     rust("steel_rust", (.088, .037, .020), (.024, .017, .013), .56)
     rust("steel_dark", (.10, .045, .025), (.016, .013, .012), .42, .35)
     rust("steel_case", (.030, .0165, .0105), (.0135, .0120, .0112), .40, .34)
-    door_paint("door_green", (.0290, .0860, .0540), (0, .125, .905, 1.03), (0, .24, .92, 1.16, 2.10, 2.26), .640)
+    door_paint("door_green", (.0600, .1340, .0790), (0, .125, .905, 1.03), (0, .24, .92, 1.16, 2.10, 2.26), .640)
     door_paint("door_green_p", (.0195, .0600, .0375), (0, .125, .755, .88), (0, .24, .92, 1.16, 2.10, 2.26), .628)      # the street-side leaf has had more weather
     door_paint("door_green_b", (.0165, .0510, .0315), (0, .055, .340, .395), (0, .20, .88, 1.08, 2.17, 2.29), .640)
     paint_chip("frame_green", (.0150, .048, .031), (.20, .14, .08), (.10, .04, .02), chips=.615, scale=5.5)
@@ -810,7 +810,7 @@ def build_arch():
     glass("glass_post", (.80, .86, .84), .05, 0, .25)
     simple("rivet", (.11, .085, .070), .40, .75, .5, 40, .4, .3)
     simple("brass_dull", (.58, .36, .12), .38, .35, .45, 22, .3)
-    simple("chrome", (.66, .66, .66), .10, 1.0, .12, 12)
+    simple("chrome", (.66, .66, .66), .10, 1.0, .12, 12); simple("chrome_satin", (.86, .84, .80), .36, .55, .15, 12)
     simple("alu", (.42, .41, .39), .34, 1.0, .35, 9, .15)
     simple("black_plastic", (.018, .018, .018), .38, 0, .3, 20, .2)
     simple("cable", (.010, .009, .009), .42)
@@ -844,12 +844,14 @@ def build_arch():
     pane = k.n("ShaderNodeMixShader", {0: k.mul(k.n("ShaderNodeFresnel", {"IOR": 1.5, "Normal": n}).outputs[0], .80), 1: body, 2: gl})
     out(k, pane)
     simple("wire_steel", (.46, .41, .33), .34, .80, .3, 60, .2)      # the wire itself is real (modules/home.py)
-    emit("pane_red", (1, .020, .010), 60); emit("pane_green", (.03, 1, .16), 26)
+    for q in (emit("pane_red", (1, .020, .010), 60), emit("pane_green", (.03, 1, .16), 26)):
+        q.cycles.emission_sampling = "NONE"                 # only ever met by a ray that has come through the pane; as sampled lights they would steal picks from the lamps in the room
     m, k = new("street_haze")                                # what a shut, pebbled pane sees of a wet lamplit street: an unlit canvas flank glowing dimly under the lamps, brighter low down
     p = k.obj()
     _, _, z = k.xyz(p)
     g_ = k.mul(k.lerp(k.step(z, 3.3, .6), .55, 1.25), k.lerp(k.noise(k.map(p, (1, 1, .5)), 1.3, 4), .55, 1.35))
-    out(k, bsdf(k, (.10, .095, .088), .5, emit=(1, .84, .68), estr=k.mul(g_, .30)))
+    out(k, bsdf(k, (.10, .095, .088), .5, emit=(1, .84, .68), estr=k.mul(g_, .36)))
+    m.cycles.emission_sampling = "NONE"
     glass("win_clear", (.92, .93, .90), .02, 0, .02, refl=.6)
 
 
@@ -1343,14 +1345,14 @@ def build_people():
     c = k.mix(k.mul(wt, .70), c, k.tint(c, (.26, .26, .28)))
     lint = k.step(k.noise(k.map(uv, (60, 420, 1), (0, 0, 0), (0, 0, .7)), 1.0, 3), .735, .76)
     c = k.mix(k.mul(lint, .30), c, (.17, .165, .155))
-    h = k.add(k.add(k.mul(wh, .42), k.mul(slub, .34)), k.mul(k.noise(p, 30, 7, .70, .5), 1.0))
+    h = k.add(k.add(k.mul(wh, .42), k.mul(slub, .34)), k.mul(k.noise(p, 30, 7, .70, .5), .45))
     out(k, bsdf(k, c, k.lerp(wt, .90, .52), 0, k.bump(h, 1.0, .0019), sheen=.10, coat=k.mul(wt, .16), coat_r=.30))
     m, k = new("stitch")
-    out(k, bsdf(k, (.120, .116, .108), .85))
+    out(k, bsdf(k, (.195, .187, .172), .80))
     m, k = new("webbing")                                    # flat woven nylon tape
     p = k.obj()
     w = k.mul(k.m("ABSOLUTE", k.m("SINE", k.mul(k.xyz(p)[1], 2600))), k.m("ABSOLUTE", k.m("SINE", k.mul(k.xyz(p)[0], 2100))))
-    out(k, bsdf(k, k.mix(w, (.014, .014, .015), (.060, .060, .062)), .60, 0, k.bump(w, .8, .0006), coat=.2, coat_r=.25))
+    out(k, bsdf(k, k.mix(w, (.028, .028, .029), (.115, .114, .112)), .55, 0, k.bump(w, .8, .0006), coat=.2, coat_r=.25))
     m, k = new("rain_drop")                                  # a standing drop: clear, dark at the foot, one hard glint
     fr = k.n("ShaderNodeFresnel", {"IOR": 1.55}).outputs[0]
     b = k.n("ShaderNodeMixShader", {0: .16, 1: k.n("ShaderNodeBsdfTransparent", {"Color": (.80, .79, .77, 1)}), 2: k.n("ShaderNodeBsdfTranslucent", {"Color": (.9, .88, .84, 1)})})
@@ -1365,14 +1367,14 @@ def build_people():
     edge, deep = k.step(pt, .51, .58), k.step(pt, .49, .42)
     sm = smears(k, k.map(p, 3.2))
     sc = k.step(k.add(k.mul(k.noise(p, 44, 8, .76), .7), k.mul(k.noise(k.map(p, (1, 5, 1)), 26, 6, .7), .3)), .575, .60)
-    c = k.mix(g, (.018, .018, .019), (.086, .086, .086))
+    c = k.mix(g, (.030, .030, .031), (.128, .126, .124))
     c = k.mix(k.mul(sm, .42), c, (.055, .050, .044)); c = k.mix(k.mul(sc, .65), c, (.082, .076, .068)); c = k.mix(k.mul(edge, .55), c, (.088, .083, .076))
     c = k.mix(k.mul(k.m("MAXIMUM", deep, k.step(k.add(k.xyz(p)[2], k.mul(k.noise(p, 30, 5), .05)), .062, .030)), .55), c, (.020, .015, .010))
     grain = k.bump(k.add(k.add(gh, k.mul(sc, -.4)), k.mul(k.noise(k.map(p, (1, 3.2, 1)), 16, 5, .65, .6), .8)), 1.0, .0032)
     beads = k.mul(k.step(k.voro(p, 175), .31, .12), k.step(k.noise(p, 15, 4), .40, .54))
     fleck = k.mul(k.m("MAXIMUM", k.step(k.voro(p, 120), .20, .12), k.mul(k.step(k.voro(p, 58), .22, .15), k.step(k.noise(p, 9, 3), .50, .60))), k.step(k.xyz(p)[2], .135, .040))      # street mud flung up by the last step
     c = k.mix(k.mul(fleck, .85), c, (.105, .080, .055))
-    out(k, bsdf(k, c, k.lerp(k.m("MAXIMUM", k.m("MAXIMUM", sm, sc), fleck), .46, .84), 0, grain, coat=k.lerp(beads, k.lerp(k.m("MAXIMUM", sm, fleck), .75, .22), .95), coat_r=k.lerp(beads, .16, .04), coat_n=k.bump(beads, .9, .0016, grain)))
+    out(k, bsdf(k, c, k.lerp(k.m("MAXIMUM", k.m("MAXIMUM", sm, sc), fleck), .46, .84), 0, grain, coat=k.lerp(beads, k.lerp(k.m("MAXIMUM", sm, fleck), .95, .40), 1.0), coat_r=k.lerp(beads, .13, .035), coat_n=k.bump(beads, .9, .0016, grain)))
     m, k = new("boot_mesh")
     p = k.obj()
     w = k.voro(p, 310, rand=.15)
@@ -1384,7 +1386,7 @@ def build_people():
     m, k = new("lace")
     p = k.obj()
     w = k.m("ABSOLUTE", k.m("SINE", k.mul(k.add(k.xyz(p)[0], k.xyz(p)[1]), 900)))
-    out(k, bsdf(k, k.mix(w, (.008, .008, .008), (.060, .058, .055)), .88, 0, k.bump(w, .9, .0014)))
+    out(k, bsdf(k, k.mix(w, (.022, .022, .022), (.135, .131, .124)), .80, 0, k.bump(w, .9, .0014)))
 
 
 def build_atmos():

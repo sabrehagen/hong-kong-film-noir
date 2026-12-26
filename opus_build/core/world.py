@@ -36,7 +36,7 @@ HALL_N = -0.38                        # papered partition that makes the foyer a
 PORCH_X = (-1.22, 0.10)               # clear width of the street door as Shot 06 sees it, narrower than the opening the hall needs
 SETS = ((874, 894), (1584, 1604))     # porch front, right-hand steps and crates change over while he looks up at the signs, and back once he is indoors
 RAIL_IN = (1190, 1206)                # the kerb guardrail of Shot 06 rises while he glances round at the door of #408
-FLY = ((439, 448), (1692, 1706), 3.0)  # it is a flown set wall: up while he glances at the key dish, down again while he is in the window room
+FLY = ((441, 450), (1692, 1706), 3.0)  # it is a flown set wall: up while he glances at the key dish, down again while he is in the window room
 FLOWN = {"HALL_partition": FLY[:2], "HALL_street_neon": FLY[:1], "HALL_guardrail": (RAIL_IN,)}      # everything else called HALL_* moves in SETS
 STEPS = (-1.24, 1.72)                 # stone steps, extent along the wall (frontage u)
 SEAT = dict(hip=(1.70, 1.42, .50), feet=(2.25, .125), stool=.205, back=(2.06, .115), draw=((133, 147), (141, 156)), rise=(152, 206), sit=(1748, 1786), centre=(1.665, 1.42))
@@ -160,9 +160,10 @@ CAM = [
 ]
 
 
-# the glance at the key dish turns the head on its own clock, slower than the body walks and clear of both stills: (frame, value)
-GLANCE = {"heading": [(416, _n + 360), (424, _n + 360), (440, _n + 408.5), (449, _n + 407.5), (464, _n + 358.2), (474, _n + 358.2)],
-          "pitch": [(416, -7.4), (427, -7.4), (441, -38.0), (448, -37.5), (462, -6.8), (474, -6.8)]}
+# the glance at the key dish turns the head on its own clock, slower than the body walks and clear of both stills: even speed
+# with soft ends, so the whole rotation stays under 4.5 degrees a frame. (frame, value)
+GLANCE = {"heading": [(416, _n + 360), (425, _n + 360), (440, _n + 408.5), (451, _n + 407.5), (465, _n + 358.2), (474, _n + 358.2)],
+          "pitch": [(416, -7.4), (429, -7.4), (441, -38.5), (449, -38.0), (462, -6.8), (474, -6.8)]}
 
 
 def cam_at(frame):

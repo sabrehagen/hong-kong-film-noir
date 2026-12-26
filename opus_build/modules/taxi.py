@@ -460,10 +460,10 @@ def body():
     for i in range(7):                                        # broad horizontal blades: a bright upper lip, a dark throat under each
         z = .704 + i * .0232
         for dz, o, rr in ((.0030, .0225, .0042), (-.0026, .0185, .0034)):
-            g.tube([nose(s, z + dz, o) for s in np.linspace(-.368, .368, 25)], rr, ch, 7)
-    g.tube([nose(s, .8755, .021) for s in np.linspace(-.380, .380, 25)], .0115, ch, 9); g.tube([nose(s, .6725, .019) for s in np.linspace(-.380, .380, 25)], .0050, ch, 8)
+            g.tube([nose(s, z + dz, o) for s in np.linspace(-.368, .368, 25)], rr, M("chrome_satin"), 7)
+    g.tube([nose(s, .8755, .021) for s in np.linspace(-.380, .380, 25)], .0115, M("chrome_satin"), 9); g.tube([nose(s, .6725, .019) for s in np.linspace(-.380, .380, 25)], .0050, M("chrome_satin"), 8)
     for sg in (1, -1):
-        g.tube([nose(sg * .379, z, .020) for z in np.linspace(.6725, .8755, 5)], .0090, ch, 9)
+        g.tube([nose(sg * .379, z, .020) for z in np.linspace(.6725, .8755, 5)], .0090, M("chrome_satin"), 9)
     badge(g, frame(Vector((XF + .034, 0, .772)), Vector((0, 1, 0)), Vector((0, 0, 1)), Vector((1, 0, 0))), 1.05)
     for sg in (1, -1):
         slab(g, sg * .392, sg * .812, .662, .673, .030, .06, ch, n=22, edge=.003, slope=-.05); slab(g, sg * .392, sg * .812, .861, .872, .020, .06, ch, n=22, edge=.003, slope=-.05)      # bezel: four sides, open middle

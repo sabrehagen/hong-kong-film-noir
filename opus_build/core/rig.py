@@ -48,8 +48,8 @@ LIGHTS = [
     ("goose", "POINT", D(1.70, .36, 2.20), None, 20, (1, .60, .26), .05, {}),
     ("lantern", "POINT", D(1.34, -.165, 2.32), None, 9, TUNG, .05, {}),
     # inside #408: every lamp has its fixture in modules/interior.py
-    ("foyer_sconce", "POINT", H(W.HALL_X[1] - .205, 1.64, 1.50), None, 24, (1, .58, .225), .035, {}),
-    ("foyer_bowl", "POINT", H(.36, 1.95, 2.10), None, 62, (1, .60, .245), .08, {}),
+    ("foyer_sconce", "POINT", H(W.HALL_X[1] - .205, 1.64, 1.50), None, 21, (1, .58, .225), .035, {}),
+    ("foyer_bowl", "POINT", H(.36, 1.95, 2.10), None, 54, (1, .60, .245), .08, {}),
     ("foyer_right", "AREA", H(-1.36, 1.35, 2.50), H(-1.97, 1.12, 1.35), 11, (1, .60, .25), (.20, .20), dict(spread=62)),      # bulkhead over the wide side of the foyer: shut off from the hall while the partition stands
     ("corridor_a", "POINT", H(*W.corridor(1.9), 2.26), None, 58, (1, .56, .20), .10, {}),
     ("corridor_b", "POINT", H(*W.corridor(4.2), 2.26), None, 62, (1, .56, .20), .10, {}),

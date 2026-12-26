@@ -88,7 +88,7 @@ def boot(side):
             ln = np.r_[0, np.cumsum([math.dist(a, b) for a, b in zip(Lp[:-1], Lp[1:])])]
             Lp = np.array(Lp)
             for q in np.arange(.001, ln[-1] - .0024, .0036):
-                g.tube([[np.interp(q + d, ln, Lp[:, k]) for k in range(3)] for d in (0, .0012, .0024)], .00052, st, 4)
+                g.tube([[np.interp(q + d, ln, Lp[:, k]) for k in range(3)] for d in (0, .0012, .0024)], .00066, st, 4)
     ts_ = np.r_[np.linspace(0, .80, 66), .80 + .20 * np.sin(np.linspace(0, math.pi / 2, 24)[1:])]
     U = [[skin(t, q) for q in np.linspace(-1, 1, 61)] for t in ts_]
     g.grid(U, B, flip=flipped(U))
@@ -156,7 +156,7 @@ def boot(side):
         g.lathe([(k * 1.02, -.0010), (k, .0002), (k * .80, k * .42), (k * .42, k * .62), (.0001, k * .68)], M("rain_drop"), 9, m_)
     for a in g.v:                                            # broad trail last: a third wider, blunter in the toe
         t = np.clip((a[:, 1] / L - .55) / .45, 0, 1)
-        a[:, 0] *= 1.27 + .10 * t * (1 - t) * 4 * .5
+        a[:, 0] *= 1.15 + .06 * t * (1 - t) * 4 * .5
         a[:, 1] *= 1.03
     return g
 
@@ -205,14 +205,14 @@ def leg_cloth(side, seed):
         for j in range(m):
             t = j / (m - 1)
             z = Z[i, j]
-            r = .0590 + .007 * math.exp(-((z - z0) / .07) ** 2) + .017 * min(1, (z - z0) / .22) + .010 * max(0, (z - .30) / .7) + .0065 * math.exp(-((z - KNEE) / .11) ** 2)
+            r = .0555 + .007 * math.exp(-((z - z0) / .07) ** 2) + .017 * min(1, (z - z0) / .22) + .010 * max(0, (z - .30) / .7) + .0105 * math.exp(-((z - KNEE) / .12) ** 2)
             tw = .55 * math.sin(a + seed)
             n1 = noise.noise(Vector((c_ * 1.15 + seed, s_ * 1.15, z * 4.6 + tw)))
             n2 = noise.noise(Vector((c_ * 2.3 - seed, s_ * 2.3 + 4, z * 9 + 1.6 * tw)))
             f = .0120 * (.42 - abs(n1) * 1.9) + .0030 * (.40 - abs(n2) * 1.8) + fold[i, j]
             hem = math.exp(-((z - z0) / .012) ** 2)
             f = f * (1 - .5 * hem) + .0025 * hem             # double-turned hem stands a little proud
-            yc = .050 + .018 * t - .012 * math.exp(-((z - z0) / .09) ** 2)      # the hem rides back on the ankle, clear of the laces
+            yc = .050 + .018 * t - .022 * math.exp(-((z - z0) / .10) ** 2)      # the hem rides back on the ankle, clear of the laces
             P[i, j] = c_ * (r + f), yc + s_ * (r + f) * 1.10, z + .007 * math.sin(a * 2 + seed) * (1 - t) ** 4
     uv = [[(i / n * .44, z0 + (z1 - z0) * j / (m - 1)) for j in range(m)] for i in range(n + 1)]
     return P, uv
@@ -285,14 +285,14 @@ def pocket(g, P, side, z0_, z1_, seed):
             for a, b in zip(pts[:-1], pts[1:]):
                 if np.linalg.norm(b - a) < .02:
                     g.tube([a, a * .3 + b * .7], .00075, st, 4)
-    bag = lambda s, t: .0015 + .0145 * (1 - abs(s) ** 7) ** .5 * min(1, t / .10) ** .5 * (1 - .30 * t) + .0022 * math.sin(s * 9 + t * 5 + seed) + .0035 * math.exp(-((abs(s) - .30) / .05) ** 2) * (abs(s) < .5)
-    patch(.082, z0_, z1_, bag)
+    bag = lambda s, t: .0015 + .0085 * (1 - abs(s) ** 7) ** .5 * min(1, t / .10) ** .5 * (1 - .30 * t) + .0022 * math.sin(s * 9 + t * 5 + seed) + .0035 * math.exp(-((abs(s) - .30) / .05) ** 2) * (abs(s) < .5)
+    patch(.067, z0_, z1_, bag)
     zf = z1_ - .066
-    flap = lambda s, t: .0165 * (1 - .26 * t) + .0036 * math.sin(s * 4.2 + seed * 2) * (1 - t) ** .7 + .0016 * math.sin(s * 11 + t * 5) + .0010
-    patch(.088, zf, z1_ + .010, flap, 44, 16, curl=.0050)
+    flap = lambda s, t: .0118 * (1 - .26 * t) + .0036 * math.sin(s * 4.2 + seed * 2) * (1 - t) ** .7 + .0016 * math.sin(s * 11 + t * 5) + .0010
+    patch(.072, zf, z1_ + .010, flap, 44, 16, curl=.0035)
     for s in (-.52, .52):                                     # hidden press studs show as dimples and a washer
-        p, d = surf(c + s * .088 / .44 * n, J(zf + .014))
-        q = p + d * .0205
+        p, d = surf(c + s * .072 / .44 * n, J(zf + .014))
+        q = p + d * .0150
         g.lathe([(.0058, 0), (.0050, .0012), (.0001, .0014)], M("rivet"), 12, frame(Vector(q), Vector((0, 0, 1)).cross(Vector(d)).normalized(), Vector(d).cross(Vector((0, 0, 1)).cross(Vector(d)).normalized()), Vector(d)))
 
 

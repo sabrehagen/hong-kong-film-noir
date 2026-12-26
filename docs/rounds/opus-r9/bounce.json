@@ -1,0 +1,60 @@
+{
+ "code": "fcf324d620a9030c487b1c566fdba3031f8d158ae9b4bfdb45d84910b4ba8136",
+ "master_sha256": "ee456f066c5824cb5fe128f6e29367b539252e2de072e4afa3c49b3bced13682",
+ "moves": {
+  "guardrail_in_f1190-1206": {
+   "frame": 1206,
+   "mean_stops": -0.0027,
+   "pieces": [
+    "HALL_guardrail"
+   ],
+   "worst_tile_stops": 0.0339
+  },
+  "partition_down_f1692-1706": {
+   "frame": 1706,
+   "mean_stops": -0.0005,
+   "pieces": [
+    "HALL_partition"
+   ],
+   "worst_tile_stops": 0.0093
+  },
+  "partition_up_f441-450": {
+   "frame": 441,
+   "mean_stops": 0.0054,
+   "pieces": [
+    "HALL_partition",
+    "HALL_street_neon"
+   ],
+   "worst_tile_stops": 0.137
+  },
+  "porch_in_f874-894": {
+   "frame": 894,
+   "mean_stops": -0.001,
+   "pieces": [
+    "HALL_corridor_door",
+    "HALL_crates",
+    "HALL_porch_front",
+    "HALL_porch_leaf",
+    "HALL_steps_right"
+   ],
+   "worst_tile_stops": 0.0058
+  },
+  "porch_out_f1584-1604": {
+   "frame": 1584,
+   "mean_stops": 0.0044,
+   "pieces": [
+    "HALL_corridor_door",
+    "HALL_crates",
+    "HALL_porch_front",
+    "HALL_porch_leaf",
+    "HALL_steps_right"
+   ],
+   "worst_tile_stops": 0.0154
+  }
+ },
+ "res": [
+  320,
+  180
+ ],
+ "spp": 288
+}
