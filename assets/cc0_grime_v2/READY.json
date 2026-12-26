@@ -1,0 +1,371 @@
+{
+  "license": "CC0 1.0 Universal (Public Domain)",
+  "polyhaven": {
+    "rusty_painted_metal": {
+      "role": "sign_metal_rough",
+      "maps": {
+        "Diffuse": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/rusty_painted_metal/rusty_painted_metal_diffuse_2k.jpg",
+        "Rough": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/rusty_painted_metal/rusty_painted_metal_rough_2k.jpg",
+        "nor_gl": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/rusty_painted_metal/rusty_painted_metal_nor_gl_2k.jpg",
+        "Displacement": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/rusty_painted_metal/rusty_painted_metal_displacement_2k.jpg",
+        "AO": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/rusty_painted_metal/rusty_painted_metal_ao_2k.jpg"
+      }
+    },
+    "rusty_metal_05": {
+      "role": "sign_metal_rough",
+      "maps": {
+        "Diffuse": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/rusty_metal_05/rusty_metal_05_diffuse_2k.jpg",
+        "Rough": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/rusty_metal_05/rusty_metal_05_rough_2k.jpg",
+        "nor_gl": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/rusty_metal_05/rusty_metal_05_nor_gl_2k.jpg",
+        "Displacement": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/rusty_metal_05/rusty_metal_05_displacement_2k.jpg",
+        "AO": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/rusty_metal_05/rusty_metal_05_ao_2k.jpg"
+      }
+    },
+    "concrete_wall_007": {
+      "role": "walls_dirty",
+      "maps": {
+        "Diffuse": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/concrete_wall_007/concrete_wall_007_diffuse_2k.jpg",
+        "Rough": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/concrete_wall_007/concrete_wall_007_rough_2k.jpg",
+        "nor_gl": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/concrete_wall_007/concrete_wall_007_nor_gl_2k.jpg",
+        "Displacement": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/concrete_wall_007/concrete_wall_007_displacement_2k.jpg",
+        "AO": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/concrete_wall_007/concrete_wall_007_ao_2k.jpg"
+      }
+    },
+    "concrete_wall_008": {
+      "role": "walls_dirty",
+      "maps": {
+        "Diffuse": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/concrete_wall_008/concrete_wall_008_diffuse_2k.jpg",
+        "Rough": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/concrete_wall_008/concrete_wall_008_rough_2k.jpg",
+        "nor_gl": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/concrete_wall_008/concrete_wall_008_nor_gl_2k.jpg",
+        "Displacement": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/concrete_wall_008/concrete_wall_008_displacement_2k.jpg",
+        "AO": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/concrete_wall_008/concrete_wall_008_ao_2k.jpg"
+      }
+    },
+    "concrete_wall_006": {
+      "role": "walls_dirty",
+      "maps": {
+        "Diffuse": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/concrete_wall_006/concrete_wall_006_diffuse_2k.jpg",
+        "Rough": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/concrete_wall_006/concrete_wall_006_rough_2k.jpg",
+        "nor_gl": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/concrete_wall_006/concrete_wall_006_nor_gl_2k.jpg",
+        "Displacement": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/concrete_wall_006/concrete_wall_006_displacement_2k.jpg",
+        "AO": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/concrete_wall_006/concrete_wall_006_ao_2k.jpg"
+      }
+    },
+    "rough_plaster_broken": {
+      "role": "walls_dirty",
+      "maps": {
+        "Diffuse": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/rough_plaster_broken/rough_plaster_broken_diffuse_2k.jpg",
+        "Rough": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/rough_plaster_broken/rough_plaster_broken_rough_2k.jpg",
+        "nor_gl": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/rough_plaster_broken/rough_plaster_broken_nor_gl_2k.jpg",
+        "Displacement": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/rough_plaster_broken/rough_plaster_broken_displacement_2k.jpg",
+        "AO": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/rough_plaster_broken/rough_plaster_broken_ao_2k.jpg"
+      }
+    },
+    "painted_concrete": {
+      "role": "walls_dirty",
+      "maps": {
+        "Diffuse": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/painted_concrete/painted_concrete_diffuse_2k.jpg",
+        "Rough": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/painted_concrete/painted_concrete_rough_2k.jpg",
+        "nor_gl": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/painted_concrete/painted_concrete_nor_gl_2k.jpg",
+        "Displacement": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/painted_concrete/painted_concrete_displacement_2k.jpg",
+        "AO": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/painted_concrete/painted_concrete_ao_2k.jpg"
+      }
+    },
+    "rust_coarse_01": {
+      "role": "sign_metal_rough",
+      "maps": {
+        "Diffuse": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/rust_coarse_01/rust_coarse_01_diffuse_2k.jpg",
+        "Rough": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/rust_coarse_01/rust_coarse_01_rough_2k.jpg",
+        "nor_gl": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/rust_coarse_01/rust_coarse_01_nor_gl_2k.jpg",
+        "Displacement": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/rust_coarse_01/rust_coarse_01_displacement_2k.jpg",
+        "AO": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/rust_coarse_01/rust_coarse_01_ao_2k.jpg"
+      }
+    },
+    "metal_plate_02": {
+      "role": "sign_metal_rough",
+      "maps": {
+        "Diffuse": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/metal_plate_02/metal_plate_02_diffuse_2k.jpg",
+        "Rough": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/metal_plate_02/metal_plate_02_rough_2k.jpg",
+        "nor_gl": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/metal_plate_02/metal_plate_02_nor_gl_2k.jpg",
+        "Displacement": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/metal_plate_02/metal_plate_02_displacement_2k.jpg",
+        "AO": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/metal_plate_02/metal_plate_02_ao_2k.jpg"
+      }
+    },
+    "cobblestone_pavement": {
+      "role": "street_pavers_rough",
+      "maps": {
+        "Diffuse": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/cobblestone_pavement/cobblestone_pavement_diffuse_2k.jpg",
+        "Rough": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/cobblestone_pavement/cobblestone_pavement_rough_2k.jpg",
+        "nor_gl": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/cobblestone_pavement/cobblestone_pavement_nor_gl_2k.jpg",
+        "Displacement": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/cobblestone_pavement/cobblestone_pavement_displacement_2k.jpg",
+        "AO": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/cobblestone_pavement/cobblestone_pavement_ao_2k.jpg"
+      }
+    },
+    "wood_peeling_paint_weathered": {
+      "role": "wood_door_bench_table",
+      "maps": {
+        "Diffuse": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/wood_peeling_paint_weathered/wood_peeling_paint_weathered_diffuse_2k.jpg",
+        "Rough": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/wood_peeling_paint_weathered/wood_peeling_paint_weathered_rough_2k.jpg",
+        "nor_gl": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/wood_peeling_paint_weathered/wood_peeling_paint_weathered_nor_gl_2k.jpg",
+        "Displacement": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/wood_peeling_paint_weathered/wood_peeling_paint_weathered_displacement_2k.jpg",
+        "AO": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/wood_peeling_paint_weathered/wood_peeling_paint_weathered_ao_2k.jpg"
+      }
+    },
+    "wood_table_worn": {
+      "role": "wood_door_bench_table",
+      "maps": {
+        "Diffuse": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/wood_table_worn/wood_table_worn_diffuse_2k.jpg",
+        "Rough": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/wood_table_worn/wood_table_worn_rough_2k.jpg",
+        "nor_gl": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/wood_table_worn/wood_table_worn_nor_gl_2k.jpg",
+        "Displacement": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/wood_table_worn/wood_table_worn_displacement_2k.jpg",
+        "AO": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/wood_table_worn/wood_table_worn_ao_2k.jpg"
+      }
+    },
+    "worn_planks": {
+      "role": "wood_door_bench_table",
+      "maps": {
+        "Diffuse": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/worn_planks/worn_planks_diffuse_2k.jpg",
+        "Rough": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/worn_planks/worn_planks_rough_2k.jpg",
+        "nor_gl": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/worn_planks/worn_planks_nor_gl_2k.jpg",
+        "Displacement": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/worn_planks/worn_planks_displacement_2k.jpg",
+        "AO": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/worn_planks/worn_planks_ao_2k.jpg"
+      }
+    },
+    "wood_floor_deck": {
+      "role": "wood_door_bench_table",
+      "maps": {
+        "Diffuse": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/wood_floor_deck/wood_floor_deck_diffuse_2k.jpg",
+        "Rough": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/wood_floor_deck/wood_floor_deck_rough_2k.jpg",
+        "nor_gl": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/wood_floor_deck/wood_floor_deck_nor_gl_2k.jpg",
+        "Displacement": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/wood_floor_deck/wood_floor_deck_displacement_2k.jpg",
+        "AO": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/wood_floor_deck/wood_floor_deck_ao_2k.jpg"
+      }
+    },
+    "pavement_06": {
+      "role": "street_pavers_rough",
+      "maps": {
+        "Diffuse": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/pavement_06/pavement_06_diffuse_2k.jpg",
+        "Rough": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/pavement_06/pavement_06_rough_2k.jpg",
+        "nor_gl": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/pavement_06/pavement_06_nor_gl_2k.jpg",
+        "Displacement": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/pavement_06/pavement_06_displacement_2k.jpg",
+        "AO": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/pavement_06/pavement_06_ao_2k.jpg"
+      }
+    },
+    "square_tiles": {
+      "role": "street_pavers_rough",
+      "maps": {
+        "Diffuse": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/square_tiles/square_tiles_diffuse_2k.jpg",
+        "Rough": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/square_tiles/square_tiles_rough_2k.jpg",
+        "nor_gl": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/square_tiles/square_tiles_nor_gl_2k.jpg",
+        "Displacement": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/square_tiles/square_tiles_displacement_2k.jpg",
+        "AO": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/square_tiles/square_tiles_ao_2k.jpg"
+      }
+    },
+    "denim_fabric": {
+      "role": "pants_cargo_fabric_4k",
+      "maps": {
+        "Diffuse": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/denim_fabric/denim_fabric_diffuse_4k.jpg",
+        "Rough": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/denim_fabric/denim_fabric_rough_4k.jpg",
+        "nor_gl": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/denim_fabric/denim_fabric_nor_gl_4k.jpg",
+        "Displacement": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/denim_fabric/denim_fabric_displacement_4k.jpg",
+        "AO": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/denim_fabric/denim_fabric_ao_4k.jpg"
+      }
+    },
+    "cotton_jersey": {
+      "role": "pants_cargo_fabric_4k",
+      "maps": {
+        "Diffuse": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/cotton_jersey/cotton_jersey_diffuse_4k.jpg",
+        "Rough": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/cotton_jersey/cotton_jersey_rough_4k.jpg",
+        "nor_gl": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/cotton_jersey/cotton_jersey_nor_gl_4k.jpg",
+        "Displacement": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/cotton_jersey/cotton_jersey_displacement_4k.jpg",
+        "AO": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/cotton_jersey/cotton_jersey_ao_4k.jpg"
+      }
+    },
+    "rough_linen": {
+      "role": "pants_cargo_fabric_4k",
+      "maps": {
+        "Diffuse": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/rough_linen/rough_linen_diffuse_4k.jpg",
+        "Rough": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/rough_linen/rough_linen_rough_4k.jpg",
+        "nor_gl": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/rough_linen/rough_linen_nor_gl_4k.jpg",
+        "Displacement": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/rough_linen/rough_linen_displacement_4k.jpg",
+        "AO": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/rough_linen/rough_linen_ao_4k.jpg"
+      }
+    },
+    "poly_wool_herringbone": {
+      "role": "pants_cargo_fabric_4k",
+      "maps": {
+        "Diffuse": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/poly_wool_herringbone/poly_wool_herringbone_diffuse_4k.jpg",
+        "Rough": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/poly_wool_herringbone/poly_wool_herringbone_rough_4k.jpg",
+        "nor_gl": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/poly_wool_herringbone/poly_wool_herringbone_nor_gl_4k.jpg",
+        "Displacement": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/poly_wool_herringbone/poly_wool_herringbone_displacement_4k.jpg",
+        "AO": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/poly_wool_herringbone/poly_wool_herringbone_ao_4k.jpg"
+      }
+    },
+    "denim_fabric_06": {
+      "role": "pants_cargo_fabric_4k",
+      "maps": {
+        "AO": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/denim_fabric_06/denim_fabric_06_ao_4k.jpg",
+        "Diffuse": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/denim_fabric_06/denim_fabric_06_diffuse_4k.jpg",
+        "Displacement": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/denim_fabric_06/denim_fabric_06_displacement_4k.jpg",
+        "nor_gl": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/denim_fabric_06/denim_fabric_06_nor_gl_4k.jpg",
+        "Rough": "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/polyhaven/denim_fabric_06/denim_fabric_06_rough_4k.jpg"
+      }
+    }
+  },
+  "ambientcg": {
+    "Leaking012A": {
+      "role": "wall_leak_decal",
+      "maps": [
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Leaking012A/Leaking012A.png",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Leaking012A/Leaking012A_2K-JPG_Color.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Leaking012A/Leaking012A_2K-JPG_Displacement.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Leaking012A/Leaking012A_2K-JPG_Metalness.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Leaking012A/Leaking012A_2K-JPG_NormalDX.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Leaking012A/Leaking012A_2K-JPG_NormalGL.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Leaking012A/Leaking012A_2K-JPG_Roughness.jpg"
+      ]
+    },
+    "Leaking013A": {
+      "role": "wall_leak_decal",
+      "maps": [
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Leaking013A/Leaking013A.png",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Leaking013A/Leaking013A_2K-JPG_Color.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Leaking013A/Leaking013A_2K-JPG_Displacement.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Leaking013A/Leaking013A_2K-JPG_Metalness.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Leaking013A/Leaking013A_2K-JPG_NormalDX.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Leaking013A/Leaking013A_2K-JPG_NormalGL.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Leaking013A/Leaking013A_2K-JPG_Roughness.jpg"
+      ]
+    },
+    "Leaking019C": {
+      "role": "wall_leak_decal",
+      "maps": [
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Leaking019C/Leaking019C.png",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Leaking019C/Leaking019C_2K-JPG_Color.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Leaking019C/Leaking019C_2K-JPG_Displacement.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Leaking019C/Leaking019C_2K-JPG_Metalness.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Leaking019C/Leaking019C_2K-JPG_NormalDX.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Leaking019C/Leaking019C_2K-JPG_NormalGL.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Leaking019C/Leaking019C_2K-JPG_Roughness.jpg"
+      ]
+    },
+    "Metal064": {
+      "role": "sign_metal_rough",
+      "maps": [
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Metal064/Metal064.png",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Metal064/Metal064_2K-JPG_Color.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Metal064/Metal064_2K-JPG_Displacement.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Metal064/Metal064_2K-JPG_Metalness.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Metal064/Metal064_2K-JPG_NormalDX.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Metal064/Metal064_2K-JPG_NormalGL.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Metal064/Metal064_2K-JPG_Roughness.jpg"
+      ]
+    },
+    "SurfaceImperfections003": {
+      "role": "surface_imperfection_roughness",
+      "maps": [
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/SurfaceImperfections003/SurfaceImperfections003.png",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/SurfaceImperfections003/SurfaceImperfections003_2K-JPG_Color.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/SurfaceImperfections003/SurfaceImperfections003_2K-JPG_NormalDX.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/SurfaceImperfections003/SurfaceImperfections003_2K-JPG_NormalGL.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/SurfaceImperfections003/SurfaceImperfections003_2K-JPG_Opacity.jpg"
+      ]
+    },
+    "SurfaceImperfections013": {
+      "role": "surface_imperfection_roughness",
+      "maps": [
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/SurfaceImperfections013/SurfaceImperfections013.png",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/SurfaceImperfections013/SurfaceImperfections013_2K-JPG_Color.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/SurfaceImperfections013/SurfaceImperfections013_2K-JPG_NormalDX.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/SurfaceImperfections013/SurfaceImperfections013_2K-JPG_NormalGL.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/SurfaceImperfections013/SurfaceImperfections013_2K-JPG_Opacity.jpg"
+      ]
+    },
+    "Metal063": {
+      "role": "sign_metal_rough",
+      "maps": [
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Metal063/Metal063.png",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Metal063/Metal063_2K-JPG_Color.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Metal063/Metal063_2K-JPG_Displacement.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Metal063/Metal063_2K-JPG_Metalness.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Metal063/Metal063_2K-JPG_NormalDX.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Metal063/Metal063_2K-JPG_NormalGL.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Metal063/Metal063_2K-JPG_Roughness.jpg"
+      ]
+    },
+    "Wood098": {
+      "role": "wood_door_bench_table",
+      "maps": [
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Wood098/Wood098.png",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Wood098/Wood098_2K-JPG_Color.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Wood098/Wood098_2K-JPG_Displacement.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Wood098/Wood098_2K-JPG_NormalDX.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Wood098/Wood098_2K-JPG_NormalGL.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Wood098/Wood098_2K-JPG_Roughness.jpg"
+      ]
+    },
+    "Plaster007": {
+      "role": "walls_dirty",
+      "maps": [
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Plaster007/Plaster007.png",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Plaster007/Plaster007_2K-JPG_AmbientOcclusion.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Plaster007/Plaster007_2K-JPG_Color.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Plaster007/Plaster007_2K-JPG_Displacement.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Plaster007/Plaster007_2K-JPG_NormalDX.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Plaster007/Plaster007_2K-JPG_NormalGL.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Plaster007/Plaster007_2K-JPG_Roughness.jpg"
+      ]
+    },
+    "Concrete049": {
+      "role": "street_pavers_rough",
+      "maps": [
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Concrete049/Concrete049.png",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Concrete049/Concrete049_2K-JPG_AmbientOcclusion.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Concrete049/Concrete049_2K-JPG_Color.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Concrete049/Concrete049_2K-JPG_Displacement.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Concrete049/Concrete049_2K-JPG_NormalDX.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Concrete049/Concrete049_2K-JPG_NormalGL.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Concrete049/Concrete049_2K-JPG_Roughness.jpg"
+      ]
+    },
+    "Fabric083": {
+      "role": "pants_cargo_fabric_4k",
+      "maps": [
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Fabric083/Fabric083.png",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Fabric083/Fabric083_4K-JPG_Color.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Fabric083/Fabric083_4K-JPG_Displacement.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Fabric083/Fabric083_4K-JPG_NormalDX.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Fabric083/Fabric083_4K-JPG_NormalGL.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Fabric083/Fabric083_4K-JPG_Roughness.jpg"
+      ]
+    },
+    "Fabric061": {
+      "role": "pants_cargo_fabric_4k",
+      "maps": [
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Fabric061/Fabric061.png",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Fabric061/Fabric061_4K-JPG_AmbientOcclusion.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Fabric061/Fabric061_4K-JPG_Color.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Fabric061/Fabric061_4K-JPG_Displacement.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Fabric061/Fabric061_4K-JPG_NormalDX.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Fabric061/Fabric061_4K-JPG_NormalGL.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Fabric061/Fabric061_4K-JPG_Roughness.jpg"
+      ]
+    },
+    "Fabric087": {
+      "role": "pants_cargo_fabric_4k",
+      "maps": [
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Fabric087/Fabric087.png",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Fabric087/Fabric087_4K-JPG_Color.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Fabric087/Fabric087_4K-JPG_Displacement.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Fabric087/Fabric087_4K-JPG_NormalDX.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Fabric087/Fabric087_4K-JPG_NormalGL.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Fabric087/Fabric087_4K-JPG_Opacity.jpg",
+        "/home/erika/.t3/projects/x-demo-recreation/assets/cc0_grime_v2/ambientcg/Fabric087/Fabric087_4K-JPG_Roughness.jpg"
+      ]
+    }
+  },
+  "openvdb_steam": {
+    "smoke": "/home/erika/.t3/projects/x-demo-recreation/assets/vdb_steam/openvdb_aswf/smoke.vdb",
+    "smoke2": "/home/erika/.t3/projects/x-demo-recreation/assets/vdb_steam/openvdb_aswf/smoke2.vdb"
+  }
+}

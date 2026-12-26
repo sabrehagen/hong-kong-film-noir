@@ -71,11 +71,13 @@ def blink_curve():
 
 
 def ground_z(x, y):
-    """Floor height under a boot: hall, three stone steps, pavement."""
+    """Floor height under a boot: footstool, hall, three stone steps, pavement."""
     u, v = x * W.U[0] + y * W.U[1], x * W.V[0] + y * W.V[1]
+    if abs(-u - W.SEAT["feet"][0]) < .19 and abs(-v - W.SEAT["hip"][1]) < .22:
+        return W.HALL_Z + W.SEAT["stool"]
     if v < .02:
         return W.HALL_Z
-    if -.86 < u < 1.18 and v < .90:
+    if W.STEPS[0] < u < W.STEPS[1] and v < .90:
         return W.HALL_Z * (1 - (math.floor(v / .30) + 1) / 3) if v >= .30 else W.HALL_Z * 2 / 3 if v > .28 else W.HALL_Z
     return 0.0
 
@@ -86,9 +88,37 @@ def surface(x, y):
         return "wood"
     if v < .02:
         return "tile"
-    if -.86 < u < 1.18 and v < .90:
+    if W.STEPS[0] < u < W.STEPS[1] and v < .90:
         return "stairs"
     return "puddle" if y > 3.55 and x > -2.6 else "stone"
+
+
+REACH, HIP_HW = .8820, .092                                   # hip to ankle with a soft knee; half pelvis
+
+
+def heel(track, hip, hs):
+    """Boot pitch about the ball of the foot (degrees). A trailing boot peels off the ground
+    exactly as far as the leg needs, so hip and thigh never part. Returns the pitch and
+    whatever gap is left, per side."""
+    pit, gap = {}, {}
+    grid = np.radians(np.arange(0, 66, 1.0))
+    ay, az = .138 - .138 * np.cos(grid) + .09 * np.sin(grid), .138 * np.sin(grid) + .09 * np.cos(grid)
+    for sd, F in track.items():
+        h = hip + np.stack([np.sin(hs) * HIP_HW * sd, -np.cos(hs) * HIP_HW * sd, 0 * hs], 1)
+        t = F[:, 4]
+        base = np.where(t > 0, 20 * np.sin(np.pi * t) * (1 - .6 * t), 0)
+        A = np.stack([F[:, 0:1] + np.cos(F[:, 3:4]) * ay, F[:, 1:2] + np.sin(F[:, 3:4]) * ay, F[:, 2:3] + .004 + az], 2)
+        D = np.linalg.norm(A - h[:, None], axis=2)
+        ok = D <= REACH
+        need = np.where(ok.any(1), np.degrees(grid[ok.argmax(1)]), np.degrees(grid[D.argmin(1)]))
+        w = np.maximum(need, base)
+        soft = _smooth(np.max([np.roll(w, q) for q in (-2, -1, 0, 1, 2)], 0), 1.2)      # ease in and out of the peel
+        pit[sd] = np.where(w > .5, np.maximum(w, soft), np.where(F[:, 4] > 0, soft, np.where(soft > 1.5, soft, 0)))
+        pit[sd][W.LOOKDOWN[0] - 1:W.LOOKDOWN[1]] = 0
+        g = np.radians(pit[sd])
+        a = np.stack([F[:, 0] + np.cos(F[:, 3]) * (.138 - .138 * np.cos(g) + .09 * np.sin(g)), F[:, 1] + np.sin(F[:, 3]) * (.138 - .138 * np.cos(g) + .09 * np.sin(g)), F[:, 2] + .004 + .138 * np.sin(g) + .09 * np.cos(g)], 1)
+        gap[sd] = np.maximum(np.linalg.norm(a - h, axis=1) - .886, 0)
+    return pit, gap
 
 
 def plan():
@@ -121,13 +151,13 @@ def plan():
     def seat_foot(side, which):
         px, off = Q[which]
         q = W.home(px, Q["hip"][1] - side * off)              # facing +X: right boot is at -Y
-        return q[0], q[1], math.radians(202 + (5 if side < 0 else -7))
+        return q[0], q[1], W.THETA + math.radians(180 + (5 if side < 0 else -7))
     hs = np.radians(_smooth(hd, 4))
     hs[f0:f1 + 1] = np.radians(450.0)
 
     def ideal(side, f):
         f = int(np.clip(f, 0, N - 1))
-        if f + 1 >= Q["sit"][0] - 10:
+        if f + 1 >= Q["sit"][0] + 2:
             return seat_foot(side, "back")
         lat, stag = LATERAL * side, 0.0
         if f0 - 26 <= f <= f1 + 10:                           # relaxed uneven stance at the kerb
@@ -136,42 +166,67 @@ def plan():
         toe = math.radians(-4 if side > 0 else 6)
         return bx[f] + math.sin(h) * lat + math.cos(h) * stag, by[f] - math.cos(h) * lat + math.sin(h) * stag, h + toe
 
-    # contacts fall on whole steps of travelled phase; step length grows with pace
-    turn = np.abs(np.gradient(hs))
-    phase = np.cumsum(spd / W.FPS / (.40 + .24 * spd) + .55 * turn * (spd < .6))
-    halt = spd < .14
-    stops, f = [], 0                                          # sustained standstills
-    while f < N:
-        if halt[f]:
-            e = f
-            while e < N and halt[e]:
-                e += 1
-            if e - f > 20:
-                stops.append((f, e))
-            f = e
-        f += 1
-    con, side = [], 1
-    for k in range(1, int(phase[-1]) + 1):
-        c0 = int(np.searchsorted(phase, k))
-        c1 = int(min(N - 1, np.searchsorted(phase, k + 1)))
-        if any(a_ - 5 <= c0 <= b_ + 6 for a_, b_ in stops):
-            continue
-        con.append((c0, min(14, .5 * (c1 - c0))))
+    # Footsteps are planned event by event. The trailing boot leaves the ground when the pelvis
+    # has carried far enough past it for the pace, or just before the leg would run out of reach;
+    # it lands half a step ahead of where the body will be. Standing still, stray boots step in.
+    stand = _smooth(np.clip((.42 - spd) / .34, 0, 1), 7.0)     # hips ride low while walking, full height at rest
+    crouch = .724 - .056 * stand
+    hipz = z - crouch
+    trav = np.r_[0, np.cumsum(np.hypot(np.diff(bx), np.diff(by)))]
     foot = {sd: [(-99, seat_foot(sd, "feet")), (Q["draw"][n_][1], seat_foot(sd, "back"))] for n_, sd in enumerate((1, -1))}      # (contact frame, (x, y, yaw))
-    marks = sorted([(c0, h_, "walk") for c0, h_ in con] + [(a_ + 3 + 11 * q, 0, "settle") for a_, _ in stops if a_ > 0 for q in (0, 1)])
-    for c0, h_, tag in marks:
-        c0 = min(N - 1, c0)
-        tgt = {sd: ideal(sd, c0 + h_ + (6 if tag == "settle" else 0)) for sd in (-1, 1)}
-        side = -side
-        if tag == "settle":
-            if math.dist(foot[side][-1][1][:2], tgt[side][:2]) < .02:
-                side = -side
-            if math.dist(foot[side][-1][1][:2], tgt[side][:2]) < .02:
-                continue
-        elif c0 - foot[side][-1][0] < 9:                      # that boot has only just landed
-            side = -side
+    swing = {sd: [0, Q["draw"][n_][1] - Q["draw"][n_][0]] for n_, sd in enumerate((1, -1))}
+    busy, last = Q["rise"][1] - 6, 1                           # frame of the latest landing, side that landed
+
+    def off(sd, f):                                           # drift of a planted boot from where that foot belongs now
+        a, b = foot[sd][-1][1], ideal(sd, f)
+        return math.hypot(a[0] - b[0], a[1] - b[1]) + .16 * abs(math.remainder(a[2] - b[2], 2 * math.pi))
+
+    def stretch(sd, f):                                       # straight-line hip to ankle, heel peeled 42 degrees when trailing
+        a, h = foot[sd][-1][1], hs[min(f, N - 1)]
+        k = min(f, N - 1)
+        lead = (a[0] - bx[k]) * math.cos(a[2]) + (a[1] - by[k]) * math.sin(a[2]) > 0
+        fw, up = (0, .094) if lead else (.096, .163)
+        return math.dist((a[0] + math.cos(a[2]) * fw, a[1] + math.sin(a[2]) * fw, ground_z(a[0], a[1]) + up), (bx[k] + math.sin(h) * HIP_HW * sd, by[k] - math.cos(h) * HIP_HW * sd, hipz[k]))
+    f = busy
+    while f < N - 18:
+        f += 1
+        if f0 - 2 <= f <= f1 + 1:                             # nothing moves during the look-down
             continue
-        foot[side].append((c0, tgt[side]))
+        v = spd[f]
+        L = .40 + .24 * v
+        d = int(round(np.clip(.8 * L / max(v, .2) * W.FPS, 9, 15)))
+        moving = v > .16 or trav[min(N - 1, f + 10)] - trav[f] > .05
+        m, m2 = {sd: off(sd, f) for sd in (-1, 1)}, {sd: off(sd, f + 2) for sd in (-1, 1)}
+        lim = {sd: next((q for q in range(1, 34) if stretch(sd, f + q) > REACH - .004), 34) for sd in (-1, 1)}      # frames of reach each boot has left
+        first = min(lim, key=lambda q: (lim[q], -stretch(q, f + 2)))
+        urgent = lim[first] <= 4 or (max(lim.values()) <= d + 3 and lim[first] <= 5)
+        fresh = all(m2[sd] > m[sd] and m[sd] > .12 * L for sd in (-1, 1))                # nobody leads: setting off
+        due = [sd for sd in (-1, 1) if m[sd] >= (.46 * L if moving else .045) and (m2[sd] > m[sd] or not moving)]
+        if not (urgent or due or (fresh and moving)) or f < busy + (1 if urgent else 3):
+            continue
+        if urgent and (first != last or not moving or lim[-last] > 14):
+            sd, d = first, min(d, 10 if v > .9 else 13)
+        elif urgent:
+            sd, d = -last, min(d, 10 if v > .9 else 13)
+        elif -last in due or not due:                         # walk left, right, left
+            sd = -last
+        else:
+            sd = max(due, key=lambda q: m[q])
+        if lim[-sd] < d + 4:                                  # the standing leg must last the whole swing
+            d = max(8, lim[-sd] - 4)
+        c0 = f + d
+        if f < f0 and c0 > f0 - 1:
+            c0 = f0 - 1
+            d = c0 - f
+        if d < 6:
+            continue
+        ahead = int(np.searchsorted(trav, trav[min(c0, N - 1)] + .46 * L)) - c0
+        tgt = ideal(sd, min(N - 1, c0 + int(np.clip(ahead, 0, 15)) if moving else c0 + 4))
+        if math.dist(tgt[:2], foot[sd][-1][1][:2]) < .02 and abs(math.remainder(tgt[2] - foot[sd][-1][1][2], 2 * math.pi)) < .1:
+            continue
+        foot[sd].append((c0, tgt)); swing[sd].append(d)
+        busy, last = c0, sd
+        f = c0
     track = {sd: np.zeros((N, 5)) for sd in (-1, 1)}          # x, y, z, yaw, swing phase
     falls = sorted((c0, sd, *q[:2], ground_z(*q[:2])) for sd in foot for c0, q in foot[sd][1:])
     for sd in (-1, 1):
@@ -179,7 +234,7 @@ def plan():
         for n_, (c0, q) in enumerate(L):
             z1 = ground_z(*q[:2])
             c1 = L[n_ + 1][0] if n_ + 1 < len(L) else N + 99
-            d = min(STEP_T, c1 - max(c0, -30) - 3) if n_ + 1 < len(L) else 0
+            d = swing[sd][n_ + 1] if n_ + 1 < len(L) else 0
             track[sd][max(0, c0):max(0, min(N, c1 - d))] = (*q[:2], z1, q[2], 0)
             if n_ + 1 < len(L):
                 p1 = L[n_ + 1][1]
@@ -188,7 +243,7 @@ def plan():
                     t = (f - (c1 - d)) / d
                     e = t * t * (3 - 2 * t)
                     lift = max(z1, z2) - (z1 * (1 - e) + z2 * e) + .075 if abs(z1 - z2) > .02 else .045 + .055 * min(1, st)
-                    track[sd][f] = (*(q[i] * (1 - e) + p1[i] * e for i in range(2)), z1 * (1 - e) + z2 * e + lift * math.sin(math.pi * t), q[2] * (1 - e) + p1[2] * e, max(t, 1e-3))
+                    track[sd][f] = (*(q[i] * (1 - e) + p1[i] * e for i in range(2)), z1 * (1 - e) + z2 * e + lift * math.sin(math.pi * t) ** (1.5 if abs(z1 - z2) > .02 else 1), q[2] * (1 - e) + p1[2] * e, max(t, 1e-3))
     # --- gait layer, phase-locked to the contacts and gated by speed --------------------
     gate = _smooth(np.clip((spd - .15) / .45, 0, 1), 4.0)
     bob, sway, roll, dip = (np.zeros(N) for _ in range(4))
@@ -218,10 +273,11 @@ def plan():
     eye = z.copy()                                            # hips ignore the bow of the head
     eye[f0:f1 + 1] = np.interp(np.arange(f0, f1 + 1), (f0 - 1, f1 + 1), (z[f0 - 1], z[f1 + 1]))
     bow[f0:f1 + 1] = np.clip((eye[f0:f1 + 1] - z[f0:f1 + 1]) / .12, 0, 1)
-    hip = np.stack([bx - np.cos(hs) * .105 * bow, by - np.sin(hs) * .105 * bow, eye - .655], 1)
+    hip = np.stack([bx - np.cos(hs) * .105 * bow, by - np.sin(hs) * .105 * bow, eye - crouch + bob], 1)
     chair = np.array(W.home(*Q["hip"][:2], W.HALL_Z + Q["hip"][2]))
     hip = hip * (1 - seated[:, None]) + chair * seated[:, None]
-    return dict(cam=np.stack([x2, y2, z2, hd + .11 * n3 * still, pt + dip + .10 * n4 * still, ro + roll + .07 * n5], 1), base=np.stack([x, y, z, hd, pt, ro], 1),
+    pitch, gap = heel(track, hip, hs)
+    return dict(pitch=pitch, hip_gap=gap, cam=np.stack([x2, y2, z2, hd + .11 * n3 * still, pt + dip + .10 * n4 * still, ro + roll + .07 * n5], 1), base=np.stack([x, y, z, hd, pt, ro], 1),
                 pelvis=np.stack([bx, by, hs], 1), hip=hip, seated=seated, speed=spd, feet=track, falls=falls, gate=gate, bob=bob, blink=blink_curve())
 
 

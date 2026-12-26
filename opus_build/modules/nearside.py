@@ -36,7 +36,7 @@ def build(coll):
             g.obj(f"NEARSHOP_{i}_dress", coll, Mw)
         x += w; i += 1
     # behind the camera: closes the street for reflections and the opening frames
-    x = -5.6
+    x = -8.0                                                  # clear of the dining nook
     for j in range(3):
         w = 9.5
         Mw = T(x, -2.25, 0) @ Rz(180)

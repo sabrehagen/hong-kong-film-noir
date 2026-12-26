@@ -14,6 +14,7 @@ from .geo import Geo, T, Rx, Ry, Rz, S
 
 NU, NV = 116, 46
 CACHE = paths.ROOT + "/assets/cloth"
+USED = set()                                                  # cache entries touched by this build
 
 
 class _Mat:
@@ -119,6 +120,7 @@ def drape(poses, hem=.42, lean=0.0, turn=0.0, drop=0.0, pack=False, stiff=.55, p
     key = json.dumps([[{str(k): [round(float(x), 5) for x in v] for k, v in p.items()} for p in poses], hem, lean, turn, drop, pack, stiff, per], sort_keys=True)
     h = hashlib.sha256(key.encode() + open(os.path.abspath(__file__), "rb").read()).hexdigest()[:20]
     f = f"{CACHE}/{h}.npz"
+    USED.add(f)
     if os.path.exists(f):
         z = np.load(f)
         return [z[k] for k in sorted(z.files)]
@@ -134,3 +136,10 @@ def drape(poses, hem=.42, lean=0.0, turn=0.0, drop=0.0, pack=False, stiff=.55, p
     np.savez_compressed(tmp, **{f"g{i:02d}": a.astype(np.float32) for i, a in enumerate(r)})
     os.replace(tmp, f)
     return r
+
+
+def prune():
+    """Drop simulations no figure uses any more, so the hashed cache is exactly what the crowd wears."""
+    for n in os.listdir(CACHE):
+        if n.endswith(".npz") and f"{CACHE}/{n}" not in USED:
+            os.remove(f"{CACHE}/{n}")

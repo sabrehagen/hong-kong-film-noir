@@ -46,23 +46,41 @@ def coin():
     g = Geo()
     gl = M("gold_leaf")
     R = .82
-    g.lathe([(.0001, 0), (R - .07, .0), (R - .05, .035), (R, .04), (R + .02, 0), (R + .02, -.16), (.0001, -.16)], gl, 64)
+    from mathutils import noise
+    g.lathe([(R - .05, .035), (R, .04), (R + .02, 0), (R + .02, -.16), (.0001, -.16)], gl, 96)
+    bt = np.array([(x, y + .26) for x, y in smooth(bat(.74), 5)])
+    e0, e1 = bt, np.roll(bt, -1, 0)
+    na, nr = 360, 96                                          # beaten disc: dents, a raised bat and the cash-coin boss, all one skin
+    A, Q = np.meshgrid(np.linspace(0, 2 * math.pi, na + 1), np.linspace(.002, 1, nr) ** .75 * (R - .05), indexing="ij")
+    X, Y = Q * np.cos(A), Q * np.sin(A)
+    p = np.stack([X, Y], -1)[..., None, :]
+    d = e1 - e0
+    t = np.clip(((p - e0) * d).sum(-1) / (d * d).sum(-1), 0, 1)
+    dist = np.sqrt((((p - e0) - t[..., None] * d) ** 2).sum(-1)).min(-1)
+    y0, y1 = e0[:, 1], e1[:, 1]
+    cr = ((y0 > p[..., 1]) != (y1 > p[..., 1])) & (p[..., 0] < (e1[:, 0] - e0[:, 0]) * (p[..., 1] - y0) / np.where(y1 == y0, 1e-9, y1 - y0) + e0[:, 0])
+    ins = cr.sum(-1) % 2 == 1
+    rise = lambda q: np.clip(q, 0, 1) ** 2 * (3 - 2 * np.clip(q, 0, 1))
+    Z = np.array([[abs(noise.noise(Vector((x * 9, y * 9, 1.3)))) * .020 + abs(noise.noise(Vector((x * 23, y * 23, 4.1)))) * .003 for x, y in zip(u, v)] for u, v in zip(X, Y)])
+    Z += .034 * rise(Q / (R - .05) * 9 - 8)                     # turned-up edge
+    ribs = .006 * np.abs(np.sin(np.arctan2(Y - .62, np.abs(X) + 1e-6) * 9))
+    Z += np.where(ins, .050 * rise(dist / .055) - ribs * rise(dist / .05), 0)
+    qc = np.hypot(X, Y + .34)
+    Z += .034 * rise((qc - .235) / .02) * rise((.330 - qc) / .02) - .012 * (qc < .235) * rise((.235 - qc) / .02)
+    g.grid(np.stack([X, Y, Z], -1), gl)
     g.tube([(x, y, .07) for x, y in ring(R - .015, 64)], .010, M("neon_gold"), 7, closed=True)
     cy = -.34
-    g.lathe([(.0001, .03), (.25, .03), (.27, .055), (.31, .055), (.325, .03), (.33, 0)], gl, 44, T(0, cy, 0))
     g.box((0, cy, .045), (.17, .17, .03), M("trim_black")); 
     for q in range(4):
         g.box((0, .115, .052), (.20, .022, .02), gl, T(0, cy, 0) @ Rz(90 * q))
         a = math.pi / 2 * q
         for d in (-.03, 0, .03):
             g.box((.19 * math.cos(a) + (0 if q % 2 == 0 else d), cy + .19 * math.sin(a) + (d if q % 2 == 0 else 0), .05), (.055 if q % 2 == 0 else .012, .012 if q % 2 == 0 else .055, .02), gl)
-    B = smooth(bat(.74), 5)
-    B = [(x, y + .26) for x, y in B]
-    g.prism([p for p in B][::-1] if sum(B[i][0] * B[(i + 1) % len(B)][1] - B[(i + 1) % len(B)][0] * B[i][1] for i in range(len(B))) < 0 else B, .035, M("taxi_red"))
-    g.tube([(x, y, .055) for x, y in B], .0105, M("neon_red"), 7, closed=True)
+    B = [tuple(q) for q in bt]
+    g.tube([(x, y, .092) for x, y in B], .0105, M("neon_red"), 7, closed=True)
     for sx in (-1, 1):                                       # wing bones, eyes
-        g.tube([(sx * .10, .38, .055), (sx * .30, .40, .055), (sx * .52, .22, .055)], .006, M("neon_red"), 5)
-        g.tube([(sx * .16, .36, .055), (sx * .34, .34, .055), (sx * .36, .17, .055)], .006, M("neon_red"), 5)
+        g.tube([(sx * .10, .38, .092), (sx * .30, .40, .092), (sx * .52, .22, .092)], .006, M("neon_red"), 5)
+        g.tube([(sx * .16, .36, .092), (sx * .34, .34, .092), (sx * .36, .17, .092)], .006, M("neon_red"), 5)
     return g
 
 
@@ -201,19 +219,22 @@ def build(coll):
     p = solve(1150, 553, 146, 0, 13.0)
     hang(coll, "pawn_corridor", bat_ring(.78, .60, "gold", "gold").mesh("pawn_corridor", 35), p, 180, YF, 1.0, .6)
     # low cantilever just past the Shot 05 camera: frames Shot 06, stays above Shot 05 and behind the Shot 01 pillar
-    hang(coll, "pawn_shield", gourd(1.0).mesh("pawn_shield", 35), (2.40, 4.44, 3.56), 180, W.WALL_N, 1.0, 1.72, k=.37, slim=True)
+    hang(coll, "pawn_shield", gourd(1.0).mesh("pawn_shield", 35), (3.00, 3.80, 4.18), 180, W.WALL_N, 1.0, 1.72, k=.37, slim=True)
     # --- west end: what the living-room window looks out on
-    for n, px, py, x, k in (("clock05", 1548, 236, -8.4, .62), ("ice_n", 1424, 300, -12.5, .74), ("siumei05", 1328, 250, -17.0, .9), ("far_tea", 1370, 180, -21.0, .8)):
+    for n, px, py, x, k in (("clock05", 1492, 184, -10.5, .28), ("ice_n", 1354, 190, -10.5, .34)):      # one whole sign per pane
         o = place(me(n, .24), "SIGN_west_" + n, coll, solve(92, px, py, 0, x), 0)
         o.matrix_world = o.matrix_world @ S(k)
     from modules.farside import awning
     g = Geo()
-    awning(g, -13.4, -6.4, 2.95, -2.2, 2.42, -.45, "tarp_green", 14, .18, .07, 5, .03)
-    for i in range(7):
-        x = -12.9 + i * 1.05
-        g.cyl((x, -.62, 2.40), (x, -.62, 2.12), .004, M("cable"), 5); g.lathe([(.012, .03), (.026, .0), (.024, -.02), (.0001, -.045)], M("bulb_far"), 12, T(x, -.62, 2.09))
-    for x in (-13.3, -6.5):
-        g.cyl((x, -.48, 0), (x, -.48, 2.40), .018, M("alu"), 8)
+    g.M = Rz(90)                                              # hawker canvas square to the window: local x = world y, local y = -world x
+    awning(g, -1.6, 3.7, 2.40, 12.6, 1.98, 11.0, "tarp_green", 11, .16, .07, 5, .03)
+    for i in range(6):
+        x = -1.2 + i * .88
+        g.cyl((x, 11.35, 2.02), (x, 11.35, 1.78), .004, M("cable"), 5); g.lathe([(.012, .03), (.026, .0), (.024, -.02), (.0001, -.045)], M("bulb_far"), 12, T(x, 11.35, 1.75) @ S(1.5))
+    g.quad((-1.8, 12.7, .1), (3.9, 12.7, .1), (3.9, 12.7, 2.3), (-1.8, 12.7, 2.3), M("blind_glow"), ((0, 0), (1.6, 0), (1.6, .7), (0, .7)))
+    for x in (-1.5, 3.6):
+        g.cyl((x, 11.05, 0), (x, 11.05, 1.98), .018, M("alu"), 8)
+    g.M = T()
     g.quad((-37, -9, 0), (-37, 18, 0), (-37, 18, 44), (-37, -9, 44), M("sky_tower"), ((0, 0), (.55, 0), (.55, .24), (0, .24)))
     g.obj("WEST_street", coll)
     # --- cross-street signs slung over the near lane; the kerb look-down catches them in the film

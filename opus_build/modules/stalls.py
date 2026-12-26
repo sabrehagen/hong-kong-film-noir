@@ -108,8 +108,11 @@ def foam(g, x, y, z, L, D, H, rz=0, label=None, lid=True, seed=0, tilt=0):
         for sy in (-1, 1):
             g.box((0, sy * (D / 2 - .02), H * .90), (L, .04, H * .16), c, m, bev=.01)
         g.box((0, 0, H * .87), (L - .08, D - .08, .03), M("ice"), m, bev=.01)
-        for i in range(26):
-            g.box((r.uniform(-.42, .42) * L, r.uniform(-.4, .4) * D, H * .90), (.035, .03, .025), M("ice"), m, bev=.007)
+        for i in range(210):                                  # crushed ice: sharp little shards, heaped at the edges
+            a, b = r.uniform(-.44, .44) * L, r.uniform(-.42, .42) * D
+            k = r.uniform(.008, .021)
+            Q = T(a, b, H * .90 + r.uniform(0, .022) + .018 * max(abs(a) / L, abs(b) / D)) @ Rz(r.uniform(0, 360)) @ Rx(r.uniform(-60, 60))
+            g.add([(k, 0, 0), (-k * .5, k * .8, 0), (-k * .6, -k * .7, 0), (0, 0, k), (0, 0, -k * .7)], [(0, 1, 3), (1, 2, 3), (2, 0, 3), (1, 0, 4), (2, 1, 4), (0, 2, 4)], M("ice"), M=m @ Q)
         for i in range(8):                                    # whole fish heaped on ice
             y0 = (i - 2.5) * D * .145 if i < 6 else (i - 6.5) * D * .26
             zf = .018 if i < 6 else .068
@@ -137,7 +140,7 @@ def bulb(g, x, y, z, top):
     g.lathe([(.013, .04), (.016, .024), (.025, .002), (.028, -.016), (.022, -.036), (.009, -.045), (.0001, -.046)], M("bulb"), 18, T(x, y, z))
 
 
-def cart(g, L=2.35, D=.68, H=.92, seed=0, front=1):
+def cart(g, L=2.35, D=.68, H=.92, seed=0, posts=(-1, 1)):
     """Local: centred on x, counter y -D/2..D/2, customers on +Y side."""
     st, al = M("stainless"), M("alu")
     g.box((0, 0, .53), (L, D, .74), st, bev=.012)
@@ -153,7 +156,7 @@ def cart(g, L=2.35, D=.68, H=.92, seed=0, front=1):
             x, y = sx * (L / 2 - .16), sy * (D / 2 - .08)
             g.lathe([(.03, .022), (.066, .022), (.075, .012), (.075, -.012), (.066, -.022), (.03, -.022)], M("tyre"), 20, T(x, y, .076) @ Rx(90))
             g.box((x, y, .125), (.05, .055, .07), M("steel_dark"), bev=.006)
-            if sy < 0:
+            if sy < 0 and sx in posts:
                 g.cyl((sx * (L / 2 - .02), sy * (D / 2 - .02), H), (sx * (L / 2 - .02), sy * (D / 2 - .02), 2.28), .013, al, 8)
     r = random.Random(seed)                                   # condiments grouped at the far end of the counter
     for i in range(7):
@@ -214,22 +217,22 @@ def near_stall(coll, parts):
     cx, cy = W.CART_N
     Y1 = cy + 1.08                                            # eave line over the customers
     g = Geo(); g.M = T(cx, cy, 0)
-    cart(g, seed=4); pans(g, 10, near=True)
+    cart(g, seed=4, posts=(1,)); pans(g, 10, near=True)
     g.obj("STALL_near_cart", coll)
     g = Geo()
-    tarp(g, cx - 1.62, cx + 1.75, W.WALL_N + .04, Y1, 2.32, 2.64, .92, "tarp_green", .30, 3, .13)
+    tarp(g, cx - 1.26, cx + 1.75, W.WALL_N + .04, Y1, 2.32, 2.64, .92, "tarp_green", .30, 3, .13)
     al = M("alu")
-    for x in (cx - 1.58, cx + 1.70):
+    for x in (cx - 1.22, cx + 1.70):
         for y in (W.WALL_N + .10, Y1 - .06):
-            if y > 2 and x < cx:
-                continue                                       # guyed corner, keeps the counter open
+            if x < cx:
+                continue                                       # guyed to the wall and the kerb: counter and menu stay open
             g.cyl((x, y, 0), (x, y, 2.30), .016, al, 8)
         g.cyl((x, W.WALL_N + .10, 2.29), (x, Y1 - .06, 2.29), .014, al, 8)
-    g.cyl((cx - 1.58, Y1 - .06, 2.29), (cx + 1.70, Y1 - .06, 2.29), .014, al, 8); g.cyl((cx - .7, Y1 - 1.0, 2.60), (cx + .8, Y1 - 1.0, 2.60), .014, al, 8)
-    g.cyl((cx - 1.58, Y1 - .06, 2.29), (cx - .7, Y1 - 1.0, 2.60), .012, al, 8)
+    g.cyl((cx - 1.22, Y1 - .06, 2.29), (cx + 1.70, Y1 - .06, 2.29), .014, al, 8); g.cyl((cx - .7, Y1 - 1.0, 2.60), (cx + .8, Y1 - 1.0, 2.60), .014, al, 8)
+    g.cyl((cx - 1.22, Y1 - .06, 2.29), (cx - .7, Y1 - 1.0, 2.60), .012, al, 8)
     g.obj("STALL_near_tarp", coll)
     g = Geo()                                                 # three bare filament bulbs along the open eave, two over the hob
-    for x, y, z in ((1.62, 3.02, 1.93), (1.80, 2.84, 1.88), (2.10, 2.70, 1.92), (cx + .15, cy + .1, 1.98), (cx + .95, cy + .1, 1.96)):
+    for x, y, z in ((1.97, 3.05, 1.93), (1.98, 2.74, 1.88), (2.12, 2.48, 1.92), (cx + .15, cy + .1, 1.98), (cx + .95, cy + .1, 1.96)):
         bulb(g, x, y, z, 2.32)
     g.obj("STALL_near_bulbs", coll)
     me = parts.get("menu", lambda: sign("menu", .03, casing="wood_dark", back=False).mesh("sign_menu", 35))
@@ -238,13 +241,14 @@ def near_stall(coll, parts):
     for sx in (-.26, .26):                                    # wires to the ridge pole
         g.cyl((3.00 + .02, 1.86 + sx, 2.29), (3.00 + .02, 1.86 + sx, 2.52), .003, al, 4)
     # foam boxes and crates by the steps: right foreground of Shot 05, centre of Shot 06
-    crate(g, 1.70, 2.36, 0, .56, .37, .30, "crate_green", 88); crate(g, 1.70, 1.70, 0, .56, .37, .30, "crate_red", 91)
+    crate(g, 1.70, 2.36, 0, .56, .37, .30, "crate_green", 88); crate(g, 1.70, 1.74, 0, .56, .37, .30, "crate_red", 91)
     foam(g, 1.62, 2.34, .305, .66, .44, .33, 94, "seafood_box", seed=1)
-    foam(g, 1.69, 1.69, .305, .60, .40, .30, 88, "lobster_box", seed=2)
-    crate(g, 1.00, 1.60, 0, .58, .40, .28, "crate_blue", 60)
-    foam(g, 1.00, 1.60, .285, .66, .46, .24, 58, "seafood_box", lid=False, seed=4, tilt=16)      # open catch on its crate, tipped to the walker
-    foam(g, 1.36, 1.17, 0, .56, .40, .32, 4, "lobster_box", seed=5)
-    crate(g, 2.02, 1.12, 0, .52, .36, .28, "crate_blue", 5); crate(g, 2.02, 1.12, .29, .52, .36, .28, "crate_red", -4)
+    foam(g, 1.70, 1.73, .305, .60, .40, .30, 88, "lobster_box", seed=2)
+    foam(g, 1.66, 2.32, .640, .58, .40, .27, 86, "lobster_box", seed=7)
+    crate(g, 1.72, 1.13, 0, .58, .40, .28, "crate_blue", 74)
+    foam(g, 1.72, 1.13, .285, .66, .46, .24, 72, "seafood_box", lid=False, seed=4, tilt=16)      # open catch on its crate, tipped to the walker
+    foam(g, 2.24, .78, 0, .56, .40, .32, 4, "lobster_box", seed=5); foam(g, 2.26, .78, .325, .54, .40, .30, -5, "seafood_box", seed=6)
+    crate(g, 2.40, 1.24, 0, .52, .36, .28, "crate_green", 5); crate(g, 2.40, 1.24, .29, .52, .36, .28, "crate_red", -4); foam(g, 2.40, 1.24, .58, .54, .38, .28, 3, "lobster_box", seed=8)
     g.lathe([(.0001, .0), (.13, 0), (.155, .30), (.165, .30), (.165, .31), (.148, .31), (.125, .02)], M("bucket_red"), 26, T(4.72, 2.62, 0))
     g.obj("STALL_near_boxes", coll)
 
@@ -263,7 +267,7 @@ def far_stall(coll, parts):
         bulb(g, x, y, z, 2.32)
     g.obj("STALL_far", coll)
     me = parts.c["menu"]
-    o = place(me, "SIGN_menu_far", coll, (cx - .95, cy - .72, 1.70), -88); o.matrix_world = o.matrix_world @ S(.92)
+    o = place(me, "SIGN_menu_far", coll, (cx - 1.30, cy - .72, 1.72), -88); o.matrix_world = o.matrix_world @ S(.86)
     g = Geo()
     x0 = cx + 2.12
     foam(g, x0, cy - 0.20, 0, .60, .42, .34, 4, "lobster_box", seed=21); foam(g, x0 + .02, cy - 0.20, .345, .58, .42, .32, -3, "seafood_box", seed=22); foam(g, x0 - .01, cy - 0.20, .67, .54, .40, .27, 2, "lobster_box", seed=23)

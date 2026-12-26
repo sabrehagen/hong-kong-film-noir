@@ -1,0 +1,66 @@
+{
+ "doorway": {
+  "frames": 151,
+  "first": 410,
+  "last": 560,
+  "max_global_flicker_pct": 0.993,
+  "flicker_frame": 453,
+  "limit_pct": 1.8,
+  "injected_3pct_blinks_caught": "25/25",
+  "luma_min": 14.48,
+  "luma_max": 74.37,
+  "eye_blinks": 1,
+  "ok": true
+ },
+ "lookdown": {
+  "frames": 237,
+  "first": 632,
+  "last": 868,
+  "max_global_flicker_pct": 0.919,
+  "flicker_frame": 810,
+  "limit_pct": 1.8,
+  "injected_3pct_blinks_caught": "40/40",
+  "luma_min": 16.37,
+  "luma_max": 90.24,
+  "eye_blinks": 2,
+  "ok": true
+ },
+ "beat_906": {
+  "shimmer": 3.25,
+  "shimmer_limit": 9.0,
+  "max_global_flicker_pct": 0.134,
+  "ok": true
+ },
+ "beat_1060": {
+  "shimmer": 4.72,
+  "shimmer_limit": 9.0,
+  "max_global_flicker_pct": 0.282,
+  "ok": true
+ },
+ "beat_1150": {
+  "shimmer": 4.08,
+  "shimmer_limit": 9.0,
+  "max_global_flicker_pct": 0.189,
+  "ok": true
+ },
+ "beat_1260": {
+  "shimmer": 3.55,
+  "shimmer_limit": 9.0,
+  "max_global_flicker_pct": 0.288,
+  "ok": true
+ },
+ "film": {
+  "frames": 1800,
+  "first": 1,
+  "last": 1800,
+  "max_global_flicker_pct": 1.05,
+  "flicker_frame": 1735,
+  "limit_pct": 1.8,
+  "injected_3pct_blinks_caught": "322/322",
+  "luma_min": 10.28,
+  "luma_max": 91.03,
+  "eye_blinks": 12,
+  "ok": true
+ },
+ "pass": true
+}

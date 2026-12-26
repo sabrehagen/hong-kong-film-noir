@@ -34,7 +34,7 @@ def wallpaper():
     im = Image.new("RGB", (W, H), (0, 0, 0))
     g = noise(H, W, 7, rng, 5)[..., None]
     f = noise(H, W, 220, rng, 2, .12)[..., None]
-    base = np.array((214, 188, 136), np.float32) * (.86 + .20 * g) * (.95 + .10 * f)
+    base = np.array((202, 178, 140), np.float32) * (.80 + .28 * g) * (.94 + .12 * f)      # damp sepia-cream linen
     im = Image.fromarray(np.clip(base, 0, 255).astype(np.uint8))
     d = ImageDraw.Draw(im)
     wrap = [(ox, oy) for ox in (-W, 0, W) for oy in (-H, 0, H)]
@@ -47,39 +47,44 @@ def wallpaper():
             L = 26 * rng.uniform(.7, 1.3)
             x2, y2 = x + math.cos(a) * L, y + math.sin(a) * L
             ww = max(2, w * (1 - i / n * .75))
-            c = (112, 84, 54) if depth < 2 else (124, 100, 62)
+            c = (74, 54, 38) if depth < 2 else (92, 70, 48)
             for ox, oy in wrap:
                 d.line([x + ox, y + oy, x2 + ox, y2 + oy], fill=c, width=int(ww))
                 d.ellipse([x2 + ox - ww / 2, y2 + oy - ww / 2, x2 + ox + ww / 2, y2 + oy + ww / 2], fill=c)
                 if ww > 5:
-                    d.line([x + ox - ww * .2, y + oy, x2 + ox - ww * .2, y2 + oy], fill=(76, 56, 38), width=int(ww * .3))
+                    d.line([x + ox - ww * .2, y + oy, x2 + ox - ww * .2, y2 + oy], fill=(48, 34, 25), width=int(ww * .35))
             x, y = x2, y2
             if depth < 3 and rng.random() < (.20 if depth else .34):
                 branch(x, y, a + rng.choice((-1, 1)) * rng.uniform(.5, 1.1), ww * .55, int(n * rng.uniform(.35, .6)), depth + 1)
-            if depth and rng.random() < .075:
-                flowers.append((x + rng.normal(0, 8), y + rng.normal(0, 8), rng.uniform(17, 34) * (1.15 if depth == 1 else .85)))
+            if depth and rng.random() < .060:
+                flowers.append((x + rng.normal(0, 8), y + rng.normal(0, 8), rng.uniform(24, 46) * (1.15 if depth == 1 else .85)))
             if rng.random() < .11:
                 leaves.append((x, y, a + rng.choice((-1, 1)) * rng.uniform(.6, 1.3), rng.uniform(20, 38)))
     for x, y, a in ((180, 2350, -1.5), (700, 1500, -1.75), (1080, 2300, -1.4), (1480, 1250, -1.7), (420, 760, -1.45), (1180, 560, -1.6)):
-        branch(x, y, a, 13, 34, 0)
+        branch(x, y, a, 19, 34, 0)
     for x, y, a, L in leaves:
         P = []
         for t in np.linspace(0, 1, 9):
             P.append((x + math.cos(a) * L * t - math.sin(a) * L * .24 * math.sin(math.pi * t), y + math.sin(a) * L * t + math.cos(a) * L * .24 * math.sin(math.pi * t)))
         for t in np.linspace(1, 0, 9):
             P.append((x + math.cos(a) * L * t + math.sin(a) * L * .24 * math.sin(math.pi * t), y + math.sin(a) * L * t - math.cos(a) * L * .24 * math.sin(math.pi * t)))
-        c = tuple(int(v * rng.uniform(.85, 1.15)) for v in (112, 112, 70))
+        c = tuple(int(v * rng.uniform(.80, 1.15)) for v in (88, 88, 60))
         for ox, oy in wrap:
             d.polygon([(p + ox, q + oy) for p, q in P], fill=c)
             d.line([x + ox, y + oy, x + ox + math.cos(a) * L, y + oy + math.sin(a) * L], fill=(82, 82, 50), width=2)
     for x, y, r in flowers:
-        a, col = rng.uniform(0, 6.28), [(196, 92, 82), (206, 116, 100), (178, 70, 66), (216, 146, 124)][rng.integers(4)]
+        a, col = rng.uniform(0, 6.28), [(170, 118, 106), (184, 142, 126), (156, 100, 92), (194, 160, 142)][rng.integers(4)]
         for ox, oy in wrap:
-            blossom(d, x + ox, y + oy, r, a, np.random.default_rng(int(x * 7 + y) % (1 << 31)), col, (134, 52, 48))
+            blossom(d, x + ox, y + oy, r, a, np.random.default_rng(int(x * 7 + y) % (1 << 31)), col, (116, 66, 58))
     a = np.asarray(im).astype(np.float32)
     st = smooth(.50, .78, noise(H, W, 5, rng, 6))[..., None]                 # tea-coloured patina and fading
-    a = a * (1 - .22 * st) + np.array((132, 92, 44), np.float32) * .22 * st
-    a = a * .90 + base * .10
+    a = a * (1 - .30 * st) + np.array((120, 84, 44), np.float32) * .30 * st
+    a = a * .84 + base * .16                                                 # block print sunk into the paper
+    yy = np.linspace(0, 1, H)[:, None, None]
+    run = smooth(.52, .80, cv2.resize(noise(24, W, 60, rng, 4), (W, H), interpolation=cv2.INTER_CUBIC))[..., None] * (.35 + .65 * yy)      # damp runs
+    a = a * (1 - .20 * run) + np.array((96, 66, 36), np.float32) * .20 * run
+    fib = noise(H, W, 420, rng, 2, .5)[..., None] - .5                       # linen weave
+    a = a * (1 + .10 * fib)
     for sx in (0, W // 2):                                                   # butt seams, slightly lifted and grimed
         dx = np.abs((np.arange(W) - sx + W // 2) % W - W // 2)[None, :, None]
         a = a * (1 - .55 * np.exp(-(dx / 2.2) ** 2) - .10 * np.exp(-dx / 16.0))
