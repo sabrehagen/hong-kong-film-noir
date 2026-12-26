@@ -19,7 +19,7 @@ def nz(a, z, s):
 
 def boot(side):
     g = Geo()
-    B, Rb, Ms, Lc = M("boot"), M("boot_rubber"), M("boot_mesh"), M("lace")
+    B, Rb, Ms, Lc = M("boot"), M("boot_rubber"), M("boot_mesh"), M("lace")      # low trail shoe: stitched nubuck over mesh
     L = .305
     def half(t, inner):                                     # sole outline half width, heel t=0 -> toe t=1
         heel = .036 * math.sqrt(max(0, 1 - ((t - .13) / .13) ** 2)) if t < .13 else .036
@@ -34,140 +34,150 @@ def boot(side):
     def ring(k, z, dy=0):
         return [(p[0] * k, L * .5 + (p[1] - L * .5) * (1 + (k - 1) * .55) + dy, z(p) if callable(z) else z) for p in rim]
     toe = lambda p: .012 * max(0, (p[1] / L - .72) / .28) ** 2
-    # sculpted outsole: undercut, shallow moulded lugs, storm welt with its lockstitch
+    st, wb, ey = M("stitch"), M("webbing"), M("eyelet")
+    # outsole: a low cupped rubber unit; from above only a rim of small, even lugs shows round its edge
     ang = np.linspace(0, 2 * math.pi, n, endpoint=False)
-    def lug(k, z, amp):
-        r = np.array(ring(k, z))
-        c = np.array((0, L * .5, 0))
-        d = r - c
-        d[:, 2] = 0
+    arc = np.r_[0, np.cumsum(np.hypot(*np.diff(np.array(rim), axis=0).T))]
+    def lug(k, z, amp, cut=0.0):
+        r = np.array(ring(k, z)); d = r - np.array((0, L * .5, 0)); d[:, 2] = 0
         d /= np.linalg.norm(d, axis=1, keepdims=True)
-        return r + d * (amp * np.tanh(5 * np.sin(ang * 21)))[:, None]
-    P = [lug(.98, lambda p: toe(p), .0), lug(1.050, lambda p: .002 + toe(p), .0085), lug(1.078, lambda p: .016 + toe(p), .0085), lug(1.072, lambda p: .0205 + toe(p), .0014), lug(1.070, lambda p: .024 + toe(p), .0),
-         lug(1.066, lambda p: .029 + toe(p), .0), lug(1.050, lambda p: .0335 + toe(p), .0), lug(.99, lambda p: .035 + toe(p), .0)]
+        w = np.clip(np.sin(arc / .0215 * 2 * math.pi) * 6 + 1.5, -1, 1)      # lug 12 mm, gap 9 mm
+        return r + d * (amp * w)[:, None]
+    P = [lug(.97, lambda p: toe(p), .0), lug(1.030, lambda p: .001 + toe(p), .0030), lug(1.052, lambda p: .010 + toe(p), .0036), lug(1.050, lambda p: .0175 + toe(p), .0030), lug(1.040, lambda p: .0195 + toe(p), .0),
+         lug(1.050, lambda p: .0215 + toe(p), .0), lug(1.052, lambda p: .0300 + toe(p), .0), lug(1.030, lambda p: .0345 + toe(p), .0), lug(.98, lambda p: .0350 + toe(p), .0), lug(.86, lambda p: .0365 + toe(p), .0)]
     g.grid(np.array(P).transpose(1, 0, 2), Rb, closed_u=True)
-    st = np.array(ring(1.035, lambda p: .0352 + toe(p)))
-    for i in range(0, n, 2):
-        g.tube([st[i], (st[i] + st[(i + 1) % n]) / 2 + np.array((0, 0, .0008)), st[(i + 1) % n]], .0007, M("stitch"), 4)
-    # upper: stacked rings from welt to ankle collar
-    levels = 15
-    U = []
-    for j in range(levels):
-        s = j / (levels - 1)
+    # upper: one analytic skin over the last, t from heel to toe, q across it from the outer welt to the inner
+    HT = ((0, .30, .38, .46, .54, .62, .70, .78, .86, .93, 1.0), (.150, .146, .131, .1125, .0965, .0835, .0745, .0690, .0650, .0610, .0560))
+    def skin(t, q, off=0.0):
+        def raw(t, q):
+            t = min(max(t, 0), 1)
+            a, b = half(t, side < 0), half(t, side > 0)
+            f = q * math.pi / 2
+            end = math.sqrt(max(0, 1 - (max(0, t - .80) / .205) ** 2.5))
+            z0 = .0335 + toe((0, t * L))
+            h = z0 + (float(np.interp(t, *HT)) - .0335) * max(.02, end)
+            w = (a if q > 0 else b) * 1.005 + .0045 * math.sin(abs(q) * math.pi) * (1 if t < .8 else end)      # the foot fills it out above the welt
+            z = z0 + (h - z0) * max(0, math.cos(f)) ** .78
+            fl = math.exp(-((t - .665) / .055) ** 2) * math.cos(f)
+            z += fl * (.0016 * math.sin(t * 175 + 2.0 * math.sin(q * 3)) + .0008 * math.sin(t * 380 + q * 6))
+            return np.array((w * math.copysign(abs(math.sin(f)) ** .86, q), t * L * .985 + .002, z))
+        p = raw(t, q)
+        if off:
+            e = .004
+            a_, b_ = raw(t + e, q) - raw(t - e, q), raw(t, q + e) - raw(t, q - e)
+            nn = np.cross(a_, b_); l_ = np.linalg.norm(nn)
+            nn = nn / l_ if l_ > 1e-12 else np.array((0, 0, 1.))
+            c_ = p - np.array((0, L * .45, .02))
+            p = p + nn * off * (1 if nn @ c_ > 0 else -1)
+        return p
+    def flipped(P):                                           # make every panel face away from the foot
+        P = np.array(P); a, b = P[len(P) // 2, len(P[0]) // 2], P[len(P) // 2 + 1, len(P[0]) // 2]
+        c = P[len(P) // 2, len(P[0]) // 2 + 1]
+        return bool(np.cross(b - a, c - a) @ (a - np.array((0, L * .45, .02))) < 0)
+    def lay(fn, nu, nv, off, m, edge=.0011, sew=(), rims=(0, 1, 2, 3)):
+        """Panel (u, v) -> (t, q) laid on the skin with a turned edge; `sew` = seam lines as (axis, value) in uv, sewn stitch by stitch."""
+        P = [[skin(*fn(u, v), off * (.35 + .65 * min(1, min(u, 1 - u) * nu * .8 + .0, min(v, 1 - v) * nv * .8))) for v in np.linspace(0, 1, nv)] for u in np.linspace(0, 1, nu)]
+        g.grid(P, m, flip=flipped(P))
+        P = np.array(P)
+        E = (P[0], P[-1], P[:, 0], P[:, -1])
+        for k in rims:
+            if edge:
+                g.tube([tuple(p) for p in E[k]], edge, m, 5)
+        for ax, val in sew:
+            Lp = [skin(*(fn(val, s) if ax == 0 else fn(s, val)), off + .0006) for s in np.linspace(0, 1, 2 * (nv if ax == 0 else nu))]
+            ln = np.r_[0, np.cumsum([math.dist(a, b) for a, b in zip(Lp[:-1], Lp[1:])])]
+            Lp = np.array(Lp)
+            for q in np.arange(.001, ln[-1] - .0024, .0036):
+                g.tube([[np.interp(q + d, ln, Lp[:, k]) for k in range(3)] for d in (0, .0012, .0024)], .00066, st, 4)
+    ts_ = np.r_[np.linspace(0, .80, 66), .80 + .20 * np.sin(np.linspace(0, math.pi / 2, 24)[1:])]
+    U = [[skin(t, q) for q in np.linspace(-1, 1, 61)] for t in ts_]
+    g.grid(U, B, flip=flipped(U))
+    # toe cap with a waving hem, mudguards running back from it, heel counter
+    hem_ = lambda q: .800 - .110 * abs(q) ** 2.2 + .016 * math.cos(q * 9.5) * (1 - abs(q) ** 3)
+    lay(lambda u, v: (hem_(2 * u - 1) + (.992 - hem_(2 * u - 1)) * v ** .8, 2 * u - 1), 61, 20, .0019, B, sew=((1, .085), (1, .17)), rims=(2,))
+    for s in (-1, 1):
+        lay(lambda u, v: (.12 + .60 * u, s * (1 - v * (.27 + .055 * math.cos(u * 15 + 1) - .05 * u))), 44, 9, .0024, B, sew=((1, .86), (1, .72)), rims=(3,))
+        lay(lambda u, v: (.405 + .345 * u, s * (.455 + .27 * v)), 34, 12, .0007, Ms, 0)      # open mesh in the flank
+        lay(lambda u, v: (.350 + .400 * u + .012 * math.sin(v * 3), s * (.245 + .215 * v)), 34, 8, .0030, B, .0013, sew=((1, .16), (1, .84)))      # eyestay
+        lay(lambda u, v: (.02 + .20 * u, s * (.995 - .55 * v)), 14, 10, .0030, B, sew=((0, .9),), rims=(1, 3))
+    lay(lambda u, v: (.350 + .385 * u, -.255 + .51 * v), 34, 14, .0012, Ms, 0)      # knitted tongue between the stays
+    lay(lambda u, v: (.735 + .030 * u, -.30 + .60 * v), 6, 16, .0036, B, .0012, sew=((0, .5),))
+    lay(lambda u, v: (.722 + .030 * u, -.075 + .15 * v), 5, 6, .0062, wb, .0010)      # webbing keeper with its little metal tag
+    a, b, c, d = (skin(t, q, .0078) for t, q in ((.728, -.045), (.728, .045), (.746, .045), (.746, -.045)))
+    g.quad(a, b, c, d, ey) if np.cross(b - a, d - a)[2] > 0 else g.quad(a, d, c, b, ey)
+    lay(lambda u, v: (.945 + .052 * v, -.70 + 1.40 * u), 34, 8, .0030, Rb, .0016)      # rubber bumper folded up over the toe
+    rows = [.712, .650, .588, .526, .464, .402]
+    def ribbon(p0, p1, w, off, m, k=9):
+        P = []
+        for x in np.linspace(0, 1, k):
+            t, q = p0[0] + (p1[0] - p0[0]) * x, p0[1] + (p1[1] - p0[1]) * x
+            P.append([skin(t + dw, q, off) for dw in (-w / 2 / L, -w / 5 / L, w / 5 / L, w / 2 / L)])
+        g.grid(P, m, flip=flipped(P))
+        for e in (0, 3):
+            g.tube([tuple(p[e]) for p in P], .0007, m, 4)
+    for i, t in enumerate(rows):
+        for s in (-1, 1):
+            for dt in (-.030, .024):                          # each lace loop is anchored by two straps splayed down to the welt
+                ribbon((t, s * .42), (t + dt, s * .80), .0065, .0034, B)
+            ribbon((t, s * .20), (t, s * .40), .0085, .0052, wb, 7)      # webbing tab folded round a steel D-ring
+            c = skin(t, s * .205, .0060); e = skin(t, s * .29, .0062) - c; e /= np.linalg.norm(e)
+            g.tube([tuple(c + e * (-.0036 * math.cos(x)) + np.array((0, .0052 * math.sin(x), 0))) for x in np.linspace(0, 2 * math.pi, 14, endpoint=False)], .00095, ey, 6, closed=True)
+            g.lathe([(.0021, 0), (.0017, .0008), (.0001, .0010)], ey, 10, Matrix.Translation(skin(t, s * .36, .0060)))
+    def cord(P):                                              # round braided lace
+        P = np.array(P); Q = np.array([(1 - x) ** 3 * P[0] + 3 * (1 - x) ** 2 * x * P[1] + 3 * (1 - x) * x * x * P[2] + x ** 3 * P[3] for x in np.linspace(0, 1, 15)])
+        g.tube(Q, .00195, Lc, 8)
+    up = np.array((0, 0, 1.))
+    A = lambda i, s, o=.0072: skin(rows[i], s * .205, o)
+    cord((A(0, -1), skin(rows[0], -.08, .0120), skin(rows[0], .08, .0120), A(0, 1)))
+    for i in range(len(rows) - 1):
+        for s in (-1, 1):                                     # criss-cross, one side always riding over the other
+            o = .0118 + .0034 * (s > 0)
+            t0, t1 = rows[i], rows[i + 1]
+            cord((A(i, s), skin(t0 * .66 + t1 * .34, s * .075, o), skin(t0 * .34 + t1 * .66, -s * .075, o), A(i + 1, -s)))
+    sh = []                                                   # padded ankle collar
+    for i in range(44):
+        a = 2 * math.pi * i / 44
         row = []
-        for i, (x, y) in enumerate(rim):
-            t = y / L
-            top = .058 + .060 * (1 / (1 + math.exp((t - .55) * 13))) + .012 * math.exp(-((t - .9) / .1) ** 2)   # instep height profile
-            z = .034 + toe((x, y)) + (top - .030) * math.sin(s * math.pi / 2) ** 1.1
-            k = math.cos(s * math.pi / 2) ** (.42 if t > .5 else .55)
-            collar = .028 + .006 * (t < .3)
-            k = max(k, collar / max(.03, abs(x)) if t < .52 else 0) if abs(x) > .02 else max(k, .2)
-            yy = L * .5 + (y - L * .5) * (.985 - .02 * s)
-            if t < .55:
-                yy = yy + (L * .27 - yy) * s ** 2.6 * .30
-                z += .030 * s ** 2
-            fl = math.exp(-((t - .585) / .075) ** 2) * math.sin(s * math.pi) ** .5        # creased where the foot bends
-            dz = fl * (.0030 * math.sin(t * 190 + 2.2 * math.sin(i * .11)) + .0012 * math.sin(t * 430 + i * .3))
-            row.append((x * k * .99 * (1 - dz * 6), yy, z + dz))
-        U.append(row)
-    U = np.array(U).transpose(1, 0, 2)
-    g.grid(U, B, closed_u=True)
-    for sg in (0, 1):                                        # ballistic mesh windows let into both flanks
-        i0 = ti_ = int(np.argmax([p[1] for p in rim]))
-        idx = [(ti_ + (1 if sg else -1) * q) % n for q in range(40, 62)]
-        Q = U[idx, 3:10].copy()
-        d = Q - np.array((0, L * .45, .02)); d /= np.linalg.norm(d, axis=2, keepdims=True)
-        g.grid(Q + d * .0012, Ms, flip=bool(sg)); rimq = [tuple(p) for p in np.concatenate([Q[:, 0], Q[-1, 1:], Q[::-1, -1][1:], Q[0, ::-1][1:-1]]) + np.concatenate([d[:, 0], d[-1, 1:], d[::-1, -1][1:], d[0, ::-1][1:-1]]) * .0016]
-        g.tube(rimq, .0011, B, 5, closed=True)
-    # toe rand and side overlays, slightly proud of the upper
-    def overlay(i0, i1, j0, j1, m, off):
-        idx = [i % n for i in range(i0, i1)]
-        Q = U[idx, j0:j1].copy()
-        c = np.array((0, L * .45, .02))
-        d = Q - c
-        d /= np.linalg.norm(d, axis=2, keepdims=True)
-        Q = Q + d * off
-        g.grid(Q, m)
-        edge = [tuple(p) for p in Q[:, -1]]
-        g.tube(edge, .0017, m, 6)
-        nrm = (Q - c) / np.linalg.norm(Q - c, axis=2, keepdims=True)
-        for q_ in (.62, .84):                                 # twin-needle seam along the free edge, stitch by stitch
-            ln_ = Q[:, -2] * (1 - q_) + Q[:, -1] * q_ + nrm[:, -1] * .0010
-            dn = [ln_[a] * (1 - t) + ln_[a + 1] * t for a in range(len(ln_) - 1) for t in (0, .5)]
-            for a_, b_ in zip(dn[::2], dn[1::2]):
-                g.tube([a_, a_ * .25 + b_ * .75], .00085, M("stitch"), 4)
-    ti = int(np.argmax([p[1] for p in rim]))
-    overlay(ti - 24, ti + 25, 0, 6, B, .0040)
-    overlay(ti - 21, ti + 22, 5, 12, B, .0021)               # stitched toe cap over the vamp
-    for q_ in range(-20, 21):
-        p_ = U[(ti + q_) % n, 11] * 1.0
-        g.tube([p_ + np.array((0, 0, .0030)), p_ + np.array((.0022, .0012, .0032))], .0008, M("stitch"), 4)
-    overlay(ti - 37, ti - 23, 0, 10, B, .0052)
-    overlay(ti + 24, ti + 38, 0, 10, B, .0052)
-    overlay(-19, 19, 0, 10, B, .0050)
-    # tongue, eyestays, laces
-    def inst(t):                                             # instep centre line
-        y = .20 - .125 * t
-        return y, .079 + .050 * t + .010 * math.sin(t * math.pi)
-    tp = []
-    for i in range(12):
-        t = i / 11
-        y, z = inst(t)
-        tp.append([((-1 + 2 * q / 6) * (.019 + .003 * t), y, z + .004 - .010 * ((-1 + 2 * q / 6) ** 2)) for q in range(7)])
-    g.grid(tp, Ms)
-    for sg in (-1, 1):
-        es = []
-        for i in range(12):
-            y, z = inst(i / 11)
-            es.append([(sg * (.019 + .0165 * q / 3), y - .002 * q, z + .0015 - .0165 * (q / 3) ** 1.6) for q in range(4)])
-        g.grid(es, B)
-        g.tube([(p[0][0], p[0][1], p[0][2] + .001) for p in es], .0018, B, 6)
-    for i in range(6):
-        t = .06 + i * .16
-        y, z = inst(t)
-        y2, z2 = inst(min(1, t + .13))
-        for sg in (-1, 1):
-            g.tube([(sg * .027, y, z - .001), (sg * .013, y * .55 + y2 * .45, z * .5 + z2 * .5 + .0085), (-sg * .013, y * .35 + y2 * .65, (z + z2) / 2 + .0095), (-sg * .027, y2, z2 - .001)], .0032, Lc, 8)
-            g.lathe([(.0060, -.0004), (.0058, .0020), (.0044, .0030), (.0030, .0020), (.0026, -.001)], M("eyelet"), 18, T(sg * .0290, y, z + .0002)); g.tube([(sg * .0335, y + .003, z - .003), (sg * .0300, y + .002, z + .0040), (sg * .0245, y, z + .0052), (sg * .0215, y - .001, z + .0030)], .0016, M("eyelet"), 6)
-        g.tube([(-.027, y, z), (-.01, y - .001, z + .0078), (.01, y - .001, z + .0078), (.027, y, z)], .0032, Lc, 8)
-    y, z = inst(.96)
-    for sg in (-1, 1):                                       # bow and tails
-        g.tube([(0, y, z + .011), (sg * .018, y + .010, z + .017), (sg * .034, y + .004, z + .008), (sg * .022, y - .006, z + .010), (0, y, z + .011)], .0032, Lc, 8)
-        g.tube([(0, y, z + .011), (sg * .012, y + .020, z + .010), (sg * .020, y + .040, z - .004)], .0032, Lc, 8)
-    sh = []                                                   # high shaft with a padded, quilted collar
-    for i in range(40):
-        a = 2 * math.pi * i / 40
-        row = []
-        for t in np.linspace(0, 1, 12):
-            pad_ = .0030 * abs(math.sin(t * 3 * math.pi)) * (t > .30)
-            row.append(((.0405 + .0015 * t + pad_) * math.cos(a), .080 - .008 * t + (.050 - .004 * t + pad_) * math.sin(a), .098 + .092 * t + .012 * t * math.sin(a)))
+        for t in np.linspace(0, 1, 13):
+            pad_ = .0034 * abs(math.sin(t * 2.5 * math.pi)) * (t > .2)
+            row.append(((.0385 + .0025 * t + pad_) * math.cos(a), .076 - .004 * t + (.048 - .002 * t + pad_) * math.sin(a), .098 + .088 * t + .012 * t * math.sin(a)))
         sh.append(row)
     g.grid(sh, B, closed_u=True)
     g.tube([(p[-1][0] * .97, p[-1][1], p[-1][2]) for p in sh], .0062, Ms, 8, closed=True)
+    r_ = random.Random(77 + side)                             # rain standing on the leather: real drops, 1 to 5 mm, a few run together
+    for i in range(230):
+        t, q = r_.uniform(.36, .985), r_.uniform(-.86, .86)
+        if .36 < t < .73 and abs(q) < .24:
+            continue
+        k = r_.choice((.0006, .0007, .0009, .0011, .0014, .0019))
+        p, p2 = skin(t, q, .0030), skin(t, q, .0050)
+        nn = (p2 - p) / np.linalg.norm(p2 - p)
+        m_ = Matrix.Translation(p) @ Vector(nn).to_track_quat("Z", "Y").to_matrix().to_4x4()
+        g.lathe([(k * 1.02, -.0010), (k, .0002), (k * .80, k * .42), (k * .42, k * .62), (.0001, k * .68)], M("rain_drop"), 9, m_)
     for a in g.v:                                            # broad trail last: a third wider, blunter in the toe
         t = np.clip((a[:, 1] / L - .55) / .45, 0, 1)
-        a[:, 0] *= 1.27 + .10 * t * (1 - t) * 4 * .5
+        a[:, 0] *= 1.15 + .06 * t * (1 - t) * 4 * .5
         a[:, 1] *= 1.03
     return g
 
 
 NA, NZ = 132, 224                                         # columns round the leg, rows up it
-CUFF = {-1: .158, 1: .140}                                # hem height at rest: both boots show laces, tongue and collar
+CUFF = {-1: .222, 1: .188}                                # hem height at rest: both boots show laces, tongue and collar
 KNEE = .52                                                # rest-pose knee height above the sole
 
 
-def creases(seed, n=64):
+def creases(seed, n=58):
     """Folds a heavy twill leg really takes: drag lines fanning from the knee, breaks behind and before
     it, a concertina above the boot. Each is (angle, height, tilt, length, width, depth) on the unrolled leg."""
     r = random.Random(int(seed * 100))
     F = []
     for _ in range(int(n * .40)):                             # stacked on the boot, never quite level, never all the way round
-        F.append((r.uniform(0, 6.283), r.uniform(.160, .36) ** 1.0, r.gauss(0, .30), r.uniform(.05, .13), r.uniform(.0060, .0115), r.uniform(.0050, .0125)))
+        F.append((r.uniform(0, 6.283), r.uniform(.160, .36) ** 1.0, r.gauss(0, .30), r.uniform(.05, .13), r.uniform(.0085, .0150), r.uniform(.0050, .0120)))
     for _ in range(int(n * .32)):                             # drag lines, steep, spiralling off the knee
         up = r.random() < .55
-        F.append((r.uniform(0, 6.283), r.uniform(.58, .84) if up else r.uniform(.30, .47), r.choice((-1, 1)) * r.uniform(.55, 1.25), r.uniform(.09, .22), r.uniform(.0085, .0170), r.uniform(.0045, .0105)))
+        F.append((r.uniform(0, 6.283), r.uniform(.58, .84) if up else r.uniform(.30, .47), r.choice((-1, 1)) * r.uniform(.55, 1.25), r.uniform(.09, .22), r.uniform(.0130, .0260), r.uniform(.0050, .0115)))
     for _ in range(int(n * .28)):                             # knee break
-        F.append((r.uniform(0, 6.283), KNEE + r.gauss(0, .040), r.gauss(0, .28), r.uniform(.05, .12), r.uniform(.0065, .0120), r.uniform(.0045, .0110)))
+        F.append((r.uniform(0, 6.283), KNEE + r.gauss(0, .040), r.gauss(0, .28), r.uniform(.05, .12), r.uniform(.0090, .0160), r.uniform(.0045, .0110)))
     return F
 
 
@@ -195,14 +205,14 @@ def leg_cloth(side, seed):
         for j in range(m):
             t = j / (m - 1)
             z = Z[i, j]
-            r = .0590 + .007 * math.exp(-((z - z0) / .07) ** 2) + .017 * min(1, (z - z0) / .22) + .010 * max(0, (z - .30) / .7)
+            r = .0555 + .007 * math.exp(-((z - z0) / .07) ** 2) + .017 * min(1, (z - z0) / .22) + .010 * max(0, (z - .30) / .7) + .0105 * math.exp(-((z - KNEE) / .12) ** 2)
             tw = .55 * math.sin(a + seed)
             n1 = noise.noise(Vector((c_ * 1.15 + seed, s_ * 1.15, z * 4.6 + tw)))
             n2 = noise.noise(Vector((c_ * 2.3 - seed, s_ * 2.3 + 4, z * 9 + 1.6 * tw)))
             f = .0120 * (.42 - abs(n1) * 1.9) + .0030 * (.40 - abs(n2) * 1.8) + fold[i, j]
             hem = math.exp(-((z - z0) / .012) ** 2)
             f = f * (1 - .5 * hem) + .0025 * hem             # double-turned hem stands a little proud
-            yc = .050 + .018 * t + .016 * math.exp(-((z - z0) / .06) ** 2)
+            yc = .050 + .018 * t - .022 * math.exp(-((z - z0) / .10) ** 2)      # the hem rides back on the ankle, clear of the laces
             P[i, j] = c_ * (r + f), yc + s_ * (r + f) * 1.10, z + .007 * math.sin(a * 2 + seed) * (1 - t) ** 4
     uv = [[(i / n * .44, z0 + (z1 - z0) * j / (m - 1)) for j in range(m)] for i in range(n + 1)]
     return P, uv
@@ -275,14 +285,14 @@ def pocket(g, P, side, z0_, z1_, seed):
             for a, b in zip(pts[:-1], pts[1:]):
                 if np.linalg.norm(b - a) < .02:
                     g.tube([a, a * .3 + b * .7], .00075, st, 4)
-    bag = lambda s, t: .0015 + .0145 * (1 - abs(s) ** 7) ** .5 * min(1, t / .10) ** .5 * (1 - .30 * t) + .0022 * math.sin(s * 9 + t * 5 + seed) + .0035 * math.exp(-((abs(s) - .30) / .05) ** 2) * (abs(s) < .5)
-    patch(.082, z0_, z1_, bag)
+    bag = lambda s, t: .0015 + .0085 * (1 - abs(s) ** 7) ** .5 * min(1, t / .10) ** .5 * (1 - .30 * t) + .0022 * math.sin(s * 9 + t * 5 + seed) + .0035 * math.exp(-((abs(s) - .30) / .05) ** 2) * (abs(s) < .5)
+    patch(.067, z0_, z1_, bag)
     zf = z1_ - .066
-    flap = lambda s, t: .0175 * (1 - .20 * t) + .0018 * math.sin(s * 6 + seed * 2) * (1 - t) + .0010
-    patch(.088, zf, z1_ + .010, flap, 34, 12, curl=.0075)
+    flap = lambda s, t: .0118 * (1 - .26 * t) + .0036 * math.sin(s * 4.2 + seed * 2) * (1 - t) ** .7 + .0016 * math.sin(s * 11 + t * 5) + .0010
+    patch(.072, zf, z1_ + .010, flap, 44, 16, curl=.0035)
     for s in (-.52, .52):                                     # hidden press studs show as dimples and a washer
-        p, d = surf(c + s * .088 / .44 * n, J(zf + .014))
-        q = p + d * .0205
+        p, d = surf(c + s * .072 / .44 * n, J(zf + .014))
+        q = p + d * .0150
         g.lathe([(.0058, 0), (.0050, .0012), (.0001, .0014)], M("rivet"), 12, frame(Vector(q), Vector((0, 0, 1)).cross(Vector(d)).normalized(), Vector(d).cross(Vector((0, 0, 1)).cross(Vector(d)).normalized()), Vector(d)))
 
 
@@ -323,7 +333,7 @@ def build(coll):
         g = Geo()
         P, uv = leg_cloth(side, 1.3 if side > 0 else 4.4)
         cloth_geo(g, P, uv)
-        pocket(g, P, side, .520, .700, side * 2)
+        pocket(g, P, side, .590, .770, side * 2)
         o = g.obj(f"BODY_trouser_{nm}", coll, crease=60)
         z = np.empty(len(o.data.vertices) * 3, np.float32)
         o.data.vertices.foreach_get("co", z)

@@ -178,15 +178,17 @@ def run(fa, fb):
 
     T_ = [(o.name, *bvh(o, o.matrix_world)) for o in obs if o.type == "MESH" and o.name.startswith(("STALL_", "CAFE_", "SIUMEI_", "PHARM_", "DRAGON_", "SIGN_", "ALLEY_"))]
     # --- the walker's own legs and both door leaves against everything solid -------------------
-    FURN = [o for o in obs if o.type == "MESH" and (o.name.startswith(("INT_", "STALL_", "SCOOTER_", "CRATE_")) or o.name in ("HOME_steps", "HOME_handrails", "HOME_frontage", "HOME_doorframe", "HOME_storm_panel", "HOME_pipes", "HOME_mailbox"))
+    rides = lambda o: o.name if o.name.startswith("HALL_") else o.parent.name if o.parent and o.parent.name.startswith("HALL_") else None
+    FURN = [o for o in obs if o.type == "MESH" and not rides(o) and (o.name.startswith(("INT_", "STALL_", "SCOOTER_", "CRATE_")) or o.name in ("HOME_steps", "HOME_handrails", "HOME_frontage", "HOME_doorframe", "HOME_storm_panel", "HOME_pipes", "HOME_mailbox"))
             and not o.name.startswith(("INT_floors", "INT_rug", "INT_viewer_chair", "INT_footstool", "INT_nook", "STALL_near_tarp"))]
     F_ = [(o.name, *bvh(o, o.matrix_world)) for o in FURN]
+    EARTH = [bvh(o, o.matrix_world)[0] for o in obs if o.type == "MESH" and o.name.startswith(("ROAD_asphalt", "PAVE_", "KERB_", "INT_floors"))]      # the real ground: a stowed set is out of sight only if these stand before it
     door_ = [o for o in obs if o.type == "MESH" and o.name.startswith(("DOOR_", "HALL_"))]
     trousers = [o for o in body if "trouser" in o.name]
-    rides = lambda o: o.name if o.name.startswith("HALL_") else o.parent.name if o.parent and o.parent.name.startswith("HALL_") else None
     flown = [(o, W.FLOWN.get(rides(o), W.SETS)) for o in obs if o.type == "MESH" and rides(o)]      # set pieces may only move while the camera cannot see them
     fly_z, fly_seen, fly_moved, strip_seen, strip_frames = {}, {}, 0, {}, 0
     STRIP = [Vector((*W.home(x, W.PORCH + .06, 0)[:2], z)) for x in np.linspace(W.DOOR_X[0] + .03, W.JAMB - W.LEAF - .03, 14) for z in np.linspace(W.HALL_Z + .04, W.HALL_Z + W.DOOR_H - .06, 24)]      # gap beside the shut door
+    SIGHT = EARTH + [tr for _, tr, _, _ in F_]
     hit_, leg_hit, door_hit, door_leg = set(), {}, {}, {}
     for f in range(max(1, fa - 1), fb + 1):
         scene.frame_set(f)
@@ -234,7 +236,7 @@ def run(fa, fb):
                     for iy in range(37):
                         d = (R3 @ (bl_ + (br_ - bl_) * (ix / 64) + (tl_ - bl_) * (iy / 36))).normalized()
                         h_ = tp.ray_cast(cam, d)
-                        if h_[0] and h_[0].z > W.ROAD_Z - .03 and not any(tr.ray_cast(cam, d, h_[3] - .002)[0] for _, tr, _, _ in F_):      # on screen unless it is under the street or something solid stands before it
+                        if h_[0] and not any(tr.ray_cast(cam, d, h_[3] - .002)[0] for tr in SIGHT):      # on screen unless something solid, or the ground itself, stands before it
                             n_ += 1
                 if n_:
                     fly_seen[f"{fly.name} f{f}"] = n_
@@ -299,7 +301,8 @@ def run(fa, fb):
                         hit_.add((u.name, n))
         swing_ = W.DOOR["open_start"] - 1 <= f <= W.DOOR["open_peak"] + 22 or W.DOOR["close_start"] - 1 <= f <= W.DOOR["close_end"] + 12
         leaf_, wall_ = swing_ or f % 60 == 1 or 495 < f < 640 or 1420 < f < 1560, 395 < f < 475 or 540 < f < 645 or 1395 < f < 1725
-        D_ = [(d.name, bvh_moving(d, d.matrix_world)) for d in door_ if (wall_ if d.name.startswith("HALL_") else leaf_)]
+        rail_ = W.RAIL_IN[0] - 2 <= f <= 1397                  # the guard rail stands on the pavement he walks from the moment it comes in
+        D_ = [(d.name, bvh_moving(d, d.matrix_world)) for d in door_ if (wall_ or rail_ and d.name == "HALL_guardrail" if d.name.startswith("HALL_") else leaf_)]
         if swing_:
             for n, t in D_:
                 for q, tq in D_:                              # the leaf must clear the flown partition while both move

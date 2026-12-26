@@ -38,7 +38,7 @@ def mailbox(w, h, seed):
     return g.mesh(f"mailbox_{int(w * 100)}_{seed}", 30)
 
 
-def digits(text, h, t, mat):
+def digits(text, h, t, mat, pen=.078):
     """Cast numerals built from strokes (no font needed at this scale)."""
     g = Geo()
     w = h * .56
@@ -50,7 +50,7 @@ def digits(text, h, t, mat):
         for s in G[c]:
             P = [(x0 + i * w * 1.32 + x * w, -t, (y - .5) * h) for x, y in s]
             dense = [tuple(np.array(P[k]) + (np.array(P[k + 1]) - np.array(P[k])) * q) for k in range(len(P) - 1) for q in (np.linspace(0, 1, 6, endpoint=False) if len(P) < 8 else (0,))] + [P[-1]]
-            g.tube(dense, h * .078, mat, 9)
+            g.tube(dense, h * pen, mat, 9)
     return g
 
 
@@ -153,13 +153,13 @@ def street_neon(coll):
     from mathutils import Matrix
     g = Geo()
     y = 10.98
-    g.box((-2.4, y, 1.95), (5.4, .10, 3.40), M("car_dark"), bev=.03)      # the chamfered door looks down the street at x -3.9 .. -0.9
-    for x0, x1, z0, z1, n, mt in ((-2.10, -1.20, 2.50, 3.25, 4, "neon_red"), (-3.40, -2.80, 1.15, 1.70, 3, "neon_green")):
+    g.box((-2.4, y, 1.88), (5.4, .10, 3.26), M("street_haze"), bev=.03)      # the chamfered door looks down the street at x -3.9 .. -0.9
+    for x0, x1, z0, z1, n, mt in ((-1.86, -1.40, 2.66, 3.02, 5, "pane_red"), (-3.22, -2.90, 1.28, 1.54, 4, "pane_green")):
         g.tube([(x0, y - .09, z0), (x1, y - .09, z0), (x1, y - .09, z1), (x0, y - .09, z1)], .008, M(mt), 7, closed=True)
         for i in range(n):
             z = z0 + (z1 - z0) * (i + .5) / n
-            g.tube([(x0 + .10, y - .09, z), (x1 - .10, y - .09, z)], .009, M(mt), 7)
-    flown(g, "HALL_street_neon", coll, -3.80, stowed_first=False, base=Matrix())
+            g.tube([(x0 + .04, y - .09, z), (x1 - .04, y - .09, z)], .014, M(mt), 7)
+    flown(g, "HALL_street_neon", coll, -3.56, stowed_first=False, base=Matrix())
 
 
 def porch_front(coll, rail, xr):
@@ -182,9 +182,7 @@ def porch_front(coll, rail, xr):
     rail(g, xr)
     flown(g, "HALL_porch_front", coll, -3.7)
     street_neon(coll)
-    me = leaf_mesh(.88)
-    me.transform(T(a + .004, .045, HZ + .030) @ Rz(105))
-    flown(None, "HALL_porch_leaf", coll, -3.7, me=me)
+    flown(None, "HALL_porch_leaf", coll, -3.7, me=leaf_mesh(.88), base=HM @ T(a + .004, .045, HZ + .030) @ Rz(109))      # its own axes, so the paint knows where the joinery is
 
 
 def frontage(coll, parts):
@@ -276,7 +274,7 @@ def frontage(coll, parts):
     g.obj("HOME_pipes", coll, HM, crease=35)
     inst(parts.ac(True), "HOME_ac", coll, HM @ T(2.36, -.02, 2.90))
     # number, lamp, porch furniture
-    digits("408", .165, .016, M("brass_dull")).obj("HOME_no408_facade", coll, HM @ T(-1.70, 0, 1.98) @ S(1.0))
+    digits("408", .200, .022, M("bronze_dark"), .056).obj("HOME_no408_facade", coll, HM @ T(-1.70, -.004, 1.97) @ S(1.0))
     g = Geo()                                                 # balcony batten that carries L_balcony
     b0, b1 = HM.inverted() @ Vector((-1.85, 1.54, 5.38)), HM.inverted() @ Vector((-.25, 1.70, 5.38))
     g.tube([b0, b1], .045, M("plaster_white"), 8)
@@ -321,7 +319,7 @@ def leaf_mesh(w):
     only the rim lock plate and hinges (the camera never shows anyone touching it)."""
     g = Geo()
     h, t = DH - .06, .046
-    d, fr, br = M("door_green"), M("frame_green"), M("brass")
+    d, fr, br = M("door_green" if w > 1 else "door_green_p"), M("frame_green"), M("brass")
     st, z0, z1 = .125, 1.16, h - .16
     for x in (st / 2, w - st / 2):
         g.box((x, 0, h / 2), (st, t, h), d, bev=.004)
@@ -335,6 +333,19 @@ def leaf_mesh(w):
             g.tube([(a, y, za), (b, y, za), (b, y, zb), (a, y, zb)], .0105, fr, 6, closed=True)
     g.box((w / 2, 0, -.004), (w - .012, .014, .014), M("bag_black"))      # brush seal
     g.box(((a + b) / 2, 0, (z0 + z1) / 2), (b - a, .007, z1 - z0), M("door_glass"))
+    wi = M("wire_steel")                                      # welded safety wire: 22 mm diamonds, each strand crimped over the next, standing in both skins of the pane
+    for sl in (.60, -.60):
+        lo, hi = a - max(0, sl) * z1 + min(0, sl) * 0, b + max(0, -sl) * z1
+        c_ = min(x_ - sl * z_ for x_ in (a, b) for z_ in (z0, z1)); c1 = max(x_ - sl * z_ for x_ in (a, b) for z_ in (z0, z1))
+        n_ = 0
+        while c_ < c1:
+            zz = np.linspace(z0, z1, int((z1 - z0) / .018) + 1)
+            xx = c_ + sl * zz + .0011 * np.where(np.arange(len(zz)) % 2, 1, -1) + .0012 * np.sin(zz * 21 + n_ * 1.7)
+            ok = (xx > a + .001) & (xx < b - .001)
+            if ok.sum() > 2:
+                for y in (-.0040, .0040):
+                    g.tube([(x_, y, z_) for x_, z_ in zip(xx[ok], zz[ok])], .00085, wi, 4, caps=False)
+            c_ += .0255; n_ += 1
     for s_ in (-1, 1):
         g.box((w - .062, s_ * (t / 2 + .010), 1.02), (.070, .020, .135), br, bev=.004); g.lathe([(.017, 0), (.015, .007), (.0001, .009)], br, 16, T(w - .062, s_ * (t / 2 + .020), 1.045) @ Rx(90 * s_))
         g.box((w - .062, s_ * (t / 2 + .021), .985), (.004, .003, .018), M("trim_black"))

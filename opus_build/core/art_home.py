@@ -55,7 +55,7 @@ def wallpaper():
     base = np.array((232, 214, 182), np.float32) * (.90 + .13 * noise(H, W, 5, rng, 5)[..., None])
     im = Image.fromarray(np.clip(base, 0, 255).astype(np.uint8)); d = ImageDraw.Draw(im)
     wrap = [(ox, oy) for ox in (-W, 0, W) for oy in (-H, 0, H)]
-    umber = (92, 66, 48)
+    umber = (80, 54, 38)
     flowers, buds, leaves = [], [], []
 
     def stroke(P, w0, w1):
@@ -78,13 +78,13 @@ def wallpaper():
             if i > 3 and rng.random() < .07:
                 buds.append((x + rng.normal(0, 7), y + rng.normal(0, 7), rng.uniform(7, 11)))
         stroke(P, w, 2.5)
-        flowers.append((x, y, rng.uniform(30, 44)))
+        flowers.append((x, y, rng.uniform(40, 58)))
         if rng.random() < .55:
             b = a + rng.choice((-1, 1)) * rng.uniform(.6, 1.3)
             L_ = rng.uniform(44, 66)
             x3, y3 = x + math.cos(b) * L_, y + math.sin(b) * L_
             stroke([(x + (x3 - x) * t, y + (y3 - y) * t - 9 * math.sin(math.pi * t)) for t in np.linspace(0, 1, 6)], 2.6, 2.2)
-            flowers.append((x3, y3, rng.uniform(24, 34)))
+            flowers.append((x3, y3, rng.uniform(30, 44)))
     for v, x0 in enumerate((150, 560, 930, 1350)):              # the climbing stems, closed on themselves over the repeat
         c = [(rng.uniform(.4, 1) * (70, 42, 20)[k - 1], rng.uniform(0, 6.28), k) for k in (1, 2, 3)]
         ys = np.linspace(0, H, 170)
@@ -102,14 +102,14 @@ def wallpaper():
     for x, y, a, L in leaves:
         side = lambda s, ts: [(x + math.cos(a) * L * t - s * math.sin(a) * L * .25 * math.sin(math.pi * t) ** .8, y + math.sin(a) * L * t + s * math.cos(a) * L * .25 * math.sin(math.pi * t) ** .8) for t in ts]
         P = side(1, np.linspace(0, 1, 9)) + side(-1, np.linspace(1, 0, 9))
-        c = ((116, 112, 74), (100, 96, 66), (134, 116, 78))[rng.integers(3)]
+        c = ((98, 104, 62), (82, 88, 54), (120, 112, 66))[rng.integers(3)]
         for ox, oy in wrap:
             d.polygon([(p + ox, q + oy) for p, q in P], fill=c); d.line([(p + ox, q + oy) for p, q in P + P[:1]], fill=(72, 62, 42), width=2); d.line([x + ox, y + oy, x + ox + math.cos(a) * L * .92, y + oy + math.sin(a) * L * .92], fill=(74, 66, 44), width=2)
     for x, y, q in buds:
         for ox, oy in wrap:
-            d.ellipse([x + ox - q, y + oy - q * 1.2, x + ox + q, y + oy + q], fill=(192, 118, 104), outline=(98, 50, 42), width=2)
+            d.ellipse([x + ox - q, y + oy - q * 1.2, x + ox + q, y + oy + q], fill=(176, 74, 66), outline=(86, 36, 32), width=2)
     for x, y, q in flowers:
-        a, col = rng.uniform(0, 6.28), [(200, 128, 114), (212, 150, 134), (184, 108, 98)][rng.integers(3)]
+        a, col = rng.uniform(0, 6.28), [(188, 88, 78), (204, 116, 100), (166, 68, 62)][rng.integers(3)]
         for ox, oy in wrap:
             blossom(d, x + ox, y + oy, q, a, np.random.default_rng(int(x * 7 + y) % (1 << 31)), col, (98, 52, 44))
     a = np.asarray(im).astype(np.float32)
@@ -279,24 +279,49 @@ def rug():
 
 
 def lace():
-    n = 900
-    im = Image.new("L", (n, n), 0)
+    """Hand crochet in fine cotton: a filet net carrying a field of eight-petalled rosettes, finished at both ends with a deep
+    fan edging and picots. White is thread; everything else is hole."""
+    n, k = 2048, 2
+    im = Image.new("L", (n * k, n * k), 0)
     d = ImageDraw.Draw(im)
-    s = 90
-    for i in range(-1, 11):
-        for j in range(-1, 11):
-            x, y = i * s + s / 2, j * s + s / 2
-            for r, w in ((44, 7), (30, 4)):
-                d.ellipse([x - r, y - r, x + r, y + r], outline=255, width=w)
-            for q in range(8):
+    def arc(x, y, r, a0, a1, w):
+        d.arc([(x - r) * k, (y - r) * k, (x + r) * k, (y + r) * k], a0, a1, fill=255, width=int(w * k))
+    def line(P, w):
+        d.line([(x * k, y * k) for x, y in P], fill=255, width=int(w * k), joint="curve")
+    s, E = 256, 330
+    for q in range(-n, 2 * n, 32):                            # the net, a twisted thread every four millimetres each way
+        line([(q, 0), (q + n, n)], 3.4); line([(q, 0), (q - n, n)], 3.4)
+    for i in range(8):
+        for j in range(-1, 9):
+            x, y = (i + .5) * s, (j + .5) * s
+            d.ellipse([(x - 92) * k, (y - 92) * k, (x + 92) * k, (y + 92) * k], fill=0)      # each rosette is worked into its own opening
+            arc(x, y, 92, 0, 360, 8); arc(x, y, 80, 0, 360, 4)
+            for q in range(16):
+                t = q * math.pi / 8
+                line([(x + math.cos(t) * 62, y + math.sin(t) * 62), (x + math.cos(t) * 90, y + math.sin(t) * 90)], 3.6)
+            for q in range(8):                                # petals: three rounds of trebles, a rib down the middle
                 t = q * math.pi / 4
-                d.line([x, y, x + math.cos(t) * 44, y + math.sin(t) * 44], fill=255, width=4)
-                d.ellipse([x + math.cos(t) * 24 - 8, y + math.sin(t) * 24 - 8, x + math.cos(t) * 24 + 8, y + math.sin(t) * 24 + 8], fill=255)
-            d.ellipse([x + s / 2 - 13, y + s / 2 - 13, x + s / 2 + 13, y + s / 2 + 13], outline=255, width=6)
-    A = np.asarray(im).copy()
-    yy, xx = np.mgrid[0:n, 0:n]
-    A[yy > n - 46 + 44 * np.abs(np.sin(xx * math.pi / s))] = 0                # scalloped hem
-    rgb = np.empty((n, n, 4), np.uint8); rgb[..., :3] = (242, 236, 222); rgb[..., 3] = A
+                for wd, ln in ((19, 1.0), (11, .80)):
+                    line([(x + math.cos(t) * (18 + 46 * v) - math.sin(t) * wd * math.sin(math.pi * v) * sg, y + math.sin(t) * (18 + 46 * v) + math.cos(t) * wd * math.sin(math.pi * v) * sg) for sg, vs in ((1, np.linspace(0, ln, 10)), (-1, np.linspace(ln, 0, 10))) for v in vs], 5.5)
+                line([(x + math.cos(t) * 14, y + math.sin(t) * 14), (x + math.cos(t) * 60, y + math.sin(t) * 60)], 3.0)
+            arc(x, y, 17, 0, 360, 8)
+    for yb, sg in ((n, -1), (0, 1)):                          # fan edging
+        d.rectangle([0, (yb - E if sg < 0 else 0) * k, n * k, (yb if sg < 0 else E) * k], fill=0)
+        y0 = yb + sg * E
+        line([(0, y0), (n, y0)], 9); line([(0, y0 - sg * 14), (n, y0 - sg * 14)], 5)
+        for i in range(-1, 9):
+            x = (i + .5) * s
+            a0, a1 = (0, 180) if sg < 0 else (180, 360)
+            for r_, w in ((44, 7), (70, 4.5), (96, 7), (122, 5), (150, 9)):
+                arc(x, y0, r_, a0, a1, w)
+            for q in range(1, 24):
+                t = math.radians(a0 + (a1 - a0) * q / 24)
+                line([(x + math.cos(t) * 44, y0 + math.sin(t) * 44), (x + math.cos(t) * 150, y0 + math.sin(t) * 150)], 3.6 if q % 2 else 6)
+            for q in range(13):                               # picots
+                t = math.radians(a0 + (a1 - a0) * q / 12)
+                arc(x + math.cos(t) * 163, y0 + math.sin(t) * 163, 13, 0, 360, 6)
+    A = np.asarray(im.resize((n, n), Image.LANCZOS)).copy()
+    rgb = np.empty((n, n, 4), np.uint8); rgb[..., :3] = (244, 237, 220); rgb[..., 3] = A
     put(Image.fromarray(rgb), f"{TEX}/home_lace.png")
 
 

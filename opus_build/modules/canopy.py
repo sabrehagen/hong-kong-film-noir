@@ -9,7 +9,7 @@ import numpy as np
 from mathutils import Vector
 from core import world as W
 from core.geo import Geo, T, Rz, S
-from core.kit import Parts, cable, place, sign, spec, truss
+from core.kit import Parts, cable, channel_letters, place, sign, spec, truss
 from core.mats import M
 
 SEAFOOD = dict(loc=(2.25, 12.20, 4.36), face=-113.0, k=.87)
@@ -17,7 +17,7 @@ SEAFOOD = dict(loc=(2.25, 12.20, 4.36), face=-113.0, k=.87)
 
 def bat(s=1.0):
     """Symmetric bat outline in XY, wingspan 2*s."""
-    h = [(0, .20), (.05, .30), (.085, .21), (.13, .15), (.22, .20), (.36, .33), (.58, .40), (.80, .34), (.94, .17), (1.0, -.10), (.88, -.02), (.76, -.06), (.70, -.20), (.60, -.08), (.48, -.09), (.40, -.24), (.32, -.10), (.20, -.10), (.10, -.20), (.0, -.36)]
+    h = [(0, .13), (.045, .25), (.080, .15), (.12, .09), (.20, .13), (.31, .26), (.46, .31), (.64, .27), (.82, .14), (.95, -.02), (1.03, -.24), (.91, -.12), (.80, -.09), (.72, -.26), (.60, -.12), (.50, -.10), (.41, -.28), (.31, -.13), (.20, -.11), (.10, -.24), (.0, -.35)]
     return [(x * s, y * s) for x, y in h] + [(-x * s, y * s) for x, y in h[::-1][1:-1]]
 
 
@@ -36,9 +36,7 @@ def ring(r, n=48):
 
 
 def ngaap_tubes(g, x, y, k):
-    s = spec("ngaap")
-    for t in s["tubes"]:
-        g.tube([(x + a * k, y + b * k, .05) for a, b in t["p"]], .0085, M("neon_red"), 6, closed=True)
+    channel_letters(g, spec("ngaap")["tubes"], -.002, .040, k, (x, y))
 
 
 def coin():
@@ -69,7 +67,7 @@ def coin():
     Z = np.array([[beaten(x, y) for x, y in zip(u, v)] for u, v in zip(X, Y)])
     Z += .034 * rise(Q / (R - .05) * 9 - 8)                     # turned-up edge
     ribs = .006 * np.abs(np.sin(np.arctan2(Y - .62, np.abs(X) + 1e-6) * 9))
-    Z += np.where(ins, .080 * rise(dist / .055) - ribs * rise(dist / .05), 0)
+    Z += np.where(ins, .026 * rise(dist / .040) - ribs * rise(dist / .05), 0)
     qc = np.hypot(X, Y + .34)
     Z += .030 * rise((.375 - qc) / .015) + .046 * rise((qc - .285) / .02) * rise((.360 - qc) / .02) - .018 * (qc < .285) * rise((.285 - qc) / .02)
     cell = ins[:-1, :-1] & ins[1:, 1:]
@@ -81,12 +79,12 @@ def coin():
         g.box((0, .116, .090), (.262, .032, .045), gl, T(0, cy, 0) @ Rz(90 * q))
     g.quad((-.37, cy - .37, .064), (.37, cy - .37, .064), (.37, cy + .37, .064), (-.37, cy + .37, .064), M("sg_coin_face"))      # 永興大押 chased round the hole (top, bottom, right, left)
     B = [tuple(q) for q in bt]
-    g.tube([(x, y, .122) for x, y in B], .0110, M("neon_bat"), 8, closed=True)
-    q = lambda x, y: (x * .66, y * .66 + .34, .126)
+    g.tube([(x, y, .074) for x, y in B], .0085, M("neon_bat"), 8, closed=True)
+    q = lambda x, y: (x * .66, y * .66 + .34, .076)
     for sx in (-1, 1):                                       # finger bones run from the wrist to every point of the wing
-        for tip in ((.95, -.02), (.69, -.15), (.40, -.18)):
+        for tip in ((.99, -.17), (.72, -.23), (.41, -.25)):
             a, b = np.array(q(sx * .30, .28)), np.array(q(sx * tip[0], tip[1]))
-            g.tube([a * (1 - t) + b * t + np.array((0, .030 * math.sin(math.pi * t), 0)) for t in np.linspace(0, 1, 7)], .0046, M("neon_bat"), 5)
+            g.tube([a * (1 - t) + b * t + np.array((0, .030 * math.sin(math.pi * t), .010 * math.sin(math.pi * t))) for t in np.linspace(0, 1, 7)], .0046, M("neon_bat"), 5)
         g.tube([q(sx * .06, .10), q(sx * .16, .20), q(sx * .30, .28)], .0046, M("neon_bat"), 5)
     return g
 
