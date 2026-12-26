@@ -78,8 +78,28 @@ def ground_z(x, y):
     if v < .02:
         return W.HALL_Z
     if W.STEPS[0] < u < W.STEPS[1] and v < .90:
-        return W.HALL_Z * (1 - (math.floor(v / .30) + 1) / 3) if v >= .30 else W.HALL_Z * 2 / 3 if v > .28 else W.HALL_Z
+        return W.HALL_Z * (1 - math.floor(v / .30) / 3)      # treads of 30 cm: landing, two thirds, one third
     return 0.0
+
+
+STAIR = [.200, .513, .126, .326, .070, 15]                      # swing up: forward starts, height reached; swing down: the same, mirrored; clearance; frames
+HEEL, TOE = .062, .252                                        # boot either side of its anchor point
+
+
+def tread(q):
+    """Set a foot fall squarely on one stair tread: the whole boot in front of the riser above it, whichever way he walks."""
+    x, y, yaw = q
+    u, v = x * W.U[0] + y * W.U[1], x * W.V[0] + y * W.V[1]
+    if not (W.STEPS[0] < u < W.STEPS[1] and -.2 < v < 1.3):
+        return q
+    c = math.cos(yaw) * W.V[0] + math.sin(yaw) * W.V[1]
+    k = min(3, max(0, math.floor((v + .5 * (TOE - HEEL) * c) / .30)))
+    if k == 0:
+        v = min(v, .27)
+    else:
+        lo = .30 * k + .044 + max(HEEL * c, -TOE * c)
+        v = max(v, lo) if k == 3 else min(max(v, lo), max(lo, .30 * k + .297))
+    return (*W.door(u, v)[:2], yaw)
 
 
 def surface(x, y):
@@ -212,6 +232,8 @@ def plan():
             sd = -last
         else:
             sd = max(due, key=lambda q: m[q])
+        if -.2 < by[f] * W.V[1] + bx[f] * W.V[0] < 1.1:         # stairs are taken at full swing length
+            d = max(d, STAIR[5])
         if lim[-sd] < d + 4:                                  # the standing leg must last the whole swing
             d = max(8, lim[-sd] - 4)
         c0 = f + d
@@ -222,6 +244,7 @@ def plan():
             continue
         ahead = int(np.searchsorted(trav, trav[min(c0, N - 1)] + .46 * L)) - c0
         tgt = ideal(sd, min(N - 1, c0 + int(np.clip(ahead, 0, 15)) if moving else c0 + 4))
+        tgt = tread(tgt)
         if math.dist(tgt[:2], foot[sd][-1][1][:2]) < .02 and abs(math.remainder(tgt[2] - foot[sd][-1][1][2], 2 * math.pi)) < .1:
             continue
         foot[sd].append((c0, tgt)); swing[sd].append(d)
@@ -242,8 +265,15 @@ def plan():
                 for f in range(max(0, c1 - d), min(N, c1)):
                     t = (f - (c1 - d)) / d
                     e = t * t * (3 - 2 * t)
-                    lift = max(z1, z2) - (z1 * (1 - e) + z2 * e) + .075 if abs(z1 - z2) > .02 else .045 + .055 * min(1, st)
-                    track[sd][f] = (*(q[i] * (1 - e) + p1[i] * e for i in range(2)), z1 * (1 - e) + z2 * e + lift * math.sin(math.pi * t) ** (1.5 if abs(z1 - z2) > .02 else 1), q[2] * (1 - e) + p1[2] * e, max(t, 1e-3))
+                    if abs(z1 - z2) > .02:                    # stairs: up first and then forward, or forward first and then down
+                        ease_ = lambda a: min(1.0, max(0.0, a)) ** 2 * (3 - 2 * min(1.0, max(0.0, a)))
+                        up_, z_lo, z_hi = (t, z1, z2) if z2 > z1 else (1 - t, z2, z1)
+                        k0, k1 = STAIR[:2] if z2 > z1 else STAIR[2:4]      # coming down, the heel must be past the nosing before it drops
+                        e = ease_((up_ - k0) / (1 - k0)) if z2 > z1 else 1 - ease_((up_ - k0) / (1 - k0))
+                        z_f = z_lo + (z_hi - z_lo + STAIR[4]) * ease_(up_ / k1) - STAIR[4] * ease_((up_ - .62) / .38)
+                    else:
+                        z_f = z1 + (.045 + .055 * min(1, st)) * math.sin(math.pi * t)
+                    track[sd][f] = (*(q[i] * (1 - e) + p1[i] * e for i in range(2)), z_f, q[2] * (1 - e) + p1[2] * e, max(t, 1e-3))
     # --- gait layer, phase-locked to the contacts and gated by speed --------------------
     gate = _smooth(np.clip((spd - .15) / .45, 0, 1), 4.0)
     bob, sway, roll, dip = (np.zeros(N) for _ in range(4))

@@ -92,7 +92,7 @@ def sign(name, depth=.26, double=False, casing="steel_case", tubes=True, back=Tr
             Mx = Matrix() if sd > 0 else T(0, 0, -depth - .008) @ Ry(180)
             for t in s["tubes"]:
                 z = .036
-                g.tube([(x, y, z) for x, y in t["p"]], t["r"], M("neon_" + t["c"]), 8, closed=True, M=Mx)
+                g.tube([(x, y, z) for x, y in t["p"]], t["r"] * 1.6, M("neon_" + t["c"]), 8, closed=True, M=Mx)
                 if sd > 0 and h > .8:
                     g.M = g.M @ Mx
                     electrodes(g, t["p"], t["r"], z)
@@ -101,7 +101,7 @@ def sign(name, depth=.26, double=False, casing="steel_case", tubes=True, back=Tr
             if b:
                 for i in range(b["n"]):
                     P = octagon(w, h, b["step"], b["inset"] + i * .042)
-                    g.tube([(x, y, .040) for x, y in P], .0088, M("neon_" + b["c"]), 7, closed=True, M=Mx)
+                    g.tube([(x, y, .040) for x, y in P], .0118, M("neon_" + b["c"]), 7, closed=True, M=Mx)
                     tube_supports(g, P + P[:1], .04, M("glass_post"))
             if sd > 0:                                        # pop rivets round the tray and down its seams
                 rv = M("rivet")
@@ -303,7 +303,7 @@ def tenement(name, coll, parts, Mw, width, floors, mat, seed, z0=3.55, fh=3.05, 
     for x in np.arange(0, width + .1, bay * 2):              # pilasters
         g.box((min(width - .12, max(.12, x)), -.06, (H + gz) / 2), (.24, .14, H - gz), mat, bev=.012)
     taken = []
-    for _ in range(int(nb * 1.2) + 1):                       # vertical services
+    for _ in range(int(nb * 1.9) + 2):                       # vertical services
         x = r.uniform(.15, width - .15)
         x = off + round((x - off) / bay) * bay + r.uniform(-.12, .12)
         x = min(width - .12, max(.12, x))
@@ -332,15 +332,15 @@ def tenement(name, coll, parts, Mw, width, floors, mat, seed, z0=3.55, fh=3.05, 
         kind = "lit" if q < lit else ("dim" if q < lit + .22 else "dark")
         inst(parts.win(ww, wh, kind, r.randrange(4)), f"{name}_win", coll, Mw @ T(x, 0, z))
         q = r.random()
-        if q < .36:
+        if q < .46:
             xa = x + r.choice((.38, ww - .38))
             inst(parts.ac(), f"{name}_ac", coll, Mw @ T(xa, -.02, z - .32))
             leak(st, r, xa, z - .30, r.uniform(.5, .8), r.uniform(.75, 1.15), -.009, "leak_rust" if r.random() < .5 else "leak_soot"); leak(st, r, xa + r.uniform(-.1, .1), z - .34, .9, r.uniform(.6, 1.1), -.011)
-        elif q < .50:
+        elif q < .66:
             xa = x + ww + .30 if b < nb - 1 else x + .4
             inst(parts.ac(True), f"{name}_ac", coll, Mw @ T(xa, 0, z - .45))
             leak(st, r, xa, z - .44, r.uniform(.45, .8), r.uniform(.8, 1.1), -.009, "leak_rust" if r.random() < .6 else "leak_soot")
-        if r.random() < (.46 if balcony else .16) and f > 0:
+        if r.random() < (.56 if balcony else .30) and f > 0:
             inst(parts.cage(ww + .3, 1.6), f"{name}_cage", coll, Mw @ T(x - .15, 0, z - .1))
         for _ in range(2):                                    # and every sill
             leak(st, r, x + r.uniform(.1, ww - .1), z - .05, r.uniform(.2, .7), r.uniform(.5, 1.1), -.013 - .001 * _)

@@ -49,18 +49,18 @@ LIGHTS = [
     ("goose", "POINT", D(1.93, .36, 2.20), None, 46, (1, .60, .26), .05, {}),
     ("lantern", "POINT", D(1.34, -.165, 2.32), None, 7, TUNG, .05, {}),
     # inside #408: every lamp has its fixture in modules/interior.py
-    ("foyer_sconce", "POINT", H(W.HALL_X[1] - .205, 1.64, 1.50), None, 34, (1, .58, .225), .035, {}),
-    ("foyer_bowl", "POINT", H(.36, 1.95, 2.10), None, 52, (1, .60, .245), .08, {}),
+    ("foyer_sconce", "POINT", H(W.HALL_X[1] - .205, 1.64, 1.50), None, 135, (1, .58, .225), .035, {}),
+    ("foyer_bowl", "POINT", H(.36, 1.95, 2.10), None, 9, (1, .60, .245), .08, {}),
     ("corridor_a", "POINT", H(*W.corridor(1.9), 2.26), None, 90, (1, .60, .235), .10, {}),
     ("corridor_b", "POINT", H(*W.corridor(4.2), 2.26), None, 90, (1, .60, .235), .10, {}),
     ("corridor_c", "POINT", H(*W.corridor(7.6), 2.26), None, 120, (1, .60, .235), .10, {}),
-    ("rear_bowl", "POINT", H(.90, 5.20, 2.40), None, 74, (1, .58, .235), .08, {}),
+    ("rear_bowl", "POINT", H(.90, 5.20, 2.40), None, 50, (1, .58, .235), .08, {}),
     ("kitchen_strip", "AREA", H(W.REAR[0] + .270, 4.43, 1.643), H(W.REAR[0] + .235, 4.43, 0), 46, (1, .66, .32), (.05, 1.18), dict(spread=165)),
     ("living_sconce", "POINT", H(4.80, 3.345, 1.64), None, 34, (1, .56, .215), .035, {}),
     ("lamp_window", "POINT", H(1.90, .56, 1.34), None, 135, (1, .56, .215), .06, {}),
     ("lamp_chair", "POINT", H(3.88, .52, 1.06), None, 52, (1, .56, .215), .06, {}),
     ("living_bowl", "POINT", H(3.25, 1.95, 2.40), None, 92, (1, .60, .25), .10, {}),
-    ("nook_pendant", "POINT", H(6.30, 2.74, 1.62), None, 5.0, (1, .56, .22), .05, {}),
+    ("nook_pendant", "POINT", H(6.30, 2.74, 1.62), None, 24, (1, .56, .22), .05, {}),
     # traffic
     ("kf_beam_l", "SPOT", (2.42, .55, .76), (9, 1.2, -.6), 120, (1, .84, .58), .07, dict(cone=70, parent="TAXI_KF3627")),
     ("kf_beam_r", "SPOT", (2.42, -.55, .76), (9, -.4, -.6), 120, (1, .84, .58), .07, dict(cone=70, parent="TAXI_KF3627")),
@@ -69,8 +69,8 @@ LIGHTS = [
     ("sky_fill_0", "AREA", (0, 7.2, 17), (0, 7.2, 0), 640, (.58, .79, 1.0), (18, 6), dict(diffuse_only=True)),
     ("sky_fill_1", "AREA", (22, 7.2, 17), (22, 7.2, 0), 760, (.62, .80, 1.0), (20, 6), dict(diffuse_only=True)),
     ("sky_fill_2", "AREA", (50, 7.2, 17), (50, 7.2, 0), 1150, (.66, .82, 1.0), (24, 6), dict(diffuse_only=True)),
-    ("facade_far", "AREA", (.6, 4.6, 11.0), (.3, 14, 9.8), 560, (1, .38, .085), (13, 2.0), dict(diffuse_only=True, spread=78)),
-    ("facade_near", "AREA", (0, 9.5, 8.0), (-1, 0, 2.8), 330, (1, .53, .22), (12, 2.5), dict(diffuse_only=True)),
+    ("facade_far", "AREA", (.6, 4.6, 11.0), (.3, 14, 9.8), 470, (1, .62, .33), (13, 2.0), dict(diffuse_only=True, spread=78)),
+    ("facade_near", "AREA", (0, 9.5, 8.0), (-1, 0, 2.8), 300, (1, .66, .40), (12, 2.5), dict(diffuse_only=True)),
 ]
 
 

@@ -395,21 +395,21 @@ def coffee_table(g, m, w, l, h):
     for sx in (-1, 1):
         for sy in (-1, 1):
             g.box((sx * (w / 2 - .045), sy * (l / 2 - .045), h / 2 - .03), (.062, .062, h - .06), f, m, bev=.008)
-            x, y = sx * (w / 2 - .030), sy * (l / 2 - .030)       # brass campaign corners
-            g.box((x, y, h + .0012), (.066, .066, .003), br, m, bev=.001); g.box((sx * (w / 2 + .0012), y, h - .022), (.003, .066, .040), br, m); g.box((x, sy * (l / 2 + .0012), h - .022), (.066, .003, .040), br, m)
-            for q in ((.018, .018), (-.018, .018), (.018, -.018)):
+            x, y = sx * (w / 2 - .049), sy * (l / 2 - .049)       # brass campaign corners
+            g.box((x, y, h + .0012), (.100, .100, .0036), br, m, bev=.0012); g.box((sx * (w / 2 + .0014), sy * (l / 2 - .050), h - .022), (.0036, .100, .046), br, m); g.box((sx * (w / 2 - .050), sy * (l / 2 + .0014), h - .022), (.100, .0036, .046), br, m)
+            for q in ((.034, .034), (-.034, .034), (.034, -.034), (-.034, -.034)):
                 g.lathe([(.0035, .0025), (.0001, .0042)], br, 8, m @ T(x + sx * q[0], y + sy * q[1], h))
 
 
 def tea_tray(g, coll, x, y, z):
     """Turned rosewood tray carrying the scanned tea set, glazed celadon."""
     f = M("rosewood")
-    g.lathe([(.0001, 0), (.165, 0), (.180, .010), (.185, .030), (.177, .031), (.170, .013), (.0001, .010)], f, 64, T(x, y, z))
+    g.lathe([(.0001, 0), (.200, 0), (.218, .010), (.224, .034), (.215, .035), (.206, .013), (.0001, .010)], f, 64, T(x, y, z))
     B = HM @ FL @ T(x, y, z + .0115)
-    prop("tea_set_01", "INT_teapot", coll, B @ T(.040, -.050, 0) @ Rz(200), h=.150, only=("teapot",))
-    for i, (dx, dy, a) in enumerate(((-.095, .075, 40), (-.115, -.020, 150))):
-        prop("tea_set_01", f"INT_teacup{i}", coll, B @ T(dx, dy, 0) @ Rz(a), h=.052, only=("cup_small_01",))
-        g.lathe([(.0001, .0), (.024, .0)], M("curry"), 24, T(x + dx, y + dy, z + .0115 + .040))
+    prop("tea_set_01", "INT_teapot", coll, B @ T(.040, -.050, 0) @ Rz(200), h=.190, only=("teapot",))
+    for i, (dx, dy, a) in enumerate(((-.115, .090, 40), (-.138, -.026, 150))):
+        prop("tea_set_01", f"INT_teacup{i}", coll, B @ T(dx, dy, 0) @ Rz(a), h=.064, only=("cup_small_01",))
+        g.lathe([(.0001, .0), (.029, .0)], M("curry"), 24, T(x + dx, y + dy, z + .0115 + .049))
 
 
 def novel(g, m):
@@ -425,9 +425,9 @@ def shell(coll):
     ox0, ox1 = W.OPENING
     (hr, hl), (ar, al_) = W.HALL_X, W.ARCH_X                  # foyer and arch: right and left ends (interior left is +X)
     win = lambda x: [(x - b, z0 - HZ, x - a, z1 - HZ) for a, z0, b, z1 in W.WINDOWS]
-    SC = (1.96, 3.50, .42, 2.12)                              # lattice screen: y0, y1, z0, z1
+    SC = (1.96, 3.50, .25, 2.12)                              # lattice screen: y0, y1, z0, z1
     g = geo()
-    wall(g, (hl, fy1), (hl, fy0)); wall(g, (hr, fy0), (hr, fy1), [(.92 - fy0, 0, 2.86 - fy0, 2.26)])
+    wall(g, (hl, fy1), (hl, fy0)); wall(g, (hr, fy0), (hr, fy1), [(1.05 - fy0, 0, 2.45 - fy0, 2.26)])
     wall(g, (hl, fy0), (hr, fy0), [(hl - XL, 0, hl - XR, W.DOOR_H - .02)]); wall(g, (hr, fy1), (hl, fy1), [(ar - hr, 0, al_ - hr, 2.32)])
     wall(g, (rx1, ry0), (rx0, ry0), [(rx1 - ox1, 0, rx1 - ox0, 2.35), (rx1 - al_, 0, rx1 - ar, 2.32)])
     wall(g, (lx0, ly1), (lx1, ly1), [(ox0 - lx0, 0, ox1 - lx0, 2.35)])
@@ -462,18 +462,18 @@ def shell(coll):
     w = al_ - ar - .16                                          # stepped fretwork hanging in the foyer arch
     nx, nz = 18, 5
     lattice(g, T((ar + al_) / 2 - w / 2, (fy1 + ry0) / 2, 2.24 - .076 * nz), w, .076 * nz, nx, nz, lambda i, j: (nz - 1 - j) < 2 or (min(i, nx - 1 - i) < 1) or (min(i, nx - 1 - i) < 3 and (nz - 1 - j) < 3), .0095)
-    n2, m2 = 12, 15                                           # the lattice screen with its stepped picture opening
+    n2, m2 = 12, 16                                           # the lattice screen with its stepped picture opening
 
     def screen(i, j):
         a, b = min(i, n2 - 1 - i), min(j, m2 - 1 - j)
         return not (a >= 2 and b >= 2 and (a - 2) + (b - 2) >= 2)
-    lattice(g, frame(Vector(((lx1 + nx0) / 2, SC[1] - .03, SC[2] + .02)), Vector((0, -1, 0)), Vector((1, 0, 0)), Vector((0, 0, 1))), SC[1] - SC[0] - .06, SC[3] - SC[2] - .03, n2, m2, screen, .0095)
+    lattice(g, frame(Vector(((lx1 + nx0) / 2, SC[1] - .03, SC[2] + .02)), Vector((0, -1, 0)), Vector((1, 0, 0)), Vector((0, 0, 1))), SC[1] - SC[0] - .06, SC[3] - SC[2] - .03, n2, m2, screen, .0095, "fretwork")
     for x in (lx1 - .012, nx0 + .012):
-        g.box((x, (SC[0] + SC[1]) / 2, .21), (.024, SC[1] - SC[0], .42), M("rosewood_red"), bev=.004)
+        g.box((x, (SC[0] + SC[1]) / 2, SC[2] / 2), (.024, SC[1] - SC[0], SC[2]), M("rosewood_red"), bev=.004)
         for q in range(3):
             y0 = SC[0] + .06 + q * .49
             sx = -1 if x < 5.45 else 1
-            g.tube([(x + sx * .014, y0, .07), (x + sx * .014, y0 + .42, .07), (x + sx * .014, y0 + .42, .36), (x + sx * .014, y0, .36)], .009, M("rosewood_red"), 6, closed=True)
+            g.tube([(x + sx * .014, y0, .05), (x + sx * .014, y0 + .42, .05), (x + sx * .014, y0 + .42, SC[2] - .05), (x + sx * .014, y0, SC[2] - .05)], .009, M("rosewood_red"), 6, closed=True)
     lattice(g, T(5.03, ly1 - .03, .98), .32, 1.36, 3, 12, lambda i, j: True, .008); g.box((5.19, ly1 - .015, 1.66), (.38, .016, 1.44), dg, bev=.004)
     g.obj("INT_joinery", coll, HM)
 
@@ -506,9 +506,9 @@ CORR = 46.0                                                   # (W.corridor uses
 
 def corridor(coll):
     """The common corridor of the block, running off the right of the foyer on the diagonal: Shot 06 looks straight
-    down it, past the weathered green fire door that stands open at its mouth."""
+    down it from the street."""
     hr = W.HALL_X[0]
-    ya, yb, h, S_ = .92, 2.86, 2.46, 10.5
+    ya, yb, h, S_ = 1.05, 2.45, 2.46, 10.5
     c, s = math.cos(math.radians(CORR)), math.sin(math.radians(CORR))
     A = Vector((hr - .10, ya, 0))
     X_, Y_ = Vector((-s, c, 0)), Vector((c, s, 0))            # along the corridor; across it, left wall to right wall
@@ -552,10 +552,6 @@ def corridor(coll):
     for x in CORR_LAMPS:                                      # opal bulkheads down the middle
         g.lathe([(.150, h), (.152, h - .018), (.140, h - .026)], M("brass"), 28, m @ T(x, wd / 2, 0)); g.lathe([(.138, h - .020), (.130, h - .060), (.085, h - .092), (.0001, h - .102)], M("shade_corridor"), 28, m @ T(x, wd / 2, 0))
     g.obj("INT_corridor", coll, HM)
-    from modules.home import leaf_mesh
-    o = bpy.data.objects.new("INT_corridor_fire_door", leaf_mesh(1.03))
-    o.matrix_world = HM @ T(hr - .125, ya + .05, HZ + .012) @ Rz(90 + W.FIRE)
-    coll.objects.link(o)
 
 
 def window_room(coll):
@@ -563,7 +559,7 @@ def window_room(coll):
     g = geo()
     coffee_table(g, T(3.62, 1.52, 0), .88, 1.10, .42)
     tea_tray(g, coll, 3.70, 1.36, .421)
-    novel(g, T(3.44, 1.74, .4215) @ Rz(-72))
+    novel(g, T(3.36, 1.76, .4215) @ Rz(-66) @ S(1.32))
     g.obj("INT_table", coll, HM)
     g = geo()
     P = [[(2.30 + 2.05 * i / 40, 1.16 + 1.50 * j / 30, .006 + .003 * math.sin(i * .7 + j * .4)) for j in range(31)] for i in range(41)]
@@ -645,13 +641,13 @@ def foyer(coll):
     x, y, z = hw - .155, yc + .07, .862                        # key dish, tin, jade ashtray, lace runner
     P = [[(hw - .30 + .30 * i / 6 - .008, yc - .13 + .36 * j / 10, z + .002 - (.045 if i == 0 else 0)) for j in range(11)] for i in range(7)]
     g.grid(P, M("lacework"), uv=[[(j / 10, .35 + .65 * (1 - i / 6)) for j in range(11)] for i in range(7)])
-    g.lathe([(.0001, .004), (.045, .004), (.080, .020), (.086, .026), (.080, .023), (.044, .009), (.0001, .008)], M("porcelain"), 36, T(x, y - .20, z + .002))
+    g.lathe([(.0001, .004), (.045, .004), (.080, .020), (.086, .026), (.080, .023), (.044, .009), (.0001, .008)], M("porcelain"), 36, T(x - .02, y + .12, z + .002))
     for a in (20, 75, 160):
-        k = T(x + .01, y - .20, z + .014) @ Rz(a)
+        k = T(x - .01, y + .12, z + .014) @ Rz(a)
         g.tube([(.010 * math.cos(q), .010 * math.sin(q), 0) for q in np.linspace(0, 6.283, 14, endpoint=False)], .0018, M("brass"), 5, closed=True, M=k @ T(-.02, 0, 0)); g.box((.012, 0, 0), (.045, .004, .0025), M("brass"), k); g.box((.030, .004, 0), (.008, .006, .0022), M("brass"), k)
-    g.lathe([(.0001, 0), (.058, 0), (.060, .004), (.060, .108), (.062, .110), (.062, .128), (.055, .134), (.008, .136), (.010, .146), (.0001, .148)], M("porcelain_b"), 48, T(x, y + .02, z + .003))
-    g.lathe([(.0001, .006), (.040, .006), (.056, .026), (.060, .030), (.052, .030), (.038, .012), (.0001, .011)], M("jade_glass"), 24, T(x - .01, y - .06, z + .003))
-    ux, uy = hw - .145, 1.625                                   # straight porcelain cylinder for the umbrella
+    g.lathe([(.0001, 0), (.058, 0), (.060, .004), (.060, .108), (.062, .110), (.062, .128), (.055, .134), (.008, .136), (.010, .146), (.0001, .148)], M("porcelain_b"), 48, T(x + .055, y - .19, z + .003) @ S(.86))
+    g.lathe([(.0001, .006), (.040, .006), (.056, .026), (.060, .030), (.052, .030), (.038, .012), (.0001, .011)], M("jade_glass"), 24, T(x - .045, y - .10, z + .003))
+    ux, uy = hw - .355, 1.605                                   # straight porcelain cylinder for the umbrella
     g.lathe([(.0001, .02), (.092, .02), (.098, 0), (.104, .004), (.104, .030), (.101, .040), (.101, .515), (.107, .525), (.107, .545), (.098, .548), (.094, .53), (.094, .05), (.0001, .04)], M("porcelain_c"), 56, T(ux, uy, 0))
     g.tube([(ux - .02, uy + .02, .04), (ux + .02, uy + .01, .60), (ux + .030, uy + .005, .78)], .006, M("lamp_black"), 8); g.tube(sp([(ux + .030, uy + .005, .74), (ux + .032, uy + .004, .86), (ux + .026, uy - .012, .900), (ux + .010, uy - .036, .915), (ux - .006, uy - .058, .900), (ux - .012, uy - .068, .868)]), .0095, M("lamp_black"), 12)
     P = []
@@ -675,7 +671,7 @@ def rear_room(coll):
     g.grid(P, M("lacework"), uv=[[(i / 12, 1 - .7 * j / 8) for j in range(9)] for i in range(13)])
     ginger_jar(g, 1.86, 3.86, .784, .30); radio(g, T(1.47, 3.87, .784) @ Rz(180))
     scroll(g, frame(Vector((1.64, ry0 + .004, 1.62)), Vector((-1, 0, 0)), Vector((0, -1, 0)), Vector((0, 0, 1))), .72, .50, "landscape")
-    m = T(1.44, 4.62, 0) @ Rz(205)                             # cane chair with a floral cushion
+    m = T(1.40, 5.50, 0) @ Rz(222)                             # cane chair with a floral cushion
     bent_chair(g, m)
     pts = [[(x, y, .47 + .045 * max(0, (1 - abs(x / .18) ** 3) * (1 - abs(y / .18) ** 3)) ** .5) for y in np.linspace(-.18, .18, 9)] for x in np.linspace(-.18, .18, 9)]
     g.grid(pts, M("fabric"), uv=[[(p[0], p[1]) for p in r] for r in pts], M=m)
@@ -708,14 +704,14 @@ def rear_room(coll):
     hb = ZW + .02 - .904
     g.quad((rx0 + .006, y0 - .02, .904), (rx0 + .006, y1, .904), (rx0 + .006, y1, ZW + .02), (rx0 + .006, y0 - .02, ZW + .02), M("mosaic_green"), ((0, 0), (y1 - y0, 0), (y1 - y0, hb), (0, hb)))
     g.quad((xf - .02, y0 - .014, .904), (rx0, y0 - .014, .904), (rx0, y0 - .014, ZW + .02), (xf - .02, y0 - .014, ZW + .02), M("mosaic_green"), ((0, 0), (.6, 0), (.6, hb), (0, hb)))
-    V = T(rx0 + .175, y0 + .62, ZW) @ Rz(90)                  # wall units: reeded glass doors, then an open shelf of tins
-    cabinet(g, V, 1.24, .35, .80, [(1.0, "ggg")], legs=0.0, top=.012)
+    V = T(rx0 + .175, y0 + .38, ZW) @ Rz(90)                  # wall units: reeded glass doors, then an open shelf of tins
+    cabinet(g, V, .76, .35, .80, [(1.0, "gg")], legs=0.0, top=.012)
     for z in (ZW + .03, ZW + .36, ZW + .78):
-        g.box((rx0 + .165, y0 + 1.95, z), (.33, 1.42, .026), rw, bev=.004)
+        g.box((rx0 + .165, y0 + 1.72, z), (.33, 1.88, .026), rw, bev=.004)
     g.box((rx0 + .165, y0 + 2.66, ZW + .41), (.33, .026, .78), rw, bev=.004)
-    for q_, (yy, r, h, c) in enumerate(((1.42, .062, .17, "stainless"), (1.94, .056, .15, "enamel_cream"), (2.30, .06, .16, "stainless"))):
+    for q_, (yy, r, h, c) in enumerate(((.88, .064, .18, "stainless"), (1.30, .056, .15, "enamel_cream"), (1.62, .06, .16, "stainless"), (2.30, .06, .16, "stainless"))):
         g.lathe([(.0001, 0), (r, 0), (r, h), (r * 1.04, h + .006), (r * 1.04, h + .026), (.0001, h + .032)], M(c), 28, T(rx0 + .17, y0 + yy, ZW + .044))
-    for yy, w_, h_ in ((1.68, .24, .17), (2.12, .16, .13)):
+    for yy, w_, h_ in ((1.09, .22, .17), (1.94, .24, .17)):
         g.box((rx0 + .18, y0 + yy, ZW + .044 + h_ / 2), (.17, w_, h_), M("tin_floral"), bev=.012); g.box((rx0 + .18, y0 + yy, ZW + .044 + h_), (.176, w_ + .006, .02), M("tin_floral"), bev=.006)
     g.box((rx0 + .270, y0 + .74, ZW - .012), (.062, 1.26, .024), M("enamel_cream"), bev=.004); g.box((rx0 + .270, y0 + .74, ZW - .028), (.040, 1.18, .012), M("tube_kitchen"))      # strip lamp under the wall units (L_kitchen_strip)
     # hanging rail: pans, skimmer, ladle, towel
@@ -726,18 +722,25 @@ def rear_room(coll):
 
     def hook(yy):
         g.tube([(xr, y0 + yy, zr + .008), (xr + .008, y0 + yy, zr), (xr + .004, y0 + yy, zr - .03), (xr + .014, y0 + yy, zr - .038), (xr + .018, y0 + yy, zr - .028)], .0024, br, 6)
-    for yy in (.24, .46, .70, .88, 1.05, 1.30):
+    for yy in (.17, .40, .66, .80, .97, 1.30):
         hook(yy)
-    prop("brass_pan_01", "INT_pan", coll, HM @ FL @ T(xr + .004, y0 + .46, zr - .05) @ Rz(90) @ Rx(90) @ T(0, -.225, 0), w=.23)
-    prop("brass_pan_01", "INT_pan_small", coll, HM @ FL @ T(xr + .004, y0 + .24, zr - .05) @ Rz(90) @ Rx(90) @ T(0, -.175, 0), w=.16)
-    g.lathe([(.0001, .022), (.030, .018), (.050, .004), (.053, .002), (.050, .0), (.028, .013), (.0001, .017)], st, 28, T(xr + .004, y0 + .70, zr - .28) @ Ry(90)); g.cyl((xr + .006, y0 + .70, zr - .235), (xr + .010, y0 + .70, zr - .036), .0042, st, 8)
-    for i in range(9):
-        a = i * .7
-        g.lathe([(.0036, .0), (.0001, .0004)], M("trim_black"), 6, T(xr + .0215 - .010 * (i % 3) / 2, y0 + .70 + .026 * math.cos(a), zr - .28 + .026 * math.sin(a)) @ Ry(90))
-    P = [[(xr + .012 + .010 * math.sin(i * .9), y0 + .82 + .19 * i / 12, zr - .035 - (.36 + .02 * math.sin(i)) * j / 12) for j in range(13)] for i in range(13)]
+    ir = M("cast_iron")                                       # iron wok, black with seasoning, hung by its loop with the hollow to the room
+    w = T(xr + .012, y0 + .40, zr - .205) @ Ry(90)
+    g.lathe([(.0001, -.052), (.045, -.047), (.090, -.030), (.125, -.004), (.146, .024), (.150, .026), (.149, .021), (.128, -.009), (.092, -.036), (.046, -.053), (.0001, -.058)], ir, 56, w)
+    g.tube(sp([(xr + .036, y0 + .40 - .022, zr - .060), (xr + .036, y0 + .40 - .020, zr - .036), (xr + .034, y0 + .40, zr - .028), (xr + .036, y0 + .40 + .020, zr - .036), (xr + .036, y0 + .40 + .022, zr - .060)]), .0050, ir, 8)
+    g.lathe([(.0001, 0), (.016, 0), (.017, .010), (.010, .030), (.008, .13), (.011, .20), (.0001, .204)], M("bamboo"), 14, T(xr + .010, y0 + .17, zr - .26)); g.box((xr + .010, y0 + .17, zr - .30), (.012, .060, .10), M("bamboo"), bev=.004)      # rice paddle
+    y_ = y0 + .66                                             # perforated skimmer
+    k_ = T(xr + .010, y_, zr - .345) @ Ry(90)
+    g.lathe([(.0001, -.016), (.030, -.012), (.055, .000), (.064, .010), (.067, .010), (.064, .006), (.056, -.004), (.030, -.0165), (.0001, -.020)], st, 40, k_)
+    for q, n in ((0, 1), (.017, 7), (.034, 13), (.050, 19)):
+        for a in range(n):
+            t = a * 2 * math.pi / n
+            g.lathe([(.0040, .0), (.0001, .0003)], M("trim_black"), 8, k_ @ T(q * math.cos(t), q * math.sin(t), -.0150 + .0145 * (q / .055) ** 2 + .0010))
+    g.tube([(xr + .018, y_, zr - .282), (xr + .012, y_, zr - .20), (xr + .008, y_, zr - .035)], [.0050, .0042, .0036], st, 10)
+    P = [[(xr + .012 + .011 * math.sin(i * .9) + .004 * math.sin(j * .6), y0 + .78 + .21 * i / 16 + .008 * math.sin(j * .5) * (i - 8) / 8, zr - .035 - (.40 + .015 * math.sin(i * .7)) * j / 20 - .030 * math.sin(math.pi * i / 16) * (1 - j / 20)) for j in range(21)] for i in range(17)]
     g.grid(P, M("cotton_towel"))
-    for j in (9, 10):
-        g.tube([(p[j][0] + .002, p[j][1], p[j][2]) for p in P], .0022, M("taxi_red"), 4)
+    for j in (11, 12, 14, 16, 17):                            # woven stripes
+        g.grid([[(p[j][0] + .0012, p[j][1], p[j][2] + d) for d in (.0045, -.0045)] for p in P], M("taxi_red" if j in (12, 14, 16) else "seat_blue"))
     # counter: stock pots, chopsticks, soy crock, rice bowl
     zc = .904
     cx = rx0 + .35

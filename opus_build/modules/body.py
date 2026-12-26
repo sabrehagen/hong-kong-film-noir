@@ -42,8 +42,8 @@ def boot(side):
         d = r - c
         d[:, 2] = 0
         d /= np.linalg.norm(d, axis=1, keepdims=True)
-        return r + d * (amp * np.tanh(5 * np.sin(ang * 27)))[:, None]
-    P = [lug(.98, lambda p: toe(p), .0), lug(1.035, lambda p: .002 + toe(p), .0046), lug(1.056, lambda p: .016 + toe(p), .0046), lug(1.060, lambda p: .0205 + toe(p), .0010), lug(1.064, lambda p: .024 + toe(p), .0),
+        return r + d * (amp * np.tanh(5 * np.sin(ang * 21)))[:, None]
+    P = [lug(.98, lambda p: toe(p), .0), lug(1.050, lambda p: .002 + toe(p), .0085), lug(1.078, lambda p: .016 + toe(p), .0085), lug(1.072, lambda p: .0205 + toe(p), .0014), lug(1.070, lambda p: .024 + toe(p), .0),
          lug(1.066, lambda p: .029 + toe(p), .0), lug(1.050, lambda p: .0335 + toe(p), .0), lug(.99, lambda p: .035 + toe(p), .0)]
     g.grid(np.array(P).transpose(1, 0, 2), Rb, closed_u=True)
     st = np.array(ring(1.035, lambda p: .0352 + toe(p)))
@@ -89,7 +89,13 @@ def boot(side):
         Q = Q + d * off
         g.grid(Q, m)
         edge = [tuple(p) for p in Q[:, -1]]
-        g.tube(edge, .0010, m, 5)
+        g.tube(edge, .0017, m, 6)
+        nrm = (Q - c) / np.linalg.norm(Q - c, axis=2, keepdims=True)
+        for q_ in (.62, .84):                                 # twin-needle seam along the free edge, stitch by stitch
+            ln_ = Q[:, -2] * (1 - q_) + Q[:, -1] * q_ + nrm[:, -1] * .0010
+            dn = [ln_[a] * (1 - t) + ln_[a + 1] * t for a in range(len(ln_) - 1) for t in (0, .5)]
+            for a_, b_ in zip(dn[::2], dn[1::2]):
+                g.tube([a_, a_ * .25 + b_ * .75], .00085, M("stitch"), 4)
     ti = int(np.argmax([p[1] for p in rim]))
     overlay(ti - 24, ti + 25, 0, 6, B, .0040)
     overlay(ti - 21, ti + 22, 5, 12, B, .0021)               # stitched toe cap over the vamp
@@ -121,13 +127,13 @@ def boot(side):
         y, z = inst(t)
         y2, z2 = inst(min(1, t + .13))
         for sg in (-1, 1):
-            g.tube([(sg * .027, y, z - .001), (sg * .013, y * .55 + y2 * .45, z * .5 + z2 * .5 + .0085), (-sg * .013, y * .35 + y2 * .65, (z + z2) / 2 + .0095), (-sg * .027, y2, z2 - .001)], .0027, Lc, 8)
-            g.lathe([(.0044, -.0002), (.0042, .0016), (.0032, .0022), (.0022, .0014), (.0020, -.001)], M("eyelet"), 14, T(sg * .0285, y, z - .0002))
-        g.tube([(-.027, y, z), (-.01, y - .001, z + .0078), (.01, y - .001, z + .0078), (.027, y, z)], .0027, Lc, 8)
+            g.tube([(sg * .027, y, z - .001), (sg * .013, y * .55 + y2 * .45, z * .5 + z2 * .5 + .0085), (-sg * .013, y * .35 + y2 * .65, (z + z2) / 2 + .0095), (-sg * .027, y2, z2 - .001)], .0032, Lc, 8)
+            g.lathe([(.0060, -.0004), (.0058, .0020), (.0044, .0030), (.0030, .0020), (.0026, -.001)], M("eyelet"), 18, T(sg * .0290, y, z + .0002)); g.tube([(sg * .0335, y + .003, z - .003), (sg * .0300, y + .002, z + .0040), (sg * .0245, y, z + .0052), (sg * .0215, y - .001, z + .0030)], .0016, M("eyelet"), 6)
+        g.tube([(-.027, y, z), (-.01, y - .001, z + .0078), (.01, y - .001, z + .0078), (.027, y, z)], .0032, Lc, 8)
     y, z = inst(.96)
     for sg in (-1, 1):                                       # bow and tails
-        g.tube([(0, y, z + .011), (sg * .018, y + .010, z + .017), (sg * .034, y + .004, z + .008), (sg * .022, y - .006, z + .010), (0, y, z + .011)], .0027, Lc, 8)
-        g.tube([(0, y, z + .011), (sg * .012, y + .020, z + .010), (sg * .020, y + .040, z - .004)], .0027, Lc, 8)
+        g.tube([(0, y, z + .011), (sg * .018, y + .010, z + .017), (sg * .034, y + .004, z + .008), (sg * .022, y - .006, z + .010), (0, y, z + .011)], .0032, Lc, 8)
+        g.tube([(0, y, z + .011), (sg * .012, y + .020, z + .010), (sg * .020, y + .040, z - .004)], .0032, Lc, 8)
     sh = []                                                   # high shaft with a padded, quilted collar
     for i in range(40):
         a = 2 * math.pi * i / 40
@@ -146,7 +152,7 @@ def boot(side):
 
 
 NA, NZ = 132, 224                                         # columns round the leg, rows up it
-CUFF = {-1: .128, 1: .108}                                # hem height at rest: both boots show laces, tongue and collar
+CUFF = {-1: .158, 1: .140}                                # hem height at rest: both boots show laces, tongue and collar
 KNEE = .52                                                # rest-pose knee height above the sole
 
 
@@ -156,7 +162,7 @@ def creases(seed, n=64):
     r = random.Random(int(seed * 100))
     F = []
     for _ in range(int(n * .40)):                             # stacked on the boot, never quite level, never all the way round
-        F.append((r.uniform(0, 6.283), r.uniform(.125, .33) ** 1.0, r.gauss(0, .30), r.uniform(.05, .13), r.uniform(.0060, .0115), r.uniform(.0050, .0125)))
+        F.append((r.uniform(0, 6.283), r.uniform(.160, .36) ** 1.0, r.gauss(0, .30), r.uniform(.05, .13), r.uniform(.0060, .0115), r.uniform(.0050, .0125)))
     for _ in range(int(n * .32)):                             # drag lines, steep, spiralling off the knee
         up = r.random() < .55
         F.append((r.uniform(0, 6.283), r.uniform(.58, .84) if up else r.uniform(.30, .47), r.choice((-1, 1)) * r.uniform(.55, 1.25), r.uniform(.09, .22), r.uniform(.0085, .0170), r.uniform(.0045, .0105)))
@@ -338,6 +344,14 @@ def animate(coll):
         F = p["feet"][side]
         boots = [Matrix.Translation((x, y, z + .004)) @ Rz(math.degrees(h) - 90) @ T(0, -.062, 0) for x, y, z, h, t in F]
         boots = [m @ T(0, .20, 0) @ Rx(-float(q)) @ T(0, -.20, 0) for m, q in zip(boots, p["pitch"][side])]
+        for i, m in enumerate(boots):                         # rolling over the ball of the foot must not press toe or heel through the floor
+            up = 0.0
+            for pt in ((0, .314, .010), (0, .285, .004), (0, .0, .0), (.045, .24, .0), (-.045, .24, .0)):
+                q = m @ Vector(pt)
+                d_ = gait.ground_z(q.x, q.y) + .0025 - q.z
+                up = max(up, d_ if d_ < .035 else 0.0)
+            if up:
+                boots[i] = Matrix.Translation((0, 0, up)) @ m
         ank = np.array([m @ Vector((0, .062, .09)) for m in boots])
         hd = B[:, 2]
         hip = p["hip"] + np.stack([np.sin(hd) * gait.HIP_HW * side, -np.cos(hd) * gait.HIP_HW * side, 0 * hd], 1)
