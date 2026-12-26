@@ -241,7 +241,7 @@ def build(coll):
             t = i / 8
             w = .30 * math.sin(math.pi * t ** .8) * (1 - .25 * t)
             P.append([(t - .5, w * q, .06 * (abs(q) ** 1.5) + .05 * math.sin(t * 4)) for q in (-1, -.5, 0, .5, 1)])
-        lf.grid(P, m, M=T(x, y, z) @ Rz(rz) @ Rx(r.uniform(-8, 8)) @ T() @ __import__("mathutils").Matrix.Scale(s, 4))
+        lf.grid(P, m, M=T(x, y, z) @ Rz(rz) @ Rx(r.uniform(-8, 8)) @ T() @ __import__("mathutils").Matrix.Scale(s, 4), uv=[[(i / 8, (q + 1) / 2) for q in (-1, -.5, 0, .5, 1)] for i in range(9)])
         lf.tube([(x + math.cos(math.radians(rz)) * s * k, y + math.sin(math.radians(rz)) * s * k, z + .002) for k in (-.5, -.62, -.72)], .0012, m, 5)
     Y, B = M("leaf_y"), M("leaf_b")
     for px, py, rz, s, m, z in ((388, 132, 60, .066, Y, -.085), (366, 212, 118, .088, B, -.085), (1198, 212, 158, .075, B, -.10), (1524, 208, 170, .064, Y, -.10),

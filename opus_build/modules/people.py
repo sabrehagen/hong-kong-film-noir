@@ -168,7 +168,7 @@ def drapes(seed, hem, pack, stride=0.0):
     return cloth.drape(poses, hem, r.uniform(-.9, .9), r.uniform(-9, 9), r.uniform(-.022, .022), bool(pack), r.uniform(.35, .9), GAIT // POSES)
 
 
-def crisp(P, seed, pack, amp=1.0):
+def crisp(P, seed, pack, amp=.55):
     """A closer look at a simulated sheet: twice the grid, then what the solver was too coarse for. Folds fan out under
     tension from the shoulder points, the lifted elbow and the pack straps, and the film keeps the creases it was packed with."""
     def fine(A, closed):                                      # Catmull-Rom midpoints along axis 0
@@ -449,7 +449,7 @@ def vendor(seed=5, look=(24, -14, 5), arms=(((.30, .16, -.94), (.34, -.20, -.92)
         P[1:-1] = (P[:-2] + 2 * P[1:-1] + P[2:]) / 4
     tg = np.gradient(P, axis=0); tg /= np.linalg.norm(tg, axis=1, keepdims=True)
     out_ = P - np.array((-.012, 0, 0)); out_[:, 2] = 0; out_ /= np.linalg.norm(out_, axis=1, keepdims=True); bi = np.cross(tg, out_)
-    g.grid([[tuple(p + (o * math.cos(q) * (1 - .35 * max(0, (i - 44) / 16)) + b * math.sin(q) * (1 + .7 * max(0, (i - 44) / 16))) * (.0150 + .0030 * math.sin(5 * q + i * .55))) for q in np.linspace(0, 2 * math.pi, 16, endpoint=False)] for i, (p, o, b) in enumerate(zip(P, out_, bi))], M("cotton_towel"), closed_v=True)
+    g.grid([[tuple(p + (o * math.cos(q) * (1 - .35 * max(0, (i - 44) / 16)) + b * math.sin(q) * (1 + .7 * max(0, (i - 44) / 16))) * (.0150 + .0030 * math.sin(5 * q + i * .55))) for q in np.linspace(0, 2 * math.pi, 16, endpoint=False)] for i, (p, o, b) in enumerate(zip(P, out_, bi))], M("neck_towel"), closed_v=True)
     g.lathe([(.056, 1.425), (.060, 1.485), (.054, 1.535)], M("skin"), 24)
     head(g, Z, hair, seed, *look, neat=True)
     bend = T(0, 0, .95) @ Rx(3.5) @ Ry(lean) @ T(0, 0, -.95)      # bowed over the counter from the waist
@@ -523,9 +523,9 @@ def build(coll):
         placed.append((still(x, y), bool(umb)))
         person(kind, x, y, h, umb, s, **k)
     # near stall queue: the Shot 05 trio, seen from the front three-quarter in Shot 06
-    fixed("dark_pack", 2.90, 2.78, -52, "umb_plaid", 1.0, tilt=(-.16, .10), lift=-.03)
-    fixed("olive", 3.58, 2.99, -66, None, .97)
-    fixed("black_pack", 4.36, 3.35, -58, "umb_black", 1.02, tilt=(-.06, .16), lift=-.05)
+    fixed("dark_pack", 2.84, 2.80, -44, "umb_plaid", 1.0, tilt=(-.16, .10), lift=-.03)
+    fixed("olive", 3.52, 3.09, -58, None, .97)
+    fixed("black_pack", 4.36, 3.27, -74, "umb_black", 1.02, tilt=(-.06, .16), lift=-.05)
     vms = {"near": vendor(5).mesh("vendor_near", 50), "far": vendor(1, (21, -18, 4), shirt="shirt_work").mesh("vendor_far", 50), "chestnut": vendor(3, (18, 10, -4), shirt="shirt_check").mesh("vendor_chestnut", 50)}
     for nm, x, y, h in (("near", 4.30, 1.13, 152), ("far", -5.62, 12.45, -96), ("chestnut", 11.75, 1.40, 120)):
         vm = vms[nm]

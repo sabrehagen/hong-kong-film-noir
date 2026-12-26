@@ -30,7 +30,7 @@ def merge(parts):
         for k in out["boot_pos"]:
             out["boot_pos"][k] += p["boot_pos"][k]
         out["hit"] |= p["hit"]
-        for k in ("fly_moved", "strip_frames"):
+        for k in ("fly_moved", "strip_frames", "sway"):
             out[k] += p[k]
         for k in ("leg_hit", "door_hit", "door_leg", "fly_seen", "strip_seen"):
             for q, f in p[k].items():
@@ -183,17 +183,18 @@ def run(fa, fb):
             and not o.name.startswith(("INT_floors", "INT_rug", "INT_viewer_chair", "INT_footstool", "INT_nook", "STALL_near_tarp"))]
     F_ = [(o.name, *bvh(o, o.matrix_world)) for o in FURN]
     EARTH = [bvh(o, o.matrix_world)[0] for o in obs if o.type == "MESH" and o.name.startswith(("ROAD_asphalt", "PAVE_", "KERB_", "INT_floors"))]      # the real ground: a stowed set is out of sight only if these stand before it
-    door_ = [o for o in obs if o.type == "MESH" and o.name.startswith(("DOOR_", "HALL_"))]
+    door_ = [o for o in obs if o.type == "MESH" and (o.name.startswith("DOOR_") or rides(o))]      # the leaf, and every set piece with whatever stands on it
     trousers = [o for o in body if "trouser" in o.name]
     flown = [(o, W.FLOWN.get(rides(o), W.SETS)) for o in obs if o.type == "MESH" and rides(o)]      # set pieces may only move while the camera cannot see them
     fly_z, fly_seen, fly_moved, strip_seen, strip_frames = {}, {}, 0, {}, 0
     STRIP = [Vector((*W.home(x, W.PORCH + .06, 0)[:2], z)) for x in np.linspace(W.DOOR_X[0] + .03, W.JAMB - W.LEAF - .03, 14) for z in np.linspace(W.HALL_Z + .04, W.HALL_Z + W.DOOR_H - .06, 24)]      # gap beside the shut door
     SIGHT = EARTH + [tr for _, tr, _, _ in F_]
-    hit_, leg_hit, door_hit, door_leg = set(), {}, {}, {}
+    hit_, leg_hit, door_hit, door_leg, sway = set(), {}, {}, {}, 0
     for f in range(max(1, fa - 1), fb + 1):
         scene.frame_set(f)
         if f < fa:                                         # the frame before the slice only primes the motion checks
             was = np.array([o.matrix_world for o in movers])
+            fly_z = {o.name: o.matrix_world.translation.z for o, _ in flown}      # a piece already moving at the seam is counted too
             continue
         dg = bpy.context.evaluated_depsgraph_get()
         cam = scene.camera.matrix_world.translation
@@ -291,18 +292,19 @@ def run(fa, fb):
         mk = np.minimum(W.KERB_F - A[veh][:, K // 4], -A[veh][:, 3 * K // 4] - W.KERB_N)
         b_kerb = low_(b_kerb, mk.min(), f"{own[veh[int(mk.argmin())]]} f{f}")
         for o, u in umb:
-            if f > 1 and not any("walk" in c.name for c in o.children):
-                continue                                          # standing figures need one test
+            if f > 1 and f % 8 and not any("walk" in c.name for c in o.children):
+                continue                                          # people waiting sway by a degree or so over seconds: every eighth frame follows that
             w, t = u.matrix_world.translation, None
             for n, tr, lo, hi in T_:
                 if lo[0] - .7 < w.x < hi[0] + .7 and lo[1] - .7 < w.y < hi[1] + .7 and lo[2] < w.z + .4 and hi[2] > w.z - .3:
                     t = t or bvh_moving(u, u.matrix_world)
                     if t.overlap(tr):
                         hit_.add((u.name, n))
+            sway += 1
         swing_ = W.DOOR["open_start"] - 1 <= f <= W.DOOR["open_peak"] + 22 or W.DOOR["close_start"] - 1 <= f <= W.DOOR["close_end"] + 12
         leaf_, wall_ = swing_ or f % 60 == 1 or 495 < f < 640 or 1420 < f < 1560, 395 < f < 475 or 540 < f < 645 or 1395 < f < 1725
         rail_ = W.RAIL_IN[0] - 2 <= f <= 1397                  # the guard rail stands on the pavement he walks from the moment it comes in
-        D_ = [(d.name, bvh_moving(d, d.matrix_world)) for d in door_ if (wall_ or rail_ and d.name == "HALL_guardrail" if d.name.startswith("HALL_") else leaf_)]
+        D_ = [(d.name, bvh_moving(d, d.matrix_world)) for d in door_ if (wall_ or rail_ and rides(d) == "HALL_guardrail" if rides(d) else leaf_)]
         if swing_:
             for n, t in D_:
                 for q, tq in D_:                              # the leaf must clear the flown partition while both move
@@ -331,7 +333,7 @@ def run(fa, fb):
                         door_leg.setdefault((o.name, n), f)
     pack = dict(best=best, b_solid=b_solid, b_can=b_can, b_kerb=b_kerb, tight=tight, worst=worst, axle=axle, yaw=yaw, steer=steer, hip_gap=hip_gap, knee_gap=knee_gap, jump=jump, legs=legs, snap=snap,
                 boot_pos=boot_pos, hit=hit_, leg_hit=leg_hit, door_hit=door_hit, door_leg=door_leg, fly_seen=fly_seen, fly_moved=fly_moved, strip_seen=strip_seen, strip_frames=strip_frames, flown_names=sorted({o.name for o, _ in flown}), cars=[o.name for o in cars],
-                counts=dict(vehicles=len(veh), parked_scooters=int((kind == "parked").sum()), pedestrians=len(ppl), umbrellas=len(can)), label={k: LABEL[k] for k in RULE}, rule=RULE,
+                sway=sway, counts=dict(vehicles=len(veh), parked_scooters=int((kind == "parked").sum()), pedestrians=len(ppl), umbrellas=len(can)), label={k: LABEL[k] for k in RULE}, rule=RULE,
                 base={o.name: (wheels[o.name][0].matrix_basis.translation.x - wheels[o.name][2].matrix_basis.translation.x) if wheels[o.name][0] else None for o in cars})
     return pack
 

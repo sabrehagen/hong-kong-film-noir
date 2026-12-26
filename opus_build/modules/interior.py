@@ -174,11 +174,29 @@ def sconce(g, m):
     g.grid(P, M("shade_flute"), M=m @ T(0, -.205, 0), uv=[[(i / 48, j / 8) for j in range(9)] for i in range(49)])
 
 
+BULBS, SHADES = [], []
+
+
+def lamp_bulbs(coll, name):
+    """Glass shades and frosted bulbs of the sconces drawn since the last call. The light itself is core/rig.py's, and thin
+    glass does not stop it: neither casts a shadow, so the wall glows around the fixture and not only under its mouth."""
+    g = geo()
+    for P, m, uv in SHADES:
+        g.grid(P, M("shade_flute"), M=m, uv=uv)
+    SHADES.clear()
+    for m in BULBS:
+        g.lathe([(.0001, -.036), (.016, -.031), (.0255, -.015), (.0275, .002), (.022, .020), (.013, .036), (.012, .050)], M("lamp_core"), 24, m)
+    BULBS.clear()
+    o = g.obj(name, coll, HM)
+    o.visible_shadow = o.visible_diffuse = False
+
+
 def sconce_down(g, m):
     """Swan neck rising off an oval plate and turning over; the scalloped bell hangs mouth down."""
     br = M("brass")
     g.lathe([(.056, 0), (.056, .006), (.050, .012), (.036, .016), (.026, .028), (.0001, .030)], br, 32, m @ Rx(90) @ S(1, 1.75, 1))
     g.tube(sp([(0, -.022, 0), (0, -.060, .010), (0, -.085, .060), (0, -.115, .118), (0, -.160, .132), (0, -.198, .108), (0, -.205, .060)]), .0088, br, 10, M=m)
+    BULBS.append(m @ T(0, -.205, -.052))                      # the lamp itself: visible through the glass, never in the way of its own light
     g.lathe([(.0001, .072), (.015, .070), (.022, .056), (.030, .046), (.034, .030), (.030, .022)], br, 24, m @ T(0, -.205, 0))
     P = []
     for i in range(121):
@@ -189,7 +207,7 @@ def sconce_down(g, m):
             fl = 1 + (.050 + .050 * max(0, t - .7) / .3) * math.cos(10 * a) * min(1, t * 4)
             row.append((rr * fl * math.cos(a), rr * fl * math.sin(a), .034 - .150 * t - .008 * max(0, t - .8) / .2 * math.cos(10 * a)))
         P.append(row)
-    g.grid(P, M("shade_flute"), M=m @ T(0, -.205, 0), uv=[[(i / 120, j / 15) for j in range(16)] for i in range(121)])
+    SHADES.append((P, m @ T(0, -.205, 0), [[(i / 120, j / 15) for j in range(16)] for i in range(121)]))
 
 
 def globe(g, x, y, z, r=.115):
@@ -621,6 +639,8 @@ def window_room(coll):
     scroll(g, frame(Vector((lx1 - .004, 1.22, 1.55)), Vector((0, -1, 0)), Vector((1, 0, 0)), Vector((0, 0, 1))), .56, 1.02, "scroll")
     sconce_down(g, T(4.80, ly1, 1.80))
     g.obj("INT_window_room", coll, HM)
+    if BULBS:
+        lamp_bulbs(coll, "INT_living_lamp")
     g = geo()
     for x, y, w, d, h in ((3.86, .52, .44, .40, .56), (1.88, .56, .52, .42, .84)):
         g.box((x, y, h - .012), (w, d, .024), M("rosewood"), bev=.006); g.box((x, y, h - .075), (w - .05, d - .05, .10), M("rosewood"), bev=.004); g.box((x, y, .18), (w - .08, d - .08, .018), M("rosewood"), bev=.004)
@@ -714,6 +734,7 @@ def foyer(coll):
     plaque(g, T(-1.715, W.FOYER[0] + .012, 1.60) @ Rz(180), "fu", .215)      # beside the wide opening
     globe(g, .36, 1.95, 2.24)
     g.obj("INT_foyer_lights", coll, HM)
+    lamp_bulbs(coll, "INT_foyer_lamp")
 
 
 def rear_room(coll):
@@ -834,13 +855,9 @@ def rear_room(coll):
     g.lathe([(.056, .097), (.056, .110), (.046, .113), (.0001, .113)], M("cast_iron"), 28, m)
     for i in range(4):
         g.box((0, 0, .121), (.21, .010, .010), M("cast_iron"), m @ Rz(45 * i + 22), bev=.002)
-    rf = random.Random(21)
-    for i in range(30):                                       # wispy tongues: two crossed blades each, leaning out
-        a = 2 * math.pi * i / 30
-        h_, lean = rf.uniform(.018, .034), rf.uniform(28, 52)
-        for tw in (0, 90):
-            P = [[(q_ * .0052 * math.sin(math.pi * min(1, .10 + t * .90)) ** .8 * (1 - .35 * t), .0025 * math.sin(6 * t + i), h_ * t) for q_ in (-1, 0, 1)] for t in np.linspace(0, 1, 8)]
-            g.grid(P, M("flame_blue"), M=m @ T(.054 * math.cos(a), .054 * math.sin(a), .109) @ Rz(math.degrees(a)) @ Ry(lean) @ Rz(tw), uv=[[(q_ / 2, t) for q_ in range(3)] for t in np.linspace(0, 1, 8)])
+    for q_, (r0, r1, h_) in enumerate(((.055, .069, .024), (.048, .058, .018))):      # two soft skirts of flame
+        P = [[((r0 + (r1 - r0) * t ** .7) * math.cos(a), (r0 + (r1 - r0) * t ** .7) * math.sin(a), .108 + h_ * t) for t in np.linspace(0, 1, 10)] for a in np.linspace(0, 2 * math.pi, 145)]
+        g.grid(P, M("flame_blue"), M=m, uv=[[(i / 144 + .13 * q_, t) for t in np.linspace(0, 1, 10)] for i in range(145)])
     pb, pc_ = M("porcelain_b"), M("porcelain_c")
     for q_, (dy, rr) in enumerate(((0, 1.0), (.0, .97))):      # rice bowls stacked by the ring
         g.lathe([(.0001, .010), (.036, .010), (.036, 0), (.041, 0), (.074, .036), (.094, .076), (.0965, .080), (.090, .078), (.068, .038), (.0001, .018)], pc_, 72, T(cx + .10, W.STOVE_Y + .345, zc + .034 * q_) @ S(rr))

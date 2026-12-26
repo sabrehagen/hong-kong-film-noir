@@ -13,10 +13,10 @@ METER_TARGET, METER_GAIN = .121, .55
 EV = .12
 GRAIN = .0064                                                 # display units at the lower mids
 # colour timing: (frame, exposure trim in stops, shadow lift 0..1, lamplight warmth 0..1), eased between keys; PUNCH is print contrast on its own keys
-PUNCH = [(1, .60), (330, .20), (362, .20), (405, 1.0), (428, 1.0), (470, .10), (540, .60), (744, .25), (906, .45), (1060, .35), (1150, .35), (1260, .35), (1500, .3), (1800, .3)]
-TIMING = [(1, -.98, 1.4, 1.4), (100, -1.04, 1.4, 1.4), (240, -.60, .9, 1.5), (330, -1.02, 1.5, 1.4), (362, -1.02, 1.5, 1.4), (405, -2.16, 2.9, 1.7), (430, -2.16, 2.9, 1.7), (470, -.78, .7, .7), (520, -.02, .05, .05), (560, -.02, .0, 0),
-          (700, -.28, .25, 0), (760, -.28, .25, 0), (880, .15, 0, 1.6), (930, .15, 0, 1.6), (1040, .10, 0, .1), (1080, .10, 0, .1), (1140, -.08, .3, .2), (1210, -.06, .2, .5), (1270, -.10, .1, 1.2), (1470, -.15, .2, .8), (1530, -1.0, .8, 1.5),
-          (1600, -.80, .9, 1.5), (1660, -.66, .9, 1.5), (1800, -.92, .8, 1.4)]
+PUNCH = [(1, .60), (330, .25), (362, .25), (405, 1.1), (428, 1.1), (470, .10), (540, .60), (744, .30), (906, .45), (1060, .45), (1150, .45), (1260, .35), (1500, .3), (1800, .3)]
+TIMING = [(1, -1.00, 1.0, 1.2), (100, -1.02, 1.0, 1.2), (240, -.60, .9, 1.4), (330, -1.02, 1.0, 1.3), (362, -1.02, 1.0, 1.3), (405, -1.42, 1.0, .75), (430, -1.42, 1.0, .75), (470, -.90, .8, .7), (520, -.10, .05, .05), (560, -.10, .0, 0),
+          (700, -.36, .15, 0), (760, -.36, .15, 0), (880, .02, 0, 1.4), (930, .02, 0, 1.4), (1040, .02, 0, .1), (1080, .02, 0, .1), (1140, -.12, .2, .1), (1210, -.10, .1, .4), (1270, -.14, .0, 1.0), (1470, -.15, .2, .8), (1530, -1.0, .8, 1.4),
+          (1600, -.80, .9, 1.4), (1660, -.66, .9, 1.4), (1800, -.98, .9, 1.2)]
 
 
 def read(path):
@@ -208,8 +208,8 @@ def grade(rgb, seed=0, ev=None, blink=0.0, soft=0.0, warm=0.0, z=None, punch=0.0
     q = np.clip((s @ LUM)[..., None], 1e-4, 1)
     k_ = 2 * q - .62                                          # harder paper: pivots a little under mid grey, gentle in the shadows, hue untouched
     s = s * np.clip(1 + punch * (1 - q) * np.where(k_ < 0, .45 * k_, k_), .2, 2)
-    # gentle local contrast; the lens keeps what acutance the render really has (<= .20 at a pixel, no halo)
-    s = s + .14 * (s - blur(s, 22 * u)) * (1 - np.abs(2 * s - 1)) + .20 * (s - blur(s, .9 * u))
+    # gentle local contrast; the lens keeps what acutance the render really has (<= .12 at a pixel, no halo)
+    s = s + .14 * (s - blur(s, 22 * u)) * (1 - np.abs(2 * s - 1)) + .12 * (s - blur(s, .9 * u))
     # vignette, then high-ISO grain: clumped silver, mostly shared between the layers, strongest in the lower mids
     yy, xx = np.mgrid[0:h, 0:w]
     r2 = ((xx / w - .5) ** 2 + ((yy / h - .5) * h / w) ** 2) / .33

@@ -36,7 +36,7 @@ art() {                                                       # repaint only whe
   touch "publish/.$n.t0"; "$HOST" "core/$n.py"
   { sha256sum "$@"; find assets/tex -maxdepth 1 -type f -newer "publish/.$n.t0" ! -name '*.tmp' ! -name "$SKIP" -print0 | xargs -0 sha256sum; } > "$sum.tmp"; mv "$sum.tmp" "$sum"; rm -f "publish/.$n.t0"
 }
-(SKIP='home_*' art art core/art.py core/signs_data.py core/paths.py) & a1=$!; (SKIP='[!h]*' art art_home core/art_home.py core/art.py core/paths.py) & a2=$!; wait $a1; wait $a2; lap artwork
+(SKIP='home_*' art art core/art.py core/signs_data.py core/paths.py assets/fonts/*) & a1=$!; (SKIP='[!h]*' art art_home core/art_home.py core/art.py core/paths.py assets/fonts/*) & a2=$!; wait $a1; wait $a2; lap artwork
 stage render/build.py -- all | grep "\[build\]"; lap libraries
 stage render/assemble.py | grep "\[assemble\]"; lap master
 G=(); [ "$MODE" = --gate ] && G=(--gate)

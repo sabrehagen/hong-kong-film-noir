@@ -1,5 +1,6 @@
-"""Does the light in the room jump when a set piece changes over? For every move the same view is rendered twice from
-the published master, with every piece where it stood before and where it stands after, and compared in linear light.
+"""Does the light in the room jump when a set piece changes over? For every move the view at its first AND its last frame is
+rendered twice from the published master, with every piece where it stood before and where it stands after, and compared
+in linear light: the door, the traffic and the camera are wherever they are at that frame.
 
   blender -b --factory-startup -P render/bounce.py -- OUT.json
 """
@@ -54,11 +55,13 @@ moves = {}
 for tag, (f0, f1) in windows.items():
     before, after = place[tag, f0], place[tag, f1]
     moved = sorted(n for n in before if (before[n] - after[n]).length > 1e-4)
-    f = f1 if "in" in tag.split("_") or "down" in tag else f0
-    a, b = shot(f, before), shot(f, after)
-    h, w = a.shape[0] // NY, a.shape[1] // NX
-    tile = lambda q: q[:h * NY, :w * NX].reshape(NY, h, NX, w).mean((1, 3))
-    d = np.log2((tile(b) + 2e-3) / (tile(a) + 2e-3))
-    moves[tag] = dict(frame=f, pieces=moved, mean_stops=round(float(np.log2(b.mean() / a.mean())), 4), worst_tile_stops=round(float(np.abs(d).max()), 4))
-    print("[bounce]", tag, moves[tag]["mean_stops"], moves[tag]["worst_tile_stops"], ",".join(moved), flush=True)
+    ends = {}
+    for f in (f0, f1):
+        a, b = shot(f, before), shot(f, after)
+        h, w = a.shape[0] // NY, a.shape[1] // NX
+        tile = lambda q: q[:h * NY, :w * NX].reshape(NY, h, NX, w).mean((1, 3))
+        d = np.log2((tile(b) + 2e-3) / (tile(a) + 2e-3))
+        ends[f"f{f}"] = dict(mean_stops=round(float(np.log2(b.mean() / a.mean())), 4), worst_tile_stops=round(float(np.abs(d).max()), 4), worst_tile=[int(q) for q in np.unravel_index(np.abs(d).argmax(), d.shape)])
+    moves[tag] = dict(ends=ends, pieces=moved, mean_stops=max((e["mean_stops"] for e in ends.values()), key=abs), worst_tile_stops=max(e["worst_tile_stops"] for e in ends.values()))
+    print("[bounce]", tag, " ".join(f"{k} mean {e['mean_stops']} worst {e['worst_tile_stops']} {e['worst_tile']}" for k, e in ends.items()), ",".join(moved), flush=True)
 manifest.dump(out, dict(key, moves=moves, res=list(RES), spp=SPP))

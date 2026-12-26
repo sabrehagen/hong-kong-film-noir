@@ -61,23 +61,28 @@ def streaks(name, coll, n, box, seed, wmin, wmax, lmin, lmax):
         o.visible_diffuse = False
 
 
-def splashes(coll, sets=4, hold=2, n=8000):
-    """Rain hitting the street: every impact throws up two or three beads. Four different scatters take turns, two frames
-    each, so the ground prickles without a single drop having to travel."""
+HOP = dict(sets=6, up=8, period=24, depth=.115)                 # splash beads: scatters taking turns, frames in the air, frames per turn, depth they wait at
+
+
+def splashes(coll, n=5200):
+    """Rain hitting the street: every impact throws up two or three beads that leave the water, slow, and fall back in.
+    Six scatters follow each other four frames apart; each waits under the surface between turns and shifts sideways there,
+    so nothing ever appears, vanishes or slides in view (checks/audit.py reads the keys back)."""
     path = np.array([k[1:3] for k in W.CAM])
     path = np.concatenate([path[:-1] + (path[1:] - path[:-1]) * t for t in np.linspace(0, 1, 8)])
     O = np.array([(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1.25), (0, 0, -1.25)])
     T6 = np.array([(0, 2, 4), (2, 1, 4), (1, 3, 4), (3, 0, 4), (2, 0, 5), (1, 2, 5), (3, 1, 5), (0, 3, 5)])
-    for s in range(sets):
+    for s in range(HOP["sets"]):
         r = np.random.default_rng(500 + s)
         p = np.stack([r.uniform(-11, 16, n), r.uniform(-1.6, 12.6, n)], 1)
         p = p[[not dry(x, y, .3) for x, y in p]]
-        p = p[np.sqrt(((p[:, None] - path[None]) ** 2).sum(-1)).min(1) > .42]
+        p = p[np.sqrt(((p[:, None] - path[None]) ** 2).sum(-1)).min(1) > .55]
+        p = p[np.hypot(p[:, 0] - W.STANCE[0], p[:, 1] - W.STANCE[1]) > 2.1]      # looked straight down on, a bead in the air is only a white dot: there the rings tell it
         q = np.repeat(p, 3, 0) + r.normal(0, .016, (len(p) * 3, 2))
         road = (q[:, 1] > W.KERB_N) & (q[:, 1] < W.KERB_F)
         z0 = np.where(road, W.ROAD_Z + .055 * np.sin(np.pi * np.clip((q[:, 1] - W.KERB_N) / (W.KERB_F - W.KERB_N), 0, 1)), 0.0)
-        k = r.choice((.0014, .0019, .0025, .0032, .0042), len(q))
-        c = np.column_stack([q, z0 + .002 + np.minimum(r.exponential(.020, len(q)), .090)])
+        k = r.choice((.0012, .0016, .0021, .0027, .0036), len(q))
+        c = np.column_stack([q, z0 + .001 + np.minimum(r.exponential(.020, len(q)), .090)])
         V = (c[:, None] + O[None] * k[:, None, None]).reshape(-1, 3)
         F = (T6[None] + np.arange(len(q))[:, None, None] * 6).reshape(-1, 3)
         me = bpy.data.meshes.new(f"SPRAY_splash_{s}")
@@ -87,15 +92,15 @@ def splashes(coll, sets=4, hold=2, n=8000):
         o = bpy.data.objects.new(f"SPRAY_splash_{s}", me)
         coll.objects.link(o)
         o.visible_shadow = o.visible_diffuse = False
-        me.transform(T(0, -8, 2))                             # a scatter that is not up is folded to a point two metres under the road
-        o.location = (0, 8, -2)
-        for f, on in ((.5, s == 0), (.5 + s * hold, True), (.5 + (s + 1) * hold, False), (.5 + sets * hold, s == 0)):      # changes fall between frames, never inside an open shutter
-            o.scale = (1, 1, 1) if on else (.0005,) * 3
-            o.keyframe_insert("scale", frame=f)
-        for fc in fcurves(o.animation_data):
-            for kp in fc.keyframe_points:
-                kp.interpolation = "CONSTANT"
-            fc.modifiers.new("CYCLES")
+        up, per, dz = HOP["up"], HOP["period"], HOP["depth"]
+        t0, K, xy = 1 + s * per // HOP["sets"] - per, [], np.zeros(2)
+        while t0 < W.FRAMES + per:
+            for a in np.linspace(-1, 1, up + 1):              # a parabola in time: fast off the water, slow at the top
+                K.append((t0 + (a + 1) * up / 2, (*xy, -dz * a * a)))
+            xy = r.uniform(-.14, .14, 2)
+            K += [(t0 + up + 3, (*K[-1][1][:2], -dz)), (t0 + per - 3, (*xy, -dz))]
+            t0 += per
+        key(o, "location", K, "LINEAR")
 
 
 def volume(coll, name, mat, c, s):
@@ -127,7 +132,7 @@ def plume(g, wx, side, seed, reach=1.0):
 
     def launch():
         fan = r.random() < .62                                 # most of it leaves the tread in one flat sheet, the rest splashes anyhow
-        el, az, v = (math.radians(r.gauss(30, 7)), math.radians(r.triangular(14, 66, 34)), r.triangular(2.2, 4.7, 3.3) * math.sqrt(reach)) if fan else (math.radians(r.triangular(6, 62, 22)), math.radians(r.triangular(8, 74, 38)), r.triangular(1.0, 3.3, 1.6) * math.sqrt(reach))
+        el, az, v = (math.radians(r.gauss(19, 5)), math.radians(r.triangular(8, 48, 20)), r.triangular(2.2, 5.0, 3.4) * math.sqrt(reach)) if fan else (math.radians(r.triangular(5, 48, 15)), math.radians(r.triangular(6, 60, 26)), r.triangular(1.0, 3.2, 1.6) * math.sqrt(reach))
         return -v * math.cos(el) * math.cos(az), side * v * math.cos(el) * math.sin(az), v * math.sin(el)
     x0, y0 = wx - .14, side * .80
     for i in range(int(15000 * reach)):
@@ -135,14 +140,14 @@ def plume(g, wx, side, seed, reach=1.0):
         t = 2 * vz / G * r.betavariate(1.25, 1.35)
         p = np.array((x0 + r.uniform(-.12, .10) + vx * t, y0 + r.uniform(-.06, .06) + vy * t, .008 + vz * t - G * t * t / 2))
         vel = np.array((vx, vy, vz - G * t))
-        d = vel * r.choice((.0012, .0018, .0025, .0035, .0060))                      # distance flown while the shutter is open
+        d = vel * r.choice((.0018, .0026, .0036, .0050, .0080))                      # distance flown while the shutter is open
         if p[2] < .006 or p[2] + d[2] < .004:
             continue
         a = np.cross(d, (0, 0, 1)); a /= max(np.linalg.norm(a), 1e-6); b = np.cross(d, a); b /= max(np.linalg.norm(b), 1e-9)
         k = r.choice((.0006, .0008, .0010, .0013, .0017, .0024, .0034))
         q = p + d * .5
         g.add([p, q + a * k, q - a * k * .5 + b * k * .87, q - a * k * .5 - b * k * .87, p + d], [(0, 1, 2), (0, 2, 3), (0, 3, 1), (4, 2, 1), (4, 3, 2), (4, 1, 3)], sm, smooth=True)
-    for i in range(int(11 * reach) + 3):                      # veils
+    for i in range(int(4 * reach) + 1):                      # veils
         az, L, H = math.radians(r.uniform(8, 60)), r.uniform(.45, 1.05) * reach, r.uniform(.14, .36) * reach
         c, s = math.cos(az), math.sin(az)
         P = []
@@ -198,11 +203,11 @@ def steam(coll):
     """Thin plumes off every pot that lean with the draught as soon as they leave the lid, then roll out flat and drift
     along under the canvas; a wisp from the kettle in #408. Nothing stands up as a column in front of the menu."""
     cx, cy = W.CART_N
-    for i, (dx, dy, h, w, ang, sx, sy, mt) in enumerate(((-.10, .10, .56, 1.55, 20, -.22, .30, "steam_vdb"), (-.46, .15, .50, 1.30, 140, -.05, .22, "steam_vdb"), (.62, .26, .42, .95, 250, -.40, .55, "steam_vdb_thin"),
-                                                         (.02, .06, .55, 1.60, 300, -.30, .40, "steam_vdb_thin"), (.30, .04, .46, 1.10, 80, -.45, .50, "steam_vdb_thin"))):
+    for i, (dx, dy, h, w, ang, sx, sy, mt) in enumerate(((-.10, .10, .44, 1.45, 20, -.34, .30, "steam_vdb"), (-.46, .15, .42, 1.25, 140, -.20, .22, "steam_vdb"), (.62, .26, .34, .90, 250, -.40, .55, "steam_vdb_thin"),
+                                                         (.02, .06, .42, 1.50, 300, -.30, .40, "steam_vdb_thin"), (.30, .04, .36, 1.05, 80, -.45, .50, "steam_vdb_thin"))):
         plume_vdb(coll, f"STEAM_near_{i}", "smoke2" if i % 2 == 0 else "smoke", mt, T(cx + dx, cy + dy, .98) @ shear(sx, sy) @ S(w, w, 1) @ Rz(ang), h)
-    for i, (dx, dy, z, ang, k, flat) in enumerate(((-.10, .24, 1.98, 158, 1.7, 1.6), (.05, .56, 2.05, 132, 1.7, 1.6), (.02, .40, 1.26, 186, 1.6, 1.5), (-.15, .16, 1.20, 170, 1.8, 1.3), (-.45, .36, 1.30, 196, 1.8, 1.3))):      # rolled out low over the pans and high under the awning, drifting towards the road; the hawker's face shows between the two
-        plume_vdb(coll, f"STEAM_near_bank_{i}", "smoke2" if i not in (1, 4) else "smoke", "steam_vdb_thin", T(cx + dx, cy + dy, z) @ Rz(ang) @ Ry(80) @ S(.75, flat, 1), k)
+    for i, (dx, dy, z, ang, k, flat) in enumerate(((-.10, .24, 1.98, 158, 1.7, 1.6), (.05, .56, 2.05, 132, 1.7, 1.6), (-.40, .30, 1.20, 176, 1.6, 1.3))):      # rolled out low over the pans and high under the awning, drifting towards the road; the hawker's face shows between the two
+        plume_vdb(coll, f"STEAM_near_bank_{i}", "smoke2" if i != 1 else "smoke", "steam_vdb_thin", T(cx + dx, cy + dy, z) @ Rz(ang) @ Ry(80) @ S(.75, flat, 1), k)
     fx, fy = W.CART_F
     for i, (x, y, h, w, ang) in enumerate(((fx - .78, fy - .10, .95, 1.6, 70), (fx - .36, fy - .16, .85, 1.4, 190), (fx - .16, fy - .20, .80, 1.2, 310))):
         plume_vdb(coll, f"STEAM_far_{i}", "smoke2" if i != 1 else "smoke", "steam_vdb" if i < 2 else "steam_vdb_thin", T(x, y, .98) @ shear(-.42 + .55 * (i == 2), -.30) @ S(w, w, 1) @ Rz(ang), h)
@@ -225,7 +230,7 @@ def build(coll):
     splashes(coll)
     steam(coll)
     cx, cy = W.CART_N                                         # thin residual vapour round the simulated plumes
-    volume(coll, "STEAM_near_air", "steam_b", (cx - .62, cy + .40, 1.30), (1.7, 1.2, .80))
+    volume(coll, "STEAM_near_air", "steam_b", (cx - .70, cy + .44, 1.22), (1.5, 1.1, .62))
     volume(coll, "STEAM_far_air", "steam_b", (W.CART_F[0] - .62, W.CART_F[1] - .02, 1.66), (1.9, 1.35, 1.55))
     volume(coll, "MIST_street", "mist", (105, 60, 60), (620, 400, 121))
     volume(coll, "MIST_canyon", "mist_far", (190, 7, 40), (290, 260, 81))      # beyond 45 m the rain itself closes in

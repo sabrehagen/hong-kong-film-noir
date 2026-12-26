@@ -1,13 +1,32 @@
 """Provenance: source, artwork, font and asset hashes with atomic JSON updates
 under fcntl locks. `stale()` recomputes everything, so any edited input is caught."""
-import contextlib, fcntl, hashlib, json, os, re, time
+import ast, contextlib, fcntl, hashlib, json, os, time
 from . import paths
 from .vendor import files as vendored
 
 PATH = f"{paths.PUBLISH}/manifest.json"
 SHARED_SRC = ["core/paths.py", "core/props.py", "core/world.py", "core/geo.py", "core/nt.py", "core/kit.py", "core/vendor.py", "core/signs_data.py", "render/build.py"]
 ROOTS = {"materials": ["core/mats.py", "core/art.py", "core/art_home.py"], "assemble": ["render/assemble.py"]}      # every other stage starts from its own module
-_IMP = re.compile(r"^[ \t]*(?:from[ \t]+([\w.]*)[ \t]+import[ \t]+([^\n#]+)|import[ \t]+([\w., \t]+))", re.M)
+PACKAGES = ("core", "modules", "render", "post")
+_asts = {}
+
+
+def imports(rel):
+    """Dotted names one source file imports, at any depth, read off its syntax tree (never a pattern match on the text)."""
+    p = f"{paths.ROOT}/{rel}"
+    if (rel, sha(p)) not in _asts:
+        with open(p, "rb") as h:
+            t = ast.parse(h.read(), rel)
+        pkg, out = os.path.dirname(rel).split("/"), set()
+        for n in ast.walk(t):
+            if isinstance(n, ast.Import):
+                out |= {a.name for a in n.names}
+            elif isinstance(n, ast.ImportFrom):
+                base = pkg[:len(pkg) - n.level + 1] if n.level else []
+                b = ".".join([*base, *([n.module] if n.module else [])])
+                out |= {b} | {f"{b}.{a.name}" for a in n.names}
+        _asts[rel, sha(p)] = out
+    return _asts[rel, sha(p)]
 
 
 def closure(files):
@@ -17,19 +36,13 @@ def closure(files):
     seen, todo = set(), list(files)
     while todo:
         p = todo.pop()
-        if p in seen or not os.path.exists(f"{paths.ROOT}/{p}"):
+        if p in seen:
             continue
         seen.add(p)
-        with open(f"{paths.ROOT}/{p}") as h:
-            src = h.read()
-        here = os.path.dirname(p).replace("/", ".")
-        for a, b, c in _IMP.findall(src):
-            if a.startswith("."):
-                a = here + ("." + a[1:] if len(a) > 1 else "")
-            for n in [a] + [f"{a}.{q.split(' as ')[0].strip(' ()')}" for q in b.split(",") if a] + [q.split(" as ")[0].strip() for q in c.split(",")]:
-                q = n.replace(".", "/") + ".py"
-                if q.split("/")[0] in ("core", "modules", "render", "post") and q != "core/mats.py":
-                    todo.append(q)
+        for n in imports(p):
+            q = n.replace(".", "/") + ".py"
+            if q.split("/")[0] in PACKAGES and q != "core/mats.py" and os.path.exists(f"{paths.ROOT}/{q}"):
+                todo.append(q)
     return sorted(seen)
 
 
@@ -75,6 +88,8 @@ def sources(module):
     own = closure(ROOTS.get(module, [f"modules/{module}.py"]))
     out = {s: sha(f"{paths.ROOT}/{s}") for s in sorted({*SHARED_SRC, *own})}
     out["assets/tex/*"] = tree(listing(paths.TEX, (".png", ".json") if module == "materials" else (".json",)))
+    if "core/art.py" in own:                                  # the lettering is only as fresh as the type it is set in
+        out["assets/fonts/*"] = tree(f"{paths.FONTS}/{x}" for x in sorted(os.listdir(paths.FONTS)))
     if module in VENDOR:
         out["assets/vendored"] = tree(p for p in vendored() if os.path.relpath(p, paths.ROOT + "/assets").startswith(VENDOR[module]))
     if module == "people":                                    # simulated ponchos are inputs like any other artwork
