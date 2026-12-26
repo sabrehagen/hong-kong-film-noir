@@ -53,7 +53,7 @@ def scooter():
         g.lathe([(.055, 0), (.050, .014), (.001, .018)], ch, 18, T(.42, sg * .375, 1.33) @ Ry(90) @ S(1, 1.3, 1))
         g.box((-.72, sg * .125, .66), (.05, .055, .045), M("tail_amber"), bev=.012)
     # tail lamp, plate, mudguard
-    g.box((-.80, 0, .70), (.05, .19, .065), M("tail_lens"), bev=.015)
+    g.box((-.80, 0, .70), (.05, .19, .065), M("bus_tail"), bev=.015)
     g.box((-.83, 0, .47), (.012, .20, .34), bk, Ry(0), bev=.004)
     g.cyl((-.95, -.14, .30), (-.35, -.13, .24), .042, M("steel_dark"), 14)
     # rack and lattice crate

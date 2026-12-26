@@ -99,7 +99,7 @@ def wallpaper():
     a = np.asarray(im).astype(np.float32)
     st = smooth(.50, .78, noise(H, W, 5, rng, 6))[..., None]                 # tea-coloured patina and fading
     a = a * (1 - .30 * st) + np.array((120, 84, 44), np.float32) * .30 * st
-    a = a * .94 + base * .06                                                 # block print sunk into the paper
+    a = np.clip((a - 118) * 1.16 + 122, 0, 255)                                                 # block print sunk into the paper
     fib = noise(H, W, 420, rng, 2, .5)[..., None] - .5                       # linen weave
     a = a * (1 + .30 * fib)
     for sx in (0, W // 2):                                                   # butt seams, slightly lifted and grimed
@@ -191,6 +191,56 @@ def porcelain():
     save(im.filter(ImageFilter.GaussianBlur(1.2)), "porcelain")
 
 
+def porcelain_b():
+    """Ice-and-prunus: white blossom sprays reserved on a mottled, crackled cobalt ground, key fret between."""
+    n = 1024
+    rng = np.random.default_rng(17)
+    g = noise(n, n, 10, rng, 5)[..., None]
+    a = np.array((34, 58, 138), np.float32) * (.62 + .75 * g) + np.array((8, 12, 20), np.float32)
+    im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)); d = ImageDraw.Draw(im)
+    P = rng.uniform(0, n, (150, 2)); T_ = np.concatenate([P + (i * n, j * n) for i in (-1, 0, 1) for j in (-1, 0, 1)])
+    sub = cv2.Subdiv2D((-2 * n, -2 * n, 6 * n, 6 * n)); sub.insert([(float(x), float(y)) for x, y in T_])
+    for f_ in sub.getVoronoiFacetList([])[0]:
+        d.line([tuple(p) for p in f_] + [tuple(f_[0])], fill=(122, 146, 196), width=3)
+    for i in range(26):
+        x, y, r = rng.uniform(0, n), rng.uniform(170, n - 60), rng.uniform(30, 58)
+        for ox in (-n, 0, n):
+            for q in range(5):
+                t = q * 2 * math.pi / 5 + i
+                X, Y = x + ox + math.cos(t) * r * .58, y + math.sin(t) * r * .58
+                d.ellipse([X - r * .44, Y - r * .44, X + r * .44, Y + r * .44], fill=(226, 230, 226), outline=(48, 74, 150), width=3)
+            d.ellipse([x + ox - r * .16, y - r * .16, x + ox + r * .16, y + r * .16], fill=(70, 98, 166))
+    d.rectangle([0, 0, n, 120], fill=(224, 228, 222)); d.rectangle([0, 0, n, 10], fill=(30, 54, 134)); d.rectangle([0, 108, n, 120], fill=(30, 54, 134))
+    for k in range(16):                                       # key fret
+        x = k * 64
+        d.line([(x + 4, 92), (x + 4, 28), (x + 50, 28), (x + 50, 74), (x + 24, 74), (x + 24, 50), (x + 36, 50)], fill=(36, 62, 142), width=7); d.line([(x + 4, 92), (x + 64, 92)], fill=(36, 62, 142), width=7)
+    save(im.filter(ImageFilter.GaussianBlur(1.1)), "porcelain_b")
+
+
+def porcelain_c():
+    """Fine-line lotus scroll in thin, watery blue, double rings above and below."""
+    n = 1024
+    rng = np.random.default_rng(29)
+    im = Image.new("RGB", (n, n), (224, 224, 212)); d = ImageDraw.Draw(im)
+    for row, y0 in enumerate((210, 520, 830)):
+        for c in range(4):
+            cx, cy = (c + .5 * (row % 2)) * n / 4 + 64, y0
+            for ox in (-n, 0, n):
+                X, s_ = cx + ox, 1 if (c + row) % 2 else -1
+                S_ = [(X + 104 * (1 - t / 34) * math.cos(t * .42 * s_), cy + 104 * (1 - t / 34) * math.sin(t * .42 * s_)) for t in range(30)]
+                d.line(S_, fill=(74, 106, 160), width=7, joint="curve")
+                for t in range(2, 28, 4):                      # curling leaves off the stem
+                    x, y = S_[t]; a = t * .42 * s_ + 1.2
+                    d.polygon([(x + math.cos(a) * L - math.sin(a) * w, y + math.sin(a) * L + math.cos(a) * w) for L, w in ((0, 0), (14, 8), (32, 5), (40, 0), (30, -4), (12, -5))], fill=(96, 128, 176))
+                for q in range(9):                             # lotus head
+                    a = -math.pi / 2 + (q - 4) * .34
+                    d.polygon([(X + math.cos(a) * L - math.sin(a) * w, cy + 14 + math.sin(a) * L + math.cos(a) * w) for L, w in ((4, 0), (22, 8), (44, 0), (22, -8))], fill=(58, 90, 150), outline=(210, 216, 214))
+    for y in (14, 34, n - 34, n - 14):
+        d.line([(0, y), (n, y)], fill=(52, 82, 146), width=8)
+    a = np.asarray(im.filter(ImageFilter.GaussianBlur(1.6))).astype(np.float32) * (.93 + .10 * noise(n, n, 7, rng, 5))[..., None]
+    save(a, "porcelain_c")
+
+
 def rug():
     W, H = 1400, 960
     rng = np.random.default_rng(9)
@@ -236,19 +286,39 @@ def lace():
 
 
 def fabric():
-    n = 1024
+    """Old-gold brocade: raised chrysanthemum medallions and leaf scrolls in satin over a ribbed ground. RGB is the
+    colour, the pattern's relief goes to home_fabric_h.png."""
+    n = 1536
     rng = np.random.default_rng(14)
-    im = Image.new("RGB", (n, n), (146, 116, 58))
+    im = Image.new("L", (n, n), 0)
     d = ImageDraw.Draw(im)
-    for i in range(330):
-        x, y, a, L = rng.uniform(0, n), rng.uniform(0, n), rng.uniform(0, 6.28), rng.uniform(40, 86)
-        c = [(122, 98, 50), (168, 138, 76), (128, 94, 46), (116, 104, 56)][rng.integers(4)]
-        pts = [(x + math.cos(a) * L * t - math.sin(a) * L * .30 * math.sin(math.pi * t) * s, y + math.sin(a) * L * t + math.cos(a) * L * .30 * math.sin(math.pi * t) * s) for s, ts in ((1, np.linspace(0, 1, 7)), (-1, np.linspace(1, 0, 7))) for t in ts]
+    cells = [((i + .5 * (j % 2)) * n / 3, j * n / 4 + 60) for j in range(4) for i in range(3)]
+    for k, (x, y) in enumerate(cells):
         for ox in (-n, 0, n):
             for oy in (-n, 0, n):
-                d.polygon([(p + ox, q + oy) for p, q in pts], fill=c)
-    a = np.asarray(im).astype(np.float32) * np.where(((np.arange(n)[:, None] + np.arange(n)[None]) % 8 < 4)[..., None], 1, .86)
+                X, Y = x + ox, y + oy
+                for ring_, m, v in ((104, 17, 150), (78, 13, 205), (50, 9, 250)):
+                    for q in range(m):
+                        a = q * 2 * math.pi / m + ring_ + k
+                        w = ring_ * .19
+                        d.polygon([(X + math.cos(a) * L - math.sin(a) * s, Y + math.sin(a) * L + math.cos(a) * s) for L, s in ((ring_ * .25, 0), (ring_ * .6, w), (ring_ * .92, w * .8), (ring_, 0), (ring_ * .92, -w * .8), (ring_ * .6, -w))], fill=v, outline=20)
+                d.ellipse([X - 15, Y - 15, X + 15, Y + 15], fill=120, outline=255, width=3)
+                for s in (-1, 1):                              # scrolling stems with leaves
+                    P = [(X + s * (120 + 150 * t), Y + 78 * math.sin(t * 5.2) * s) for t in np.linspace(0, 1, 26)]
+                    d.line(P, fill=175, width=9, joint="curve")
+                    for t in range(3, 25, 5):
+                        a = 1.1 * (1 if t % 2 else -1) + (0 if s > 0 else math.pi); x1, y1 = P[t]
+                        d.polygon([(x1 + math.cos(a) * L - math.sin(a) * w, y1 + math.sin(a) * L + math.cos(a) * w) for L, w in ((0, 0), (18, 13), (44, 11), (62, 0), (40, -8), (16, -9))], fill=215, outline=30)
+    h = np.asarray(im.filter(ImageFilter.GaussianBlur(1.2))).astype(np.float32) / 255
+    yy, xx = np.mgrid[0:n, 0:n]
+    rib, satin = .5 + .5 * np.cos(xx * 2 * np.pi / 6), .5 + .5 * np.cos((xx + yy) * 2 * np.pi / 8)
+    wear = noise(n, n, 5, rng, 5)
+    ground = np.array((104, 74, 32), np.float32) * (.72 + .42 * rib)[..., None]
+    fig = np.array((186, 146, 78), np.float32) * (.78 + .32 * satin)[..., None]
+    p = np.clip(h * 1.25, 0, 1)[..., None]
+    a = (ground * (1 - p) + fig * p) * (.70 + .52 * wear)[..., None]
     save(a, "fabric")
+    save(np.repeat((np.clip(h * .7 + .22 * rib * (1 - p[..., 0]) + .20 * satin * p[..., 0], 0, 1) * 255)[..., None], 3, 2), "fabric_h")
 
 
 def book_and_fu():
@@ -284,5 +354,5 @@ if __name__ == "__main__":
     wallpaper()
     shanshui("scroll", 900, 1700, 21, ["江山如畫雨過", "煙波萬里", "丙寅年香港"])
     shanshui("landscape", 1500, 900, 8, ["松間明月石上", "清流"])
-    porcelain(); rug(); lace(); fabric(); book_and_fu()
-    print("home artwork 9")
+    porcelain(); porcelain_b(); porcelain_c(); rug(); lace(); fabric(); book_and_fu()
+    print("home artwork 11")

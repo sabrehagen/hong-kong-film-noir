@@ -11,10 +11,10 @@ import OpenImageIO as oiio
 
 METER_TARGET, METER_GAIN = .121, .55
 EV = .12
-GRAIN = .0120                                                 # display units at the lower mids
+GRAIN = .0060                                                 # display units at the lower mids
 # colour timing: (frame, exposure trim in stops, shadow lift 0..1, lamplight warmth 0..1), eased between keys
-TIMING = [(1, -.62, .9, 1.5), (100, -.62, .9, 1.5), (240, -.60, .9, 1.5), (330, -.64, 1.0, 1.6), (362, -.64, 1.0, 1.6), (405, -1.04, .9, 1.6), (430, -1.04, .9, 1.6), (470, -.60, .5, .6), (520, -.06, .15, .05), (560, -.02, .10, 0),
-          (700, -.08, 0, 0), (760, -.08, 0, 0), (880, .06, 0, .5), (930, .06, 0, .5), (1040, .08, 0, 0), (1080, .08, 0, 0), (1140, -.08, 0, 0), (1210, .0, .0, .3), (1270, -.04, .0, .3), (1470, -.15, .2, .6), (1530, -1.0, .8, 1.5),
+TIMING = [(1, -.62, .9, 1.5), (100, -.62, .9, 1.5), (240, -.60, .9, 1.5), (330, -.72, 1.0, 1.6), (362, -.72, 1.0, 1.6), (405, -1.26, .9, 1.6), (430, -1.26, .9, 1.6), (470, -.70, .4, .6), (520, -.06, .15, .05), (560, -.02, .10, 0),
+          (700, -.24, 0, 0), (760, -.24, 0, 0), (880, .06, 0, .5), (930, .06, 0, .5), (1040, .08, 0, 0), (1080, .08, 0, 0), (1140, -.08, 0, 0), (1210, -.10, .0, .3), (1270, -.22, .0, .45), (1470, -.15, .2, .6), (1530, -1.0, .8, 1.5),
           (1600, -.80, .9, 1.5), (1660, -.66, .9, 1.5), (1800, -.62, .9, 1.5)]
 
 
@@ -23,20 +23,24 @@ def read(path):
     f = oiio.ImageInput.open(path)
     if f is None:
         raise IOError(f"{path}: {oiio.geterror()}")
+    ch = {}
     try:
-        sp = f.spec()
-        a = f.read_image(0, 0, 0, sp.nchannels, oiio.FLOAT)
-        if a is None:
-            raise IOError(f"{path}: {f.geterror()}")
-        names = list(sp.channelnames)
+        n = 0
+        while f.seek_subimage(n, 0):                          # Blender writes one part per pass
+            sp = f.spec()
+            if not all("Noisy" in q for q in sp.channelnames):
+                a = f.read_image(n, 0, 0, sp.nchannels, oiio.FLOAT)
+                if a is None:
+                    raise IOError(f"{path}: {f.geterror()}")
+                ch.update({q: a[..., k] for k, q in enumerate(sp.channelnames)})
+            n += 1
     finally:
         f.close()
-    pick = lambda *sfx: next(i for i, n in enumerate(names) if any(n.endswith(x) for x in sfx))
-    rgb = a[..., [pick("Combined.R"), pick("Combined.G"), pick("Combined.B")]]
-    z = a[..., pick("Depth.Z", "Depth.V", "Depth.R")] if any("Depth" in n for n in names) else None
+    pick = lambda *sfx: next((ch[q] for q in ch if any(q.endswith(x) for x in sfx)), None)
+    rgb = np.stack([pick(f"Combined.{c}") for c in "RGB"], -1)
     if not np.isfinite(rgb).all():
         raise IOError(f"{path}: non-finite pixels")
-    return rgb.astype(np.float32), z
+    return rgb.astype(np.float32), pick("Depth.Z", "Depth.V", "Depth.R")
 
 
 def read_image(path):
@@ -148,17 +152,35 @@ def blink_at(frame):
     return float(_blink[frame - 1]) if 1 <= frame <= len(_blink) else 0.0
 
 
-def grade(rgb, seed=0, ev=None, blink=0.0, soft=0.0, warm=0.0):
+AIR = (30.0, 55.0, .80)                                       # clear distance (m), fall-off (m), how much of the far image is scattered
+
+
+def aerial(x, z, u):
+    """What a couple of hundred metres of rain does to an image besides dimming it (the volumes do that): forward
+    scatter spreads every point into a small halo, so contrast and edges fade with distance."""
+    b = oiio.ImageBuf(np.ascontiguousarray(np.minimum(z, 400.0)[..., None], np.float32))
+    m = max(5, int(9 * u) | 1)
+    z = oiio.ImageBufAlgo.median_filter(b, m, m).get_pixels(oiio.FLOAT).reshape(z.shape)      # raindrops leave single-pixel holes and spikes in the depth
+    w = (1 - np.exp(-np.maximum(z - AIR[0], 0) / AIR[1])).astype(np.float32)[..., None]
+    w = blur(np.repeat(w, 3, 2), 1.6 * u)[..., :1]
+    soft_ = .72 * blur(x, .95 * u) + .28 * blur(x, 4.5 * u)
+    x = x + (soft_ - x) * AIR[2] * w
+    return x + (blur(x, 42 * u) - x) * .10 * w
+
+
+def grade(rgb, seed=0, ev=None, blink=0.0, soft=0.0, warm=0.0, z=None):
     h, w, _ = rgb.shape
     u = w / 1440
     meter = log_mean(rgb)
     ev = meter_ev(meter) if ev is None else ev
     x = np.minimum(rgb * 2.0 ** ev, 24) * np.array((1 + .070 * warm, 1 - .072 * warm, 1 - .135 * warm), np.float32)
+    if z is not None:
+        x = aerial(x, z, u)
     mean = x.mean((0, 1))
     # halation: tight red ring + wide humid veil
     hot = np.maximum(x - .55, 0)
     hot = hot / (1 + .12 * hot)
-    x = x + blur(hot, 3.0 * u) * np.array((.060, .026, .018)) + blur(hot, 13 * u) * np.array((.050, .024, .016)) + blur(hot, 60 * u) * np.array((.026, .017, .012)) + blur(hot, 190 * u) * np.array((.011, .0085, .0075))      # wet-air bloom plus the wide tail of ocular glare
+    x = x + blur(hot, 3.0 * u) * np.array((.095, .052, .046)) + blur(hot, 13 * u) * np.array((.082, .046, .040)) + blur(hot, 60 * u) * np.array((.032, .021, .016)) + blur(hot, 190 * u) * np.array((.011, .0085, .0075))      # wet-air bloom plus the wide tail of ocular glare
     m = lids(h, w, blink)
     if m is not None:                                         # light through closed lids is dim and blood-warm, never a black wipe
         x = x * (1 - m) + m * (.045 * mean + .0018) * np.array((1.9, .50, .28), np.float32)
@@ -212,10 +234,12 @@ if __name__ == "__main__":
     out = args[0]
     os.makedirs(out, exist_ok=True)
     for p in args[1:]:
-        rgb, _ = read(p)
+        rgb, z = read(p)
         n = os.path.splitext(os.path.basename(p))[0]
+        if z is None:
+            raise IOError(f"{p}: no depth pass, the distance haze needs it")
         f = int(n[1:]) if n[:1] == "f" and n[1:].isdigit() else None
-        img, info = grade(rgb, f or 0, (None if f is None else meter_ev(log_mean(rgb)) + timing(f)[0]) if live or f is None else timeline_ev(f), blink_at(f) if f else 0.0, *(timing(f)[1:] if f else (0.0, 0.0)))
+        img, info = grade(rgb, f or 0, (None if f is None else meter_ev(log_mean(rgb)) + timing(f)[0]) if live or f is None else timeline_ev(f), blink_at(f) if f else 0.0, *(timing(f)[1:] if f else (0.0, 0.0)), z=z if f else None)
         write(f"{out}/{n}_dev.jpg", img)
         g = np.round((img * 255) @ np.array((.299, .587, .114)))
         print(n, {k: round(v, 3) for k, v in info.items()}, "med", np.median(g), "p90", np.percentile(g, 90), "R:B", round(float(img[..., 0].mean() / img[..., 2].mean()), 2))

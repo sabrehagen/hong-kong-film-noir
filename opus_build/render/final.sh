@@ -16,8 +16,15 @@ mkdir -p publish "$X" "$MV"
 exec 9>"publish/.final.lock"; flock -n 9 || { echo "another final.sh is running"; exit 3; }
 find "${X:?}" "${MV:?}" -name '.f*.tmp.exr' -type f -delete; find "${X:?}" "${MV:?}" -name '.claim.*' -type f -delete      # leftovers of an interrupted run (we hold the lock)
 rm -f "${S:?}"/*.jpg "${S:?}"/*.json "${S:?}"/*.mp4 "${MV:?}"/*/*.jpg       # derived files never outlive a round
-READY=publish/.ready.$$; rm -f "$READY" "$READY.failed"
-JOBS_=(); finish() { rc=$?; [ $rc -eq 0 ] || { touch "$READY.failed"; kill "${JOBS_[@]}" 2>/dev/null; }; sleep .3; rm -f "$READY" "$READY.failed"; exit $rc; }; trap finish EXIT
+rm -f publish/.ready.*; READY=publish/.ready.$$            # stale handshakes of killed runs go first (we hold the lock)
+JOBS_=()
+finish() {                                                    # whatever happens: the first failing status is the script's status, no job and no handshake file survives
+  local rc=$?; trap - EXIT; set +e
+  if [ $rc -ne 0 ]; then touch "$READY.failed"; [ ${#JOBS_[@]} -eq 0 ] || kill "${JOBS_[@]}" 2>/dev/null; wait 2>/dev/null; fi
+  rm -f publish/.ready.*
+  exit $rc
+}
+trap finish EXIT; trap 'exit 130' INT; trap 'exit 143' TERM
 . render/vram.sh
 lap() { printf '[time] %-34s %4ds\n' "$1" $(($(date +%s) - T0)); }
 stage() { "$BLENDER_BIN" -t "${BLENDER_THREADS:-24}" -b --factory-startup --python-exit-code 1 -P "$@"; }

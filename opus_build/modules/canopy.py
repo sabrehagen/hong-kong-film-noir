@@ -61,27 +61,32 @@ def coin():
     cr = ((y0 > p[..., 1]) != (y1 > p[..., 1])) & (p[..., 0] < (e1[:, 0] - e0[:, 0]) * (p[..., 1] - y0) / np.where(y1 == y0, 1e-9, y1 - y0) + e0[:, 0])
     ins = cr.sum(-1) % 2 == 1
     rise = lambda q: np.clip(q, 0, 1) ** 2 * (3 - 2 * np.clip(q, 0, 1))
-    Z = np.array([[abs(noise.noise(Vector((x * 9, y * 9, 1.3)))) * .020 + abs(noise.noise(Vector((x * 23, y * 23, 4.1)))) * .003 for x, y in zip(u, v)] for u, v in zip(X, Y)])
+    def beaten(x, y):                                          # planishing-hammer facets: shallow bowls meeting in soft ridges
+        s = 7.5
+        w = Vector((x * s + .35 * noise.noise(Vector((x * 5, y * 5, 2))), y * s, 1.3))
+        d1, d2 = noise.voronoi(w)[0][:2]
+        return .017 * min(1, d1 / .75) ** 2 - .006 * math.exp(-((d2 - d1) / .10) ** 2) + .010 * noise.noise(Vector((x * 3, y * 3, 7)))
+    Z = np.array([[beaten(x, y) for x, y in zip(u, v)] for u, v in zip(X, Y)])
     Z += .034 * rise(Q / (R - .05) * 9 - 8)                     # turned-up edge
     ribs = .006 * np.abs(np.sin(np.arctan2(Y - .62, np.abs(X) + 1e-6) * 9))
-    Z += np.where(ins, .050 * rise(dist / .055) - ribs * rise(dist / .05), 0)
+    Z += np.where(ins, .080 * rise(dist / .055) - ribs * rise(dist / .05), 0)
     qc = np.hypot(X, Y + .34)
-    Z += .034 * rise((qc - .235) / .02) * rise((.330 - qc) / .02) - .012 * (qc < .235) * rise((.235 - qc) / .02)
+    Z += .030 * rise((.345 - qc) / .015) + .034 * rise((qc - .235) / .02) * rise((.330 - qc) / .02) - .012 * (qc < .235) * rise((.235 - qc) / .02)
     cell = ins[:-1, :-1] & ins[1:, 1:]
     g.grid(np.stack([X, Y, Z], -1), gl, mask=~cell); g.grid(np.stack([X, Y, Z], -1), M("bat_red"), mask=cell)      # the bat is enamelled over the gilt
-    g.tube([(x, y, .07) for x, y in ring(R - .015, 64)], .010, M("neon_gold"), 7, closed=True)
+    g.tube([(x, y, .07) for x, y in ring(R - .015, 64)], .010, M("neon_coin"), 7, closed=True)
     cy = -.34
-    g.box((0, cy, .045), (.17, .17, .03), M("trim_black")); 
+    g.box((0, cy, .070), (.17, .17, .04), M("trim_black")); 
     for q in range(4):
-        g.box((0, .115, .052), (.20, .022, .02), gl, T(0, cy, 0) @ Rz(90 * q))
+        g.box((0, .115, .082), (.23, .026, .03), gl, T(0, cy, 0) @ Rz(90 * q))
         a = math.pi / 2 * q
         for d in (-.03, 0, .03):
-            g.box((.19 * math.cos(a) + (0 if q % 2 == 0 else d), cy + .19 * math.sin(a) + (d if q % 2 == 0 else 0), .05), (.055 if q % 2 == 0 else .012, .012 if q % 2 == 0 else .055, .02), gl)
+            g.box((.19 * math.cos(a) + (0 if q % 2 == 0 else d), cy + .19 * math.sin(a) + (d if q % 2 == 0 else 0), .072), (.055 if q % 2 == 0 else .012, .012 if q % 2 == 0 else .055, .03), gl)
     B = [tuple(q) for q in bt]
-    g.tube([(x, y, .092) for x, y in B], .0105, M("neon_bat"), 7, closed=True)
+    g.tube([(x, y, .122) for x, y in B], .0110, M("neon_bat"), 8, closed=True)
     for sx in (-1, 1):                                       # wing bones, eyes
-        g.tube([(sx * .10, .38, .092), (sx * .30, .40, .092), (sx * .52, .22, .092)], .006, M("neon_bat"), 5)
-        g.tube([(sx * .16, .36, .092), (sx * .34, .34, .092), (sx * .36, .17, .092)], .006, M("neon_bat"), 5)
+        g.tube([(sx * .10, .38, .126), (sx * .30, .40, .126), (sx * .52, .22, .126)], .008, M("neon_bat"), 5)
+        g.tube([(sx * .16, .36, .126), (sx * .34, .34, .126), (sx * .36, .17, .126)], .008, M("neon_bat"), 5)
     return g
 
 
@@ -232,7 +237,6 @@ def build(coll):
     for i in range(6):
         x = -1.2 + i * .88
         g.cyl((x, 11.35, 2.02), (x, 11.35, 1.78), .004, M("cable"), 5); g.lathe([(.012, .03), (.026, .0), (.024, -.02), (.0001, -.045)], M("bulb_far"), 12, T(x, 11.35, 1.75) @ S(1.5))
-    g.quad((-1.8, 12.7, .1), (3.9, 12.7, .1), (3.9, 12.7, 2.3), (-1.8, 12.7, 2.3), M("goods_lit"), ((0, 0), (1.0, 0), (1.0, .5), (0, .5)))
     for x in (-1.5, 3.6):
         g.cyl((x, 11.05, 0), (x, 11.05, 1.98), .018, M("alu"), 8)
     g.M = T()
@@ -243,9 +247,9 @@ def build(coll):
     for x in (-6.4, .58, 6.8):
         g.cyl((x, 6.85, 7.95), (x, YF, 10.4), .012, M("steel_dark"), 6); truss(g, (x, 6.85, 7.85), (x, YF, 7.85), .24, None, "steel_rust", .015)
     g.obj("GANTRY", coll)
-    for n, x, z, k in (("kamwah05", -1.70, 7.05, .60), ("siumei05", .72, 7.0, .72)):
+    for n, x, z, k in (("kamwah05", -2.70, 7.05, .55), ("siumei05", .55, 6.60, 1.15)):
         o = place(me(n, .24), "SIGN_gantry_" + n, coll, (x, 6.70, z), -90); o.matrix_world = o.matrix_world @ S(k)
-    place(parts.get("gourd_g", lambda: gourd(.95).mesh("pawn_gantry", 35)), "SIGN_gantry_pawn", coll, (2.75, 6.45, 7.25), -90)
+    place(parts.get("gourd_g", lambda: gourd(1.25).mesh("pawn_gantry", 35)), "SIGN_gantry_pawn", coll, (2.70, 6.45, 6.75), -90)
     # --- receding corridor and lane signage (shared meshes): depth sparkle and wet-road streaks
     r = random.Random(41)
     pool = {0: ("far_hotel", "far_sauna", "far_noodle"), 1: ("far_mahjong", "far_tea", "far_salon")}
