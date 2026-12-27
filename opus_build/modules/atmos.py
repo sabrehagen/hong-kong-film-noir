@@ -51,9 +51,9 @@ def streak_nodes(coll, d):
     return ng
 
 
-def streaks(name, coll, n, box, seed, wmin, wmax):
-    """Rain in a box: eight sizes of drop, each falling at its own terminal speed (4 to 9 m/s) and drawn exactly as long as it
-    falls while the shutter is open. The length is in the mesh, so the renderer adds no blur of its own."""
+def streaks(name, coll, n, box, seed, wmin, wmax, off_lens=1.15):
+    """Rain in a box: eight sizes of drop, each falling at its own terminal speed (4 to 9 m/s) and drawn as long as it
+    falls in a sixtieth of a second, the exposure the eye expects of rain. The length is in the mesh, so the renderer adds no blur of its own."""
     path = np.array([k[1:3] for k in W.CAM])                 # keep streaks off the lens: nothing closer than an arm-free metre
     path = np.concatenate([path[:-1] + (path[1:] - path[:-1]) * t for t in np.linspace(0, 1, 8)])
     d = np.array((SLANT[0], SLANT[1], -1.0)); d /= np.linalg.norm(d)
@@ -67,7 +67,9 @@ def streaks(name, coll, n, box, seed, wmin, wmax):
         v = p[:, 0] * W.V[0] + p[:, 1] * W.V[1]
         p = p[~((v < .10) | ((p[:, 0] > 2.1) & (p[:, 1] < W.WALL_N + .05)))]
         base = p[:, :2] + np.outer(p[:, 2] - 1.65, SLANT)
-        p = p[np.sqrt(((base[:, None] - path[None]) ** 2).sum(-1)).min(1) > 1.15]
+        near = np.sqrt(((base[:, None] - path[None]) ** 2).sum(-1)).min(1)
+        out_ = p[:, 0] * W.V[0] + p[:, 1] * W.V[1]            # in front of the door he walks through a curtain of it: there it may come closer
+        p = p[near > np.where((out_ < 2.6) & (np.abs(p[:, 0]) < 2.2), .55, off_lens)]
         m = len(p)
         speed = H / T_ * W.FPS
         L = speed / 60 * r.uniform(.92, 1.08, m)
@@ -152,6 +154,7 @@ def adopt(root, kids):
         b = o.matrix_world.copy(); o.parent = root; o.matrix_basis = b
 
 
+SHUTTER = W.SHUTTER / W.FPS                              # seconds the picture is exposed: a drop is drawn as long as it flies in that time
 SPAN = 16                                                     # frames a drop can stay up: the slot every point of a spray comes back to
 
 
@@ -209,12 +212,12 @@ def spray_nodes():
     foot = vm("ADD", vm("SCALE", fwd, s=rnd(-.10, .09)).outputs[0], vm("SCALE", out_, s=rnd(-.02, .07)).outputs[0]).outputs[0]
     rise = fm("SUBTRACT", fm("MULTIPLY", upv, t), fm("MULTIPLY", fm("MULTIPLY", t, t), 4.905))
     pos = vm("ADD", vm("ADD", p0, foot).outputs[0], vm("ADD", vm("SCALE", ex, s=t).outputs[0], k.comb(0.0, 0.0, fm("ADD", rise, .004))).outputs[0]).outputs[0]
-    much = fm("MULTIPLY", k.step(v, .70, 1.9), k.step(deep, -.001, .010, .16, 1.0))      # nothing at a crawl; a wet road gives a little, a pool all it has
+    much = fm("MULTIPLY", k.step(v, .70, 1.45), k.step(deep, -.001, .010, .16, 1.0))      # nothing at a crawl; a wet road gives a little, a pool all it has
     much = fm("MULTIPLY", much, fm("GREATER_THAN", born, -.5))      # nothing is thrown before the film begins
     alive = k.n("FunctionNodeBooleanMath", {0: fm("LESS_THAN", rnd(0, 1), much), 1: fm("GREATER_THAN", rise, -.004)}, operation="AND").outputs[0]
     pts = k.n("GeometryNodePoints", {"Count": gi["Drops"], "Position": pos}).outputs[0]
-    L = fm("ADD", fm("MULTIPLY", vm("LENGTH", now).outputs["Value"], .0145), .0012)      # drawn as long as it flies while the shutter is open
-    size = fm("MULTIPLY", fm("ADD", .00095, fm("MULTIPLY", fm("POWER", rnd(0, 1), 3.0), .0052)), fm("SUBTRACT", 1.0, fm("MULTIPLY", age, .035)))
+    L = fm("ADD", fm("MULTIPLY", vm("LENGTH", now).outputs["Value"], SHUTTER), .0009)      # drawn as long as it flies while the shutter is open
+    size = fm("MULTIPLY", fm("ADD", .0007, fm("MULTIPLY", fm("POWER", rnd(0, 1), 3.0), .0042)), fm("SUBTRACT", 1.0, fm("MULTIPLY", age, .035)))
     rot = k.n("FunctionNodeAlignRotationToVector", {"Vector": now}, axis="Z").outputs[0]
     bead = k.n("GeometryNodeSetMaterial", {"Geometry": k.n("GeometryNodeMeshIcoSphere", {"Radius": 1.0, "Subdivisions": 1}).outputs[0], "Material": gi["Material"]}).outputs[0]
     ins = k.n("GeometryNodeInstanceOnPoints", {"Points": pts, "Selection": alive, "Instance": bead, "Rotation": rot, "Scale": k.comb(size, size, fm("MULTIPLY", L, .5))}).outputs[0]

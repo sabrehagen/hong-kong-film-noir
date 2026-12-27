@@ -33,7 +33,7 @@ LIGHTS = [
     ("near_shop2", "AREA", (22, .2, 2.6), (22, .9, 0), 360, (1, .84, .62), (8.0, .7), dict(spread=96)),
     # hawker stalls (one emitter per stall: bulbs are co-planar with it)
     ("stall_near", "AREA", (3.05, 2.10, 2.27), (3.05, 2.2, 0), 104, TUNG, (1.7, .5), dict(spread=117)),
-    ("stall_near_back", "AREA", (3.45, 1.80, 2.00), (3.75, 1.10, 1.45), 19, TUNG, (1.4, .22), {}),      # on the hawker's face, through the steam
+    ("stall_near_back", "AREA", (3.45, 1.80, 2.00), (3.75, 1.10, 1.45), 6, TUNG, (1.4, .22), {}),      # on the hawker's face, through the steam
     ("stall_far", "AREA", (-5.45, 11.65, 2.02), (-5.45, 11.58, 0), 96, TUNG, (1.7, .5), dict(spread=112)),
     ("stall_far_back", "AREA", (-5.45, 12.45, 1.62), (-5.45, 11.45, .5), 25, TUNG, (1.6, .35), dict(spread=112)),
     ("chestnut", "AREA", (11.6, 2.1, 1.92), (11.6, 2.2, 0), 60, TUNG, (.9, .4), {}),
@@ -60,13 +60,16 @@ LIGHTS = [
     ("lamp_window", "POINT", H(1.90, .56, 1.34), None, 135, (1, .56, .215), .06, {}),
     ("lamp_chair", "POINT", H(3.88, .52, 1.06), None, 52, (1, .56, .215), .06, {}),
     ("living_bowl", "POINT", H(3.25, 1.95, 2.40), None, 92, (1, .60, .25), .10, {}),
-    ("nook_pendant", "POINT", H(6.30, 2.99, 1.585), None, 46, (1, .56, .215), .035, {}),      # the bulb inside its fluted amber globe: it washes the back wall, the painting and the chairs as much as the table
+    ("nook_pendant", "POINT", H(6.57, 3.08, 1.585), None, 46, (1, .56, .215), .035, {}),      # the bulb inside its fluted amber globe: it washes the back wall, the painting and the chairs as much as the table
     # traffic
     ("kf_beam_l", "SPOT", (2.42, .55, .76), (12, 1.0, -.35), 85, (1, .81, .53), .07, dict(cone=66, blend=.80, parent="TAXI_KF3627")),
     ("kf_beam_r", "SPOT", (2.42, -.55, .76), (12, -.6, -.35), 85, (1, .81, .53), .07, dict(cone=66, blend=.80, parent="TAXI_KF3627")),
     ("ld_beam_l", "SPOT", (2.42, .55, .76), (7.2, 1.0, -.75), 120, (1, .81, .53), .07, dict(cone=104, blend=.85, parent="TAXI_LD7281")),      # LD 7281 drives with its lamps lit like everybody else
     ("ld_beam_r", "SPOT", (2.42, -.55, .76), (7.2, -.6, -.75), 120, (1, .81, .53), .07, dict(cone=104, blend=.85, parent="TAXI_LD7281")),
     ("tx3_beam", "SPOT", (2.42, 0, .69), (10, 0, -.35), 11, (1, .84, .58), .07, dict(cone=70, parent="TAXI_TX3")),
+    # the dome lamps of the two cabs that come close, turned low (modules/taxi.py has the fitting): enough to make out who is driving
+    ("kf_dome", "AREA", (-.02, -.10, 1.485), (.04, -.36, 1.10), 5.5, (1, .74, .46), (.075, .15), dict(spread=165, parent="TAXI_KF3627")),
+    ("ld_dome", "AREA", (-.02, -.10, 1.485), (.04, -.36, 1.10), 5.5, (1, .74, .46), (.075, .15), dict(spread=165, parent="TAXI_LD7281")),
     # diffuse-only skylight bounce off low cloud, the street's humid ambience
     ("sky_fill_0", "AREA", (0, 7.2, 17), (0, 7.2, 0), 640, (.58, .79, 1.0), (18, 6), dict(diffuse_only=True)),
     ("sky_fill_1", "AREA", (22, 7.2, 17), (22, 7.2, 0), 760, (.62, .80, 1.0), (20, 6), dict(diffuse_only=True)),

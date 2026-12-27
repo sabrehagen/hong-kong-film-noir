@@ -1,4 +1,4 @@
-"""1:1 (100 % zoom) Gold | render crop sheet of the nine surfaces the judges inspect, and
+"""1:1 (100 % zoom) Gold | render crop sheet of the twelve surfaces the judges inspect, and
 the flat-surface micro-texture ratio that catches smooth, plastic-looking CG. Neither picture is ever
 resampled before it is measured: the render is read at its own 1920 x 1080 pixels, Gold at the 1664 x 936 it was
 painted on, and the sheet shows both exactly so: every tile is 384 x 280 pixels cut straight out of its picture, checked back
@@ -23,7 +23,8 @@ WINDOWS = [("1 Wall behind neon", "f0906_dev", GOLD, 2, (1276, 118), (1106, 102)
            ("3 Pants and boots", "f0744_dev", GOLD, 1, (754, 618), (653, 536)), ("4 Pavers and kerb", "f0744_dev", GOLD, 1, (236, 418), (205, 362)),
            ("5 Hawker, steam, capes", "f1150_dev", GOLD, 4, (1536, 438), (1280, 327)), ("6 Street canyon", "f1150_dev", GOLD, 4, (814, 238), (705, 206)),
            ("7 Coffee table and knees", "i01_living", HOUSE, 0, (627, 800), (568, 656)), ("8 Kitchen benchtop", "i02_kitchenette", HOUSE, 1, (1475, 617), (1278, 535)),
-           ("9 Wallpaper, wired door glass", "i03_hallway", HOUSE, 2, (537, 238), (431, 202))]      # Gold's table has no knees at it
+           ("9 Wallpaper, wired door glass", "i03_hallway", HOUSE, 2, (537, 238), (431, 202)),
+           ("10 Broken brick by the door", "f1260_dev", GOLD, 5, (1500, 780), (1230, 556)), ("11 Taxi nose and plate", "f0540_dev", GOLD, 0, (975, 690), (665, 560)), ("12 Dining nook", "i01_living", HOUSE, 0, (310, 190), (255, 240))]      # Gold's table has no knees at it
 
 
 def gold(folder, i):
@@ -63,7 +64,7 @@ def micro(im):
 
 
 def ratios(d):
-    """{still: ratio} for whole frames and {window: ratio} for the nine surfaces."""
+    """{still: ratio} for whole frames and {window: ratio} for the surfaces."""
     F, C = {}, {}
     names = [("f0540_dev", GOLD, 0), ("f0744_dev", GOLD, 1), ("f0906_dev", GOLD, 2), ("f1060_dev", GOLD, 3), ("f1150_dev", GOLD, 4), ("f1260_dev", GOLD, 5),
              ("i01_living", HOUSE, 0), ("i02_kitchenette", HOUSE, 1), ("i03_hallway", HOUSE, 2), ("i04_threshold", HOUSE, 3)]
@@ -84,7 +85,7 @@ def sheet(d, C):
         y, x = q // 3 * (CH + 30) + 30, q % 3 * (2 * CW + 12)
         put += [(y, x, a), (y, x + CW + 4, b)]
     gap = np.full((tiles[0].shape[0], 8, 3), 10, np.uint8)
-    im = np.vstack([np.hstack([tiles[k], gap, tiles[k + 1], gap, tiles[k + 2]]) for k in (0, 3, 6)])
+    im = np.vstack([np.hstack([tiles[k], gap, tiles[k + 1], gap, tiles[k + 2]]) for k in range(0, len(tiles), 3)])
     cv2.imwrite(f"{d}/surface_crops_1to1.png", im); cv2.imwrite(f"{d}/surface_crops_1to1.jpg", im, [cv2.IMWRITE_JPEG_QUALITY, 95])
     back = cv2.imread(f"{d}/surface_crops_1to1.png")
     if not all(np.array_equal(back[y:y + CH, x:x + CW], t) for y, x, t in put):

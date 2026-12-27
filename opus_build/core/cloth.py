@@ -121,6 +121,70 @@ def _simulate(poses, hem, lean, turn, drop, pack, frames, samples, stiff, grid=(
     return [out[f] for f in samples]
 
 
+def shell(n, m):
+    """Faces of a tube of n columns and m rows, both ends closed, facing outwards."""
+    return [(i * m + j, (i + 1) % n * m + j, (i + 1) % n * m + j + 1, i * m + j + 1) for i in range(n) for j in range(m - 1)] + [tuple(i * m + m - 1 for i in range(n)), tuple(i * m for i in range(n))[::-1]]
+
+
+def _settle(P, pins, solids, stiff, frames, crown, slack, thin):
+    """Let an open sheet (grid P) go over closed solids: gravity, its own weight and stiffness, contact with them and with itself."""
+    sc = bpy.context.scene
+    me = bpy.data.materials.get("_collider") or bpy.data.materials.new("_collider")
+    made = []
+    for n, (v, f) in enumerate(solids):
+        m = bpy.data.meshes.new(f"_solid{n}"); m.from_pydata([tuple(map(float, q)) for q in v], [], [tuple(map(int, q)) for q in f]); m.update(calc_edges=True)
+        o = bpy.data.objects.new(m.name, m); sc.collection.objects.link(o); made.append(o)
+        o.modifiers.new("Collision", "COLLISION")
+        o.collision.thickness_outer, o.collision.cloth_friction, o.collision.use_culling = .003 if thin else .010, 25, True
+    NU, NV = P.shape[:2]
+    nv = NV - crown
+    at = lambda i, j: NU * nv if j == nv else i * nv + j      # a hood is sewn together at the crown: its whole last row is one point
+    V = [tuple(map(float, q)) for q in P[:, :nv].reshape(-1, 3)] + [tuple(map(float, P[:, -1].mean(0)))] * crown
+    m = bpy.data.meshes.new("_hood")
+    m.from_pydata(V, [], [tuple(dict.fromkeys((at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)))) for i in range(NU - 1) for j in range(NV - 1)]); m.update()
+    o = bpy.data.objects.new("_hood", m); sc.collection.objects.link(o); made.append(o)
+    vg = o.vertex_groups.new(name="pin")
+    for (i, j), w in np.ndenumerate(pins):
+        if w > 0:
+            vg.add([at(i, j)], float(w), "REPLACE")
+    md = o.modifiers.new("Cloth", "CLOTH"); s, c = md.settings, md.collision_settings
+    s.quality, s.mass, s.air_damping = 12, .20, 1.5
+    s.tension_stiffness, s.compression_stiffness, s.shear_stiffness = 26, 14, 4
+    s.bending_model, s.bending_stiffness, s.bending_damping = "ANGULAR", stiff, .5
+    s.tension_damping = s.compression_damping = s.shear_damping = 6
+    s.vertex_group_mass, s.pin_stiffness, s.shrink_min = "pin", 14.0, -slack      # cut generous: there is more cloth than head
+    c.collision_quality, c.distance_min, c.use_self_collision, c.self_distance_min, c.friction = 6, .003 if thin else .006, not thin, .003, 25
+    md.point_cache.frame_start, md.point_cache.frame_end = 1, frames + 1
+    for f in range(1, frames + 1):
+        sc.frame_set(f)
+    e = o.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    a = np.empty(len(e.data.vertices) * 3, np.float32); e.data.vertices.foreach_get("co", a)
+    sc.frame_set(1)
+    for x in made:
+        d = x.data; bpy.data.objects.remove(x); bpy.data.meshes.remove(d)
+    bpy.data.materials.remove(me)
+    a = a.reshape(-1, 3)
+    return np.stack([np.stack([a[at(i, j)] for j in range(NV)]) for i in range(NU)])
+
+
+def settle(P, pins, solids, stiff=.6, frames=46, crown=True, slack=.045, thin=False):
+    """_settle, cached by everything that goes in."""
+    with open(f"{paths.ROOT}/core/cloth.py") as f:
+        fn = next(ast.dump(n) for n in ast.walk(ast.parse(f.read())) if isinstance(n, ast.FunctionDef) and n.name == "_settle")
+    h = hashlib.sha256(fn.encode() + bpy.app.version_string.encode() + (f"{stiff} {frames} {crown}" + (f" {slack} {thin}" if slack != .045 or thin else "")).encode())
+    for a in (P, pins, *[q for v, f in solids for q in (v, np.concatenate([np.array(p) for p in f]))]):
+        h.update(np.round(np.asarray(a, float), 5).tobytes())
+    f = f"{CACHE}/hood_{h.hexdigest()[:20]}.npz"
+    USED.add(f)
+    if not os.path.exists(f):
+        a = _settle(P, pins, solids, stiff, frames, int(crown), slack, thin)
+        if not np.isfinite(a).all() or np.abs(a - P).max() > .35:
+            raise RuntimeError(f"the hood came off: it moved {np.abs(a - P).max():.2f} m")
+        os.makedirs(CACHE, exist_ok=True)
+        np.savez_compressed(f"{f}.{os.getpid()}.tmp.npz", g=a); os.replace(f"{f}.{os.getpid()}.tmp.npz", f)
+    return np.load(f)["g"]
+
+
 def recipe():
     """Everything in the sources that decides what a simulation gives, and nothing else: this file's solver and body, and the parts of the mesh kernel they call."""
     use = {"cloth": ("collider", "_bell", "_simulate"), "geo": ("T", "Rx", "Ry", "Rz", "S", "slot", "add", "tube", "lathe", "grid", "dedupe", "mesh")}

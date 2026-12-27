@@ -5,7 +5,7 @@ import numpy as np
 from core import world as W
 from core.geo import Geo, T, Rx, Ry, Rz, S, inst
 from core.kit import Parts, place, sign
-from core.mats import M
+from core.mats import M, printed
 from core.props import _load
 from modules.home import HM, flown
 
@@ -128,6 +128,7 @@ def foam(g, x, y, z, L, D, H, rz=0, label=None, lid=True, seed=0, tilt=0):
     m = T(x, y, z) @ Rz(rz) @ T(0, D / 2, 0) @ Rx(-tilt) @ T(0, -D / 2, 0)
     c = M("styrofoam")
     r = random.Random(seed)
+    lm, lu = printed(label) if label else (None, None)
     if tilt:
         g.box((0, -D / 2 + .05, -math.tan(math.radians(tilt)) * D * .45), (L * .8, .08, .06), M("wood_dark"), m, bev=.006)
     g.box((0, 0, H * .42), (L, D, H * .84), c, m, bev=.014)
@@ -156,10 +157,10 @@ def foam(g, x, y, z, L, D, H, rz=0, label=None, lid=True, seed=0, tilt=0):
         w, h = L * .72, L * .72 * .26 / .50
         for sy in (-1, 1):
             q = [(-w / 2, 0), (w / 2, 0), (w / 2, h), (-w / 2, h)]
-            g.add([(sy * -a if sy > 0 else a, sy * (D / 2 + .0018), H * .20 + b) for a, b in q], [(0, 1, 2, 3)], M("sg_" + label), [[(0, 0), (1, 0), (1, 1), (0, 1)]], M=m)
+            g.add([(sy * -a if sy > 0 else a, sy * (D / 2 + .0018), H * .20 + b) for a, b in q], [(0, 1, 2, 3)], lm, [lu], M=m)
         w = D * .80; h = w * .52
         for sx in (-1, 1):
-            g.add([(sx * (L / 2 + .0018), sx * a, H * .20 + b) for a, b in ((-w / 2, 0), (w / 2, 0), (w / 2, h), (-w / 2, h))], [(0, 1, 2, 3)], M("sg_" + label), [[(0, 0), (1, 0), (1, 1), (0, 1)]], M=m)
+            g.add([(sx * (L / 2 + .0018), sx * a, H * .20 + b) for a, b in ((-w / 2, 0), (w / 2, 0), (w / 2, h), (-w / 2, h))], [(0, 1, 2, 3)], lm, [lu], M=m)
 
 
 def bulb(g, x, y, z, top):

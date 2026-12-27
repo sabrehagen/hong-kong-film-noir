@@ -7,9 +7,9 @@ from core import manifest, paths, rig, world as W
 from render.build import MODULES
 
 MASTER = f"{paths.PUBLISH}/master.blend"
-RENDER = dict(engine="CYCLES", device="OPTIX", samples=256, percentage=100, adaptive_threshold=.0045, max_bounces=9, diffuse_bounces=3, glossy_bounces=4,
+RENDER = dict(engine="CYCLES", device="OPTIX", samples=256, percentage=100, adaptive_threshold=.0045, samples_indoors=512, adaptive_threshold_indoors=.0025, max_bounces=9, diffuse_bounces=3, glossy_bounces=4,
               transmission_bounces=7, transparent_max_bounces=28, volume_bounces=4, volume_biased=True, sample_clamp_indirect=32.0, blur_glossy=.05, denoiser="OPENIMAGEDENOISE",
-              motion_blur=True, shutter=.36, dicing_rate=1.0, offscreen_dicing_scale=8.0, max_subdivisions=7, passes="RGB_ALBEDO_NORMAL", prefilter="ACCURATE", codec="ZIP", depth="16",
+              motion_blur=True, shutter=W.SHUTTER, dicing_rate=1.0, offscreen_dicing_scale=8.0, max_subdivisions=7, passes="RGB_ALBEDO_NORMAL", prefilter="ACCURATE", codec="ZIP", depth="16",
               filter_width=.90)      # px, Blackman-Harris: 1.5 (the default) smears every grain over its neighbours
 
 
@@ -33,11 +33,18 @@ def settings(s, spp=RENDER["samples"], pct=RENDER["percentage"], res=None):
     s.render.use_persistent_data = True
     s.render.use_motion_blur, s.render.motion_blur_shutter = R["motion_blur"], R["shutter"]
     s.render.motion_blur_position = "CENTER"
-    s.view_layers[0].use_pass_z = True
+    s.view_layers[0].use_pass_z = s.view_layers[0].use_pass_object_index = True
     im = s.render.image_settings
     if hasattr(im, "media_type"):
         im.media_type = "MULTI_LAYER_IMAGE"
     im.file_format, im.color_depth, im.exr_codec = "OPEN_EXR_MULTILAYER", R["depth"], R["codec"]
+
+
+def quality(frame, spp=RENDER["samples"]):
+    """(samples, adaptive threshold) of a frame: indoors twice the light samples, stopped later. In proportion when a preview asks for fewer."""
+    if any(a <= frame <= b for a, b in W.INDOORS):
+        return spp * RENDER["samples_indoors"] // RENDER["samples"], RENDER["adaptive_threshold_indoors"]
+    return spp, RENDER["adaptive_threshold"]
 
 
 def assemble(only=None, light=True):

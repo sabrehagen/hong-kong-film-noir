@@ -117,3 +117,23 @@ for _k, (_a, _b) in {"kf": ("KF", "3627"), "ld": ("LD", "7281"), "jn": ("JN", "1
                      "vb": ("VB", "3167"), "tr": ("TR", "4852"), "wb": ("WB", "2093"), "ud": ("UD", "7710"), "rc": ("RC", "5529")}.items():
     for _e, _c in (("f", "plate_w"), ("r", "plate_y")):
         SIGNS[f"plate_{_k}_{_e}"] = sign(0.36, 0.23, _c, [row(_a, "latin", 0.096, 0, 0.052, BK, 0.012), row(_b, "latin", 0.096, 0, -0.052, BK, 0.012)])
+
+
+# Everything flat that is only printed or painted (number plates, taxi transfers, fish boxes) shares one sheet and one shader: core/art.py pastes it, core/mats.py
+# "sg_cards" wears it, card() tells a mesh where its picture is. Rows from the top; the plates that glow under their lamps lie in rows of their own.
+CARDS = (("taxi_door", "taxi_fare", "taxi_seats", "seafood_box", "lobster_box"),
+         *(tuple(f"plate_{k}_r" for k in q) for q in (("kf", "ld", "ev", "gt", "hl"), ("jf", "jn", "mk", "rc", "tr"), ("ud", "vb", "wb"))),
+         tuple(f"plate_{k}_f" for k in ("kf", "ld", "ev", "gt", "hl")), ("plate_jn_f", "taxi_crown", "taxi_toyota", "taxi_yxs", "bus_side"))
+CARD_W, CARD_PAD, CARD_ROWS = 640, 8, (672, 411, 411, 411, 411, 411)      # pixels
+CARD_SHEET = (5 * (CARD_W + CARD_PAD), sum(CARD_ROWS) + 6 * CARD_PAD)
+
+
+def card(name):
+    """(u0, v0, u1, v1) of a card on the sheet."""
+    for j, r in enumerate(CARDS):
+        if name in r:
+            x, y = r.index(name) * (CARD_W + CARD_PAD), sum(CARD_ROWS[:j]) + j * CARD_PAD
+            q = SIGNS[name]
+            h = min(CARD_ROWS[j], round(CARD_W * q["h"] / q["w"]))
+            return x / CARD_SHEET[0], 1 - (y + h) / CARD_SHEET[1], (x + CARD_W) / CARD_SHEET[0], 1 - y / CARD_SHEET[1]
+    raise KeyError(name)

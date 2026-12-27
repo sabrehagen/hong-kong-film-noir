@@ -32,6 +32,8 @@ def stats(im, f):
 d = sys.argv[1]
 # Hard gates. A road that stops mirroring the street, a door pane gone milky, a sign gone orange or a lifted black can never pass again.
 ROAD_BAND = (.80, 1.25)                                       # share of road pixels >= 128, over Gold's
+ROAD_ONLY = (.45, 1.60)
+GLITTER = 22
 ROAD_SHOTS = (540, 744, 1060, 1150, 1260)
 PANE = ((800, 294, 944, 474), (754, 250, 870, 422))           # glass of the green door in i02: render, Gold (x0, y0, x1, y1 on their own pixels)
 SIGN = (1040, 800, 1560, 910)                                 # red strokes of the hero sign at f906
@@ -74,6 +76,9 @@ G = {}
 for f in ROAD_SHOTS:
     o, g = (rows[f"f{f:04d}_dev"][k]["road_pct128"] for k in ("opus", "gold"))
     G[f"road {f}"] = (o, round(g * ROAD_BAND[0], 2), round(g * ROAD_BAND[1], 2))
+    if "road_only_pct128" in rows[f"f{f:04d}_dev"]["opus"]:   # and the carriageway alone, without the cars and people the window also holds
+        G[f"road only {f}"] = (rows[f"f{f:04d}_dev"]["opus"]["road_only_pct128"], round(g * ROAD_ONLY[0], 2), round(g * ROAD_ONLY[1], 2))
+G["gutter glitter 744"] = (rows["f0744_dev"]["opus"]["road_adjP90"], GLITTER, 40)      # step from pixel to pixel on the wet gravel at his feet: Gold has 28, a dead black sheet has 14
 
 
 def pane(im, box):

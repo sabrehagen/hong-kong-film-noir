@@ -115,7 +115,7 @@ def spall_panel(g):
             e = min(u * .215, (1 - u) * .215, v * .072, (1 - v) * .072) + .0022 * nn(x, z, 70, 4)
             brick = min(1, max(0, (e - .0048) / .0035))
             idn = noise.cell(Vector((math.floor((x - x0 + (.1075 if row % 2 else 0)) / .215) + .5, row + .5, 9)))
-            smear = min(1, max(0, (nn(x, z, 11, 13) - .10) / .16))      # cement still clinging to the bricks
+            smear = min(1, max(0, (nn(x, z, 11, 13) - .30) / .14))      # cement still clinging to the bricks
             y_b = .030 - .0065 * brick - .004 * (idn - .5) + .0014 * nn(x, z, 55, 5) * (1 + brick)
             y_r = .0095 + .0035 * nn(x, z, 26, 8) + .0014 * nn(x, z, 90, 9)
             t = min(1, max(0, (.90 + .16 * nn(x, z, 24, 21) - F[i, j]) / .13))      # ragged render line
@@ -125,7 +125,7 @@ def spall_panel(g):
     uv = [[(x, z) for z in Z] for x in X]
     need = F[:-1, :-1] < 1.75
     mk = (B[:-1, :-1] + B[1:, 1:] + B[1:, :-1] + B[:-1, 1:]) > 2.4
-    return [(P, bk, uv, True, need & mk), (P, ed, uv, True, need & ~mk)]      # laid as micropolygon relief by frontage()
+    return [(P, (bk, ed, ~mk), uv, False, need)]              # one unbroken sheet facing the street, laid as micropolygon relief by frontage()
 
 
 def flown(g, name, coll, dz, stowed_first=True, crease=30, me=None, base=None):

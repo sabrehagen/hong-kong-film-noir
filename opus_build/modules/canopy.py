@@ -63,7 +63,7 @@ def coin():
         s = 7.5
         w = Vector((x * s + .35 * noise.noise(Vector((x * 5, y * 5, 2))), y * s, 1.3))
         d1, d2 = noise.voronoi(w)[0][:2]
-        return .017 * min(1, d1 / .75) ** 2 - .006 * math.exp(-((d2 - d1) / .10) ** 2) + .010 * noise.noise(Vector((x * 3, y * 3, 7)))
+        return .026 * min(1, d1 / .75) ** 2 - .009 * math.exp(-((d2 - d1) / .10) ** 2) + .010 * noise.noise(Vector((x * 3, y * 3, 7)))
     Z = np.array([[beaten(x, y) for x, y in zip(u, v)] for u, v in zip(X, Y)])
     Z += .012 * rise(Q / (R - .05) * 16 - 15)                   # a low struck rim: it is a flat medallion, not a dish
     ribs = .006 * np.abs(np.sin(np.arctan2(Y - .62, np.abs(X) + 1e-6) * 9))

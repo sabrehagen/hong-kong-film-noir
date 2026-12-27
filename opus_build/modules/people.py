@@ -12,9 +12,9 @@ from core.mats import M
 def hairline(a, style):
     """Lower edge of the hair (unit sphere height) at angle a from the nose."""
     t = abs((a + math.pi) % (2 * math.pi) - math.pi) / math.pi
-    lo = {"short": -.55, "bob": -.80, "long": -1.7}[style]
+    lo = {"short": -.55, "bob": -.80, "long": -1.7, "crop": -.36}[style]
     f = lambda x, p, q: max(0, min(1, (x - p) / (q - p))) ** 2 * (3 - 2 * max(0, min(1, (x - p) / (q - p))))
-    side = .02 if style == "short" else lo * .75
+    side = {"short": .02, "crop": .17}.get(style, lo * .75)
     return .50 + (side - .50) * f(t, .27, .37) + (lo - side) * f(t, .47, .60)
 
 
@@ -61,12 +61,12 @@ def head(g, z, hair="short", who=0, tilt=0.0, turn=0.0, lean=0.0, locks=True, ne
         for j in range(16):
             q = 1 - (1 - lim) * j / 15
             r = math.sqrt(max(0, 1 - max(q, -.42) ** 2))
-            k = 1.075 + .018 * math.sin(a * 9 + j * .7) + .014 * math.sin(a * 27) + .06 * max(0, -math.cos(a)) * (1 - abs(q)) * (hair != "short")
+            k = (1.075 if hair != "crop" else 1.030) + .018 * math.sin(a * 9 + j * .7) + .014 * math.sin(a * 27) + .06 * max(0, -math.cos(a)) * (1 - abs(q)) * (hair not in ("short", "crop"))
             row.append((r * math.cos(a) * .101 * k - .010, r * math.sin(a) * .082 * k, .104 + max(q, -1) * .121 * 1.04 + (0 if q > -1 else (q + 1) * .13)))
         H.append(row)
     H = np.array(H) - c0
     rh = np.linalg.norm(H, axis=2)
-    need = np.array([[rs[np.argsort(-(us @ (h / r)))[:6]].max() + .0065 for h, r in zip(a, b)] for a, b in zip(H, rh)])
+    need = np.array([[rs[np.argsort(-(us @ (h / r)))[:6]].max() + (.0065 if hair != "crop" else .0030) for h, r in zip(a, b)] for a, b in zip(H, rh)])
     cap = H * (np.maximum(rh, need) / rh)[..., None]
     g.grid(cap * (.965 if strands is not None else 1.0) + c0, M("hair"), M=m)
     if strands is not None:
@@ -100,7 +100,7 @@ def hairs(cap, c0, X, who, style, neat):
     """Wet hair, one by one: rooted all over the scalp, combed the way the cap falls, drawn together into clumps towards the tips.
     Returns (n, 14, 3) points in the figure's own space."""
     r = np.random.default_rng(who * 7 + 3)
-    n, K = (15000 if style == "short" else 21000), 14
+    n, K = (15000 if style in ("short", "crop") else 21000), 14
     nu, nv = cap.shape[:2]
     top = nv - 1 - (1.2 if neat else 0)
 
@@ -112,7 +112,7 @@ def hairs(cap, c0, X, who, style, neat):
         fu, fv = (u - a)[..., None], (v - b)[..., None]
         P = (cap[a, b] * (1 - fu) + cap[a + 1, b] * fu) * (1 - fv) + (cap[a, b + 1] * (1 - fu) + cap[a + 1, b + 1] * fu) * fv
         return P * (1 + (off[:, None] * (.25 + .75 * np.sin(np.pi * np.minimum(1, .12 + .70 * t))) / np.linalg.norm(P, axis=2))[..., None])
-    c = 210 if style == "short" else 170                      # clumps
+    c = 210 if style in ("short", "crop") else 170                      # clumps
     gi, gj = r.uniform(0, nu - 1, c), r.uniform(0, 9, c)
     G = path(gi, gj, np.minimum(top, nv - 1 + r.uniform(-3.0, 0, c)), r.normal(0, 1.5, c), r.uniform(.001, .009, c) * (.5 if neat else 1), r.uniform(0, 6.3, c))
     i0, j0 = r.uniform(0, nu - 1, n), np.minimum(r.exponential(4.2, n), nv - 4)
@@ -126,8 +126,44 @@ def hairs(cap, c0, X, who, style, neat):
     if not neat:                                              # runaway tips cling to nape and collar
         k = r.random(n) < .35
         P[k, -1] = P[k, -2] + (P[k, -2] - P[k, -3]) * r.uniform(.6, 1.6, k.sum())[:, None] + np.array((0, 0, -.004))
-    P = P + c0
+    # a fringe: combed forward and to one side, clumped by the rain, each strand of its own length; no hard line where the hair begins
+    m_ = 1500
+    a0 = r.uniform(-1.12, 1.12, m_); side = -1 if who % 2 else 1
+    iu = (a0 / (2 * np.pi) * (nu - 1)) % (nu - 1)
+    root = np.minimum(nv - 1.001, r.uniform(8.0, 14.2, m_))
+    ln = (.030 + .5 * np.maximum(0, .020 - np.abs(a0 - side * .35) * .012)) * r.uniform(.45, 1.15, m_) * (.75 if neat else 1.15)
+    clump = np.round(a0 * 13 + r.normal(0, .25, m_)) / 13
+    i_, j_ = iu.astype(int), root.astype(int); fi, fj = (iu - i_)[:, None], (root - j_)[:, None]
+    R0 = (cap[i_, j_] * (1 - fi) + cap[(i_ + 1) % nu, j_] * fi) * (1 - fj) + (cap[i_, np.minimum(j_ + 1, nv - 1)] * (1 - fi) + cap[(i_ + 1) % nu, np.minimum(j_ + 1, nv - 1)] * fi) * fj
+    s_ = np.linspace(0, 1, K)[None, :]
+    y = R0[:, 1:2] + (clump - a0)[:, None] * .080 * s_ ** 1.2 + side * .010 * s_ ** 2 * r.uniform(.4, 1.3, (m_, 1))
+    drop = ((nv - 1 - root) * .0042 + ln)[:, None]
+    z = R0[:, 2:] - drop * (s_ * .80 + .20 * s_ ** 2)
+    brow = .0905 - 3.3 * y ** 2                               # how far the forehead stands out, from the middle of the skull
+    x = np.maximum(R0[:, :1] * (1 - s_ ** 2) + (brow + .0065) * s_ ** 2, R0[:, :1] + (brow + .0035 - R0[:, :1]) * np.clip(s_ * 2.5, 0, 1)) + .0055 * np.sin(np.pi * np.minimum(1, s_ * 1.1)) * r.uniform(.3, 1.4, (m_, 1))
+    F_ = np.stack([x, y, z], -1) + r.normal(0, .0004, (m_, K, 3)) * s_[..., None]
+    P = np.concatenate([P, F_]) + c0
     return P @ X[:3, :3].T + X[:3, 3]
+
+
+def at_ease(g, seed, k=1.0):
+    """Nobody waits like a tailor's dummy: weight on one hip, that shoulder low, the trunk turned a little on the pelvis, the bag pulling its side down. Feet stay where they are."""
+    r = random.Random(seed * 19 + 3)
+    sg = 1 if r.random() < .5 else -1
+    A, sh, tw, fw = sg * r.uniform(.016, .030) * k, -sg * r.uniform(.028, .050) * k, sg * math.radians(r.uniform(4, 10)) * k, r.uniform(-.004, .020) * k
+
+    def bend(a):
+        a = np.array(a, float); z = np.clip(a[..., 2], 0, 1.75)
+        t = np.clip((z - .55) / .95, 0, 1); t = t * t * (3 - 2 * t)
+        c, s = np.cos(tw * t), np.sin(tw * t)
+        x, y = a[..., 0] * c - a[..., 1] * s, a[..., 0] * s + a[..., 1] * c
+        a[..., 2] += sh * y * t * np.clip(1 - (z - 1.42) / .10, 0, 1)      # shoulders slope, the head stays level
+        a[..., 0], a[..., 1] = x + fw * t, y + A * np.sin(np.pi * np.clip(z / 1.50, 0, 1)) ** 1.0 - A * .55 * t
+        return a
+    g.v = [bend(a) for a in g.v]
+    if getattr(g, "hair", None):
+        g.hair = [bend(a) for a in g.hair]
+    return g
 
 
 def hair_curves(name, strands, M_=None):
@@ -183,10 +219,38 @@ def hood(g, mt, cap, look, seed):
             a = math.radians(47 + (313 - 47) * i / 40)
             base = np.array((.128 * math.cos(a) - .012, .118 * math.sin(a), 1.425 + .010 * math.sin(5 * a + p1)))
             W_[i, j] = W_[i, j] * (1 - q) + base * q
-    g.grid(W_, mt)
+    # and then it is cloth: twice the grid, let go over the hair, the brow and the shoulders. It sinks onto the crown, falls in behind the neck and creases where it meets the collar
+    W_ = np.stack([np.stack([np.interp(np.linspace(0, 25, 51), range(26), W_[i, :, q]) for q in range(3)], -1) for i in range(41)])
+    W_ = np.stack([np.stack([np.interp(np.linspace(0, 40, 81), range(41), W_[:, j, q]) for q in range(3)], -1) for j in range(51)], 1)
+    pins = np.zeros(W_.shape[:2]); pins[:, :7] = 1.0; pins[:, 7:12] = np.linspace(.5, .06, 5)
+    pins[:, 12:] = .004                                       # a breath of stiffness everywhere; the drawcord holds the brim to the brow, and the brim holds the crown
+    for i, w in enumerate((.42, .22, .10, .05)):
+        pins[i, 12:] = pins[-1 - i, 12:] = w
+    pins[:, -9:] = np.maximum(pins[:, -9:], np.linspace(.006, .10, 9))
+    Us = np.array([[(math.cos(b) * math.cos(a), math.cos(b) * math.sin(a), math.sin(b)) for b in np.linspace(-1.45, 1.55, 26)] for a in np.linspace(0, 2 * math.pi, 40, endpoint=False)])      # one closed solid: skull and hair together
+    rad = 1 / np.sqrt((Us[..., 0] / .094) ** 2 + (Us[..., 1] / .074) ** 2 + (Us[..., 2] / .122) ** 2)
+    for i in range(40):
+        near = Us[i] @ uc.T > .97
+        rad[i] = np.maximum(rad[i], np.where(near, rc[None], 0).max(1))
+    skull = (Us * rad[..., None] + c0) @ X[:3, :3].T + X[:3, 3]
+    trunk = np.array([[(.060 * k * math.cos(a) * .95 - .012, .060 * k * math.sin(a), z) for z, k in ((1.34, 2.3), (1.37, 1.9), (1.40, 1.6), (1.43, 1.2), (1.47, .95), (1.53, .90))] for a in np.linspace(0, 2 * math.pi, 40, endpoint=False)])
+    soft = cloth.settle(W_, pins, [(skull.reshape(-1, 3), cloth.shell(40, 26)), (trunk.reshape(-1, 3), cloth.shell(40, 6))], .5)
+    d = soft @ X[:3, :3] - X[:3, 3] @ X[:3, :3] - c0           # back in the head's frame: 7 mm clear of every hair, whatever the solver let through
+    for _ in range(3):                                        # the sewn crown lies flat, it does not bunch
+        d[:, -7:-1] = d[:, -7:-1] * .4 + .3 * (d[:, -8:-2] + d[:, -6:])
+        d[1:-1, -7:-1] = d[1:-1, -7:-1] * .5 + .25 * (d[:-2, -7:-1] + d[2:, -7:-1])
+    rs = np.linalg.norm(d, axis=2)
+    u = d / rs[..., None]
+    for i in range(u.shape[0]):
+        near = u[i] @ uc.T > .985
+        need = np.where(near.any(1), (np.where(near, rc[None], 0)).max(1) + .0105, 0)
+        rs[i] = np.where(np.arange(u.shape[1]) > 10, np.maximum(rs[i], need), rs[i])
+    W_ = np.where(np.arange(u.shape[1])[None, :, None] > 10, (u * rs[..., None] + c0) @ X[:3, :3].T + X[:3, 3], soft)
+    lined = [[(9.0, 9.0)] * W_.shape[1]] * W_.shape[0]        # two layers and a hem: the shader lets next to no light through it (core/mats.py poncho)
+    g.grid(W_, mt, uv=lined)
     rim = [tuple(p) for p in W_[0]] + [tuple(p) for p in W_[-1][::-1]]
     g.tube(rim, .0042, mt, 6)
-    for s, e in ((-1, W_[0][3]), (1, W_[-1][3])):             # drawcord ends
+    for s, e in ((-1, W_[0][6]), (1, W_[-1][6])):             # drawcord ends
         g.tube([tuple(e), (e[0] + .012, e[1] * .9, e[2] - .035), (e[0] + .016, e[1] * .86, e[2] - .085)], .0019, M("lace"), 5)
 
 
@@ -635,7 +699,7 @@ def vendor(seed=5, look=(24, -14, 5), arms=(((-.16, .20, -.97), (-.42, -.66, -.6
     g.grid([[tuple(p + (o * math.cos(q) * (1 - .35 * max(0, (i - 44) / 16)) + b * math.sin(q) * (1 + .7 * max(0, (i - 44) / 16))) * (.0150 + .0030 * math.sin(5 * q + i * .55))) for q in np.linspace(0, 2 * math.pi, 16, endpoint=False)] for i, (p, o, b) in enumerate(zip(P, out_, bi))], M("neck_towel"), closed_v=True)
     g.lathe([(.056, 1.425), (.060, 1.485), (.054, 1.535)], M("skin"), 24)
     g.hair = []
-    head(g, Z, hair, seed, *look, neat=True, strands=g.hair)
+    head(g, Z, "crop" if hair == "short" else hair, seed, *look, neat=True, strands=g.hair)
     bend = T(0, 0, .95) @ Rx(3.5) @ Ry(lean) @ T(0, 0, -.95)      # bowed over the counter from the waist
     X = np.array(bend)
     g.v = [np.asarray(a, float) @ X[:3, :3].T + X[:3, 3] for a in g.v]
@@ -661,11 +725,13 @@ def build(coll):
         "black_pack": figure(3, "pon_black", "bag_black", True, "short", "shoe_dark", hem=.44, grid=HERO),
         "clear": figure(4, "pon_clear", None, True, "long", "shoe_dark", "trouser_b", .40),
         "clear_pack": figure(5, "pon_clear", "bag_black", False, "long", "shoe_white", hem=.34),
-        "navy": coat(6, "pon_navy", True, "short", "shoe_dark", "trouser", look=(8, 6, -3)),
+        "navy": coat(6, "canvas_navy", True, "short", "shoe_dark", "trouser", look=(8, 6, -3)),
         "olive_pack": figure(7, "pon_olive", "bag_grey", True, "bob", "shoe_dark", "trouser", .42),
-        "dark": coat(10, "pon_dark", False, "short", "shoe_dark", "trouser_b"),
-        "coat_olive": coat(8, "pon_olive", False, "short", "shoe_white", "trouser", look=(12, 14, 4)),
+        "dark": coat(10, "canvas_dark", False, "short", "shoe_dark", "trouser_b"),
+        "coat_olive": coat(8, "canvas_olive", False, "short", "shoe_white", "trouser", look=(12, 14, 4)),
     }
+    for i, k in enumerate(F):                                 # (the shoulder of whoever carries a pack drops furthest)
+        at_ease(F[k], i + 1, 1.25 if "pack" in k else 1.0)
     HAIR = {k: hair_curves("hair_" + k, g.hair) for k, g in F.items() if getattr(g, "hair", None)}
     F = {k: g.mesh("person_" + k, 50) for k, g in F.items()}
     HOODED = {"black_pack": 3, "clear": 4, "navy": 6, "olive_pack": 7}

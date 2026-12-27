@@ -330,6 +330,13 @@ if __name__ == "__main__":
     os.makedirs(TEX, exist_ok=True)
     meta = {k: make(k, v) for k, v in SIGNS.items()}
     extras()
+    from core.signs_data import CARDS, CARD_SHEET, card
+    sheet = Image.new("RGBA", CARD_SHEET, (0, 0, 0, 0))
+    for n in (n for q in CARDS for n in q):
+        u0, v0, u1, v1 = card(n)
+        x0, y0, x1, y1 = round(u0 * CARD_SHEET[0]), round((1 - v1) * CARD_SHEET[1]), round(u1 * CARD_SHEET[0]), round((1 - v0) * CARD_SHEET[1])
+        sheet.paste(Image.open(f"{TEX}/sign_{n}.png").convert("RGBA").resize((x1 - x0, y1 - y0), Image.LANCZOS), (x0, y0))
+    put(sheet, f"{TEX}/sign_cards.png")
     json.dump(meta, open(f"{TEX}/signs.json.tmp", "w"), separators=(",", ":"))
     os.replace(f"{TEX}/signs.json.tmp", f"{TEX}/signs.json")
     print("signs", len(meta), "tubes", sum(len(m["tubes"]) for m in meta.values()))

@@ -10,6 +10,7 @@ import math
 import numpy as np
 
 FPS, FRAMES, RES = 30, 1800, (1920, 1080)
+SHUTTER = .36                         # of a frame: 12 ms. The renderer and everything that draws its own motion blur read it here
 SHOTS = (540, 744, 906, 1060, 1150, 1260)          # exterior hero beats 01..06
 INTERIOR = (78, 355, 420, 470)                   # interior hero beats 01..04
 DOOR = dict(open_start=432, open_peak=464, close_start=1548, close_end=1612)
@@ -32,6 +33,7 @@ WALL_N = CORNER_U * U[1]              # near building line (y)
 X0, X1 = -34.0, 92.0                  # built extent of the street
 
 DOOR_X, DOOR_H, PORCH = (-1.40, 1.02), 2.32, 0.36       # opening along the wall (interior left is +X)
+INDOORS = ((1, 500), (1500, 1800))      # frames spent inside #408, where dim polished surfaces need more light samples
 LEAF, SWING, JAMB = 1.03, 95.0, 0.875  # the narrow green door hangs on the interior left (hinge at JAMB) and swings in
 HALL_X, ARCH_X = (-1.97, 1.10), (-0.31, 1.03)      # tiled foyer and fretwork arch
 HALL_N = -0.38                        # papered partition that makes the foyer a narrow hall with the green door dead centre
@@ -41,7 +43,7 @@ RAIL_IN = (1190, 1206)                # the kerb guardrail of Shot 06 rises whil
 FLY = ((440, 449), (1692, 1706), 3.0)  # it is a flown set wall: up while he glances at the key dish, down again while he is in the window room
 FLOWN = {"HALL_partition": FLY[:2], "HALL_street_neon": FLY[:1], "HALL_guardrail": (RAIL_IN,)}      # everything else called HALL_* moves in SETS
 STEPS = (-1.24, 1.72)                 # stone steps, extent along the wall (frontage u)
-SEAT = dict(hip=(1.70, 1.42, .50), feet=(2.25, .125), stool=.205, back=(2.06, .115), draw=((133, 147), (141, 156)), rise=(152, 206), sit=(1748, 1786), centre=(1.665, 1.42))
+SEAT = dict(hip=(1.755, 1.42, .53), feet=(2.27, .125), stool=.228, back=(2.06, .115), draw=((133, 147), (141, 156)), rise=(152, 206), sit=(1748, 1786), centre=(1.665, 1.42))
 # eyes: (first frame of closing, frames to close, frames held, frames to open); none within 12 frames of a hero beat
 BLINKS = ((41, 4, 1, 6), (108, 4, 1, 6), (196, 4, 1, 6), (292, 4, 1, 6), (392, 4, 1, 7), (497, 5, 1, 8), (640, 4, 1, 6), (838, 4, 1, 6), (992, 4, 1, 6), (1202, 4, 1, 6), (1452, 4, 1, 6), (1785, 13, 3, 0))
 # --- #408, in frontage space: X = -u (interior left), Y = -v (into the building) ---
@@ -70,7 +72,7 @@ LANES = (5.33, 7.35, 8.92)                                    # centre lines the
 TRACK = .735                                                  # wheel to centre line
 DIPS = ((-2.9, 5.98, 1.9, .50, .027), (.25, 5.02, 1.25, .46, .028), (-4.3, 7.15, 1.2, .38, .020), (4.1, 5.08, 1.4, .30, .020), (4.6, 6.25, 2.6, .50, .023), (9.5, 5.95, 3.0, .55, .025), (3.4, 7.9, 1.9, .40, .019),
         (15.5, 6.5, 3.4, .55, .025), (-8.2, 6.7, 2.2, .60, .023), (-5.2, 9.3, 2.2, .50, .022), (7.0, 9.4, 2.6, .45, .020), (23, 6.0, 4.0, .60, .025))      # where a trench has settled: middle, half axes, depth (m)
-GUTTER, FLOW = .013, .0042                                     # m of water running along both kerbs; how far rain still arriving stands above the spill level
+GUTTER, FLOW = .0085, .0042                                     # m of water running along both kerbs; how far rain still arriving stands above the spill level
 PADS = ((1.2, .4, 5.0, 2.75), (-7.6, 11.0, -3.0, 13.8), (10.5, 1.5, 12.8, 2.9))      # stall pitches: carts and boxes have bedded themselves level (x0, y0, x1, y1)
 _fade = lambda d, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((d - a) / (b - a), 0, 1))
 
@@ -140,6 +142,27 @@ def depth(x, y):
     return np.where((x > xs[0]) & (x < xs[-1]) & (y > ys[0]) & (y < ys[-1]), np.maximum((lv - g)[i, j], 0), 0.0)
 
 
+SHORE = .20                                                   # m of ground beside every pool that capillarity keeps soaked
+
+
+def shore(x, y):
+    """1 in the water and at its edge, falling to 0 over SHORE metres of ground beside it."""
+    if "shore" not in _pool:
+        xs, ys, g, lv = pool()
+        near = np.where(lv > g, 0.0, np.inf)                  # chamfer distance to the nearest wet cell, metres
+        a, b = .05, ys[1] - ys[0]
+        for _ in range(int(SHORE / .04) + 2):
+            for q, d in (((slice(1, None), slice(None)), a), ((slice(None), slice(1, None)), b)):
+                o = tuple(slice(None, -1) if s == slice(1, None) else s for s in q)
+                near[q] = np.minimum(near[q], near[o] + d); near[o] = np.minimum(near[o], near[q] + d)
+        _pool["shore"] = 1 - _fade(near, 0, SHORE)
+    xs, ys, S = _pool["x"], _pool["y"], _pool["shore"]
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    u, v = np.clip((x - xs[0]) / .05, 0, len(xs) - 1.001), np.clip((y - ys[0]) / (ys[1] - ys[0]), 0, len(ys) - 1.001)
+    i, j = u.astype(int), v.astype(int); u, v = u - i, v - j
+    return np.where((x > xs[0]) & (x < xs[-1]), (S[i, j] * (1 - v) + S[i, j + 1] * v) * (1 - u) + (S[i + 1, j] * (1 - v) + S[i + 1, j + 1] * v) * u, 0.0)
+
+
 def path_z(x, y):
     """Settled footway: +-3..8 mm of long waves, level where he stands to look down, at the steps and under the stalls."""
     x, y = np.asarray(x, float), np.asarray(y, float)
@@ -196,9 +219,9 @@ CAM = [
     (56,   *_h(1.40, 1.42, 1.11), _n + 90, -7.9, 0.0),
     (92,   *_h(1.40, 1.42, 1.11), _n + 90, -7.9, 0.0),
     (114,  *_h(1.41, 1.42, 1.115), _n + 68, 1.5, 0.0),
-    (134,  *_h(1.53, 1.42, 1.165), _n + 82, -16.0, 0.0),
+    (134,  *_h(1.53, 1.42, 1.200), _n + 82, -16.0, 0.0),            # sitting up as he takes his feet off the stool
     # feet back, weight forward over them, and up
-    (160,  *_h(1.96, 1.44, 1.165), _n + 89, -38.0, 0.0),
+    (160,  *_h(1.96, 1.44, 1.200), _n + 89, -38.0, 0.0),
     (184,  *_h(2.14, 1.48, 1.34), _n + 92, -27.0, 0.0),
     (206,  *_h(2.10, 1.52, 1.61), _n + 98, -9.0, 0.0),
     (214,  *_h(2.10, 1.56, 1.62), _n + 102, -7.0, 0.0),

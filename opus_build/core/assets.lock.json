@@ -1392,6 +1392,30 @@
   "bytes": 230211,
   "sha256": "1ba441c15577967925b02c726dc5aa8c5cdab1a04340f31f50c1fd14643a1c86"
  },
+ "museum/lace.jpg": {
+  "url": "https://openaccess-cdn.clevelandart.org/1919.732/1919.732_print.jpg",
+  "licence": "CC0-1.0",
+  "bytes": 4552582,
+  "sha256": "0329bcd6d3c526843501effaaf7a980706ee4af33c4d00b943557a89a20553f0"
+ },
+ "museum/landscape.jpg": {
+  "url": "https://openaccess-cdn.clevelandart.org/1962.157.3/1962.157.3_print.jpg",
+  "licence": "CC0-1.0",
+  "bytes": 6787954,
+  "sha256": "0f481997a4e71a8f32082a24401a221cd80db967f145982fa4ea0c45a75a90de"
+ },
+ "museum/landscape_nook.jpg": {
+  "url": "https://openaccess-cdn.clevelandart.org/1955.37.8/1955.37.8_print.jpg",
+  "licence": "CC0-1.0",
+  "bytes": 7456499,
+  "sha256": "952b67c5716130f6e89e6cd6ce6f519c8c12a2d696fbc33e5a90c66a06f45a62"
+ },
+ "museum/scroll.jpg": {
+  "url": "https://openaccess-cdn.clevelandart.org/1985.71.4/1985.71.4_print.jpg",
+  "licence": "CC0-1.0",
+  "bytes": 5080992,
+  "sha256": "fc8a792a9f9e47c04b43efffd7ce263a18a72019e1e901cc977995c0031577b3"
+ },
  "polyhaven/asphalt_07/asphalt_07_diff_4k.jpg": {
   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/asphalt_07/asphalt_07_diff_4k.jpg",
   "licence": "CC0-1.0",
