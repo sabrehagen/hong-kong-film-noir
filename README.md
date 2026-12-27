@@ -2,7 +2,41 @@
 
 An unbroken **60-second (`1,800 frames`, `30 fps`, `1920×1080`) first-person POV film** built **100% programmatically in Python for Blender 5.3.1 Cycles** *(historical `Neon R9.5–R12` and `Opus-R0`–`Opus-R10` rounds ran on Blender 5.2.6 LTS; starting with `Opus-R11`, the active production pipeline runs natively on **Blender 5.3.1 `6dba84d904e6`**, unlocking Cycles Glass Dispersion, Rough Anisotropic Glass, Adaptive Micropolygon Displacement, and the Compositor Effects Stack)* — following a private detective leaving a dimly lit Oriental heritage Kowloon apartment (`#408`) at night, stepping out into a rain-drenched Mong Kok neon street bustling with Crown Comfort taxis, hawker stalls, and umbrella crowds, and walking back indoors.
 
-Every stage of this project — from the original [`backyard-pov`](https://github.com/RezAIT00/agent-demos/tree/main/prompts/backyard-pov) adaptation and `GPT-6.3-Astra` Gold References through 12 rounds of the Neon track, a clean-sheet rebuild by `Claude Opus 5.6 (xhigh)`, a **3-family reasoning-tier judge calibration study**, human-eye & whole-scene systemic audits, Qwen3-TTS spatial Film Noir audio, `Opus-R11` native on Blender 5.3.1, `Opus-R12` (displaced 4K wet asphalt, Mantaflow steam, fitted CC0 people), and `Opus-R13` (watertight broken-brick `HOME_spall` proved at 100% EXR coverage, taxi drivers in every cab, dark oxblood `#408` lacquer + CC0 Cleveland Museum scrolls + crocheted lace, wavelet steam, cloth hoods, furnished shops, `95/95` automated checks & `18/18` photometric gates) — is archived chronologically as inspectable Pull Requests (**PR #1 → PR #22**, continuing with auto-merged PRs for `Opus-R14+`).
+Every stage of this project — from the original [`backyard-pov`](https://github.com/RezAIT00/agent-demos/tree/main/prompts/backyard-pov) adaptation and `GPT-6.3-Astra` Gold References through 12 rounds of the Neon track, a clean-sheet rebuild by `Claude Opus 5.6 (xhigh)`, a **3-family reasoning-tier judge calibration study**, human-eye & whole-scene systemic audits, Qwen3-TTS spatial Film Noir audio, `Opus-R11` native on Blender 5.3.1, `Opus-R12` (displaced 4K wet asphalt, Mantaflow steam, fitted CC0 people), and `Opus-R13` (watertight broken-brick `HOME_spall` proved at 100% EXR coverage, taxi drivers in every cab, dark oxblood `#408` lacquer + CC0 Cleveland Museum scrolls + crocheted lace, wavelet steam, cloth hoods, furnished shops, `95/95` automated checks & `18/18` photometric gates) — is archived chronologically as inspectable Pull Requests (**PR #1 → PR #23**, continuing with auto-merged PRs for `Opus-R14+` and tagged GitHub Releases for rendered H.264 videos).
+
+---
+
+## Hill-Climb Evolution — Locked Camera, Round by Round
+
+Watch the **exact same camera framing** evolve programmatically in Blender Cycles across every clean-sheet hill-climbing round (`Opus-R0` → `Opus-R13`; `1.4 s` anchor on the opening round, `0.70 s` blink-comparator steps so subtle lighting/reflection upgrades pop, and a `2.8 s` hold on the latest build; generated reproducibly via [`scripts/generate_progression_gif.py`](scripts/generate_progression_gif.py)):
+
+<p align="center">
+  <img src="docs/diagrams/evolution_01_doorway_reveal.gif" alt="Shot 01 (Doorway Reveal) Evolution Opus-R0 to Opus-R13" width="880" />
+</p>
+
+| **Shot 03 (Overhead Neon Canopy)** (`Opus-R0` → `R13`) | **Shot 05 (Street Corridor & Hawker Stalls)** (`Opus-R0` → `R13`) |
+| :---: | :---: |
+| ![Shot 03 Overhead Neon Canopy Evolution](docs/diagrams/evolution_03_overhead_canopy.gif) | ![Shot 05 Street Corridor Evolution](docs/diagrams/evolution_05_street_corridor.gif) |
+
+| **Shot 02 (Pavement & Boots Look-Down)** (`Opus-R0` → `R13`) | **i01 (Apartment #408 Living Room)** (`Opus-R4` → `R13`) |
+| :---: | :---: |
+| ![Shot 02 Pavement and Boots Evolution](docs/diagrams/evolution_02_pavement_boots.gif) | ![i01 Apartment 408 Living Room Evolution](docs/diagrams/evolution_i01_living_room.gif) |
+
+---
+
+## Rendered H.264 Videos ([GitHub Releases](https://github.com/sabrehagen/hong-kong-film-noir/releases))
+
+Full 60-second H.264 renders and motion-QA clips are distributed via **GitHub Releases** (up to 2 GiB/file with unlimited public download bandwidth, keeping `git clone` fast and lightweight without Git LFS bandwidth caps). Look-dev hill-climbing rounds (`Opus-R5`–`Opus-R14`) run `--fast` (10 full-res 1080p hero stills + 1,800-frame CPU geometry/physics audit); full 1,800-frame `--gate` motion passes and final 60 s 1080p masters publish as tagged Releases:
+
+| Release Tag | Stage / Milestone | Format & Duration | Included H.264 Assets |
+| :--- | :--- | :---: | :--- |
+| [`v0.7-opus-r10-walk-preview`](https://github.com/sabrehagen/hong-kong-film-noir/releases/tag/v0.7-opus-r10-walk-preview) | **Opus-R10** Pedestrian Gait Check (PR #13–#14) | `480p30` · `6.0 s` | `opus-r10-pedestrian-walk-6s-480p-h264.mp4` (`6.9 MB`) |
+| [`v0.6-opus-r4-motion-gate`](https://github.com/sabrehagen/hong-kong-film-noir/releases/tag/v0.6-opus-r4-motion-gate) | **Opus-R4** Full 1,800f `--gate` Motion Proof (PR #7) | `360p/480p` · `60.0 s` | `opus-r4-full-film-60s-360p-h264.mp4` (`30 MB`) + doorway & look-down clips |
+| [`v0.5-opus-r3-interior-motion`](https://github.com/sabrehagen/hong-kong-film-noir/releases/tag/v0.5-opus-r3-interior-motion) | **Opus-R3** Interior & Boot-Lock Motion QA (PR #6) | `480p30` · `5–8 s` | `opus-r3-doorway-motion-480p-h264.mp4`, `opus-r3-lookdown-motion-480p-h264.mp4` |
+| [`v0.4-opus-r2-benchmark`](https://github.com/sabrehagen/hong-kong-film-noir/releases/tag/v0.4-opus-r2-benchmark) | **Opus-R2** Doorway & Clean-Sheet Benchmark (PR #5) | `480p` & `1080p` · `60.0 s` | `opus-r2-doorway-motion-480p-h264.mp4` + `astra-clean-sheet-benchmark-60s-1080p-h264.mp4` (`94 MB`) |
+| [`v0.3-opus-r0-clean-sheet`](https://github.com/sabrehagen/hong-kong-film-noir/releases/tag/v0.3-opus-r0-clean-sheet) | **Opus-R0** Clean-Sheet Baseline (PR #3) | `1080p30` + AAC · `60.0 s` | `opus-r0-clean-sheet-60s-1080p-h264.mp4` (`646 MB`) |
+| [`v0.2-neon-v2-r12`](https://github.com/sabrehagen/hong-kong-film-noir/releases/tag/v0.2-neon-v2-r12) | **Neon Track v2-R12** Final Baseline (PR #2) | `1080p30` + AAC · `60.0 s` | `neon-v2-r12-60s-1080p-h264.mp4` (`394 MB`) |
+| [`v0.1-initial-neon-pov`](https://github.com/sabrehagen/hong-kong-film-noir/releases/tag/v0.1-initial-neon-pov) | **Initial Neon POV** Adaptation (PR #1) | `1080p30` + AAC · `60.0 s` | `initial-neon-pov-60s-1080p-h264.mp4` (`250 MB`) |
 
 ---
 
@@ -358,6 +392,7 @@ Human-eye review caught structural realism gaps that aggregate metrics masked:
 | **Cast A Noir VO** | Dec 26 `21:00` | `—` | *(audio lock)* | — | — | — | Locked Cast A (`Marlowe Smoky`) natural-paced Qwen3-TTS 1.7B voiceover & `14.40 s` door timeline | [PR #20](https://github.com/sabrehagen/hong-kong-film-noir/pull/20) |
 | **`Opus-R12` (5.3.1)** | Dec 26 `22:01` → Dec 27 `09:16` | `30.2 min` *(single GPU 1)* | `--fast` **`1,809 s`** / `111.3 s` | **Top-Tier Blind (`hi/xhi/XHi`)** | **`8.20`** / **`8.28`** / **`8.23`** (`+0.13`) | **`9.31`** (`+0.06`) | **94/94 checks & 12/12 photometric gates:** displaced 4K wet asphalt (`04: 8.11%`, `05: 8.77%`), Mantaflow steam + GN wheel spray (`mod_atmos` `74→14.7 MB`), MakeHuman jeans (`Crop #3 1.00`), `36` Hair Curves (`618k`), `GN_WetCaps` (`Crop #2 1.02`), `i02/i03` wired glass (`Crop #9 1.06`), Optics A/B | [PR #21](https://github.com/sabrehagen/hong-kong-film-noir/pull/21) |
 | **`Opus-R13` (5.3.1)** | Dec 27 `09:16–14:51` | `47.9 min` *(single GPU 1)* | `--fast` **`2,876 s`** (`512/256 spp`) / `187.1 s` | **Top-Tier Blind (`hi/xhi/XHi`)** | **`8.37`** / **`8.39`** / **`8.37`** (`+0.14`) | **`9.39`** (`+0.08`) | **95/95 checks & 18/18 photometric gates:** watertight broken-brick `HOME_spall` restored in Shot 06 (Apartment #408 Lookback) (`+0.74`, `100%` EXR coverage via `core/patches.py`), taxi drivers across all cabs, raised seated POV knees (`2.58%/2.62%`) + dark oxblood lacquer + CC0 Cleveland Museum scrolls + crocheted lace in i01 (Apartment #408 Living Room), Shot 02 (Pavement & Boots Look-Down) gutter glitter (`14→29`), i02 (Apartment #408 Kitchenette) door-glass glint (`69→121`), wavelet steam, cloth hoods, furnished `GOLDEN DRAGON` & far windows, `370/400` mats (`-20` via `sg_cards`) | [PR #22](https://github.com/sabrehagen/hong-kong-film-noir/pull/22) |
+| **Evolution GIFs & Releases** | Dec 27 `21:18` | `—` | *(GIFs + 7 Releases)* | — | — | — | Added 5 locked-camera hill-climb evolution GIFs (`0.70 s` blink-comparator cadence, `1.4 s` / `2.8 s` bookends) at top of `README.md` ([`generate_progression_gif.py`](scripts/generate_progression_gif.py)) and backfilled all 11 existing H.264 videos (`5` full 60 s films + `6` motion-QA clips) as GitHub Releases (`v0.1` → `v0.7`) | [PR #23](https://github.com/sabrehagen/hong-kong-film-noir/pull/23) |
 
 > **Where time goes in a modern `--fast` round (`~135–160 min`):** GPU rendering is *not* the bottleneck! `final.sh --fast` takes just **4–7 min (~4%)** on dual RTX 4090s; ~63% is `Claude Opus 5.6 (xhigh)` deep reasoning & 20-file edits, ~20% is internal WIP test/audit reruns, and ~13% (`~18–24 min`) is the parallel 3-family top-tier blind judge panel (governed by `Gemini Neon XHigh`).
 
@@ -437,13 +472,14 @@ hong-kong-film-noir/
 ├── assets/                        # CC0 Poly Haven / AmbientCG provenance READY.json manifests (binaries gitignored)
 ├── core/, work/, post/, render/   # Historical Neon track scripts (v2-R9.5 → v2-R12, Blender 5.2.6 LTS)
 ├── docs/
-│   ├── diagrams/                  # Deterministic 2200px HiDPI PNG editorial architecture & judging flow diagrams
+│   ├── diagrams/                  # Deterministic HiDPI PNG architecture diagrams & locked-camera evolution GIFs
 │   ├── references/                # Astra Gold References (hk_v2 exterior, hk_interior_v1 #408, hk_v1, approved)
 │   ├── rounds/                    # Contact sheets, interior sheets, 1:1 crops, optics A/B, rear proofs, metrics (Opus-R0 → R13)
 │   ├── reports/                   # R8 Calibration Study, R9 Human-Eye/Systemic Report, R12 Ecosystem Breakout Blueprint
-│   └── prs/                       # Full markdown PR bodies (PR #1 → PR #22+) + manifest.json
+│   └── prs/                       # Full markdown PR bodies (PR #1 → PR #23+) + manifest.json
 └── scripts/
     ├── generate_diagrams.py       # Deterministic 2x-supersampled HiDPI PNG editorial diagram generator
+    ├── generate_progression_gif.py # Reproducible 1.0 s/frame locked-camera hill-climb evolution GIF generator
     ├── publish_prs.sh             # Account-guarded sequential historical PR publisher
     └── create_round_pr.sh         # Standardized auto-merge PR helper for Opus-R14+
 ```
