@@ -13,7 +13,7 @@ import OpenImageIO as oiio
 from mathutils import Matrix, Vector
 from core import drive, gait, manifest, paths, world as W
 from core.geo import fcurves
-from core.signs_data import SIGNS
+from core.signs_data import SIGNS, card
 from render.assemble import MASTER, RENDER, open_master
 from render.build import MODULES
 
@@ -252,9 +252,12 @@ check("GOLDEN DRAGON distinct, single, far side", len(gd) == 1 and gd[0].matrix_
 reg = {}
 for o in obs:
     if o.type == "MESH":
-        for m in o.data.materials:
-            if m and m.name.startswith("sg_plate_"):
-                reg.setdefault(m.name[9:-2], set()).add(o.parent.name if o.parent else o.name)
+        q = o.data.name.split(".")[0]
+        if q.startswith("plate_"):                            # each plate is a mesh of its own, its picture chosen by its UVs
+            uv_ = np.array([l.uv[:] for l in o.data.uv_layers[0].data])[-4:]
+            u0, v0, u1, v1 = card(q)
+            if np.allclose([uv_[:, 0].min(), uv_[:, 1].min(), uv_[:, 0].max(), uv_[:, 1].max()], (u0, v0, u1, v1), atol=1e-4) and any(m and m.name == "sg_cards" for m in o.data.materials):
+                reg.setdefault(q[6:-2], set()).add(o.parent.name if o.parent else o.name)
 dup = {k: sorted(v) for k, v in reg.items() if len(v) > 1}
 texts = [tuple(r["t"] for r in SIGNS[f"plate_{k}_r"]["rows"]) for k in reg]
 info["plates"] = len(reg)
@@ -275,8 +278,34 @@ for m in meshes:                                             # exposed skin exis
     k = [i for i, x in enumerate(m.materials) if x and is_skin(x.name)]
     if k:
         z = min((m.vertices[i].co.z for p in m.polygons if p.material_index in k for i in p.vertices), default=9)
-        if z < (1.06 if m.name == "taxi_crown_body" else 1.35):      # the driver is seated: his collar sits lower
+        if z < 1.35 and m.name not in ("taxi_crown_body", "PHARM_interior", "DRAGON_interior"):
             low.append((m.name, round(z, 2)))
+        elif z < 1.35:                                        # people sitting down, and the driver: every separate piece of skin is a head with its neck, or one of the driver's two hands on the wheel
+            par = {}
+            def root_(a):
+                while par.setdefault(a, a) != a:
+                    a = par[a]
+                return a
+            for p in m.polygons:
+                if p.material_index in k:
+                    for i in p.vertices[1:]:
+                        par[root_(i)] = root_(p.vertices[0])
+            lump = {}
+            for i in par:
+                lump.setdefault(root_(i), []).append(m.vertices[i].co[:])
+            hands_ = 0
+            for q in map(np.array, lump.values()):
+                lo_, hi_ = q.min(0), q.max(0)
+                if .18 < hi_[2] - lo_[2] < .34 and lo_[2] > (.95 if "taxi" not in m.name else 1.10):
+                    continue
+                grip = "taxi" in m.name and (lo_ > (.22, -.68, .92)).all() and (hi_ < (.62, -.04, 1.24)).all() and len(q) > 60
+                hands_ += grip
+                if not grip:
+                    low.append((m.name, lo_.round(2).tolist(), hi_.round(2).tolist()))
+            if "taxi" in m.name:
+                info["driver_hands_on_wheel"] = hands_
+                if hands_ != 2:
+                    low.append((m.name, f"{hands_} hands on the wheel"))
 loose_ = []                                                  # real hairs: each root sits in the scalp of the head it belongs to
 for o in obs:
     if o.type == "CURVES":
@@ -566,7 +595,7 @@ for v in (.6, 2.0, 4.0):
         n_.append(len(q))
         if len(q):
             L_ = np.linalg.norm(q[:, :, None] - q[:, None], axis=3).max((1, 2))
-            fast.append((np.percentile(L_, 99.9) - .0012) / .0145 / v)      # its length is the way it flies while the shutter is open
+            fast.append((np.percentile(L_, 99.9) - .0009) / (W.SHUTTER / W.FPS) / v)      # its length is the way it flies while the shutter is open
             fast.append(float(co[2::3].max()) / (v * v / 19.62 + .03))              # and no drop rises above what that speed can lift it
     calm = max(calm, max(n_)) if v < .7 else calm
     if v > 1:
@@ -617,19 +646,30 @@ for n, o in diced.items():
         elif n != "ROAD_asphalt" and not (any(q.bl_idname == "ShaderNodeAttribute" and q.attribute_name == "diced" and q.outputs["Fac"].is_linked for q in m.node_tree.nodes)
                                           and any(q.bl_idname == "ShaderNodeMapRange" and q.clamp and 0 < q.inputs["To Max"].default_value <= .000751 and q.inputs["To Min"].default_value == -q.inputs["To Max"].default_value for q in m.node_tree.nodes)):
             odd_.append(f"{n}: {m.name} has no clamp")
+    e_ = np.array([q.vertices[:] for q in me.edges])
+    cnt_ = {}
+    for p in me.polygons:
+        for k in p.edge_keys:
+            cnt_[k] = cnt_.get(k, 0) + 1
+    open_ = [v for k, c in cnt_.items() if c == 1 for v in k]
+    used_v = np.zeros(len(me.vertices), bool); used_v[np.unique(e_)] = True
+    rim_ = np.bincount(np.array(open_, int), minlength=len(me.vertices)) if open_ else np.zeros(len(me.vertices), int)
+    way_ = {}                                             # each inner edge is walked once in either direction when all faces look the same way
+    for p in me.polygons:
+        v_ = p.vertices[:]
+        for a_, b_ in zip(v_, v_[1:] + v_[:1]):
+            way_[a_, b_] = way_.get((a_, b_), 0) + 1
+    flaws = dict(loose=int((~used_v).sum()), crowded=sum(c > 2 for c in cnt_.values()), corners=int((rim_ > 2).sum()), turned=sum(c > 1 for c in way_.values()))
+    if any(flaws.values()):
+        odd_.append(f"{n}: not a clean sheet {flaws}")
     if n != "ROAD_asphalt":
         t = np.empty(len(me.vertices), np.float32); me.attributes["diced"].data.foreach_get("value", t)
         co = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get("co", co); co = co.reshape(-1, 3)
-        e_ = np.array([q.vertices[:] for q in me.edges]); L_ = np.linalg.norm(co[e_[:, 0]] - co[e_[:, 1]], axis=1).max()
-        cnt_ = {}
-        for p in me.polygons:
-            for k in p.edge_keys:
-                cnt_[k] = cnt_.get(k, 0) + 1
-        open_ = [v for k, c in cnt_.items() if c == 1 for v in k]
+        L_ = np.linalg.norm(co[e_[:, 0]] - co[e_[:, 1]], axis=1).max()
         if t[open_].max() > 0 or L_ > .060:
             odd_.append(f"{n}: seam not at rest or cage too coarse ({L_:.3f} m)")
 info["micropolygon_objects"] = sorted(diced)
-check("micropolygon relief: road, kerb, broken brick, table top and door paint only; clamped, at rest on every seam, cage edges <= 60 mm", len(diced) == 5 and not odd_, odd_[:4] or sorted(diced))
+check("micropolygon relief: road, kerb, broken brick, table top and door paint only; clamped, at rest on every seam, cage edges <= 60 mm, every one a manifold sheet with no loose point, no corner contact and one outside", len(diced) == 5 and not odd_, odd_[:4] or sorted(diced))
 vis = [o.name for o in obs if o.animation_data and o.animation_data.action for fc in fcurves(o.animation_data) if fc.data_path.startswith("hide")]
 info.update(max_leg_swing_deg_per_frame=round(legs[0], 2), max_object_step_m=round(jump[0], 3), max_object_turn_deg=round(snap[0], 2), visibility_keys=len(vis))
 check("walker's legs swing within human range (<= 20 deg per frame, 600 deg/s)", legs[0] <= 20, f"{legs[0]:.1f} deg {legs[1]}")
@@ -663,6 +703,18 @@ if X:
         except Exception as e:
             bad.append((f, str(e)))
     check("10 hero EXRs finite, expected (h, w), stamped with this master, Blender build, code and sample count, pixels hashed", not bad, bad or want)
+    from core import patches
+    seen_, gone_ = {}, []
+    for f in W.SHOTS + W.INTERIOR:                            # do the diced sheets stand in the finished pictures, pixel by pixel, where a ray from the lens meets them first?
+        s_now = scene.frame_current
+        scene.frame_set(f)
+        cov_ = patches.covered(f"{X}/f{f:04d}.exr", patches.expected(scene))
+        gone_ += [f"f{f} {q}" for q in patches.missing(cov_)]
+        for q, v_ in cov_.items():
+            seen_.setdefault(q, {})[f] = v_
+        scene.frame_set(s_now)
+    info["relief_in_picture"] = seen_
+    check("every micropolygon sheet is really in the rendered stills: right object, right depth, >= 93 % of the points a camera ray meets first; each in at least one", not gone_ and set(seen_) == set(patches.DICED), gone_ or sorted(set(patches.DICED) - set(seen_)) or {q: min(s_ for _, s_ in v_.values()) for q, v_ in seen_.items()})
     exp = manifest.load(f"{paths.ROOT}/post/exposure.json")
     check("exposure curve was metered from this scene (master and libraries) by this metering code", exp.get("scene") == manifest.scene() and exp.get("code") == manifest.metering())
     from post.grade import timeline_ev                        # metering and colour timing together, as graded

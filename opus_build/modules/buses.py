@@ -7,7 +7,7 @@ import math, random
 import numpy as np
 from mathutils import Vector
 from core.geo import Geo, T, Rx, Ry, Rz, S, frame
-from core.mats import M
+from core.mats import M, printed
 from modules.taxi import rim_curve, subd
 
 ip = np.interp
@@ -198,7 +198,7 @@ def minibus():
     g.box((-.05, 1.75, R(0, 1.75) - .001), (.060, .68, .012), cr, B, bev=.003)
     g.box((0, 2.44, -.18), (1.34, .30, .42), rd, B, bev=.10); g.box((0, 2.445, .030), (1.12, .235, .022), bk, B, bev=.03)
     g.quad((-.53, 2.335, .0425), (.53, 2.335, .0425), (.53, 2.555, .0425), (-.53, 2.555, .0425), M("sg_bus_dest"), M=B)
-    g.grid([[(y, z, R(y, z) + .0035) for z in (1.235, 1.352)] for y in np.linspace(-.84, .84, 15)], M("sg_bus_side"), M=B, uv=[[(i / 14, q) for q in (0, 1)] for i in range(15)])
+    g.grid([[(y, z, R(y, z) + .0035) for z in (1.235, 1.352)] for y in np.linspace(-.84, .84, 15)], printed("bus_side")[0], M=B, uv=printed("bus_side", [[(i / 14, q) for q in (0, 1)] for i in range(15)])[1])
     for a, b, dz in ((.075, .046, 0), (.027, .046, 0), (.066, .018, .017)):
         g.tube([(a * math.cos(t), 1.085 + b * math.sin(t) + dz, R(0, 1.08) + .008) for t in np.linspace(0, 6.283, 28, endpoint=False)], .0052, ch, 7, closed=True, M=B)
     g.box((0, .90, R(0, .9) - .004), (.66, .27, .016), bk, B, bev=.02); g.box((0, 1.045, R(0, 1.0) + .020), (.50, .035, .05), cr, B, bev=.012)

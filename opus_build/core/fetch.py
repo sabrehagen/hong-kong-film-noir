@@ -22,6 +22,7 @@ MODELS = {**{k: "4k" for k in ("chinese_armchair", "chinese_stool", "chinese_scr
           **{k: "2k" for k in ("potted_plant_01", "propane_tank", "korean_public_payphone_01", "plastic_monobloc_chair_01", "metal_stool_01", "modular_fire_escape", "utility_box_01",
                                "old_tyre", "cardboard_box_01")}, "decorative_book_set_01": "1k"}
 AMBIENT = ("Road013A", "Wallpaper002B", "Leather034C")
+MUSEUM = {"scroll": "1985.71.4", "landscape": "1962.157.3", "landscape_nook": "1955.37.8", "lace": "1919.732"}      # The Cleveland Museum of Art, Open Access (CC0): three Qing ink landscapes and a piece of Spanish bobbin lace, by accession number
 MAKEHUMAN = ("makehuman_system_assets/makehuman_system_assets_cc0", "pants01/pants01_cc0", "suits01/suits01_cc0", "suits02/suits02_cc0")      # photographed skins, and garments cut for the same body (core/garments.py)
 
 
@@ -105,6 +106,7 @@ def main():
         jobs += [(f"https://files.makehumancommunity.org/asset_packs/{m}.zip", f"makehuman/{m.split('/')[0]}/pack.zip") for m in MAKEHUMAN]
         with cf.ThreadPoolExecutor(8) as ex:
             jobs += [j for r in ex.map(lambda f: f[0](f[1]), [(texture, t) for t in TEX] + [(model, m) for m in MODELS]) for j in r]
+    jobs += [j for j in ((f"https://openaccess-cdn.clevelandart.org/{a}/{a}_print.jpg", f"museum/{n}.jpg") for n, a in MUSEUM.items()) if j[1] not in old]
     with cf.ThreadPoolExecutor(10) as ex:
         list(ex.map(lambda j: get(j[0], f"{OUT}/{j[1]}"), jobs))
     for _, k in jobs:

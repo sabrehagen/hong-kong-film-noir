@@ -8,6 +8,7 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 from mathutils.geometry import tessellate_polygon
+from core.patches import DICED
 
 
 def T(x=0, y=0, z=0):
@@ -309,6 +310,14 @@ class Geo:
                 self.quad((x1, 0, z0), (x1, 0, z1), (x1, y, z1), (x1, y, z0), rm, ((0, 0), (0, z1 - z0), (y, z1 - z0), (y, 0)), M)
         return self
 
+    def compact(self):
+        """Forget the points no face uses."""
+        P = np.concatenate(self.v)
+        used = np.zeros(len(P), bool); used[np.unique(np.concatenate([np.array(f) for f in self.f]))] = True
+        at = np.cumsum(used) - 1
+        self.v, self.nv, self.f = [P[used]], int(used.sum()), [at[f].tolist() for f in self.f]
+        return self
+
     # -- commit ----------------------------------------------------------------
     def dedupe(self, co):
         """Drop faces that coincide with an earlier one (butt joints, shared
@@ -361,11 +370,13 @@ def micro(o, px=1.0):
     m = o.modifiers.new("Micropolygons", "SUBSURF")
     m.subdivision_type, m.levels, m.render_levels = "SIMPLE", 0, 1
     m.use_adaptive_subdivision, m.adaptive_space, m.adaptive_pixel_size = True, "PIXEL", px
+    o.pass_index = DICED.index(o.name) + 1                    # so a rendered picture can be asked whether it is there (core/patches.py)
     return o
 
 
 def relief(name, coll, grids, px, M=None, frame_=None):
-    """A bounded patch of micropolygon relief: `grids` = [(points, material, uv or None, flip, mask or None)]. Vertex attribute `diced` is 1 inside and falls to
+    """A bounded patch of micropolygon relief: `grids` = [(points, material, uv or None, flip, mask or None)]; a material may be
+    (first, second, cells of the second), so one unbroken sheet can wear both. Every sheet is a manifold: no loose points, no cells that meet in one corner only. Vertex attribute `diced` is 1 inside and falls to
     0 over the two outermost cells of every grid (and of every hole in it), and the shaders move nothing where it is 0 (core/mats.py bounded):
     seams stay shut and no other object wearing the material is displaced."""
     g, tap = Geo(), []
@@ -374,13 +385,28 @@ def relief(name, coll, grids, px, M=None, frame_=None):
     for P, mat, uv, flip, mask in grids:
         P = np.asarray(P, float)
         a, b = P.shape[:2]
-        ok = np.ones((a - 1, b - 1), bool) if mask is None else np.asarray(mask, bool)
+        ok = np.ones((a - 1, b - 1), bool) if mask is None else np.array(mask, bool)
+        while True:                                           # two cells touching in one corner: fill in a third
+            p_, q_, r_, s_ = ok[:-1, :-1], ok[1:, 1:], ok[1:, :-1], ok[:-1, 1:]
+            i, j = np.nonzero(p_ & q_ & ~r_ & ~s_); u, w = np.nonzero(r_ & s_ & ~p_ & ~q_)
+            if not len(i) and not len(u):
+                break
+            ok[i + 1, j] = True; ok[u, w] = True
         q = np.pad(ok, 1)                                     # a vertex counts as inside when all four cells round it do
         v = q[1:, 1:] & q[:-1, 1:] & q[1:, :-1] & q[:-1, :-1]
         e = np.pad(v, 1)
         w = v & e[2:, 1:-1] & e[:-2, 1:-1] & e[1:-1, 2:] & e[1:-1, :-2]
-        g.grid(P, mat, uv=uv, flip=flip, mask=ok)
-        tap.append((.5 * v + .5 * w).ravel())
+        two = mat if isinstance(mat, tuple) else None
+        g.grid(P, two[0] if two else mat, uv=uv, flip=flip, mask=ok)
+        n, k = int(ok.sum()), g.nv - a * b                    # leave out the points no cell uses
+        fs = np.array(g.f[len(g.f) - n:]) - k
+        used = np.zeros(a * b, bool); used[np.unique(fs)] = True
+        at = np.cumsum(used) - 1 + k
+        g.v[-1], g.nv, g.f[len(g.f) - n:] = g.v[-1][used], k + int(used.sum()), at[fs].tolist()
+        if two:
+            k = g.slot(two[1])
+            g.m[len(g.m) - n:] = [k if second else m0 for m0, second in zip(g.m[len(g.m) - n:], np.asarray(two[2], bool)[ok])]      # grid() writes its cells row by row
+        tap.append((.5 * v + .5 * w).ravel()[used])
     o = g.obj(name, coll, M)
     t = np.concatenate(tap).astype(np.float32)
     if len(t) != len(o.data.vertices):

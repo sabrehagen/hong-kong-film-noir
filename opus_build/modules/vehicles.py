@@ -8,10 +8,11 @@ import numpy as np
 from mathutils import Matrix, Vector
 from core import drive, world as W
 from core.geo import Geo, T, Rz, Rx, Ry, S, fcurves, frame, inst
-from core.mats import M
+from core.mats import M, printed
 from modules import taxi
 from modules.buses import WHEELS, bus_wheel, decker, minibus
 from modules.taxi import AX_F, AX_R, WR, XF, XR
+from core.nt import NT
 
 ip = np.interp
 
@@ -23,7 +24,7 @@ def ellipse_tube(g, cx, cz, a, b, r, m, M_):
 def plate(name, w, h):
     g = Geo()
     g.box((0, 0, -.004), (w, h, .008), M("trim_black"), bev=.002)
-    g.quad((-w / 2, -h / 2, .0015), (w / 2, -h / 2, .0015), (w / 2, h / 2, .0015), (-w / 2, h / 2, .0015), M("sg_plate_" + name))
+    g.quad((-w / 2, -h / 2, .0015), (w / 2, -h / 2, .0015), (w / 2, h / 2, .0015), (-w / 2, h / 2, .0015), *printed("plate_" + name))
     return g.mesh("plate_" + name)
 
 
@@ -109,6 +110,46 @@ def pedal(o, name):
     bake(o, "color", np.stack([1 - b, 1 + 0 * b, 1 + 0 * b, 1 + 0 * b], 1), 1e-4)
 
 
+WIPED = ((.86, -.50), (.86, .06))                             # foot of each wiper (x, y): what its blade sweeps stays all but clear
+
+
+def bead_nodes():
+    """Rain standing on the coachwork, drop by drop: domes on roof, bonnet and boot, hanging tears on the flanks and the side glass, next to
+    nothing inside the arc of the wipers. Scattered over the car's own skin, so they ride with it."""
+    ng = bpy.data.node_groups.new("GN_CoachBeads", "GeometryNodeTree")
+    for io in ("INPUT", "OUTPUT"):
+        ng.interface.new_socket("Geometry", in_out=io, socket_type="NodeSocketGeometry")
+    k = NT(ng)
+    gi, go = k.n("NodeGroupInput").outputs, k.n("NodeGroupOutput")
+    pick = None
+    for nm in ("taxi_red", "taxi_silver", "car_glass"):
+        s = k.n("GeometryNodeMaterialSelection", {"Material": M(nm)}).outputs[0]
+        pick = s if pick is None else k.n("FunctionNodeBooleanMath", {0: pick, 1: s}, operation="OR").outputs[0]
+    p = k.n("GeometryNodeInputPosition").outputs[0]
+    nrm = k.n("GeometryNodeInputNormal").outputs[0]
+    x, y, z = k.xyz(p)
+    nx, _, nz = k.xyz(nrm)
+    up = k.step(nz, .25, .75)
+    clean = None                                              # the swept fans on the windscreen
+    for fx, fy in WIPED:
+        d = k.m("SQRT", k.add(k.pow(k.sub(x, fx), 2), k.pow(k.sub(y, fy), 2)))
+        a = k.mul(k.m("LESS_THAN", d, .66), k.m("GREATER_THAN", k.sub(y, fy), -.06))
+        clean = a if clean is None else k.m("MAXIMUM", clean, a)
+    screen = k.mul(k.m("GREATER_THAN", nx, .45), k.mul(k.m("GREATER_THAN", x, .10), k.m("GREATER_THAN", z, 1.0)))
+    clump = k.step(k.noise(p, 7, 4, .6), .30, .62, .25, 1.0)
+    dens = k.mul(k.mul(k.lerp(up, 3400.0, 6200.0), clump), k.sub(1.0, k.mul(k.mul(screen, clean), .94)))
+    dens = k.mul(dens, k.step(nz, -.60, -.10))                # nothing hangs from the underside
+    pts = k.n("GeometryNodeDistributePointsOnFaces", {"Mesh": gi["Geometry"], "Selection": pick, "Density": dens, "Seed": 11}, distribute_method="RANDOM")
+    idx = k.n("GeometryNodeInputIndex").outputs[0]
+    rnd = lambda a, b, s: k.n("FunctionNodeRandomValue", {"Min": a, "Max": b, "ID": idx, "Seed": s}, data_type="FLOAT").outputs[0]
+    size = k.add(.0014, k.mul(k.pow(rnd(0.0, 1.0, 3), 4.0), .0042))
+    ball = k.n("GeometryNodeSetMaterial", {"Geometry": k.n("GeometryNodeSetShadeSmooth", {0: k.n("GeometryNodeMeshIcoSphere", {"Radius": 1.0, "Subdivisions": 2}).outputs[0]}).outputs[0], "Material": M("rain_drop")}).outputs[0]
+    ins = k.n("GeometryNodeInstanceOnPoints", {"Points": pts.outputs["Points"], "Instance": ball, "Rotation": pts.outputs["Rotation"],
+                                              "Scale": k.comb(k.mul(size, rnd(.85, 1.2, 5)), k.mul(size, rnd(.9, 1.5, 6)), k.mul(size, .62))}).outputs[0]
+    k.set(go.inputs[0], ins)
+    return ng
+
+
 def build(coll):
     body, wh = taxi.body(), taxi.wheel()
     top, seats = taxi.roof_box(), {k: taxi.seats_badge(k) for k in ("front", "rear", "wing")}
@@ -123,6 +164,10 @@ def build(coll):
         root = bpy.data.objects.new(f"TAXI_{nm}", None)
         coll.objects.link(root)
         child(body, f"TAXI_{nm}_body", root, Matrix()); child(top, f"TAXI_{nm}_roofbox", root, Matrix())
+        if nm in ("KF3627", "LD7281"):                        # the two that come close
+            w_ = child(body, f"BEADS_{nm}", root, Matrix())
+            w_.modifiers.new("Beads", "NODES").node_group = bpy.data.node_groups.get("GN_CoachBeads") or bead_nodes()
+            w_.visible_shadow = w_.visible_diffuse = False
         for k in ("front", "rear") + (("wing",) if nm == "LD7281" else ()):
             child(seats[k], f"TAXI_{nm}_seats_{k}", root, Matrix())
         t = drive_root(root, nm)

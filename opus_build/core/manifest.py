@@ -217,5 +217,5 @@ def leftovers(*dirs):
     return sorted(os.path.join(r, f) for d in dirs for r, _, fs in os.walk(d) for f in fs if ".tmp" in f or f.startswith(".ready.") or re.search(r"\.blend\d+$", f))
 
 
-def stamp_frame(exr, key):
-    dump(exr + ".json", dict(key, sha256=sha(exr)))
+def stamp_frame(exr, key, **found):
+    dump(exr + ".json", dict(key, sha256=sha(exr), **found))

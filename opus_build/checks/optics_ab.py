@@ -22,7 +22,7 @@ from post import grade as G
 EXR, OUT = sys.argv[sys.argv.index("--") + 1:][:2]
 TMP = f"{OUT}/.ab.{os.getpid()}"
 FRAMES = ((540, GOLD, 0, (900, 60, 560, 315)), (906, GOLD, 2, (980, 760, 560, 315)), (1150, GOLD, 4, (40, 40, 560, 315)), (420, os.path.dirname(GOLD) + "/hk_interior_v1", 2, (740, 60, 560, 315)))
-TOTAL = np.array((.179, .096, .083))                          # what our three terms add up to, per channel
+TOTAL = np.sum([w for _, w in G.RINGS], 0)                          # what our three terms add up to, per channel
 s = bpy.context.scene
 s.render.engine = "CYCLES"
 s.cycles.device, s.cycles.samples = "CPU", 1

@@ -1,6 +1,6 @@
 """Interior artwork for #408 (host Python): plum-blossom wallpaper, ink-wash
-scrolls, porcelain, rug, lace, upholstery, novel cover and the fu plaque.
-Everything is painted procedurally with fixed seeds."""
+scrolls, porcelain, rug, lace, upholstery, novel cover and the fu plaque. The landscapes and the lace are
+open-access museum photographs (core/fetch.py MUSEUM); the rest is painted procedurally with fixed seeds."""
 import math, os, sys
 import cv2
 import numpy as np
@@ -179,53 +179,21 @@ def wallpaper():
     save(a, "wallpaper")
 
 
-def shanshui(name, W, H, seed, text):
-    """Ink-wash landscape: receding ridges in mist, pines, water, colophon, seal."""
+MUSEUM = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + "/assets/cc0_r12/museum"      # core/fetch.py: open-access scans, locked by checksum
+
+
+def painting(name, box, W, H, seed):
+    """A real ink landscape (Qing, Cleveland Museum of Art, CC0): cut out of its photograph along the paper (box in fractions of it), then given fifty years over a
+    stove: the sheet browns from the edges in, a little damp has bloomed at the foot. Every brush stroke is the painter's own."""
     rng = np.random.default_rng(seed)
-    p = np.array((206, 184, 140), np.float32)[None, None] * (.90 + .14 * noise(H, W, 6, rng, 5)[..., None])
-    ink = np.zeros((H, W), np.float32)
-    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
-    tex = noise(H, W, 34, rng, 5, .55)
-    for k, (base, amp, dark, cx, sp) in enumerate(((.44, .16, .20, .74, .30), (.50, .30, .42, .52, .16), (.58, .22, .62, .28, .13), (.70, .10, .60, .80, .20))):
-        u = np.linspace(0, 1, W)
-        r1 = np.interp(u, np.linspace(0, 1, 26), rng.random(26)) * .35 + np.interp(u, np.linspace(0, 1, 90), rng.random(90)) * .13
-        ridge = base - amp * (np.exp(-np.abs((u - cx) / sp) ** 1.7) * (.62 + r1) + .30 * np.exp(-np.abs((u - cx - .22) / sp) ** 2)) - .02 * r1
-        top = (ridge * H)[None]
-        dep = (yy - top) / H
-        body = (dep > 0) * np.exp(-np.maximum(dep, 0) / (.05 + .05 * k)) * dark
-        cr = np.clip((tex - .47) * 5, 0, 1) * (dep > 0) * np.exp(-np.maximum(dep, 0) / .16) * dark
-        ink = np.maximum(ink * np.where(dep > 0, np.clip(1 - .75 * np.exp(-np.maximum(dep, 0) / .30), 0, 1), 1), np.maximum(body * .8, cr))
-    im = np.asarray(Image.fromarray(np.uint8(np.clip(ink, 0, 1) * 255)))
-    L = Image.fromarray(im)
-    d = ImageDraw.Draw(L)
-    for i in range(int(26 * W / H) + 16):                                    # pine groves on the banks
-        side = rng.random() < .6
-        x = rng.uniform(.02, .40) * W if side else rng.uniform(.62, .98) * W
-        y, s = rng.uniform(.68, .90) * H, rng.uniform(.03, .075) * H
-        d.line([x, y, x + rng.normal(0, s * .2), y - s], fill=215, width=max(2, int(s * .10)))
-        for q in range(26):
-            a, b = x + rng.normal(0, s * .42), y - s * rng.uniform(.45, 1.35)
-            k = s * rng.uniform(.07, .17)
-            d.ellipse([a - k * 1.7, b - k * .7, a + k * 1.7, b + k * .7], fill=int(rng.uniform(130, 235)))
-    for i in range(46):                                                      # water strokes
-        y = rng.uniform(.80, .97) * H
-        x = rng.uniform(.05, .8) * W
-        d.line([x, y, x + rng.uniform(.04, .22) * W, y + rng.normal(0, 2)], fill=int(rng.uniform(40, 110)), width=2)
-    x, y = .56 * W, .865 * H                                                 # a sampan
-    d.polygon([(x - .05 * W, y), (x + .05 * W, y - .004 * H), (x + .035 * W, y + .012 * H), (x - .035 * W, y + .012 * H)], fill=210)
-    k = cv2.GaussianBlur(np.asarray(L).astype(np.float32) / 255, (0, 0), 1.3) * .85 + cv2.GaussianBlur(np.asarray(L).astype(np.float32) / 255, (0, 0), 7) * .25
-    a = p * (1 - np.clip(k, 0, 1)[..., None] * .86) + np.array((34, 28, 22), np.float32) * np.clip(k, 0, 1)[..., None] * .86
-    im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
-    d = ImageDraw.Draw(im)
-    sz = int(min(W, H) * .040)
-    ft = ImageFont.truetype(FONT["kai"], sz)
-    x0 = .90 * W if name == "scroll" else .10 * W
-    for c, col in enumerate(text):
-        for r, ch in enumerate(col):
-            d.text((x0 - c * sz * 1.35, .07 * H + r * sz * 1.12 + c * sz), ch, font=ft, fill=(42, 32, 24), anchor="mm")
-    q = sz * 1.1
-    d.rectangle([x0 - q * .5, .07 * H + len(text[0]) * sz * 1.12, x0 + q * .5, .07 * H + len(text[0]) * sz * 1.12 + q], fill=(164, 36, 28))
-    save(im, name)
+    im = Image.open(f"{MUSEUM}/{name}.jpg").convert("RGB")
+    w, h = im.size
+    a = np.asarray(im.crop([round(q * s) for q, s in zip(box, (w, h, w, h))]).resize((W, H), Image.LANCZOS)).astype(np.float32) / 255
+    y, x = np.mgrid[0:H, 0:W].astype(np.float32)
+    e = np.minimum(np.minimum(x / W, 1 - x / W) * W, np.minimum(y / H, 1 - y / H) * H) / min(W, H)
+    age = np.clip(.42 + .50 * np.exp(-e / .07) + .30 * (noise(H, W, 5, rng, 5) - .5) + .22 * np.clip(y / H - .82, 0, 1) / .18 * noise(H, W, 9, rng, 4), 0, 1)[..., None]
+    a = np.clip(a * 1.04, 0, 1) ** 1.12                      # ink a little deeper than the studio lamps showed it
+    save(a * (np.array((.95, .915, .830)) * (1 - age) + np.array((.84, .745, .585)) * age) * 255, name)
 
 
 def porcelain():
@@ -335,50 +303,17 @@ def rug():
 
 
 def lace():
-    """Hand crochet in fine cotton: a filet net carrying a field of eight-petalled rosettes, finished at both ends with a deep
-    fan edging and picots. White is thread; everything else is hole."""
-    n, k = 2048, 2
-    im = Image.new("L", (n * k, n * k), 0)
-    d = ImageDraw.Draw(im)
-    def arc(x, y, r, a0, a1, w):
-        d.arc([(x - r) * k, (y - r) * k, (x + r) * k, (y + r) * k], a0, a1, fill=255, width=int(w * k))
-    def line(P, w):
-        d.line([(x * k, y * k) for x, y in P], fill=255, width=int(w * k), joint="curve")
-    s, E = 256, 330
-    for q in range(-n, 2 * n, 32):                            # the net, a twisted thread every four millimetres each way
-        line([(q, 0), (q + n, n)], 3.4); line([(q, 0), (q - n, n)], 3.4)
-    for i in range(8):
-        for j in range(-1, 9):
-            x, y = (i + .5) * s, (j + .5) * s
-            d.ellipse([(x - 92) * k, (y - 92) * k, (x + 92) * k, (y + 92) * k], fill=0)      # each rosette is worked into its own opening
-            arc(x, y, 92, 0, 360, 8); arc(x, y, 80, 0, 360, 4)
-            for q in range(16):
-                t = q * math.pi / 8
-                line([(x + math.cos(t) * 62, y + math.sin(t) * 62), (x + math.cos(t) * 90, y + math.sin(t) * 90)], 3.6)
-            for q in range(8):                                # petals: three rounds of trebles, a rib down the middle
-                t = q * math.pi / 4
-                for wd, ln in ((19, 1.0), (11, .80)):
-                    line([(x + math.cos(t) * (18 + 46 * v) - math.sin(t) * wd * math.sin(math.pi * v) * sg, y + math.sin(t) * (18 + 46 * v) + math.cos(t) * wd * math.sin(math.pi * v) * sg) for sg, vs in ((1, np.linspace(0, ln, 10)), (-1, np.linspace(ln, 0, 10))) for v in vs], 5.5)
-                line([(x + math.cos(t) * 14, y + math.sin(t) * 14), (x + math.cos(t) * 60, y + math.sin(t) * 60)], 3.0)
-            arc(x, y, 17, 0, 360, 8)
-    for yb, sg in ((n, -1), (0, 1)):                          # fan edging
-        d.rectangle([0, (yb - E if sg < 0 else 0) * k, n * k, (yb if sg < 0 else E) * k], fill=0)
-        y0 = yb + sg * E
-        line([(0, y0), (n, y0)], 9); line([(0, y0 - sg * 14), (n, y0 - sg * 14)], 5)
-        for i in range(-1, 9):
-            x = (i + .5) * s
-            a0, a1 = (0, 180) if sg < 0 else (180, 360)
-            for r_, w in ((44, 7), (70, 4.5), (96, 7), (122, 5), (150, 9)):
-                arc(x, y0, r_, a0, a1, w)
-            for q in range(1, 24):
-                t = math.radians(a0 + (a1 - a0) * q / 24)
-                line([(x + math.cos(t) * 44, y0 + math.sin(t) * 44), (x + math.cos(t) * 150, y0 + math.sin(t) * 150)], 3.6 if q % 2 else 6)
-            for q in range(13):                               # picots
-                t = math.radians(a0 + (a1 - a0) * q / 12)
-                arc(x + math.cos(t) * 163, y0 + math.sin(t) * 163, 13, 0, 360, 6)
-    A = np.asarray(im.resize((n, n), Image.LANCZOS)).copy()
-    rgb = np.empty((n, n, 4), np.uint8); rgb[..., :3] = (244, 237, 220); rgb[..., 3] = A
-    put(Image.fromarray(rgb), f"{TEX}/home_lace.png")
+    """Hand-made lace, photographed on black (Cleveland Museum of Art 1919.732, CC0): what is lit is thread, what is dark is hole. Straight heading at the top, scalloped
+    hem at the foot. The thread keeps its own light and shade; its brightness is also its height."""
+    n = 2048
+    im = Image.open(f"{MUSEUM}/lace.jpg").convert("RGB")
+    w, h = im.size
+    a = np.asarray(im.crop((round(.070 * w), round(.048 * h), round(.925 * w), round(.975 * h))).resize((n, n), Image.LANCZOS)).astype(np.float32) / 255
+    l = a @ np.array((.3, .59, .11), np.float32)
+    A = np.clip((l - .22) / .24, 0, 1); A = A * A * (3 - 2 * A)
+    grey_ = cv2.GaussianBlur(l * A, (0, 0), 40) / np.maximum(cv2.GaussianBlur(A, (0, 0), 40), 1e-3)
+    rgb = np.clip(np.array((.93, .885, .79), np.float32) * np.clip(l / np.maximum(grey_, .1), .35, 1.35)[..., None], 0, 1)
+    put(Image.fromarray((np.dstack([rgb, A]) * 255).astype(np.uint8)), f"{TEX}/home_lace.png")
 
 
 def fabric():
@@ -447,7 +382,6 @@ def book_and_fu():
 
 if __name__ == "__main__":
     wallpaper()
-    shanshui("scroll", 900, 1700, 21, ["江山如畫雨過", "煙波萬里", "丙寅年香港"])
-    shanshui("landscape", 1500, 900, 8, ["松間明月石上", "清流"])
+    painting("scroll", (.035, .030, .965, .968), 1240, 2128, 21); painting("landscape", (.020, .024, .980, .972), 2100, 1470, 8); painting("landscape_nook", (.030, .035, .955, .560), 2200, 1000, 9)
     porcelain(); porcelain_b(); porcelain_c(); rug(); lace(); fabric(); book_and_fu()
-    print("home artwork 11")
+    print("home artwork 12")

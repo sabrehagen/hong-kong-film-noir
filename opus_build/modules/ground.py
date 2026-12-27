@@ -2,6 +2,7 @@
 import math, random
 import bpy
 import numpy as np
+from mathutils import Vector
 from core import paths, world as W
 from core.geo import Geo, T, Rz, Rx, micro, relief
 from core.mats import M
@@ -149,9 +150,10 @@ def build(coll):
     g = Geo()
     g.grid(P, M("asphalt"), mask=hole)
     g.quad((W.ALLEY[0] - .2, W.WALL_F - .02, -.004), (W.ALLEY[1] + .2, W.WALL_F - .02, -.004), (W.ALLEY[1] + .2, 60, -.004), (W.ALLEY[0] - .2, 60, -.004), M("asphalt"))
-    o = g.obj("ROAD_asphalt", coll)
+    o = g.compact().obj("ROAD_asphalt", coll)
     co = np.empty(len(o.data.vertices) * 3, np.float32); o.data.vertices.foreach_get("co", co); co = co.reshape(-1, 3)
     o.data.attributes.new("deep", "FLOAT", "POINT").data.foreach_set("value", np.where(co[:, 1] < W.KERB_F + .01, W.depth(co[:, 0], co[:, 1]), 0).astype(np.float32))
+    o.data.attributes.new("shore", "FLOAT", "POINT").data.foreach_set("value", np.where(co[:, 1] < W.KERB_F + .01, W.shore(co[:, 0], co[:, 1]), 0).astype(np.float32))
     micro(o, 1.3)
     # the pools: one level sheet per hollow, reaching a hand under the road all round so the displaced gravel itself draws the shoreline
     xs, ys, gz, lv = W.pool()
@@ -167,6 +169,8 @@ def build(coll):
     g = Geo()
     g.grid(np.stack([X_, Y_, lv], -1), M("water"), mask=cell)
     o = g.obj("ROAD_water", coll, crease=None)
+    co = np.empty(len(o.data.vertices) * 3, np.float32); o.data.vertices.foreach_get("co", co); co = co.reshape(-1, 3)
+    o.data.attributes.new("deep", "FLOAT", "POINT").data.foreach_set("value", np.maximum(co[:, 2] - W.road_z(co[:, 0], co[:, 1]), 0).astype(np.float32))      # shallow water rides over every stone, deep water lies flat
     o.visible_shadow = False                                  # a clear skin a centimetre deep takes nothing measurable from the light
     # beds
     g = Geo()
@@ -174,6 +178,17 @@ def build(coll):
     g.quad((W.X0, -14, -.016), (W.X1, -14, -.016), (W.X1, 4.17, -.016), (W.X0, 4.17, -.016), b)
     g.quad((W.X0, 10.76, -.016), (W.X1, 10.76, -.016), (W.X1, 14.2, -.016), (W.X0, 14.2, -.016), b)
     g.obj("PAVE_bed", coll)
+    # joints: jointing sand, cement and street dirt washed in between the bricks to within a few millimetres of their faces, heaped here and scoured there
+    from mathutils import noise
+    g = Geo()
+    for x0, x1, y0, y1, st in ((-9, 8, -1.2, 4.16, .030), (-15, -9, -5.4, 4.16, .12), (8, 40, .55, 4.16, .10), (-16, 34, 10.80, 13.9, .10)):
+        xs_, ys_ = np.arange(x0, x1 + st * .5, st), np.linspace(y0, y1, int((y1 - y0) / st) + 1)
+        X_, Y_ = np.meshgrid(xs_, ys_, indexing="ij")
+        n_ = np.array([[noise.noise(Vector((x * 2.1, y * 2.1, 3))) + .8 * noise.noise(Vector((x * 9.7, y * 9.7, 8))) for y in ys_] for x in xs_])
+        lim = np.array([[near_limit(x) - .10 < y or y > 10 for y in ys_] for x in xs_])
+        c_ = lim[:-1, :-1] & lim[1:, 1:] & ~((np.abs((X_[:-1, :-1] + X_[1:, 1:]) / 2 - W.STANCE[0]) > 99))
+        g.grid(np.stack([X_, Y_, W.path_z(X_, Y_) - .0068 + np.clip(.0040 * n_, -.0050, .0036)], -1), M("joint_silt"), mask=c_)
+    g.obj("PAVE_joints", coll, crease=None)
     # pavers
     tree = scatter_nodes()
     pv = lib("LIB_pavers", [paver_mesh(f"paver_{i}", .1935, .0935, M("paver"), i, 1.3 if i < 6 else .4) for i in range(10)] + [paver_mesh(f"paver_half_{i}", .0935, .0935, M("paver"), 20 + i, 1.0) for i in range(4)])

@@ -10,9 +10,9 @@ render code hash, samples and size; a frame is reused only if all of them match.
 import argparse, fcntl, os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import bpy
-from core import manifest, paths, world as W
+from core import manifest, patches, paths, world as W
 from post.grade import read
-from render.assemble import RENDER, open_master, settings
+from render.assemble import RENDER, open_master, quality, settings
 
 
 def device():
@@ -63,14 +63,26 @@ def shoot(s, frame, out, size, key, force=False):
         tmp = f"{out}/.f{frame:04d}.{os.getpid()}.tmp.exr"
         t = time.time()
         s.frame_set(frame)
+        s.cycles.samples, s.cycles.adaptive_threshold = quality(frame, key["spp"])
         s.render.filepath = tmp
-        bpy.ops.render.render(write_still=True)
-        if not valid(tmp, size):
-            raise RuntimeError(f"f{frame:04d}: rendered EXR failed validation")
+        want = patches.expected(s)
+        for go in range(3):
+            bpy.ops.render.render(write_still=True)
+            if not valid(tmp, size):
+                raise RuntimeError(f"f{frame:04d}: rendered EXR failed validation")
+            cov = patches.covered(tmp, want)
+            lost = patches.missing(cov)
+            if not lost:
+                break
+            print(f"[shot] f{frame:04d} LOST {'; '.join(lost)}: rendering it again from a clean session", flush=True)
+            s.render.use_persistent_data = False              # nothing changed, so a kept session would hand back the same hole
+        s.render.use_persistent_data = True
+        if lost:
+            raise RuntimeError(f"f{frame:04d}: relief is missing from the picture three times running: {lost}")
         if os.path.exists(final + ".json"):                   # never leave an old stamp beside a new image
             os.remove(final + ".json")
         os.replace(tmp, final)
-        manifest.stamp_frame(final, key)
+        manifest.stamp_frame(final, key, relief=cov, attempts=go + 1)
         print(f"[shot] f{frame:04d} {time.time() - t:.1f}s", flush=True)
 
 

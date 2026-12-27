@@ -180,7 +180,7 @@ def aerial(x, z, u):
     return x + (blur(x, 42 * u) - x) * .045 * w
 
 
-RINGS = ((2.5, (.0475, .0250, .0220)), (9, (.0234, .0126, .0108)), (60, (.0096, .0064, .0048)))      # sigma in pixels at 1440 wide, share of the light over the threshold
+RINGS = ((2.5, (.0345, .0180, .0158)), (9, (.0168, .0091, .0078)), (60, (.0096, .0064, .0048)))      # sigma in pixels at 1440 wide, share of the light over the threshold
 
 
 def halation(x, u, rings=RINGS):

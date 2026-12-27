@@ -3,7 +3,7 @@ Dispensary, Golden Dragon and the receding tenements and towers."""
 import math, random
 import numpy as np
 from core import world as W
-from core.geo import Geo, T, Rz, S
+from core.geo import Geo, T, Rx, Rz, S
 from core.kit import Parts, cable, place, shopfront, sign, tenement
 from core.mats import M
 
@@ -116,8 +116,24 @@ def siumei(coll, parts):
     g.obj("SIUMEI_shop", coll)
     place(sign("siumei_shop", .16).mesh("sign_siumei_shop", 35), "SIGN_siumei_shop", coll, ((x0 + x1) / 2 - .02, Y - .24, 2.98), -90)
 
+def indoors(g, x, y, h, shirt="shirt_driver", seated=False, who="asian-male-old", k=1.0):
+    """Somebody behind a lit shop window, waist up: a scanned head, a combed head of hair, sloping shoulders, arms down out of sight behind the furniture."""
+    from core import heads
+    z = 1.36 if not seated else 1.06
+    m = T(x, y, 0) @ Rz(h) @ S(k)
+    (v, f, _), _ = heads.head({who: 1})
+    g.add(v, f, M("skin"), None, True, M=m @ T(0, 0, z))
+    g.lathe([(.0001, .245), (.055, .238), (.088, .200), (.094, .150), (.090, .118)], M("hair"), 20, m @ T(-.016, 0, z) @ S(1.12, .95, 1))
+    P = []
+    for t in np.linspace(0, 1, 20):
+        q = math.sin(min(1, t * 3.2) * math.pi / 2)
+        P.append([((.056 + .070 * q) * math.cos(a), (.060 + .150 * q - .030 * t) * math.sin(a), z + .02 - .040 * q - .62 * max(0, t - .20)) for a in np.linspace(0, 2 * math.pi, 28, endpoint=False)])
+    g.grid(P, M(shirt), closed_v=True, M=m, flip=True)
+
+
 def pharmacy(coll, parts):
     x0, x1 = 1.55, 7.9
+    r_ = random.Random(77)
     shopfront("PHARM_front", coll, T(x0, Y + .02, 0), x1 - x0, 2.62, 2.4, "goods", 7)
     g = Geo()
     pier(g, .35, x0, mat="render_b"); pier(g, x1, x1 + .4, mat="render_b")
@@ -130,6 +146,25 @@ def pharmacy(coll, parts):
         for z in np.arange(.4, 9, 1.3):
             g.cyl((x, Y - .10 - .03 * i, z), (x, Y - .10 - .03 * i, z + .08), .074 - .01 * i, M(m), 12)
     g.obj("PHARM_dressing", coll)
+    g = Geo()                                                 # the shop itself: a counter with its till and lamp, two in white coats, a lit weighing machine, posters on the glass
+    gd = M("goods_lit")
+    g.box((4.75, Y + 1.12, .50), (3.7, .46, 1.0), M("wood_dark"), bev=.012); g.box((4.75, Y + 1.12, 1.015), (3.8, .52, .03), M("alu"))
+    for i in range(3):                                        # glass-fronted counter, three shelves of tins and boxes
+        for q in range(26):
+            u, v = r_.randrange(16) / 16, r_.randrange(8) / 8
+            bw, bh = r_.uniform(.06, .12), r_.uniform(.12, .22)
+            x = 2.98 + q * .137
+            g.quad((x, Y + .885, .10 + i * .30), (x + bw, Y + .885, .10 + i * .30), (x + bw, Y + .885, .10 + i * .30 + bh), (x, Y + .885, .10 + i * .30 + bh), gd, ((u, v), (u + 1 / 16, v), (u + 1 / 16, v + 1 / 8), (u, v + 1 / 8)))
+    g.box((5.9, Y + 1.10, 1.17), (.34, .34, .24), M("steel_case"), bev=.02); g.box((5.9, Y + .96, 1.34), (.26, .04, .12), M("dial"), bev=.006)      # till
+    for x, w_ in ((3.35, .5), (4.2, .34)):                    # cough-sweet stand, card of combs
+        g.box((x, Y + 1.0, 1.20), (w_, .20, .34), M("taxi_red" if w_ > .4 else "food_white"), T(x, Y + 1.0, 1.2) @ Rz(8) @ T(-x, -Y - 1.0, -1.2), bev=.008)
+        g.quad((x - w_ * .42, Y + .885, 1.06), (x + w_ * .42, Y + .885, 1.06), (x + w_ * .42, Y + .885, 1.34), (x - w_ * .42, Y + .885, 1.34), gd, ((.1, .1), (.4, .1), (.4, .35), (.1, .35)))
+    g.cyl((5.2, Y + 1.0, 1.03), (5.2, Y + 1.0, 1.42), .012, M("brass"), 8); g.lathe([(.11, 1.40), (.06, 1.50), (.02, 1.52)], M("tarp_green"), 18, T(5.2, Y + 1.0, 0))      # green-shaded counter lamp, warm underneath
+    indoors(g, 4.62, Y + 1.62, -92, "food_white", who="asian-male-young"); indoors(g, 6.45, Y + 1.60, -60, "food_white", who="asian-female-young", k=.95)
+    g.box((7.35, Y + .75, .85), (.34, .40, 1.7), M("steel_case"), bev=.03); g.lathe([(.0001, 0), (.16, 0), (.17, .02), (.16, .035)], M("dial"), 24, T(7.35, Y + .54, 1.50) @ Rx(90))
+    for x, z, w_, h_, u in ((1.95, 1.55, .42, .60, .0), (6.95, 1.85, .36, .50, .5), (2.45, 1.95, .30, .42, .75)):      # sun-bleached posters taped inside the pane
+        g.quad((x, Y + .06, z - h_ / 2), (x + w_, Y + .06, z - h_ / 2), (x + w_, Y + .06, z + h_ / 2), (x, Y + .06, z + h_ / 2), gd, ((u, .0), (u + .125, .0), (u + .125, .25), (u, .25)))
+    g.obj("PHARM_interior", coll)
     place(sign("wingon", .20, casing="metal_box").mesh("sign_wingon", 35), "SIGN_wingon", coll, (3.22, Y - .34, 2.96), -90)
 
 
@@ -187,6 +222,42 @@ def dragon(coll, parts):
             g.box((x - .35 + q * .22, Y - .5, .84), (.18, .05, .06), M("fish"), bev=.02)
         g.box((x, Y - .10, 1.45), (.9, .05, .05), M("tube_cool"))
     g.obj("DRAGON_dressing", coll)
+    g = Geo()                                                 # the dining room: a gilt dragon disc on a red wall, lanterns, laid tables, a shelf of brandy, people eating
+    r_ = random.Random(31)
+    yb = Y + 2.92
+    g.box(((x0 + x1) / 2, yb, 1.75), (3.6, .06, 1.9), M("tarp_red"), bev=.02)
+    for z in (.82, 2.68):
+        g.box(((x0 + x1) / 2, yb - .04, z), (3.7, .05, .07), M("gold_leaf"), bev=.01)
+    c = np.array(((x0 + x1) / 2, yb - .06, 1.78))
+    g.lathe([(.0001, .030), (.50, .030), (.56, .045), (.60, .030), (.62, 0)], M("gold_leaf"), 48, T(*c) @ Rx(90))
+    q = np.linspace(0, 1, 60)                                 # its body in three coils, a crested head, clouds
+    B_ = [(c[0] + (.10 + .34 * t) * math.cos(9.5 * t + .6), c[1] - .055, c[2] + (.10 + .34 * t) * math.sin(9.5 * t + .6)) for t in q]
+    g.tube(B_, [.010 + .040 * math.sin(math.pi * min(1, .12 + .85 * t)) for t in q], M("gold_leaf"), 9)
+    for i in range(2, 58, 2):
+        p, n_ = np.array(B_[i]), np.array(B_[i]) - c; n_[1] = 0; n_ /= np.linalg.norm(n_)
+        g.tube([p + n_ * .030, p + n_ * .085 + np.array((.015, 0, .01))], [.012, .001], M("gold_leaf"), 5)
+    for i in range(5):                                        # red silk lanterns with gilt caps
+        x = x0 + .65 + i * 1.28
+        g.lathe([(.05, .17), (.13, .12), (.17, 0), (.13, -.12), (.05, -.17)], M("taxi_red"), 24, T(x, Y + 1.0, 2.38)); g.lathe([(.055, .19), (.055, .16)], M("gold_leaf"), 16, T(x, Y + 1.0, 2.38)); g.lathe([(.055, -.16), (.055, -.19), (.012, -.20), (.016, -.42)], M("taxi_red"), 14, T(x, Y + 1.0, 2.38))
+        g.cyl((x, Y + 1.0, 2.56), (x, Y + 1.0, 2.85), .004, M("cable"), 5)
+    for i, (x, y) in enumerate(((9.75, 1.15), (11.25, 1.75), (12.85, 1.15), (14.35, 1.7))):      # round tables under white cloths, bowls, a teapot, a lazy Susan
+        g.lathe([(.0001, .765), (.46, .765), (.475, .75), (.50, .52), (.49, .40)], M("food_white"), 40, T(x, Y + y, 0)); g.lathe([(.0001, .80), (.22, .80), (.225, .785), (.0001, .78)], M("wood_dark"), 28, T(x, Y + y, 0))
+        for k in range(6):
+            a = k * 1.047 + i
+            g.lathe([(.0001, .0), (.030, .0), (.052, .035), (.056, .045), (.050, .043), (.0001, .012)], M("porcelain"), 14, T(x + .34 * math.cos(a), Y + y + .34 * math.sin(a), .768))
+        g.lathe([(.0001, .0), (.05, .0), (.07, .05), (.045, .10), (.012, .12), (.0001, .135)], M("food_white"), 16, T(x, Y + y, .80)); g.tube([(x + .06, Y + y, .84), (x + .11, Y + y, .87), (x + .125, Y + y, .91)], .010, M("food_white"), 6)
+        for k, a in enumerate((20, 160, 250)[: 3 if i % 2 else 2]):
+            cx_, cy_ = x + .72 * math.cos(math.radians(a)), Y + y + .72 * math.sin(math.radians(a))
+            indoors(g, cx_, cy_, a + 180 + r_.uniform(-14, 14), r_.choice(("shirt_driver", "jumper", "shirt_check", "food_white")), True, r_.choice(("asian-male-young", "asian-female-young", "asian-male-old", "asian-female-old")), r_.uniform(.94, 1.02))
+            g.box((cx_ + .16 * math.cos(math.radians(a)), cy_ + .16 * math.sin(math.radians(a)), .70), (.05, .42, .62), M("wood_dark"), T(cx_, cy_, 0) @ Rz(a) @ T(-cx_, -cy_, 0), bev=.015)
+    for x in (x0 + .55, x1 - .55):                            # shelves of brandy and gift boxes either side of the red wall
+        for z in np.arange(.9, 2.5, .36):
+            g.box((x, yb - .12, z), (.95, .26, .025), M("wood_dark"))
+            for k in range(8):
+                u, v = r_.randrange(16) / 16, r_.randrange(8) / 8
+                xx, hh = x - .43 + k * .11, r_.uniform(.18, .29)
+                g.quad((xx, yb - .22, z + .014), (xx + .085, yb - .22, z + .014), (xx + .085, yb - .22, z + hh), (xx, yb - .22, z + hh), M("goods_lit"), ((u, v), (u + 1 / 16, v), (u + 1 / 16, v + 1 / 8), (u, v + 1 / 8)))
+    g.obj("DRAGON_interior", coll)
 
 
 def build(coll):

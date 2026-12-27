@@ -8,7 +8,7 @@ import math, random
 import bpy
 import numpy as np
 from mathutils import Vector
-from core import world as W
+from core import cloth, world as W
 from core.geo import Geo, T, Rx, Ry, Rz, S, frame, inst, key, relief
 from core.mats import M
 from core.props import baked, prop
@@ -344,9 +344,15 @@ def twigs(g, x, y, z, seed, n=9, L=.34, wide=1.0):
         P = [(x + math.cos(a) * b * L * t + r.uniform(-.008, .008), y + math.sin(a) * b * L * t + r.uniform(-.008, .008), z + L * t * r.uniform(.94, 1.06)) for t in np.linspace(0, 1, 7)]
         g.tube(P, .0016, M("twig"), 4)
         for p in P[2:]:
-            for _ in range(2):
-                k = r.uniform(.006, .0115)
-                g.lathe([(.0001, -k), (k, 0), (.0001, k)], M("blossom_dry"), 7, T(p[0] + r.uniform(-.012, .012), p[1] + r.uniform(-.012, .012), p[2] + r.uniform(-.008, .008)))
+            for _ in range(3):
+                k = r.uniform(.0028, .0062)                   # plum blossom: mostly round buds, some of them open into five cupped petals
+                m = T(p[0] + r.uniform(-.012, .012), p[1] + r.uniform(-.012, .012), p[2] + r.uniform(-.008, .008)) @ Rz(r.uniform(0, 360)) @ Rx(r.uniform(-70, 70)) @ S(1, 1, 1.15)
+                g.lathe([(.0001, -k), (k * .70, -k * .70), (k, 0), (k * .74, k * .66), (.0001, k)], M("blossom_dry"), 8, m)
+                if r.random() < .42:
+                    e = k * 1.9
+                    for q in range(5):
+                        t_ = q * 1.2566
+                        g.grid([[((e * u * math.cos(w) * .95) * math.cos(t_) - (e * u * math.sin(w)) * math.sin(t_), (e * u * math.cos(w) * .95) * math.sin(t_) + (e * u * math.sin(w)) * math.cos(t_), k * .6 + e * .42 * u * u) for w in (-.55, -.28, 0, .28, .55)] for u in (.15, .5, .82, 1.0)], M("blossom_dry"), M=m)
 
 
 def radio(g, m):
@@ -410,7 +416,7 @@ def armchair(g, m):
     bk = m @ T(0, .285, .40) @ Rx(74)
     pad(.60, .60, .130, bk @ T(0, .27, 0))
     P = [[(x, y, .1365 + .004 * math.sin(x * 40) * (y < .36)) for y in np.linspace(.22, .575, 9)] for x in np.linspace(-.235, .235, 13)]
-    g.grid(P, M("lacework"), M=bk, uv=[[(i / 12, .30 + .70 * j / 8) for j in range(9)] for i in range(13)])
+    g.grid(P, M("lacework"), M=bk, uv=[[(i / 12, .85 * (1 - j / 8)) for j in range(9)] for i in range(13)])
     P, uv = [], []
     for i in range(15):
         u = -1 + i / 7
@@ -448,8 +454,17 @@ def easy_chair(g, coll, m):
         for j in range(1, len(path)):                         # cloth bridges the hollows instead of following them
             if j > 6:
                 path[j] = (min(path[j][0], path[j - 1][0] + .004), path[j][1])
-        P.append([(x, y - .003 * math.sin(x * 55) * (n / 26), z) for n, (y, z) in enumerate(path)]); uv.append([(i / 40, n / 25) for n in range(len(path))])
-    g.grid(P, M("lacework"), M=m, uv=uv)
+        P.append([(x, y - .003 * math.sin(x * 55) * (n / 26), z) for n, (y, z) in enumerate(path)]); uv.append([(i / 40, 1 - n / 25) for n in range(len(path))])      # heading behind the crest, scalloped hem down the front
+    P = np.array(P, float)                                    # then let go: it sinks into the buttoned back, hangs free under the crest and puckers along its hem
+    n0, n1 = P.shape[:2]
+    Q = np.stack([np.stack([np.interp(np.linspace(0, n0 - 1, 81), range(n0), P[:, j, q]) for q in range(3)], -1) for j in range(n1)], 1)
+    Q = np.stack([np.stack([np.interp(np.linspace(0, n1 - 1, 76), range(n1), Q[i, :, q]) for q in range(3)], -1) for i in range(81)])
+    pins = np.full(Q.shape[:2], .050); pins[:, 8:22] = .30; pins[:, 60:] = .012     # it is caught on the crest by its own tack stitches
+    lo_, hi_ = Q.reshape(-1, 3).min(0) - .06, Q.reshape(-1, 3).max(0) + .06
+    near = [f_ for f_ in F if all(((np.array(V[i]) > lo_) & (np.array(V[i]) < hi_)).all() for i in f_)]
+    ids = sorted({i for f_ in near for i in f_}); at_ = {v: i for i, v in enumerate(ids)}
+    Q = cloth.settle(Q, pins, [(np.array([V[i] for i in ids]), [tuple(at_[i] for i in f_) for f_ in near])], .12, 40, False, .004, True)
+    g.grid(Q, M("lacework"), M=m, uv=[[(i / 80, 1 - j / 75) for j in range(76)] for i in range(81)])
     me = baked("throw_pillows_01", "INT_cushion", only=("pillow02",), mat=M("cushion"))      # a real cushion, scanned with its dents and pulled corners, in his needlecord
     co = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get("co", co); co = co.reshape(-1, 3)
     co -= co.mean(0)
@@ -705,7 +720,7 @@ def window_room(coll):
     cabinet(g, F(4.14, 3.27, 0), .56, .42, 1.12, [(.22, "d"), (.25, "d"), (.25, "d"), (.28, "cc")], legs=.05)
     ginger_jar(g, 5.18, 1.71, .842, .32, "porcelain")
     for i, (c, y_, a, h) in enumerate((("23", 1.535, 0, .215), ("41", 1.500, 0, .205), ("15", 1.468, 1, .225), ("47", 1.434, 0, .200), ("62", 1.395, -9, .210))):      # scanned cloth-bound books, the last one leaning
-        prop("decorative_book_set_01", f"INT_book_{i}", coll, HM @ FL @ T(5.18, y_, .842) @ Rz(90) @ Ry(a), h=h, only=(f"book_hardcover_01_cover{c}",))
+        prop("decorative_book_set_01", f"INT_book_{i}", coll, HM @ FL @ T(5.18, y_, .842) @ Rz(-90) @ Ry(-a), h=h, only=(f"book_hardcover_01_cover{c}",))
     g.lathe([(.0001, 0), (.058, 0), (.060, .024), (.056, .028), (.0001, .030)], M("brass"), 28, T(5.12, 1.345, .842))
     radio(g, F(5.19, 1.10, -90) @ T(0, 0, .842))
     pot(g, 4.05, 3.27, 1.122, .085, .14); prop("calathea_orbifolia_01", "INT_calathea_chest", coll, HM @ FL @ T(4.05, 3.27, 1.235) @ Rz(40), h=.27, only=("_a",))
@@ -746,17 +761,18 @@ def window_room(coll):
     scroll(g, frame(Vector((1.63, ly1 - .004, 1.70)), Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))), .60, .42, "landscape")      # centred on its strip of wall: the opening to the kitchen starts at 2.15
     g.obj("INT_window_view", coll, HM)
     g = geo()                                                 # dining nook
-    x, y = 6.30, 2.99                                        # on the line from the armchair through the opening of the screen
+    x, y = 6.57, 3.08                                        # on the line from the armchair through the opening of the screen
     f = M("rosewood")
     g.lathe([(.0001, .745), (.40, .745), (.41, .735), (.40, .720), (.0001, .715)], f, 44, T(x, y, 0)); g.lathe([(.045, .72), (.035, .50), (.055, .30), (.04, .12), (.17, .03), (.18, 0)], f, 24, T(x, y, 0))
-    for by, a in ((3.23, -38), (2.59, 38)):                   # two bentwood chairs, bows towards whoever looks in, seats turned 38 degrees to the table
+    for by, a in ((3.32, -38), (2.68, 38)):                   # two bentwood chairs, bows towards whoever looks in, seats turned 38 degrees to the table
         c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
-        bent_chair(g, T(5.75 + .2 * c, by + .2 * s, 0) @ Rz(a + 90) @ S(.93))
+        bent_chair(g, T(6.02 + .2 * c, by + .2 * s, 0) @ Rz(a + 90) @ S(.93))
     vase(g, x, y, .746, .20); twigs(g, x, y, .905, 5, 19, .36, 1.35)
-    scroll(g, frame(Vector((7.346, 3.32, 1.38)), Vector((0, -1, 0)), Vector((1, 0, 0)), Vector((0, 0, 1))), .88, .40, "landscape", hung=False)
+    scroll(g, frame(Vector((7.346, 3.32, 1.38)), Vector((0, -1, 0)), Vector((1, 0, 0)), Vector((0, 0, 1))), .88, .40, "landscape_nook", hung=False)
     zl = 1.585                                               # the lamp hangs low over the table, in front of the top of the painting
     g.cyl((x, y, zl + .16), (x, y, CL), .0036, M("cable"), 6); g.lathe([(.05, CL - .03), (.045, CL)], M("brass"), 20, T(x, y, 0))
-    g.lathe([(.0001, .172), (.010, .170), (.013, .140), (.024, .134), (.026, .116), (.036, .110), (.052, .092), (.054, .084), (.050, .080)], M("brass_dull"), 32, T(x, y, zl)); g.lathe([(.0001, -.056), (.046, -.058), (.050, -.062), (.046, -.067), (.014, -.072), (.010, -.082), (.004, -.088), (.0001, -.096)], M("brass_dull"), 32, T(x, y, zl))      # spun drip dish: keeps the glare off the table, sends the light at the walls
+    g.lathe([(.0001, .172), (.010, .170), (.013, .140), (.024, .134), (.026, .116), (.036, .110), (.052, .092), (.054, .084), (.050, .080)], M("brass_dull"), 32, T(x, y, zl)); d_ = geo(); d_.lathe([(.0001, -.056), (.020, -.058), (.022, -.062), (.020, -.066), (.012, -.072), (.009, -.082), (.004, -.088), (.0001, -.096)], M("brass_dull"), 32, T(x, y, zl))
+    d_.obj("INT_nook_finial", coll, HM).visible_shadow = False      # a finial under the globe, small: the lamplight falls past it onto the blossom and the table
     g.lathe([(.0001, -.030), (.022, -.022), (.029, .004), (.022, .032), (.012, .050)], M("lamp_core"), 20, T(x, y, zl))
     n = 168                                                  # fourteen-lobed blown globe, amber glass, squat as a pumpkin
     P = []
@@ -786,7 +802,7 @@ def foyer(coll):
     cabinet(g, T(hw - .150, yc, 0) @ Rz(-90), .54, .27, .86, [(.22, "d"), (.25, "d"), (.26, "d"), (.27, "d")], legs=.03, cups=True)
     x, y, z = hw - .155, yc + .07, .862                        # key dish, tin, jade ashtray, lace runner
     P = [[(hw - .30 + .30 * i / 6 - .008, yc - .13 + .36 * j / 10, z + .002 - (.045 if i == 0 else 0)) for j in range(11)] for i in range(7)]
-    g.grid(P, M("lacework"), uv=[[(j / 10, .35 + .65 * (1 - i / 6)) for j in range(11)] for i in range(7)])
+    g.grid(P, M("lacework"), uv=[[(j / 10, .80 * i / 6) for j in range(11)] for i in range(7)])
     g.lathe([(.0001, .004), (.045, .004), (.080, .020), (.086, .026), (.080, .023), (.044, .009), (.0001, .008)], M("porcelain"), 36, T(x - .02, y + .12, z + .002))
     for a in (20, 75, 160):
         k = T(x - .01, y + .12, z + .014) @ Rz(a)
@@ -826,7 +842,7 @@ def rear_room(coll):
     g = geo()                                                 # radio cabinet and landscape left of the arch
     cabinet(g, T(1.58, 3.87, 0) @ Rz(180), .80, .36, .78, [(1.0, "cc")], legs=.16)
     P = [[(1.23 + .70 * i / 12, 3.70 + .36 * j / 8, .7825 - (.12 * max(0, (j - 7)) if j > 7 else 0)) for j in range(9)] for i in range(13)]
-    g.grid(P, M("lacework"), uv=[[(i / 12, 1 - .7 * j / 8) for j in range(9)] for i in range(13)])
+    g.grid(P, M("lacework"), uv=[[(i / 12, .85 * (1 - j / 8)) for j in range(9)] for i in range(13)])
     ginger_jar(g, 1.82, 3.86, .784, .30); radio(g, T(1.43, 3.87, .784) @ Rz(180))
     scroll(g, frame(Vector((1.58, ry0 + .004, 1.60)), Vector((-1, 0, 0)), Vector((0, -1, 0)), Vector((0, 0, 1))), .62, .46, "landscape", hung=False)
     m = T(1.46, 5.56, -.035) @ Rz(222)                             # cane chair with a floral cushion

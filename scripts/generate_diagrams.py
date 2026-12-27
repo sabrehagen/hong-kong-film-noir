@@ -190,14 +190,14 @@ def judging():
     fig.text(830, 310, "Single Builder", 43, BLUE, True)
     fig.text(996, 388, "Claude Opus 5.6 (xhigh)", 40, INK, True, "m", 562)
     fig.text(996, 442, "Edits Python modules", 33, BODY, False, "m")
-    fig.text(996, 508, "94/94 automated checks passed", 33, GREEN, True, "m", 560)
+    fig.text(996, 508, "95/95 checks & 18/18 gates passed", 33, GREEN, True, "m", 560)
     fig.arrow(1318, 406, 62, 0)
     fig.text(1400, 271, "Blind Panel • 3 Model Families", 42, INK, True, limit=720)
     fig.text(1400, 331, "Scores shown as visual / technical", 30, BODY)
     judges = [
-        ("GPT-6.3-Astra (high)", "7.87 / 8.90", "8.54 / 9.36"),
-        ("Claude Opus 5.6 (xhigh)", "7.80 / 8.80", "8.18 / 9.18"),
-        ("Gemini Neon (XHigh)", "7.51 / 8.65", "7.97 / 9.40"),
+        ("GPT-6.3-Astra (high)", "7.87 / 8.90", "8.66 / 9.44"),
+        ("Claude Opus 5.6 (xhigh)", "7.80 / 8.80", "8.27 / 9.26"),
+        ("Gemini Neon (XHigh)", "7.51 / 8.65", "8.19 / 9.48"),
     ]
     for i, (name, old, new) in enumerate(judges):
         y = 440+i*151
@@ -207,7 +207,7 @@ def judging():
         fig.text(1530, y-26, name, 35, INK, True, limit=575)
         fig.text(1530, y+28, "R8  "+old, 31, BODY, limit=221)
         fig.arrow(1770, y+28, 43, 0, RED)
-        fig.text(1840, y+28, "R12  "+new, 31, INK, True, limit=263)
+        fig.text(1840, y+28, "R13  "+new, 31, INK, True, limit=263)
     fig.box(1398, 838, 730, 151, CREAM)
     fig.text(1763, 887, "R8 calibration • Upgrading all 3 judges exposed", 29, GOLD, True, "m", 678)
     fig.text(1763, 941, "+1.06 visual / +0.86 technical inflation", 33, GOLD, True, "m", 678)
@@ -216,7 +216,7 @@ def judging():
     fig.text(996, 773, "Dual-Axis Release Gate", 35, WHITE, True, "m")
     fig.text(996, 834, "Visual ≥ 9.50", 42, WHITE, True, "m")
     fig.text(996, 886, "AND Technical ≥ 9.50", 42, WHITE, True, "m", 570)
-    fig.text(996, 950, "Opus-R12 mean  8.23 / 9.31", 31, "#C8D7EF", True, "m", 570)
+    fig.text(996, 950, "Opus-R13 mean  8.37 / 9.39", 31, "#C8D7EF", True, "m", 570)
     fig.arrow(724, 716, 0, -134, RED)
     fig.icon("merge", 789, 647, RED, .47)
     fig.text(839, 623, "Either score < 9.50", 31, RED, True)

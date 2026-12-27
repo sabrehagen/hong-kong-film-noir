@@ -16,13 +16,14 @@ FPS = 30
 # domain size (m) and origin of its floor centre; emitters (x, y, z, radius, height, velocity, density, temperature); lean of a rising plume (metres sideways per metre up); warm-up and kept frames
 SIMS = {
     # a row of boiling pots under a canvas roof: vapour leaves the rims fast, leans with the draught, rolls along under the awning
-    "wok": dict(size=(2.6, 1.7, 1.5), res=208, warm=70, keep=120, lean=(-.52, .34), roof=1.30, buoy=2.6, dissolve=34, vort=.10,
-                pots=((.10, -.18, .02, .17, .03, (0, 0, .55), 1.0, 2.2), (-.34, -.12, .02, .15, .03, (0, 0, .50), .85, 2.0), (.66, -.02, .02, .13, .03, (0, 0, .42), .60, 1.8))),
+    "wok": dict(size=(2.6, 1.7, 1.5), res=192, warm=70, keep=120, lean=(-.58, .40), roof=1.30, buoy=2.7, dissolve=26, vort=.16, noise=(2, 1.2),
+                pots=((.06, -.20, .02, .075, .03, (.10, .05, .72), 1.0, 2.3), (.20, -.10, .02, .060, .03, (-.08, .10, .60), .75, 2.1), (-.30, -.17, .02, .070, .03, (-.12, .06, .64), .85, 2.1), (-.42, -.04, .02, .050, .03, (-.05, .12, .52), .60, 1.9),
+                      (.66, -.02, .02, .060, .03, (-.10, .14, .50), .55, 1.8))),
     # what a turning tyre beats into mist: thrown sideways and back, dragged down again, swirling in the wake
     "wake": dict(size=(2.8, 1.3, .75), res=176, warm=40, keep=90, lean=(.10, -.10), roof=None, buoy=-.35, dissolve=20, vort=.14,
                  pots=((.95, -.10, .05, .13, .05, (-1.2, .9, .85), .75, 0.0), (.80, -.16, .09, .08, .04, (-1.5, .5, 1.1), .55, 0.0))),
     # exhaust condensing on a cold night: slow puffs that drop, then lift and smear out behind the bumper
-    "exhaust": dict(size=(2.4, 1.3, 1.1), res=176, warm=60, keep=120, lean=(-.50, .20), roof=None, buoy=1.3, dissolve=38, vort=.08,
+    "exhaust": dict(size=(2.4, 1.3, 1.1), res=176, warm=60, keep=120, lean=(-.50, .20), roof=None, buoy=1.3, dissolve=38, vort=.10, noise=(2, 1.2),
                     pots=((.98, 0, .20, .034, .05, (-1.5, 0, -.10), 1.2, 1.1),), pulse=9),
 }
 
@@ -50,12 +51,13 @@ def verify(name):
     d, c = folder(name), SIMS[name]
     with open(f"{d}/meta.json") as f:
         m = json.load(f)
-    vx, want = max(c["size"]) / c["res"], [f"{name}_{i:04d}.vdb" for i in range(1, c["keep"] + 1)]
+    vx, want = max(c["size"]) / c["res"] / c.get("noise", (1,))[0], [f"{name}_{i:04d}.vdb" for i in range(1, c["keep"] + 1)]
     if (m["name"], m["frames"]) != (name, c["keep"]) or not np.allclose(m["size"], c["size"]) or not np.isclose(m["voxel"], vx) or not np.allclose(m["origin"], (-c["size"][0] / 2, -c["size"][1] / 2, -.05)):
         raise ValueError(f"meta.json does not match the recipe: {m}")
     if sorted(f for f in os.listdir(d) if f.endswith(".vdb")) != want:
         raise ValueError("files missing or left over")
-    mass = []
+    mass, step, first, last = [], [], None, None
+    shape = [int(round(q / vx)) + 1 for q in c["size"]]
     for f in want:
         g = vdb.read(f"{d}/{f}", "density")
         if g.gridClass != vdb.GridClass.FOG_VOLUME or not g.activeVoxelCount() or not np.allclose(g.transform.voxelSize(), vx):
@@ -66,9 +68,16 @@ def verify(name):
         if not np.isfinite(a).all() or a.min() < 0 or a.max() <= 0:
             raise ValueError(f"{f}: bad density")
         mass.append(float(a.sum()))
+        b = np.zeros(shape, np.float32)
+        g.copyToArray(b)
+        if last is not None:
+            step.append(float(np.abs(b - last).sum()))        # how much the picture of the plume changes from one frame to the next, voxel by voxel
+        first, last = b if first is None else first, b
     d_ = np.abs(np.diff(mass)) / np.mean(mass)
     if abs(mass[0] - mass[-1]) / np.mean(mass) > max(.02, 1.5 * d_.max()):
-        raise ValueError("the loop has a seam")
+        raise ValueError("the loop has a seam: its mass jumps")
+    if float(np.abs(first - last).sum()) > 1.25 * max(step):
+        raise ValueError(f"the loop has a seam: the last frame does not run into the first ({np.abs(first - last).sum() / max(step):.2f} of the largest step)")
     return want
 
 
@@ -107,7 +116,9 @@ def bake(name):
     ds_m = dom.modifiers.new("Fluid", "FLUID"); ds_m.fluid_type = "DOMAIN"
     ds = ds_m.domain_settings
     ds.domain_type, ds.resolution_max, ds.use_adaptive_domain = "GAS", c["res"], False
-    ds.use_noise, ds.vorticity = False, c["vort"]
+    ds.vorticity, ds.use_noise = c["vort"], "noise" in c
+    if "noise" in c:                                          # wavelet turbulence: curls half a voxel wide laid over the solved flow
+        ds.noise_scale, ds.noise_strength, ds.noise_pos_scale, ds.noise_time_anim = *c["noise"], 2.0, .1
     ds.alpha, ds.beta = c["buoy"] * .25, c["buoy"]
     ds.use_dissolve_smoke, ds.dissolve_speed, ds.use_dissolve_smoke_log = True, c["dissolve"], True
     ds.timesteps_min, ds.timesteps_max, ds.cfl_condition = 1, 3, 4.0
@@ -148,17 +159,19 @@ def bake(name):
         dg.update()
         if f % 20 == 0:
             print(f"[fluid] {name} {f}/{s.frame_end}", flush=True)
-    data = f"{work}/data"
+    up, data = c.get("noise", (1,))[0], f"{work}/{'noise' if 'noise' in c else 'data'}"
     src = {int(f.split("_")[-1].split(".")[0]): f"{data}/{f}" for f in os.listdir(data) if f.endswith(".vdb")}
+    names = [g.name for g in vdb.readAllGridMetadata(src[s.frame_end])]
+    grid = next(n for n in ("density_noise", "density") if n in names)
     tmp = f"{dst}.{os.getpid()}.tmp"
     os.makedirs(tmp, exist_ok=True)
     top = []
-    vx = max(c["size"]) / c["res"]
+    vx = max(c["size"]) / c["res"] / up
     shape, fade, w0 = [int(round(q / vx)) + 1 for q in c["size"]], 24, c["warm"] + 1
 
     def density(f):
         a = np.zeros(shape, np.float32)
-        vdb.read(src[f], "density").copyToArray(a, ijk=(0, 0, 0))
+        vdb.read(src[f], grid).copyToArray(a, ijk=(0, 0, 0))
         return a
     for i in range(c["keep"]):
         a, w = density(w0 + i), (i - (c["keep"] - fade) + 1) / (fade + 1)
@@ -184,6 +197,7 @@ def bake(name):
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
+    os.chdir(tempfile.gettempdir())                           # the solver drops its noise tile wherever it is started
     for n in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else None) or SIMS:
         bake(n)
         print(f"[fluid] {n}: {len(verify(n))} grids verified", flush=True)
