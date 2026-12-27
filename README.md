@@ -8,7 +8,7 @@ Every stage of this project — from the original [`backyard-pov`](https://githu
 
 ## Hill-Climb Evolution — Locked Camera, Round by Round
 
-Watch the **exact same camera framing** evolve programmatically in Blender Cycles across every clean-sheet hill-climbing round (`Opus-R0` → `Opus-R13`; `1.4 s` anchor on the opening round, `0.70 s` blink-comparator steps so subtle lighting/reflection upgrades pop, and a `2.8 s` hold on the latest build; generated reproducibly via [`scripts/generate_progression_gif.py`](scripts/generate_progression_gif.py)):
+Same camera framing across each hill-climbing round (`Opus-R0` → `Opus-R13`), generated via [`scripts/generate_progression_gif.py`](scripts/generate_progression_gif.py):
 
 <p align="center">
   <img src="docs/diagrams/evolution_01_doorway_reveal.gif" alt="Shot 01 (Doorway Reveal) Evolution Opus-R0 to Opus-R13" width="880" />
@@ -26,7 +26,7 @@ Watch the **exact same camera framing** evolve programmatically in Blender Cycle
 
 ## Rendered H.264 Videos ([GitHub Releases](https://github.com/sabrehagen/hong-kong-film-noir/releases))
 
-Full 60-second H.264 renders and motion-QA clips are distributed via **GitHub Releases** (up to 2 GiB/file with unlimited public download bandwidth, keeping `git clone` fast and lightweight without Git LFS bandwidth caps). Look-dev hill-climbing rounds (`Opus-R5`–`Opus-R14`) run `--fast` (10 full-res 1080p hero stills + 1,800-frame CPU geometry/physics audit); full 1,800-frame `--gate` motion passes and final 60 s 1080p masters publish as tagged Releases:
+Full 60-second H.264 renders and motion-QA clips are available in [GitHub Releases](https://github.com/sabrehagen/hong-kong-film-noir/releases):
 
 | Release Tag | Stage / Milestone | Format & Duration | Included H.264 Assets |
 | :--- | :--- | :---: | :--- |
