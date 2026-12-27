@@ -54,10 +54,11 @@ def subd_mesh(v, f, levels=2):
     md = o.modifiers.new("Subdivision", "SUBSURF")
     md.levels = md.render_levels = levels
     bpy.context.view_layer.update()
-    m2 = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+    ev = o.evaluated_get(bpy.context.evaluated_depsgraph_get()); m2 = ev.to_mesh()
     a = np.empty(len(m2.vertices) * 3, np.float32)
     m2.vertices.foreach_get("co", a)
     q = [tuple(p.vertices) for p in m2.polygons]
+    ev.to_mesh_clear()
     bpy.data.objects.remove(o); bpy.data.meshes.remove(me)
     return a.reshape(-1, 3).astype(float), q
 

@@ -9,7 +9,7 @@ import os, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import bpy
 from mathutils import Vector
-from core import manifest, paths
+from core import manifest, paths, texcache
 from render.assemble import open_master, settings
 from render.shoot import device, valid
 
@@ -43,6 +43,7 @@ for i, (d, u, e, sz) in enumerate(((-5, -3.5, 420, 2.5), (-4.5, 4, 300, 2.0), (-
     o.rotation_euler = (ctr - o.location).to_track_quat("-Z", "Y").to_euler()
 settings(s, 96, 100)
 device()
+texcache.use(s)
 s.frame_set(1)
 tmp = f"{out}.{os.getpid()}.tmp.exr"
 s.render.filepath = tmp

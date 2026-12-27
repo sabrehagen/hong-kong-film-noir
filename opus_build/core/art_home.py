@@ -382,6 +382,6 @@ def book_and_fu():
 
 if __name__ == "__main__":
     wallpaper()
-    painting("scroll", (.035, .030, .965, .968), 1240, 2128, 21); painting("landscape", (.020, .024, .980, .972), 2100, 1470, 8); painting("landscape_nook", (.030, .035, .955, .560), 2200, 1000, 9)
+    painting("scroll", (.035, .030, .965, .968), 1240, 2128, 21); painting("landscape", (.020, .024, .980, .972), 2100, 1470, 8); painting("landscape_nook", (.560, .080, .925, .295), 2200, 1000, 9)
     porcelain(); porcelain_b(); porcelain_c(); rug(); lace(); fabric(); book_and_fu()
     print("home artwork 12")

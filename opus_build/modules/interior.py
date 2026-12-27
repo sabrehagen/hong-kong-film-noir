@@ -415,7 +415,7 @@ def armchair(g, m):
     pad(.60, .62, .155, m @ T(0, -.03, .285) @ Rx(-4))
     bk = m @ T(0, .285, .40) @ Rx(74)
     pad(.60, .60, .130, bk @ T(0, .27, 0))
-    P = [[(x, y, .1365 + .004 * math.sin(x * 40) * (y < .36)) for y in np.linspace(.22, .575, 9)] for x in np.linspace(-.235, .235, 13)]
+    P = [[(x, y, .1430 + .004 * math.sin(x * 40) * (y < .36)) for y in np.linspace(.375, .540, 9)] for x in np.linspace(-.235, .235, 13)]      # it ends above the cushion
     g.grid(P, M("lacework"), M=bk, uv=[[(i / 12, .85 * (1 - j / 8)) for j in range(9)] for i in range(13)])
     P, uv = [], []
     for i in range(15):
@@ -444,7 +444,7 @@ def easy_chair(g, coll, m):
         prof = [(y, h.z) for y, h in prof if h is not None]
         zc, yc = max((z, y) for y, z in prof)
         path = []
-        for z in np.linspace(zc - .09, zc - .012, 5):
+        for z in np.linspace(zc - .022, zc - .012, 5):      # a hand of it tucked behind the crest: the chair stands against the wall
             h = tree.ray_cast(Vector((x, 1, z)), Vector((0, -1, 0)))[0]
             path.append((h.y + .007 if h else yc + .05, z))
         path.append((yc, zc + .007))
@@ -464,6 +464,10 @@ def easy_chair(g, coll, m):
     near = [f_ for f_ in F if all(((np.array(V[i]) > lo_) & (np.array(V[i]) < hi_)).all() for i in f_)]
     ids = sorted({i for f_ in near for i in f_}); at_ = {v: i for i, v in enumerate(ids)}
     Q = cloth.settle(Q, pins, [(np.array([V[i] for i in ids]), [tuple(at_[i] for i in f_) for f_ in near])], .12, 40, False, .004, True)
+    Mr = np.array(m); back = Q @ Mr[:3, :3].T + Mr[:3, 3]
+    back[..., 1] = np.maximum(back[..., 1], .3345)            # the window casing is right behind it
+    Q = (back - Mr[:3, 3]) @ Mr[:3, :3]
+    Q = clear_of(Q, tree, .0120, 10)                                     # the solver leaves a thread or two in the carving
     g.grid(Q, M("lacework"), M=m, uv=[[(i / 80, 1 - j / 75) for j in range(76)] for i in range(81)])
     me = baked("throw_pillows_01", "INT_cushion", only=("pillow02",), mat=M("cushion"))      # a real cushion, scanned with its dents and pulled corners, in his needlecord
     co = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get("co", co); co = co.reshape(-1, 3)
@@ -478,7 +482,7 @@ def easy_chair(g, coll, m):
     co *= .37 / np.ptp(co[:, 0])
     me.vertices.foreach_set("co", co.astype(np.float32).ravel())
     li = np.empty(len(me.loops), np.int32); me.loops.foreach_get("vertex_index", li)
-    me.uv_layers.active.data.foreach_set("uv", co[li, :2].astype(np.float32).ravel()); me.update()
+    me.uv_layers.active.uv.foreach_set("vector", co[li, :2].astype(np.float32).ravel()); me.update()
     inst(me, "INT_cushion", coll, HM @ FL @ m @ T(.105, .050, .600) @ Rz(16) @ Rx(66))
 
 
@@ -739,7 +743,7 @@ def window_room(coll):
         ring_pull(g, T(x, y + d / 2 - .024, h - .068) @ Rz(180), .018)
         table_lamp(g, x + .02, y, h)
     g.lathe([(.0001, 0), (.045, 0), (.058, .020), (.056, .040), (.030, .054), (.008, .058), (.010, .066), (.0001, .070)], M("porcelain_c"), 40, T(3.74, .62, .56))
-    easy_chair(g, coll, T(2.80, .68, 0) @ Rz(194))
+    easy_chair(g, coll, T(2.80, .715, 0) @ Rz(194))
     prop("chinese_stool", "INT_plant_stool", coll, HM @ FL @ T(4.84, .56, 0) @ Rz(6), h=.34)
     pot(g, 4.84, .56, .34, .150, .23); palm(g, 4.84, .56, .53)
     for i, (dx, dy, a, k) in enumerate(((.07, .02, 20, .30), (-.06, .06, 170, .27), (.0, -.07, 280, .24))):
@@ -785,6 +789,8 @@ def window_room(coll):
         P.append(row)
     q_ = geo(); q_.grid(P, M("shade_amber"), closed_u=True, M=T(x, y, zl), uv=[[(i / n, t) for t in np.linspace(0, 1, 26)] for i in range(n + 1)])
     q_.obj("INT_nook_shade", coll, HM).visible_shadow = False      # thin glass: it glows, it does not hold the light back
+    g.tube([(7.343, 3.10, 1.60), (7.30, 3.10, 1.70), (7.235, 3.10, 1.705)], .006, M("brass"), 8); g.lathe([(.016, 0), (.014, .006)], M("brass"), 16, T(7.346, 3.10, 1.60) @ Ry(-90))      # picture lamp: arm, and a half-round brass trough open towards the room
+    g.grid([[(7.235 + .022 * math.cos(a), 3.10 + .19 * q, 1.690 + .022 * math.sin(a)) for a in np.linspace(-.35, 3.6, 12)] for q in np.linspace(-1, 1, 5)], M("brass"))
     g.obj("INT_nook", coll, HM)
 
 
@@ -795,14 +801,51 @@ def plaque(g, m, art, q=.27):
     g.quad((-q * .715, -.0095, -q * .715), (q * .715, -.0095, -q * .715), (q * .715, -.0095, q * .715), (-q * .715, -.0095, q * .715), M(art), M=m)
 
 
+def clear_of(P, tree, gap=.004, rounds=6):
+    """A sheet (grid of points) lifted off a solid wherever it lies in it or closer than `gap`, along the solid's own surface, then smoothed so the lift leaves no dents."""
+    P = np.array(P, float)
+    for _ in range(rounds):
+        lift = np.zeros_like(P)
+        for i, j in np.ndindex(P.shape[:2]):
+            at, n, _, d = tree.find_nearest(Vector(P[i, j]))
+            s = (Vector(P[i, j]) - at).dot(n)
+            if s < gap:
+                lift[i, j] = np.array(n) * (gap * 1.15 - s)
+        if not lift.any():
+            break
+        P += lift
+    return P
+
+
+def runner(g, m, w, d, over):
+    """A lace cloth on a chest: flat over the top, round its front edge, then hanging `over` metres down outside it. Local: X along the front edge, Y from that edge
+    to the back, Z up from the wood. The scalloped hem is what hangs."""
+    L0 = d - .010
+    P, uv, L = [], [], L0 + .018 + over
+    for i in range(49):
+        x = -1 + i / 24
+        row, ur = [], []
+        for s in np.r_[np.linspace(0, L0, 22), np.linspace(L0 + .003, L0 + .018, 6), np.linspace(L0 + .024, L, 12)]:
+            if s <= L0:
+                y, z = d - s, .0019
+            elif s <= L0 + .018:
+                a = (s - L0) / .018 * math.pi / 2
+                y, z = .010 - .0145 * math.sin(a), .0019 - .0145 * (1 - math.cos(a))
+            else:
+                t = (s - L0 - .018) / over
+                y, z = -.0045 - t * (.0035 + .0045 * math.sin(x * w * 48) + .002 * math.sin(x * w * 21 + 1)), -.0126 - (s - L0 - .018)
+            row.append((x * w / 2, min(y, -.0045) if s > L0 + .018 else y, z)); ur.append((i / 48, .92 * (1 - s / L)))
+        P.append(row); uv.append(ur)
+    g.grid(P, M("lacework"), M=m, uv=uv)
+
+
 def foyer(coll):
     hr, hw = W.HALL_X
     g = geo()
     yc = 2.05
     cabinet(g, T(hw - .150, yc, 0) @ Rz(-90), .54, .27, .86, [(.22, "d"), (.25, "d"), (.26, "d"), (.27, "d")], legs=.03, cups=True)
     x, y, z = hw - .155, yc + .07, .862                        # key dish, tin, jade ashtray, lace runner
-    P = [[(hw - .30 + .30 * i / 6 - .008, yc - .13 + .36 * j / 10, z + .002 - (.045 if i == 0 else 0)) for j in range(11)] for i in range(7)]
-    g.grid(P, M("lacework"), uv=[[(j / 10, .80 * i / 6) for j in range(11)] for i in range(7)])
+    runner(g, T(hw - .300, yc + .05, .861) @ Rz(-90), .36, .27, .055)
     g.lathe([(.0001, .004), (.045, .004), (.080, .020), (.086, .026), (.080, .023), (.044, .009), (.0001, .008)], M("porcelain"), 36, T(x - .02, y + .12, z + .002))
     for a in (20, 75, 160):
         k = T(x - .01, y + .12, z + .014) @ Rz(a)
@@ -841,8 +884,7 @@ def rear_room(coll):
     rx0, ry0, rx1, ry1 = W.REAR
     g = geo()                                                 # radio cabinet and landscape left of the arch
     cabinet(g, T(1.58, 3.87, 0) @ Rz(180), .80, .36, .78, [(1.0, "cc")], legs=.16)
-    P = [[(1.23 + .70 * i / 12, 3.70 + .36 * j / 8, .7825 - (.12 * max(0, (j - 7)) if j > 7 else 0)) for j in range(9)] for i in range(13)]
-    g.grid(P, M("lacework"), uv=[[(i / 12, .85 * (1 - j / 8)) for j in range(9)] for i in range(13)])
+    runner(g, T(1.58, 4.065, .781) @ Rz(180), .70, .36, .095)
     ginger_jar(g, 1.82, 3.86, .784, .30); radio(g, T(1.43, 3.87, .784) @ Rz(180))
     scroll(g, frame(Vector((1.58, ry0 + .004, 1.60)), Vector((-1, 0, 0)), Vector((0, -1, 0)), Vector((0, 0, 1))), .62, .46, "landscape", hung=False)
     m = T(1.46, 5.56, -.035) @ Rz(222)                             # cane chair with a floral cushion

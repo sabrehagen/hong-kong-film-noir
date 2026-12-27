@@ -14,7 +14,7 @@ from mathutils import Matrix, Vector
 from core import drive, gait, manifest, paths, world as W
 from core.geo import fcurves
 from core.signs_data import SIGNS, card
-from render.assemble import MASTER, RENDER, open_master
+from render.assemble import MASTER, RENDER, open_master, own_colours, quality
 from render.build import MODULES
 
 arg = lambda k: sys.argv[sys.argv.index(k) + 1] if k in sys.argv else None
@@ -33,6 +33,10 @@ def trees():
             t = getattr(d, "node_tree", None)
             if t:
                 yield d.name, t
+    for s_ in bpy.data.scenes:                                # what the compositor would do, if there were anything in it
+        for e in s_.compositor_effects:
+            if e.node_group:
+                yield f"{s_.name}: {e.name}", e.node_group
     for g in bpy.data.node_groups:
         yield g.name, g
 
@@ -51,6 +55,14 @@ info.update(assemble_s=manifest.load()["assemble"]["seconds"], master_open_s=rou
 ao = [(n, x.name) for n, t in trees() for x in t.nodes if x.bl_idname == "ShaderNodeAmbientOcclusion"]
 lp = [(n, x.name) for n, t in trees() for x in t.nodes if x.bl_idname == "ShaderNodeLightPath"]
 info["shader_ao"] = len(ao)
+cs_ = bpy.data.colorspace
+info["ocio_config"] = cs_.ocio_config_source
+odd_cs = [i.name for i in bpy.data.images if i.source == "FILE" and i.users and i.colorspace_settings.interop_id not in ("data", "srgb_rec709_display")]
+check("colour is read by Blender's own OpenColorIO config, every picture as sRGB or as plain data; nothing in the compositor", own_colours() and not odd_cs and not any(len(s_.compositor_effects) for s_ in bpy.data.scenes), odd_cs[:4] or cs_.ocio_config_source)
+from core import texcache
+old_tx = texcache.stale()
+info["texture_cache_mb"] = round(sum(os.path.getsize(f"{texcache.DIR}/{f}") for f in os.listdir(texcache.DIR)) / 1e6) if os.path.isdir(texcache.DIR) else 0
+check("every picture has a tiled copy made from exactly the file on disk (texture cache)", not old_tx and info["texture_cache_mb"] > 0, [os.path.basename(p) for p in old_tx[:4]] or f"{info['texture_cache_mb']} MB")
 check("zero raytraced AO nodes (nested groups included)", not ao, len(ao))
 check("zero light-path reflection tricks", not lp, len(lp))
 drv = [d.name for c in (bpy.data.objects, bpy.data.materials, bpy.data.meshes, bpy.data.lights, bpy.data.cameras, bpy.data.worlds, bpy.data.scenes, bpy.data.node_groups) for d in c
@@ -242,7 +254,7 @@ art = read_image(f"{paths.TEX}/sign_seafood.png")[..., :3] @ np.array((.2126, .7
 rows_ = np.where((art > .40).sum(1) > 6)[0]                  # cream English lettering
 low_text = (.5 - (rows_.max() + 1) / art.shape[0]) * sp["h"] * ART_K[1]      # the artwork quad is inset inside its tray
 bd = sp["border"]
-tube = -sp["h"] / 2 + bd["inset"] + (bd["n"] - 1) * .042 + TUBE_R      # crown of the innermost green tube
+tube = -sp["h"] / 2 + bd["inset"] + (bd["n"] - 1) * bd.get("pitch", .042) + bd.get("r", TUBE_R)      # crown of the innermost green tube
 info["english_to_tube_gap_mm"] = round(float(low_text - tube) * mw.to_scale().x * 1000, 1)
 check("JENEY LOBSTER SEAFOOD clears the lower green tube", info["english_to_tube_gap_mm"] > 25, f"{info['english_to_tube_gap_mm']} mm")
 gd = [o for o in obs if o.name.startswith("SIGN_gdragon")]
@@ -254,7 +266,7 @@ for o in obs:
     if o.type == "MESH":
         q = o.data.name.split(".")[0]
         if q.startswith("plate_"):                            # each plate is a mesh of its own, its picture chosen by its UVs
-            uv_ = np.array([l.uv[:] for l in o.data.uv_layers[0].data])[-4:]
+            uv_ = np.array([l.vector[:] for l in o.data.uv_layers[0].uv])[-4:]
             u0, v0, u1, v1 = card(q)
             if np.allclose([uv_[:, 0].min(), uv_[:, 1].min(), uv_[:, 0].max(), uv_[:, 1].max()], (u0, v0, u1, v1), atol=1e-4) and any(m and m.name == "sg_cards" for m in o.data.materials):
                 reg.setdefault(q[6:-2], set()).add(o.parent.name if o.parent else o.name)
@@ -635,7 +647,70 @@ for o in list(vol_.collection.objects):
 bpy.data.scenes.remove(vol_)
 air_ = {o.name: o.data.name for o in scene.objects if o.type == "VOLUME"}
 info["volumes"] = len(air_)
-check("steam, mist and exhaust play whole simulated sequences: every grid decodes and every one of 1,800 frames asks for the right file", not sims_ and not seq_ and len(air_) >= 15, sims_ or seq_[:4] or f"{len(air_)} plumes from {len(fluid.SIMS)} simulations")
+check("steam, mist and exhaust play whole simulated sequences: every grid decodes and every one of 1,800 frames asks for the right file", not sims_ and not seq_ and len(air_) >= 8, sims_ or seq_[:4] or f"{len(air_)} plumes from {len(fluid.SIMS)} simulations")
+# tyre mist: rasterised from puffs every frame (modules/atmos.py mist_nodes). It belongs to the street, comes with speed, goes when the car stands, never pulses
+import openvdb
+fogs, odd_fog, swing_ = [o for o in scene.objects if o.name.startswith("MIST_") and o.type == "MESH" and "vel" in o.data.attributes], [], 0.0
+bench = bpy.data.scenes.new("fog"); bench.render.fps = W.FPS; bench.frame_end = W.FRAMES
+for src in fogs:
+    o = src.copy(); bench.collection.objects.link(o)
+    v_ = np.empty(W.FRAMES * 3, np.float32); src.data.attributes["vel"].data.foreach_get("vector", v_)
+    v_ = np.hypot(*v_.reshape(-1, 3)[:, :2].T)
+    def fog(f):
+        bench.frame_set(f)
+        dg_ = bench.view_layers[0].depsgraph; dg_.update()
+        geo_ = o.evaluated_get(dg_).evaluated_geometry()      # held on to: the volume dies with it
+        vol = geo_.volume
+        if vol is None or not len(vol.grids):
+            return 0.0, None
+        with tempfile.NamedTemporaryFile(suffix=".vdb") as t_:
+            vol.grids.save(filepath=t_.name)
+            q = openvdb.read(t_.name, "density")
+        if not q.activeVoxelCount():
+            return 0.0, None
+        lo, hi = q.evalActiveVoxelBoundingBox()
+        a_ = np.zeros([hi[i] - lo[i] + 1 for i in range(3)], np.float32); q.copyToArray(a_, ijk=lo)
+        w_ = np.argwhere(a_ > .004)
+        return float(a_.sum()), (w_.mean(0) + lo) * q.transform.voxelSize()[0] if len(w_) else None
+    fast_ = int(np.argmax(np.convolve(v_[60:-60], np.ones(40) / 40, "valid"))) + 82
+    m_ = [fog(f) for f in range(fast_, fast_ + 6)]
+    if min(q[0] for q in m_) <= 0:
+        odd_fog.append(f"{src.name}: no mist at {v_[fast_ - 1]:.1f} m/s")
+        continue
+    swing_ = max(swing_, max(abs(b[0] - a[0]) / a[0] for a, b in zip(m_, m_[1:])))
+    still_ = np.nonzero(np.convolve(v_ < .5, np.ones(46), "full")[:W.FRAMES] == 46)[0]
+    if len(still_) and fog(int(still_[0]) + 1)[0] > 0:
+        odd_fog.append(f"{src.name}: mist at a stand, f{int(still_[0]) + 1}")
+    bpy.data.objects.remove(o)
+bpy.data.scenes.remove(bench)
+info.update(mist_wheels=len(fogs), mist_frame_to_frame=round(swing_, 3))
+check("tyre mist is rasterised in the street behind every hero wheel: there at speed, none after 1.5 s at a stand, never changes by more than 15 % from one frame to the next", len(fogs) == 8 and not odd_fog and swing_ < .15, odd_fog[:4] or f"{len(fogs)} wheels, {swing_:.1%}")
+# lace lies on wood, it does not pass through it
+from mathutils.bvhtree import BVHTree as Lace_
+scene.frame_set(W.INTERIOR[2]); dg = bpy.context.evaluated_depsgraph_get()
+cloth_, wood_ = [], []
+for o in scene.objects:
+    if o.type == "MESH" and o.name.startswith("INT_") and len(o.data.polygons):
+        names_ = [m.name if m else "" for m in o.data.materials]
+        co = coords(o.data) @ np.array(o.matrix_world)[:3, :3].T + np.array(o.matrix_world)[:3, 3]
+        for lace in (True, False):
+            fs = [tuple(p.vertices) for p in o.data.polygons if ("lacework" in names_[p.material_index]) == lace] if any("lacework" in q for q in names_) or not lace else []
+            if fs:
+                (cloth_ if lace else wood_).append((o.name, co, fs))
+cut_ = {}
+for n, co, fs in cloth_:
+    use_ = co[np.unique(np.concatenate([np.array(q) for q in fs]))]; lo, hi = use_.min(0) - .02, use_.max(0) + .02
+    t_ = Lace_.FromPolygons(co.tolist(), fs)
+    for n2, c2, f2 in wood_:
+        if ((c2.max(0) < lo) | (c2.min(0) > hi)).any():
+            continue
+        near_ = [q for q in f2 if (c2[list(q)].max(0) > lo).all() and (c2[list(q)].min(0) < hi).all()]
+        if near_ and n != "INT_armchair":
+            k_ = len({a for a, _ in t_.overlap(Lace_.FromPolygons(c2.tolist(), near_))})
+            if k_:
+                cut_[f"{n} through {n2}"] = k_
+info["lace_cloths"] = len(cloth_)
+check("every lace cloth lies on its furniture without passing through it", len(cloth_) >= 3 and not cut_, cut_ or f"{len(cloth_)} objects with lace")
 diced = {o.name: o for o in scene.objects if any(m.type == "SUBSURF" and m.use_adaptive_subdivision for m in o.modifiers)}
 odd_ = [n for n in diced if n not in ("ROAD_asphalt", "KERB_hero", "HOME_spall", "INT_tabletop", "DOOR_paint")] + [n for n, o in diced.items() if o.modifiers[-1].type != "SUBSURF" and n != "ROAD_asphalt"]
 for n, o in diced.items():
@@ -688,7 +763,7 @@ if arg("--ready"):                                            # the geometry che
 if X:
     from post.grade import read
     want, bad = (W.RES[1] * RENDER["percentage"] // 100, W.RES[0] * RENDER["percentage"] // 100), []
-    base_ = manifest.frame_key(spp=RENDER["samples"], size=list(want))
+    base_ = manifest.frame_key(spp=RENDER["samples"], size=list(want), device="GPU")
     for f in W.SHOTS + W.INTERIOR:
         p = f"{X}/f{f:04d}.exr"
         try:
@@ -696,7 +771,7 @@ if X:
             if a.shape[:2] != want:
                 bad.append((f, a.shape))
             else:
-                k, st_ = dict(base_, frame=f), manifest.frame_stamp(p)
+                k, st_ = dict(base_, frame=f, spp=quality(f)[0]), manifest.frame_stamp(p)
                 diff = [q for q in k if st_.get(q) != k[q]] + (["pixels"] if st_.get("sha256") != manifest.sha(p) else [])
                 if diff:
                     bad.append((f, "stamp mismatch: " + ",".join(diff)))
@@ -709,7 +784,7 @@ if X:
         s_now = scene.frame_current
         scene.frame_set(f)
         cov_ = patches.covered(f"{X}/f{f:04d}.exr", patches.expected(scene))
-        gone_ += [f"f{f} {q}" for q in patches.missing(cov_)]
+        gone_ += [f"f{f} {q}" for q in patches.missing(cov_, f)]
         for q, v_ in cov_.items():
             seen_.setdefault(q, {})[f] = v_
         scene.frame_set(s_now)
@@ -735,7 +810,7 @@ if X:
     ph_ = manifest.load(f"{rd}/photometrics.json")
     miss_ = {k: v["value"] for k, v in ph_.get("gates", {}).items() if not v["passed"]}
     info["photometric_gates"] = {k: v["value"] for k, v in ph_.get("gates", {}).items()}
-    check("photometric gates: road reflections within 0.80 to 1.25 of Gold in Shots 01, 02, 04, 05, 06; door glass, crimson of the hero sign, exterior blacks", ph_.get("photometric_pass") is True and len(ph_.get("gates", {})) >= 12, miss_ or f"{len(ph_.get('gates', {}))} gates")
+    check("photometric gates, each between its own bounds: " + "; ".join(f"{k} {v['low']:g} to {v['high']:g}" for k, v in ph_.get("gates", {}).items()), ph_.get("photometric_pass") is True and len(ph_.get("gates", {})) >= 12, miss_ or f"{len(ph_.get('gates', {}))} gates")
     check("photometric, timeline and (gate) motion proofs hashed in the manifest", must <= set(pr) and not bad, bad)
     mo = manifest.load(f"{rd}/motion.json")
     if GATE:

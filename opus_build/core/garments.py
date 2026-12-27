@@ -109,19 +109,20 @@ def smooth(V, F, U, levels=2):
     """Catmull-Clark with the UVs carried along corner by corner."""
     me = bpy.data.meshes.new("cage")
     me.from_pydata(V.tolist(), [], F)
-    me.uv_layers.new(name="UVMap").data.foreach_set("uv", np.concatenate(U).astype(np.float32).ravel())
+    me.uv_layers.new(name="UVMap").uv.foreach_set("vector", np.concatenate(U).astype(np.float32).ravel())
     o = bpy.data.objects.new("cage", me)
     bpy.context.scene.collection.objects.link(o)
     md = o.modifiers.new("Subdivision", "SUBSURF")
     md.levels = md.render_levels = levels
     md.uv_smooth, md.boundary_smooth = "PRESERVE_BOUNDARIES", "PRESERVE_CORNERS"
     bpy.context.view_layer.update()
-    m = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+    ev = o.evaluated_get(bpy.context.evaluated_depsgraph_get()); m = ev.to_mesh()
     a = np.empty(len(m.vertices) * 3, np.float32); m.vertices.foreach_get("co", a)
-    u = np.empty(len(m.loops) * 2, np.float32); m.uv_layers[0].data.foreach_get("uv", u); u = u.reshape(-1, 2)
+    u = np.empty(len(m.loops) * 2, np.float32); m.uv_layers[0].uv.foreach_get("vector", u); u = u.reshape(-1, 2)
     f, k, out = [], 0, []
     for p in m.polygons:
         f.append(tuple(p.vertices)); out.append(u[k:k + len(f[-1])]); k += len(f[-1])
+    ev.to_mesh_clear()
     bpy.data.objects.remove(o); bpy.data.meshes.remove(me)
     return a.reshape(-1, 3).astype(float), f, out
 

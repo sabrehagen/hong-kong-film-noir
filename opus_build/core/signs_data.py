@@ -24,11 +24,11 @@ SIGNS = {
     "seafood": sign(4.60, 1.95, "board_red", [
         row("海鮮酒家", "brush", 0.98, 0, 0.27, DR, 1.03, neon=nR),
         row("JENEY LOBSTER SEAFOOD", "latin", 0.235, 0, -0.56, CR, 0.034)],
-        border=dict(c=nG, inset=0.10, step=0.16, n=2)),
+        border=dict(c=nG, inset=0.0703, step=0.16, n=2, pitch=.075, r=.0085)),      # slim 17 mm glass, a hand of dark board between the pair; the inner edge stays where it was
     "gdragon": sign(4.00, 1.75, "board_red", [
         row("金龍酒家", "brush", 0.86, 0, 0.22, DR, 0.91, neon=nR),
         row("GOLDEN DRAGON", "latin", 0.20, 0, -0.52, CR, 0.035)],
-        border=dict(c=nG, inset=0.09, step=0.0, n=2)),
+        border=dict(c=nG, inset=0.0700, step=0.0, n=2, pitch=.065, r=.0085)),
     "mingwah": sign(2.75, 1.12, "board_red", [
         row("明華賓館", "kai", 0.56, 0, 0.16, DR, 0.61, neon=nR),
         row("MING WAH GUEST HOUSE", "latin", 0.165, 0, -0.33, CR, 0.022)],

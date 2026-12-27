@@ -2,13 +2,13 @@
 """Generate locked-camera-framing animated hill-climbing progression GIFs for README.md.
 
 Every GIF holds the exact same scene and camera angle steady while stepping chronologically
-through each hill-climbing round (1.0 s per frame, 2.5 s hold on the latest round):
+through each hill-climbing round (0.70 s per frame, 1.4 s start / 2.8 s hold on the latest round):
 
-  1. docs/diagrams/evolution_01_doorway_reveal.gif   (Shot 01: Doorway Reveal, Opus-R0 -> R13)
-  2. docs/diagrams/evolution_03_overhead_canopy.gif  (Shot 03: Overhead Neon Canopy, Opus-R0 -> R13)
-  3. docs/diagrams/evolution_05_street_corridor.gif  (Shot 05: Street Corridor & Hawker Stalls, Opus-R0 -> R13)
-  4. docs/diagrams/evolution_02_pavement_boots.gif   (Shot 02: Pavement & Boots Look-Down, Opus-R0 -> R13)
-  5. docs/diagrams/evolution_i01_living_room.gif     (i01: Apartment #408 Living Room, Opus-R4 -> R13)
+  1. docs/diagrams/evolution_01_doorway_reveal.gif   (Shot 01: Doorway Reveal, Opus-R0 -> R14)
+  2. docs/diagrams/evolution_03_overhead_canopy.gif  (Shot 03: Overhead Neon Canopy, Opus-R0 -> R14)
+  3. docs/diagrams/evolution_05_street_corridor.gif  (Shot 05: Street Corridor & Hawker Stalls, Opus-R0 -> R14)
+  4. docs/diagrams/evolution_02_pavement_boots.gif   (Shot 02: Pavement & Boots Look-Down, Opus-R0 -> R14)
+  5. docs/diagrams/evolution_i01_living_room.gif     (i01: Apartment #408 Living Room, Opus-R4 -> R14)
 
 100% self-contained: reads directly from the archived contact sheets and native hero stills
 under docs/rounds/, using ffmpeg per-frame 256-color palettes to keep every GIF crisp and
@@ -53,7 +53,8 @@ OPUS_ROUNDS = [
     ("opus-r10", "Opus-R10", "Blender 5.2.6", "Crimson road streaks · glass sconces", "Glass sconces · branching plum paper", "Blind 8.08 · Tech 9.18", "Int 7.99 · Tech 9.18", RED),
     ("opus-r11", "Opus-R11", "Blender 5.3.1", "Native Blender 5.3.1 · Camera Shakify", "Native 5.3.1 · dining nook & vase", "Blind 8.10 · Tech 9.25", "Int 8.11 · Tech 9.25", EMERALD),
     ("opus-r12", "Opus-R12", "Blender 5.3.1", "Displaced 4K asphalt · Mantaflow steam", "Glowing amber nook globe · wired glass", "Blind 8.23 · Tech 9.31", "Int 8.28 · Tech 9.31", EMERALD),
-    ("opus-r13", "Opus-R13 (Latest)", "Blender 5.3.1", "Taxi drivers · watertight brick · lace", "Raised knees · oxblood lacquer · scrolls & lace", "Blind 8.37 · Tech 9.39", "Int 8.39 · Tech 9.39", EMERALD),
+    ("opus-r13", "Opus-R13", "Blender 5.3.1", "Taxi drivers · watertight brick · lace", "Raised knees · oxblood lacquer · scrolls & lace", "Blind 8.37 · Tech 9.39", "Int 8.39 · Tech 9.39", EMERALD),
+    ("opus-r14", "Opus-R14 (Latest)", "Blender 5.3.1", "Slim dirty green neon · wet lettering · rolled glass", "Rolled wired door glass · window raindrops · clean lace", "Blind 8.54 · Tech 9.42", "Int 8.58 · Tech 9.42", EMERALD),
 ]
 
 

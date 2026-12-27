@@ -1,20 +1,20 @@
 #!/bin/bash
 # Render frames on both GPUs from one shared queue: whichever card is free takes the next frame.
-# usage: shoot.sh OUTDIR "f1,f2,a-b:s" [extra shoot.py args]        GPUS="0 1" JOBS=1 (workers per GPU)
-# Never touches other jobs on the cards: it waits for room, and refuses to start while publish/.gpu_hold exists.
+# usage: shoot.sh OUTDIR "f1,f2,a-b:s" [extra shoot.py args]        GPUS="0 1" (render/vram.sh) JOBS=1 (workers per GPU)
+# Reserves the cards first (render/vram.sh claim: language models are unloaded and come back afterwards). Refuses to start while publish/.gpu_hold exists.
 # Exits non-zero if any worker fails or any requested frame is missing.
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 BL=${BLENDER_BIN:-/home/erika/.t3/projects/x-demo-recreation/tools/blender/blender}
 OUT=$1; Q=$2; shift 2
-RUN=$$.$(date +%s%N); GPUS=${GPUS:-0 1}
+RUN=$$.$(date +%s%N); 
 . render/vram.sh
-gpu_hold || exit 3
+trap unclaim EXIT; claim || exit 3
 mkdir -p "$OUT"; rm -f "${OUT:?}"/gpu*.log; P=(); rc=0             # logs of an earlier run never speak for this one
 sweep() { rm -f "${OUT:?}"/.claim."$RUN".*; }
-worker() { CUDA_VISIBLE_DEVICES=$1 $BL -t "${BLENDER_THREADS:-24}" -b --factory-startup --python-exit-code 1 -P render/shoot.py -- "$OUT" "$Q" --run "$RUN" "${@:3}" >"$OUT/gpu$1.$2.log" 2>&1; }
+worker() { CUDA_VISIBLE_DEVICES=$1 "$BL" -t "${BLENDER_THREADS:-24}" -b --factory-startup --python-exit-code 1 -P render/shoot.py -- "$OUT" "$Q" --run "$RUN" "${@:3}" >"$OUT/gpu$1.$2.log" 2>&1; }
 trap 'kill "${P[@]}" 2>/dev/null; sweep; exit 130' INT TERM
-USE=$(ready_gpus "$GPUS") || { sweep; exit 2; }                 # a card somebody else is using is left alone; the others get on with it
+USE=$(ready_gpus "$GPUS") || { sweep; exit 2; }                 # a card another program fills is left out; the other gets on with it
 for g in $USE; do
   for j in $(seq "${JOBS:-1}"); do worker "$g" "$j" "$@" & P+=($!); done
 done

@@ -8,7 +8,7 @@ import math, random
 import bpy
 import numpy as np
 from mathutils import Vector
-from core import world as W
+from core import water, world as W
 from core.geo import Geo, T, Rx, Ry, Rz, S, frame, inst, key, relief
 from core.kit import Parts, cable, sign, tenement
 from core.mats import M
@@ -84,23 +84,28 @@ def spall_panel(g):
         return d + .40 * nn(x, z, 6.5, 3.1) + .20 * nn(x, z, 19, 8.7) + .07 * nn(x, z, 60, 1.7)
 
     C = np.array([[field(x0 + i * TILE, z0 + j * TILE) for j in range(nz + 1)] for i in range(nx + 1)])
+    dice = lambda i, j, q: .5 + .5 * noise.cell(Vector((i * 1.7 + .3, j * 1.3 + .7, q)))      # 0 to 1
+    edge = lambda i, j: min(i, j, nx - 1 - i, nz - 1 - j) < 1
+    on = lambda i, j: edge(i, j) if not (0 <= i < nx and 0 <= j < nz) else edge(i, j) or (C[i:i + 2, j:j + 2].mean() >= 1.0 + .16 * (dice(i, j, 5) - .5) and not (C[i, j] < 1.45 and dice(i, j, 8) < .035))
+    K = np.array([[on(i, j) for j in range(nz)] for i in range(nx)])      # mosaic lets go tile by tile, at its joints
+    gone = lambda i, j: 0 <= i < nx and 0 <= j < nz and not K[i, j]
     for i in range(nx):
         for j in range(nz):
             a, b, c, d = x0 + i * TILE, x0 + (i + 1) * TILE, z0 + j * TILE, z0 + (j + 1) * TILE
-            sq = [((a, c), C[i, j]), ((b, c), C[i + 1, j]), ((b, d), C[i + 1, j + 1]), ((a, d), C[i, j + 1])]
-            th = -9 if min(i, j, nx - 1 - i, nz - 1 - j) < 1 else 1.0 + .10 * (noise.cell(Vector((i * 1.7 + .3, j * 1.3 + .7, 5))) - .5)
-            Q, cut = [], []
-            for (p, fp), (q, fq) in zip(sq, sq[1:] + sq[:1]):      # clip the tile where the field crosses its own breaking strength
-                if fp >= th:
-                    Q.append(p)
-                if (fp >= th) != (fq >= th):
-                    t = (th - fp) / (fq - fp)
-                    Q.append((p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t)); cut.append(Q[-1])
-            if len(Q) < 3:
+            near = any(gone(i + p, j + q) for p, q in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+            if K[i, j]:
+                g.quad((a, 0, c), (b, 0, c), (b, 0, d), (a, 0, d), ms, ((a, c), (b, c), (b, d), (a, d)))
+                sides = [((b, c), (b, d)) if gone(i + 1, j) else None, ((a, d), (a, c)) if gone(i - 1, j) else None, ((b, d), (a, d)) if gone(i, j + 1) else None, ((a, c), (b, c)) if gone(i, j - 1) else None]
+                T_ = [q for q in sides if q]
+            elif near and dice(i, j, 11) < .22:               # one in five along the rim is snapped across instead, a triangle of it still sticking to its neighbours
+                s_ = int(dice(i, j, 12) * 4) % 4
+                P_ = [(a, c), (b, c), (b, d), (a, d)]
+                P_ = [P_[s_], P_[(s_ + 1) % 4], P_[(s_ + 3) % 4]]
+                g.add([(q[0], .0004, q[1]) for q in P_], [(0, 1, 2)], ms, [P_])
+                T_ = [(P_[1], P_[2])]
+            else:
                 continue
-            g.add([(q[0], 0, q[1]) for q in Q], [tuple(range(len(Q)))], ms, [Q])
-            if len(cut) == 2:                                 # the fracture face, biscuit-coloured clay
-                (p, q) = cut if len(cut) == 2 else cut[:2]
+            for p, q in T_:                                   # its thickness: biscuit-coloured clay
                 g.quad((p[0], 0, p[1]), (q[0], 0, q[1]), (q[0], .010, q[1]), (p[0], .010, p[1]), ed); g.quad((q[0], .0002, q[1]), (p[0], .0002, p[1]), (p[0], .010, p[1]), (q[0], .010, q[1]), ed)
     st = .0060
     mx, mz = int((x1 - x0) / st), int((z1 - z0) / st)
@@ -157,14 +162,14 @@ def street_neon(coll):
     # what is left of two shop signs across the road once pebbled glass has had them: stacked strokes of unequal strength, a loose
     # smear of each colour and a little lamp amber low down, never one round spot
     rr = random.Random(17)
-    for cx, cz, w, h_, n, hot, dim in ((-1.62, 2.78, .17, .34, 7, "pane_red", "pane_red_dim"), (-3.06, 1.50, .17, .34, 6, "pane_green", "pane_green_dim")):
+    for cx, cz, w, h_, n, hot, dim in ((-1.62, 2.74, .19, .52, 9, "pane_red", "pane_red_dim"), (-3.06, 1.50, .17, .34, 6, "pane_green", "pane_green_dim")):
         for i in range(n):
             z = cz + h_ * ((i + .5) / n - .5) + rr.uniform(-.03, .03)
             l, x_, tl = w * rr.uniform(.18, .52), cx + rr.uniform(-.34, .34) * w, rr.uniform(-.35, .35)
-            g.tube([(x_ - l / 2, y - .09, z - tl * l / 2), (x_ + l / 2, y - .09, z + tl * l / 2)], .009, M(hot if i % 3 == 1 else dim), 7)
+            g.tube([(x_ - l / 2, y - .09, z - tl * l / 2), (x_ + l / 2, y - .09, z + tl * l / 2)], .045, M(hot if i % 3 == 1 else dim), 7)      # already as soft as the pane makes them: fat and dim, so few rays are wasted
         g.tube([(cx + w * .55, y - .09, cz - h_ * .7), (cx + w * .50, y - .09, cz + h_ * .5)], .007, M(dim), 7)
     for x_, z in ((-2.35, .62), (-1.95, .80), (-2.75, .70)):
-        g.tube([(x_, y - .09, z), (x_ + .16, y - .09, z + .02)], .009, M("pane_amber"), 6)
+        g.tube([(x_, y - .09, z), (x_ + .16, y - .09, z + .02)], .035, M("pane_amber"), 6)
     flown(g, "HALL_street_neon", coll, -3.56, stowed_first=False, base=Matrix())
 
 
@@ -223,6 +228,7 @@ def frontage(coll, parts):
         for z in (z0 + .025, z1 - .025):
             g.box(((a + b) / 2, .08, z), (b - a, .06, .05), al, bev=.004)
         g.quad((a, .085, z0), (b, .085, z0), (b, .085, z1), (a, .085, z1), M("win_rain"))
+        water.on_face(coll, f"pane_{'L' if a < 3 else 'R'}", b - a, z1 - z0, "glass", 17 + int(a * 10), HM @ T((a + b) / 2, .085, (z0 + z1) / 2) @ Rx(90), M("rain_on_glass"))      # what he sees the street through
         for i in range(int((z1 - z0) / .038 * drop)):           # raised blind
             z = z1 - .06 - i * .038
             g.box(((a + b) / 2, .155, z), (b - a - .06, .050, .0042), M("rosewood"), T(0, .155, z) @ Rx(-32) @ T(0, -.155, -z))
@@ -306,6 +312,7 @@ def frontage(coll, parts):
     m = frame(c, x, Vector((0, 0, 1)), n)
     UP = HM @ T(0, 0, .075)                                   # hung high enough to leave the whole seafood sign open from the foyer
     sg.obj("SIGN_mingwah", coll, UP @ m @ S(k), crease=35)
+    water.on_face(coll, "mingwah", 2.75, 1.12, "enamel", 13, UP @ m @ S(k), M("rain_bead"), k=k)
     g = Geo()
     e = c + x * (2.75 * k / 2) - n * .06
     w0 = Vector((e.x + .28, -.02, 0))

@@ -7,7 +7,7 @@ heading is ever given, never pitch or roll.
 import math, random
 import numpy as np
 from mathutils import Matrix, Vector
-from core import world as W
+from core import water, world as W
 from core.geo import Geo, T, Rz, S, frame
 from core.kit import Parts, cable, channel_letters, place, regas, sign, spec, truss
 from core.mats import M
@@ -63,7 +63,7 @@ def coin():
         s = 7.5
         w = Vector((x * s + .35 * noise.noise(Vector((x * 5, y * 5, 2))), y * s, 1.3))
         d1, d2 = noise.voronoi(w)[0][:2]
-        return .026 * min(1, d1 / .75) ** 2 - .009 * math.exp(-((d2 - d1) / .10) ** 2) + .010 * noise.noise(Vector((x * 3, y * 3, 7)))
+        return .012 * min(1, d1 / .75) ** 2 - .004 * math.exp(-((d2 - d1) / .10) ** 2) + .007 * noise.noise(Vector((x * 3, y * 3, 7)))
     Z = np.array([[beaten(x, y) for x, y in zip(u, v)] for u, v in zip(X, Y)])
     Z += .012 * rise(Q / (R - .05) * 16 - 15)                   # a low struck rim: it is a flat medallion, not a dish
     ribs = .006 * np.abs(np.sin(np.arctan2(Y - .62, np.abs(X) + 1e-6) * 9))
@@ -99,8 +99,7 @@ def gourd(k=1.0):
     big = [(x * 1.07, y * 1.06) for x, y in P]
     g.prism(big, .16, M("steel_case"), T(0, 0, -.16))
     g.prism([(x * 1.03, y * 1.03) for x, y in P], .006, M("board_paint"))
-    for q in (1.0, .93):
-        g.tube([(x * q, y * q, .055) for x, y in P], .0095, M("neon_green"), 7, closed=True)
+    g.tube([(x, y, .055) for x, y in P], .0085, M("neon_green"), 10, closed=True)
     ngaap_tubes(g, 0, -.12 * k, .92 * k)
     return g
 
@@ -185,7 +184,8 @@ def build(coll):
     YF = W.WALL_F
     me = lambda n, d=.26, **k: parts.get(("s", n), lambda: sign(n, d, **k).mesh("sign_" + n, 35))
     # --- the hero, once -----------------------------------------------------
-    hang(coll, "SEAFOOD_JENEY_LOBSTER", me("seafood", .34), SEAFOOD["loc"], SEAFOOD["face"], YF, 4.6, 1.95, k=SEAFOOD["k"])
+    o = hang(coll, "SEAFOOD_JENEY_LOBSTER", me("seafood", .34), SEAFOOD["loc"], SEAFOOD["face"], YF, 4.6, 1.95, k=SEAFOOD["k"])
+    water.on_face(coll, "SEAFOOD", 4.6, 1.95, "enamel", 7, o.matrix_world.copy(), M("rain_bead"), k=SEAFOOD["k"])
     # --- Shot 03 canyon, far side buildings -------------------------------------
     for n, px, py, y, face, dy in (("kamwah_big", 270, 300, 11.6, -55, 0), ("siumei_v", 455, 112, 12.3, -50, 0), ("wingon_v", 588, 366, 12.0, -66, 0),
                                    ("bank_v", 1165, 285, 12.2, -124, 0), ("mingwah_l", 1435, 175, 12.3, -120, 0), ("clock_l", 1115, 520, 12.0, -106, 0)):
@@ -217,7 +217,9 @@ def build(coll):
                                           ("ice05", 1150, 1186, 104, 12.0, 180, W.WALL_N, .67), ("siumei05", 1150, 1127, 214, 13.6, 180, W.WALL_N, 1), ("clock05", 1150, 1506, 62, 3.4, 178, W.WALL_N, .52)):
         p = solve(fr, px, py, 0, x)
         s = spec(n)
-        hang(coll, n, me(n, .24), p, face, wy, s["w"], s["h"], k=k)
+        o = hang(coll, n, me(n, .24), p, face, wy, s["w"], s["h"], k=k)
+        if n == "gdragon":
+            water.on_face(coll, "gdragon", s["w"], s["h"], "enamel", 11, o.matrix_world.copy(), M("rain_bead"), k=k)
     p = solve(1150, 553, 146, 0, 13.0)
     hang(coll, "pawn_corridor", bat_ring(.78, .60, "gold", "gold").mesh("pawn_corridor", 35), p, 180, YF, 1.0, .6)
     # low cantilever just past the Shot 05 camera: frames Shot 06, stays above Shot 05 and behind the Shot 01 pillar

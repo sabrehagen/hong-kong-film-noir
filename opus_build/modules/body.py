@@ -346,7 +346,7 @@ def build(coll):
         if not np.array_equal(vi[:n_], np.concatenate(faces)):
             raise RuntimeError("the scan's faces moved: its UVs would land on the wrong cloth")
         q = np.zeros((len(vi), 2), np.float32); q[:n_] = np.concatenate(scan)
-        o.data.uv_layers.new(name="Garment").data.foreach_set("uv", q.ravel())
+        o.data.uv_layers.new(name="Garment").uv.foreach_set("vector", q.ravel())
         z = np.empty(len(o.data.vertices) * 3, np.float32)
         o.data.vertices.foreach_get("co", z)
         t = np.clip((z[2::3] - (KNEE - .10)) / .20, 0, 1)

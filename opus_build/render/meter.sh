@@ -7,9 +7,11 @@ if "$HOST" -c 'import sys; sys.path.insert(0, "."); from core import manifest; e
   echo "[meter] up to date"; exit 0
 fi
 . render/vram.sh
+[ "${HK_DEVICE:-}" = CPU ] || { trap unclaim EXIT; claim || exit 3; }
 run() { "$BL" -t 12 -b --factory-startup --python-exit-code 1 -P render/meter.py -- "$@"; }
-read -ra USE <<< "$(ready_gpus "0 1")"; [ ${#USE[@]} -gt 0 ] || exit 2; N=${#USE[@]}
+if [ "${HK_DEVICE:-}" = CPU ]; then USE=("" ""); run() { nice "$BL" -t 100 -b --factory-startup --python-exit-code 1 -P render/meter.py -- "$@"; }
+else read -ra USE <<< "$(ready_gpus "$GPUS")"; [ ${#USE[@]} -gt 0 ] || exit 2; fi; N=${#USE[@]}
 P=(); trap 'kill "${P[@]}" 2>/dev/null' INT TERM
 for i in $(seq 0 $((N - 1))); do g=${USE[$i]}; CUDA_VISIBLE_DEVICES=$g run part "$i" "$N" > "publish/.meter.$i.log" 2>&1 & P+=($!); done
-for p in "${P[@]}"; do wait "$p" || { tail -n 4 publish/.meter.*.log; exit 1; }; done; rm -f publish/.meter.*.log
+for p in "${P[@]}"; do wait "$p" || { kill "${P[@]}" 2>/dev/null; grep -hE "Error|line [0-9]+" publish/.meter.*.log | tail -n 8; exit 1; }; done; rm -f publish/.meter.*.log
 run merge "$N" | grep "\[meter\]"

@@ -37,15 +37,30 @@ def octagon(w, h, step, inset):
     return P
 
 
-def tube_supports(g, pts, z, m, r=.009, step=.42):
-    """Glass stand-offs under a tube: a post on a steel foot, a wire tie over the top."""
+def tube_supports(g, pts, z, m, r=.009, step=.95):
+    """Clear glass stand-offs behind a tube, one about every metre: a post on a small steel foot. They end at its back; nothing goes round the lit front."""
     P = np.array(pts, float)
     L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P[:, :2], axis=0), axis=1))]
     for s in np.arange(step * .5, L[-1], step):
         x, y = np.interp(s, L, P[:, 0]), np.interp(s, L, P[:, 1])
         g.cyl((x, y, .0), (x, y, z - r), .0046, m, 6, caps=False)
         g.lathe([(.013, .0), (.012, .005), (.006, .008)], M("alu"), 8, T(x, y, .001))
-        g.lathe([(r * 1.35, -.003), (r * 1.35, .003)], M("alu"), 8, T(x, y, z) @ Rx(90))
+
+
+def border_runs(P, run=4.5, gap=.017, start=.37):
+    """Cut a closed border into the few long lengths it was bent in, as on the Gold signs: the lit lengths, and the two or three joints between the end of one and
+    the start of the next. No joint within 40 mm of a bend: it slides along the straight. `start` shifts them round the loop, so a pair of loops never breaks in the same place."""
+    Q = np.array([*P, P[0]], float)
+    s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))]
+    n, L = max(2, round(s[-1] / run)), s[-1]
+    at = lambda q: (float(np.interp(q % L, s, Q[:, 0])), float(np.interp(q % L, s, Q[:, 1])))
+    cuts, K = (np.arange(n) + start) * L / n, np.r_[s[:-1], s[:-1] + L]
+    for i in range(n):
+        c = K[np.argmin(np.abs(K - cuts[i]))]
+        if abs(c - cuts[i]) < .040:
+            cuts[i] = c + .060
+    lit = [[at(a), *(at(q) for q in K if a + .004 < q < b - .004), at(b)] for a, b in ((cuts[i] + gap / 2, (cuts[i + 1] if i + 1 < n else cuts[0] + L) - gap / 2) for i in range(n))]
+    return lit, [(l[-1], m[0]) for l, m in zip(lit, lit[1:] + lit[:1])]
 
 
 ART_K, TUBE_R = (.985, .97), .0118                          # artwork quad inside its tray, border tube radius (checks/audit.py measures with these)
@@ -120,10 +135,19 @@ def sign(name, depth=.26, double=False, casing="steel_case", tubes=True, back=Tr
                 channel_letters(g, name, -.002, .050 if h > .8 else .030, M_=Mx)
             b = s["border"]
             if b:
+                rt = b.get("r", TUBE_R)
                 for i in range(b["n"]):
-                    P = octagon(w, h, b["step"], b["inset"] + i * .042)
-                    g.tube([(x, y, .040) for x, y in P], TUBE_R, M("neon_" + b["c"]), 7, closed=True, M=Mx)
-                    tube_supports(g, P + P[:1], .04, M("glass_post"))
+                    P = octagon(w, h, b["step"], b["inset"] + i * b.get("pitch", .042))
+                    if w < 3:
+                        g.tube([(x, y, .040) for x, y in P], rt, M("neon_" + b["c"]), 7, closed=True, M=Mx)
+                    else:                                     # the big ones are built up from lengths, end to end, silicone boots over the electrodes
+                        lit, joints = border_runs(P, start=.37 + .48 * i)
+                        for l in lit:
+                            g.tube([(x, y, .040) for x, y in l], rt, M("neon_" + b["c"]), 10, M=Mx)
+                        for (x0, y0), (x1, y1) in joints:
+                            d = np.array((x1 - x0, y1 - y0)); d = d / np.linalg.norm(d) * .007
+                            g.tube([(x0 - d[0], y0 - d[1], .040), (x0, y0, .040), (x1, y1, .040), (x1 + d[0], y1 + d[1], .040)], [rt * 1.06, rt * 1.12, rt * 1.12, rt * 1.06], M("silicone"), 10, M=Mx)
+                    tube_supports(g, P + P[:1], .04, M("glass_post"), rt)
             if sd > 0:                                        # pop rivets round the tray and down its seams
                 rv = M("rivet")
                 nx, ny = max(2, int(w / .19)), max(2, int(h / .19))
@@ -133,7 +157,6 @@ def sign(name, depth=.26, double=False, casing="steel_case", tubes=True, back=Tr
                     g.lathe([(.0085, .0), (.0072, .0035), (.0035, .0052), (.0001, .0056)], rv, 8, T(x, y, .003))
         if name in ("seafood", "gdragon", "mingwah"):
             glasswork(g, s, w, h)
-            rain_beads(g, w, h, 5200 if name == "seafood" else 2600, len(name))
     return g
 
 
@@ -165,20 +188,6 @@ def glasswork(g, s, w, h):
         for sx in (-1, 1):                                    # border tube leaves through the tray at both lower corners
             x, y = sx * (w / 2 - b["inset"] - b["step"] * 2.4), -h / 2 + b["inset"]
             g.lathe([(.0065, .0), (.0120, .005), (.0128, .034), (.0060, .046)], bk, 12, T(x, y, .048) @ Rx(180))
-
-
-def rain_beads(g, w, h, n, seed):
-    """Standing rain on the enamel: real drops, 2 to 8 mm, flat-bottomed, the larger ones run into teardrops. They refract the neon."""
-    r = np.random.default_rng(seed)
-    x, y = r.uniform(-w / 2 + .05, w / 2 - .05, n), r.uniform(-h / 2 + .05, h / 2 - .05, n)
-    k = np.minimum(.0011 + r.exponential(.0011, n), .0046)
-    k *= .7 + .6 * (np.sin(x * 7 + 3 * np.sin(y * 5)) > -.2)
-    tall = np.where(k > .0024, r.uniform(1.2, 2.6, n), r.uniform(1, 1.25, n))
-    ring = np.array([(math.cos(a), math.sin(a)) for a in np.linspace(0, 2 * math.pi, 9, endpoint=False)])
-    prof = ((1.0, .0), (.97, .34), (.70, .66), (.36, .82))
-    V = np.concatenate([np.stack([x[:, None] + ring[None, :, 0] * q * k[:, None] * (1 - .25 * (ring[None, :, 1] > 0) * (tall[:, None] - 1)), y[:, None] + ring[None, :, 1] * q * k[:, None] * np.where(ring[None, :, 1] > 0, tall[:, None], 1), np.full((n, 9), .0026) + z * k[:, None]], -1) for q, z in prof] + [np.stack([x, y, .0026 + .86 * k], -1)[:, None]], 1)
-    F = [(j * 9 + i, j * 9 + (i + 1) % 9, (j + 1) * 9 + (i + 1) % 9, (j + 1) * 9 + i) for j in range(3) for i in range(9)] + [(27 + i, 27 + (i + 1) % 9, 36) for i in range(9)]
-    g.add(V.reshape(-1, 3), [tuple(37 * b + i for i in f) for b in range(n) for f in F], M("rain_bead"), None, True)
 
 
 def regas(me, name):
@@ -257,12 +266,12 @@ def merged(name, me, g):
     out = bpy.data.meshes.new(name)
     for m in (me, add):
         co = np.empty(len(m.vertices) * 3, np.float32); m.vertices.foreach_get("co", co); V.append(co.reshape(-1, 3))
-        u = np.empty(len(m.loops) * 2, np.float32); m.uv_layers.active.data.foreach_get("uv", u); UV.append(u)
+        u = np.empty(len(m.loops) * 2, np.float32); m.uv_layers.active.uv.foreach_get("vector", u); UV.append(u)
         F += [[n + i for i in p.vertices] for p in m.polygons]; mi += [len(out.materials) + p.material_index for p in m.polygons]; n += len(m.vertices)
         for q in m.materials:
             out.materials.append(q)
     out.from_pydata(np.concatenate(V).tolist(), [], F)
-    out.uv_layers.new(name="UVMap").data.foreach_set("uv", np.concatenate(UV))
+    out.uv_layers.new(name="UVMap").uv.foreach_set("vector", np.concatenate(UV))
     out.polygons.foreach_set("material_index", mi); out.polygons.foreach_set("use_smooth", np.ones(len(F), bool)); out.set_sharp_from_angle(angle=.7); out.update()
     bpy.data.meshes.remove(me); bpy.data.meshes.remove(add)
     return out

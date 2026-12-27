@@ -171,7 +171,7 @@ def settle(P, pins, solids, stiff=.6, frames=46, crown=True, slack=.045, thin=Fa
     """_settle, cached by everything that goes in."""
     with open(f"{paths.ROOT}/core/cloth.py") as f:
         fn = next(ast.dump(n) for n in ast.walk(ast.parse(f.read())) if isinstance(n, ast.FunctionDef) and n.name == "_settle")
-    h = hashlib.sha256(fn.encode() + bpy.app.version_string.encode() + (f"{stiff} {frames} {crown}" + (f" {slack} {thin}" if slack != .045 or thin else "")).encode())
+    h = hashlib.sha256(fn.encode() + (bpy.app.version_string.encode() + bpy.app.build_hash) + (f"{stiff} {frames} {crown}" + (f" {slack} {thin}" if slack != .045 or thin else "")).encode())
     for a in (P, pins, *[q for v, f in solids for q in (v, np.concatenate([np.array(p) for p in f]))]):
         h.update(np.round(np.asarray(a, float), 5).tobytes())
     f = f"{CACHE}/hood_{h.hexdigest()[:20]}.npz"
@@ -200,7 +200,7 @@ def drape(poses, hem=.42, lean=0.0, turn=0.0, drop=0.0, pack=False, stiff=.55, p
     """poses: one {side: (dx, lift)} for a standing figure, or a full gait cycle of
     them (one per frame); returns one grid, or len(poses)//per grids."""
     key = json.dumps([[{str(k): [round(float(x), 5) for x in v] for k, v in p.items()} for p in poses], hem, lean, turn, drop, pack, stiff, per, list(grid)], sort_keys=True)
-    h = hashlib.sha256(key.encode() + bpy.app.version_string.encode() + recipe()).hexdigest()[:20]
+    h = hashlib.sha256(key.encode() + (bpy.app.version_string.encode() + bpy.app.build_hash) + recipe()).hexdigest()[:20]
     f = f"{CACHE}/{h}.npz"
     USED.add(f)
     if os.path.exists(f):

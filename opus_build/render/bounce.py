@@ -8,7 +8,7 @@ import os, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import bpy
 import numpy as np
-from core import manifest, paths, world as W
+from core import manifest, paths, texcache, world as W
 from post.grade import LUM, read
 from render.assemble import open_master, settings
 from render.shoot import device
@@ -25,6 +25,7 @@ s, _ = open_master()
 settings(s, SPP, res=RES)
 s.render.use_motion_blur = False
 device()
+texcache.use(s)
 
 
 pieces = [o for o in s.objects if o.type == "MESH" and o.name.startswith("HALL_")]      # their crates ride on them
