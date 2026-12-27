@@ -116,19 +116,21 @@ def siumei(coll, parts):
     g.obj("SIUMEI_shop", coll)
     place(sign("siumei_shop", .16).mesh("sign_siumei_shop", 35), "SIGN_siumei_shop", coll, ((x0 + x1) / 2 - .02, Y - .24, 2.98), -90)
 
-def indoors(g, x, y, h, shirt="shirt_driver", seated=False, who="asian-male-old", k=1.0):
-    """Somebody behind a lit shop window, waist up: a scanned head, a combed head of hair, sloping shoulders, arms down out of sight behind the furniture."""
-    from core import heads
-    z = 1.36 if not seated else 1.06
-    m = T(x, y, 0) @ Rz(h) @ S(k)
-    (v, f, _), _ = heads.head({who: 1})
-    g.add(v, f, M("skin"), None, True, M=m @ T(0, 0, z))
-    g.lathe([(.0001, .245), (.055, .238), (.088, .200), (.094, .150), (.090, .118)], M("hair"), 20, m @ T(-.016, 0, z) @ S(1.12, .95, 1))
-    P = []
-    for t in np.linspace(0, 1, 20):
-        q = math.sin(min(1, t * 3.2) * math.pi / 2)
-        P.append([((.056 + .070 * q) * math.cos(a), (.060 + .150 * q - .030 * t) * math.sin(a), z + .02 - .040 * q - .62 * max(0, t - .20)) for a in np.linspace(0, 2 * math.pi, 28, endpoint=False)])
-    g.grid(P, M(shirt), closed_v=True, M=m, flip=True)
+def indoors(g, x, y, h, shirt="shirt_driver", seated=False, who=0, k=1.0, look=(6, 0, 0)):
+    """Somebody behind a lit shop window: a photographed face and cropped or bobbed hair (modules/people.py), a real shirt or coat fitted to the body (core/garments.py),
+    forearms down behind the counter or the table. Nothing is modelled past the cuffs."""
+    from core import garments
+    from modules.people import MIX, head
+    z = 1.44 if not seated else 1.07
+    keep = g.M.copy()
+    g.M = keep @ T(x, y, 0) @ Rz(h) @ S(k)
+    V, F, U, J = garments.fitted("male_casualsuit01", MIX[who])
+    Q, _, _ = garments.arms(V, J, ((-.05, .22, -.97), (-.05, -.22, -.97)), ((.36, -.10, -.93), (.36, .10, -.93)))
+    v, f, u = garments.pick(Q, F, U, V[:, 2] > J["pelvis"][2] - .02)
+    v, f, u = garments.smooth(v, f, u, 1)
+    g.add(v, f, M(shirt), u, True, M=T(0, 0, z))
+    head(g, z, "bob" if who in (1, 3) else "crop", who, *look, locks=False, neat=True)
+    g.M = keep
 
 
 def pharmacy(coll, parts):
@@ -160,7 +162,7 @@ def pharmacy(coll, parts):
         g.box((x, Y + 1.0, 1.20), (w_, .20, .34), M("taxi_red" if w_ > .4 else "food_white"), T(x, Y + 1.0, 1.2) @ Rz(8) @ T(-x, -Y - 1.0, -1.2), bev=.008)
         g.quad((x - w_ * .42, Y + .885, 1.06), (x + w_ * .42, Y + .885, 1.06), (x + w_ * .42, Y + .885, 1.34), (x - w_ * .42, Y + .885, 1.34), gd, ((.1, .1), (.4, .1), (.4, .35), (.1, .35)))
     g.cyl((5.2, Y + 1.0, 1.03), (5.2, Y + 1.0, 1.42), .012, M("brass"), 8); g.lathe([(.11, 1.40), (.06, 1.50), (.02, 1.52)], M("tarp_green"), 18, T(5.2, Y + 1.0, 0))      # green-shaded counter lamp, warm underneath
-    indoors(g, 4.62, Y + 1.62, -92, "food_white", who="asian-male-young"); indoors(g, 6.45, Y + 1.60, -60, "food_white", who="asian-female-young", k=.95)
+    indoors(g, 4.62, Y + 1.62, -92, "coat_white", who=0, look=(14, -8, 3)); indoors(g, 6.45, Y + 1.60, -60, "coat_white", who=1, k=.95, look=(4, 16, -2))      # white coats, long washed
     g.box((7.35, Y + .75, .85), (.34, .40, 1.7), M("steel_case"), bev=.03); g.lathe([(.0001, 0), (.16, 0), (.17, .02), (.16, .035)], M("dial"), 24, T(7.35, Y + .54, 1.50) @ Rx(90))
     for x, z, w_, h_, u in ((1.95, 1.55, .42, .60, .0), (6.95, 1.85, .36, .50, .5), (2.45, 1.95, .30, .42, .75)):      # sun-bleached posters taped inside the pane
         g.quad((x, Y + .06, z - h_ / 2), (x + w_, Y + .06, z - h_ / 2), (x + w_, Y + .06, z + h_ / 2), (x, Y + .06, z + h_ / 2), gd, ((u, .0), (u + .125, .0), (u + .125, .25), (u, .25)))
@@ -248,7 +250,7 @@ def dragon(coll, parts):
         g.lathe([(.0001, .0), (.05, .0), (.07, .05), (.045, .10), (.012, .12), (.0001, .135)], M("food_white"), 16, T(x, Y + y, .80)); g.tube([(x + .06, Y + y, .84), (x + .11, Y + y, .87), (x + .125, Y + y, .91)], .010, M("food_white"), 6)
         for k, a in enumerate((20, 160, 250)[: 3 if i % 2 else 2]):
             cx_, cy_ = x + .72 * math.cos(math.radians(a)), Y + y + .72 * math.sin(math.radians(a))
-            indoors(g, cx_, cy_, a + 180 + r_.uniform(-14, 14), r_.choice(("shirt_driver", "jumper", "shirt_check", "food_white")), True, r_.choice(("asian-male-young", "asian-female-young", "asian-male-old", "asian-female-old")), r_.uniform(.94, 1.02))
+            indoors(g, cx_, cy_, a + 180 + r_.uniform(-14, 14), r_.choice(("shirt_work", "jumper", "shirt_check", "shirt_driver")), True, r_.randrange(6), r_.uniform(.94, 1.02), (r_.uniform(2, 20), r_.uniform(-24, 24), r_.uniform(-6, 6)))
             g.box((cx_ + .16 * math.cos(math.radians(a)), cy_ + .16 * math.sin(math.radians(a)), .70), (.05, .42, .62), M("wood_dark"), T(cx_, cy_, 0) @ Rz(a) @ T(-cx_, -cy_, 0), bev=.015)
     for x in (x0 + .55, x1 - .55):                            # shelves of brandy and gift boxes either side of the red wall
         for z in np.arange(.9, 2.5, .36):

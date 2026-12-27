@@ -8,6 +8,9 @@ render/shoot.py asks after every frame and renders it again if the answer is no;
 import numpy as np
 
 DICED = ("ROAD_asphalt", "KERB_hero", "HOME_spall", "INT_tabletop", "DOOR_paint")      # pass index = place in this row + 1
+THROUGH = ("ROAD_water", "RAIN", "SPRAY", "BEADS")           # clear water does not hide what lies under it, neither from the eye nor from the index pass, when one looks down into it
+MUST = {540: ("ROAD_asphalt", "KERB_hero", "DOOR_paint"), 744: ("ROAD_asphalt", "KERB_hero"), 1060: ("ROAD_asphalt",), 1150: ("ROAD_asphalt", "KERB_hero"), 1260: ("ROAD_asphalt", "HOME_spall"),
+        470: ("ROAD_asphalt", "KERB_hero", "DOOR_paint"), 355: ("DOOR_paint", "INT_tabletop"), 420: ("DOOR_paint",), 78: ("INT_tabletop",), 906: ()}      # the sheets every still has to show; one that cannot be asked about counts as missing
 SHARE, LEAST = .93, 40                                        # rain, spray and hair in front of single points are no reason for a new frame
 
 
@@ -35,7 +38,12 @@ def expected(s, n=500):
         ok = np.nonzero((-q[:, 2] > .05) & (-q[:, 2] < 25) & (x > 3) & (x < w - 3) & (y > 3) & (y < h - 3) & (((M[:3, 3] - p) * k).sum(1) > 0))[0]
         rows = []
         for i in np.random.default_rng(7).permutation(ok)[:n]:
-            hit, at, _, _, ob, _ = s.ray_cast(dg, eye, (Vector(p[i]) - eye).normalized())
+            d, o_ = (Vector(p[i]) - eye).normalized(), eye
+            for _ in range(24):
+                hit, at, _, _, ob, _ = s.ray_cast(dg, o_, d)
+                if not hit or not ob.name.startswith(THROUGH) or (ob.name == "ROAD_water" and d.z > -.6):      # at a low angle water is a mirror and hides its bed
+                    break
+                o_ = at + d * .0006
             if hit and ob.name == name and (at - Vector(p[i])).length < .02:
                 rows.append((int(x[i]), int(y[i]), float(z[i])))
         out[name] = rows
@@ -74,5 +82,5 @@ def covered(path, want):
     return out
 
 
-def missing(cov):
-    return [f"{k}: only {s:.0%} of {n} points" for k, (n, s) in cov.items() if s < SHARE]
+def missing(cov, frame=None):
+    return [f"{k}: only {s:.0%} of {n} points" for k, (n, s) in cov.items() if s < SHARE] + [f"{k}: nowhere to be seen" for k in MUST.get(frame, ()) if k not in cov]

@@ -41,7 +41,7 @@ PORCH_X = (-1.22, 0.10)               # clear width of the street door as Shot 0
 SETS = ((874, 894), (1584, 1604))     # porch front, right-hand steps and crates change over while he looks up at the signs, and back once he is indoors
 RAIL_IN = (1190, 1206)                # the kerb guardrail of Shot 06 rises while he glances round at the door of #408
 FLY = ((440, 449), (1692, 1706), 3.0)  # it is a flown set wall: up while he glances at the key dish, down again while he is in the window room
-FLOWN = {"HALL_partition": FLY[:2], "HALL_street_neon": FLY[:1], "HALL_guardrail": (RAIL_IN,)}      # everything else called HALL_* moves in SETS
+FLOWN = {"HALL_partition": FLY[:2], "HALL_street_neon": FLY[:1], "HALL_guardrail": (RAIL_IN,), "HALL_crates": SETS[:1]}      # everything else called HALL_* moves in SETS; the crates stay once they have come: nobody looks there again, and white boxes going away would be seen on the ceiling indoors
 STEPS = (-1.24, 1.72)                 # stone steps, extent along the wall (frontage u)
 SEAT = dict(hip=(1.755, 1.42, .53), feet=(2.27, .125), stool=.228, back=(2.06, .115), draw=((133, 147), (141, 156)), rise=(152, 206), sit=(1748, 1786), centre=(1.665, 1.42))
 # eyes: (first frame of closing, frames to close, frames held, frames to open); none within 12 frames of a hero beat

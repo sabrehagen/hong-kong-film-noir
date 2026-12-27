@@ -19,9 +19,6 @@ SIMS = {
     "wok": dict(size=(2.6, 1.7, 1.5), res=192, warm=70, keep=120, lean=(-.58, .40), roof=1.30, buoy=2.7, dissolve=26, vort=.16, noise=(2, 1.2),
                 pots=((.06, -.20, .02, .075, .03, (.10, .05, .72), 1.0, 2.3), (.20, -.10, .02, .060, .03, (-.08, .10, .60), .75, 2.1), (-.30, -.17, .02, .070, .03, (-.12, .06, .64), .85, 2.1), (-.42, -.04, .02, .050, .03, (-.05, .12, .52), .60, 1.9),
                       (.66, -.02, .02, .060, .03, (-.10, .14, .50), .55, 1.8))),
-    # what a turning tyre beats into mist: thrown sideways and back, dragged down again, swirling in the wake
-    "wake": dict(size=(2.8, 1.3, .75), res=176, warm=40, keep=90, lean=(.10, -.10), roof=None, buoy=-.35, dissolve=20, vort=.14,
-                 pots=((.95, -.10, .05, .13, .05, (-1.2, .9, .85), .75, 0.0), (.80, -.16, .09, .08, .04, (-1.5, .5, 1.1), .55, 0.0))),
     # exhaust condensing on a cold night: slow puffs that drop, then lift and smear out behind the bumper
     "exhaust": dict(size=(2.4, 1.3, 1.1), res=176, warm=60, keep=120, lean=(-.50, .20), roof=None, buoy=1.3, dissolve=38, vort=.10, noise=(2, 1.2),
                     pots=((.98, 0, .20, .034, .05, (-1.5, 0, -.10), 1.2, 1.1),), pulse=9),

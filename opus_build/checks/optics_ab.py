@@ -55,12 +55,13 @@ def native(a, kind):
         n = t.nodes.new("CompositorNodeGroup"); n.node_tree = bpy.data.node_groups["Film Grain"]
         n.inputs["Preset"].default_value = "35 mm Portra 400"
         t.links.new(i.outputs["Image"], n.inputs["Input"]); t.links.new(n.outputs[0], o.inputs[0])
-    s.compositing_node_group, s.render.use_compositing = t, True
+    e = s.compositor_effects.new("ab")
+    e.node_group, s.render.use_compositing = t, True
     s.render.resolution_x, s.render.resolution_y, s.render.resolution_percentage = a.shape[1], a.shape[0], 100
     s.render.filepath = f"{TMP}.out.exr"
     bpy.ops.render.render(write_still=True)
     out = oiio.ImageBuf(s.render.filepath).get_pixels(oiio.FLOAT)[..., :3]
-    bpy.data.images.remove(im); s.compositing_node_group = None; bpy.data.node_groups.remove(t)
+    bpy.data.images.remove(im); s.compositor_effects.clear(); bpy.data.node_groups.remove(t)
     for q in (p, s.render.filepath):
         os.remove(q)
     return out

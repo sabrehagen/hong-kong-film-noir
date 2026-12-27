@@ -16,6 +16,9 @@ from render.assemble import RENDER, open_master, quality, settings
 
 
 def device():
+    if os.environ.get("HK_DEVICE") == "CPU":                  # the light meter may use the processors when the cards belong to somebody else; the stills never do (their stamp names the device)
+        bpy.context.scene.cycles.device, bpy.context.scene.cycles.denoising_use_gpu = "CPU", False
+        return
     p = bpy.context.preferences.addons["cycles"].preferences
     p.compute_device_type = RENDER["device"]
     p.refresh_devices()
@@ -29,6 +32,8 @@ def device():
 def room(need=int(os.environ.get("NEED_MB", 14336)), wait=1800):
     """Wait, before every frame, until the card this worker owns has `need` MB to spare. Nobody else's work is ever touched to get them."""
     import subprocess
+    if os.environ.get("HK_DEVICE") == "CPU":
+        return
     g, t = os.environ.get("CUDA_VISIBLE_DEVICES", "0").split(",")[0], 0
     mine = 0
     while True:
@@ -50,7 +55,7 @@ def valid(path, size):
         return False
 
 
-def shoot(s, frame, out, size, key, force=False):
+def shoot(s, frame, out, size, key, force=False, spp=RENDER["samples"]):
     final = f"{out}/f{frame:04d}.exr"
     with open(f"{out}/.f{frame:04d}.lock", "w") as lk:
         fcntl.flock(lk, fcntl.LOCK_EX)
@@ -63,7 +68,7 @@ def shoot(s, frame, out, size, key, force=False):
         tmp = f"{out}/.f{frame:04d}.{os.getpid()}.tmp.exr"
         t = time.time()
         s.frame_set(frame)
-        s.cycles.samples, s.cycles.adaptive_threshold = quality(frame, key["spp"])
+        s.cycles.samples, s.cycles.adaptive_threshold = quality(frame, spp)
         s.render.filepath = tmp
         want = patches.expected(s)
         for go in range(3):
@@ -71,7 +76,7 @@ def shoot(s, frame, out, size, key, force=False):
             if not valid(tmp, size):
                 raise RuntimeError(f"f{frame:04d}: rendered EXR failed validation")
             cov = patches.covered(tmp, want)
-            lost = patches.missing(cov)
+            lost = patches.missing(cov, frame)
             if not lost:
                 break
             print(f"[shot] f{frame:04d} LOST {'; '.join(lost)}: rendering it again from a clean session", flush=True)
@@ -118,10 +123,11 @@ if __name__ == "__main__":
     res = tuple(map(int, a.res.split("x"))) if a.res else None
     settings(s, a.spp, a.pct, res)
     device()
+    s.render.use_texture_cache = False                        # pictures in full: read through the tiled copies the 1:1 crops lose 6 to 9 % of their fine texture (R14: trousers .89 of Gold against .98), and the cards have room for all of it
     os.makedirs(a.out, exist_ok=True)
     size = res[::-1] if res else (W.RES[1] * a.pct // 100, W.RES[0] * a.pct // 100)
-    key = manifest.frame_key(spp=a.spp, size=list(size))
+    key = manifest.frame_key(spp=a.spp, size=list(size), device=s.cycles.device)
     for f in frames(a.frames):
         if a.run and not claim(a.out, a.run, f):
             continue
-        shoot(s, f, a.out, size, dict(key, frame=f), a.force)
+        shoot(s, f, a.out, size, dict(key, frame=f, spp=quality(f, a.spp)[0]), a.force, a.spp)

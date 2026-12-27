@@ -65,14 +65,14 @@ def baked(name, mesh, M_=None, only=None, mat=None):
         co = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get("co", co)
         V.append(co.reshape(-1, 3) @ X[:3, :3].T + X[:3, 3])
         F += [[n + i for i in p.vertices] for p in me.polygons]; n += len(me.vertices)
-        u = np.empty(len(me.loops) * 2, np.float32); me.uv_layers.active.data.foreach_get("uv", u); UV.append(u)
+        u = np.empty(len(me.loops) * 2, np.float32); me.uv_layers.active.uv.foreach_get("vector", u); UV.append(u)
         for m in me.materials:
             if (mat or m) not in slots:
                 slots.append(mat or m)
         mi += [slots.index(mat or me.materials[p.material_index]) for p in me.polygons]
     out = bpy.data.meshes.new(mesh)
     out.from_pydata(np.concatenate(V).tolist(), [], F)
-    out.uv_layers.new(name="UVMap").data.foreach_set("uv", np.concatenate(UV))
+    out.uv_layers.new(name="UVMap").uv.foreach_set("vector", np.concatenate(UV))
     for m in slots:
         out.materials.append(m)
     out.polygons.foreach_set("material_index", mi); out.polygons.foreach_set("use_smooth", np.ones(len(F), bool))

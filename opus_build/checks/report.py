@@ -36,6 +36,7 @@ ROAD_ONLY = (.45, 1.60)
 GLITTER = 22
 ROAD_SHOTS = (540, 744, 1060, 1150, 1260)
 PANE = ((800, 294, 944, 474), (754, 250, 870, 422))           # glass of the green door in i02: render, Gold (x0, y0, x1, y1 on their own pixels)
+PANE_I03 = ((815, 130, 1095, 360), (735, 125, 940, 330))        # the same pane from the hall, i03
 SIGN = (1040, 800, 1560, 910)                                 # red strokes of the hero sign at f906
 INT = ("i01_living", "i02_kitchenette", "i03_hallway", "i04_threshold")
 
@@ -91,6 +92,18 @@ def pane(im, box):
 q = pane(cv2.imread(f"{d}/i02_kitchenette.jpg"), PANE[0])
 rows["i02_door_glass"] = dict(opus={k: round(v, 2) for k, v in q.items()}, gold={k: round(v, 2) for k, v in pane(cv2.imread(sorted(glob.glob(os.path.dirname(GOLD) + "/hk_interior_v1/0*.png"))[1]), PANE[1]).items()})
 G["door glass spread"], G["door glass median"], G["door glass soft std"], G["door glass glint"] = (round(q["spread"], 1), 80, 135), (round(q["median"], 1), 50, 85), (round(q["soft_std"], 2), 19, 99), (round(q["glint"], 1), 65, 255)
+def grain(im, box):
+    """How a pane breaks up what is behind it: overall range, middle grey, and what is finer than two pixels: rolled glass glitters softly, foil does not."""
+    x0, y0, x1, y1 = box
+    g = cv2.cvtColor(im[y0:y1, x0:x1], cv2.COLOR_BGR2GRAY).astype(float)
+    p = np.percentile(g, (5, 50, 95))
+    return dict(spread=round(float(p[2] - p[0]), 1), median=float(p[1]), fine=round(float((g - cv2.GaussianBlur(g, (0, 0), 2)).std()), 2))
+
+
+q = grain(cv2.imread(f"{d}/i03_hallway.jpg"), PANE_I03[0])
+rows["i03_door_glass"] = dict(opus=q, gold=grain(cv2.imread(sorted(glob.glob(os.path.dirname(GOLD) + "/hk_interior_v1/0*.png"))[2]), PANE_I03[1]))
+G["hall glass spread"], G["hall glass median"], G["hall glass fine"] = (q["spread"], 55, 130), (q["median"], 40, 80), (q["fine"], 8, 22)
+G["road median 1060"] = (rows["f1060_dev"]["opus"]["road_med"], 42, 80)
 b_, g_, r_ = cv2.split(cv2.imread(f"{d}/f0906_dev.jpg")[SIGN[1]:SIGN[3], SIGN[0]:SIGN[2]].astype(float))
 G["hero sign crimson g/r"] = (round(float(g_.sum() / r_.sum()), 4), .27, .33)
 G["hero sign red pixels"] = (int(((r_ >= 180) & (r_ > 1.25 * b_)).sum()), 25000, 10 ** 6)

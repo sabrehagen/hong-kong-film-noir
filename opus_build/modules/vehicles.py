@@ -142,11 +142,33 @@ def bead_nodes():
     pts = k.n("GeometryNodeDistributePointsOnFaces", {"Mesh": gi["Geometry"], "Selection": pick, "Density": dens, "Seed": 11}, distribute_method="RANDOM")
     idx = k.n("GeometryNodeInputIndex").outputs[0]
     rnd = lambda a, b, s: k.n("FunctionNodeRandomValue", {"Min": a, "Max": b, "ID": idx, "Seed": s}, data_type="FLOAT").outputs[0]
-    size = k.add(.0014, k.mul(k.pow(rnd(0.0, 1.0, 3), 4.0), .0042))
-    ball = k.n("GeometryNodeSetMaterial", {"Geometry": k.n("GeometryNodeSetShadeSmooth", {0: k.n("GeometryNodeMeshIcoSphere", {"Radius": 1.0, "Subdivisions": 2}).outputs[0]}).outputs[0], "Material": M("rain_drop")}).outputs[0]
+    size = k.add(.0018, k.mul(k.pow(rnd(0.0, 1.0, 3), 2.2), .0036))
+    ball = k.n("GeometryNodeSetMaterial", {"Geometry": k.n("GeometryNodeSetShadeSmooth", {0: k.n("GeometryNodeMeshIcoSphere", {"Radius": 1.0, "Subdivisions": 2}).outputs[0]}).outputs[0], "Material": M("rain_bead")}).outputs[0]
     ins = k.n("GeometryNodeInstanceOnPoints", {"Points": pts.outputs["Points"], "Instance": ball, "Rotation": pts.outputs["Rotation"],
                                               "Scale": k.comb(k.mul(size, rnd(.85, 1.2, 5)), k.mul(size, rnd(.9, 1.5, 6)), k.mul(size, .62))}).outputs[0]
-    k.set(go.inputs[0], ins)
+    # and the runs: a drop lets go, wanders down the skin it is on and stops, a thin torn tail behind a heavy head
+    skin = k.n("GeometryNodeSeparateGeometry", {"Geometry": gi["Geometry"], "Selection": pick}, domain="FACE").outputs["Selection"]
+    upright = k.mul(k.step(k.m("ABSOLUTE", nz), .86, .55), k.m("GREATER_THAN", z, .52))
+    seed_ = k.n("GeometryNodeDistributePointsOnFaces", {"Mesh": gi["Geometry"], "Selection": pick, "Density": k.mul(k.mul(upright, k.sub(1.0, k.mul(screen, clean))), 26.0), "Seed": 5}, distribute_method="RANDOM").outputs["Points"]
+    line = k.n("GeometryNodeCurvePrimitiveLine", {"Start": (0, 0, 0), "End": (0, 0, -1)}).outputs[0]
+    L_ = k.add(.05, k.mul(k.pow(rnd(0.0, 1.0, 21), 1.8), .30))
+    rows = k.n("GeometryNodeRealizeInstances", {"Geometry": k.n("GeometryNodeInstanceOnPoints", {"Points": seed_, "Instance": line, "Scale": k.comb(1.0, 1.0, L_)}).outputs[0]}).outputs[0]
+    rows = k.n("GeometryNodeResampleCurve", {"Curve": rows, "Count": 28}).outputs[0]
+    pp = k.n("GeometryNodeInputPosition").outputs[0]
+    sc_ = lambda v, q: k.n("ShaderNodeVectorMath", {0: v, 1: q}, operation="MULTIPLY").outputs[0]
+    wx = k.mul(k.sub(k.noise(sc_(pp, (31, 31, 17)), 1.0, 3, .6), .5), .034)
+    led = k.n("ShaderNodeVectorMath", {0: pp, 1: k.comb(wx, k.mul(wx, .8), 0.0)}, operation="ADD").outputs[0]
+    on = k.n("GeometryNodeProximity", {"Geometry": skin, "Sample Position": led}, target_element="FACES").outputs["Position"]
+    rows = k.n("GeometryNodeSetPosition", {"Geometry": rows, "Position": on}).outputs[0]
+    t = k.n("GeometryNodeSplineParameter").outputs["Factor"]
+    torn = k.step(k.noise(sc_(pp, (90, 90, 62)), 1.0, 2), .40, .54, .22, 1.0)
+    wide = k.mul(k.add(k.mul(k.lerp(k.pow(t, 1.5), .00045, .00125), torn), k.mul(k.step(t, .90, .985), .0013)), k.step(t, 1.0, .985))
+    ring_ = k.n("GeometryNodeCurvePrimitiveCircle", {"Resolution": 6, "Radius": 1.0}).outputs[0]
+    runs_ = k.n("GeometryNodeCurveToMesh", {"Curve": rows, "Profile Curve": ring_, "Scale": wide}).outputs[0]
+    runs_ = k.n("GeometryNodeSetMaterial", {"Geometry": k.n("GeometryNodeSetShadeSmooth", {0: runs_}).outputs[0], "Material": M("rain_bead")}).outputs[0]
+    both = k.n("GeometryNodeJoinGeometry")
+    ng.links.new(ins, both.inputs[0]); ng.links.new(runs_, both.inputs[0])
+    k.set(go.inputs[0], both.outputs[0])
     return ng
 
 
@@ -166,7 +188,7 @@ def build(coll):
         child(body, f"TAXI_{nm}_body", root, Matrix()); child(top, f"TAXI_{nm}_roofbox", root, Matrix())
         if nm in ("KF3627", "LD7281"):                        # the two that come close
             w_ = child(body, f"BEADS_{nm}", root, Matrix())
-            w_.modifiers.new("Beads", "NODES").node_group = bpy.data.node_groups.get("GN_CoachBeads") or bead_nodes()
+            md = w_.modifiers.new("Beads", "NODES"); md.node_group, md.show_viewport = bpy.data.node_groups.get("GN_CoachBeads") or bead_nodes(), False      # without its beads this is a second copy of the coachwork: visibility rays pass it by name
             w_.visible_shadow = w_.visible_diffuse = False
         for k in ("front", "rear") + (("wing",) if nm == "LD7281" else ()):
             child(seats[k], f"TAXI_{nm}_seats_{k}", root, Matrix())

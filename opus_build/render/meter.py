@@ -8,7 +8,7 @@ import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import bpy
 import numpy as np
-from core import manifest, paths, world as W
+from core import manifest, paths, texcache, world as W
 from post.grade import EXPOSURE, log_mean, read
 from render.assemble import open_master, settings
 from render.shoot import device
@@ -21,6 +21,7 @@ def measure(frames):
     settings(s, 12, 12)
     s.render.use_motion_blur = False
     device()
+    texcache.use(s)
     tmp, out = f"{paths.PUBLISH}/.meter.{os.getpid()}.tmp.exr", {}
     for f in frames:
         s.frame_set(f)

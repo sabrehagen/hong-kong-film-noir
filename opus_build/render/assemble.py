@@ -85,10 +85,18 @@ def publish():
     return dt
 
 
+def own_colours():
+    """Colours come from the very OpenColorIO config that ships with this Blender. The file is what counts: a Blender started by another inherits it through the environment."""
+    c = bpy.data.colorspace
+    return not c.is_failed_opencolorio_config and os.path.realpath(c.ocio_config_path) == os.path.realpath(f"{bpy.utils.resource_path('LOCAL')}/datafiles/colormanagement/config.ocio")
+
+
 def open_master():
     """Open the published master; returns (scene, seconds)."""
     t = time.time()
     bpy.ops.wm.open_mainfile(filepath=MASTER, load_ui=False)
+    if not own_colours():
+        raise RuntimeError(f"colour management comes from {bpy.data.colorspace.ocio_config_path}: unset OCIO")
     miss = [l.filepath for l in bpy.data.libraries if not os.path.exists(bpy.path.abspath(l.filepath))]
     if miss:
         raise FileNotFoundError(f"master.blend: missing libraries {miss}")

@@ -1,0 +1,208 @@
+{
+ "frames": {
+  "540": {
+   "GOLD": {
+    "p10": 15.9,
+    "median": 57.3,
+    "p90": 151.7,
+    "texture": 9.07,
+    "halo_5_10px": 79.5
+   },
+   "A ours": {
+    "p10": 17.3,
+    "median": 43.5,
+    "p90": 133.4,
+    "texture": 7.59,
+    "halo_5_10px": 86.6
+   },
+   "R ours, R11": {
+    "p10": 17.4,
+    "median": 44.1,
+    "p90": 135.2,
+    "texture": 7.54,
+    "halo_5_10px": 91.1
+   },
+   "B Fog Glow, matched": {
+    "p10": 17.0,
+    "median": 42.9,
+    "p90": 132.9,
+    "texture": 7.61,
+    "halo_5_10px": 85.1
+   },
+   "C Fog Glow, neutral": {
+    "p10": 17.0,
+    "median": 42.9,
+    "p90": 132.9,
+    "texture": 7.61,
+    "halo_5_10px": 85.5
+   },
+   "D Film Grain 35 mm Portra 400": {
+    "p10": 19.2,
+    "median": 44.0,
+    "p90": 122.8,
+    "texture": 3.09,
+    "halo_5_10px": 92.9
+   }
+  },
+  "906": {
+   "GOLD": {
+    "p10": 16.9,
+    "median": 54.0,
+    "p90": 147.7,
+    "texture": 8.9,
+    "halo_5_10px": 60.9
+   },
+   "A ours": {
+    "p10": 17.6,
+    "median": 50.5,
+    "p90": 149.4,
+    "texture": 8.21,
+    "halo_5_10px": 80.0,
+    "sign_g_over_r": 0.2756
+   },
+   "R ours, R11": {
+    "p10": 17.7,
+    "median": 51.7,
+    "p90": 149.9,
+    "texture": 8.14,
+    "halo_5_10px": 79.4,
+    "sign_g_over_r": 0.269
+   },
+   "B Fog Glow, matched": {
+    "p10": 17.4,
+    "median": 49.6,
+    "p90": 149.4,
+    "texture": 8.26,
+    "halo_5_10px": 79.0,
+    "sign_g_over_r": 0.2768
+   },
+   "C Fog Glow, neutral": {
+    "p10": 17.4,
+    "median": 49.6,
+    "p90": 149.4,
+    "texture": 8.26,
+    "halo_5_10px": 78.9,
+    "sign_g_over_r": 0.279
+   },
+   "D Film Grain 35 mm Portra 400": {
+    "p10": 20.3,
+    "median": 50.2,
+    "p90": 135.0,
+    "texture": 3.41,
+    "halo_5_10px": 96.0,
+    "sign_g_over_r": 0.2572
+   }
+  },
+  "1150": {
+   "GOLD": {
+    "p10": 20.7,
+    "median": 59.4,
+    "p90": 146.6,
+    "texture": 7.69,
+    "halo_5_10px": 65.7
+   },
+   "A ours": {
+    "p10": 17.8,
+    "median": 52.8,
+    "p90": 160.8,
+    "texture": 8.11,
+    "halo_5_10px": 75.5
+   },
+   "R ours, R11": {
+    "p10": 18.1,
+    "median": 54.6,
+    "p90": 162.1,
+    "texture": 8.03,
+    "halo_5_10px": 82.7
+   },
+   "B Fog Glow, matched": {
+    "p10": 17.4,
+    "median": 51.7,
+    "p90": 160.5,
+    "texture": 8.16,
+    "halo_5_10px": 72.0
+   },
+   "C Fog Glow, neutral": {
+    "p10": 17.4,
+    "median": 51.7,
+    "p90": 160.5,
+    "texture": 8.16,
+    "halo_5_10px": 73.2
+   },
+   "D Film Grain 35 mm Portra 400": {
+    "p10": 19.8,
+    "median": 51.8,
+    "p90": 145.7,
+    "texture": 3.35,
+    "halo_5_10px": 91.3
+   }
+  },
+  "420": {
+   "GOLD": {
+    "p10": 13.0,
+    "median": 39.9,
+    "p90": 118.4,
+    "texture": 5.94,
+    "halo_5_10px": 101.7
+   },
+   "A ours": {
+    "p10": 12.9,
+    "median": 46.4,
+    "p90": 102.4,
+    "texture": 5.67,
+    "halo_5_10px": 124.5
+   },
+   "R ours, R11": {
+    "p10": 12.9,
+    "median": 46.4,
+    "p90": 102.4,
+    "texture": 5.67,
+    "halo_5_10px": 124.0
+   },
+   "B Fog Glow, matched": {
+    "p10": 12.9,
+    "median": 46.4,
+    "p90": 102.4,
+    "texture": 5.68,
+    "halo_5_10px": 124.2
+   },
+   "C Fog Glow, neutral": {
+    "p10": 12.9,
+    "median": 46.4,
+    "p90": 102.4,
+    "texture": 5.68,
+    "halo_5_10px": 124.9
+   },
+   "D Film Grain 35 mm Portra 400": {
+    "p10": 13.6,
+    "median": 46.6,
+    "p90": 100.5,
+    "texture": 2.37,
+    "halo_5_10px": 131.8
+   }
+  }
+ },
+ "exterior_p10": {
+  "A ours": 17.6,
+  "R ours, R11": 17.7,
+  "B Fog Glow, matched": 17.4,
+  "C Fog Glow, neutral": 17.4,
+  "D Film Grain 35 mm Portra 400": 19.8
+ },
+ "distance_to_gold": {
+  "A ours": 0.237,
+  "R ours, R11": 0.264,
+  "B Fog Glow, matched": 0.22,
+  "C Fog Glow, neutral": 0.225,
+  "D Film Grain 35 mm Portra 400": 1.207
+ },
+ "crimson_ok": {
+  "A ours": true,
+  "R ours, R11": false,
+  "B Fog Glow, matched": true,
+  "C Fog Glow, neutral": true,
+  "D Film Grain 35 mm Portra 400": false
+ },
+ "closest": "B Fog Glow, matched",
+ "fog_glow_energy": 1.4002
+}

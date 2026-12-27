@@ -345,7 +345,7 @@ class Geo:
             me.polygons.add(len(cnt))
             me.polygons.foreach_set("loop_start", np.r_[0, np.cumsum(cnt)[:-1]].astype(np.int32))
             me.uv_layers.new(name="UV")
-            me.uv_layers[0].data.foreach_set("uv", np.asarray(self.uv, np.float32).ravel())
+            me.uv_layers[0].uv.foreach_set("vector", np.asarray(self.uv, np.float32).ravel())
             me.polygons.foreach_set("material_index", np.asarray(self.m, np.int32))
             for m in self.slots:
                 me.materials.append(m)
