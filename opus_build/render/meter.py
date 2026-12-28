@@ -36,7 +36,8 @@ if __name__ == "__main__":
     a = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     fr = sorted({*range(1, W.FRAMES + 1, STEP), W.FRAMES, *W.SHOTS, *W.INTERIOR})
     part = lambda i, n: f"{paths.PUBLISH}/.meter.part{i}of{n}.json"
-    key = dict(scene=manifest.scene(), code=manifest.metering(), texcache=texcache.policy_digest())
+    key = dict(scene=manifest.scene(), code=manifest.metering(), texcache=texcache.policy_digest(),
+               device="CPU" if os.environ.get("HK_DEVICE") == "CPU" else "GPU")      # the choice device() makes: shares off two kinds of device never mix, and the curve says which one read it. meter.sh takes a curve off either as up to date
     if a and a[0] == "part":                                  # part I N: one interleaved share of the samples
         i, n = map(int, a[1:])
         json.dump(dict(key, log_mean=measure(fr[i::n])), open(part(i, n), "w"))
@@ -46,7 +47,7 @@ if __name__ == "__main__":
         for i in range(int(a[1])):
             p = json.load(open(part(i, int(a[1]))))
             os.remove(part(i, int(a[1])))
-            if any(p.get(k) != v for k, v in key.items()):    # a share left behind by an earlier scene, meter or texture cache
+            if any(p.get(k) != v for k, v in key.items()):    # a share left behind by an earlier scene, meter, texture cache or device
                 raise RuntimeError(f"meter share {i} of {a[1]} was read from something else")
             got.update({int(k): v for k, v in p["log_mean"].items()})
     else:

@@ -19,6 +19,11 @@ from render.build import MODULES
 
 arg = lambda k: sys.argv[sys.argv.index(k) + 1] if k in sys.argv else None
 fails, passed, info = [], [], {}
+# every gate checks/report.py must have written: named here one by one, so a gate that is dropped, renamed or traded for another cannot pass by the count
+REQUIRED_GATES = {"road 540", "road only 540", "road 744", "road only 744", "road 1060", "road only 1060", "road 1150", "road only 1150", "road 1260", "road only 1260",
+                  "gutter glitter 744", "gutter reflections connected 744", "gutter emerald 744",
+                  "door glass spread", "door glass median", "door glass soft std", "door glass glint", "hall glass spread", "hall glass median", "hall glass fine",
+                  "road median 1060", "hero sign crimson g/r", "hero sign red pixels", "exterior p10 (median of six)"}
 
 
 def check(name, ok, detail=""):
@@ -481,38 +486,14 @@ check(f"0 pedestrian-wall/stall/rail overlaps, gap >= 0.025 m, {W.FRAMES} frames
 check(f"0 umbrella-wall overlaps, {W.FRAMES} frames", b_can[0] > 0, f"{b_can[0]:.3f} m {b_can[1]}")
 info.update(umbrella_awning_hits=len(hit_), umbrella_awning_tests=R["sway"])
 check("0 umbrella-awning/tarp/sign intersections (triangle test)", not hit_, sorted(hit_))
-info.update(leg_set_piece_tests=R["near_set"], pov_leg_furniture_hits=len(leg_hit), door_furniture_hits=len(door_hit), pov_leg_door_hits=len(door_leg))
+info.update(leg_door_tests=R["near_door"], pov_leg_furniture_hits=len(leg_hit), door_furniture_hits=len(door_hit), pov_leg_door_hits=len(door_leg))
 check(f"0 POV leg/boot intersections with stone steps, furniture, stalls, rails and walls, {W.FRAMES} frames", not leg_hit, sorted(leg_hit.items()))
 check("0 door leaf intersections with furniture and walls through both swings", not door_hit, sorted(door_hit.items()))
-info.update(set_piece_moves=R["fly_moved"], set_piece_moves_seen=len(R["fly_seen"]), door_strip_frames=R["strip_frames"], door_strip_rays_seen=sum(R["strip_seen"].values()))
-check("every flown set piece (hall partition, porch front and leaf, steps, fish boxes, crates, guardrail, street neon) moves only while out of the camera's view (65 x 37 rays, every frame of every move)", R["fly_moved"] >= 150 and any(n.startswith("CRATE_") for n in R["flown_names"]) and not R["fly_seen"], sorted(R["fly_seen"].items())[:6] or f"{R['fly_moved']} object-frames of travel by {len(R['flown_names'])} pieces")
-check(f"open strip beside the shut door never on camera while the partition is up (f{W.DOOR['close_end']}-{W.FLY[1][1]}, 336 rays a frame)", R["strip_frames"] == W.FLY[1][1] - W.DOOR["close_end"] + 1 and not R["strip_seen"], sorted(R["strip_seen"].items())[:6] or f"0 direct rays in {R['strip_frames']} frames")
-# nothing fixed may stand proud of the false front that Shot 06 sees
-scene.frame_set(W.SHOTS[5])
-dg = bpy.context.evaluated_depsgraph_get()
-ff = bpy.data.objects["HALL_porch_front"]
-X_, xs_ = np.array(ff.matrix_world), W.PORCH_X[1] + .17
-proud, n_ff = {}, 0
-for p in ff.data.polygons:
-    n = Vector(X_[:3, :3] @ np.array(p.normal))
-    if n.x * W.V[0] + n.y * W.V[1] < .99 or p.area < .02:       # large faces looking at the street
-        continue
-    c4 = [np.array(ff.data.vertices[i].co) for i in p.vertices]
-    if len(c4) != 4 or c4[0][1] > -.040:
-        continue
-    na, nb = max(2, int(np.linalg.norm(c4[1] - c4[0]) / .02)), max(2, int(np.linalg.norm(c4[3] - c4[0]) / .02))
-    for i in range(na):
-        for j in range(nb):
-            a, b = (i + .5) / na, (j + .5) / nb
-            q = (c4[0] * (1 - a) + c4[1] * a) * (1 - b) + (c4[3] * (1 - a) + c4[2] * a) * b
-            w = Vector(X_[:3, :3] @ q + X_[:3, 3])
-            ok, _, _, _, ob, _ = scene.ray_cast(dg, w + n * .10, -n, distance=.0985)
-            n_ff += 1
-            if ok and not ob.name.startswith(("HALL_", "RAIN", "MIST", "STEAM", "SPRAY", "HOME_handrails", "HOME_pipes", "HOME_stains")) and not (ob.name == "HOME_steps" and q[0] < xs_ and q[2] < W.HALL_Z + .01):
-                proud[ob.name] = proud.get(ob.name, 0) + 1
-info["false_front_protrusions"] = sum(proud.values())
-check("nothing pokes through the false front of Shot 06 (2 cm grid of probes over its whole face)", n_ff > 2000 and not proud, proud or f"{n_ff} probes")
-check("0 door leaf or partition intersections with the POV legs", not door_leg, sorted(door_leg.items()))
+# #408 is one solid building: nothing in it is stowed, swapped or flown in for a shot (fidelity/locks.md, lock 8)
+hall_obs = [o.name for o in obs if o.name.startswith("HALL_")]
+info["flown_set_pieces"] = len(hall_obs)
+check("zero flown set pieces (physically consistent static #408 architecture, 0 HALL_* objects)", not hall_obs, hall_obs[:6] or 0)
+check("0 door leaf intersections with the POV legs", not door_leg, sorted(door_leg.items()))
 # seated opening: cast a screen grid and count what is really trouser on camera
 knee = {}
 room = []                                                    # what can stand between a seated eye and his own knees
@@ -838,7 +819,8 @@ if X:
     info["relief_in_picture"] = seen_
     check("every micropolygon sheet is really in the rendered stills: right object, right depth, >= 93 % of the points a camera ray meets first; each in at least one", not gone_ and set(seen_) == set(patches.DICED), gone_ or sorted(set(patches.DICED) - set(seen_)) or {q: min(s_ for _, s_ in v_.values()) for q, v_ in seen_.items()})
     exp = manifest.load(f"{paths.ROOT}/post/exposure.json")
-    check("exposure curve was metered from this scene (master and libraries) by this metering code", exp.get("scene") == manifest.scene() and exp.get("code") == manifest.metering())
+    check("exposure curve was metered from this scene (master and libraries) by this metering code", exp.get("scene") == manifest.scene() and exp.get("code") == manifest.metering(), f"on the {exp.get('device', 'unknown device')}")
+    info["exposure_metered_on"] = exp.get("device")
     from post.grade import timeline_ev                        # metering and colour timing together, as graded
     ev = np.array([timeline_ev(f) for f in range(1, W.FRAMES + 1)])
     info["max_exposure_step_stops"] = round(float(np.abs(np.diff(ev)).max()), 4)
@@ -853,11 +835,13 @@ if X:
     check("graded stills recorded in the manifest with current grade code", len(rec.get("files", {})) >= (16 if GATE else 13) and not bad and rec.get("grade") == manifest.code(manifest.GRADE_CODE), bad)
     pr = rec.get("proofs", {})
     bad = [n for n, v in pr.items() if n != "metrics.json" and manifest.sha(f"{rd}/{n}") != v]
-    must = {"photometrics.json", "camera_timeline.json", "bounce.json"} | ({"motion.json"} if GATE else set())
+    must = {"photometrics.json", "camera_timeline.json"} | ({"motion.json"} if GATE else set())
     ph_ = manifest.load(f"{rd}/photometrics.json")
-    miss_ = {k: v["value"] for k, v in ph_.get("gates", {}).items() if not v["passed"]}
-    info["photometric_gates"] = {k: v["value"] for k, v in ph_.get("gates", {}).items()}
-    check("photometric gates, each between its own bounds: " + "; ".join(f"{k} {v['low']:g} to {v['high']:g}" for k, v in ph_.get("gates", {}).items()), ph_.get("photometric_pass") is True and len(ph_.get("gates", {})) >= 24, miss_ or f"{len(ph_.get('gates', {}))} gates")
+    gates_ = ph_.get("gates", {})
+    lost_ = sorted(REQUIRED_GATES - set(gates_))
+    miss_ = {k: v["value"] for k, v in gates_.items() if not (v["passed"] is True and v["low"] <= v["value"] <= v["high"])}      # measured against its bounds again here: the report's own verdict is not taken on trust
+    info["photometric_gates"] = {k: v["value"] for k, v in gates_.items()}
+    check("photometric gates, each between its own bounds: " + "; ".join(f"{k} {v['low']:g} to {v['high']:g}" for k, v in gates_.items()), ph_.get("photometric_pass") is True and not lost_ and not miss_, {**miss_, **dict.fromkeys(lost_, "missing")} or f"{len(gates_)} gates, all {len(REQUIRED_GATES)} required ones among them")
     check("photometric, timeline and (gate) motion proofs hashed in the manifest", must <= set(pr) and not bad, bad)
     mo = manifest.load(f"{rd}/motion.json")
     if GATE:
@@ -870,11 +854,6 @@ if X:
             done.append((os.path.getmtime(f"{paths.STILLS}/{q}/motion.json"), q.upper()))
     info["last_full_motion_round"] = max(done)[1] if done else None
     info["motion_proof"] = "current" if mo.get("scene") == manifest.scene() else f"skipped in --fast (last full film pass: {info['last_full_motion_round'] or 'none on disk'}, run --gate for a release)"
-    from render.bounce import proof_key
-    bo = manifest.load(f"{rd}/bounce.json")
-    info["bounce_continuity_stops"] = {k: (v["mean_stops"], v["worst_tile_stops"]) for k, v in bo.get("moves", {}).items()}
-    check("light and bounce do not jump when a set piece changes over (both ends of every move rendered with and without it: mean <= 0.05 stop, any 1/40 of the frame < 0.12 stop)", all(bo.get(k) == v for k, v in proof_key().items()) and len(bo.get("moves", {})) == 2 + 2 + 1
-          and all(len(v["ends"]) == 2 and abs(v["mean_stops"]) <= .05 and v["worst_tile_stops"] < .12 for v in bo["moves"].values()), info["bounce_continuity_stops"])
     mine = os.path.basename(arg("--ready") or "-")            # the handshake of the run that is asking is not a leftover
     left = [p for p in manifest.leftovers(paths.PUBLISH, paths.STILLS) if not os.path.basename(p).startswith(mine)]
     check("no .tmp, .blend1 or .ready.* leftovers in publish/ or stills/", not left, left[:5])
