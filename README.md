@@ -157,19 +157,20 @@ That split is from rounds R5 to R10. Since R12 the stills are rendered with more
 
 You need:
 
-- Blender 5.3.1
+- Blender 5.3.1 (plus the free [MPFB2](https://extensions.blender.org/add-ons/mpfb/) Blender extension for the CC0 MakeHuman head mesh)
 - An NVIDIA GPU with about 14 GB of free memory for rendering. The `--cpu` mode needs no GPU.
 - Python 3.12 or newer with `numpy`, `Pillow`, `opencv-python`, `scipy` and `soundfile`
 - `ffmpeg`, for the full-film mode and the soundtrack
 
-The scripts default to the paths on the machine they were written on, so point them at your own Blender and Python:
+The scripts resolve paths relative to the repository root and auto-detect `blender` and `python3` from `PATH` (override with `BLENDER_BIN` / `HOST_PY` if needed):
 
 ```bash
+# Optional overrides if Blender 5.3.1 or Python live outside PATH
 export BLENDER_BIN=/path/to/blender-5.3.1/blender
 export HOST_PY=python3
 
-# Download the CC0 scans and models (large, kept out of git) and check them against the lock file
-python3 opus_build/core/fetch.py
+# Download all external CC0 textures, models, HDRI, R12+ packs, and all 36 audio recordings (SHA-256 verified)
+python3 scripts/fetch_assets.py
 
 # Build the scene and run the audit, without rendering
 opus_build/render/final.sh r16 --cpu
@@ -183,7 +184,7 @@ opus_build/render/final.sh r16 --gate
 
 Output goes to `opus_build/stills/r16/`. A second run reuses whatever is still up to date.
 
-To build the soundtrack from a round's camera timeline:
+To build the soundtrack from a round's camera timeline (after `scripts/fetch_assets.py` downloads the 36 field recordings into `audio/cc0_library/`):
 
 ```bash
 python3 audio/build_noir_audio.py \
@@ -191,7 +192,7 @@ python3 audio/build_noir_audio.py \
   --out audio/mix_noir_opus_r16.wav
 ```
 
-The voiceover uses Qwen3-TTS running locally. Pass `--vo-engine kokoro` for the lighter fallback voice. The 36 street recordings are not in the repository. Their sources and licences are listed in [`audio/cc0_library/SOURCES_LICENSE.json`](audio/cc0_library/SOURCES_LICENSE.json).
+The voiceover uses Qwen3-TTS running locally (`NOIR_AUDIO_CACHE` / `QWEN_PY` / `QWEN_VO_DIR` env overrides; pass `--vo-engine kokoro` for the lighter fallback voice). The 36 street recordings are downloaded on demand by `scripts/fetch_assets.py` from their public-domain sources in [`audio/cc0_library/SOURCES_LICENSE.json`](audio/cc0_library/SOURCES_LICENSE.json).
 
 ## Repository layout
 

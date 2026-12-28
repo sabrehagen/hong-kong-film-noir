@@ -5,7 +5,14 @@
 # Exits non-zero if any worker fails or any requested frame is missing.
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
-BL=${BLENDER_BIN:-/home/erika/.t3/projects/x-demo-recreation/tools/blender/blender}
+_REPO=$(cd .. && pwd)
+BL=${BLENDER_BIN:-}
+if [ -z "$BL" ]; then
+  for _b in "$_REPO/tools/blender/blender" "/home/erika/.t3/projects/x-demo-recreation/tools/blender/blender" "$(command -v blender 2>/dev/null || true)"; do
+    [ -n "$_b" ] && [ -x "$_b" ] && { BL=$_b; break; }
+  done
+  BL=${BL:-blender}
+fi
 OUT=$1; Q=$2; shift 2
 RUN=$$.$(date +%s%N); 
 . render/vram.sh

@@ -2,7 +2,16 @@
 # Meter the film with one worker on each GPU, unless exposure.json already belongs to this scene (master and libraries) and this metering code.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-BL=${BLENDER_BIN:-/home/erika/.t3/projects/x-demo-recreation/tools/blender/blender}; HOST=${HOST_PY:-$HOME/media-env/bin/python}; N=2
+_REPO=$(cd .. && pwd)
+BL=${BLENDER_BIN:-}
+if [ -z "$BL" ]; then
+  for _b in "$_REPO/tools/blender/blender" "/home/erika/.t3/projects/x-demo-recreation/tools/blender/blender" "$(command -v blender 2>/dev/null || true)"; do
+    [ -n "$_b" ] && [ -x "$_b" ] && { BL=$_b; break; }
+  done
+  BL=${BL:-blender}
+fi
+if [ -n "${HOST_PY:-}" ]; then HOST=$HOST_PY; elif [ -x "$HOME/media-env/bin/python" ]; then HOST=$HOME/media-env/bin/python; else HOST=$(command -v python3); fi
+N=2
 if "$HOST" -c 'import sys; sys.path.insert(0, "."); from core import manifest; e = manifest.load("post/exposure.json"); sys.exit(e.get("scene") != manifest.scene() or e.get("code") != manifest.metering())'; then
   echo "[meter] up to date"; exit 0
 fi
