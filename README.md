@@ -10,6 +10,11 @@ A private detective gets up from his armchair in an old Kowloon flat, walks down
 
 The project is also an experiment in how far AI models can push a 3D scene when they work in a loop. One model writes the code, three others judge the renders, and what they find becomes the brief for the next round. The current codebase has been through 17 rounds so far, R0 to R16.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/scorecard_r16-dark.png">
+  <img src="docs/diagrams/scorecard_r16-light.png" alt="Opus-R16 calibrated 3-family judge scorecard: 8.83 visual (+0.30), 9.49 technical (+0.07), 101/101 automated audit checks, R8 to R16 trajectory, and per-shot breakdown across all 10 shots" width="820">
+</picture>
+
 **Jump to:** [Watch it](#watch-it) · [What it is](#what-it-is) · [How it got better](#how-it-got-better) · [How it works](#how-it-works) · [How a round is judged](#how-a-round-is-judged) · [Run it yourself](#run-it-yourself) · [More detail](#more-detail)
 
 ## Watch it
