@@ -1,6 +1,6 @@
 """Pedestrians, customers and vendors. Rain ponchos drape over everything from shoulder to shin; the hawkers wear long
 sleeves and stand with their arms behind their backs. No hand or bare skin below the neck is modelled at all."""
-import math, random
+import math, os, random
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
@@ -29,9 +29,10 @@ def head_frame(z, tilt=0.0, turn=0.0, lean=0.0):
 SKIN_OF = (0, 1, 2, 3, 1, 4)                                 # which photographed face each of MIX wears
 
 
-def head(g, z, hair="short", who=0, tilt=0.0, turn=0.0, lean=0.0, locks=True, neat=False, strands=None):
+def head(g, z, hair="short", who=0, tilt=0.0, turn=0.0, lean=0.0, locks=True, neat=False, strands=None, damp=False):
     """MakeHuman head facing +X, chin near height z, with a photographed face, brows, eyes and a hair cap. Returns the cap (head space).
-    `strands` collects real hairs (arrays of points) for a Curves object instead of modelled locks."""
+    `strands` collects real hairs (arrays of points) for a Curves object instead of modelled locks. `damp`: the cap stops short of the forehead and
+    only hairs, thinning out, make the hairline; what falls over the brow hangs in a few wet locks with skin between them."""
     m = head_frame(z, tilt, turn, lean)
     (v, f, uv), (ev, ef, _) = heads.head(MIX[who % len(MIX)])
     g.add(v, f, M(f"skin_{SKIN_OF[who % len(MIX)]}"), uv, True, M=m)
@@ -68,9 +69,15 @@ def head(g, z, hair="short", who=0, tilt=0.0, turn=0.0, lean=0.0, locks=True, ne
     rh = np.linalg.norm(H, axis=2)
     need = np.array([[rs[np.argsort(-(us @ (h / r)))[:6]].max() + (.0065 if hair != "crop" else .0030) for h, r in zip(a, b)] for a, b in zip(H, rh)])
     cap = H * (np.maximum(rh, need) / rh)[..., None]
-    g.grid(cap * (.965 if strands is not None else 1.0) + c0, M("hair"), M=m)
+    solid = cap
+    if damp:                                                 # its edge over the forehead is drawn back under the hair, a finger's breadth and never in a straight line
+        a = np.linspace(0, 2 * math.pi, nu + 1)
+        q = np.arange(16)[None] / 15 * (15 - brow_side(a) * (.0135 + .0020 * np.sin(a * 11 + who) + .0015 * np.sin(a * 23)) / row_step(cap))[:, None]
+        j = np.minimum(q.astype(int), 14); f_ = (q - j)[..., None]; i = np.arange(nu + 1)[:, None]
+        solid = cap[i, j] * (1 - f_) + cap[i, j + 1] * f_
+    g.grid(solid * (.965 if strands is not None else 1.0) + c0, M("hair"), M=m)
     if strands is not None:
-        strands.append(hairs(cap, c0, np.array(m), who, hair, neat))
+        strands.append(hairs(cap, c0, np.array(m), who, hair, neat, damp))
         return (cap + c0).reshape(-1, 3)
     rr = random.Random(who * 31 + 7)                         # rain-soaked locks lying over the cap, some escaping the hairline
     n_u, n_v = cap.shape[:2]
@@ -96,7 +103,18 @@ def head(g, z, hair="short", who=0, tilt=0.0, turn=0.0, lean=0.0, locks=True, ne
     return (cap + c0).reshape(-1, 3)
 
 
-def hairs(cap, c0, X, who, style, neat):
+def brow_side(a):
+    """1 over the forehead and the temples, falling to 0 before the ears (a: angle from the nose)."""
+    t = np.clip((1.80 - np.abs((np.asarray(a) + np.pi) % (2 * np.pi) - np.pi)) / .35, 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def row_step(cap):
+    """Metres between the last rows of a hair cap, column by column."""
+    return np.linalg.norm(cap[:, -1] - cap[:, -3], axis=1) / 2
+
+
+def hairs(cap, c0, X, who, style, neat, damp=False):
     """Wet hair, one by one: rooted all over the scalp, combed the way the cap falls, drawn together into clumps towards the tips.
     Returns (n, 14, 3) points in the figure's own space."""
     r = np.random.default_rng(who * 7 + 3)
@@ -117,6 +135,8 @@ def hairs(cap, c0, X, who, style, neat):
     G = path(gi, gj, np.minimum(top, nv - 1 + r.uniform(-3.0, 0, c)), r.normal(0, 1.5, c), r.uniform(.001, .009, c) * (.5 if neat else 1), r.uniform(0, 6.3, c))
     i0, j0 = r.uniform(0, nu - 1, n), np.minimum(r.exponential(4.2, n), nv - 4)
     j1 = np.minimum(top, nv - 1 + r.uniform(-3.4, 0, n))
+    if damp:                                                  # the hairline itself: over a finger's breadth fewer and fewer hairs reach any further
+        j1 = j1 - brow_side(i0 / (nu - 1) * 2 * np.pi) * np.minimum(np.random.default_rng(who + 90).exponential(.0040, n), .0150) / row_step(cap)[np.round(i0).astype(int)]
     P = path(i0, j0, np.maximum(j1, j0 + 2), r.normal(0, 1.7, n), r.choice((.0006, .0016, .0032, .0055, .0085), n) * (.5 if neat else 1), r.uniform(0, 6.3, n))
     d = np.abs(i0[:, None] - gi[None]); d = np.minimum(d, nu - 1 - d)
     own = np.argmin(d + .45 * np.abs(j0[:, None] - gj[None]) + r.uniform(0, .6, (n, c)), 1)
@@ -126,17 +146,28 @@ def hairs(cap, c0, X, who, style, neat):
     if not neat:                                              # runaway tips cling to nape and collar
         k = r.random(n) < .35
         P[k, -1] = P[k, -2] + (P[k, -2] - P[k, -3]) * r.uniform(.6, 1.6, k.sum())[:, None] + np.array((0, 0, -.004))
+    if damp:                                                  # and short ones rooted right up to it, a few at the line itself, close together a thumb's breadth behind
+        h, k = np.random.default_rng(who + 91), 7000
+        a = h.uniform(-1.62, 1.62, k); ih = (a / (2 * np.pi) * (nu - 1)) % (nu - 1); st = row_step(cap)[np.round(ih).astype(int)]
+        jr = nv - 1.3 - (.024 * np.sqrt(h.random(k)) + .0022 * (1 + np.sin(a * 9 + who)) + .0012 * np.sin(a * 25)) / st
+        P = np.concatenate([P, path(ih, jr, jr + np.minimum(h.uniform(.007, .019, k) / st, (nv - 1 - jr) * h.uniform(.45, 1.0, k)), h.normal(-.7 if who % 2 else .7, .8, k), h.choice((.0006, .0012, .0024), k), h.uniform(0, 6.3, k))])
     # a fringe: combed forward and to one side, clumped by the rain, each strand of its own length; no hard line where the hair begins
-    m_ = 1500
+    m_ = 1500 if not damp else 640
     a0 = r.uniform(-1.12, 1.12, m_); side = -1 if who % 2 else 1
     iu = (a0 / (2 * np.pi) * (nu - 1)) % (nu - 1)
     root = np.minimum(nv - 1.001, r.uniform(8.0, 14.2, m_))
     ln = (.030 + .5 * np.maximum(0, .020 - np.abs(a0 - side * .35) * .012)) * r.uniform(.45, 1.15, m_) * (.75 if neat else 1.15)
     clump = np.round(a0 * 13 + r.normal(0, .25, m_)) / 13
+    fall = 1.0
+    if damp:                                                  # fewer, wetter locks: each of its own length and lean, parted on one side, where the forehead is bare
+        lk = np.round(a0 * 7.5 + r.normal(0, .16, m_)).astype(int); clump = lk / 7.5
+        own_, lean_ = r.uniform(.35, 1.30, 64)[lk + 32], r.uniform(.2, 2.2, 64)[lk + 32]
+        root = np.minimum(root, 13.2)
+        ln, fall = (.013 + .020 * np.clip(.5 + a0 * side * .9, 0, 1)) * own_ * r.uniform(.70, 1.12, m_), lean_[:, None]
     i_, j_ = iu.astype(int), root.astype(int); fi, fj = (iu - i_)[:, None], (root - j_)[:, None]
     R0 = (cap[i_, j_] * (1 - fi) + cap[(i_ + 1) % nu, j_] * fi) * (1 - fj) + (cap[i_, np.minimum(j_ + 1, nv - 1)] * (1 - fi) + cap[(i_ + 1) % nu, np.minimum(j_ + 1, nv - 1)] * fi) * fj
     s_ = np.linspace(0, 1, K)[None, :]
-    y = R0[:, 1:2] + (clump - a0)[:, None] * .080 * s_ ** 1.2 + side * .010 * s_ ** 2 * r.uniform(.4, 1.3, (m_, 1))
+    y = R0[:, 1:2] + (clump - a0)[:, None] * .080 * s_ ** 1.2 + side * .010 * fall * s_ ** 2 * r.uniform(.4, 1.3, (m_, 1))
     drop = ((nv - 1 - root) * .0042 + ln)[:, None]
     z = R0[:, 2:] - drop * (s_ * .80 + .20 * s_ ** 2)
     brow = .0905 - 3.3 * y ** 2                               # how far the forehead stands out, from the middle of the skull
@@ -681,7 +712,7 @@ def umbrella(mat, R=.56, seed=0):
     return g.mesh("umbrella_" + mat, 60)
 
 
-def vendor(seed=5, look=(24, -14, 5), arms=(((-.16, .20, -.97), (-.42, -.66, -.62)), ((-.20, -.17, -.97), (-.44, .62, -.65))), shirt="smock", hair="short", lean=7, side=3.5, twist=0.0):
+def vendor(seed=5, look=(24, -14, 5), arms=(((-.16, .20, -.97), (-.42, -.66, -.62)), ((-.20, -.17, -.97), (-.44, .62, -.65))), shirt="smock", hair="short", lean=7, side=3.5, twist=0.0, damp=False):
     """Hawker at work: a washed-out work shirt cut for his body, a size too big, a canvas apron tied over it and a towel round the neck; chin down, watching the pans, one shoulder
     dropped, arms down behind the pots or folded at the back. The sleeves end there, and nothing is modelled past them."""
     from mathutils.bvhtree import BVHTree
@@ -744,7 +775,7 @@ def vendor(seed=5, look=(24, -14, 5), arms=(((-.16, .20, -.97), (-.42, -.66, -.6
     g.grid([[tuple(p + (o * math.cos(q) * (1 - .35 * max(0, (i - 44) / 16)) + b * math.sin(q) * (1 + .7 * max(0, (i - 44) / 16))) * (.0150 + .0030 * math.sin(5 * q + i * .55))) for q in np.linspace(0, 2 * math.pi, 16, endpoint=False)] for i, (p, o, b) in enumerate(zip(P, out_, bi))], M("neck_towel"), closed_v=True)
     g.lathe([(.056, 1.425), (.060, 1.485), (.054, 1.535)], M("skin"), 24)
     g.hair = []
-    head(g, Z, "crop" if hair == "short" else hair, seed, *look, neat=True, strands=g.hair)
+    head(g, Z, "crop" if hair == "short" else hair, seed, *look, neat=True, strands=g.hair, damp=damp)      # `damp`: hair wet from the steam, for the one the lens looks in the face
     bend = T(0, 0, .95) @ Rz(twist) @ Rx(side) @ Ry(lean) @ T(0, 0, -.95)      # bowed over the counter from the waist, `side` low on the right, the trunk turned `twist` to the left of the feet
     X = np.array(bend)
     g.v = [np.asarray(a, float) @ X[:3, :3].T + X[:3, 3] for a in g.v]
@@ -763,14 +794,28 @@ def lane_y(x):
 
 
 # how the people the lens comes close to stand (drapes, at_ease). The two with a canopy carry it in the right hand: that forearm up under the cape, that shoulder with it, the head leant clear of the
-# pole. The third waits with everything on the left leg. The free foot is wherever it is comfortable, never beside the other
+# pole. The third waits with everything on the left leg; the clear film at the far stall holds hers in the left. The free foot is wherever it is comfortable, never beside the other
 STANDS = {
     "dark_pack": dict(feet={-1: (-.015, 0.0), 1: (.115, 0.0)}, lean=-.80, turn=-7.0, drop=.020, stiff=.48, way=(-.040, -.060, -9.0, .034)),
     "olive": dict(feet={-1: (.125, 0.0), 1: (-.020, 0.0)}, lean=.55, turn=8.0, drop=.026, stiff=.62, way=(.046, -.150, 8.0, .022)),
     "black_pack": dict(feet={-1: (.020, 0.0), 1: (-.095, 0.0)}, lean=-.62, turn=6.0, drop=.018, stiff=.42, way=(-.034, -.050, 7.0, .042)),
     "olive_pack": dict(feet={-1: (.100, 0.0), 1: (-.030, 0.0)}, lean=.72, turn=-5.0, drop=.022, stiff=.55, way=(.038, -.120, -7.0, .030)),
+    "clear_pack": dict(feet={-1: (-.020, 0.0), 1: (.105, 0.0)}, lean=.68, turn=6.0, drop=-.018, stiff=.50, way=(.036, .050, -8.0, .010)),
     "coat_olive": dict(way=(-.036, .110, 9.0, .026)), "dark": dict(way=(.034, -.110, -8.0, .018)), "navy": dict(way=(.032, -.100, 7.0, .028)),
 }
+
+
+def keep_shared():
+    """assets/cloth is not only ours: modules/interior.py lets its lace fall with the same solver, often at the same moment. Our own settled sheets are hoods
+    (81 x 51, see hood()); any other, and whatever a live process is still writing, is marked as used so that cloth.prune() leaves it alone."""
+    for n in os.listdir(cloth.CACHE):
+        f = f"{cloth.CACHE}/{n}"
+        if n.endswith(".tmp.npz"):
+            other = os.path.exists(f"/proc/{n.split('.')[-3]}")
+        else:
+            other = n.startswith("hood_") and n.endswith(".npz") and np.load(f)["g"].shape[:2] != (81, 51)
+        if other:
+            cloth.USED.add(f)
 
 
 def build(coll):
@@ -780,9 +825,9 @@ def build(coll):
         "olive": figure(2, "pon_olive", None, False, "short", "shoe_white", "trouser", .26, look=(13, -21, 6), grid=HERO, yoke=True, stand=STANDS["olive"]),
         "black_pack": figure(3, "pon_black", "bag_black", True, "short", "shoe_dark", hem=.35, look=(9, 13, 5), grid=HERO, stand=STANDS["black_pack"]),
         "clear": figure(4, "pon_clear", None, True, "long", "shoe_dark", "trouser_b", .22),
-        "clear_pack": figure(5, "pon_clear", "bag_black", False, "long", "shoe_white", hem=.20),
+        "clear_pack": figure(5, "pon_clear", "bag_black", False, "long", "shoe_white", hem=.20, look=(11, -22, -6), grid=HERO, stand=STANDS["clear_pack"]),
         "navy": coat(6, "canvas_navy", True, "short", "shoe_dark", "trouser", look=(8, 6, -3)),
-        "olive_pack": figure(7, "pon_olive", "bag_grey", True, "bob", "shoe_dark", "trouser", .30, look=(12, -17, -5), stand=STANDS["olive_pack"]),
+        "olive_pack": figure(7, "pon_olive", "bag_grey", True, "bob", "shoe_dark", "trouser", .30, look=(12, -17, -5), grid=HERO, stand=STANDS["olive_pack"]),
         "dark": coat(10, "canvas_dark", False, "short", "shoe_dark", "trouser_b"),
         "coat_olive": coat(8, "canvas_olive", False, "short", "shoe_white", "trouser", look=(12, 14, 4)),
     }
@@ -839,7 +884,7 @@ def build(coll):
     fixed("black_pack", 4.405, 3.46, -74, "umb_black", 1.02, tilt=(-.06, .16), lift=-.05, hand=-1, grip=(.168, .168))
     AT_WORK = (((.16, .14, -.98), (.40, -.22, -.89)), ((.18, -.12, -.98), (.42, .24, -.87)))      # both forearms down behind the pots, busy: the sleeves end below the rims
     AT_WOK = (((.06, .13, -.99), (.36, -.56, -.75)), ((.40, -.26, -.88), (.80, .14, -.58)))      # the right one reaching over the wok, elbow out, the left one low across the apron: both sleeves end behind the pots and the waffle rack
-    vms = {"near": vendor(5, (27, -9, 4), AT_WOK, shirt="shirt_work", lean=12, side=6.0, twist=-13.0), "far": vendor(2, (21, -18, 4), AT_WORK, shirt="shirt_work", lean=9), "chestnut": vendor(3, (18, 10, -4), shirt="shirt_check")}
+    vms = {"near": vendor(5, (27, -9, 4), AT_WOK, shirt="shirt_work", lean=12, side=6.0, twist=-13.0, damp=True), "far": vendor(2, (21, -18, 4), AT_WORK, shirt="shirt_work", lean=9), "chestnut": vendor(3, (18, 10, -4), shirt="shirt_check")}
     vhr = {k: hair_curves("hair_vendor_" + k, g.hair) for k, g in vms.items()}
     vms = {k: g.mesh("vendor_" + k, 50) for k, g in vms.items()}
     for nm, x, y, h in (("near", 4.48, 1.12, 150), ("far", -5.62, 12.45, -96), ("chestnut", 11.75, 1.40, 120)):
@@ -849,7 +894,7 @@ def build(coll):
         hr_ = bpy.data.objects.new(f"VENDOR_{nm}_hair", vhr[nm]); coll.objects.link(hr_); hr_.matrix_world = T(x, y, .0) @ Rz(h)
     fixed("clear", 11.08, 3.08, -80); fixed("dark", 12.18, 3.10, -104)
     # far stall queue: two hoods, then one umbrella clear of the menu board; between them the stall mirrors in the road
-    fixed("olive_pack", -5.92, 10.80, 66, None, .97); fixed("black_pack", -4.98, 10.76, 112); fixed("coat_olive", -4.02, 10.84, 126, "umb_plaid_b", .98, tilt=(.07, -.09), lift=-.05)
+    fixed("olive_pack", -5.92, 10.80, 66, None, .97); fixed("black_pack", -4.98, 10.76, 112); fixed("clear_pack", -4.02, 10.84, 126, "umb_plaid_b", .98, tilt=(.07, -.09), lift=-.05, grip=GRIP)
     fixed("navy", -8.32, 11.02, 38, "umb_black", 1.02, False, (.057, -.047), tilt=(-.02, .09), spin=.5, grip=(.150, .150))      # tipped to the shops, inside the kerb, a flat of its hem to the next canopy; `room` and `spin` leave the dice for the crowd below as they were
     # far-side foot traffic: one file at one pace, so spacing never changes
     x = -30.0
@@ -896,6 +941,13 @@ def build(coll):
     ks = ("navy", "olive_pack", "clear", "clear_pack", "dark", "coat_olive", "black_pack")
     us = ("umb_black", None, "umb_clear", None, "umb_plaid_b", None, "umb_plaid")
 
+    SLOT = (-2.0, 13.5, -.4, 18.0)                            # the wet middle of the alley mouth, which Shot 01 looks down: whoever is drawn there waits by the nearer wall instead
+
+    def aside(x, y, umb):                                    # after his place was taken: nobody else's changes for it. A canopy keeps a hand clear of the shop awnings
+        if not (SLOT[0] <= x <= SLOT[2] and SLOT[1] <= y <= SLOT[3]):
+            return 0.0, 0.0
+        return min((-2.27, -.33) if umb else (-2.40, -.20), key=lambda q: abs(q - x)) - x, 0.0
+
     def crowd(x, y, h, jx=.5, jy=.35):
         k, u = ks[r.randrange(7)], us[r.randrange(7)]
         for n_ in range(500):
@@ -904,7 +956,8 @@ def build(coll):
             if n_ == 250:
                 u = None
             if clear(still(px, py), bool(u)):
-                return fixed(k, px, py, h + r.uniform(-14, 14), u, r.uniform(.94, 1.04))
+                to = aside(px, py, bool(u))
+                return fixed(k, px, py, h + r.uniform(-14, 14), u, r.uniform(.94, 1.04), nudge=to, grip=(.168, .168) if any(to) else SHAFT)      # at the mouth of the alley the pole is held well off the face
     for i in range(9):                                       # waiting along the far kerb and at the dispensary
         crowd(1.2 + i * .85, 11.35, r.choice((86, 94, 170, 10)), .4, .30)
     for x, y, h in ((-7.9, 11.3, 60), (-9.0, 11.6, 100), (-10.3, 11.4, 84), (-12.0, 11.6, 95), (-13.6, 11.5, 90)):
@@ -920,4 +973,5 @@ def build(coll):
     # and the three under their canopies before the Golden Dragon, in the slot kept free above. They come last, so nobody else moves
     for k, x, h, u, tl, sp in (("coat_olive", 8.50, 268, "umb_black", (.02, -.08), 9), ("clear", 9.38, 92, None, None, None), ("dark", 10.24, 272, "umb_clear", (-.02, -.08), 31)):
         fixed(k, x, 11.32, h, u, .98, tilt=tl, spin=sp)
+    keep_shared()
     cloth.prune()

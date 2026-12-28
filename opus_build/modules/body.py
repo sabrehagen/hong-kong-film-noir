@@ -159,7 +159,9 @@ def boot(side):
 
 
 NA, NZ = 132, 224                                         # columns round the leg, rows up it
-CUFF = {-1: .214, 1: .170}                                # hem height at rest: both boots show laces, tongue and collar
+FIT = {-1: .214, 1: .170}                                 # hem height each leg is cut, fitted and gridded at
+CUFF = {-1: .234, 1: .170}                                # where the hem hangs: the left one has ridden up, so both boots show laces, tongue and collar
+RIDE = {-1: (.058, .075), 1: (.010, .010)}                # how far the hem is dragged back on the ankle: as fitted, as worn
 KNEE = .52                                                # rest-pose knee height above the sole
 
 
@@ -169,7 +171,7 @@ def denim(g, side):
     and the UVs of the scan, corner by corner."""
     from mathutils.bvhtree import BVHTree
     V, F, U = garments.leg(-side, {"asian-male-young": .9})
-    z0, z1 = CUFF[side], .99
+    z0, z1 = FIT[side], .99
     h = V[:, 2]
     z = np.interp(h, (0, .5, 1.0), (z0, KNEE, .985))
     x, y = -V[:, 1], V[:, 0].copy()
@@ -196,7 +198,7 @@ def denim(g, side):
     rn = rn + .0030 * np.exp(-((up_ - .058) / .030) ** 2) * (.62 + .38 * np.sin(a)) * (np.sin(up_ * 2 * np.pi / .029 + 1.5 * np.sin(a * 2 + side) + .7 * np.sin(a * 3 - 1.1 * side)) + .35 * np.sin(up_ * 2 * np.pi / .017 - 2.1 * np.sin(a + .6 * side)))
     x, y = x * rn / np.maximum(rr, 1e-6), y * rn / np.maximum(rr, 1e-6)
     t = (z - z0) / (z1 - z0)
-    yc = lambda z, t: .050 + .018 * t - (.058 if side < 0 else .010) * np.exp(-((z - z0) / .10) ** 2) + (.0125 if side < 0 else .0085) * ankle(z)      # the hem rides back on the ankle, clear of the laces; what is taken in comes off the back and the sides
+    yc = lambda z, t: .050 + .018 * t - RIDE[side][0] * np.exp(-((z - z0) / .10) ** 2) + (.0125 if side < 0 else .0085) * ankle(z)      # the hem rides back on the ankle, clear of the laces; what is taken in comes off the back and the sides
     P = np.column_stack([x, y + yc(z, t), z + .006 * np.sin(np.arctan2(y, x) * 2 + side) * (1 - t) ** 5])
     a = np.arctan2(P[:, 1] - yc(z, t), P[:, 0])
     # where the two legs were one garment the cut edges are laid down on the leg's own smooth shape, and a gusset lies just under them
@@ -225,6 +227,10 @@ def denim(g, side):
     m_ = np.clip((np.cos(a) * -side + .05) / .25, 0, 1) * np.clip((z - .57) / .08, 0, 1)
     k_ = 1 + m_ * (np.minimum(lim, rr) / np.maximum(rr, 1e-6) - 1)
     P[:, 0] *= k_; P[:, 1] = yc(z, t) + (P[:, 1] - yc(z, t)) * k_
+    if CUFF[side] != z0:                                      # the hem rides up and back from where it was fitted; from the knee up not one point moves
+        w_ = np.clip((KNEE - P[:, 2]) / (KNEE - z0), 0, 1); w_ = w_ * w_ * (3 - 2 * w_)
+        back = (RIDE[side][1] - RIDE[side][0]) * np.exp(-(np.maximum(P[:, 2] - z0, 0) / .10) ** 2)
+        P[:, 1] -= back * w_; P[:, 2] += (CUFF[side] - z0) * w_
     metric = []
     for f in F:                                               # twill runs true: metres round the leg and up it, never torn at the back seam
         q = np.array([a[i] for i in f]); q = q[0] + np.remainder(q - q[0] + np.pi, 2 * np.pi) - np.pi
@@ -248,7 +254,7 @@ def pocket(g, P, side, z0_, z1_, seed):
     """Bellows cargo pocket on the outseam: pleated bag with a box pleat, bartacks, and a square flap whose
     corners curl. Everything is laid on the cloth, so it takes the leg's own folds."""
     n, m = P.shape[:2]
-    J = lambda z: int(round((z - CUFF[side]) / (.99 - CUFF[side]) * (m - 1)))
+    J = lambda z: int(round((z - FIT[side]) / (.99 - FIT[side]) * (m - 1)))
     c = int(round((.085 if side > 0 else .5 - .085) * n))     # a hand above the knee, on the outseam
     tw, st = M("twill"), M("stitch")
     ctr = P.mean(0)
