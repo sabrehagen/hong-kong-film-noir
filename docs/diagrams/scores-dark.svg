@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 446" width="880" height="446" role="img" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title>Line chart of visual and technical judge scores for rounds R0 to R14. Scores rose to 8.78 visual and 9.64 technical by R8, fell to 7.73 and 8.78 when the same build was re-scored by stricter judges, and have climbed back to 8.54 and 9.42 by R14. The release gate is 9.50 on both.</title>
+<rect width="880" height="446" fill="#0d1117"/>
+<text x="24.0" y="30.0" font-size="17" font-weight="600" fill="#efefef" text-anchor="start">Judge scores by round</text>
+<text x="24.0" y="52.0" font-size="13" font-weight="400" fill="#9c9c9c" text-anchor="start">Mean of the judge panel, out of 10. A round can only be released when both lines reach 9.50.</text>
+<path d="M24.0 80.0 L42.0 80.0" fill="none" stroke="#338ced" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="33.0" cy="80.0" r="4" fill="#338ced" stroke="#0d1117" stroke-width="2.0"/>
+<text x="50.0" y="84.5" font-size="12.5" font-weight="400" fill="#9c9c9c" text-anchor="start">Visual: how real the frames look</text>
+<path d="M286.0 80.0 L304.0 80.0" fill="none" stroke="#e76624" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="295.0" cy="80.0" r="4" fill="#e76624" stroke="#0d1117" stroke-width="2.0"/>
+<text x="312.0" y="84.5" font-size="12.5" font-weight="400" fill="#9c9c9c" text-anchor="start">Technical: how sound the Blender build is</text>
+<path d="M44.0 386.0 L744.0 386.0" fill="none" stroke="#474f5c" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="36.0" y="390.0" font-size="12" font-weight="400" fill="#9c9c9c" text-anchor="end">7</text>
+<path d="M44.0 299.3 L744.0 299.3" fill="none" stroke="#262c36" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="36.0" y="303.3" font-size="12" font-weight="400" fill="#9c9c9c" text-anchor="end">8</text>
+<path d="M44.0 212.7 L744.0 212.7" fill="none" stroke="#262c36" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="36.0" y="216.7" font-size="12" font-weight="400" fill="#9c9c9c" text-anchor="end">9</text>
+<path d="M44.0 126.0 L744.0 126.0" fill="none" stroke="#262c36" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="36.0" y="130.0" font-size="12" font-weight="400" fill="#9c9c9c" text-anchor="end">10</text>
+<path d="M438.8 112.0 L438.8 386.0" fill="none" stroke="#474f5c" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="241.4" y="114.0" font-size="12" font-weight="400" fill="#9c9c9c" text-anchor="middle">Judges on lower reasoning tiers</text>
+<text x="591.4" y="114.0" font-size="12" font-weight="400" fill="#9c9c9c" text-anchor="middle">Same judges on their top tier</text>
+<path d="M44.0 169.3 L744.0 169.3" fill="none" stroke="#9c9c9c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4"/>
+<text x="754.0" y="162.3" font-size="12" font-weight="400" fill="#9c9c9c" text-anchor="start">Release gate 9.50</text>
+<text x="58.0" y="404.0" font-size="11.5" font-weight="400" fill="#9c9c9c" text-anchor="middle">R0</text>
+<text x="102.8" y="404.0" font-size="11.5" font-weight="400" fill="#9c9c9c" text-anchor="middle">R1</text>
+<text x="147.6" y="404.0" font-size="11.5" font-weight="400" fill="#9c9c9c" text-anchor="middle">R2</text>
+<text x="192.4" y="404.0" font-size="11.5" font-weight="400" fill="#9c9c9c" text-anchor="middle">R3</text>
+<text x="237.2" y="404.0" font-size="11.5" font-weight="400" fill="#9c9c9c" text-anchor="middle">R4</text>
+<text x="282.0" y="404.0" font-size="11.5" font-weight="400" fill="#9c9c9c" text-anchor="middle">R5</text>
+<text x="326.8" y="404.0" font-size="11.5" font-weight="400" fill="#9c9c9c" text-anchor="middle">R6</text>
+<text x="371.6" y="404.0" font-size="11.5" font-weight="400" fill="#9c9c9c" text-anchor="middle">R7</text>
+<text x="416.4" y="404.0" font-size="11.5" font-weight="400" fill="#9c9c9c" text-anchor="middle">R8</text>
+<text x="461.2" y="404.0" font-size="11.5" font-weight="400" fill="#9c9c9c" text-anchor="middle">R8</text>
+<text x="506.0" y="404.0" font-size="11.5" font-weight="400" fill="#9c9c9c" text-anchor="middle">R9</text>
+<text x="550.8" y="404.0" font-size="11.5" font-weight="400" fill="#9c9c9c" text-anchor="middle">R10</text>
+<text x="595.6" y="404.0" font-size="11.5" font-weight="400" fill="#9c9c9c" text-anchor="middle">R11</text>
+<text x="640.4" y="404.0" font-size="11.5" font-weight="400" fill="#9c9c9c" text-anchor="middle">R12</text>
+<text x="685.2" y="404.0" font-size="11.5" font-weight="400" fill="#9c9c9c" text-anchor="middle">R13</text>
+<text x="730.0" y="404.0" font-size="11.5" font-weight="400" fill="#9c9c9c" text-anchor="middle">R14</text>
+<text x="461.2" y="418.0" font-size="11.5" font-weight="400" fill="#9c9c9c" text-anchor="middle">re-scored</text>
+<path d="M58.0 358.3 L102.8 334.0 L147.6 304.5 L192.4 300.2 L237.2 328.8 L282.0 292.4 L326.8 263.8 L371.6 244.7 L416.4 231.7" fill="none" stroke="#338ced" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M461.2 322.7 L506.0 305.4 L550.8 292.4 L595.6 290.7 L640.4 279.4 L685.2 267.3 L730.0 252.5" fill="none" stroke="#338ced" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="58.0" cy="358.3" r="4" fill="#338ced" stroke="#0d1117" stroke-width="2.0"/>
+<circle cx="102.8" cy="334.0" r="4" fill="#338ced" stroke="#0d1117" stroke-width="2.0"/>
+<circle cx="147.6" cy="304.5" r="4" fill="#338ced" stroke="#0d1117" stroke-width="2.0"/>
+<circle cx="192.4" cy="300.2" r="4" fill="#338ced" stroke="#0d1117" stroke-width="2.0"/>
+<circle cx="237.2" cy="328.8" r="4" fill="#338ced" stroke="#0d1117" stroke-width="2.0"/>
+<circle cx="282.0" cy="292.4" r="4" fill="#338ced" stroke="#0d1117" stroke-width="2.0"/>
+<circle cx="326.8" cy="263.8" r="4" fill="#338ced" stroke="#0d1117" stroke-width="2.0"/>
+<circle cx="371.6" cy="244.7" r="4" fill="#338ced" stroke="#0d1117" stroke-width="2.0"/>
+<circle cx="416.4" cy="231.7" r="4" fill="#338ced" stroke="#0d1117" stroke-width="2.0"/>
+<circle cx="461.2" cy="322.7" r="4" fill="#338ced" stroke="#0d1117" stroke-width="2.0"/>
+<circle cx="506.0" cy="305.4" r="4" fill="#338ced" stroke="#0d1117" stroke-width="2.0"/>
+<circle cx="550.8" cy="292.4" r="4" fill="#338ced" stroke="#0d1117" stroke-width="2.0"/>
+<circle cx="595.6" cy="290.7" r="4" fill="#338ced" stroke="#0d1117" stroke-width="2.0"/>
+<circle cx="640.4" cy="279.4" r="4" fill="#338ced" stroke="#0d1117" stroke-width="2.0"/>
+<circle cx="685.2" cy="267.3" r="4" fill="#338ced" stroke="#0d1117" stroke-width="2.0"/>
+<circle cx="730.0" cy="252.5" r="4" fill="#338ced" stroke="#0d1117" stroke-width="2.0"/>
+<path d="M58.0 210.1 L102.8 179.7 L147.6 175.4 L192.4 160.7 L237.2 165.0 L282.0 154.6 L326.8 159.8 L371.6 160.7 L416.4 157.2" fill="none" stroke="#e76624" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M461.2 231.7 L506.0 215.3 L550.8 197.1 L595.6 191.0 L640.4 185.8 L685.2 178.9 L730.0 176.3" fill="none" stroke="#e76624" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="58.0" cy="210.1" r="4" fill="#e76624" stroke="#0d1117" stroke-width="2.0"/>
+<circle cx="102.8" cy="179.7" r="4" fill="#e76624" stroke="#0d1117" stroke-width="2.0"/>
+<circle cx="147.6" cy="175.4" r="4" fill="#e76624" stroke="#0d1117" stroke-width="2.0"/>
+<circle cx="192.4" cy="160.7" r="4" fill="#e76624" stroke="#0d1117" stroke-width="2.0"/>
+<circle cx="237.2" cy="165.0" r="4" fill="#e76624" stroke="#0d1117" stroke-width="2.0"/>
+<circle cx="282.0" cy="154.6" r="4" fill="#e76624" stroke="#0d1117" stroke-width="2.0"/>
+<circle cx="326.8" cy="159.8" r="4" fill="#e76624" stroke="#0d1117" stroke-width="2.0"/>
+<circle cx="371.6" cy="160.7" r="4" fill="#e76624" stroke="#0d1117" stroke-width="2.0"/>
+<circle cx="416.4" cy="157.2" r="4" fill="#e76624" stroke="#0d1117" stroke-width="2.0"/>
+<circle cx="461.2" cy="231.7" r="4" fill="#e76624" stroke="#0d1117" stroke-width="2.0"/>
+<circle cx="506.0" cy="215.3" r="4" fill="#e76624" stroke="#0d1117" stroke-width="2.0"/>
+<circle cx="550.8" cy="197.1" r="4" fill="#e76624" stroke="#0d1117" stroke-width="2.0"/>
+<circle cx="595.6" cy="191.0" r="4" fill="#e76624" stroke="#0d1117" stroke-width="2.0"/>
+<circle cx="640.4" cy="185.8" r="4" fill="#e76624" stroke="#0d1117" stroke-width="2.0"/>
+<circle cx="685.2" cy="178.9" r="4" fill="#e76624" stroke="#0d1117" stroke-width="2.0"/>
+<circle cx="730.0" cy="176.3" r="4" fill="#e76624" stroke="#0d1117" stroke-width="2.0"/>
+<text x="754.0" y="256.5" font-size="12.5" font-weight="600" fill="#efefef" text-anchor="start">Visual 8.54</text>
+<text x="754.0" y="193.3" font-size="12.5" font-weight="600" fill="#efefef" text-anchor="start">Technical 9.42</text>
+<text x="416.4" y="221.7" font-size="12" font-weight="600" fill="#efefef" text-anchor="middle">8.78</text>
+<text x="416.4" y="147.2" font-size="12" font-weight="600" fill="#efefef" text-anchor="middle">9.64</text>
+<text x="461.2" y="342.7" font-size="12" font-weight="600" fill="#efefef" text-anchor="middle">7.73</text>
+<text x="461.2" y="251.7" font-size="12" font-weight="600" fill="#efefef" text-anchor="middle">8.78</text>
+</svg>
