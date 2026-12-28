@@ -45,11 +45,11 @@ LIGHTS = [
     ("neon_seafood", "AREA", (1.98, 11.62, 4.36), (.6, 8.2, 0), 46, (1, .045, .030), (3.6, .9), dict(spread=165, diffuse_only=True)),
     ("neon_mingwah", "AREA", D(.38, .42, 3.10), D(.36, .0, 3.16), 2.0, (1, .012, .008), (.80, .24), dict(spread=128)),      # what the sign throws back on the wet tiles behind its bracket, wide enough to die away down the wall instead of stopping at a line. It hangs behind the board, square to the wall and clear of the slanting case, and over the lintel: nothing of it reaches the cheek of the porch or the doorway
     # #408
-    ("goose", "POINT", D(1.70, .36, 2.20), None, 48, (1, .47, .145), .05, {}),
+    ("goose", "POINT", D(1.70, .36, 2.20), None, 42, (1, .47, .145), .05, {}),
     ("lantern", "POINT", D(1.32, -.165, 2.32), None, 10, TUNG, .05, {}),
     # inside #408: every lamp has its fixture in modules/interior.py
     ("foyer_sconce", "POINT", H(W.HALL_X[1] - .225, 1.81, 1.605), None, 12, (1, .57, .235), .075, {}),
-    ("foyer_bowl", "POINT", H(.36, 1.95, 2.16), None, 38, (1, .575, .215), .11, {}),
+    ("foyer_bowl", "POINT", H(.36, 1.95, 2.16), None, 48, (1, .575, .215), .11, {}),
     ("foyer_right", "AREA", H(-1.36, 1.35, 2.50), H(-1.72, .46, 1.50), 5.0, (1, .60, .25), (.20, .20), dict(spread=85)),      # bulkhead over the wide side of the foyer, turned to the wall with the fu on it: shut off from the hall while the partition stands
     ("corridor_a", "POINT", H(*W.corridor(1.9), 2.26), None, 16, (1, .48, .13), .10, {}),
     ("corridor_b", "POINT", H(*W.corridor(4.2), 2.26), None, 50, (1, .48, .13), .10, {}),

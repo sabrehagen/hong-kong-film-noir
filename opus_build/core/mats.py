@@ -684,7 +684,7 @@ def build_ground():
     # pixel only melt every sign into one tan bloom; stones two or three pixels wide leave it in splinters, all the way up the street
     n7 = closeup(k, 11.0, 7.0)
     east = k.step(x, 1.6, 3.2)                                # under the gold sign of the cafe (f1150) the stones stand rougher than before #408: its new glass is half as bright again, and has to come back as sparks, not as a sheet
-    stir = k.mul(k.mul(off, k.lerp(sheet, 1.0, .45)), k.lerp(east, .40, .92))
+    stir = k.mul(k.mul(off, k.lerp(sheet, 1.0, .45)), k.lerp(east, .15, .92))
     cn = tilted(k, cn, facets(k, k.map(p, (.44, 1, 1)), 108, 30), k.mul(n7, stir))
     cn = tilted(k, cn, facets(k, k.map(p, (.32, 1, 1)), 42, 26), k.mul(k.sub(1.0, n7), stir))
     film_ = k.step(k.add(k.mul(k.noise(p, 2.1, 5, .64), .7), k.mul(k.noise(p, 11, 4, .6), .3)), .30, .56)
@@ -709,8 +709,8 @@ def build_ground():
     away = closeup(k, 6.5, 10.0)                              # no pool in this rain is one mirror: gusts and drops keep beating islands of it rough, so a sign lies in it in pieces. Again nothing within 2.4 m
     east = k.step(k.xyz(p)[0], 1.6, 3.2)                      # as on the asphalt round it
     beat = k.mul(closeup(k, 2.4, 4.4), k.step(k.add(k.add(k.mul(k.noise(k.map(p, (.62, 1, 1)), 4.4, 3, .55, .5), .72), k.mul(k.noise(p, 15, 3, .6), .28)), k.add(k.mul(away, .06), k.mul(east, .020))), .520, .567))
-    n = tilted(k, n, facets(k, k.map(p, (.40, 1, 1)), 70, 22), k.mul(beat, k.mul(k.lerp(away, .95, 1.12), k.lerp(east, .50, 1.0))))
-    gl = k.n("ShaderNodeBsdfAnisotropic", {"Color": (1, 1, 1, 1), "Roughness": k.lerp(beat, k.lerp(cl, .030, .065), .080), "Normal": n})
+    n = tilted(k, n, facets(k, k.map(p, (.40, 1, 1)), 70, 22), k.mul(beat, k.mul(k.lerp(away, .95, 1.12), k.lerp(east, .15, 1.0))))
+    gl = k.n("ShaderNodeBsdfAnisotropic", {"Color": (1, 1, 1, 1), "Roughness": k.lerp(k.mul(beat, k.lerp(east, .30, 1.0)), k.lerp(cl, .030, .065), .080), "Normal": n})
     tr = k.n("ShaderNodeBsdfTransparent", {"Color": (.80, .80, .78, 1)})
     out(k, k.n("ShaderNodeMixShader", {0: k.n("ShaderNodeFresnel", {"IOR": k.lerp(cl, 1.36, 1.340), "Normal": n}), 1: tr, 2: gl}))
 
@@ -1139,7 +1139,7 @@ def build_lights_mats():
     emit("tube_cool", (.86, 1, .92), 16)
     emit("tube_warm", (1, .80, .50), 14); emit("lamp_diffuser", (1, .84, .60), 1.9)
     # glass tubing: a hot, paler column of gas inside a jacket that saturates towards its edge and still mirrors the street
-    for nm, core, rim, hi, lo, dirt in (("neon_red", (1, .0440, .0168), (1, .0062, .0035), 46.0, 22.0, .52), ("neon_red_sea", (1, .0315, .0120), (1, .0062, .0035), 46.0, 22.0, .55),      # the hero sign's own gas, a shade deeper: its crimson is measured at f906 (checks/report.py)
+    for nm, core, rim, hi, lo, dirt in (("neon_red", (1, .0440, .0168), (1, .0062, .0035), 46.0, 22.0, .52), ("neon_red_sea", (1, .0400, .0158), (1, .0062, .0035), 46.0, 22.0, .52),      # the hero sign's own gas, a shade deeper: its crimson is measured at f906 (checks/report.py)
                                         ("neon_green", (.28, 1, .46), (.004, 1, .090), 8.8, 1.2, .80), ("neon_gold", (1, .64, .22), (1, .34, .038), 38.0, 19.0, .48),
                                         ("neon_bat", (1, .048, .026), (1, .0105, .0055), 26.0, 12.0, .45), ("neon_coin", (1, .60, .20), (1, .38, .05), 7.5, 3.0, .75),
                                         ("neon_green_gourd", (.12, 1, .30), (.004, 1, .07), 10.0, 1.8, .75)):      # the pawnbroker's gourd has its own green: the border of the big seafood sign is not to be touched
