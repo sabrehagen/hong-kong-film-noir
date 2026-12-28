@@ -143,7 +143,10 @@ def round_time(theme):
     for i, (name, share) in enumerate(parts):
         w = full * share / 100
         f.rect(x, 70, w - 2, 28, t["series"][i], 4)
-        f.text(x + 9, 88.5, f"{share}%", 13, t["on"][i], weight=600)
+        if w >= 60:                                           # a block too narrow for its figure names it in the legend instead
+            f.text(x + 9, 88.5, f"{share}%", 13, t["on"][i], weight=600)
+        else:
+            name = f"{name} {share}%"
         x += w
         f.rect(lx, 113, 10, 10, t["series"][i], 2)
         f.text(lx + 16, 122.5, name, 12.5, t["ink2"])
@@ -152,7 +155,7 @@ def round_time(theme):
 
 
 def pipeline(theme):
-    f = Fig(theme, 574, "From Python to film",
+    f = Fig(theme, 590, "From Python to film",
             "One command runs every stage. Nothing is edited by hand in the Blender interface.",
             "Flow diagram of the build: paint the artwork, build the Blender libraries, assemble the master scene, "
             "then render on the GPUs while the audit runs on the CPUs, then grade and report, then mix the soundtrack.")

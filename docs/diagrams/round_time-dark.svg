@@ -16,7 +16,6 @@
 <rect x="456.8" y="113.0" width="10.0" height="10.0" rx="2" fill="#00a888"/>
 <text x="472.8" y="122.5" font-size="12.5" font-weight="400" fill="#9c9c9c" text-anchor="start">Blind judge panel</text>
 <rect x="822.7" y="70.0" width="31.3" height="28.0" rx="4" fill="#d28e05"/>
-<text x="831.7" y="88.5" font-size="13" font-weight="600" fill="#ffffff" text-anchor="start">4%</text>
 <rect x="623.5" y="113.0" width="10.0" height="10.0" rx="2" fill="#d28e05"/>
-<text x="639.5" y="122.5" font-size="12.5" font-weight="400" fill="#9c9c9c" text-anchor="start">GPU rendering</text>
+<text x="639.5" y="122.5" font-size="12.5" font-weight="400" fill="#9c9c9c" text-anchor="start">GPU rendering 4%</text>
 </svg>
