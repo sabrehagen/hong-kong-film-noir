@@ -8,7 +8,7 @@ in linear light: the door, the traffic and the camera are wherever they are at t
 """
 import argparse, glob, json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from core import manifest, paths, world as W
+from core import manifest, paths, texcache, world as W
 
 RES, SPP, NX, NY = (320, 180), 288, 8, 5
 WINDOWS = {
@@ -18,6 +18,11 @@ WINDOWS = {
     f"porch_out_f{W.SETS[1][0]}-{W.SETS[1][1]}": W.SETS[1],
     f"guardrail_in_f{W.RAIL_IN[0]}-{W.RAIL_IN[1]}": W.RAIL_IN,
 }
+
+
+def proof_key():
+    """What this proof is a proof of: the scene, the code that measured it and the textures it was rendered from. OUT.json carries it, and so does every part of a sharded run."""
+    return dict(scene=manifest.scene(), code=manifest.code(["render/bounce.py", "render/assemble.py", "post/grade.py"]), texcache=texcache.policy_digest())
 
 
 def part_path(run, tag, f):
@@ -37,14 +42,19 @@ def format_move(tag, ends, moved):
     return "[bounce] " + tag + " " + " ".join(f"{k} mean {e['mean_stops']} worst {e['worst_tile_stops']} {e['worst_tile']}" for k, e in ends.items()) + " " + ",".join(moved)
 
 
+def part_faults(rec, tag, f, key):
+    """Why a part may not go into the proof: [] if it is of this window and frame, of this scene, code and texture cache, at this size and sample count."""
+    want = dict(key, tag=tag, frame=f, res=list(RES), spp=SPP)
+    return [f"{tag}:f{f} {k} {str(rec.get(k))[:16]} is not {str(v)[:16]}" for k, v in want.items() if rec.get(k) != v] + [f"{tag}:f{f} has no {k}" for k in ("end", "pieces") if not rec.get(k)]
+
+
 def build_moves(parts):
     moves = {}
     for tag, (f0, f1) in WINDOWS.items():
-        ends, moved = {}, None
-        for f in (f0, f1):
-            rec = parts[(tag, f)]
-            ends[f"f{f}"] = rec["end"]
-            moved = rec["pieces"]
+        ends = {f"f{f}": parts[(tag, f)]["end"] for f in (f0, f1)}
+        moved = parts[(tag, f0)]["pieces"]
+        if moved != parts[(tag, f1)]["pieces"]:               # the two ends must speak of one and the same change
+            raise RuntimeError(f"bounce: {tag} moves {moved} at f{f0} but {parts[(tag, f1)]['pieces']} at f{f1}")
         moves[tag] = dict(
             ends=ends,
             pieces=moved,
@@ -60,24 +70,24 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("out")
     ap.add_argument("--run", help="shared queue run ID: claim and render (window, frame) pairs into publish/.bounce.*")
-    ap.add_argument("--check", action="store_true", help="exit 0 if OUT.json already matches scene and code")
+    ap.add_argument("--check", action="store_true", help="exit 0 if OUT.json already matches scene, code and texture cache")
     ap.add_argument("--merge", help="merge completed --run parts into OUT.json and clean up scratch files")
     a = ap.parse_args(argv)
 
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
-    key = dict(scene=manifest.scene(), code=manifest.code(["render/bounce.py", "render/assemble.py", "post/grade.py"]))
+    key = proof_key()
     old = manifest.load(a.out)
     up_to_date = all(old.get(k) == v for k, v in key.items())
 
     if a.check:
         if up_to_date:
-            print("[skip] bounce proof matches scene and code", flush=True)
+            print("[skip] bounce proof matches scene, code and texture cache", flush=True)
             sys.exit(0)
         sys.exit(1)
 
     if a.merge:
         if up_to_date:
-            print("[skip] bounce proof matches scene and code", flush=True)
+            print("[skip] bounce proof matches scene, code and texture cache", flush=True)
             for p in glob.glob(f"{paths.PUBLISH}/.bounce.{a.merge}.*"):
                 try:
                     os.remove(p)
@@ -94,6 +104,9 @@ def main():
                     parts[(tag, f)] = json.load(open(pp))
         if missing:
             raise RuntimeError(f"bounce merge missing {len(missing)} parts: {missing}")
+        odd = [q for (tag, f), rec in parts.items() for q in part_faults(rec, tag, f, key)]
+        if odd:
+            raise RuntimeError(f"bounce merge refuses {len(odd)} mismatches: {odd[:6]}")
         moves = build_moves(parts)
         manifest.dump(a.out, dict(key, moves=moves, res=list(RES), spp=SPP))
         for p in glob.glob(f"{paths.PUBLISH}/.bounce.{a.merge}.*"):
@@ -104,12 +117,11 @@ def main():
         sys.exit(0)
 
     if up_to_date:
-        print("[skip] bounce proof matches scene and code", flush=True)
+        print("[skip] bounce proof matches scene, code and texture cache", flush=True)
         sys.exit(0)
 
     import bpy
     import numpy as np
-    from core import texcache
     from post.grade import LUM, read
     from render.assemble import open_master, settings
     from render.shoot import device
@@ -169,7 +181,7 @@ def main():
                 if not claim_job(a.run, tag, f):
                     continue
                 end, moved = measure(tag, f0, f1, f)
-                manifest.dump(part_path(a.run, tag, f), dict(tag=tag, frame=f, end=end, pieces=moved))
+                manifest.dump(part_path(a.run, tag, f), dict(key, tag=tag, frame=f, res=list(RES), spp=SPP, end=end, pieces=moved))
                 print(f"[bounce] {tag} f{f} mean {end['mean_stops']} worst {end['worst_tile_stops']} {end['worst_tile']}", flush=True)
     else:
         parts = {}

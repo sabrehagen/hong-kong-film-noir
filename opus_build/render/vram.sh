@@ -20,12 +20,25 @@ claim() {                                                     # reserve the card
   return 1
 }
 ours() { llmctl gpu status --json 2>/dev/null | python3 -c 'import json, sys; print(next((r["id"] for r in json.load(sys.stdin)["reservations"] if r["reason"] == sys.argv[1]), ""))' "${TOKEN:?}" 2>/dev/null || true; }      # id of the reservation that carries our token, if the gateway holds one
-unclaim() {                                                   # give back what carries our token and nothing else, and say so only once the gateway no longer lists it
-  local n
+gone() {                                                      # 0: the gateway has answered, in JSON that parses, with a list of reservations, and none of them carries our token. 1: one does. 2: no answer that could be trusted, which proves nothing
+  local out
+  out=$(llmctl gpu status --json 2>/dev/null) || return 2
+  python3 -c '
+import json, sys
+try:
+    held = json.load(sys.stdin)["reservations"]
+    why = [str(r["reason"]) for r in held] if isinstance(held, list) else None
+except Exception:
+    why = None
+sys.exit(2 if why is None else int(any(sys.argv[1] in w for w in why)))' "${TOKEN:?}" <<< "$out" 2>/dev/null
+}
+unclaim() {                                                   # give back what carries our token and nothing else, and say so only once the gateway itself no longer lists it
+  local n rc
   [ -n "${TOKEN:-}" ] || return 0
   for n in 1 2 3 4 5 6; do
-    RES=$(ours)
-    if [ -z "$RES" ] && llmctl gpu status --json >/dev/null 2>&1; then echo "[vram] reservation of $TOKEN released, models are being restored" >&2; unset HK_RESERVED; TOKEN=""; return 0; fi
+    rc=0; gone || rc=$?
+    if [ "$rc" -eq 0 ]; then echo "[vram] reservation of $TOKEN released, models are being restored" >&2; unset HK_RESERVED; RES=""; TOKEN=""; return 0; fi
+    RES=$(ours); RES=${RES:-${HK_RESERVED:-}}                  # no word from the gateway: ask for the one we were given, by its number
     [ -z "$RES" ] || llmctl gpu release "$RES" >/dev/null 2>&1 || true
     sleep 2
   done

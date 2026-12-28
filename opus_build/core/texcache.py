@@ -7,13 +7,15 @@ Measured in R15 at 256 samples, Shots 02 and 06: trousers and boots lose nothing
   blender -b --factory-startup -P core/texcache.py            convert what is missing or out of date, then check the lot
 
 Blender names a .tx after the path of its picture and tells by file dates when to make it again. Here every copy is tied to the sha256 of the picture it was made from (publish/.tx/made_from.json); audit.py holds all of them against the pictures on disk.
+Which pictures are read whole, how the others are converted and what is in the cache decide what a pixel looks like: policy_digest() is the fingerprint of all that, and every EXR, the light meter and the bounce proof carry it.
 """
-import collections, concurrent.futures as cf, json, os, subprocess, sys
+import collections, concurrent.futures as cf, hashlib, json, os, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from core import manifest, paths
 
 DIR = f"{paths.PUBLISH}/.tx"
 STAMP = f"{DIR}/made_from.json"
+MAKETX = ("--command", "maketx", "--cache-dir")                # what Blender is asked for, the folder follows
 
 
 WHOLE = ("denim_fabric_06_diff_4k.jpg", "denim_fabric_06_disp_4k.exr", "denim_fabric_06_displacement_4k.jpg", "denim_fabric_displacement_4k.jpg",      # the trousers of Shot 02
@@ -34,6 +36,21 @@ def pictures(whole=False):
                     got.add(p)
     with cf.ThreadPoolExecutor(16) as ex:
         return dict(zip(sorted(got), ex.map(manifest.sha, sorted(got))))
+
+
+def policy_digest():
+    """sha256 over what stands between a picture on disk and the texels a shader gets: this file, the list of pictures read whole, the conversion command and, once a cache has been built, what it was made from
+    and every copy in it by name and size. Without bpy, so any python may ask."""
+    rows = [f"code {manifest.sha(f'{paths.ROOT}/core/texcache.py')}", *(f"whole {n}" for n in sorted(WHOLE)), "maketx " + " ".join(MAKETX)]
+    if os.path.exists(STAMP):
+        rows += [f"from {os.path.relpath(p, paths.ROOT)} {h}" for p, h in sorted(manifest.load(STAMP).items())]
+        rows += [f"copy {f} {os.path.getsize(f'{DIR}/{f}')}" for f in sorted(os.listdir(DIR)) if f.endswith(".tx")]
+    return hashlib.sha256("\n".join(rows).encode()).hexdigest()
+
+
+def strays():
+    """Copies on disk of pictures that are to be read whole: Blender would use them without a word."""
+    return sorted(f for f in os.listdir(DIR) if f.endswith(".tx") and f.startswith(tuple(n + "." for n in WHOLE))) if os.path.isdir(DIR) else []
 
 
 def copies():
@@ -61,19 +78,17 @@ if __name__ == "__main__":
     open_master()
     os.makedirs(DIR, exist_ok=True)
     pics = pictures()
-    for f in os.listdir(DIR):                                 # a copy of one of those would be used
-        if f.endswith(".tx") and f.rsplit(".0-", 1)[0] in WHOLE:
-            os.remove(f"{DIR}/{f}")
+    for f in strays():
+        os.remove(f"{DIR}/{f}")
     old = stale(pics)
     if old:
         names = {os.path.basename(p) for p in old}
         for f in os.listdir(DIR):
             if f.endswith(".tx") and f.rsplit(".0-", 1)[0] in names:
                 os.remove(f"{DIR}/{f}")
-        subprocess.run([bpy.app.binary_path, "-b", "--factory-startup", MASTER, "--command", "maketx", "--cache-dir", DIR], check=True, stdout=subprocess.DEVNULL, env={**os.environ, "CUDA_VISIBLE_DEVICES": ""})
-        for f in os.listdir(DIR):
-            if f.endswith(".tx") and f.rsplit(".0-", 1)[0] in WHOLE:
-                os.remove(f"{DIR}/{f}")
+        subprocess.run([bpy.app.binary_path, "-b", "--factory-startup", MASTER, *MAKETX, DIR], check=True, stdout=subprocess.DEVNULL, env={**os.environ, "CUDA_VISIBLE_DEVICES": ""})
+        for f in strays():
+            os.remove(f"{DIR}/{f}")
         manifest.dump(STAMP, pics)
     left = stale(pics)
     if left:

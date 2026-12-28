@@ -5,14 +5,16 @@ painted on, and the sheet shows both exactly so: every tile is 384 x 280 pixels 
 against it after the sheet has been written (PNG, lossless; the JPEG beside it is for looking at).
 
   python3 checks/crops.py STILLS_DIR        writes surface_crops_1to1.png and .jpg
+  python3 checks/crops.py DIR --presharp OUT.json [--exr EXR_DIR]      only measures: DIR holds the same stills graded with post/grade.py --no-sharpen (render/final.sh presharp)
 
 Ratio: on pixels that belong to no edge (gradient of the 5x5 mean under EDGE levels per
 pixel), the RMS of luma minus its 5x5 mean, render over Gold. 1.0 = as much fine texture.
 """
-import glob, os, sys
+import argparse, glob, os, sys
 import cv2
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from core import manifest
 from core.paths import GOLD
 
 FULL, NATIVE, EDGE, TARGET = (1920, 1080), (1664, 936), 5.0, .88
@@ -92,9 +94,29 @@ def sheet(d, C):
         raise RuntimeError("a tile on the crop sheet is not the pixels it was cut from")
 
 
-if __name__ == "__main__":
-    d = sys.argv[1]
+def below(*tables):
+    return sorted(k for t in tables for k, v in t.items() if v < TARGET)
+
+
+def presharp(d, out, exr=None):
+    """The same ratios on stills the grade has not sharpened, with what they were made of: checks/report.py lays them beside those of the finished pictures."""
     F, C = ratios(d)
-    sheet(d, C)
-    print("[micro] frames", F)
-    print("[micro] surfaces", C)
+    made = {f: manifest.frame_stamp(f"{exr}/{f}").get("sha256") for f in sorted(os.listdir(exr)) if f.startswith("f") and f.endswith(".exr")} if exr else {}
+    manifest.dump(out, dict(target=TARGET, frames=F, surfaces=C, below_target=below(F, C), grade=manifest.code(manifest.GRADE_CODE), exr=made))
+    return F, C
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("dir")
+    ap.add_argument("--presharp", metavar="OUT.json", help="DIR holds unsharpened stills: write their ratios there and no sheet")
+    ap.add_argument("--exr", help="folder of the EXRs they were graded from")
+    a = ap.parse_args()
+    if a.presharp:
+        F, C = presharp(a.dir, a.presharp, a.exr)
+    else:
+        F, C = ratios(a.dir)
+        sheet(a.dir, C)
+    tag = "micro, not sharpened" if a.presharp else "micro"
+    print(f"[{tag}] frames", F)
+    print(f"[{tag}] surfaces", C)

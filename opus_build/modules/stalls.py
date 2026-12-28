@@ -2,12 +2,13 @@
 rack, menu boards, vendors' shelves, foam boxes and crates."""
 import math, random
 import numpy as np
+from mathutils import Vector
 from core import world as W
 from core.geo import Geo, T, Rx, Ry, Rz, S, inst
 from core.kit import Parts, place, sign
 from core.mats import M, printed
 from core.props import _load
-from modules.home import HM, flown
+from modules.home import HM, filament_bulb, flown
 
 HM_INV = HM.inverted()
 
@@ -74,11 +75,15 @@ def pot(g, x, y, z, r, h, fill, seed, n=60, spread=1.0):
         for lv in range(2 if fill == "siumai" else 1):
             for i in range(-4, 5):
                 for j in range(-4, 5):
-                    px, py = i * .042 + lv * .02, j * .042
+                    px, py = i * .042 + lv * .02 + .010 * (j % 2), j * .040
                     if math.hypot(px, py) < r * .86 - lv * .05:
-                        k = .019
-                        g.lathe([(.0001, 0), (k * .86, 0), (k * 1.04, .012), (k * 1.08, .022), (k * .98, .032), (k * .80, .0355), (k * .55, .034), (.0001, .036)], M("siumai"), 16, T(x + px, y + py, z + h * .74 + lv * .036))
-                        g.lathe([(.0001, .0055), (.0045, .0035), (.0060, 0), (.0001, -.002)], M("charsiu"), 10, T(x + px, y + py, z + h * .74 + lv * .036 + .036))      # a dab of crab roe
+                        k = .019 * rr.uniform(.90, 1.07)
+                        m = T(x + px + rr.uniform(-.0035, .0035), y + py + rr.uniform(-.0035, .0035), z + h * .74 + lv * .036 + rr.uniform(-.003, .003)) @ Rz(rr.uniform(0, 360)) @ Rx(rr.uniform(-11, 11))
+                        if lv and (py < -.35 * r or rr.random() < .12):      # sold, from the hawker's side inwards
+                            continue
+                        P = [[(q * k * (1 + .07 * w * math.sin(7 * a + 1.3 * i)) * math.cos(a), q * k * (1 + .07 * w * math.sin(7 * a + 1.3 * i)) * math.sin(a), zz) for q, zz, w in ((.0001, 0, 0), (.86, 0, .2), (1.04, .012, .5), (1.08, .022, 1), (1.00, .0315, 1), (.82, .0350, .7), (.55, .0335, .3), (.0001, .036, 0))] for a in np.linspace(0, 2 * math.pi, 19)]
+                        g.grid(P, M("siumai"), M=m, flip=True)      # pleated by hand, no two pinched alike
+                        g.lathe([(.0001, .0055), (.0045, .0035), (.0060, 0), (.0001, -.002)], M("charsiu"), 10, m @ T(rr.uniform(-.003, .003), rr.uniform(-.003, .003), .036))      # a dab of crab roe
 
 
 KIND = {"crate_red": "plastic_crate_02", "crate_green": "plastic_crate_03", "crate_blue": "plastic_crate_03"}
@@ -132,14 +137,18 @@ def foam(g, x, y, z, L, D, H, rz=0, label=None, lid=True, seed=0, tilt=0):
     lm, lu = printed(label) if label else (None, None)
     if tilt:
         g.box((0, -D / 2 + .05, -math.tan(math.radians(tilt)) * D * .45), (L * .8, .08, .06), M("wood_dark"), m, bev=.006)
-    g.box((0, 0, H * .42), (L, D, H * .84), c, m, bev=.014)
+    def eps(at, size, r0, r1, s_):
+        """A block of beads that has been thrown about the market for years: arrises rubbed round, bites out of the rim."""
+        for P, fl in Geo.worn_faces(at, size, seed * 7 + s_, r0, r1, .021):
+            g.grid(P, c, M=m, flip=fl)
+    eps((0, 0, H * .42), (L, D, H * .84), .009, .022, 1)
     if lid:
-        g.box((0, 0, H * .90), (L + .024, D + .024, H * .20), c, m, bev=.016)
+        eps((0, 0, H * .90), (L + .024, D + .024, H * .20), .010, .036, 2)
     else:
         for sx in (-1, 1):
-            g.box((sx * (L / 2 - .02), 0, H * .90), (.04, D, H * .16), c, m, bev=.01)
+            eps((sx * (L / 2 - .02), 0, H * .90), (.04, D - .001, H * .16), .006, .020, 3 + sx)
         for sy in (-1, 1):
-            g.box((0, sy * (D / 2 - .02), H * .90), (L, .04, H * .16), c, m, bev=.01)
+            eps((0, sy * (D / 2 - .02), H * .90), (L - .001, .04, H * .16), .006, .020, 6 + sy)
         g.box((0, 0, H * .87), (L - .08, D - .08, .03), M("ice"), m, bev=.01)
         for i in range(210):                                  # crushed ice: sharp little shards, heaped at the edges
             a, b = r.uniform(-.44, .44) * L, r.uniform(-.42, .42) * D
@@ -166,9 +175,9 @@ def foam(g, x, y, z, L, D, H, rz=0, label=None, lid=True, seed=0, tilt=0):
 
 
 def bulb(g, x, y, z, top, mat="bulb"):
-    g.cyl((x, y, z + .05), (x + .01, y, top), .0045, M("cable"), 5)
-    g.cyl((x, y, z + .035), (x, y, z + .10), .019, M("black_plastic"), 12)
-    g.lathe([(.013, .04), (.016, .024), (.025, .002), (.028, -.016), (.022, -.036), (.009, -.045), (.0001, -.046)], M(mat), 18, T(x, y, z))
+    q = math.sin(37 * x + 11 * y)                             # none of them hangs quite plumb, nor on a straight wire
+    g.tube([(x, y, z + .105), (x + .003 * q, y + .002, z + .105 + (top - z - .105) * .4), (x + .010, y, top)], .0042, M("cable"), 6)
+    filament_bulb(g, T(x, y, z) @ Rx(3.5 * q) @ Ry(2.5 * math.cos(29 * x + 7 * y)), mat)
 
 
 def cart(g, L=2.35, D=.68, H=.92, seed=0, posts=(-1, 1)):
@@ -240,28 +249,89 @@ def steamers(g, x, y, z, r, n, drum=True):
 
 
 def skewers(g, x, y, H, seed):
+    """Three tins that were never a set, bamboo sticks of every length in them, a few already threaded with fish balls."""
     st, r = M("stainless"), random.Random(seed)
-    for q in range(3):                                        # three tins of bamboo skewers, side by side
-        cx = x + (q - 1) * .098
-        g.lathe([(.0001, 0), (.044, 0), (.044, .11), (.042, .11), (.042, .01)], st, 16, T(cx, y, H))
-        for a in range(7):
-            t = r.uniform(0, 6.283)
-            g.cyl((cx + .008 * math.cos(t), y + .008 * math.sin(t), H + .02), (cx + .034 * math.cos(t), y + .034 * math.sin(t), H + .21 + .04 * r.random()), .0022, M("cardboard"), 4)
+    for q, (rr, hh, mt) in enumerate(((.044, .105, st), (.037, .128, M("steel_rust")), (.049, .088, M("enamel_cream")))):
+        cx, cy = x + (q - 1) * .098, y + (.010, -.012, .004)[q]
+        g.lathe([(.0001, 0), (rr, 0), (rr * 1.01, hh * .5), (rr, hh), (rr + .0022, hh + .0015), (rr - .002, hh), (rr - .002, .01)], mt, 20, T(cx, cy, H) @ Rx(r.uniform(-1.5, 1.5)))
+        for a in range((8, 6, 11)[q]):
+            t, l, w = r.uniform(0, 6.283), r.uniform(.165, .285), r.uniform(.55, .97)
+            f0, f1 = Vector((cx + .30 * rr * math.cos(t + 2), cy + .30 * rr * math.sin(t + 2), H + .012)), Vector((cx + (rr * w + .035 * (l - .15)) * math.cos(t), cy + (rr * w + .035 * (l - .15)) * math.sin(t), H + hh))
+            d = (f1 - f0).normalized()
+            g.cyl(f0, f0 + d * l, .0019, M("bamboo"), 5)
+            if (a + q) % 4 == 1:                              # three balls to a stick, pushed on any old how
+                k = r.uniform(.0125, .0160)
+                for n in range(2 + (a + q) % 3 % 2):
+                    e = f0 + d * (l - .012 - n * k * 1.75)
+                    g.lathe([(k * math.sin(v) + .0001, k * math.cos(v) * r.uniform(.90, 1.04)) for v in np.linspace(0, math.pi, 8)], M("fishball"), 12, T(*e))
+
+
+def egg_waffle(g, m, nx, nz, seed, curl=.0):
+    """One sheet of egg waffle as it comes out of the irons: hollow bubbles in rows, joined by a crisp web, some burst or left behind, the edge torn. Local XZ, bubbles towards -Y, `curl` 1/m about Z."""
+    r = np.random.default_rng(seed)
+    pc, sub = .0318, 7
+    cx, cz = (np.arange(nx) + .5) * pc, (np.arange(nz) + .5) * pc
+    rad = r.uniform(.0130, .0162, (nx, nz)); off = r.uniform(-.0016, .0016, (nx, nz, 2)); flat = r.random((nx, nz)) < .06
+    n, k = nx * sub + 1, nz * sub + 1
+    X, Z = np.meshgrid(np.linspace(0, nx * pc, n), np.linspace(0, nz * pc, k), indexing="ij")
+    H = .0018 + .0006 * np.sin(210 * X) * np.sin(190 * Z)
+    for i in range(nx):
+        for j in range(nz):
+            d = np.hypot(X - cx[i] - off[i, j, 0], Z - cz[j] - off[i, j, 1]) / rad[i, j]
+            H = np.maximum(H, (.28 if flat[i, j] else 1.0) * rad[i, j] * 1.12 * np.sqrt(np.clip(1 - d ** 2.4, 0, 1)))
+    keep = np.ones((n - 1, k - 1), bool)
+    xm, zm = (X[1:, 1:] + X[:-1, :-1]) / 2, (Z[1:, 1:] + Z[:-1, :-1]) / 2
+    e = np.minimum(np.minimum(xm, nx * pc - xm), np.minimum(zm, nz * pc - zm))      # torn round the edge, corners gone
+    keep &= e > .0055 + .0045 * np.sin(95 * xm + seed) * np.sin(83 * zm + 2 * seed)
+    keep &= ~((xm + zm < pc * r.uniform(1.0, 2.1)) | (nx * pc - xm + zm < pc * r.uniform(.6, 1.6)) | (xm + nz * pc - zm < pc * r.uniform(.5, 1.5)))
+    a = (X - nx * pc / 2) * curl
+    R = 1 / curl if curl else 0
+    place_ = lambda h: np.stack([(R + h) * np.sin(a), (R + h) * np.cos(a) - R, Z], -1) @ np.diag((1, -1, 1)) if curl else np.stack([X - nx * pc / 2, -h, Z], -1)
+    g.grid(place_(H), M("waffle"), M=m, mask=keep); g.grid(place_(-H * .30), M("waffle"), M=m, mask=keep, flip=True)
 
 
 def waffle_rack(g, m, n=8):
-    """Open wire rack of golden egg waffles, a third smaller than the pans beside it."""
-    m = m @ S(.65)
+    """Open wire rack of golden egg waffles, a third smaller than the pans beside it. Two whole sheets stand in it, not in step, and what is left of a third leans on them."""
+    f, m = m, m @ S(.65)
     al = M("alu")
     for x in (-.21, .21):                                     # two hoops and rails: nothing solid behind the food
         g.tube([(x, .05, -.02), (x, .05, .42), (x, -.05, .42), (x, -.05, -.02)], .006, al, 6, M=m)
     for z in (-.012, .188, .40):
         for y in (-.028, .050):
             g.cyl((-.21, y, z), (.21, y, z), .0045, al, 6, M=m)
-    for i in range(n):
-        for j in range(n):
-            k = .0245
-            g.lathe([(.0001, k), (k * .7, k * .75), (k, .1 * k), (k * .85, -k * .4), (.0001, -k * .5)], M("waffle"), 10, m @ T(-.172 + i * .049, .020, .018 + j * .049) @ Rx(-90))
+    egg_waffle(g, f @ T(-.040, .012, -.002) @ Ry(-2.2) @ Rx(-2), 5, 7, 3, 2.6)
+    egg_waffle(g, f @ T(.066, .020, .001) @ Ry(3.4) @ Rx(3) @ Rz(-7), 4, 6, 8, 4.0)
+    egg_waffle(g, f @ T(.058, -.021, -.004) @ Ry(-8) @ Rx(-6), 3, 4, 15, 5.5)
+    for q in (-.105, .012, .094):                             # held by bulldog clips on the top rail
+        g.box((q, -.018, .262), (.017, .011, .013), M("steel_dark"), f, bev=.002)
+
+
+def sizzler(g, m, seed):
+    """Cast-iron sizzling plate on its scorched board: strips of char siu and squid balls spitting in their own sauce."""
+    r, ir = random.Random(seed), M("cast_iron")
+    oval = lambda k, z: [(k * .118 * math.cos(a), k * .074 * math.sin(a), z) for a in np.linspace(0, 2 * math.pi, 37)]
+    g.box((0, 0, .008), (.285, .172, .016), M("wood_dark"), m, bev=.006)
+    g.grid(np.array([oval(.84, .016), oval(.90, .020), oval(1.05, .036), oval(1.09, .038), oval(1.08, .034), oval(.98, .026), oval(.02, .0255)]), ir, M=m)
+    for s_ in (-1, 1):
+        g.box((s_ * .136, 0, .0345), (.040, .036, .006), ir, m, bev=.0025)
+    g.grid(np.array([oval(.90, .0282), oval(.60, .0292), oval(.02, .0296)]), M("curry"), M=m)      # the glaze it swims in
+    for i in range(13):
+        a, q = r.uniform(0, 6.283), .82 * math.sqrt(r.random())
+        x, y = q * .092 * math.cos(a), q * .056 * math.sin(a)
+        if i % 3:
+            t = m @ T(x, y, .034 + .004 * (i % 2)) @ Rz(r.uniform(-60, 60)) @ Rx(r.uniform(-14, 14))
+            g.grid([[(u * .026, .0085 * math.cos(b) * (1 - .35 * u * u), .0055 * math.sin(b) + .003 * math.sin(3 * u + i)) for b in np.linspace(0, 2 * math.pi, 9)] for u in np.linspace(-1, 1, 7)], M("charsiu"), M=t)
+        else:
+            k = r.uniform(.011, .015)
+            g.lathe([(k * math.sin(v) + .0001, k * math.cos(v)) for v in np.linspace(0, math.pi, 8)], M("fishball"), 12, m @ T(x, y, .030 + k))
+
+
+def bowl(g, x, y, z, r, mat, fill=None, tilt=0):
+    """A bowl of whatever set was left, `fill`: what stands in it."""
+    m = T(x, y, z) @ Rx(tilt)
+    g.lathe([(.0001, .004), (r * .48, .004), (r * .50, 0), (r * .55, 0), (r * .62, r * .10), (r * .90, r * .42), (r, r * .72), (r * 1.02, r * .75), (r * .97, r * .74), (r * .85, r * .44), (r * .50, r * .14), (.0001, r * .12)], M(mat), 26, m)
+    if fill:
+        g.lathe([(r * .86, r * .47), (r * .40, r * .50), (.0001, r * .51)], M(fill), 22, m)
 
 
 def pans(g, seed, mir=1, near=False):
@@ -275,6 +345,15 @@ def pans(g, seed, mir=1, near=False):
         pot(g, .36, -.06, H, .200, .185, "lid", seed + 3)
         pot(g, .62, .20, H, .120, .080, "ball", seed + 4, 36, .8)
         skewers(g, .28, .27, H, seed)
+        sizzler(g, T(-.735, .262, H) @ Rz(17), 5)             # what is ordered now, in front; nothing on this counter was bought together
+        g.box((-.745, -.225, H + .004), (.215, .145, .008), M("alu"), T(-.745, -.225, 0) @ Rz(-9) @ T(.745, .225, 0), bev=.003)
+        for i in range(9):
+            t = T(-.745, -.225, 0) @ Rz(-9) @ T(-.070 + .0175 * i + .004 * math.sin(5 * i), .012 * math.sin(3 * i), H + .016 + .003 * math.cos(4 * i)) @ Rz(78 + 9 * math.sin(7 * i)) @ Rx(12)
+            g.grid([[(u * .046, .0095 * math.cos(b), .0062 * math.sin(b) + .002 * math.sin(4 * u + i)) for b in np.linspace(0, 2 * math.pi, 9)] for u in np.linspace(-1, 1, 6)], M("charsiu" if i % 4 else "roast"), M=t)
+        for i, (r_, mt) in enumerate(((.056, "porcelain_c"), (.053, "food_white"), (.055, "enamel_cream"), (.050, "porcelain_c"))):      # clean bowls, one inside the other, each a different one
+            bowl(g, -.345 + .002 * math.sin(3 * i), .292 + .002 * math.cos(5 * i), H + .0125 * i, r_, mt, tilt=2.0 * math.sin(2 * i + 1))
+        bowl(g, .118, .292, H, .042, "porcelain_c", "curry"); bowl(g, .452, .300, H, .033, "food_white", "bucket_red"); bowl(g, .800, .270, H, .046, "enamel_cream", "curry")
+        g.lathe([(.0001, 0), (.062, 0), (.078, .010), (.080, .012), (.062, .004), (.0001, .003)], M("stainless"), 28, T(.800, .270, H - .001))      # saucer under the last one
         return
     pot(g, -.78 * mir, .10, H, .225, .105, "ball", seed, 120, 1.4)
     pot(g, -.36 * mir, .16, H, .165, .075, "siumai", seed + 1)
@@ -364,10 +443,20 @@ def near_stall(coll, parts):
         g.tube([(-7.0, y, 5.46), (-3.0, y, 5.32), (1.7, y, 5.32), (6.0, y, 5.46)], .005, M("cable"), 5)
     g.obj("STALL_near_bulbs", coll)
     me = parts.get("menu", lambda: sign("menu", .03, casing="wood_dark", back=False).mesh("sign_menu", 35))
-    o = place(me, "SIGN_menu_near", coll, (2.30, 2.13, 2.00), 166); o.matrix_world = o.matrix_world @ S(.52)
+    o = place(me, "SIGN_menu_near", coll, (2.30, 2.13, 2.00), 166); o.matrix_world = o.matrix_world @ Rz(-1.5) @ Rx(1.8) @ S(.52)      # one of its wires has stretched
     g = Geo()
-    for sx in (-.26, .26):                                    # wires to the ridge pole
-        g.cyl((2.30 + .02, 2.13 + sx * .9, 2.22), (2.30 + .02, 2.13 + sx * .9, 2.44), .003, al, 4)
+    top_ = o.matrix_world @ Vector((0, .212 / .52, 0))
+    ax_ = (o.matrix_world.to_3x3() @ Vector((1, 0, 0))).normalized()
+    for sx in (-.26, .26):                                    # hung from the ridge pole: one end on wire, twisted off at the eye, the other on a doubled length of red string
+        a, b = top_ + ax_ * sx * .9, Vector((2.32, 2.13 + sx * .84, 2.44))
+        a.z -= .010
+        g.lathe([(.0075, -.002), (.0085, 0), (.0075, .002), (.0045, .002), (.0045, -.002), (.0075, -.002)], M("steel_rust"), 12, T(*a) @ Rx(90))
+        if sx < 0:
+            g.tube([a, a.lerp(b, .5) + Vector((.003, .002, 0)), b], .0018, al, 5); g.tube([a + Vector((.0042 * math.cos(t), .0042 * math.sin(t), .010 + .0024 * t)) for t in np.linspace(0, 12, 26)], .0011, al, 4)
+        else:
+            for q in (-.0035, .0035):
+                g.tube([a, a.lerp(b, .5) + Vector((q, -q, 0)), b], .0016, M("taxi_red"), 5)
+            g.lathe([(.0001, -.006), (.0055, -.003), (.0060, .002), (.0001, .007)], M("taxi_red"), 8, T(*(a + Vector((0, 0, .016)))))
     # foam boxes and crates by the steps: right foreground of Shot 05, centre of Shot 06
     q = Geo(); q.M = HM_INV                                    # the catch by the steps arrives with the porch set, so the doorway shots stay clear
     n0 = len(COLL[0].objects); w_ = Geo()

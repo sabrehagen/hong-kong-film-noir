@@ -63,13 +63,23 @@ def digits(text, h, t, mat, pen=.078):
     return g
 
 
+def filament_bulb(g, m, mat="bulb"):
+    """A clear tungsten lamp, 56 mm across, hanging cap up at m: the filament burns out to a white heart that stops short of the glass, its light runs down the pinch in amber, and the envelope is only a rim
+    and two glints. A solid lit pear reads as a hole cut in the picture."""
+    g.lathe([(.0132, .038), (.0134, .030), (.0168, .018), (.0228, .005), (.0270, -.008), (.0284, -.019), (.0266, -.031), (.0208, -.041), (.0115, -.0465), (.0001, -.0480)], M("win_clear"), 28, m)
+    g.lathe([(.0001, .0055), (.0072, .0040), (.0138, -.0045), (.0172, -.0160), (.0158, -.0270), (.0098, -.0345), (.0001, -.0370)], M(mat), 20, m)
+    g.lathe([(.0040, .0370), (.0046, .0200), (.0074, .0085), (.0050, .0050)], M("shade_globe"), 14, m)
+    g.lathe([(.0138, .0350), (.0146, .0385), (.0138, .0415), (.0146, .0450), (.0138, .0480), (.0144, .0520)], M("brass_dull"), 18, m)
+    g.lathe([(.0212, .0490), (.0222, .0520), (.0196, .0580), (.0188, .0880), (.0130, .0945), (.0102, .1060), (.0001, .1070)], M("black_plastic"), 18, m)
+
+
 def gooseneck():
     g = Geo()
     m = M("bronze_dark")
     g.lathe([(.05, 0), (.045, .014), (.02, .02)], m, 18, T(0, 0, .16) @ Rx(90))
     g.tube([(0, 0, .16), (0, -.12, .20), (0, -.22, .18), (0, -.26, .10), (0, -.26, .05)], .010, m, 8)
     g.lathe([(.020, .07), (.035, .055), (.05, .030), (.115, -.012), (.120, -.022), (.112, -.018), (.045, .020)], m, 30, T(0, -.26, 0))
-    g.lathe([(.0001, -.105), (.022, -.098), (.036, -.070), (.034, -.040), (.020, -.012), (.018, .01)], M("bulb"), 20, T(0, -.26, 0))
+    filament_bulb(g, T(0, -.26, -.0515) @ S(1.26))
     return g
 
 
@@ -80,7 +90,8 @@ SPALL = (1.665, .18, 2.97, 1.215)                             # on the 22.5 mm t
 def spall_panel(g):
     """Facade patch where the mosaic has blown. Tiles go one by one, some only in
     half; a crumbling skirt of render and mortar slopes back to the brickwork, which
-    is a 6 mm height field: worn bricks, raked joints, smeared cement."""
+    is a 3.5 mm height field: worn bricks each set at its own depth and tilt, some with the face
+    blown off, joints raked a finger's width deep, smeared cement."""
     from mathutils import noise
     x0, z0, x1, z1 = SPALL
     nx, nz = round((x1 - x0) / TILE), round((z1 - z0) / TILE)
@@ -122,21 +133,29 @@ def spall_panel(g):
                 continue
             for p, q in T_:                                   # its thickness: biscuit-coloured clay
                 g.quad((p[0], 0, p[1]), (q[0], 0, q[1]), (q[0], .010, q[1]), (p[0], .010, p[1]), ed); g.quad((q[0], .0002, q[1]), (p[0], .0002, p[1]), (p[0], .010, p[1]), (q[0], .010, q[1]), ed)
-    st = .0060
+    st = .0035
     mx, mz = int((x1 - x0) / st), int((z1 - z0) / st)
     X, Z = [x0 + (x1 - x0) * i / mx for i in range(mx + 1)], [z0 + (z1 - z0) * j / mz for j in range(mz + 1)]
     F = np.array([[field(x, z) for z in Z] for x in X])
     Y, B = np.zeros_like(F), np.zeros_like(F)
     for i, x in enumerate(X):
         for j, z in enumerate(Z):
+            if F[i, j] > 1.8:                                 # behind sound mosaic: never drawn
+                Y[i, j] = .0095
+                continue
             row = math.floor((z - z0) / .072)
-            u = ((x - x0 + (.1075 if row % 2 else 0) + .006 * nn(x, z, 9, 2)) / .215) % 1
-            v = ((z - z0 + .004 * nn(x, z, 8, 6)) / .072) % 1
-            e = min(u * .215, (1 - u) * .215, v * .072, (1 - v) * .072) + .0022 * nn(x, z, 70, 4)
-            brick = min(1, max(0, (e - .0048) / .0035))
-            idn = noise.cell(Vector((math.floor((x - x0 + (.1075 if row % 2 else 0)) / .215) + .5, row + .5, 9)))
-            smear = min(1, max(0, (nn(x, z, 11, 13) - .30) / .14))      # cement still clinging to the bricks
-            y_b = .026 - .0075 * brick - .0045 * (idn - .5) + (.0021 * nn(x, z, 42, 5) + .0013 * abs(nn(x, z, 95, 17))) * (1 + brick)
+            q_ = (x - x0 + (.1075 if row % 2 else 0) + .006 * nn(x, z, 9, 2)) / .215
+            u, v = q_ % 1, ((z - z0 + .004 * nn(x, z, 8, 6)) / .072) % 1
+            e = min(u * .215, (1 - u) * .215, v * .072, (1 - v) * .072) + .0024 * nn(x, z, 70, 4) + .0030 * min(0, nn(x, z, 31, 12) + .12)      # arrises nibbled all along, bitten here and there
+            brick = min(1, max(0, (e - .0050) / .0022))
+            brick = brick * brick * (3 - 2 * brick)
+            die = [.5 + .5 * noise.cell(Vector((math.floor(q_) + .5, row + .5, 9 + 4 * k))) for k in range(4)]      # 0 to 1, four throws a brick
+            smear = min(1, max(0, (nn(x, z, 11, 13) - .34) / .12))      # cement still clinging to the bricks
+            face = .0175 + .0085 * (die[0] - .5) + .0070 * (die[1] - .5) * (u - .5) + .0045 * (die[2] - .5) * (v - .5) + .0021 * nn(x, z, 42, 5) + .0026 * abs(nn(x, z, 95, 17))
+            if die[3] > .66:                                  # this one has lost its face to the frost: a ragged step down into the soft red inside
+                face += .0065 * min(1, max(0, (nn(x, z, 17, 40 + row) + .30) / .10)) + .0016 * nn(x, z, 60, 23)
+            rake = .0345 + .0032 * nn(x, z, 28, 5) + .0018 * nn(x, z, 88, 7)      # pointing washed out, sand in what is left of it
+            y_b = rake + (face - rake) * brick
             y_r = .0095 + .0035 * nn(x, z, 26, 8) + .0014 * nn(x, z, 90, 9)
             t = min(1, max(0, (.90 + .16 * nn(x, z, 24, 21) - F[i, j]) / .13))      # ragged render line
             t = t * t * (3 - 2 * t) * (1 - .55 * smear)
@@ -206,9 +225,75 @@ def porch_front(coll, rail, xr):
     g.box(((a + b) / 2, y + .010, zt + .055), (b - a + .17, .055, .060), ce, bev=.008); g.box(((a + b) / 2, .07, zt + .012), (b - a + .07, .16, .050), gr, bev=.004)
     g.box(((a + b) / 2, .20, zt + .16), (b - a + .5, .30, .26), M("plaster_white"))
     rail(g, xr)
+    foot(g, x1 - b - .163, .034, .024, 6, T(b + .163, y, 0), lost=True); foot(g, .870, .026, .020, 26, T(b + .160, -.920, 0) @ Rz(90))      # beside the steps the false front carries the same ragged foot as the wall it continues, and so does their open cheek
     flown(g, "HALL_porch_front", coll, -3.7)
     street_neon(coll)
     flown(None, "HALL_porch_leaf", coll, -3.7, me=leaf_mesh(.88), base=HM @ T(a + .004, .045, HZ + .030) @ Rz(109))      # its own axes, so the paint knows where the joinery is
+
+
+def foot(g, run, h, w, seed, M_=None, z0=0.0, lost=False, cement=True):
+    """Where an upright face stands on the ground, `run` metres along local X, outside -Y: a trowelled cement fillet of no constant height, black silt and moss washed up against it. `lost`: along a mosaic
+    the lowest courses have let go tile by tile, on the facade's own grid."""
+    from mathutils import noise
+    nn = lambda x, k, s_: noise.noise(Vector((x * k + seed * 3.7, s_ * 5.3, seed)))
+    X = np.linspace(0, run, max(3, int(run / .011)))
+    T_ = np.linspace(0, 1, 7)
+    M_ = T() if M_ is None else M_
+    H = [h * min(2.1, max(.30, 1 + 1.15 * nn(x, 1.9, 1) + .75 * nn(x, 7.3, 3) + .40 * nn(x, 31, 5))) for x in X]
+    W_ = [w * min(1.9, max(.25, 1 + .95 * nn(x, 2.7, 7) + .60 * nn(x, 13, 9))) for x in X]
+    for mat, up, out in (("step_stone", 1.0, 1.0), ("joint_silt", .74, 1.42)):      # the silt lies on the lower half of the fillet, a little further out
+        if cement or mat == "joint_silt":
+            g.grid([[(x, -.0008 - ww * out * t ** 1.5, z0 + hh * up * (1 - t) ** 1.8 - .010 * t + .06 * hh * noise.noise(Vector((x * 45, t * 3 + up, seed)))) for t in T_] for x, hh, ww in zip(X, H, W_)], M(mat), M=M_, flip=True)
+    if lost:
+        e = .0009
+        for i in range(math.ceil(M_.translation.x / TILE), int((M_.translation.x + run) / TILE)):
+            for j in range(6):
+                a, c = i * TILE - M_.translation.x, j * TILE
+                if .5 + .5 * noise.cell(Vector((i + .5, j + .5, seed))) < (.56, .32, .16, .08, .03, .01)[j] * (1 + 2.0 * nn(a, 1.3, 11)):
+                    g.quad((a + e, -.0011, c + e), (a + TILE - e, -.0011, c + e), (a + TILE - e, -.0011, c + TILE - e), (a + e, -.0011, c + TILE - e), M("spall_edge" if (i * 7 + j * 3) % 5 < 2 else "joint_silt"), M=M_)
+
+
+def worn_top(g, x0, x1, y0, y1, z, seed, deep, level, step=.012, tracks=(), cracks=(), wet=lambda x, y: True):
+    """The upper face of a stone that has been walked on for sixty years, laid over its square core: hollowed along `tracks` (x, half width), pitted, cracked, with rain standing up to `level` where
+    `wet` allows. Nothing of it rises above z."""
+    from mathutils import noise
+    nn = lambda x, y, k, s_: noise.noise(Vector((x * k, y * k, seed * 1.9 + s_)))
+    xs, ys = np.linspace(x0, x1, int((x1 - x0) / step) + 1), np.linspace(y0, y1, max(3, int((y1 - y0) / step) + 1))
+    H = np.empty((len(xs), len(ys)))
+    for i, x in enumerate(xs):
+        for j, y in enumerate(ys):
+            h = .26 + .22 * nn(x, y, 5.5, 0) + .13 * nn(x, y, 19, 3) + .08 * nn(x, y, 62, 6)
+            h += sum(.42 * math.exp(-((x - c) / k) ** 2) for c, k in tracks)
+            h += .40 * min(1, max(0, (nn(x, y, 13, 9) - .36) / .07))      # pits where a chip has come away
+            for pts in cracks:
+                for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+                    l = math.hypot(bx - ax, by - ay)
+                    t = min(1, max(0, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / l ** 2))
+                    d = math.hypot(x - ax - (bx - ax) * t + .006 * nn(x, y, 40, 12), y - ay - (by - ay) * t + .006 * nn(x, y, 40, 14))
+                    h += .85 * max(0, 1 - d / (step * .9))
+            H[i, j] = z - deep * min(1.0, max(.0, h))
+    X_, Y_ = np.meshgrid(xs, ys, indexing="ij")
+    g.grid(np.stack([X_, Y_, H], -1), M("step_stone"))
+    lv = z - deep * level
+    low = (H < lv) & np.array([[bool(wet(x, y)) for y in ys] for x in xs])
+    q = np.pad(low, 1); low = q[1:-1, 1:-1] | q[2:, 1:-1] | q[:-2, 1:-1] | q[1:-1, 2:] | q[1:-1, :-2]
+    g.grid(np.stack([X_, Y_, np.full_like(H, lv)], -1), M("water"), mask=low[:-1, :-1] & low[1:, :-1] & low[:-1, 1:] & low[1:, 1:])
+
+
+def pipe_foot(g, x, rr):
+    """The bottom of a downpipe: a cast shoe rusted through at its lip, bedded in cement, and round it the mud each cloudburst leaves behind."""
+    from mathutils import noise
+    pr = M("steel_rust")
+    g.lathe([(rr * 1.46, -.004), (rr * 1.50, .010), (rr * 1.30, .020), (rr * 1.22, .030), (rr * 1.19, .078), (rr * 1.33, .084), (rr * 1.36, .096), (rr * 1.30, .104), (rr * 1.02, .108)], pr, 26, T(x, -.10, 0))
+    for a in (40, 160, 280):                                  # its bolts
+        g.lathe([(.0075, 0), (.0070, .006), (.0001, .0072)], pr, 6, T(x, -.10, 0) @ Rz(a) @ T(rr * 1.30, 0, .018), smooth=False)
+    for r0, r1, h, mat, s_ in ((1.18, 2.35, .026, "spall_edge", 1), (1.16, 3.05, .016, "joint_silt", 2)):
+        P = []
+        for i in range(61):
+            a = 2 * math.pi * (i % 60) / 60
+            q = r1 + .55 * noise.noise(Vector((2.1 * math.cos(a) + x * 9, 2.1 * math.sin(a), s_))) + .22 * noise.noise(Vector((6 * math.cos(a) + x * 9, 6 * math.sin(a), s_ + 3)))
+            P.append([(x + rr * (r0 + (q - r0) * t) * math.cos(a), -.10 + rr * (r0 + (q - r0) * t) * math.sin(a), h * (1 - t) ** 1.4 * (1 + .5 * noise.noise(Vector((3 * math.cos(a) + x, 3 * math.sin(a), t * 2 + s_)))) - .008 * t) for t in np.linspace(0, 1, 7)])
+        g.grid(P, M(mat))
 
 
 def frontage(coll, parts):
@@ -244,6 +329,7 @@ def frontage(coll, parts):
             g.box(((a + b) / 2, .08, z), (b - a, .06, .05), al, bev=.004)
         g.quad((a, .085, z0), (b, .085, z0), (b, .085, z1), (a, .085, z1), M("win_rain"))
         water.on_face(coll, f"pane_{'L' if a < 3 else 'R'}", b - a, z1 - z0, "glass", 17 + int(a * 10), HM @ T((a + b) / 2, .085, (z0 + z1) / 2) @ Rx(90), M("rain_on_glass"))      # what he sees the street through
+        pane_beads(coll, "L" if a < 3 else "R", b - a, z1 - z0, 17 + int(a * 10), HM @ T((a + b) / 2, .085, (z0 + z1) / 2) @ Rx(90))
         for i in range(int((z1 - z0) / .042 * drop)):           # raised blind, tilted shut towards the room: the street sees the dark tops of the slats and slivers of lamplight between them
             z = z1 - .06 - i * .042
             g.box(((a + b) / 2, .155, z), (b - a - .06, .050, .0042), M("rosewood"), T(0, .155, z) @ Rx(43) @ T(0, -.155, -z))
@@ -269,6 +355,7 @@ def frontage(coll, parts):
             z, d = HZ * (3 - i) / 3, .30 * (i + 1)
             g.box(((a + b) / 2, -d / 2 + .02, z / 2 - .004), (b - a, d + .04, z), st, bev=.012)
             g.worn_block(((a + b) / 2, -d + .010, z - .024), (b - a + .008, .06, .048), st, seed=i + int(a * 10), r0=.007, r1=.022, step=.012)
+            worn_top(g, a + .003, b - .003, -d + .036, -d + .317 if i == 0 else -d + .279, z - .0014, 31 + i + int(a * 10), .0024, .52, tracks=[(q, .16) for q in (-.62, -.28, .52, .86) if a < q < b])      # the nosing stands a hair proud of the tread behind it and keeps the rain there
 
     def rail(g, x):                                           # tube handrail
         rb = M("rail_black")
@@ -278,20 +365,32 @@ def frontage(coll, parts):
         g.lathe([(.05, 0), (.045, .012), (.02, .018)], rb, 16, T(x, -.93, 0))
     g = Geo()
     flight(g, xa, xs)
-    g.box(((XL + XR) / 2, (PD + .05 - .030) / 2, HZ - .06), (XL - XR, PD + .08, .12), st, bev=.004)
+    g.box(((XL + XR) / 2, (PD + .05 - .030) / 2, HZ - .0630), (XL - XR, PD + .08, .1140), st, bev=.004)
+    worn_top(g, XR + .001, XL - .001, -.029, PD + .040, HZ - .0006, 7, .0052, .50, .008, ((-.34, .22), (.16, .16), (-.86, .14)), (((-1.40, .21), (-1.12, .17), (-.90, .20), (-.71, .12), (-.52, .14), (-.40, -.03)), ((.34, .41), (.41, .27), (.37, .15), (.52, .06), (.58, -.03))),
+             lambda x, y: y < .150 + .055 * math.sin(3.1 * x + 1) + .030 * math.sin(11 * x))      # the threshold: sixty years of soles, cracked across twice, wet as far as the rain is carried in
     g.obj("HOME_steps", coll, HM)
     g = Geo(); rail(g, xa + .075); g.obj("HOME_handrails", coll, HM)
     g = Geo(); flight(g, xs, xb); rail(g, xb - .075)
+    foot(g, xb - xs, .012, .016, 21, T(xs, -.920, 0)); foot(g, xb - xs, .007, .010, 22, T(xs, -.620, 0), HZ / 3 - .004, cement=False); foot(g, xb - xs, .007, .010, 23, T(xs, -.320, 0), HZ * 2 / 3 - .004, cement=False)
+    foot(g, .870, .026, .020, 26, T(xb, -.920, 0) @ Rz(90))
     flown(g, "HALL_steps_right", coll, -1.6, stowed_first=False)
     porch_front(coll, rail, xs - .075)
+    g = Geo()                                                 # where stone and mosaic meet the pavement, and every step the next: nowhere a ruled line
+    foot(g, 4.10, .034, .024, 3, T(1.388, 0, 0), lost=True); foot(g, .575, .030, .020, 5, T(-2.298, 0, 0), lost=True)
+    foot(g, xs - xa, .012, .016, 11, T(xa, -.920, 0)); foot(g, xs - xa, .007, .010, 12, T(xa, -.620, 0), HZ / 3 - .004, cement=False); foot(g, xs - xa, .007, .010, 13, T(xa, -.320, 0), HZ * 2 / 3 - .004, cement=False)
+    foot(g, .92, .014, .016, 14, T(xa, .0, 0) @ Rz(-90))
+    g.obj("HOME_foot", coll, HM)
     # downpipes, conduits
     g = Geo()
     pc, pr = M("pipe_cream"), M("steel_rust")
+    for P, fl in Geo.worn_faces((0, 0, -.004), (.355, .205, .034), 41, .007, .026, .009):      # splash stone under the two pipes by the window, trodden half into the paving
+        g.grid(P, M("step_stone"), M=T(1.500, -.165, 0) @ Rz(-3.5) @ Rx(1.2), flip=fl)
     for x, rr, top in ((1.40, .058, 9), (1.60, .034, 9), (-2.225, .055, 9)):
         g.cyl((x, -.10, 0), (x, -.10, top), rr, pc, 18)
         for z in (.35, 1.55, 2.55, 3.7, 5.0):
             g.cyl((x, -.10, z), (x, -.10, z + .13), rr * 1.26, pc, 18); g.cyl((x, -.10, z + .13), (x, -.10, z + .15), rr * 1.36, pr, 18)
             g.box((x, -.04, z + .06), (rr * 3.2, .012, .05), pr)
+        pipe_foot(g, x, rr)
         for z in (.35, 1.55):                                 # rust just under the two lower sockets
             g.lathe([(rr * 1.01, 0), (rr * 1.02, .07), (rr, .08)], pr, 18, T(x, -.10, z - .075))
     g.tube([(1.60, -.10, 3.10), (2.0, -.10, 3.10), (3.6, -.10, 3.12), (6, -.10, 3.12)], .022, pc, 10)
@@ -342,13 +441,52 @@ def frontage(coll, parts):
     g.obj("HOME_sign_bracket", coll, UP)
 
 
+def pane_beads(coll, side, w, h, seed, M_):
+    """The finer rain between the drops of core/water.py: as many beads again, from pinheads to lentils, each a lens that holds one lamp of the street. They drift into loose swarms and none stands in
+    a drop or a run that is already there."""
+    r = np.random.default_rng(seed + 400)
+    v, _, info = water.rain_mesh(w, h, "glass", seed)         # the very mesh on_face has just laid: 25 points a drop, crown last
+    n = info["drops"]
+    D, R_ = v[-25 * n:].reshape(n, 25, 3)[:, 24, :2], info["rad"]
+    runs_ = v[:-25 * n, :2]
+    m = int(6500 * w * h)
+    x, y = r.uniform(-w / 2 + .055, w / 2 - .055, m), r.uniform(-h / 2 + .055, h / 2 - .055, m)
+    rad = np.clip(.00165 * np.exp(r.normal(0, .50, m)), .0009, .0050)
+    swarm = np.sin(9.1 * x + 2.3 * np.sin(5.3 * y + seed)) * np.sin(7.7 * y + 1.9 * np.sin(6.1 * x)) + r.normal(0, .55, m)
+    keep, cell, grid = swarm > -.35, .012, {}
+    put = lambda px, py, q: grid.setdefault((int(px // cell), int(py // cell)), []).append((px, py, q))
+    for (px, py), q in zip(D, R_):
+        put(px, py, q)
+    for px, py in runs_[::3]:
+        put(px, py, .0018)
+    P, F, o = [], [], 0
+    a = np.linspace(0, 2 * math.pi, 6, endpoint=False)
+    for i in np.argsort(-rad):
+        if not keep[i]:
+            continue
+        c = int(x[i] // cell), int(y[i] // cell)
+        if any((x[i] - u) ** 2 + (y[i] - t) ** 2 < (rad[i] + q) ** 2 for g0 in (-1, 0, 1) for g1 in (-1, 0, 1) for u, t, q in grid.get((c[0] + g0, c[1] + g1), ())):
+            continue
+        put(x[i], y[i], rad[i])
+        dome, sag_ = r.uniform(.40, .60), min(1.0, rad[i] / .0040) ** 2 * r.uniform(.1, .5)      # the big ones hang a little
+        for k, z in ((1.0, .0), (.80, .62)):
+            P.append(np.stack([x[i] + rad[i] * k * np.cos(a), y[i] + rad[i] * k * np.sin(a) * (1 + sag_ * (np.sin(a) > 0)) - rad[i] * sag_ * .3 * z, np.full(6, .0004 + rad[i] * dome * z)], -1))
+        P.append(np.array([(x[i], y[i] - rad[i] * sag_ * .3, .0004 + rad[i] * dome)]))
+        F += [(o + j, o + (j + 1) % 6, o + 6 + (j + 1) % 6, o + 6 + j) for j in range(6)] + [(o + 6 + j, o + 6 + (j + 1) % 6, o + 12) for j in range(6)]
+        o += 13
+    g = Geo(); g.add(np.concatenate(P), F, M("rain_on_glass"), None, True)
+    q = g.obj(f"RAIN_beads_{side}", coll, M_, crease=180)
+    q.visible_shadow = False
+    return q
+
+
 def leaf_mesh(w):
     """Bottle-green ledged door: hammered, diamond-rolled frosted light over a fielded panel.
     Hinge edge at x=0, leaf runs along +X, outside face -Y. No handle or knob:
     only the rim lock plate and hinges (the camera never shows anyone touching it)."""
     g = Geo()
     h, t = DH - .06, .046
-    d, fr, br = M("door_green" if w > 1 else "door_green_p"), M("frame_green"), M("brass_bright")
+    d, fr, br = M("door_green" if w > 1 else "door_green_p"), M("frame_green"), M("brass_aged")
     st, z0, z1 = .125, 1.16, h - .16
     for x in (st / 2, w - st / 2):
         g.box((x, 0, h / 2), (st, t, h), d, bev=.004)
@@ -374,9 +512,16 @@ def leaf_mesh(w):
             if ok.sum() > 2:
                 g.tube([(x_, .0022 if sl > 0 else .0011, z_) for x_, z_ in zip(xx[ok], zz[ok])], .00085, wi, 5, caps=False)
             c_ += .062; n_ += 1
-    for s_ in (-1, 1):
-        g.box((w - .062, s_ * (t / 2 + .010), 1.02), (.070, .020, .135), br, bev=.004); g.lathe([(.017, 0), (.015, .007), (.0001, .009)], br, 16, T(w - .062, s_ * (t / 2 + .020), 1.045) @ Rx(90 * s_))
-        g.box((w - .062, s_ * (t / 2 + .021), .985), (.004, .003, .018), M("trim_black"))
+    for s_ in (-1, 1):                                        # rim lock: a cast case gone brown, a pressed plate let into it, four slotted screws, the keyhole and the night latch worn bright by sixty years of keys
+        x, y, rb = w - .062, s_ * t / 2, M("brass")
+        turn = lambda px, py, pz: T(px, py, pz) @ Rx(-90 * s_)
+        g.box((x, y + s_ * .0085, 1.02), (.070, .017, .135), br, bev=.0032, seg=3); g.box((x, y + s_ * .0178, 1.02), (.054, .0026, .117), br, bev=.0009)
+        for sx in (-1, 1):
+            for sz in (-1, 1):
+                q = turn(x + sx * .0205, y + s_ * .0190, 1.02 + sz * .0515)
+                g.lathe([(.0043, 0), (.0040, .0010), (.0030, .0015), (.0001, .0017)], rb, 12, q); g.box((0, 0, .0017), (.0070, .0009, .0005), M("trim_black"), q @ Rz(37 * sx + 20 * sz))
+        g.lathe([(.0135, 0), (.0130, .0018), (.0108, .0022), (.0104, .0016), (.0001, .0016)], rb, 24, turn(x, y + s_ * .0190, 1.045)); g.box((x, y + s_ * .0206, 1.045), (.0013, .0006, .0085), M("trim_black"))      # the cylinder of the night latch: flush, a slit in a disc
+        g.lathe([(.0085, 0), (.0080, .0016), (.0052, .0020)], rb, 18, turn(x, y + s_ * .0190, .988) @ S(1, 1.55, 1)); g.box((x, y + s_ * .0194, .985), (.0034, .0012, .0125), M("trim_black")); g.lathe([(.0032, 0), (.0001, .0002)], M("trim_black"), 12, turn(x, y + s_ * .0200, .9925))
     for z in (.26, 1.08, h - .24):
         g.cyl((-.006, -.030, z - .06), (-.006, -.030, z + .06), .0095, br, 12); g.box((.011, -t / 2 - .002, z), (.022, .004, .11), br)
     return g.mesh(f"door_leaf_408_{round(w * 1000)}", 30)

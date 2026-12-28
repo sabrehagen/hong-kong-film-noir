@@ -6,6 +6,7 @@ import glob, json, os, sys
 import cv2
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from core import manifest
 from core.paths import GOLD
 from core.world import SHOTS
 
@@ -69,11 +70,18 @@ if os.path.exists(f"{d}/.ab_sheet.png"):                      # checks/optics_ab
         for c, w in ((0, 4), (255, 1)):
             cv2.putText(ab, t, (8, 34 + i * 321 + 305), cv2.FONT_HERSHEY_SIMPLEX, .6, (c, c, c), w, cv2.LINE_AA)
     cv2.imwrite(f"{d}/ab_optics_glare_grain.jpg", ab, [cv2.IMWRITE_JPEG_QUALITY, 94])
-from checks.crops import TARGET, micro, ratios, sheet as crop_sheet
+from checks.crops import TARGET, below, micro, ratios, sheet as crop_sheet
 F, C = ratios(d)
 crop_sheet(d, C)
-rows["micro_texture"] = dict(target=TARGET, frames=F, surfaces=C, below_target=sorted(k for k, v in {**F, **C}.items() if v < TARGET))
+rows["micro_texture"] = dict(target=TARGET, frames=F, surfaces=C, below_target=below(F, C))
 print("[micro] frames  ", F, "\n[micro] surfaces", C, "\n[micro] below", TARGET, rows["micro_texture"]["below_target"])
+pre = manifest.load(f"{d}/presharp_micro.json")               # checks/crops.py --presharp: the same measure before post/grade.py adds its acutance. Told, not gated
+if pre and pre.get("grade") != manifest.code(manifest.GRADE_CODE):
+    raise RuntimeError("presharp_micro.json was measured on another grade: run render/final.sh presharp again")
+rows["micro_texture_presharp"] = dict({k: pre[k] for k in ("target", "frames", "surfaces", "below_target")},
+                                      drawn_by_grade={k: round(v / max(pre[t][k], 1e-3) - 1, 3) for t, q in (("frames", F), ("surfaces", C)) for k, v in q.items()}) if pre else None      # drawn_by_grade: how much of the finished texture is sharpening
+if pre:
+    print("[micro, not sharpened] frames  ", pre["frames"], "\n[micro, not sharpened] surfaces", pre["surfaces"], "\n[micro, not sharpened] below", TARGET, pre["below_target"])
 G = {}
 for f in ROAD_SHOTS:
     o, g = (rows[f"f{f:04d}_dev"][k]["road_pct128"] for k in ("opus", "gold"))

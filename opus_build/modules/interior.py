@@ -467,6 +467,26 @@ def armchair(g, m):
     g.grid(P, M("cushion"), uv=uv, M=cm); g.grid(P, M("cushion"), uv=uv, M=cm @ S(1, 1, -.6), flip=False)
 
 
+LACE_SOLID = (.8411, .9529)                                   # a place in the photograph of the lace (assets/tex/home_lace.png) that is all thread
+
+
+def scalloped(Q, n=11, deep=.0105):
+    """The edging of a crocheted cloth: its hem and both sides drawn out into shallow fans, no two quite the same, each hanging a little forward of the notch beside it. The sheet is only stretched
+    along itself: rows near an edge follow it, the middle does not know."""
+    Q, (a, b) = np.array(Q, float), Q.shape[:2]
+    fan = lambda t, k, s_: np.abs(np.sin(np.pi * (k * t + .16 * np.sin(5.1 * t + s_)))) ** .62 * (1 + .22 * np.sin(17 * t + s_)) - .55
+    down = Q[:, -1] - Q[:, -4]; down /= np.linalg.norm(down, axis=1, keepdims=True)
+    left, right = Q[0] - Q[3], Q[-1] - Q[-4]
+    left /= np.linalg.norm(left, axis=1, keepdims=True); right /= np.linalg.norm(right, axis=1, keepdims=True)
+    wj, wi = (np.clip((np.arange(b) - (b - 11)) / 10, 0, 1) ** 1.6)[None, :, None], np.clip((9 - np.arange(a)) / 9, 0, 1) ** 1.6
+    low = (np.clip((np.arange(b) - 12) / 14, 0, 1))[:, None]      # behind the crest it is plain
+    x = np.linspace(0, 1, a)
+    out = down[:, None] * (deep * fan(x, n, .7))[:, None, None] * wj
+    y = np.linspace(0, 1, b)
+    out = out + (left * (deep * .72 * fan(y, 9, 2.1))[:, None] * low)[None] * wi[:, None, None] + (right * (deep * .72 * fan(y, 9, 4.4))[:, None] * low)[None] * wi[::-1][:, None, None]
+    return Q + out
+
+
 def easy_chair(g, coll, m):
     """The scanned bergere, tapestry-covered, with a crochet antimacassar over its crest and a cushion. Front -Y."""
     from mathutils.bvhtree import BVHTree
@@ -509,8 +529,19 @@ def easy_chair(g, coll, m):
     Mr = np.array(m); back = Q @ Mr[:3, :3].T + Mr[:3, 3]
     back[..., 1] = np.maximum(back[..., 1], .3345)            # the window casing is right behind it
     Q = (back - Mr[:3, 3]) @ Mr[:3, :3]
+    Q = scalloped(Q)
     Q = unpierced(clear_of(Q, tree, .0026, 12), tree)         # the solver leaves a thread or two in the carving: lifted out, and no higher than that takes
-    g.grid(Q, M("lacework"), M=m, uv=[[(i / 80, 1 - j / 75) for j in range(76)] for i in range(81)])
+    lace_uv = [[(i / 80, 1 - j / 75) for j in range(76)] for i in range(81)]
+    g.grid(Q, M("lacework"), M=m, uv=lace_uv)
+    off = np.array([[np.array(tree.find_nearest(Vector(p))[1]) for p in row] for row in Q])      # away from the chair
+    rim = np.minimum(np.minimum(np.arange(81), 80 - np.arange(81))[:, None], (75 - np.arange(76))[None]).clip(0, 5) / 5
+    g.grid(Q + off * (.0008 + .0007 * (1 - rim))[..., None], M("lacework"), M=m, uv=lace_uv)      # crochet cotton is a millimetre thick, and thicker where the edging was worked: a second face to every thread
+    edge = np.concatenate([Q[0, 8:], Q[1:, -1], Q[-1, -2:7:-1]]) + .0016 * np.concatenate([off[0, 8:], off[1:, -1], off[-1, -2:7:-1]])
+    t_ = np.linspace(0, len(edge) - 1, 3 * len(edge))
+    cord = np.stack([np.interp(t_, range(len(edge)), edge[:, q]) for q in range(3)], -1)
+    n_ = len(g.uv)
+    g.tube(cord, .0011 + .0005 * np.abs(np.sin(t_ * 1.9)), M("lacework"), 6, M=m)      # and the picot round it, loop by loop
+    g.uv[n_:] = [LACE_SOLID] * (len(g.uv) - n_)
     me = baked("throw_pillows_01", "INT_cushion", only=("pillow02",), mat=M("cushion"))      # a real cushion, scanned with its dents and pulled corners, in his needlecord
     co = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get("co", co); co = co.reshape(-1, 3)
     co -= co.mean(0)
@@ -558,17 +589,29 @@ def coffee_table(g, m, w, l, h):
     b = .090
     g.box((0, 0, h - .030), (w - .004, l - .004, .028), f, m, bev=.004); g.box((0, 0, h - .075), (w - .05, l - .05, .075), f, m, bev=.006)
     for s in (-1, 1):
-        g.box((s * (w - b) / 2, 0, h - .011), (b, l, .022), tp, m, bev=.0035); g.box((0, s * (l - b) / 2, h - .011), (w - 2 * b - .0016, b, .022), tx, m, bev=.0022)
+        g.box((s * (w - b) / 2, 0, h - .011), (b, l, .022), tp, m, bev=.0038, seg=3); g.box((0, s * (l - b) / 2, h - .011), (w - 2 * b - .0016, b, .022), tx, m, bev=.0026, seg=3)      # edges turned, not planed: a lamp runs along them as a hairline
     g.box((0, 0, h - .0112), (w - 2 * b - .0016, l - 2 * b - .0016, .0216), tp, m, bev=.0012)      # one bookmatched field, scratched flush with its frame
     q = [(-w / 2 + .052, -l / 2 + .052), (w / 2 - .052, -l / 2 + .052), (w / 2 - .052, l / 2 - .052), (-w / 2 + .052, l / 2 - .052)]
     g.tube([(x, y, h + .0001) for x, y in q], .0011, M("trim_black"), 5, closed=True, M=m)      # string line round the edge
+    for z, r_ in ((h - .0262, .0030), (h - .0425, .0022)):    # a bead and a reed scratched along the edge under the boards
+        g.tube([(sx * (w / 2 - .0026), sy * (l / 2 - .0026), z) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))], r_, M("rosewood_mould"), 8, closed=True, M=m)
     for sx in (-1, 1):
         for sy in (-1, 1):
             g.box((sx * (w / 2 - .045), sy * (l / 2 - .045), h / 2 - .03), (.062, .062, h - .06), f, m, bev=.008)
-            x, y = sx * (w / 2 - .038), sy * (l / 2 - .038)       # brass campaign corners
-            g.box((x, y, h + .0012), (.078, .078, .0030), br, m, bev=.0012); g.box((sx * (w / 2 + .0014), sy * (l / 2 - .039), h - .022), (.0036, .078, .040), br, m); g.box((sx * (w / 2 - .039), sy * (l / 2 + .0014), h - .022), (.078, .0036, .040), br, m)
-            for q in ((.027, .027), (-.027, .027), (.027, -.027), (-.027, -.027)):
-                g.lathe([(.0035, .0025), (.0001, .0042)], br, 8, m @ T(x + sx * q[0], y + sy * q[1], h))
+            campaign_corner(g, m @ T(sx * w / 2, sy * l / 2, h) @ S(sx, sy, 1), br)
+
+
+def campaign_corner(g, m, br):
+    """Cast corner strap, origin on the corner of the top, the table in -X -Y: a stepped plate let on to the boards, two returns down the edge, the knuckle between them, slotted screws drawn down into their countersinks."""
+    k = -.0385
+    g.box((k, k, .0010), (.0790, .0790, .0026), br, m, bev=.0009); g.box((k - .0010, k - .0010, .0027), (.0660, .0660, .0014), br, m, bev=.0006)
+    g.box((.0014, k, -.0202), (.0036, .0790, .0430), br, m, bev=.0009); g.box((k, .0014, -.0202), (.0790, .0036, .0430), br, m, bev=.0009)
+    g.box((.0036, k - .0010, -.0215), (.0014, .0660, .0290), br, m, bev=.0005); g.box((k - .0010, .0036, -.0215), (.0660, .0014, .0290), br, m, bev=.0005)
+    g.lathe([(.0001, -.0428), (.0026, -.0424), (.0030, -.0412), (.0030, .0008), (.0024, .0020), (.0001, .0024)], br, 14, m @ T(.0012, .0012, 0))
+    screws = [(T(k + a, k + b, .0034), 23 * i + 11) for i, (a, b) in enumerate(((.0225, .0225), (-.0245, .0225), (.0225, -.0245), (-.0245, -.0245)))]
+    screws += [(T(.0043, k + a, -.0215) @ Ry(90), 40 * i + 30) for i, a in enumerate((-.022, .020))] + [(T(k + a, .0043, -.0215) @ Rx(-90), 40 * i + 8) for i, a in enumerate((-.022, .020))]
+    for q, a in screws:
+        g.lathe([(.0054, -.0001), (.0056, .0003), (.0050, .0004), (.0044, -.0004), (.0041, -.0002), (.0038, .0005), (.0024, .0009), (.0001, .0010)], br, 18, m @ q); g.box((0, 0, .0009), (.0070, .0009, .0004), M("trim_black"), m @ q @ Rz(a))
 
 
 def tea_tray(g, coll, x, y, z):
@@ -583,25 +626,54 @@ def tea_tray(g, coll, x, y, z):
 
 
 def novel(g, m):
-    """A paperback that has been round the building: rounded spine, soft corners, cover lifting off the pages."""
-    curl = lambda x, y: .0275 + .0008 * math.sin(x * 60) + .013 * max(0, (x + .02) / .087) ** 2.2 * max(0, (.02 - y) / .11) ** 1.6 + .004 * max(0, x / .067) ** 3
+    """A paperback that has been round the building: its glued back rolled and cracked by reading, the cover sprung open at one corner with a dog-ear in it, the pages under it fanned and soft."""
+    lift = lambda x, y: .013 * max(0, (x + .02) / .087) ** 2.2 * max(0, (.02 - y) / .11) ** 1.6 + .004 * max(0, x / .067) ** 3
+    ear = lambda x, y: .42 * max(0, .021 - (.067 - x) * .9 - (y + .094) * 1.1)      # turned down once and pressed flat again, more or less
+    crack = lambda x: sum(d * math.exp(-((x - c) / .0011) ** 2) for c, d in ((-.0590, .0011), (-.0525, .0006), (-.0470, .0004)))      # where it has been bent back
+    curl = lambda x, y: .0272 + .0007 * math.sin(x * 60 + 5 * y) + .0005 * math.sin(y * 48 + 1) + lift(x, y) + ear(x, y) - crack(x + .0008 * math.sin(y * 70))
     EDGE = 1 - 96 / 1800                                      # core/art_home.py book: over this V the picture is the cut edge of the pages, under it the cover
+    r = np.random.default_rng(12)
+    top = lambda x, y: .0258 + .66 * lift(x, y)               # the last page: it follows the cover a good part of the way
+    R, n = 27, 13                                             # leaves in bundles, each a little proud or shy of the next, and never level
+    out, wave = r.normal(0, .00055, (R, 4)), r.uniform(0, 6.28, (R, 4))
+    out[r.random((R, 4)) < .10] += .0011                      # a loose one here and there
+    c4 = ((-1, -1), (1, -1), (1, 1), (-1, 1))
     P, uv = [], []
-    for q, (sx, sy, u) in enumerate(((-1, -1, 0), (1, -1, .206), (1, 1, .5), (-1, 1, .706), (-1, -1, 1))):
-        row, ur = [], []
-        for i in range(7):                                    # gatherings, none quite flush
-            for z, lip in ((0, .0010), (.0006, 0), (.0028, 0), (.0034, .0010)):
-                row.append((.001 * math.sin(i * 2.1) + sx * (.064 - lip), .0012 * math.cos(i * 1.7) + sy * (.091 - lip), .0013 + i * .0036 + z)); ur.append((u, EDGE + (1 - EDGE) * (.04 + .92 * (i * .0036 + z) / .025)))
-        uv.append(ur)
-        if q < 4:
-            P.append(row)
+    for q, (u0, u1) in enumerate(((0, .206), (.206, .5), (.5, .706), (.706, 1))):
+        (ax, ay), (bx, by) = c4[q], c4[(q + 1) % 4]
+        for i in range(n):
+            t = i / n
+            row, ur = [], []
+            for j in range(R):
+                f, e, o = j / (R - 1), .0635, .0905
+                x, y = (ax + (bx - ax) * t) * e, (ay + (by - ay) * t) * o
+                k = out[j, q] * (1 - t) + out[j, (q + 1) % 4] * t if i else (out[j, q] + out[j, q - 1]) / 2
+                k += .00035 * math.sin(40 * (x + y) + wave[j, q])
+                x, y = x * (1 + k / e) - .0022 * (f - .5), y * (1 + k / o)      # the block leans with its rolled back
+                row.append((x, y, .0013 + (top(x, y) - .0013) * f + .00022 * math.sin(55 * (x - y) + wave[j, 0]) * (0 < j < R - 1))); ur.append((u0 + (u1 - u0) * t, EDGE + (1 - EDGE) * (.04 + .92 * f)))
+            P.append(row); uv.append(ur)
+    uv.append([(1.0, v) for _, v in uv[0]])
     g.grid(P, M("book"), smooth=False, closed_u=True, uv=uv, M=m)
-    g.quad(*(p[-1] for p in P), M("book"), [(u, EDGE + (1 - EDGE) * .5) for u in (.3, .31, .32, .33)], M=m)      # the top page, where the cover lifts
-    g.tube([(-.0655, y, .0135) for y in np.linspace(-.093, .093, 9)], .0135, M("cardboard"), 14, M=m)
-    xs, ys = np.linspace(-.066, .067, 15), np.linspace(-.094, .094, 19)
-    C = [[(x, y, curl(x, y)) for y in ys] for x in xs]
+    xs, ys = np.linspace(-.0640, .0620, 15), np.linspace(-.0902, .0902, 19)
+    g.grid([[(x, y, top(x, y) + .0001) for y in ys] for x in xs], M("book"), uv=[[(.30 + .03 * i / 14, EDGE + (1 - EDGE) * .5) for _ in ys] for i in range(15)], M=m, flip=True)      # the top page, where the cover lifts
+    xs, ys = np.unique(np.r_[np.linspace(-.0660, .0670, 24), np.linspace(-.0625, -.0445, 16)]), np.linspace(-.0940, .0940, 33)
+    nick = lambda x, y: .0010 * max(0, math.sin(61 * y + 2)) ** 6 + .0006 * math.sin(150 * y)      # fore-edge gone soft
+    C = [[(x - (nick(x, y) if i == len(xs) - 1 else 0), y - (.0007 * math.sin(83 * x) if abs(y) > .0935 else 0), curl(x, y)) for y in ys] for i, x in enumerate(xs)]
+    low = [[(p[0], p[1], p[2] - .0006) for p in row] for row in C]
     g.grid(C, M("book"), uv=[[((x + .066) / .133, EDGE * (y + .094) / .188) for y in ys] for x in xs], M=m, flip=True)
-    g.grid([[(p[0], p[1], p[2] - .0009) for p in row] for row in C], M("cardboard"), M=m); g.box((0, 0, .0006), (.134, .188, .0012), M("cardboard"), m)
+    g.grid(low, M("cardboard"), M=m)
+    ring = lambda G: [G[i][0] for i in range(len(xs))] + G[-1][1:] + [G[i][-1] for i in range(len(xs) - 2, -1, -1)] + G[0][-2:0:-1]
+    g.grid([ring(low), ring(C)], M("cardboard"), M=m, closed_v=True, flip=True)      # raw edge of the card
+    sp_ = []
+    for i in range(23):                                       # the back: flat once, now bellied, with the long cracks of a book that has been read lying open
+        t = i / 22
+        z = .0002 + (curl(-.066, 0) - .0002) * t
+        belly = .0034 * math.sin(math.pi * t) ** .75 + .0009 * (t - .5) - .00050 * max(math.exp(-((t - c) / .022) ** 2) for c in (.20, .37, .52, .69, .83))
+        sp_.append([(-.0660 - belly * (1 - .28 * (abs(y) / .094) ** 6) + .0003 * math.sin(90 * y + 9 * t), y - math.copysign(.0011 * math.sin(math.pi * t) ** 2, y) * (abs(y) > .093), z + (curl(-.066, y) - curl(-.066, 0)) * t) for y in ys])
+    g.grid(sp_, M("book"), uv=[[(.003 + .019 * i / 22, EDGE * (y + .094) / .188) for y in ys] for i in range(23)], M=m, flip=True)      # it is one sheet with the cover: the bare paper outside the printed frame
+    for e_ in (0, -1):                                        # glue and mull at head and tail
+        g.grid([[row[e_] for row in sp_], [(-.0625, row[e_][1] * .985, row[e_][2]) for row in sp_]], M("cardboard"), M=m, flip=e_ == 0)
+    g.box((-.0004, 0, .0006), (.1332, .188, .0010), M("cardboard"), m)
 
 
 def shell(coll):

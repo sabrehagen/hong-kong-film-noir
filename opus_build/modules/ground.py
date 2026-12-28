@@ -1,5 +1,5 @@
 """Road, kerbs, EcoPaver pavements (Geometry Nodes instancing), drain, paint."""
-import math, random
+import contextlib, math, random
 import bpy
 import numpy as np
 from mathutils import Vector
@@ -13,6 +13,54 @@ GRATE = (-1.56, 4.20, -1.04, 4.53)         # x0,y0,x1,y1
 
 road_z = lambda x, y: float(W.road_z(x, y))
 path_z = lambda x, y: float(W.path_z(x, y))
+
+
+# The street as it is drawn is a few millimetres rougher than the one things stand on (core/world.py). Each row is a warped oval: middle, half axes, height in metres, turn in degrees
+RELAID = ((3.56, 5.45, .36, .12, -.017, 5), (2.98, 5.26, .22, .09, -.015, -10), (3.02, 5.49, .30, .14, -.026, 8), (2.30, 5.36, .20, .10, -.014, -6), (1.97, 5.24, .26, .11, -.013, 9), (2.88, 5.06, .24, .09, -.013, 12),
+          (3.98, 5.50, .32, .11, -.015, -8), (4.47, 5.62, .46, .17, -.026, 7), (4.86, 5.41, .32, .13, -.021, -10), (5.62, 5.68, .46, .16, -.018, 6), (6.45, 5.72, .62, .17, -.016, 5), (7.55, 5.42, .60, .15, -.015, -7),
+          (8.60, 6.42, .66, .21, -.022, 8), (9.90, 6.56, 1.05, .34, -.027, -5), (11.10, 6.74, .55, .24, -.019, 4), (11.55, 5.52, .85, .19, -.016, 5), (12.70, 6.72, .95, .24, -.018, -5),      # hollows: trenches under the near lane filled by hand, each holding its own shallow sheet of rain
+          (3.50, 5.00, .060, .30, .024, 24), (3.93, 5.17, .085, .24, .026, -31), (4.34, 4.98, .055, .25, .024, 9), (4.80, 5.12, .110, .22, .022, -38), (4.10, 5.17, .44, .045, .018, 8), (2.56, 5.24, .080, .40, .026, -22), (3.22, 5.30, .060, .34, .026, 15), (2.72, 4.86, .50, .055, .016, 7), (9.75, 5.98, .070, .32, .022, 12), (10.75, 6.02, .075, .32, .024, -10), (14.75, 6.46, .080, .34, .020, 8))      # ribs: tarmac that did not sink with the rest, cutting one long pool into many
+COURT = ((-1.42, 1.34, .46, .20, -.0085, 14), (-.70, 2.60, .52, .21, -.0085, -10), (.02, 2.34, .40, .17, -.0080, 22), (.40, 1.82, .42, .16, -.0085, -24), (-.34, 3.02, .36, .13, -.0080, 8), (.66, 2.74, .46, .17, -.0085, 12),
+         (-1.22, 2.06, .34, .16, -.0080, -28), (.92, 1.62, .30, .14, -.0075, 30), (-2.10, 2.62, .50, .20, -.0070, -8))      # the same in front of #408: bricks that have settled where everybody turns in from the street. The lamp over the number, the stall and the signs across the road find themselves in them
+
+
+def ovals(rows, x, y):
+    """Summed height of such ovals. Their outlines wander: no two shores are alike and none is a curve one could draw."""
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    z = np.zeros(np.broadcast(x, y).shape)
+    for a, b, u, v, h, turn in rows:
+        c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+        k = min(1.0, min(u, v) / .10)                         # a narrow one wanders less
+        p = x - a + k * (.060 * np.sin(8.3 * y + 3 * a) + .035 * np.sin(23 * y - 9 * x + a))
+        q = y - b + k * (.036 * np.sin(6.1 * x + 5 * b) + .020 * np.sin(17 * x + 11 * y + b))
+        z = z + h * np.exp(-(((c * p + s * q) / u) ** 2 + ((c * q - s * p) / v) ** 2) ** 1.5)
+    return z
+
+
+@contextlib.contextmanager
+def relaid():
+    """While it lasts, core/world.py answers for the street as drawn: its own flood fills the hollows of RELAID to their own brims and runs round the ribs. Nothing within reach of the look-down at
+    his boots, of Shot 01 or of Shot 04 is touched (all of it lies east of x = 1.5), and what rolls or walks still stands on the plain one."""
+    keep = W.road_z, W.path_z, W._pool
+    xs, ys, g, lv = W.pool()
+    old = np.maximum(lv - g, 0)
+
+    def stood(x, y):
+        """Depth of the water that used to stand here: a rib comes up to its old surface and a few grains over it, never as a sill across the road."""
+        i, j = np.clip((x - xs[0]) / .05, 0, len(xs) - 1.001), np.clip((y - ys[0]) / (ys[1] - ys[0]), 0, len(ys) - 1.001)
+        a, b = i.astype(int), j.astype(int); i, j = i - a, j - b
+        return (old[a, b] * (1 - j) + old[a, b + 1] * j) * (1 - i) + (old[a + 1, b] * (1 - j) + old[a + 1, b + 1] * j) * i
+
+    def road(x, y):
+        x, y = np.asarray(x, float), np.asarray(y, float)
+        return keep[0](x, y) + np.minimum(ovals(RELAID, x, y), stood(x, y) + .0030) * W._fade(x, 1.55, 1.75)
+    W.road_z = road
+    W.path_z = lambda x, y: keep[1](x, y) + ovals(COURT, x, y) * W._fade(W.STANCE[1] - .42 - np.asarray(y, float), .0, .25)
+    W._pool = {}
+    try:
+        yield
+    finally:
+        W.road_z, W.path_z, W._pool = keep
 
 
 _scan = {}
@@ -137,10 +185,69 @@ def near_limit(x):
     return W.WALL_N if x > cx else x * W.U[1] / W.U[0]
 
 
+def look_down(x, y):
+    """1 on the paving Shot 02 shows round his boots, 0 a hand outside it."""
+    return 1 - W._fade(np.maximum(np.abs(np.asarray(x, float) - W.STANCE[0]) / 1.12, np.abs(np.asarray(y, float) - 3.55) / .62), 1.0, 1.25)
+
+
+def film(name, coll, xs, ys, ground, level, keep=True):
+    """Rain standing over `ground` up to `level` (arrays): one level sheet a cell wider than the wet, so what pokes through draws the shoreline."""
+    wet = (level > ground) & keep
+    q = np.pad(wet, 1)
+    wet = q[1:-1, 1:-1] | q[2:, 1:-1] | q[:-2, 1:-1] | q[1:-1, 2:] | q[1:-1, :-2]
+    X, Y = np.meshgrid(xs, ys, indexing="ij")
+    g = Geo()
+    g.grid(np.stack([X, Y, level], -1), M("water"), mask=wet[:-1, :-1] & wet[1:, :-1] & wet[:-1, 1:] & wet[1:, 1:])
+    k = np.maximum(level - ground, 0).ravel()
+    used = np.zeros(len(k), bool); used[np.unique(np.array(g.f))] = True
+    o = g.compact().obj(name, coll, crease=None)
+    o.data.attributes.new("deep", "FLOAT", "POINT").data.foreach_set("value", k[used].astype(np.float32))
+    o.visible_shadow = False
+    return o
+
+
+def court_water(coll):
+    """Puddles before the door of #408. Every hollow of COURT fills to its brim and no further: the bricks that stand a little prouder break its edge, the joints lead it on."""
+    step = .025
+    for i, (a, b, u, v, *_) in enumerate(COURT):
+        R = max(u, v) * 1.5
+        xs, ys = np.arange(a - R, a + R, step), np.arange(b - R, b + R, step)
+        X, Y = np.meshgrid(xs, ys, indexing="ij")
+        inside = ovals(COURT[i:i + 1], X, Y) / COURT[i][4]      # 1 in the middle, 0 outside
+        z = W.path_z(X, Y)
+        brim = z[(inside > .10) & (inside < .16)]
+        film(f"ROAD_water_court_{i}", coll, xs, ys, z - .0022, np.full(z.shape, np.percentile(brim, 12) + .0012), inside > .05)
+
+
+def drain_apron(coll):
+    """The crumbled bedding behind the casting: open-grained, bitten along its edge, with the rain that seeps off the tiles standing in its hollows."""
+    st = .0035
+    x0, x1, y0, y1 = GRATE[0] - .036, GRATE[2] - .004, 4.1515, 4.1985
+    xs, ys = np.linspace(x0, x1, int((x1 - x0) / st) + 1), np.linspace(y0, y1, int((y1 - y0) / st) + 1)
+    n, m = len(xs), len(ys)
+    t = ((np.linspace(0, 1, m) - .45) / .55).clip(0, 1)[None]      # it has worn away towards the iron
+    z = -.0125 + .0024 * wander(61, n, m, st, .045) + .0011 * wander(62, n, m, st, .016) + .0009 * scan("gravel_concrete_03", 2.1 * .55, 63, n, m, st).clip(-2.4, 2.4) - (.0055 + .0040 * wander(64, n, m, st, .060).clip(-1, 1.5)) * t ** 2.4
+    X, Y = np.meshgrid(xs, ys, indexing="ij")
+    g, bed = Geo(), M("paver_bed")
+    top = np.stack([X, Y, z], -1)
+    g.grid(top, bed)
+    for a, flip in ((top[:, -1], False), (top[:, 0], True), (top[-1], True), (top[0], False)):      # and down the sides to the haunch
+        low = a.copy(); low[:, 2] = -.060
+        g.grid([a, low], bed, flip=flip)
+    g.worn_block((GRATE[0] - .021, 4.247, -.083), (.034, .094, .100), bed, seed=23, r0=.008, r1=.024, step=.008)      # mortar in the gap between the last kerb stone and the iron
+    g.obj("KERB_apron", coll, crease=60)
+    film("ROAD_water_apron", coll, xs, ys, z, np.full(z.shape, -.0130), t + .22 * wander(65, n, m, st, .035) < .34)
+
+
 def build(coll):
+    with relaid():
+        lay(coll)
+
+
+def lay(coll):
     r = random.Random(5)
-    # road sheet: finer near the hero area
-    xs = np.unique(np.concatenate([np.arange(W.X0, -8, .8), np.arange(-8, 16, .06), np.arange(16, W.X1 + 1, .8)]))
+    # road sheet: finer near the hero area, finest where the ribs of RELAID stand
+    xs = np.unique(np.concatenate([np.arange(W.X0, -8, .8), np.arange(-8, 16, .06), np.arange(2.2, 5.3, .03), np.arange(16, W.X1 + 1, .8)]))
     ys = np.linspace(W.KERB_N, W.KERB_F, 100)
     xs = np.unique(np.r_[xs[np.abs(xs - GRATE[0]) > .05], GRATE[0], GRATE[2]]); xs = np.unique(np.round(xs, 4))
     ys = np.unique(np.round(np.r_[ys[np.abs(ys - GRATE[3]) > .05], GRATE[3]], 4))
@@ -192,8 +299,10 @@ def build(coll):
         n_ = np.array([[noise.noise(Vector((x * 2.1, y * 2.1, 3))) + .8 * noise.noise(Vector((x * 9.7, y * 9.7, 8))) for y in ys_] for x in xs_])
         lim = np.array([[near_limit(x) - .10 < y or y > 10 for y in ys_] for x in xs_])
         c_ = lim[:-1, :-1] & lim[1:, 1:] & ~((np.abs((X_[:-1, :-1] + X_[1:, 1:]) / 2 - W.STANCE[0]) > 99))
-        g.grid(np.stack([X_, Y_, W.path_z(X_, Y_) - .0068 + np.clip(.0040 * n_, -.0050, .0036)], -1), M("joint_silt"), mask=c_)
+        full = look_down(X_, Y_)                               # swept in tight round his boots: no slot yawns there and no silt climbs over a brick
+        g.grid(np.stack([X_, Y_, W.path_z(X_, Y_) - .0068 + np.clip(.0040 * n_, -.0050, .0036) * (1 - full) + np.clip(.0020 * n_, -.0018, .0009) * full], -1), M("joint_silt"), mask=c_)
     g.obj("PAVE_joints", coll, crease=None)
+    court_water(coll)
     # pavers
     tree = scatter_nodes()
     pv = lib("LIB_pavers", [paver_mesh(f"paver_{i}", .1935, .0935, M("paver"), i, 1.3 if i < 6 else .4) for i in range(10)] + [paver_mesh(f"paver_half_{i}", .0935, .0935, M("paver"), 20 + i, 1.0) for i in range(4)])
@@ -212,6 +321,7 @@ def build(coll):
                 if lim and y < lim(x) - .15:
                     continue
                 calm = min(1, max(.22, max(abs(x - W.STANCE[0]) / .40, abs(y - W.STANCE[1]) / .42) - .6))      # bedded firm under his boots
+                calm = min(calm, 1 - .64 * float(look_down(x, y)))      # and none of those he looks down on has gone under its neighbours' silt
                 sk = r.random() < .06
                 pts.append((x + r.gauss(0, .0008), y + r.gauss(0, .0008), path_z(x, y) + calm * (max(-.003, min(.003, r.gauss(0, .0015))) - (r.uniform(.002, .006) if sk else 0))))
                 rot.append((calm * r.choice((-1, 1)) * r.triangular(.004, .034, .012) * (1.5 if sk else 1), calm * r.choice((-1, 1)) * r.triangular(.003, .026, .009) * (1.5 if sk else 1), r.gauss(0, .006) + (math.pi if r.random() < .5 else 0) + (math.pi / 2 if across else 0)))
@@ -239,7 +349,7 @@ def build(coll):
         near = [(x, x + L)]
         if x < GRATE[2] and x + L > GRATE[0]:
             near = [(x, GRATE[0]), (GRATE[2], x + L)]
-            g.worn_block(((GRATE[0] + GRATE[2]) / 2, 4.174, -.081), (GRATE[2] - GRATE[0], .046, .14), M("paver_bed"), seed=19, r0=.006, r1=.018, step=.012)      # crumbled wet bedding behind the casting
+            g.worn_block(((GRATE[0] + GRATE[2]) / 2, 4.174, -.0905), (GRATE[2] - GRATE[0] - .002, .044, .121), M("paver_bed"), seed=19, r0=.006, r1=.018, step=.012)      # the core of the bedding behind the casting (drain_apron lays its face)
         for a, c in near:
             if c - a < .05:
                 continue
@@ -278,6 +388,7 @@ def build(coll):
     for a in range(12):                                   # relief dimples
         g.lathe([(.006, 0), (.004, .002), (.0001, .0025)], ci, 8, T(x0 + .035 + a * .041, y1 - .014, zt))
     g.obj("DRAIN_dsd", coll, crease=30)
+    drain_apron(coll)
     # road paint and covers
     g = Geo()
     lw, ly = M("lane_white"), M("lane_yellow")
