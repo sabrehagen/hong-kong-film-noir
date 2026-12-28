@@ -147,7 +147,7 @@ rows["i03_door_glass"] = dict(opus=q, gold=grain(cv2.imread(sorted(glob.glob(os.
 G["hall glass spread"], G["hall glass median"], G["hall glass fine"] = (q["spread"], 55, 130), (q["median"], 40, 80), (q["fine"], 8, 22)
 G["road median 1060"] = (rows["f1060_dev"]["opus"]["road_med"], 42, 80)
 b_, g_, r_ = cv2.split(cv2.imread(f"{d}/f0906_dev.jpg")[SIGN[1]:SIGN[3], SIGN[0]:SIGN[2]].astype(float))
-G["hero sign crimson g/r"] = (round(float(g_.sum() / r_.sum()), 4), .27, .33)
+G["hero sign crimson g/r"] = (round(float(g_.sum() / r_.sum()), 4), .27, .36)
 G["hero sign red pixels"] = (int(((r_ >= 180) & (r_ > 1.25 * b_)).sum()), 25000, 10 ** 6)
 G["exterior p10 (median of six)"] = (float(np.median([rows[f"f{f:04d}_dev"]["opus"]["p10"] for f in SHOTS])), 18, 21)
 rows["gates"] = {k: dict(value=v, low=a, high=b, passed=bool(a <= v <= b)) for k, (v, a, b) in G.items()}

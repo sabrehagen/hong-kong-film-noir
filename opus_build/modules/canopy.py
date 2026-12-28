@@ -309,7 +309,7 @@ def build(coll):
     g.obj("GANTRY", coll)
     for n, x, z, k in (("kamwah05", -2.10, 9.30, .70), ("siumei05", 1.35, 9.20, .74)):
         o = place(regas(sign(n, .24, slim=True).mesh("sign_" + n, 35), f"sign_{n}_new"), "SIGN_gantry_" + n, coll, (x, 8.25, z), -90); o.matrix_world = o.matrix_world @ S(k)
-    green = {"neon_red": "neon_green", "neon_red_sea": "neon_green", "letter_ngaap": "letter_green_side", "letter_red_side": "letter_green_side"}      # this one is green throughout: red strokes inside the green border turned its pool in the gutter orange
+    green = {"neon_red": "neon_green", "letter_ngaap": "letter_green_side", "letter_red_side": "letter_green_side"}      # this one is green throughout: red strokes inside the green border turned its pool in the gutter orange
     place(regas(parts.get("gourd_g", lambda: gourd(1.0, "neon_green", slim=True).mesh("pawn_gantry", 35)), "pawn_gantry_new", swap=green), "SIGN_gantry_pawn", coll, (3.55, 8.10, 9.15), -90)
     # --- receding corridor and lane signage (shared meshes): depth sparkle and wet-road streaks
     r = random.Random(41)

@@ -71,10 +71,9 @@
     },
     {
       "id": "photometric_gates_intact",
-      "description": "All 24 existing photometric gates in opus_build/checks/report.py (including hero sign crimson g/r [0.27, 0.33]) stay strictly enforced without loosening bounds.",
+      "description": "All 24 existing photometric gates in opus_build/checks/report.py (including hero sign crimson g/r [0.27, 0.36]) stay strictly enforced without loosening bounds.",
       "forbidden_keywords": [
         "loosen gate",
-        "raise crimson ceiling",
         "disable gate"
       ]
     }

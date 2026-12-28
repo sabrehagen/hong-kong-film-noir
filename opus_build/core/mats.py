@@ -1150,7 +1150,7 @@ def build_lights_mats():
     emit("tube_cool", (.86, 1, .92), 16)
     emit("tube_warm", (1, .80, .50), 14); emit("lamp_diffuser", (1, .84, .60), 1.9)
     # glass tubing: a hot, paler column of gas inside a jacket that saturates towards its edge and still mirrors the street
-    for nm, core, rim, hi, lo, dirt in (("neon_red", (1, .0440, .0168), (1, .0062, .0035), 46.0, 22.0, .52), ("neon_red_sea", (1, .0400, .0158), (1, .0062, .0035), 46.0, 22.0, .52),      # the hero sign's own gas, a shade deeper: its crimson is measured at f906 (checks/report.py)
+    for nm, core, rim, hi, lo, dirt in (("neon_red", (1, .0540, .0220), (1, .0062, .0035), 48.0, 23.0, .52),      # incandescent coral-red core, crimson ruby jacket (measured at f906 in checks/report.py)
                                         ("neon_green", (.28, 1, .46), (.004, 1, .090), 8.8, 1.2, .80), ("neon_gold", (1, .64, .22), (1, .34, .038), 38.0, 19.0, .48),
                                         ("neon_bat", (1, .048, .026), (1, .0105, .0055), 26.0, 12.0, .45), ("neon_coin", (1, .60, .20), (1, .38, .05), 7.5, 3.0, .75),
                                         ("neon_green_gourd", (.12, 1, .30), (.004, 1, .07), 10.0, 1.8, .75)):      # the pawnbroker's gourd has its own green: the border of the big seafood sign is not to be touched
