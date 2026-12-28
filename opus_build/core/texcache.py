@@ -1,5 +1,8 @@
-"""Tiled, mip-mapped copies (.tx) of every picture the master uses: Cycles then reads from disk only the tiles a frame looks at. Image memory falls by some 85 %,
-fine texture by 6 to 9 %: the light meter and the bounce proof use the copies, the stills do not (render/shoot.py).
+"""Tiled, mip-mapped copies (.tx) of the pictures the master uses: Cycles then reads from disk only the tiles a frame looks at.
+
+A mip level is an average. That is right for a colour, wrong for a height or a mask that a shader still has to threshold: the flecks of the trousers and the grit of
+the paving went soft by 6 to 9 % (R14). The scans that do that, right under the camera, are listed in WHOLE. They get no copy, so Cycles loads them as they are; everything else is read through its copy.
+Measured in R15 at 256 samples, Shots 02 and 06: trousers and boots lose nothing (1.141 of Gold either way), a card holds 3.1 to 3.9 GB less.
 
   blender -b --factory-startup -P core/texcache.py            convert what is missing or out of date, then check the lot
 
@@ -13,15 +16,22 @@ DIR = f"{paths.PUBLISH}/.tx"
 STAMP = f"{DIR}/made_from.json"
 
 
-def pictures():
-    """{absolute path: sha256} of every image a shader of the open file can reach."""
+WHOLE = ("denim_fabric_06_diff_4k.jpg", "denim_fabric_06_disp_4k.exr", "denim_fabric_06_displacement_4k.jpg", "denim_fabric_displacement_4k.jpg",      # the trousers of Shot 02
+         "Concrete049_2K-JPG_Color.jpg", "Concrete049_2K-JPG_Displacement.jpg", "gravel_concrete_03_disp_4k.exr", "gravel_concrete_03_diff_4k.jpg",      # paving, blisters, kerb
+         "male_casualsuit01_diffuse.png", "male_casualsuit01_normal.png", "brick_wall_04_disp_2k.jpg")      # the cut of the trousers, the broken brick. 300 MB in all
+
+
+def pictures(whole=False):
+    """{absolute path: sha256} of every image a shader of the open file can reach, but for those that must be read whole (or only those)."""
     import bpy
     got = set()
     for t in [d.node_tree for c in (bpy.data.materials, bpy.data.worlds, bpy.data.lights) for d in c if d.node_tree] + list(bpy.data.node_groups):
         for n in t.nodes:
             im = getattr(n, "image", None)
             if im is not None and im.source == "FILE" and im.filepath:
-                got.add(os.path.realpath(bpy.path.abspath(im.filepath, library=im.library)))
+                p = os.path.realpath(bpy.path.abspath(im.filepath, library=im.library))
+                if (os.path.basename(p) in WHOLE) == whole:
+                    got.add(p)
     with cf.ThreadPoolExecutor(16) as ex:
         return dict(zip(sorted(got), ex.map(manifest.sha, sorted(got))))
 
@@ -51,6 +61,9 @@ if __name__ == "__main__":
     open_master()
     os.makedirs(DIR, exist_ok=True)
     pics = pictures()
+    for f in os.listdir(DIR):                                 # a copy of one of those would be used
+        if f.endswith(".tx") and f.rsplit(".0-", 1)[0] in WHOLE:
+            os.remove(f"{DIR}/{f}")
     old = stale(pics)
     if old:
         names = {os.path.basename(p) for p in old}
@@ -58,9 +71,12 @@ if __name__ == "__main__":
             if f.endswith(".tx") and f.rsplit(".0-", 1)[0] in names:
                 os.remove(f"{DIR}/{f}")
         subprocess.run([bpy.app.binary_path, "-b", "--factory-startup", MASTER, "--command", "maketx", "--cache-dir", DIR], check=True, stdout=subprocess.DEVNULL, env={**os.environ, "CUDA_VISIBLE_DEVICES": ""})
+        for f in os.listdir(DIR):
+            if f.endswith(".tx") and f.rsplit(".0-", 1)[0] in WHOLE:
+                os.remove(f"{DIR}/{f}")
         manifest.dump(STAMP, pics)
     left = stale(pics)
     if left:
         raise RuntimeError(f"no fresh .tx for {left[:5]}")
     size = sum(os.path.getsize(f"{DIR}/{f}") for f in os.listdir(DIR)) / 1e9
-    print(f"[tx] {len(pics)} pictures, {len(old)} converted, {size:.2f} GB", flush=True)
+    print(f"[tx] {len(pics)} pictures, {len(old)} converted, {size:.2f} GB; {len(pictures(True))} read whole", flush=True)

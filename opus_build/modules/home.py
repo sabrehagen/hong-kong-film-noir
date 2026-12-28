@@ -10,7 +10,7 @@ import numpy as np
 from mathutils import Vector
 from core import water, world as W
 from core.geo import Geo, T, Rx, Ry, Rz, S, frame, inst, key, relief
-from core.kit import Parts, cable, sign, tenement
+from core.kit import Parts, ac_split, cable, sign, tenement
 from core.mats import M
 from core.props import prop
 
@@ -21,7 +21,7 @@ WIN = W.WINDOWS[0]
 
 def mailbox(w, h, seed):
     g = Geo()
-    m = M("mail_brown")
+    m = M("mail_porch")
     g.box((0, -.045, 0), (w, .09, h), m, bev=.005)
     g.box((0, -.093, 0), (w * .93, .008, h * .93), m, bev=.003)
     g.box((0, -.098, h * .30), (w * .66, .004, h * .085), M("trim_black"))
@@ -34,7 +34,16 @@ def mailbox(w, h, seed):
     if r.random() < .75:
         a, b = r.uniform(-.2, .1) * w, r.uniform(-.1, .05) * h
         m2 = T(a, -.0985, b) @ Ry(r.uniform(-9, 9))
-        g.quad((-w * .2, 0, -h * .16), (w * .2, 0, -h * .16), (w * .2, 0, h * .16), (-w * .2, 0, h * .16), M("cardboard") if r.random() < .5 else M("food_white"), M=m2)
+        q = ((-w * .2, 0, -h * .16), (w * .2, 0, -h * .16), (w * .2, 0, h * .16), (-w * .2, 0, h * .16))
+        if r.random() < .6:                                   # a printed slip: one of the bordered labels of the goods sheet (column, row from the top)
+            u, v = r.choice(((1, 2), (9, 1), (11, 2), (6, 2), (12, 3), (1, 4), (3, 4), (7, 7), (8, 7)))
+            u, v, e = u / 16, 1 - (v + 1) / 8, .002
+            g.quad(*q, M("goods_lit"), ((u + e, v + e), (u + 1 / 16 - e, v + e), (u + 1 / 16 - e, v + 1 / 8 - e), (u + e, v + 1 / 8 - e)), M=m2)
+        else:                                                 # an old typed notice, gone the colour of tea
+            g.quad(*q, M("cardboard"), M=m2)
+            for i in range(5):
+                l = w * (.24 if i == 0 else r.uniform(.17, .32))
+                g.box((0 if i == 0 else l / 2 - w * .16, -.0006, h * (.115 - .055 * i)), (l, .0006, h * (.022 if i == 0 else .011)), M("trim_black"), m2)
     return g.mesh(f"mailbox_{int(w * 100)}_{seed}", 30)
 
 
@@ -77,7 +86,7 @@ def spall_panel(g):
     nx, nz = round((x1 - x0) / TILE), round((z1 - z0) / TILE)
     ms, ed, bk = M("mosaic"), M("spall_edge"), M("brick_solid")
     nn = lambda x, z, k, s: noise.noise(Vector((x * k, z * k, s)))
-    LOBES = ((.41, .68, .30, .23), (.76, .40, .34, .19), (.63, .56, .20, .20))
+    LOBES = tuple((a, b, .74 * rx, .74 * rz) for a, b, rx, rz in ((.41, .68, .30, .23), (.76, .40, .34, .19), (.63, .56, .20, .20)))      # about one per cent of the Shot 06 frame
 
     def field(x, z):                                          # < 1 inside the blown area
         d = min(math.hypot((x - x0 - a) / rx, (z - z0 - b + .18) / rz) for a, b, rx, rz in LOBES)
@@ -88,17 +97,23 @@ def spall_panel(g):
     edge = lambda i, j: min(i, j, nx - 1 - i, nz - 1 - j) < 1
     on = lambda i, j: edge(i, j) if not (0 <= i < nx and 0 <= j < nz) else edge(i, j) or (C[i:i + 2, j:j + 2].mean() >= 1.0 + .16 * (dice(i, j, 5) - .5) and not (C[i, j] < 1.45 and dice(i, j, 8) < .035))
     K = np.array([[on(i, j) for j in range(nz)] for i in range(nx)])      # mosaic lets go tile by tile, at its joints
+    held, todo = np.zeros_like(K), [(i, j) for i in range(nx) for j in range(nz) if edge(i, j)]      # what no longer hangs on to the wall round the hole has fallen: nothing floats on the bricks
+    while todo:
+        i, j = todo.pop()
+        if 0 <= i < nx and 0 <= j < nz and K[i, j] and not held[i, j]:
+            held[i, j] = True; todo += [(i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)]
+    K = held
     gone = lambda i, j: 0 <= i < nx and 0 <= j < nz and not K[i, j]
     for i in range(nx):
         for j in range(nz):
             a, b, c, d = x0 + i * TILE, x0 + (i + 1) * TILE, z0 + j * TILE, z0 + (j + 1) * TILE
-            near = any(gone(i + p, j + q) for p, q in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+            grip = [q for q, (p_, r_) in enumerate(((0, -1), (1, 0), (0, 1), (-1, 0))) if not K[i, j] and 0 <= i + p_ < nx and 0 <= j + r_ < nz and K[i + p_, j + r_]]      # sides on which a whole tile still stands
             if K[i, j]:
                 g.quad((a, 0, c), (b, 0, c), (b, 0, d), (a, 0, d), ms, ((a, c), (b, c), (b, d), (a, d)))
                 sides = [((b, c), (b, d)) if gone(i + 1, j) else None, ((a, d), (a, c)) if gone(i - 1, j) else None, ((b, d), (a, d)) if gone(i, j + 1) else None, ((a, c), (b, c)) if gone(i, j - 1) else None]
                 T_ = [q for q in sides if q]
-            elif near and dice(i, j, 11) < .22:               # one in five along the rim is snapped across instead, a triangle of it still sticking to its neighbours
-                s_ = int(dice(i, j, 12) * 4) % 4
+            elif grip and dice(i, j, 11) < .10:               # one in ten along the rim is snapped across instead: a triangle of it, its whole long side still bedded against the tile next door
+                s_ = grip[int(dice(i, j, 12) * len(grip)) % len(grip)]
                 P_ = [(a, c), (b, c), (b, d), (a, d)]
                 P_ = [P_[s_], P_[(s_ + 1) % 4], P_[(s_ + 3) % 4]]
                 g.add([(q[0], .0004, q[1]) for q in P_], [(0, 1, 2)], ms, [P_])
@@ -121,7 +136,7 @@ def spall_panel(g):
             brick = min(1, max(0, (e - .0048) / .0035))
             idn = noise.cell(Vector((math.floor((x - x0 + (.1075 if row % 2 else 0)) / .215) + .5, row + .5, 9)))
             smear = min(1, max(0, (nn(x, z, 11, 13) - .30) / .14))      # cement still clinging to the bricks
-            y_b = .030 - .0065 * brick - .004 * (idn - .5) + .0014 * nn(x, z, 55, 5) * (1 + brick)
+            y_b = .026 - .0075 * brick - .0045 * (idn - .5) + (.0021 * nn(x, z, 42, 5) + .0013 * abs(nn(x, z, 95, 17))) * (1 + brick)
             y_r = .0095 + .0035 * nn(x, z, 26, 8) + .0014 * nn(x, z, 90, 9)
             t = min(1, max(0, (.90 + .16 * nn(x, z, 24, 21) - F[i, j]) / .13))      # ragged render line
             t = t * t * (3 - 2 * t) * (1 - .55 * smear)
@@ -162,11 +177,11 @@ def street_neon(coll):
     # what is left of two shop signs across the road once pebbled glass has had them: stacked strokes of unequal strength, a loose
     # smear of each colour and a little lamp amber low down, never one round spot
     rr = random.Random(17)
-    for cx, cz, w, h_, n, hot, dim in ((-1.62, 2.74, .19, .52, 9, "pane_red", "pane_red_dim"), (-3.06, 1.50, .17, .34, 6, "pane_green", "pane_green_dim")):
+    for cx, cz, w, h_, n, hot, dim in ((-1.38, 2.94, .30, .54, 9, "pane_red", "pane_red_dim"), (-2.91, 1.50, .24, .40, 6, "pane_green", "pane_green_dim")):
         for i in range(n):
             z = cz + h_ * ((i + .5) / n - .5) + rr.uniform(-.03, .03)
             l, x_, tl = w * rr.uniform(.18, .52), cx + rr.uniform(-.34, .34) * w, rr.uniform(-.35, .35)
-            g.tube([(x_ - l / 2, y - .09, z - tl * l / 2), (x_ + l / 2, y - .09, z + tl * l / 2)], .045, M(hot if i % 3 == 1 else dim), 7)      # already as soft as the pane makes them: fat and dim, so few rays are wasted
+            g.tube([(x_ - l / 2, y - .09, z - tl * l / 2), (x_ + l / 2, y - .09, z + tl * l / 2)], .045, M(hot if i % 3 != 0 else dim), 7)      # already as soft as the pane makes them: fat and dim, so few rays are wasted
         g.tube([(cx + w * .55, y - .09, cz - h_ * .7), (cx + w * .50, y - .09, cz + h_ * .5)], .007, M(dim), 7)
     for x_, z in ((-2.35, .62), (-1.95, .80), (-2.75, .70)):
         g.tube([(x_, y - .09, z), (x_ + .16, y - .09, z + .02)], .035, M("pane_amber"), 6)
@@ -177,7 +192,7 @@ def porch_front(coll, rail, xr):
     """The street door of Shot 06: tiled wall, cement edge and green timber frame round an opening one door wide, the old
     leaf standing open in it. On the same tile grid as the facade behind."""
     a, b = W.PORCH_X
-    ms, gr, ce = M("mosaic"), M("frame_green"), M("render_a")
+    ms, gr, ce = M("mosaic"), M("frame_green"), M("render_dark")
     zt, y = 2.50, -.046
     g = Geo()
     x0, x1, zc = XR - .035, 1.385, HZ + DH + .100              # right edge tucked behind the downpipe
@@ -208,7 +223,7 @@ def frontage(coll, parts):
     relief("HOME_spall", coll, spall_panel(g), 1.8, HM)
     # porch reveal: mosaic both cheeks, rendered soffit
     p5 = .02
-    g.quad((XR, -p5, 0), (XR, PD, 0), (XR, PD, HZ + DH), (XR, -p5, HZ + DH), ms)
+    g.quad((XR, -p5, 0), (XR, PD, 0), (XR, PD, HZ + DH), (XR, -p5, HZ + DH), M("mosaic_porch"))
     g.quad((XL, PD, 0), (XL, 0, 0), (XL, 0, HZ + DH), (XL, PD, HZ + DH), ms)
     g.quad((XR, 0, HZ + DH), (XR, PD, HZ + DH), (XL, PD, HZ + DH), (XL, 0, HZ + DH), M("render_a"))
     for x in (XR - .10, XL + .10):                           # proud piers either side
@@ -218,7 +233,7 @@ def frontage(coll, parts):
         g.box((x, -p5 - .004, (HZ + DH) / 2 + .02), (.026, .02, HZ + DH + .04), M("render_a"), bev=.004)
     g.box(((XL + XR) / 2, -.018, HZ + DH + .04), (XL - XR + .16, .05, .09), M("render_a"), bev=.006)
     # windows: stone cill, steel frame, dark timber venetian blind part-raised
-    for (a, z0, b, z1), drop in zip(W.WINDOWS, (.27, .58)):
+    for (a, z0, b, z1), drop in zip(W.WINDOWS, (.52, .58)):
         for q in (((a, 0, z0), (b, 0, z0), (b, .16, z0), (a, .16, z0)), ((a, .16, z1), (b, .16, z1), (b, 0, z1), (a, 0, z1)), ((a, .16, z0), (a, .16, z1), (a, 0, z1), (a, 0, z0)), ((b, 0, z0), (b, 0, z1), (b, .16, z1), (b, .16, z0))):
             g.quad(*q, M("render_a"))
         g.box(((a + b) / 2, -.03, z0 - .04), (b - a + .16, .18, .08), M("step_stone"), bev=.01)
@@ -229,9 +244,9 @@ def frontage(coll, parts):
             g.box(((a + b) / 2, .08, z), (b - a, .06, .05), al, bev=.004)
         g.quad((a, .085, z0), (b, .085, z0), (b, .085, z1), (a, .085, z1), M("win_rain"))
         water.on_face(coll, f"pane_{'L' if a < 3 else 'R'}", b - a, z1 - z0, "glass", 17 + int(a * 10), HM @ T((a + b) / 2, .085, (z0 + z1) / 2) @ Rx(90), M("rain_on_glass"))      # what he sees the street through
-        for i in range(int((z1 - z0) / .038 * drop)):           # raised blind
-            z = z1 - .06 - i * .038
-            g.box(((a + b) / 2, .155, z), (b - a - .06, .050, .0042), M("rosewood"), T(0, .155, z) @ Rx(-32) @ T(0, -.155, -z))
+        for i in range(int((z1 - z0) / .042 * drop)):           # raised blind, tilted shut towards the room: the street sees the dark tops of the slats and slivers of lamplight between them
+            z = z1 - .06 - i * .042
+            g.box(((a + b) / 2, .155, z), (b - a - .06, .050, .0042), M("rosewood"), T(0, .155, z) @ Rx(43) @ T(0, -.155, -z))
         ln = M("rosewood")                                      # room side: timber lining from the steel frame to the wallpaper, and its casing
         for x in (a + .010, b - .010):
             g.box((x, .236, (z0 + z1) / 2), (.020, .148, z1 - z0), ln)
@@ -277,14 +292,15 @@ def frontage(coll, parts):
         for z in (.35, 1.55, 2.55, 3.7, 5.0):
             g.cyl((x, -.10, z), (x, -.10, z + .13), rr * 1.26, pc, 18); g.cyl((x, -.10, z + .13), (x, -.10, z + .15), rr * 1.36, pr, 18)
             g.box((x, -.04, z + .06), (rr * 3.2, .012, .05), pr)
-        for z in (.36, 1.6):
-            g.lathe([(rr * 1.01, 0), (rr * 1.02, .22), (rr, .23)], pr, 18, T(x, -.10, z - .25))
+        for z in (.35, 1.55):                                 # rust just under the two lower sockets
+            g.lathe([(rr * 1.01, 0), (rr * 1.02, .07), (rr, .08)], pr, 18, T(x, -.10, z - .075))
     g.tube([(1.60, -.10, 3.10), (2.0, -.10, 3.10), (3.6, -.10, 3.12), (6, -.10, 3.12)], .022, pc, 10)
     g.tube([(1.40, -.10, 3.42), (3.4, -.10, 3.45), (6, -.10, 3.45)], .034, pc, 12)
     for z, s in ((3.3, .3), (2.95, .22), (3.6, .4)):
         cable(g, (-2.2, -.05, z), (-.2, -.04, z + .1), s * .3); cable(g, (-.2, -.04, z + .1), (1.0, -.05, z), s * .4)
     g.obj("HOME_pipes", coll, HM, crease=35)
-    inst(parts.ac(True), "HOME_ac", coll, HM @ T(2.36, -.02, 2.90))
+    run = ((.36, -.24, .12), (.36, -.24, -.02), (.42, -.18, -.05), (.44, -.05, -.10), (-.74, -.05, -.13))      # its drain hugs the wall over the window head (z 2.74) and empties into the downpipe at x 1.60
+    inst(parts.get("ac_home", ac_split, run), "HOME_ac", coll, HM @ T(2.36, -.02, 2.98))
     # number, lamp, porch furniture
     digits("408", .215, .020, M("brass_bright"), .058).obj("HOME_no408_facade", coll, HM @ T(-1.70, -.004, 1.97) @ S(1.0))
     g = Geo()                                                 # balcony batten that carries L_balcony
@@ -332,7 +348,7 @@ def leaf_mesh(w):
     only the rim lock plate and hinges (the camera never shows anyone touching it)."""
     g = Geo()
     h, t = DH - .06, .046
-    d, fr, br = M("door_green" if w > 1 else "door_green_p"), M("frame_green"), M("brass")
+    d, fr, br = M("door_green" if w > 1 else "door_green_p"), M("frame_green"), M("brass_bright")
     st, z0, z1 = .125, 1.16, h - .16
     for x in (st / 2, w - st / 2):
         g.box((x, 0, h / 2), (st, t, h), d, bev=.004)
@@ -346,8 +362,8 @@ def leaf_mesh(w):
             g.tube([(a, y, za), (b, y, za), (b, y, zb), (a, y, zb)], .0105, fr, 6, closed=True)
     g.box((w / 2, 0, -.004), (w - .012, .014, .014), M("bag_black"))      # brush seal
     g.box(((a + b) / 2, 0, (z0 + z1) / 2), (b - a, .007, z1 - z0), M("door_glass"))
-    wi = M("wire_steel")                                      # welded safety wire: 22 mm diamonds, each strand crimped over the next, one net rolled into the pane just under its room face
-    for sl in (.60, -.60):
+    wi = M("wire_steel")                                      # welded safety wire: tall diamonds, a dozen across the pane, each strand crimped over the next, one net rolled into the pane just under its room face
+    for sl in (.74, -.74):
         lo, hi = a - max(0, sl) * z1 + min(0, sl) * 0, b + max(0, -sl) * z1
         c_ = min(x_ - sl * z_ for x_ in (a, b) for z_ in (z0, z1)); c1 = max(x_ - sl * z_ for x_ in (a, b) for z_ in (z0, z1))
         n_ = 0
@@ -356,13 +372,13 @@ def leaf_mesh(w):
             xx = c_ + sl * zz + .0011 * np.where(np.arange(len(zz)) % 2, 1, -1) + .0012 * np.sin(zz * 21 + n_ * 1.7)
             ok = (xx > a + .001) & (xx < b - .001)
             if ok.sum() > 2:
-                g.tube([(x_, .0022 if sl > 0 else .0011, z_) for x_, z_ in zip(xx[ok], zz[ok])], .00058, wi, 5, caps=False)
-            c_ += .0255; n_ += 1
+                g.tube([(x_, .0022 if sl > 0 else .0011, z_) for x_, z_ in zip(xx[ok], zz[ok])], .00085, wi, 5, caps=False)
+            c_ += .062; n_ += 1
     for s_ in (-1, 1):
         g.box((w - .062, s_ * (t / 2 + .010), 1.02), (.070, .020, .135), br, bev=.004); g.lathe([(.017, 0), (.015, .007), (.0001, .009)], br, 16, T(w - .062, s_ * (t / 2 + .020), 1.045) @ Rx(90 * s_))
         g.box((w - .062, s_ * (t / 2 + .021), .985), (.004, .003, .018), M("trim_black"))
     for z in (.26, 1.08, h - .24):
-        g.cyl((-.006, -.030, z - .06), (-.006, -.030, z + .06), .0095, br, 12); g.box((.035, -t / 2 - .002, z), (.07, .004, .11), br)
+        g.cyl((-.006, -.030, z - .06), (-.006, -.030, z + .06), .0095, br, 12); g.box((.011, -t / 2 - .002, z), (.022, .004, .11), br)
     return g.mesh(f"door_leaf_408_{round(w * 1000)}", 30)
 
 
@@ -379,7 +395,7 @@ def leaf_paint(name, coll, w):
             mx, mz = (x[1:] + x[:-1]) / 2, (z[1:] + z[:-1]) / 2
             skip |= (np.abs(mx[:, None] - (w - .062)) < .055) & (np.abs(mz[None] - 1.02) < .090)
             for q in (.26, 1.08, h - .24):
-                skip |= (mx[:, None] < .085) & (np.abs(mz[None] - q) < .080)
+                skip |= (mx[:, None] < .030) & (np.abs(mz[None] - q) < .080)
             G.append((np.stack([X, np.full_like(X, sg * (y + .00033)), Z], -1), d, None, sg > 0, ~skip))
     return relief(name, coll, G, 1.8)
 

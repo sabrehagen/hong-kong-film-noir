@@ -22,9 +22,9 @@ CW, CH = 384, 280
 WINDOWS = [("1 Wall behind neon", "f0906_dev", GOLD, 2, (1276, 118), (1106, 102)), ("2 Sign black backing", "f0906_dev", GOLD, 2, (1280, 705), (1110, 610)),
            ("3 Pants and boots", "f0744_dev", GOLD, 1, (754, 618), (653, 536)), ("4 Pavers and kerb", "f0744_dev", GOLD, 1, (236, 418), (205, 362)),
            ("5 Hawker, steam, capes", "f1150_dev", GOLD, 4, (1536, 438), (1280, 327)), ("6 Street canyon", "f1150_dev", GOLD, 4, (814, 238), (705, 206)),
-           ("7 Coffee table and knees", "i01_living", HOUSE, 0, (627, 800), (568, 656)), ("8 Kitchen benchtop", "i02_kitchenette", HOUSE, 1, (1475, 617), (1278, 535)),
+           ("7 Coffee table", "i01_living", HOUSE, 0, (580, 650), (568, 656)), ("8 Kitchen benchtop", "i02_kitchenette", HOUSE, 1, (1475, 617), (1278, 535)),
            ("9 Wallpaper, wired door glass", "i03_hallway", HOUSE, 2, (537, 238), (431, 202)),
-           ("10 Broken brick by the door", "f1260_dev", GOLD, 5, (1500, 780), (1230, 556)), ("11 Taxi nose and plate", "f0540_dev", GOLD, 0, (975, 690), (665, 560)), ("12 Dining nook", "i01_living", HOUSE, 0, (310, 190), (255, 240))]      # Gold's table has no knees at it
+           ("10 Broken brick by the door", "f1260_dev", GOLD, 5, (1500, 780), (1230, 556)), ("11 Taxi nose and plate", "f0540_dev", GOLD, 0, (890, 650), (665, 560)), ("12 Dining nook", "i01_living", HOUSE, 0, (310, 190), (255, 240))]      # 7 looks at wood against wood: his knees, which Gold does not show, begin at the foot of it
 
 
 def gold(folder, i):

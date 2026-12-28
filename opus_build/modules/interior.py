@@ -84,7 +84,7 @@ def wall(g, a, b, holes=(), h=CL, wains=True, red=False, paper="wallpaper"):
         for i in range(n):                                    # moulded field inside every bay
             p0, p1 = x0 + L * i / n + .058, x0 + L * (i + 1) / n - .058
             if p1 - p0 > .06:
-                g.tube([(p0, -.022, .185), (p1, -.022, .185), (p1, -.022, .735), (p0, -.022, .735)], .010, rw, 6, closed=True, M=Mw)
+                g.tube([(p0, -.022, .185), (p1, -.022, .185), (p1, -.022, .735), (p0, -.022, .735)], .010, M("rosewood_mould"), 6, closed=True, M=Mw)
         chair_rail(g, x0, x1, Mw, int(abs(A.x * 31 + A.y * 17 + x0 * 7) * 10) % 9973)
     g.box((w / 2, -.022, h - .035), (w, .044, .07), M("ceiling"), Mw, bev=.012); g.box((w / 2, -.012, h - .095), (w, .024, .026), rw if wains else M("ceiling"), Mw, bev=.004)
 
@@ -122,12 +122,15 @@ def lattice(g, m, w, h, nx, nz, solid, r=.0105, mat="rosewood"):
                 g.box(c, (cx + 2 * r * k, .034 * k, 2 * r * k) if hor else (2 * r * k, .034 * k - .0016, cz + 2 * r * k), mt, m, bev=.003)
 
 
-def keyed_screen(g, m, w, h, nx, nz, r=.0095, mat="fretwork"):
-    """The lattice of an old flat: a frame three cells deep down both sides and across the top, stepping in at the corners round one
-    big opening that runs to the sill. Long bars run through; the short ones break joint from bay to bay and are keyed in at both ends."""
-    cx, cz, mt = w / nx, h / nz, M(mat)
-    solid = lambda i, j: 0 <= i < nx and 0 <= j < nz and (lambda a, t: a < 3 or t < 3 or (a == 3 and t < 6) or (a in (4, 5) and t < 4))(min(i, nx - 1 - i), nz - 1 - j)
+def screen_bars(nx, nz):
+    """The bars of the old screen as {(i, j, lies flat): is it a rim}, on a grid of nx by nz cells: a frame three cells deep down both sides and across the top, stepping in
+    at the corners round one big opening, over a sill course two cells deep (three where it meets the sides). Long bars run through, the short ones break
+    joint from bay to bay. Every one is mortised at both ends: whatever the pattern leaves hanging runs on, a cell at a time, until it meets another."""
+    def solid(i, j):
+        a, t = min(i, nx - 1 - i), nz - 1 - j
+        return 0 <= i < nx and 0 <= j < nz and (a < 3 or t < 3 or j < 2 or (a == 3 and (t < 6 or j < 3)) or (a in (4, 5) and t < 4))
     side = lambda i, j: min(i, nx - 1 - i) < 3 and nz - 1 - j >= 3
+    bars = {}
     for i in range(nx + 1):
         for j in range(nz + 1):
             for hor in (0, 1):
@@ -136,24 +139,59 @@ def keyed_screen(g, m, w, h, nx, nz, r=.0095, mat="fretwork"):
                 a, b = (solid(i, j), solid(i, j - 1)) if hor else (solid(i, j), solid(i - 1, j))
                 if not (a or b):
                     continue
-                rim = a != b
-                if not rim:
+                if a == b:
                     q = side(i, j)
                     if (hor and q and (j + 2 * i) % 3) or (not hor and not q and (i + 2 * (nz - j)) % 4):
                         continue
                     if (not hor and q and min(i, nx - i) == 2 and j % 7 in (3, 4)):
                         continue
-                k = 1.5 if rim else 1.0
-                c = ((i + .5) * cx, 0, j * cz) if hor else (i * cx, 0, (j + .5) * cz)
-                g.box(c, (cx + 2 * r * k, .036 * k, 2 * r * k) if hor else (2 * r * k, .036 * k - .0016, cz + 2 * r * k), mt, m, bev=.003)
-    for i in range(3, nx - 3):                                # rice paper behind the middle course of the head
-        g.box(((i + .5) * cx, .004, (nz - 1.5) * cz), (cx - .004, .002, cz - .004), M("food_white"), m)
+                bars[i, j, hor] = a != b
+    for i in (3, nx - 3):                                     # the two muntins the rice paper ends in
+        bars.setdefault((i, nz - 2, 0), False)
+    while True:
+        at = {}
+        for i, j, hor in bars:
+            for n in ((i, j), (i + hor, j + 1 - hor)):
+                at.setdefault(n, []).append((i, j, hor))
+        loose = min((n for n, b in at.items() if len(b) == 1), default=None)
+        if loose is None:
+            return bars, solid
+        (i, j), (i0, j0, hor) = loose, at[loose][0]
+        bars[(i, j, hor) if (i0, j0) != loose else (i - hor, j - 1 + hor, hor)] = False
+
+
+def keyed_screen(g, m, w, h, nx, nz, r=.0095, mat="fretwork"):
+    """The lattice of an old flat (screen_bars) in local XZ, origin lower left, with a strip of rice paper behind the middle course of its head."""
+    cx, cz, mt = w / nx, h / nz, M(mat)
+    bars, _ = screen_bars(nx, nz)
+    for i, j, hor in sorted(bars):
+        k = 1.5 if bars[i, j, hor] else 1.0
+        c = ((i + .5) * cx, 0, j * cz) if hor else (i * cx, 0, (j + .5) * cz)
+        g.box(c, (cx + 2 * r * k, .036 * k, 2 * r * k) if hor else (2 * r * k, .036 * k - .0016, cz + 2 * r * k), mt, m, bev=.003)
+    g.box((w / 2, .004, (nz - 1.5) * cz), ((nx - 6) * cx, .002, cz), M("rice_paper"), m)      # one sheet, its four edges let into the bars: no light comes round it
+
+
+def meander_arch(g, xc, y, w, top, r=.0095, mat="fretwork"):
+    """Fretwork under the head of an arch: a single key-pattern course across the middle, so that the lamp beyond hangs clear of it, stepping down in three
+    stages to a carved foot at either jamb. Drawn in units of w / 22 for the left half and mirrored; every bar ends in another one."""
+    u, mt = w / 22, M(mat)
+    Z = [top - d for d in (0, .084, .144, .204, .264)]
+    hor = [(0, 22, 0), (5.75, 16.25, 1)] + [q for a, b, l in ((0, 3.5, 1), (0, 1, 2), (2.5, 7, 2), (1, 3.5, 3), (0, 1.8, 4)) for q in ((a, b, l), (22 - b, 22 - a, l))]
+    ver = [(11, 0, 1)] + [q for a, l0, l1 in ((0, 0, 4), (1, 0, 4), (1.8, 1, 4), (2.5, 1, 2), (3.5, 0, 1), (3.5, 2, 3), (4.6, 0, 2), (5.75, 0, 1), (7, 0, 2), (8.4, 0, 1), (9.7, 0, 1)) for q in ((a, l0, l1), (22 - a, l0, l1))]
+    m = T(xc - w / 2, y, 0)
+    for a, b, l in hor:
+        g.box(((a + b) / 2 * u, 0, Z[l]), ((b - a) * u + 2 * r, .036, 2 * r), mt, m, bev=.003)
+    for a, l0, l1 in ver:                                     # a hair slimmer and shorter: no face of theirs lies in a face of the rails
+        g.box((a * u, 0, (Z[l0] + Z[l1]) / 2), (2 * r - .0008, .0344, Z[l0] - Z[l1] + 2 * r - .0012), mt, m, bev=.003)
+    foot = [(0, .003), (.060, .003)] + [tuple(q) for q in sp([(.060, -.004), (.057, -.012), (.046, -.0155), (.035, -.018), (.0295, -.026), (.0275, -.038), (.021, -.048), (.010, -.053), (0, -.054)], 3)]
+    for s, x in ((1, -.003), (-1, w + .003)):
+        g.prism(foot[::-1], .030, mt, m @ frame(Vector((x, .015, Z[4] - r)), Vector((s, 0, 0)), Vector((0, 0, 1)), Vector((0, -1, 0))))
 
 
 def casing(g, x0, x1, y, h, t=.16, w=.12, ax="x"):
     """Moulded lining round an opening through a partition centred on y."""
     f = M("rosewood")
-    box = (lambda c, s: g.box(c, s, f, bev=.008)) if ax == "x" else (lambda c, s: g.box((c[1], c[0], c[2]), (s[1], s[0], s[2]), f, bev=.008))
+    box = (lambda c, s: g.box(c, s, f, bev=.008, seg=3)) if ax == "x" else (lambda c, s: g.box((c[1], c[0], c[2]), (s[1], s[0], s[2]), f, bev=.008, seg=3))
     for x in (x0, x1):
         box((x, y, h / 2), (w * .72, t + .05, h)); box((x, y, h / 2), (w, t, h)); box((x, y, .12), (w + .03, t + .07, .24))
     box(((x0 + x1) / 2, y, h + w * .3), (x1 - x0 + w, t, w)); box(((x0 + x1) / 2, y, h + w * .3), (x1 - x0 + w, t + .05, w * .66))
@@ -169,9 +207,9 @@ def ring_pull(g, m, r=.026):
 def cabinet(g, m, w, d, h, rows, legs=.10, top=.03, mat="rosewood", cups=False):
     """Carcass with fronts on local -Y. rows: (height fraction, [kinds]) top to bottom;
     kind d = drawer, c = cupboard door, g = reeded glass door."""
-    f = M(mat)
+    f, k_ = M(mat), mat == "rosewood_k"                       # the kitchen counter stays exactly as it was signed off: square chamfer, plain mouldings
     g.box((0, 0, (h + legs) / 2), (w - .02, d - .02, h - legs - .001), f, m, bev=.004)
-    g.box((0, 0, h - top / 2 + .001), (w + .03, d + .03, top), f, m, bev=.008)
+    g.box((0, 0, h - top / 2 + .001), (w + .03, d + .03, top), f, m, bev=.008, seg=1 if k_ else 3)
     if legs > .03:
         for sx in (-1, 1):
             for sy in (-1, 1):
@@ -190,7 +228,7 @@ def cabinet(g, m, w, d, h, rows, legs=.10, top=.03, mat="rosewood", cups=False):
                 g.box((x, y - .008, z - k / 2), (cw - .10, .004, k - .10), M("win_wire"), m)
             else:
                 g.box((x, y - .006, z - k / 2), (cw - .012, .020, k - .012), f, m, bev=.004)
-                g.tube([(x - cw / 2 + .032, y - .017, z - .030), (x + cw / 2 - .032, y - .017, z - .030), (x + cw / 2 - .032, y - .017, z - k + .030), (x - cw / 2 + .032, y - .017, z - k + .030)], .0048, f, 6, closed=True, M=m)
+                g.tube([(x - cw / 2 + .032, y - .017, z - .030), (x + cw / 2 - .032, y - .017, z - .030), (x + cw / 2 - .032, y - .017, z - k + .030), (x - cw / 2 + .032, y - .017, z - k + .030)], .0048, f if k_ else M("rosewood_mould"), 6, closed=True, M=m)
             if cups:
                 g.lathe([(.030, 0), (.028, .010), (.018, .019), (.0001, .022)], M("brass"), 16, m @ T(x, y - .016, z - k / 2 + .01) @ Rx(90) @ S(1.1, .62, 1), a0=0, a1=180)
             else:
@@ -257,12 +295,12 @@ def sconce_down(g, m):
     SHADES.append((P, m @ T(0, -.205, 0), [[(i / 120, j / 15) for j in range(16)] for i in range(121)]))
 
 
-def globe(g, x, y, z, r=.115):
-    """Schoolhouse globe on a short brass drop."""
-    br = M("brass")
-    g.lathe([(.060, CL), (.062, CL - .014), (.030, CL - .026), (.012, CL - .034)], br, 28, T(x, y, 0)); g.cyl((x, y, CL - .02), (x, y, z + r + .02), .0075, br, 10)
-    g.lathe([(.012, r + .040), (.040, r + .030), (.056, r + .006), (.060, r - .010)], br, 32, T(x, y, z))
-    g.lathe([(.054, r * .90)] + [(r * math.sin(q), r * .92 * math.cos(q)) for q in np.linspace(.50, math.pi - .001, 22)], M("shade_globe"), 40, T(x, y, z))
+def drop_bowl(g, x, y, rim=2.32):
+    """Opal glass bowl in a brass rim, a hand and a half below the ceiling: from the kitchen it hangs framed between the fretwork of the arch and the head of the door."""
+    br, m = M("brass"), T(x, y, 0)
+    g.lathe([(.060, CL), (.062, CL - .014), (.030, CL - .026), (.012, CL - .034)], br, 28, m); g.cyl((x, y, CL - .02), (x, y, rim + .030), .0075, br, 10)
+    g.lathe([(.0070, rim + .044), (.018, rim + .042), (.027, rim + .032), (.034, rim + .024), (.080, rim + .020), (.128, rim + .013), (.150, rim + .008), (.1575, rim + .002), (.1585, rim - .004), (.1575, rim - .010), (.1530, rim - .013)], br, 56, m)
+    g.lathe([(.1525 * math.cos(q), rim - .006 - .094 * math.sin(q)) for q in np.linspace(0, math.pi / 2 - .0006, 22)], M("shade_globe"), 56, m)
 
 
 def ginger_jar(g, x, y, z, h=.33, glaze="porcelain"):
@@ -274,13 +312,13 @@ def ginger_jar(g, x, y, z, h=.33, glaze="porcelain"):
     g.lathe([(R * .60, h * .775), (R * .63, h * .81), (R * .60, h * .87), (R * .40, h * .925), (R * .14, h * .945), (R * .10, h * .955), (R * .16, h * .985), (R * .13, h * 1.02), (.0001, h * 1.035)], p, 40, T(x, y, z))
 
 
-def table_lamp(g, x, y, z):
+def table_lamp(g, x, y, z, silk="shade_silk"):
     br = M("brass")
     g.box((x, y, z + .022), (.125, .125, .044), br, bev=.008)
     g.lathe([(.040, .044), (.046, .055), (.022, .072), (.018, .10), (.040, .15), (.052, .20), (.040, .255), (.018, .285), (.014, .30), (.022, .315), (.012, .335), (.010, .42)], br, 30, T(x, y, z))
     n = 132
     P = [[((.088 + .097 * (1 - t) ** 1.12) * (1 + .020 * (-1) ** i) * math.cos(2 * math.pi * i / n), (.088 + .097 * (1 - t) ** 1.12) * (1 + .020 * (-1) ** i) * math.sin(2 * math.pi * i / n), .375 + .225 * t) for t in np.linspace(0, 1, 7)] for i in range(n)]
-    g.grid(P, M("shade_silk"), closed_u=True, M=T(x, y, z), smooth=False)
+    g.grid(P, M(silk), closed_u=True, M=T(x, y, z), smooth=False)
     for t in (0, 1):
         g.tube([(q[0 if t == 0 else -1][0], q[0 if t == 0 else -1][1], q[0 if t == 0 else -1][2]) for q in P], .0035, M("brass"), 5, closed=True, M=T(x, y, z))
 
@@ -312,14 +350,18 @@ def leafy(g, x, y, z, n, L, seed, mat="palm_leaf", droop=1.0):
         g.grid(P, M(mat))
 
 
-def palm(g, x, y, z, seed=4):
+def palm(g, x, y, z, seed=4, room=(.62, .43, .36, .26)):
+    """Kentia palm in its corner. `room`: how far a frond may lean towards -X (the lamp), +X (the wall), -Y (the glass) and +Y (the wireless, the scroll above
+    it). A frond that would reach further stands straighter instead."""
     r = random.Random(seed)
     m = M("palm_leaf")
-    for i in range(17):
-        a, L, u = i * 2.4 + r.uniform(-.3, .3), r.uniform(.52, .88), r.uniform(1.4, 2.2)
+    for i in range(26):
+        a, L, u = i * 2.4 + r.uniform(-.3, .3), r.uniform(.62, 1.00), r.uniform(1.4, 2.2)
         if math.sin(a) < -.35:                                # window side: grow up, not through the glass
             L, u = L * .55, 2.1
-        st = np.array([(x + math.cos(a) * L * .72 * t ** 1.35, y + math.sin(a) * L * .72 * t ** 1.35, z + L * (u * t - .85 * t ** 2.4)) for t in np.linspace(0, 1, 22)])
+        ca, sa = math.cos(a), math.sin(a)
+        far = min(L * .72, room[ca > 0] / max(abs(ca), 1e-3), room[2 + (sa > 0)] / max(abs(sa), 1e-3))
+        st = np.array([(x + ca * far * t ** 1.35, y + sa * far * t ** 1.35, z + L * (u * t - .85 * t ** 2.4)) for t in np.linspace(0, 1, 22)])
         g.tube(st, [.0055 * (1 - .7 * t) for t in np.linspace(0, 1, 22)], M("leaf_green"), 5)
         for k in range(7, 22):
             tn = st[min(21, k + 1)] - st[k - 1]
@@ -329,7 +371,7 @@ def palm(g, x, y, z, seed=4):
             for s in (-1, 1):
                 d = sd * s * .80 + tn * .62
                 p1, p2 = st[k] + d * l * .55 + np.array((0, 0, -.004)), st[k] + d * l + np.array((0, 0, -.20 * l - .02))
-                w = np.cross(d, (0, 0, 1)); w = w / np.linalg.norm(w) * .0085
+                w = np.cross(d, (0, 0, 1)); w = w / np.linalg.norm(w) * .013
                 g.add([st[k], p1 - w, p2, p1 + w], [(0, 1, 2, 3)], m)
 
 
@@ -356,19 +398,19 @@ def twigs(g, x, y, z, seed, n=9, L=.34, wide=1.0):
 
 
 def radio(g, m):
-    """Walnut valve set, front -Y: rolled case, brass bezel, speaker cloth behind nine wooden slats, a lit tuning scale with
+    """Walnut valve set, front -Y: rolled case, brass bezel, speaker cloth behind three slim brass bars, a lit tuning scale with
     its needle, two ribbed Bakelite knobs and a push-button between them."""
     w, br, bk = M("rosewood_red"), M("brass"), M("trim_black")
     g.box((0, .006, .112), (.420, .172, .208), w, m, bev=.034)
     g.box((0, 0, .006), (.36, .14, .012), bk, m)
     g.box((0, -.0795, .114), (.372, .008, .164), w, m, bev=.004)
-    g.box((0, -.0830, .134), (.340, .006, .106), M("radio_cloth"), m, bev=.002)
+    g.box((0, -.0865, .134), (.340, .006, .106), M("radio_cloth"), m, bev=.002)
     for x in (-.1725, .1725):
         g.box((x, -.0870, .134), (.0060, .008, .112), br, m, bev=.001)
     for z in (.0785, .1895):
         g.box((0, -.0870, z), (.351, .008, .0055), br, m, bev=.001)
-    for i in range(8):                                        # slats, each with its lit upper edge
-        g.box((0, -.0885, .0905 + i * .0125), (.339, .0075, .0052), w, m, bev=.0015)
+    for i in (-1, 0, 1):                                      # bars across the cloth
+        g.box((0, -.0900, .134 + i * .0265), (.339, .0070, .0036), br, m, bev=.0012)
     for x in (-.058, .058):
         g.box((x, -.0905, .134), (.0050, .006, .106), w, m, bev=.001)
     g.box((0, -.0845, .0535), (.196, .006, .034), M("dial"), m, bev=.001)
@@ -467,7 +509,7 @@ def easy_chair(g, coll, m):
     Mr = np.array(m); back = Q @ Mr[:3, :3].T + Mr[:3, 3]
     back[..., 1] = np.maximum(back[..., 1], .3345)            # the window casing is right behind it
     Q = (back - Mr[:3, 3]) @ Mr[:3, :3]
-    Q = clear_of(Q, tree, .0120, 10)                                     # the solver leaves a thread or two in the carving
+    Q = unpierced(clear_of(Q, tree, .0026, 12), tree)         # the solver leaves a thread or two in the carving: lifted out, and no higher than that takes
     g.grid(Q, M("lacework"), M=m, uv=[[(i / 80, 1 - j / 75) for j in range(76)] for i in range(81)])
     me = baked("throw_pillows_01", "INT_cushion", only=("pillow02",), mat=M("cushion"))      # a real cushion, scanned with its dents and pulled corners, in his needlecord
     co = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get("co", co); co = co.reshape(-1, 3)
@@ -543,13 +585,22 @@ def tea_tray(g, coll, x, y, z):
 def novel(g, m):
     """A paperback that has been round the building: rounded spine, soft corners, cover lifting off the pages."""
     curl = lambda x, y: .0275 + .0008 * math.sin(x * 60) + .013 * max(0, (x + .02) / .087) ** 2.2 * max(0, (.02 - y) / .11) ** 1.6 + .004 * max(0, x / .067) ** 3
-    for i in range(7):                                        # gatherings, none quite flush
-        z = .003 + i * .0036
-        g.box((.001 * math.sin(i * 2.1), .0012 * math.cos(i * 1.7), z), (.128, .182, .0033), M("food_white"), m, bev=.0012)
+    EDGE = 1 - 96 / 1800                                      # core/art_home.py book: over this V the picture is the cut edge of the pages, under it the cover
+    P, uv = [], []
+    for q, (sx, sy, u) in enumerate(((-1, -1, 0), (1, -1, .206), (1, 1, .5), (-1, 1, .706), (-1, -1, 1))):
+        row, ur = [], []
+        for i in range(7):                                    # gatherings, none quite flush
+            for z, lip in ((0, .0010), (.0006, 0), (.0028, 0), (.0034, .0010)):
+                row.append((.001 * math.sin(i * 2.1) + sx * (.064 - lip), .0012 * math.cos(i * 1.7) + sy * (.091 - lip), .0013 + i * .0036 + z)); ur.append((u, EDGE + (1 - EDGE) * (.04 + .92 * (i * .0036 + z) / .025)))
+        uv.append(ur)
+        if q < 4:
+            P.append(row)
+    g.grid(P, M("book"), smooth=False, closed_u=True, uv=uv, M=m)
+    g.quad(*(p[-1] for p in P), M("book"), [(u, EDGE + (1 - EDGE) * .5) for u in (.3, .31, .32, .33)], M=m)      # the top page, where the cover lifts
     g.tube([(-.0655, y, .0135) for y in np.linspace(-.093, .093, 9)], .0135, M("cardboard"), 14, M=m)
     xs, ys = np.linspace(-.066, .067, 15), np.linspace(-.094, .094, 19)
     C = [[(x, y, curl(x, y)) for y in ys] for x in xs]
-    g.grid(C, M("book"), uv=[[((x + .066) / .133, (y + .094) / .188) for y in ys] for x in xs], M=m, flip=True)
+    g.grid(C, M("book"), uv=[[((x + .066) / .133, EDGE * (y + .094) / .188) for y in ys] for x in xs], M=m, flip=True)
     g.grid([[(p[0], p[1], p[2] - .0009) for p in row] for row in C], M("cardboard"), M=m); g.box((0, 0, .0006), (.134, .188, .0012), M("cardboard"), m)
 
 
@@ -595,9 +646,7 @@ def shell(coll):
     g.obj("INT_floors", coll, HM)
     g = geo()                                                 # joinery
     casing(g, ar + .02, al_ - .02, (fy1 + ry0) / 2, 2.30); casing(g, ox0, ox1, (ly1 + ry0) / 2, 2.33); casing(g, SC[0], SC[1], (lx1 + nx0) / 2, SC[3] + .02, .14, .09, "y")
-    w = al_ - ar - .16                                          # stepped fretwork hanging in the foyer arch
-    nx, nz = 18, 5
-    lattice(g, T((ar + al_) / 2 - w / 2, (fy1 + ry0) / 2, 2.24 - .076 * nz), w, .076 * nz, nx, nz, lambda i, j: (nz - 1 - j) < 2 or (min(i, nx - 1 - i) < 1) or (min(i, nx - 1 - i) < 3 and (nz - 1 - j) < 3), .0095)
+    meander_arch(g, (ar + al_) / 2, (fy1 + ry0) / 2, al_ - ar - .16, 2.270)      # stepped fretwork hanging in the foyer arch, its top rail let into the head
     keyed_screen(g, frame(Vector(((lx1 + nx0) / 2, SC[1] - .03, SC[2] + .02)), Vector((0, -1, 0)), Vector((1, 0, 0)), Vector((0, 0, 1))), SC[1] - SC[0] - .06, SC[3] - SC[2] - .03, 16, 17)
     for x, sx in ((lx1 - .012, -1), (nx0 + .012, 1)):          # base of the screen: three sunk panels between stiles, a bolection round each
         ya, yb, zb = SC[0], SC[1], SC[2]
@@ -610,7 +659,7 @@ def shell(coll):
             g.box((x + sx * .006, ya + .030 + q * w3, zb / 2 + .015), (.034, .060, zb - .15), rr, bev=.004)
         for q in range(3):
             y0, y1 = ya + .060 + q * w3 + .008, ya + (q + 1) * w3 - .008
-            g.tube([(x + sx * .008, y0, .102), (x + sx * .008, y1, .102), (x + sx * .008, y1, zb - .072), (x + sx * .008, y0, zb - .072)], .0085, rr, 8, closed=True)
+            g.tube([(x + sx * .008, y0, .102), (x + sx * .008, y1, .102), (x + sx * .008, y1, zb - .072), (x + sx * .008, y0, zb - .072)], .0085, M("rosewood_mould"), 8, closed=True)
             g.box((x + sx * .001, (y0 + y1) / 2, (zb + .03) / 2), (.010, y1 - y0 - .07, zb - .26), rr, bev=.004)      # raised field
         g.box((x + sx * .012, (ya + yb) / 2, zb + .004), (.052, yb - ya, .022), rr, bev=.005)
     lattice(g, T(5.03, ly1 - .03, .98), .32, 1.36, 3, 12, lambda i, j: True, .008); g.box((5.19, ly1 - .015, 1.66), (.38, .016, 1.44), dg, bev=.004)
@@ -630,7 +679,7 @@ def partition(coll):
     g.box((hn - .05, (fy0 + fy1) / 2, CL / 2), (.09, fy1 - fy0 - .02, CL), M("trim_black"))      # carcass: lets no street light through
     for i, (a, w) in enumerate(((.075, .035), (.150, .020))):
         g.box((hn + a, (fy0 + fy1) / 2, .0012), (w, fy1 - fy0 - 2 * a, .0018 + .0002 * i), M("border_ochre"))
-    plaque(g, T(hn + .012, 1.98, 1.56) @ Rz(90), "fu", .285)
+    plaque(g, T(hn + .003, 1.98, 1.56) @ Rz(90), "fu", .285)
     o = g.obj("HALL_partition", coll)
     root = bpy.data.objects.new("HALL_partition_line", None)
     root.matrix_world = HM
@@ -729,7 +778,7 @@ def window_room(coll):
     radio(g, F(5.19, 1.10, -90) @ T(0, 0, .842))
     pot(g, 4.05, 3.27, 1.122, .085, .14); prop("calathea_orbifolia_01", "INT_calathea_chest", coll, HM @ FL @ T(4.05, 3.27, 1.235) @ Rz(40), h=.27, only=("_a",))
     g.box((4.28, 3.27, 1.155), (.17, .13, .066), M("mail_brown"), bev=.006); g.box((4.28, 3.27, 1.176), (.174, .134, .008), M("brass"))
-    scroll(g, frame(Vector((lx1 - .004, 1.24, 1.60)), Vector((0, -1, 0)), Vector((1, 0, 0)), Vector((0, 0, 1))), .42, .72, "scroll")
+    scroll(g, frame(Vector((lx1 - .004, 1.24, 1.52)), Vector((0, -1, 0)), Vector((1, 0, 0)), Vector((0, 0, 1))), .368, .630, "scroll")      # from the armchair: wire and tack in the picture, wallpaper over them, and 24 pixels of air between its foot and the tallest book
     sconce_down(g, T(4.80, ly1, 1.64))
     g.obj("INT_window_room", coll, HM)
     if BULBS:
@@ -741,8 +790,9 @@ def window_room(coll):
             for sy in (-1, 1):
                 g.box((x + sx * (w / 2 - .03), y + sy * (d / 2 - .03), h / 2 - .02), (.034, .034, h - .03), M("rosewood"), bev=.005)
         ring_pull(g, T(x, y + d / 2 - .024, h - .068) @ Rz(180), .018)
-        table_lamp(g, x + .02, y, h)
-    g.lathe([(.0001, 0), (.045, 0), (.058, .020), (.056, .040), (.030, .054), (.008, .058), (.010, .066), (.0001, .070)], M("porcelain_c"), 40, T(3.74, .62, .56))
+        table_lamp(g, x + .02, y, h, "shade_silk" if x > 3 else "shade_silk_win")      # the one by the armchair; the one in the window, which the street sees
+    sweet = [(.0001, 0)] + [tuple(q) for part in ([(.043, 0), (.0475, .0035), (.0545, .012), (.0580, .022), (.0578, .032), (.0560, .0395)], [(.0565, .0410), (.0560, .0430), (.0500, .0470), (.0400, .0510), (.0290, .0541), (.0180, .0562), (.0095, .0573)], [(.0078, .0582), (.0078, .0598), (.0098, .0630), (.0102, .0660), (.0084, .0688), (.0045, .0700), (.0002, .0702)]) for q in sp(part, 6)]
+    g.lathe(sweet, M("porcelain_c"), 96, T(3.74, .62, .56))      # sweet bowl: belly, lid and knob each turned in one smooth curve, so the edge of the lamp's shadow runs round it unbroken
     easy_chair(g, coll, T(2.80, .715, 0) @ Rz(194))
     prop("chinese_stool", "INT_plant_stool", coll, HM @ FL @ T(4.84, .56, 0) @ Rz(6), h=.34)
     pot(g, 4.84, .56, .34, .150, .23); palm(g, 4.84, .56, .53)
@@ -771,7 +821,7 @@ def window_room(coll):
     for by, a in ((3.32, -38), (2.68, 38)):                   # two bentwood chairs, bows towards whoever looks in, seats turned 38 degrees to the table
         c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
         bent_chair(g, T(6.02 + .2 * c, by + .2 * s, 0) @ Rz(a + 90) @ S(.93))
-    vase(g, x, y, .746, .20); twigs(g, x, y, .905, 5, 19, .36, 1.35)
+    vase(g, x, y, .746, .20); twigs(g, x, y, .905, 5, 19, .24, 1.35)
     scroll(g, frame(Vector((7.346, 3.32, 1.38)), Vector((0, -1, 0)), Vector((1, 0, 0)), Vector((0, 0, 1))), .88, .40, "landscape_nook", hung=False)
     zl = 1.585                                               # the lamp hangs low over the table, in front of the top of the painting
     g.cyl((x, y, zl + .16), (x, y, CL), .0036, M("cable"), 6); g.lathe([(.05, CL - .03), (.045, CL)], M("brass"), 20, T(x, y, 0))
@@ -789,16 +839,17 @@ def window_room(coll):
         P.append(row)
     q_ = geo(); q_.grid(P, M("shade_amber"), closed_u=True, M=T(x, y, zl), uv=[[(i / n, t) for t in np.linspace(0, 1, 26)] for i in range(n + 1)])
     q_.obj("INT_nook_shade", coll, HM).visible_shadow = False      # thin glass: it glows, it does not hold the light back
-    g.tube([(7.343, 3.10, 1.60), (7.30, 3.10, 1.70), (7.235, 3.10, 1.705)], .006, M("brass"), 8); g.lathe([(.016, 0), (.014, .006)], M("brass"), 16, T(7.346, 3.10, 1.60) @ Ry(-90))      # picture lamp: arm, and a half-round brass trough open towards the room
-    g.grid([[(7.235 + .022 * math.cos(a), 3.10 + .19 * q, 1.690 + .022 * math.sin(a)) for a in np.linspace(-.35, 3.6, 12)] for q in np.linspace(-1, 1, 5)], M("brass"))
+    yp, zp = 3.315, 1.742                                    # picture lamp: a short half-round brass trough tucked against the wall over the frame, where the pendant hides it from the armchair
+    g.lathe([(.013, 0), (.011, .006), (.0001, .007)], M("brass"), 16, T(7.349, yp, zp + .008) @ Ry(-90)); g.cyl((7.346, yp, zp + .008), (7.334, yp, zp + .008), .0045, M("brass"), 8)
+    g.grid([[(7.322 + .014 * math.cos(a), yp + .056 * q, zp + .014 * math.sin(a)) for a in np.linspace(-.35, 3.6, 12)] for q in np.linspace(-1, 1, 5)], M("brass"))
     g.obj("INT_nook", coll, HM)
 
 
 def plaque(g, m, art, q=.27):
-    """Red diamond New Year paper on a thin board, hung on its corner."""
+    """Red diamond New Year paper on a card three millimetres thick, hung on its corner."""
     m = m @ Ry(45)
-    g.box((0, -.004, 0), (2 * q * .72, .010, 2 * q * .72), M("taxi_red"), m)
-    g.quad((-q * .715, -.0095, -q * .715), (q * .715, -.0095, -q * .715), (q * .715, -.0095, q * .715), (-q * .715, -.0095, q * .715), M(art), M=m)
+    g.box((0, -.0015, 0), (2 * q * .72, .003, 2 * q * .72), M("taxi_red"), m)
+    g.quad((-q * .715, -.0036, -q * .715), (q * .715, -.0036, -q * .715), (q * .715, -.0036, q * .715), (-q * .715, -.0036, q * .715), M(art), M=m)
 
 
 def clear_of(P, tree, gap=.004, rounds=6):
@@ -817,6 +868,22 @@ def clear_of(P, tree, gap=.004, rounds=6):
     return P
 
 
+def unpierced(P, tree, step=.0008, rounds=40):
+    """The same sheet once more, square by square: wherever a square of it still cuts the solid between its corners, those corners go up by a hair, until none does."""
+    from mathutils.bvhtree import BVHTree
+    P = np.array(P, float)
+    a, b = P.shape[:2]
+    fs = [(i * b + j, (i + 1) * b + j, (i + 1) * b + j + 1, i * b + j + 1) for i in range(a - 1) for j in range(b - 1)]
+    for _ in range(rounds):
+        hit = {q for q, _ in BVHTree.FromPolygons(P.reshape(-1, 3).tolist(), fs).overlap(tree)}
+        if not hit:
+            return P
+        V = P.reshape(-1, 3)
+        for i in {i for q in hit for i in fs[q]}:
+            V[i] += np.array(tree.find_nearest(Vector(V[i]))[1]) * step
+    raise RuntimeError(f"{len(hit)} squares of lace still in the wood")
+
+
 def runner(g, m, w, d, over):
     """A lace cloth on a chest: flat over the top, round its front edge, then hanging `over` metres down outside it. Local: X along the front edge, Y from that edge
     to the back, Z up from the wood. The scalloped hem is what hangs."""
@@ -833,8 +900,8 @@ def runner(g, m, w, d, over):
                 y, z = .010 - .0145 * math.sin(a), .0019 - .0145 * (1 - math.cos(a))
             else:
                 t = (s - L0 - .018) / over
-                y, z = -.0045 - t * (.0035 + .0045 * math.sin(x * w * 48) + .002 * math.sin(x * w * 21 + 1)), -.0126 - (s - L0 - .018)
-            row.append((x * w / 2, min(y, -.0045) if s > L0 + .018 else y, z)); ur.append((i / 48, .92 * (1 - s / L)))
+                y, z = -.0045 - t * (.0010 + .0016 * math.sin(x * w * 48) + .0010 * math.sin(x * w * 21 + 1)), -.0126 - (s - L0 - .018)      # wet-blocked cotton: it hangs close, with hardly a ripple
+            row.append((x * w / 2, min(y, -.0040) if s > L0 + .018 else y, z)); ur.append((i / 48, .92 * (1 - s / L)))
         P.append(row); uv.append(ur)
     g.grid(P, M("lacework"), M=m, uv=uv)
 
@@ -856,26 +923,26 @@ def foyer(coll):
     g.grid(A_, M("jade_glass"), M=gl_)
     g.tube([(.006, .004, .0125), (.030, .020, .0155), (.047, .031, .0300)], .0038, M("food_white"), 10, M=gl_); g.tube([(.0465, .0307, .0298), (.056, .037, .0355)], .0039, M("cardboard"), 10, M=gl_)
     ux, uy = hw - .355, 1.605                                   # straight porcelain cylinder for the umbrella
-    g.lathe([(.0001, .02), (.092, .02), (.098, 0), (.104, .004), (.104, .030), (.101, .040), (.101, .515), (.107, .525), (.107, .545), (.098, .548), (.094, .53), (.094, .05), (.0001, .04)], M("porcelain_c"), 56, T(ux, uy, 0))
-    g.tube([(ux - .02, uy + .02, .04), (ux + .02, uy + .01, .60), (ux + .030, uy + .005, .78)], .006, M("alu"), 10); g.tube(sp([(ux + .030, uy + .005, .74), (ux + .032, uy + .004, .86), (ux + .026, uy - .012, .900), (ux + .010, uy - .036, .915), (ux - .006, uy - .058, .900), (ux - .012, uy - .068, .868)]), .0105, M("teak_bent"), 14); g.lathe([(.0125, 0), (.0130, .004), (.0130, .022), (.0118, .026)], M("brass"), 16, T(ux + .030, uy + .005, .735))
-    P = []                                                    # eight gores furled round the shaft, slack and dripping, held by their strap
+    g.lathe([(.0001, .02), (.092, .02), (.098, 0), (.104, .004), (.104, .030), (.101, .040), (.101, .515), (.107, .525), (.107, .545), (.098, .548), (.094, .53), (.094, .05), (.0001, .04)], M("porcelain_stand"), 56, T(ux, uy, 0))
+    g.tube([(ux - .02, uy + .02, .04), (ux + .02, uy + .01, .60), (ux + .030, uy + .005, .78)], .006, M("alu"), 10); g.tube(sp([(ux + .030, uy + .005, .74), (ux + .032, uy + .004, .86), (ux + .026, uy - .012, .900), (ux + .010, uy - .036, .915), (ux - .006, uy - .058, .900), (ux - .012, uy - .068, .868)]), .0105, M("bakelite"), 14); g.lathe([(.0125, 0), (.0130, .004), (.0130, .022), (.0118, .026)], M("brass"), 16, T(ux + .030, uy + .005, .735))
+    P = []                                                    # eight gores furled round the shaft, held by their strap: drawn tight at the ferrule in the stand, loose in deep pleats at the hem under the crook
     for i in range(97):
         a = 2 * math.pi * i / 96
         row = []
         for t in np.linspace(0, 1, 22):
             tw = a + 1.5 * t
             belly = .012 + .034 * math.sin(math.pi * min(1, .22 + .74 * (1 - t))) * (1 - .38 * math.exp(-((t - .60) / .05) ** 2))
-            rr = belly * (1 + .22 * abs(math.sin(4 * tw)) ** .7 * (1 - t) ** .5) + .0022 * math.sin(11 * a + 9 * t)
-            row.append((ux - .018 + .046 * t + rr * math.cos(a), uy + .018 - .012 * t + rr * math.sin(a), .10 + .62 * t + .010 * math.cos(8 * tw) * (1 - t) ** 3))
+            rr = belly * (1 + .22 * abs(math.sin(4 * tw)) ** .7 * t ** .5) + .0022 * math.sin(11 * a + 9 * t)
+            row.append((ux - .018 + .046 * t + rr * math.cos(a), uy + .018 - .012 * t + rr * math.sin(a), .10 + .62 * t + .010 * math.cos(8 * tw) * t ** 3))
         P.append(row)
     g.tube([(ux - .018 + .046 * .6 + .0265 * math.cos(q), uy + .018 - .012 * .6 + .0265 * math.sin(q), .472) for q in np.linspace(0, 2 * math.pi, 28, endpoint=False)], .0036, M("trim_black"), 6, closed=True)
-    g.grid(P, M("umb_black"))
+    g.grid(P, M("umb_foyer"))
     g.obj("INT_foyer_console", coll, HM)
     g = geo()
     sconce_down(g, T(hw, 1.81, 1.66) @ Rz(-90))
     g.lathe([(.150, CL), (.152, CL - .018), (.140, CL - .026)], M("brass"), 28, T(-1.36, 1.35, 0)); g.lathe([(.138, CL - .020), (.130, CL - .060), (.085, CL - .092), (.0001, CL - .102)], M("shade_corridor"), 28, T(-1.36, 1.35, 0))
-    plaque(g, T(-1.745, W.FOYER[0] + .012, 1.56) @ Rz(180), "fu", .150)      # beside the wide opening
-    globe(g, .36, 1.95, 2.24)
+    plaque(g, T(-1.745, W.FOYER[0] + .003, 1.56) @ Rz(180) @ S(1, 1, 1.20), "fu", .195)      # beside the wide opening: 2.6 cm of wallpaper left between its points and the architrave (x -1.52) on one side, the corner on the other
+    drop_bowl(g, .36, 1.95)
     g.obj("INT_foyer_lights", coll, HM)
     lamp_bulbs(coll, "INT_foyer_lamp")
 
@@ -916,7 +983,7 @@ def rear_room(coll):
     y0, y1, xf = ry0 + .02, 7.30, rx0 + .62
     rw, br, st = M("rosewood"), M("brass"), M("stainless")
     U = T((rx0 + xf) / 2, (y0 + y1) / 2, 0) @ Rz(90)
-    cabinet(g, U, y1 - y0, xf - rx0, .86, [(.24, "ddddddd"), (.76, "cccccccc")], legs=.02, top=.010)
+    cabinet(g, U, y1 - y0, xf - rx0, .86, [(.24, "ddddddd"), (.76, "cccccccc")], legs=.02, top=.010, mat="rosewood_k")
     g.box(((rx0 + xf) / 2 + .012, (y0 + y1) / 2, .882), (xf - rx0 + .035, y1 - y0 + .01, .044), M("terrazzo"), bev=.019)
     ZW = 1.68                                                 # underside of the wall units
     hb = ZW + .02 - .904

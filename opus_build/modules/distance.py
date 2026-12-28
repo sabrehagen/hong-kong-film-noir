@@ -225,6 +225,11 @@ def skyline(coll):
             x += w + r.uniform(2, 9 + 6 * t)
     for x, y, w, h in ((-10.5, 142, 9, 118), (-1.2, 176, 12, 176), (-14, 236, 14, 168), (3.4, 128, 10, 92)):      # seen through the lane's own slot
         tower(g, r, x, y, w, w, h, r.choice(("lod_tower", "lod_tower_b")), seed); seed += 1
+    q = random.Random(1999)                                   # between them, in front of the palest: a dark tenement slab with next to nobody up. Without it a quarter of the slot reads as open, glowing sky in Shot 04
+    block(g, -3.5, 153, 8.0, 161, 78, "render_dark", 1999, faces="swe")
+    for a, b in q.sample([(i, j) for i in range(6) for j in range(8, 25)], 11):
+        xx, zz, u, v = -2.9 + a * 1.9, b * 3.05 + .9, q.randrange(4) / 4, q.randrange(4) / 4
+        g.quad((xx, 152.94, zz), (xx + 1.1, 152.94, zz), (xx + 1.1, 152.94, zz + 1.3), (xx, 152.94, zz + 1.3), M("win_dim"), ((u, v), (u + .25, v), (u + .25, v + .25), (u, v + .25)))
     for i in range(16):                                       # and straight ahead, over the junction
         w = r.uniform(18, 30)
         tower(g, r, r.uniform(XE + 52, XE + 165), -95 + i * 13, w, w, r.uniform(90, 180), r.choice(("lod_tower", "lod_tower_b")), seed); seed += 1

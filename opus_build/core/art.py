@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from core.paths import FONTS, TEX
 from core.signs_data import SIGNS, TUBE_D
 
-FONT = {k: f"{FONTS}/{k}.{e}" for k, e in dict(kai="ttf", brush="ttf", latin="ttf", sans="otf", serif="otf").items()}
+FONT = {k: f"{FONTS}/{k}.{e}" for k, e in dict(kai="ttf", brush="ttf", latin="ttf", sans="otf", serif="otf", coin="otf").items()}
 MISSING = {"brush": set("喱錶咖雞")}
 SS = 2
 

@@ -38,7 +38,8 @@ def frame(o, x, y, z):
     return m
 
 
-TIMBER = {"rosewood", "rosewood_red", "rail_wood", "fretwork", "teak_bent"}      # materials whose figure follows the piece (core/mats.py lacquer)
+TIMBER = {"rosewood", "rosewood_k", "rosewood_red", "rosewood_mould", "rail_wood", "fretwork", "teak_bent"}      # materials whose figure follows the piece (core/mats.py lacquer)
+ARRIS = {"rosewood", "rosewood_red", "fretwork"}               # lacquers that are rubbed through along the edges of a board: the chamfers of a box wear `<name>_arris`. The kitchen counter (rosewood_k) and the chair rail never do
 
 
 class Geo:
@@ -99,8 +100,9 @@ class Geo:
     def quad(self, a, b, c, d, mat, uv=((0, 0), (1, 0), (1, 1), (0, 1)), M=None):
         return self.add([a, b, c, d], [(0, 1, 2, 3)], mat, [uv], M=M)
 
-    def box(self, c, s, mat, M=None, bev=0.0, smooth=False):
-        """Axis aligned box, optional single-segment chamfer, metre-scale UVs."""
+    def box(self, c, s, mat, M=None, bev=0.0, smooth=False, seg=1):
+        """Axis aligned box, metre-scale UVs. `bev`: a single chamfer, or with seg > 1 a rounded edge of that many flats, shaded round
+        (one broad flat at 45 degrees is a mirror: it throws one lamp back as a coloured stripe, a rounded edge as a hairline)."""
         hx, hy, hz = (abs(k) / 2 for k in s)
         if bev <= 0:
             vs = [(c[0] + x * hx, c[1] + y * hy, c[2] + z * hz) for z in (-1, 1) for y in (-1, 1) for x in (-1, 1)]
@@ -108,6 +110,8 @@ class Geo:
             dims = [(s[1], s[0]), (s[0], s[1]), (s[0], s[2]), (s[2], s[0]), (s[2], s[1]), (s[1], s[2])]
             return self.add(vs, fs, mat, [[(0, 0), (w, 0), (w, h), (0, h)] for w, h in dims], smooth, M)
         b = min(bev, hx * .99, hy * .99, hz * .99)
+        if seg > 1:
+            return self.round_box(c, (hx, hy, hz), b, seg, mat, M)
         vs, idx = [], {}
         for z in (-1, 1):
             for y in (-1, 1):
@@ -144,7 +148,59 @@ class Geo:
                 for z in (-1, 1):
                     r = [idx[x, y, z, k] for k in range(3)]
                     fs.append(r if x * y * z > 0 else r[::-1])
-        return self.add(vs, fs, mat, None, smooth, M)
+        if mat is None or mat.name not in ARRIS:
+            return self.add(vs, fs, mat, None, smooth, M)
+        return self.board(vs, fs[:6], [f[::-1] for f in fs[6:18]] + fs[18:], mat, smooth, M)      # the twelve chamfers turned to face out: Pointiness reads a ridge as a hollow otherwise
+
+    def board(self, vs, flat, bent, mat, smooth, M=None):
+        """A box of lacquered timber, its flats and what is bent round its edges. The edges wear (`<name>_arris`), the flats do not. Wear is read off
+        Cycles' Pointiness, which lives on the corners, so every flat gets two hairline frames, 1.5 mm each: worn at the arris, fading, clean field."""
+        from core.mats import M as named
+        vs, field, rim = [np.asarray(v, float) for v in vs], [], []
+        for f in flat:
+            P = np.array([vs[i] for i in f])
+            u, v = P[1] - P[0], P[3] - P[0]
+            lu, lv = np.linalg.norm(u), np.linalg.norm(v)
+            t = min(.0015, min(lu, lv) / 6)
+            if t < .0004:                                     # a mere fillet: all of it is edge
+                rim.append(list(f)); continue
+            u, v, last = u / lu, v / lv, list(f)
+            for k in (1, 2):
+                new = [len(vs) + i for i in range(4)]
+                vs += [p + k * t * (a * u + b * v) for p, (a, b) in zip(P, ((1, 1), (-1, 1), (-1, -1), (1, -1)))]
+                rim += [[last[i], last[(i + 1) % 4], new[(i + 1) % 4], new[i]] for i in range(4)]
+                last = new
+            field.append(last)
+        k = len(self.m)
+        self.add(vs, field + rim + bent, mat, None, False, M)
+        self.m[k + len(field):] = [self.slot(named(f"{mat.name}_arris"))] * (len(rim) + len(bent))
+        self.s[len(self.s) - len(bent):] = [smooth] * len(bent)
+        return self
+
+    def round_box(self, c, h, b, seg, mat, M=None):
+        """Box with half sizes h whose every edge and corner is turned to radius b in `seg` flats. Rings of a rounded rectangle, stacked from the
+        bottom up: one closed skin, the six flat faces first, then what is round."""
+        a, n = np.linspace(0, math.pi / 2, seg + 1), 4 * (seg + 1)
+        sg = np.repeat(((1, 1), (-1, 1), (-1, -1), (1, -1)), seg + 1, 0)
+        ang = np.concatenate([a + q * math.pi / 2 for q in range(4)])
+        vs, ring = [], []
+        for sz, phi in [(-1, p) for p in a] + [(1, p) for p in a[::-1]]:
+            pole = phi < 1e-9                                 # the ring has shrunk to the four corners of the flat
+            xy = sg * (h[0] - b, h[1] - b) + b * math.sin(phi) * np.stack([np.cos(ang), np.sin(ang)], 1)
+            ring.append([len(vs) + (i // (seg + 1) if pole else i) for i in range(n)])
+            vs += [(c[0] + x, c[1] + y, c[2] + sz * (h[2] - b + b * math.cos(phi))) for x, y in (xy[::seg + 1] if pole else xy)]
+        flat, bent = [ring[0][::seg + 1][::-1], ring[-1][::seg + 1]], []
+        for l, (r0, r1) in enumerate(zip(ring, ring[1:])):
+            for i in range(n):
+                j = (i + 1) % n
+                f = list(dict.fromkeys((r0[i], r0[j], r1[j], r1[i])))
+                if len(f) > 2:
+                    (flat if l == seg and i % (seg + 1) == seg else bent).append(f)
+        if mat is not None and mat.name in ARRIS:
+            return self.board(vs, flat, bent, mat, True, M)
+        self.add(vs, flat + bent, mat, None, False, M)
+        self.s[len(self.s) - len(bent):] = [True] * len(bent)      # the flats stay flat
+        return self
 
     def worn_block(self, c, s, mat, seed=0, r0=.010, r1=.040, step=.018):
         """Box whose arrises are eroded by noise: broken, spalled stone edges."""

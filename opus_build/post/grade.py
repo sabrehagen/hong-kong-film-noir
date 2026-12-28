@@ -15,8 +15,8 @@ GRAIN = .0085                                                 # display units at
 # colour timing: (frame, exposure trim in stops, shadow lift 0..1, lamplight warmth 0..1), eased between keys; PUNCH is print contrast on its own keys
 PUNCH = [(1, .60), (330, .15), (362, .15), (416, .95), (482, .0), (540, .50), (744, .30), (906, .40), (1060, .35), (1150, .40), (1260, .35), (1500, .4), (1800, .5)]
 
-TIMING = [(1, -.90, .9, .7), (100, -.92, .9, .7), (240, -.60, .9, 1.4), (330, -.88, 1.0, 1.3), (362, -.88, 1.0, 1.3), (405, -1.08, 1.0, .80), (430, -1.08, 1.0, .80), (470, -.86, 1.0, .5), (520, -.36, .85, .05), (560, -.36, .85, 0),
-          (700, -.24, .95, 0), (760, -.24, .95, 0), (880, .09, .45, 1.4), (930, .09, .45, 1.4), (1040, .49, 0, .1), (1080, .49, 0, .1), (1140, -.18, .90, .1), (1210, -.08, .60, .4), (1270, -.12, .35, 1.0), (1470, -.15, .2, .8), (1530, -1.0, .8, 1.4),
+TIMING = [(1, -.90, .9, .7), (100, -.92, .9, .7), (240, -.60, .9, 1.4), (330, -.88, 1.0, 1.3), (362, -.88, 1.0, 1.3), (405, -1.08, 1.0, .80), (430, -1.08, 1.0, .80), (470, -.86, 1.0, .5), (520, -.28, .85, .05), (560, -.28, .85, 0),
+          (700, -.28, .95, 0), (760, -.28, .95, 0), (880, .09, .45, 1.4), (930, .09, .45, 1.4), (1040, .50, .25, .12), (1080, .50, .25, .12), (1140, -.09, .90, .1), (1210, -.08, .60, .4), (1270, -.12, .35, 1.0), (1470, -.15, .2, .8), (1530, -1.0, .8, 1.4),
           (1600, -.80, .9, 1.4), (1660, -.66, .9, 1.4), (1800, -.98, .9, 1.2)]
 
 
@@ -180,7 +180,7 @@ def aerial(x, z, u):
     return x + (blur(x, 42 * u) - x) * .045 * w
 
 
-RINGS = ((2.5, (.0345, .0180, .0158)), (9, (.0168, .0091, .0078)), (60, (.0096, .0064, .0048)))      # sigma in pixels at 1440 wide, share of the light over the threshold
+RINGS = ((2.5, (.0320, .0167, .0147)), (9, (.0112, .0061, .0052)), (60, (.0096, .0064, .0048)))      # sigma in pixels at 1440 wide, share of the light over the threshold
 
 
 def halation(x, u, rings=RINGS):
@@ -231,8 +231,8 @@ def grade(rgb, seed=0, ev=None, blink=0.0, soft=0.0, warm=0.0, z=None, punch=0.0
     q = np.clip((s @ LUM)[..., None], 1e-4, 1)
     k_ = 2 * q - .62                                          # harder paper: pivots a little under mid grey, gentle in the shadows, hue untouched
     s = s * np.clip(1 + punch * (1 - q) * np.where(k_ < 0, .45 * k_, k_), .2, 2)
-    # gentle local contrast; the lens keeps what acutance the render really has (<= .12 at a pixel, no halo)
-    s = s + .24 * (s - blur(s, 22 * u)) * (1 - np.abs(2 * s - 1)) + .12 * (s - blur(s, .9 * u))
+    # gentle local contrast; the lens keeps what acutance the render really has (<= .12 at a pixel, no halo), more of it where the shadows are lifted: rooms and the pavement, where the denoiser leans hardest
+    s = s + .24 * (s - blur(s, 22 * u)) * (1 - np.abs(2 * s - 1)) + (.12 + .20 * min(1.0, soft)) * (s - blur(s, .9 * u))
     # vignette, then high-ISO grain: clumped silver, mostly shared between the layers, strongest in the lower mids
     yy, xx = np.mgrid[0:h, 0:w]
     r2 = ((xx / w - .5) ** 2 + ((yy / h - .5) * h / w) ** 2) / .33

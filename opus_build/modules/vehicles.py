@@ -11,7 +11,7 @@ from core.geo import Geo, T, Rz, Rx, Ry, S, fcurves, frame, inst
 from core.mats import M, printed
 from modules import taxi
 from modules.buses import WHEELS, bus_wheel, decker, minibus
-from modules.taxi import AX_F, AX_R, WR, XF, XR
+from modules.taxi import AX_F, AX_R, HALF, WH, WR, XF, XR
 from core.nt import NT
 
 ip = np.interp
@@ -74,7 +74,7 @@ def scooter(fairing="car_dark"):
 # ---- traffic ---------------------------------------------------------------------
 PLATES = {"KF3627": "kf", "LD7281": "ld", "TX3": "jn", "TX4": "gt", "TX5": "hl", "TX7": "ev", "MINIBUS": "mk", "DECKER": "jf",
           "SCOOTER_0": "vb", "SCOOTER_1": "tr", "SCOOTER_2": "wb", "SCOOTER_3": "ud", "SCOOTER_4": "rc"}
-SCOOTERS = ((5.82, 3.77, 0, 1), (7.0, 11.28, 0, 3), (-1.15, 11.30, 0, 6), (20.5, 3.6, 0, 6), (9.5, 11.3, 0, -4))
+SCOOTERS = ((5.82, 3.77, 0, 1), (7.0, 11.28, 0, 3), (-1.15, 11.30, 0, 6), (20.5, 3.6, 0, 6), (39.5, 11.3, 0, -4))      # the last stands well down the street: the kerb before the Golden Dragon belongs to the queue (modules/people.py)
 
 
 def bake(o, path, V, still=1e-7):
@@ -122,9 +122,11 @@ def bead_nodes():
     k = NT(ng)
     gi, go = k.n("NodeGroupInput").outputs, k.n("NodeGroupOutput")
     pick = None
-    for nm in ("taxi_red", "taxi_silver", "car_glass"):
+    for nm in ("taxi_red", "taxi_silver", "car_glass", "car_glass_rear"):
         s = k.n("GeometryNodeMaterialSelection", {"Material": M(nm)}).outputs[0]
         pick = s if pick is None else k.n("FunctionNodeBooleanMath", {0: pick, 1: s}, operation="OR").outputs[0]
+    pane = k.n("FunctionNodeBooleanMath", {q: k.n("GeometryNodeMaterialSelection", {"Material": M(nm)}).outputs[0] for q, nm in enumerate(("car_glass", "car_glass_rear"))}, operation="OR").outputs[0]
+    pane = k.mul(pane, 1.0)                                   # 1 on the glass, 0 on the paint
     p = k.n("GeometryNodeInputPosition").outputs[0]
     nrm = k.n("GeometryNodeInputNormal").outputs[0]
     x, y, z = k.xyz(p)
@@ -137,15 +139,21 @@ def bead_nodes():
         clean = a if clean is None else k.m("MAXIMUM", clean, a)
     screen = k.mul(k.m("GREATER_THAN", nx, .45), k.mul(k.m("GREATER_THAN", x, .10), k.m("GREATER_THAN", z, 1.0)))
     clump = k.step(k.noise(p, 7, 4, .6), .30, .62, .25, 1.0)
-    dens = k.mul(k.mul(k.lerp(up, 3400.0, 6200.0), clump), k.sub(1.0, k.mul(k.mul(screen, clean), .94)))
+    dens = k.mul(k.mul(k.lerp(up, 330.0, 950.0), clump), k.sub(1.0, k.mul(k.mul(screen, clean), .94)))
     dens = k.mul(dens, k.step(nz, -.60, -.10))                # nothing hangs from the underside
+    dens = k.mul(dens, k.sub(1.0, k.mul(pane, .60)))          # glass sheds most of what lands on it
     pts = k.n("GeometryNodeDistributePointsOnFaces", {"Mesh": gi["Geometry"], "Selection": pick, "Density": dens, "Seed": 11}, distribute_method="RANDOM")
     idx = k.n("GeometryNodeInputIndex").outputs[0]
     rnd = lambda a, b, s: k.n("FunctionNodeRandomValue", {"Min": a, "Max": b, "ID": idx, "Seed": s}, data_type="FLOAT").outputs[0]
     size = k.add(.0018, k.mul(k.pow(rnd(0.0, 1.0, 3), 2.2), .0036))
-    ball = k.n("GeometryNodeSetMaterial", {"Geometry": k.n("GeometryNodeSetShadeSmooth", {0: k.n("GeometryNodeMeshIcoSphere", {"Radius": 1.0, "Subdivisions": 2}).outputs[0]}).outputs[0], "Material": M("rain_bead")}).outputs[0]
+    ball = k.n("GeometryNodeSetMaterial", {"Geometry": k.n("GeometryNodeSetShadeSmooth", {0: k.n("GeometryNodeMeshIcoSphere", {"Radius": 1.0, "Subdivisions": 2}).outputs[0]}).outputs[0], "Material": M("rain_glint")}).outputs[0]
     ins = k.n("GeometryNodeInstanceOnPoints", {"Points": pts.outputs["Points"], "Instance": ball, "Rotation": pts.outputs["Rotation"],
                                               "Scale": k.comb(k.mul(size, rnd(.85, 1.2, 5)), k.mul(size, rnd(.9, 1.5, 6)), k.mul(size, .62))}).outputs[0]
+    fat = k.n("GeometryNodeDistributePointsOnFaces", {"Mesh": gi["Geometry"], "Selection": pick, "Density": k.mul(k.mul(k.mul(k.lerp(up, 80.0, 300.0), k.step(k.noise(p, 5, 3, .6), .28, .60, .35, 1.0)), k.mul(k.sub(1.0, k.mul(screen, clean)), k.step(nz, -.30, .10))), k.sub(1.0, pane)), "Seed": 29}, distribute_method="RANDOM")
+    r_ = k.lerp(k.pow(rnd(0.0, 1.0, 31), 1.6), .0035, .0062)  # where several have run together, on the paint alone: flat lenses up to a centimetre and more across
+    dome = k.n("GeometryNodeSetMaterial", {"Geometry": k.n("GeometryNodeSetShadeSmooth", {0: k.n("GeometryNodeMeshIcoSphere", {"Radius": 1.0, "Subdivisions": 3}).outputs[0]}).outputs[0], "Material": M("rain_glint")}).outputs[0]
+    turn = k.n("FunctionNodeRotateRotation", {"Rotation": fat.outputs["Rotation"], "Rotate By": k.comb(0.0, 0.0, rnd(0.0, 6.283, 32))}, rotation_space="LOCAL").outputs[0]
+    big = k.n("GeometryNodeInstanceOnPoints", {"Points": fat.outputs["Points"], "Instance": dome, "Rotation": turn, "Scale": k.comb(k.mul(r_, rnd(.80, 1.10, 33)), k.mul(r_, rnd(.95, 1.55, 34)), k.mul(r_, .40))}).outputs[0]
     # and the runs: a drop lets go, wanders down the skin it is on and stops, a thin torn tail behind a heavy head
     skin = k.n("GeometryNodeSeparateGeometry", {"Geometry": gi["Geometry"], "Selection": pick}, domain="FACE").outputs["Selection"]
     upright = k.mul(k.step(k.m("ABSOLUTE", nz), .86, .55), k.m("GREATER_THAN", z, .52))
@@ -167,7 +175,7 @@ def bead_nodes():
     runs_ = k.n("GeometryNodeCurveToMesh", {"Curve": rows, "Profile Curve": ring_, "Scale": wide}).outputs[0]
     runs_ = k.n("GeometryNodeSetMaterial", {"Geometry": k.n("GeometryNodeSetShadeSmooth", {0: runs_}).outputs[0], "Material": M("rain_bead")}).outputs[0]
     both = k.n("GeometryNodeJoinGeometry")
-    ng.links.new(ins, both.inputs[0]); ng.links.new(runs_, both.inputs[0])
+    ng.links.new(ins, both.inputs[0]); ng.links.new(big, both.inputs[0]); ng.links.new(runs_, both.inputs[0])
     k.set(go.inputs[0], both.outputs[0])
     return ng
 
@@ -196,13 +204,13 @@ def build(coll):
         pedal(bpy.data.objects[f"TAXI_{nm}_body"], nm)
         for ax in (AX_F, AX_R):
             for sg in (1, -1):
-                o = child(wh, f"TAXI_{nm}_wheel{'F' if ax > 0 else 'R'}{'L' if sg > 0 else 'R'}", root, T(ax, sg * .735, WR))
+                o = child(wh, f"TAXI_{nm}_wheel{'F' if ax > 0 else 'R'}{'L' if sg > 0 else 'R'}", root, T(ax, sg * HALF, WH))
                 o.rotation_mode = "XYZ"                      # Rz(steer) after Ry(spin)
                 sp = t["travel"] / WR * (1 if sg < 0 else -1)
                 bake(o, "rotation_euler", np.stack([np.zeros(len(sp)), sp, (t["steer"] if ax > 0 else 0 * sp) + (0 if sg < 0 else math.pi)], 1))
-                hb = drive.hub(nm, ax, sg * .735)
-                bake(o, "location", np.stack([0 * hb + ax, 0 * hb + sg * .735, WR + hb], 1), 2e-4)
-        child(pl[PLATES[nm], "f"], f"TAXI_{nm}_plateF", root, frame(Vector((XF + .066, -.27, .455)), Vector((0, 1, 0)), Vector((0, 0, 1)), Vector((1, 0, 0))))
+                hb = drive.hub(nm, ax, sg * HALF)
+                bake(o, "location", np.stack([0 * hb + ax, 0 * hb + sg * HALF, WH + hb], 1), 2e-4)
+        child(pl[PLATES[nm], "f"], f"TAXI_{nm}_plateF", root, frame(Vector((XF + .075, -.27, .462)), Vector((0, 1, 0)), Vector((0, 0, 1)), Vector((1, 0, 0))))
         child(pl[PLATES[nm], "r"], f"TAXI_{nm}_plateR", root, frame(Vector((XR - .016, 0, .778)), Vector((0, -1, 0)), Vector((0, 0, 1)), Vector((-1, 0, 0))))
     for nm, me, x, z in (("MINIBUS", minibus(), -3.186, .890), ("DECKER", decker(), -5.616, .765)):
         o = inst(me, nm, coll, Matrix())
@@ -237,7 +245,7 @@ def build(coll):
             child(top, f"FARCAR_{nm}_{i:02d}_roofbox", o, Matrix())
             for ax in (AX_F, AX_R):
                 for sg in (1, -1):
-                    w = child(wh, f"FARCAR_{nm}_{i:02d}_wheel{'F' if ax > 0 else 'R'}{'L' if sg > 0 else 'R'}", o, T(ax, sg * .735, WR))
+                    w = child(wh, f"FARCAR_{nm}_{i:02d}_wheel{'F' if ax > 0 else 'R'}{'L' if sg > 0 else 'R'}", o, T(ax, sg * HALF, WH))
                     w.rotation_mode = "XYZ"
                     if nm == "TX3" and i < 4:                 # these four pass the camera on its way home
                         sp = t["travel"] / WR * (1 if sg < 0 else -1)

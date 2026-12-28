@@ -190,10 +190,10 @@ def denim(g, side):
     base = (H_(a) * np.stack([np.interp(h, b, np.convolve(np.pad(co[:, i], 2, "edge"), k, "valid")) for i in range(5)], -1)).sum(-1)
     dev = rr - base
     g_ = np.where(h > .72, 1.0, 2.1)
-    rn = base + .016 * np.tanh(g_ * dev / .016)
+    rn = base + .022 * np.tanh(g_ * dev / .022)
     x, y = x * rn / np.maximum(rr, 1e-6), y * rn / np.maximum(rr, 1e-6)
     t = (z - z0) / (z1 - z0)
-    yc = lambda z, t: .050 + .018 * t - (.040 if side < 0 else .010) * np.exp(-((z - z0) / .10) ** 2)      # the hem rides back on the ankle, clear of the laces
+    yc = lambda z, t: .050 + .018 * t - (.058 if side < 0 else .010) * np.exp(-((z - z0) / .10) ** 2)      # the hem rides back on the ankle, clear of the laces
     P = np.column_stack([x, y + yc(z, t), z + .006 * np.sin(np.arctan2(y, x) * 2 + side) * (1 - t) ** 5])
     a = np.arctan2(P[:, 1] - yc(z, t), P[:, 0])
     # where the two legs were one garment the cut edges are laid down on the leg's own smooth shape, and a gusset lies just under them

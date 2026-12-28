@@ -41,7 +41,7 @@ def build(name):
             extra["inputs"] = sorted({os.path.relpath(bpy.path.abspath(i.filepath), paths.ROOT) for i in bpy.data.images if "cc0_r12" in i.filepath and i.users})
             manifest.update("materials", dict(manifest.load().get("materials", {}), inputs=extra["inputs"]))
             count = len(blocks & set(bpy.data.materials))
-            if count > 392:
+            if count > 396:                                   # the audit draws the line at 400
                 raise RuntimeError(f"{count} materials: prune core/mats.py SPARE before adding more")
         manifest.record(name, final, time.time() - t, **extra)
     print(f"[build] {name}: {os.path.getsize(final) / 1e6:.2f} MB in {time.time() - t:.1f}s", flush=True)

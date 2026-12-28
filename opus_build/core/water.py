@@ -5,7 +5,7 @@ import numpy as np
 
 #        drops/m2  r p50  r max   h/r (tan(contact/2))  runs/m   run half width      wake
 SURF = {"enamel": dict(n=1500, r50=.0040, rmax=.0082, dome=.62, runs=15.0, rw=(.0017, .0040), z=.0026),      # old vitreous enamel and paint: contact angle about 70 degrees
-        "glass": dict(n=4300, r50=.0017, rmax=.0042, dome=.40, runs=26.0, rw=(.0007, .0016), z=.0004)}      # window glass, wetted: about 44 degrees
+        "glass": dict(n=5600, r50=.0021, rmax=.0048, dome=.48, runs=40.0, rw=(.0012, .0026), z=.0004)}      # window glass, wetted: about 51 degrees
 
 
 def on_face(coll, name, w, h, surf, seed, M_, mat, margin=.05, k=1.0):

@@ -12,7 +12,7 @@ from core.mats import M
 def hairline(a, style):
     """Lower edge of the hair (unit sphere height) at angle a from the nose."""
     t = abs((a + math.pi) % (2 * math.pi) - math.pi) / math.pi
-    lo = {"short": -.55, "bob": -.80, "long": -1.7, "crop": -.36}[style]
+    lo = {"short": -.55, "bob": -.80, "long": -1.25, "crop": -.36}[style]
     f = lambda x, p, q: max(0, min(1, (x - p) / (q - p))) ** 2 * (3 - 2 * max(0, min(1, (x - p) / (q - p))))
     side = {"short": .02, "crop": .17}.get(style, lo * .75)
     return .50 + (side - .50) * f(t, .27, .37) + (lo - side) * f(t, .47, .60)
@@ -60,7 +60,7 @@ def head(g, z, hair="short", who=0, tilt=0.0, turn=0.0, lean=0.0, locks=True, ne
         row = []
         for j in range(16):
             q = 1 - (1 - lim) * j / 15
-            r = math.sqrt(max(0, 1 - max(q, -.42) ** 2))
+            r = math.sqrt(max(0, 1 - max(q, -.42) ** 2)) * (1 - .22 * max(0, (-.42 - q) / .83))      # below the jaw wet hair hangs in towards the neck
             k = (1.075 if hair != "crop" else 1.030) + .018 * math.sin(a * 9 + j * .7) + .014 * math.sin(a * 27) + .06 * max(0, -math.cos(a)) * (1 - abs(q)) * (hair not in ("short", "crop"))
             row.append((r * math.cos(a) * .101 * k - .010, r * math.sin(a) * .082 * k, .104 + max(q, -1) * .121 * 1.04 + (0 if q > -1 else (q + 1) * .13)))
         H.append(row)
@@ -399,11 +399,11 @@ def shod(g, pose, seed, trousers, shoes, r, legs=None, stride=0.0, bob=0.0):
             L.append([(X_(t), (a_ if math.cos(b) > 0 else b_) * math.copysign(abs(math.cos(b)) ** .62, math.cos(b)) * (1 if math.sin(b) < 0 else 1 - .42 * math.sin(b) ** 2), .016 + (top_(t) - .016) * max(0, math.sin(b)) ** .80) for b in np.linspace(-.35, math.pi + .35, 17)])
         g.grid(L, sm, M=m, flip=False)
         rim_ = [(X_(t), last(t, s < 0) + .0035) for t in ts_] + [(X_(t), -last(t, s > 0) - .0035) for t in ts_[::-1]]
-        g.prism([p_ for q_, p_ in enumerate(rim_) if q_ == 0 or math.dist(p_, rim_[q_ - 1]) > .0015][::-1], .026, M("food_white" if shoes == "shoe_white" else "trim_black"), m @ T(0, 0, -.004))
+        g.prism([p_ for q_, p_ in enumerate(rim_) if q_ == 0 or math.dist(p_, rim_[q_ - 1]) > .0015][::-1], .026, M("shoe_white" if shoes == "shoe_white" else "trim_black"), m @ T(0, 0, -.004))
         for q_ in range(5):                                   # laces over the tongue
             x_ = .012 + q_ * .017
             z_ = top_((x_ + .088) / .272) + .002
-            g.tube([(x_ - .004, -.024, z_ - .010), (x_, 0, z_), (x_ + .004, .024, z_ - .010)], .0022, M("food_white" if shoes == "shoe_white" else "lace"), 5, M=m)
+            g.tube([(x_ - .004, -.024, z_ - .010), (x_, 0, z_), (x_ + .004, .024, z_ - .010)], .0022, M("shoe_white" if shoes == "shoe_white" else "lace"), 5, M=m)
 
 
 def figure(seed, mat, pack=None, hood_up=False, hair="short", shoes="shoe_dark", trousers="trouser", hem=.42, stride=0.0, phase=0.0, sheet=None, look=None, yoke=False, grid=STILL):
@@ -720,13 +720,13 @@ def lane_y(x):
 def build(coll):
     r = random.Random(8)
     F = {
-        "dark_pack": figure(1, "pon_dark", "bag_black", False, "long", "shoe_white", hem=.40, look=(9, -20, -5), grid=HERO),
-        "olive": figure(2, "pon_olive", None, False, "short", "shoe_white", "trouser", .36, look=(15, 14, 7), grid=HERO, yoke=True),
-        "black_pack": figure(3, "pon_black", "bag_black", True, "short", "shoe_dark", hem=.44, grid=HERO),
-        "clear": figure(4, "pon_clear", None, True, "long", "shoe_dark", "trouser_b", .40),
-        "clear_pack": figure(5, "pon_clear", "bag_black", False, "long", "shoe_white", hem=.34),
+        "dark_pack": figure(1, "pon_dark", "bag_black", False, "long", "shoe_white", hem=.24, look=(9, -20, -5), grid=HERO),
+        "olive": figure(2, "pon_olive", None, False, "short", "shoe_white", "trouser", .22, look=(15, 14, 7), grid=HERO, yoke=True),
+        "black_pack": figure(3, "pon_black", "bag_black", True, "short", "shoe_dark", hem=.24, grid=HERO),
+        "clear": figure(4, "pon_clear", None, True, "long", "shoe_dark", "trouser_b", .22),
+        "clear_pack": figure(5, "pon_clear", "bag_black", False, "long", "shoe_white", hem=.20),
         "navy": coat(6, "canvas_navy", True, "short", "shoe_dark", "trouser", look=(8, 6, -3)),
-        "olive_pack": figure(7, "pon_olive", "bag_grey", True, "bob", "shoe_dark", "trouser", .42),
+        "olive_pack": figure(7, "pon_olive", "bag_grey", True, "bob", "shoe_dark", "trouser", .24),
         "dark": coat(10, "canvas_dark", False, "short", "shoe_dark", "trouser_b"),
         "coat_olive": coat(8, "canvas_olive", False, "short", "shoe_white", "trouser", look=(12, 14, 4)),
     }
@@ -747,7 +747,7 @@ def build(coll):
     n = [0]
     placed = []                                              # (track, has umbrella)
 
-    def person(kind, x, y, h, umb=None, s=1.0, path=None, tilt=None, lift=.07, hand=1):
+    def person(kind, x, y, h, umb=None, s=1.0, path=None, tilt=None, lift=.07, hand=1, spin=None):
         i = n[0]; n[0] += 1
         root = bpy.data.objects.new(f"PED_{i:03d}", None)
         coll.objects.link(root)
@@ -758,7 +758,7 @@ def build(coll):
         if umb:
             lx, ly = tilt or (r.uniform(-.11, .11), r.uniform(-.12, .12))      # canopy lean in world axes
             q = Rz(-h) @ Vector((lx, ly, 1)).normalized()
-            u = inst(U[umb], f"PED_{i:03d}_umbrella", coll, T(SHAFT[0] * s, SHAFT[1] * s * hand, (1.775 + lift) * s) @ q.to_track_quat("Z", "Y").to_matrix().to_4x4() @ Rz(r.uniform(0, 45))); u.parent = root
+            u = inst(U[umb], f"PED_{i:03d}_umbrella", coll, T(SHAFT[0] * s, SHAFT[1] * s * hand, (1.775 + lift) * s) @ q.to_track_quat("Z", "Y").to_matrix().to_4x4() @ Rz(r.uniform(0, 45) if spin is None else spin)); u.parent = root
         root.location = (x, y, float(W.ground(x, y)))
         root.rotation_euler = (0, 0, math.radians(h))
         if path is not None:
@@ -774,18 +774,18 @@ def build(coll):
     ts = np.linspace(1, W.FRAMES, 61)
     still = lambda x, y: np.repeat(np.array([[x, y]], float), len(ts), 0)
 
-    def fixed(kind, x, y, h, umb=None, s=1.0, **k):
-        placed.append((still(x, y), bool(umb)))
+    def fixed(kind, x, y, h, umb=None, s=1.0, room=None, **k):
+        placed.append((still(x, y), bool(umb) if room is None else room))      # `room` False: he asks for no more of it than somebody without a canopy
         person(kind, x, y, h, umb, s, **k)
     # near stall queue: the Shot 05 trio, seen from the front three-quarter in Shot 06
     fixed("dark_pack", 2.90, 2.78, -44, "umb_plaid", 1.0, tilt=(-.16, .10), lift=-.03, hand=-1)
     fixed("olive", 3.52, 3.09, -58, None, .97)
-    fixed("black_pack", 4.42, 3.46, -74, "umb_black", 1.02, tilt=(-.06, .16), lift=-.05, hand=-1)
+    fixed("black_pack", 4.405, 3.46, -74, "umb_black", 1.02, tilt=(-.06, .16), lift=-.05, hand=-1)
     AT_WORK = (((.16, .14, -.98), (.40, -.22, -.89)), ((.18, -.12, -.98), (.42, .24, -.87)))      # both forearms down behind the pots, busy: the sleeves end below the rims
-    vms = {"near": vendor(5, (27, -10, 4), AT_WORK, shirt="shirt_work", lean=11), "far": vendor(2, (21, -18, 4), AT_WORK, shirt="shirt_work", lean=9), "chestnut": vendor(3, (18, 10, -4), shirt="shirt_check")}
+    vms = {"near": vendor(5, (30, -6, 3), AT_WORK, shirt="shirt_work", lean=11), "far": vendor(2, (21, -18, 4), AT_WORK, shirt="shirt_work", lean=9), "chestnut": vendor(3, (18, 10, -4), shirt="shirt_check")}
     vhr = {k: hair_curves("hair_vendor_" + k, g.hair) for k, g in vms.items()}
     vms = {k: g.mesh("vendor_" + k, 50) for k, g in vms.items()}
-    for nm, x, y, h in (("near", 4.30, 1.13, 152), ("far", -5.62, 12.45, -96), ("chestnut", 11.75, 1.40, 120)):
+    for nm, x, y, h in (("near", 4.48, 1.12, 150), ("far", -5.62, 12.45, -96), ("chestnut", 11.75, 1.40, 120)):
         vm = vms[nm]
         placed.append((still(x, y), False))
         inst(vm, "VENDOR_" + nm, coll, T(x, y, .0) @ Rz(h))
@@ -793,7 +793,7 @@ def build(coll):
     fixed("clear", 11.08, 3.08, -80); fixed("dark", 12.18, 3.10, -104)
     # far stall queue: two hoods, then one umbrella clear of the menu board; between them the stall mirrors in the road
     fixed("olive_pack", -5.92, 10.80, 66, None, .97); fixed("black_pack", -4.98, 10.76, 112); fixed("coat_olive", -4.02, 10.84, 126, "umb_plaid_b", .98, tilt=(.07, -.09), lift=-.05)
-    fixed("navy", -8.32, 11.02, 38, None, 1.02)
+    fixed("navy", -8.32, 11.02, 38, "umb_black", 1.02, False, tilt=(-.02, .09), spin=.5)      # tipped to the shops, inside the kerb, a flat of its hem to the next canopy; `room` and `spin` leave the dice for the crowd below as they were
     # far-side foot traffic: one file at one pace, so spacing never changes
     x = -30.0
     kinds = ("walk_navy", "walk_clear", "walk_black", "walk_olive")
@@ -810,6 +810,7 @@ def build(coll):
     # Everyone else waits. Rejection against solids, scooters and every other track,
     # with room for both bodies and canopies; checks/audit.py re-proves it on the meshes.
     from modules.vehicles import SCOOTERS
+    PARKED = (*SCOOTERS, (9.5, 11.3, 0, -4))                  # a scooter used to stand here: its slot stays reserved while the crowd is drawn, then three people get it (below)
     R_BODY, R_UMB, R_HEAD = .50, .785, .16                    # canopies are held off the shoulder: their reach counts from the person
 
     TARPS = ((1.45, .9, 5.0, 3.35), (10.45, 1.2, 12.75, 3.15), (-7.35, 10.65, -3.4, 12.75))      # low canvas: hoods only
@@ -821,7 +822,7 @@ def build(coll):
             dx, dy = np.maximum(np.maximum(x0 - p[:, 0], p[:, 0] - x1), 0), np.maximum(np.maximum(y0 - p[:, 1], p[:, 1] - y1), 0)
             if (np.hypot(dx, dy) < (R_UMB if umb else R_BODY)).any():
                 return False
-        for sx, sy, _, sh in SCOOTERS:
+        for sx, sy, _, sh in PARKED:
             c, q = math.cos(math.radians(sh)), math.sin(math.radians(sh))
             u, v = (p[:, 0] - sx) * c + (p[:, 1] - sy) * q, -(p[:, 0] - sx) * q + (p[:, 1] - sy) * c
             if ((np.abs(u) < 1.05 + R_BODY) & (np.abs(v) < .50 + R_BODY)).any():
@@ -859,4 +860,7 @@ def build(coll):
         crowd(8.4 + i * .66, 11.45, r.choice((92, 84, 176, 4, 268)), .5, .40)
     for x, y, h in ((8.2, 3.1, 0), (9.5, 2.6, 6), (14.8, 3.1, 0), (15.7, 2.1, 180), (17.1, 3.1, 170), (18.5, 2.1, 0), (22.4, 3.0, 180), (24, 2.2, 0), (26, 3.1, 0), (28, 2.6, 180), (31, 2.8, 0), (33, 2.4, 0)):
         crowd(x, y, h)
+    # and the three under their canopies before the Golden Dragon, in the slot kept free above. They come last, so nobody else moves
+    for k, x, h, u, tl, sp in (("coat_olive", 8.50, 268, "umb_black", (.02, -.08), 9), ("clear", 9.38, 92, None, None, None), ("dark", 10.24, 272, "umb_clear", (-.02, -.08), 31)):
+        fixed(k, x, 11.32, h, u, .98, tilt=tl, spin=sp)
     cloth.prune()

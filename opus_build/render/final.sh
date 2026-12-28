@@ -6,7 +6,7 @@
 #   --gate            all of that plus every one of the 1800 frames, the clips cut from it and the motion proof.
 # Any failing stage aborts with its exit code. Incremental: only stale libraries rebuild; an EXR is reused only when
 # master, render code, samples and size all match its stamp; a grade change just re-grades.
-# On the cards one job runs at a time, one worker a card: metering, stills, rear proof, bounce. The audit's geometry sweep is CPU work and overlaps them.
+# On the cards one worker a card: metering, stills, and sign-rear proof alongside sharded bounce. The audit's geometry sweep is CPU work and overlaps them.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 R=${1:?round name}; MODE=${2:---fast}; case $MODE in --fast|--gate|--cpu) ;; *) echo "unknown mode $MODE"; exit 2;; esac
@@ -19,16 +19,17 @@ if [ "$MODE" = --cpu ]; then export CUDA_VISIBLE_DEVICES=""; elif [ -e publish/.
 exec 9>"publish/.final.lock"; flock -n 9 || { echo "another final.sh is running"; exit 3; }
 find "${X:?}" "${MV:?}" -name '.f*.tmp.exr' -type f -delete; find "${X:?}" "${MV:?}" -name '.claim.*' -type f -delete      # leftovers of an interrupted run (we hold the lock)
 rm -f "${S:?}"/.ab_sheet.png "${S:?}"/*.jpg "${S:?}"/*.png "${S:?}"/*.npy "${S:?}"/*.json "${S:?}"/*.mp4 "${MV:?}"/*/*.jpg       # derived files never outlive a round
-rm -f publish/.ready.* publish/.meter.*.tmp.exr; READY=publish/.ready.$$            # stale handshakes of killed runs go first (we hold the lock)
+rm -f publish/.ready.* publish/.meter.*.tmp.exr publish/.bounce.* publish/.proof.*.log; READY=publish/.ready.$$            # stale handshakes of killed runs go first (we hold the lock)
 JOBS_=()
 fell() { local c; for c in $(pgrep -P "$1"); do fell "$c"; done; kill "$1" 2>/dev/null; }      # a job and everything it started
 finish() {                                                    # whatever happens: the first failing status is the script's status, no job and no handshake file survives
   local rc=$?; trap - EXIT; set +e
   if [ $rc -ne 0 ]; then touch "$READY.failed"; for j in "${JOBS_[@]}"; do fell "$j"; done; wait 2>/dev/null; fi
-  rm -f publish/.ready.*; unclaim
+  rm -f publish/.ready.* publish/.bounce.* publish/.proof.*.log; unclaim
   exit $rc
 }
 trap finish EXIT; trap 'exit 130' INT; trap 'exit 143' TERM
+if [ "$MODE" = --gate ]; then VRAM_TTL=${VRAM_TTL:-21600}; else VRAM_TTL=${VRAM_TTL:-3600}; fi
 . render/vram.sh
 lap() { printf '[time] %-34s %4ds\n' "$1" $(($(date +%s) - T0)); }
 stage() { "$BLENDER_BIN" -t "${BLENDER_THREADS:-24}" -b --factory-startup --python-exit-code 1 -P "$@"; }
@@ -51,25 +52,72 @@ if [ "$MODE" = --cpu ]; then
 fi
 G=(); [ "$MODE" = --gate ] && G=(--gate)
 ( stage checks/audit.py -- --exr "$X" --out "$S/metrics.json" --ready "$READY" "${G[@]}" > "$S/.audit.log" 2>&1 ) & AUD=$!
-proof() { local g; g=$(roomiest); wait_vram "$g" && CUDA_VISIBLE_DEVICES=$g stage render/proof_rear.py -- "$X/proof_seafood_rear.exr" | grep -E "\[(shot|skip)\]"; }
-bounce() { local g; g=$(roomiest); wait_vram "$g" && CUDA_VISIBLE_DEVICES=$g stage render/bounce.py -- "$S/bounce.json" | grep -E "\[(bounce|skip)\]"; }      # light continuity over every set change
+proof_on() {                                                  # GPU index -> render sign-rear proof, record clean line in .proof.log
+  local g=$1 log="publish/.proof.$$.log" rc=0
+  CUDA_VISIBLE_DEVICES=$g stage render/proof_rear.py -- "$X/proof_seafood_rear.exr" > "$log" 2>&1 || rc=$?
+  grep -E "\[(shot|skip)\]" "$log" > "$S/.proof.log" || true
+  if [ $rc -ne 0 ]; then tail -n 20 "$log" >&2; fi
+  rm -f "$log"
+  return $rc
+}
+proof_and_bounce() {                                          # shard the 10 bounce endpoints across all ready GPUs while running sign-rear proof alongside
+  local use=() p=() rc=0 run="$$.$(date +%s%N)" need_bounce=1 g i pid
+  read -ra use <<< "$(ready_gpus "$GPUS")" || return $?
+  [ ${#use[@]} -gt 0 ] || return 2
+  rm -f publish/.bounce.*
+  if "$HOST" render/bounce.py "$S/bounce.json" --check; then need_bounce=0; fi
+  if [ "$need_bounce" -eq 0 ]; then
+    proof_on "${use[0]}" || return $?
+    cat "$S/.proof.log"
+    return 0
+  fi
+  if [ ${#use[@]} -eq 1 ]; then
+    proof_on "${use[0]}" || return $?
+    cat "$S/.proof.log"
+    CUDA_VISIBLE_DEVICES=${use[0]} stage render/bounce.py -- "$S/bounce.json" --run "$run" > "publish/.bounce.$run.g${use[0]}.log" 2>&1 || rc=$?
+  else
+    # First card (and any 3rd+ cards) start draining the 10-endpoint bounce queue immediately;
+    # second card runs the sign-rear proof first, then joins the same bounce queue.
+    for i in "${!use[@]}"; do
+      g=${use[$i]}
+      if [ "$i" -eq 1 ]; then
+        ( proof_on "$g" && CUDA_VISIBLE_DEVICES=$g stage render/bounce.py -- "$S/bounce.json" --run "$run" > "publish/.bounce.$run.g$g.log" 2>&1 ) & p+=($!)
+      else
+        CUDA_VISIBLE_DEVICES=$g stage render/bounce.py -- "$S/bounce.json" --run "$run" > "publish/.bounce.$run.g$g.log" 2>&1 & p+=($!)
+      fi
+    done
+    JOBS_=("$AUD" "${p[@]}")
+    for pid in "${p[@]}"; do wait "$pid" || rc=1; done
+    JOBS_=("$AUD")
+    [ -s "$S/.proof.log" ] && cat "$S/.proof.log"
+  fi
+  if [ $rc -ne 0 ]; then
+    tail -n 20 publish/.bounce."$run".g*.log >&2 2>/dev/null || true
+    rm -f publish/.bounce."$run".*
+    return 1
+  fi
+  "$HOST" render/bounce.py "$S/bounce.json" --merge "$run" || { rm -f publish/.bounce."$run".*; return 1; }
+  rm -f publish/.bounce."$run".*
+}
 JOBS_=("$AUD")
 sound() { kill -0 "$AUD" 2>/dev/null || { echo "[final] the audit stopped early: no more GPU time is spent"; cat "$S/.audit.log" | tail -n 30; exit 1; }; }
-claim || exit 3                                               # one reservation from here to the last render, held through every retry
+claim || exit 3                                               # one reservation from here to the last GPU stage (including --gate), held through every retry
 retry render/meter.sh > "$S/.meter.log" 2>&1 || { cat "$S/.meter.log"; exit 1; }; cat "$S/.meter.log"; sound; lap metering
-retry render/shoot.sh "$X" 540,1150,744,1060,1260,906,470,420,355,78; sound; lap "ten stills"
-retry proof > "$S/.proof.log" 2>&1 || { cat "$S/.proof.log"; exit 1; }; lap "sign rear"
-retry bounce; lap "bounce proof"                             # alone on the GPUs: eight small frames of the full scene
+retry render/shoot.sh "$X" 470,420,355,78,1150,1260,540,1060,744,906; sound; lap "ten stills"      # longest-job-first: 512 spp indoors first, quickest exterior shots at the tail
+retry proof_and_bounce; lap "sign rear + bounce"              # sign-rear proof alongside sharded 20-frame bounce across all ready GPUs
 gradeall "$X" 2 "$S"                                          # decodes every EXR via OpenImageIO, raises on corrupt/NaN
 mv "$S/proof_seafood_rear_dev.jpg" "$S/proof_seafood_rear.jpg"
 mv "$S/f0078_dev.jpg" "$S/i01_living.jpg"; mv "$S/f0355_dev.jpg" "$S/i02_kitchenette.jpg"; mv "$S/f0420_dev.jpg" "$S/i03_hallway.jpg"; mv "$S/f0470_dev.jpg" "$S/i04_threshold.jpg"; lap grade
 optics() { local g; g=$(roomiest); wait_vram "$g" && CUDA_VISIBLE_DEVICES=$g stage checks/optics_ab.py -- "$X" "$S" 2>&1 | grep -E "\[ab\] (ext|dist|clos)"; }
-retry optics; unclaim; lap "optics A/B"                        # the rest is processor work: the models may come back
+retry optics; lap "optics A/B"
+if [ "$MODE" = --gate ]; then                                # stay under the same GPU reservation for the 1800-frame pass (no unclaim/re-claim thrash)
+  mkdir -p "$MV/film"; retry render/shoot.sh "$MV/film" 1-1800 --res 854x480 --spp 48 > "$MV/film/clip.log" 2>&1; lap "1800 frames"
+fi
+unclaim                                                       # all GPU work is done: models may come back while CPU report, film grade and motion proofs run
 "$BPY" checks/road.py "$S" "$X"
 "$HOST" checks/report.py "$S"
 "$HOST" core/timeline.py "$S/camera_timeline.json"; lap report
-if [ "$MODE" = --gate ]; then                                # one pass over the film; the two clips and four bursts are cut from it
-  mkdir -p "$MV/film"; retry render/shoot.sh "$MV/film" 1-1800 --res 854x480 --spp 48 > "$MV/film/clip.log" 2>&1; lap "1800 frames"
+if [ "$MODE" = --gate ]; then                                # CPU-only film grade, clip cuts and motion proof (cards already released)
   gradeall "$MV/film" 40 "$MV/film" >/dev/null
   cutf() { ffmpeg -y -loglevel error -framerate 30 -start_number "$2" -i "$MV/film/f%04d_dev.jpg" -frames:v "$3" -c:v libx264 -crf 17 -pix_fmt yuv420p -movflags +faststart "$S/$1_motion.mp4"; }
   cutf film 1 1800; cutf doorway 410 151; cutf lookdown 632 237

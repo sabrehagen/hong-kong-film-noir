@@ -77,16 +77,16 @@ class Fig:
 EARLY = [("R0", 7.32, 9.03), ("R1", 7.60, 9.38), ("R2", 7.94, 9.43), ("R3", 7.99, 9.60), ("R4", 7.66, 9.55),
          ("R5", 8.08, 9.67), ("R6", 8.41, 9.61), ("R7", 8.63, 9.60), ("R8", 8.78, 9.64)]
 LATE = [("R8", 7.73, 8.78), ("R9", 7.93, 8.97), ("R10", 8.08, 9.18), ("R11", 8.10, 9.25),
-        ("R12", 8.23, 9.31), ("R13", 8.37, 9.39), ("R14", 8.54, 9.42)]
+        ("R12", 8.23, 9.31), ("R13", 8.37, 9.39), ("R14", 8.54, 9.42), ("R16", 8.83, 9.49)]
 GATE = 9.50
 
 
 def scores(theme):
     f = Fig(theme, 446, "Judge scores by round",
             "Mean of the judge panel, out of 10. A round can only be released when both lines reach 9.50.",
-            "Line chart of visual and technical judge scores for rounds R0 to R14. Scores rose to 8.78 visual and 9.64 "
+            "Line chart of visual and technical judge scores for rounds R0 to R16. Scores rose to 8.78 visual and 9.64 "
             "technical by R8, fell to 7.73 and 8.78 when the same build was re-scored by stricter judges, and have "
-            "climbed back to 8.54 and 9.42 by R14. The release gate is 9.50 on both.")
+            "climbed back to 8.83 and 9.49 by R16. The release gate is 9.50 on both.")
     t = f.t
     left, right, top, bottom = 44, 744, 126, 386
     rounds = EARLY + LATE
@@ -186,14 +186,14 @@ def pipeline(theme):
     card(4, 24, fy, half, fh, "Render on the GPUs",
          ["Meter the exposure, then render ten 1080p", "hero stills to EXR with Cycles and OptiX."], "render/shoot.py")
     card(4, 24 + half + 20, fy, half, fh, "Meanwhile, audit on the CPUs",
-         ["99 scene checks, plus a collision sweep", "across all 1,800 frames."], "checks/audit.py")
+         ["101 scene checks, plus a collision sweep", "across all 1,800 frames."], "checks/audit.py")
     a, b = 24 + half / 2, 24 + half + 20 + half / 2
     for cx in (a, b):
         f.arrow([(mid, 290), (mid, 300), (cx, 300), (cx, fy - 2)])
         f.line([(cx, fy + fh), (cx, fy + fh + 10), (mid, fy + fh + 10)], t["axis"], 1.5)
     f.arrow([(mid, fy + fh + 10), (mid, fy + fh + 20)])
     card(5, 24, fy + fh + 22, wide, 58, "Grade and report",
-         ["Grade the EXRs, cut contact sheets and 1:1 crops, test 22 photometric gates."], "post/grade.py")
+         ["Grade the EXRs, cut contact sheets and 1:1 crops, test 24 photometric gates."], "post/grade.py")
     f.arrow([(mid, fy + fh + 80), (mid, fy + fh + 100)])
     card(6, 24, fy + fh + 102, wide, 58, "Mix the soundtrack",
          ["Detective voiceover and 36 street recordings, synced to the camera timeline."], "audio/build_noir_audio.py")
@@ -209,7 +209,7 @@ def judge_loop(theme):
     t = f.t
     boxes = (("Round spec", ("Last round's findings", "plus human review")),
              ("Builder", ("Claude Opus 5.6", "edits the Python")),
-             ("Automated checks", ("99 scene checks and", "22 photometric gates")),
+             ("Automated checks", ("101 scene checks and", "24 photometric gates")),
              ("Three blind judges", ("GPT-6.3-Astra,", "Claude Opus 5.6,", "Gemini Neon")),
              ("Release gate", ("Visual and technical", "both at least 9.50")))
     bw, bh, by, gap = 152, 92, 112, 18
