@@ -129,8 +129,9 @@ def inset(P, d, flat=9):
     return [tuple(q) for q in P + n / np.linalg.norm(n, axis=1, keepdims=True) * d]
 
 
-def gourd(k=1.0, tube_mat="neon_green_gourd", slim=False):
-    """押 inside the pawnbroker's gourd: green double border on a dark board. `tube_mat`: regas() (core/kit.py) knows both greens. `slim`: see channel_letters."""
+def gourd(k=1.0, tube_mat="neon_green_gourd", slim=False, glass=1.0):
+    """押 inside the pawnbroker's gourd: green double border on a dark board. `tube_mat`: regas() (core/kit.py) knows both greens. `slim`: see channel_letters.
+    `glass`: thickness of the green tubes over the 23 mm they are everywhere else; their backs keep the same distance from the board."""
     g = Geo()
     out = [(0, .86), (.12, .825), (.172, .72), (.138, .605), (.108, .545), (.155, .500), (.29, .488), (.43, .515), (.56, .505), (.66, .425), (.700, .30), (.665, .165), (.585, .075), (.555, -.04), (.585, -.18), (.57, -.35), (.48, -.53), (.31, -.67), (.14, -.735), (0, -.75)]      # stopper, two round shoulders, a waist, the belly
     P = smooth([(x * k, y * k) for x, y in out] + [(-x * k, y * k) for x, y in out[::-1][1:-1]], 6)
@@ -140,7 +141,7 @@ def gourd(k=1.0, tube_mat="neon_green_gourd", slim=False):
     g.prism(big, .16, M("steel_case"), T(0, 0, -.16))
     g.prism([(x * 1.03, y * 1.03) for x, y in P], .006, M("board_paint"))
     for q in (P, inset(P, .048 * k)):                         # .92 of the outline: one glass inside the other
-        g.tube([(x, y, .055) for x, y in q], .0115, M(tube_mat), 10, closed=True)
+        g.tube([(x, y, .055 - .0115 * (1 - glass)) for x, y in q], .0115 * glass, M(tube_mat), 10, closed=True)
     ngaap_tubes(g, 0, -.12 * k, .92 * k, slim)
     return g
 
@@ -259,7 +260,7 @@ def build(coll):
     p = solve(906, 760, 268, 1, 11.9)
     lettered(hang(coll, "pawn_coin", coin().mesh("pawn_coin", 35), p, -92, YF, 1.5, 1.5), 1.4, 1.4)
     q = (p[0], p[1], p[2] - 1.68)
-    lettered(place(gourd(.86).mesh("pawn_gourd", 35), "SIGN_pawn_gourd", coll, q, -96), 1.2, 1.3)
+    lettered(place(gourd(.86, glass=.84).mesh("pawn_gourd", 35), "SIGN_pawn_gourd", coll, q, -96), 1.2, 1.3)      # a finer stroke than the other two gourds: beside the coin the full tube bled into one fat green band
     g = Geo()
     for sx in (-.3, .3):
         g.cyl((p[0] + sx, p[1] + .1, p[2] - .6), (p[0] + sx, p[1] + .1, p[2] - 1.3), .012, M("steel_dark"), 6)

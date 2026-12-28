@@ -21,7 +21,7 @@ LIGHTS = [
     # far side shopfronts
     ("cafe_in", "AREA", (-7.0, 15.0, 2.7), (-7.0, 14.35, 0), 315, TUNG, (4.2, .7), dict(spread=124)),
     ("siumei_in", "AREA", (-3.72, 13.70, 2.50), (-3.72, 14.10, 1.85), 45, (1, .58, .24), (1.25, .14), dict(spread=130)),
-    ("pharm_in", "AREA", (4.72, 14.55, 2.40), (4.72, 15.0, 0), 75, (.93, 1, .97), (6.2, .8), dict(spread=165)),      # leans in to the shelf fronts (y 15.9): tipped towards the pavement, not a ray of it ever reached them
+    ("pharm_in", "AREA", (4.72, 14.55, 2.40), (4.72, 15.2, .8), 135, (.93, 1, .97), (6.2, .8), dict(spread=165)),      # leans well in to the lower shelf fronts (y 15.9): tipped towards the pavement, not a ray of it ever reached them, and what it is given goes to the boxes instead of the street
     ("dragon_in", "AREA", (11.6, 14.8, 2.7), (11.6, 14.1, 0), 420, (1, .78, .58), (6.0, .8), dict(spread=96)),
     ("shops_far", "AREA", (22, 14.4, 2.7), (22, 13.7, 0), 460, (1, .82, .58), (9.0, .7), dict(spread=96)),
     ("alley_a", "POINT", (-1.9, 18.5, 3.3), None, 230, TUNG, .45, dict(fog=False)),
@@ -35,25 +35,21 @@ LIGHTS = [
     ("stall_near", "AREA", (3.05, 2.10, 2.27), (3.05, 2.2, 0), 114, TUNG, (1.7, .5), dict(spread=117)),
     ("stall_near_back", "AREA", (3.45, 1.80, 2.00), (4.44, 1.14, 1.50), 16, TUNG, (1.4, .22), {}),      # on the hawker's face, through the steam
     ("stall_far", "AREA", (-5.52, 11.22, 2.02), (-5.52, 11.18, 0), 104, TUNG, (1.7, .5), dict(spread=112)),
-    ("stall_far_back", "AREA", (-5.45, 12.45, 1.62), (-5.45, 11.45, .5), 25, TUNG, (1.6, .35), dict(spread=112)),
+    ("stall_far_back", "AREA", (-5.45, 12.45, 1.62), (-5.45, 11.45, .5), 11, TUNG, (1.6, .35), dict(spread=112)),      # low: with the queue standing apart the wet road sees straight into the stall, and at twice this it mirrors a lamp that has no fitting
     ("chestnut", "AREA", (11.6, 2.1, 1.92), (11.6, 2.2, 0), 60, TUNG, (.9, .4), {}),
     # corridor tube over #408's balcony: the source the wet kerbside pavement mirrors
     ("balcony", "AREA", (-1.05, 1.62, 5.30), (-.75, 3.7, 0), 64, (1, .88, .70), (1.5, .26), dict(spread=125)),
     ("kerb_bulb", "POINT", (-.28, 1.69, 4.77), None, 105, (1, .84, .62), .060, {}),      # pin-sharp: every standing drop on the kerb mirrors it
-    ("pawn_spot", "SPOT", (-1.55, 11.42, 7.35), (-.27, 11.9, 8.42), 115, (1, .84, .52), .06, dict(cone=62)),      # clip-on spot raking the gilt coin from below left
+    ("pawn_spot", "SPOT", (-1.55, 11.42, 7.35), (-.27, 11.9, 8.42), 145, (1, .84, .52), .06, dict(cone=62)),      # clip-on spot raking the gilt coin from below left
     # neon transformers' worth of light: one soft source in front of each hero tube sign
     ("neon_seafood", "AREA", (1.98, 11.62, 4.36), (.6, 8.2, 0), 46, (1, .045, .030), (3.6, .9), dict(spread=165, diffuse_only=True)),
     ("neon_mingwah", "AREA", D(.38, .42, 3.10), D(.36, .0, 3.16), 2.0, (1, .012, .008), (.80, .24), dict(spread=128)),      # what the sign throws back on the wet tiles behind its bracket, wide enough to die away down the wall instead of stopping at a line. It hangs behind the board, square to the wall and clear of the slanting case, and over the lintel: nothing of it reaches the cheek of the porch or the doorway
     # #408
-    ("goose", "POINT", D(1.70, .36, 2.254), None, 28, (1, .47, .145), .05, {}),
-    ("lantern", "POINT", D(1.32, -.165, 2.32), None, 8, TUNG, .05, {}),
+    ("goose", "POINT", D(.68, .36, 2.254), None, 42, (1, .47, .145), .05, {}),      # in its gooseneck shade over the brass 408, beside the door
+    ("lantern", "POINT", D(.22, -.12, 2.32), None, 10, TUNG, .05, {}),      # caged lamp on the right cheek of the porch
     # inside #408: every lamp has its fixture in modules/interior.py
-    ("foyer_sconce", "POINT", H(W.HALL_X[1] - .225, 1.81, 1.605), None, 12, (1, .57, .235), .075, {}),
-    ("foyer_bowl", "POINT", H(.36, 1.95, 2.16), None, 48, (1, .575, .215), .11, {}),
-    ("foyer_right", "AREA", H(-1.36, 1.35, 2.50), H(-1.72, .46, 1.50), 2.5, (1, .60, .25), (.20, .20), dict(spread=85)),      # bulkhead over the wide side of the foyer, turned to the wall with the fu on it: shut off from the hall while the partition stands
-    ("corridor_a", "POINT", H(*W.corridor(1.9), 2.26), None, 16, (1, .48, .13), .10, {}),
-    ("corridor_b", "POINT", H(*W.corridor(4.2), 2.26), None, 50, (1, .48, .13), .10, {}),
-    ("corridor_c", "POINT", H(*W.corridor(7.6), 2.26), None, 92, (1, .56, .20), .10, {}),
+    ("foyer_sconce", "POINT", H(W.HALL_X[1] - .225, 1.81, 1.605), None, 14, (1, .57, .235), .105, {}),
+    ("foyer_bowl", "POINT", H(.36, 1.95, 2.16), None, 56, (1, .575, .215), .11, {}),
     ("rear_bowl", "POINT", H(.90, 5.20, 2.40), None, 100, (1, .58, .235), .08, {}),
     ("kitchen_strip", "AREA", H(W.REAR[0] + .270, 4.43, 1.643), H(W.REAR[0] + .235, 4.43, 0), 40, (1, .60, .24), (.05, 1.18), dict(spread=165)),
     ("living_sconce", "POINT", H(4.80, 3.345, 1.585), None, 34, (1, .56, .215), .035, {}),
@@ -76,8 +72,8 @@ LIGHTS = [
     ("sky_fill_0", "AREA", (0, 7.2, 17), (0, 7.2, 0), 640, (.58, .79, 1.0), (18, 6), dict(diffuse_only=True)),
     ("sky_fill_1", "AREA", (22, 7.2, 17), (22, 7.2, 0), 760, (.62, .80, 1.0), (20, 6), dict(diffuse_only=True)),
     ("sky_fill_2", "AREA", (50, 7.2, 17), (50, 7.2, 0), 1150, (.66, .82, 1.0), (24, 6), dict(diffuse_only=True)),
-    ("facade_far", "AREA", (5.5, 4.6, 7.75), (5.5, 14.0, 6.4), 460, (1, .66, .40), (20.0, 2.0), dict(diffuse_only=True, spread=78)),
-    ("facade_near", "AREA", (-3.2, 4.6, 4.8), (-2.3, -.4, .70), 46, (1, .58, .30), (3.2, 1.4), dict(diffuse_only=True, spread=48)),      # focused on the spalled brick under #408's window (x -2.8..-1.6): clear of the open doorway so the foyer bounce stays flat when the partition lifts
+    ("facade_far", "AREA", (3.8, 4.6, 7.65), (3.8, 14.0, 5.8), 470, (1, .66, .40), (26.0, 2.0), dict(diffuse_only=True, spread=78)),      # long enough to take in the storeys over the cafe (x -9..-3) as well as the dispensary's
+    ("facade_near", "AREA", (-3.2, 4.6, 4.8), (-2.3, -.4, .70), 42, (1, .58, .30), (3.2, 1.4), dict(diffuse_only=True, spread=48)),      # focused on the spalled brick under #408's window (x -2.8..-1.6): clear of the doorway, and little of it on the mosaic round about
 ]
 
 
@@ -138,6 +134,7 @@ def lights(scene):
             o.visible_volume_scatter = False
         if not ex.get("fog", True):
             o.visible_volume_scatter = False
+            o.visible_transmission = False                    # the pebbled glass of the street door looks down the alley: it shows the street there, never a bare lamp that has no fitting
         c.objects.link(o)
         if par is not None:                                   # headlamps ride with their cab
             o.parent = par
