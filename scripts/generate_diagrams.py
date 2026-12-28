@@ -78,16 +78,16 @@ EARLY = [("R0", 7.32, 9.03), ("R1", 7.60, 9.38), ("R2", 7.94, 9.43), ("R3", 7.99
          ("R5", 8.08, 9.67), ("R6", 8.41, 9.61), ("R7", 8.63, 9.60), ("R8", 8.78, 9.64)]
 LATE = [("R8", 7.73, 8.78), ("R9", 7.93, 8.97), ("R10", 8.08, 9.18), ("R11", 8.10, 9.25),
         ("R12", 8.23, 9.31), ("R13", 8.37, 9.39), ("R14", 8.54, 9.42), ("R16", 8.83, 9.49),
-        ("R17", 8.94, 9.55)]
+        ("R17", 8.94, 9.55), ("R18", 9.00, 9.47)]
 GATE = 9.50
 
 
 def scores(theme):
     f = Fig(theme, 446, "Judge scores by round",
             "Mean of the judge panel, out of 10. A round can only be released when both lines reach 9.50.",
-            "Line chart of visual and technical judge scores for rounds R0 to R17. Scores rose to 8.78 visual and 9.64 "
+            "Line chart of visual and technical judge scores for rounds R0 to R18. Scores rose to 8.78 visual and 9.64 "
             "technical by R8, fell to 7.73 and 8.78 when the same build was re-scored by stricter judges, and have "
-            "climbed back to 8.94 and 9.55 by R17. The release gate is 9.50 on both.")
+            "climbed to 9.00 visual and 9.47 technical by R18. The release gate is 9.50 on both.")
     t = f.t
     left, right, top, bottom = 44, 744, 126, 386
     rounds = EARLY + LATE
@@ -110,7 +110,7 @@ def scores(theme):
     f.text((split + right) / 2, top - 12, "Same judges on their top tier", 12, t["ink2"], "middle")
 
     f.line([(left, y(GATE)), (right, y(GATE))], t["ink2"], 1.5, "6 4")
-    f.text(right + 10, y(GATE) + 15, f"Release gate {GATE:.2f}", 12, t["ink2"])
+    f.text(right + 10, y(GATE) - 7, f"Release gate {GATE:.2f}", 12, t["ink2"])
 
     for i, (label, _, _) in enumerate(rounds):
         f.text(x(i), bottom + 18, label, 11.5, t["ink2"], "middle")
@@ -124,7 +124,7 @@ def scores(theme):
             f.dot(x(i), y(r[key + 1]), 4, color, t["surface"])
     last = len(rounds) - 1
     f.text(right + 10, y(rounds[last][1]) + 4, f"Visual {rounds[last][1]:.2f}", 12.5, weight=600)
-    f.text(right + 10, y(rounds[last][2]) - 4, f"Technical {rounds[last][2]:.2f}", 12.5, weight=600)
+    f.text(right + 10, y(rounds[last][2]) + 13, f"Technical {rounds[last][2]:.2f}", 12.5, weight=600)
     peak, reset = len(EARLY) - 1, len(EARLY)
     for i, key, dy in ((peak, 0, -10), (peak, 1, -10), (reset, 0, 20), (reset, 1, 20)):
         f.text(x(i), y(rounds[i][key + 1]) + dy, f"{rounds[i][key + 1]:.2f}", 12, anchor="middle", weight=600)
@@ -158,8 +158,9 @@ def round_time(theme):
 def pipeline(theme):
     f = Fig(theme, 590, "From Python to film",
             "One command runs every stage. Nothing is edited by hand in the Blender interface.",
-            "Flow diagram of the build: paint the artwork, build the Blender libraries, assemble the master scene, "
-            "then render on the GPUs while the audit runs on the CPUs, then grade and report, then mix the soundtrack.")
+            "Flow diagram of the build: paint the artwork, build 390/400 materials and 12 libraries on 12 workers, "
+            "assemble the master scene, then render on the GPUs while overlapped CPU metering and the 24-slice audit "
+            "run on the CPUs, then grade and report, then mix the soundtrack.")
     t = f.t
 
     def card(n, x, y, w, h, title, lines, script):
@@ -176,7 +177,7 @@ def pipeline(theme):
 
     wide, mid = W - 48, W / 2
     rows = (("Paint the artwork", "Sign lettering, wallpaper, decals and neon stroke maps, drawn by plain Python.", "core/art.py"),
-            ("Build the libraries", "Shared materials first, then 12 scene modules on 6 headless Blender workers.", "render/build.py"),
+            ("Build the libraries", "390/400 shared materials first, then 12 scene modules on 12 headless workers.", "render/build.py"),
             ("Assemble the master scene", "Link every library, the camera and the light rig into one master.blend.", "render/assemble.py"))
     for i, (title, body, script) in enumerate(rows):
         card(i + 1, 24, 72 + i * 80, wide, 58, title, [body], script)
@@ -185,9 +186,9 @@ def pipeline(theme):
     half = (wide - 20) / 2
     fy, fh = 312, 98
     card(4, 24, fy, half, fh, "Render on the GPUs",
-         ["Meter the exposure, then render ten 1080p", "hero stills to EXR with Cycles and OptiX."], "render/shoot.py")
-    card(4, 24 + half + 20, fy, half, fh, "Meanwhile, audit on the CPUs",
-         ["102 scene checks, plus a collision sweep", "across all 1,800 frames."], "checks/audit.py")
+         ["Render ten 1080p EXR stills (768 spp indoors)", "with Cycles OptiX, rear proof and bounce."], "render/shoot.py")
+    card(4, 24 + half + 20, fy, half, fh, "Meanwhile, meter & audit on CPUs",
+         ["Overlapped CPU exposure metering (0s wait),", "102 checks and 24-slice 1,800-frame sweep."], "meter.sh · checks/audit.py")
     a, b = 24 + half / 2, 24 + half + 20 + half / 2
     for cx in (a, b):
         f.arrow([(mid, 290), (mid, 300), (cx, 300), (cx, fy - 2)])
@@ -212,8 +213,8 @@ def judge_loop(theme):
     boxes = (("Round spec", ("Last round's findings", "plus human review")),
              ("Builder", ("Claude Opus 5.6", "edits the Python")),
              ("Automated checks", ("102 scene checks and", "24 photometric gates")),
-             ("Three blind judges", ("Astra, Opus 5.6, Neon", "3-family blind A/B +", "cross-review loop")),
-             ("Release gate", ("Visual and technical", "both at least 9.50")))
+             ("Three blind judges", ("Astra, Opus 5.6, Neon", "3-family blind A/B +", "XHigh cross-review")),
+             ("Release gate", ("Visual and technical", "both at least 9.50", "R18: 9.00 / 9.47")))
     bw, bh, by, gap = 152, 92, 112, 18
     cx = [24 + i * (bw + gap) + bw / 2 for i in range(5)]
     for i, (title, lines) in enumerate(boxes):

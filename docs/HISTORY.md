@@ -1,6 +1,6 @@
 # Project history
 
-The complete record behind the [README](../README.md): how the reference images were made, how rounds are judged, every round's scores and timings, and the video releases. Rounds are archived as pull requests #1 to #33; the bodies are in [`prs/`](prs/).
+The complete record behind the [README](../README.md): how the reference images were made, how rounds are judged, every round's scores and timings, and the video releases. Rounds are archived as pull requests #1 to #34; the bodies are in [`prs/`](prs/).
 
 ## Gold Reference Generation (`GPT-6.3-Astra`)
 
@@ -91,6 +91,30 @@ Human-eye review caught structural realism gaps that aggregate metrics masked:
 | **`Opus-R16` (5.3.1)** | Dec 28 `16:44` | *(swarm + build)* | `--fast` / `123.3 s` | **Top-Tier Blind (`hi/xhi/XHi`)** | **`8.85`** / **`8.82`** / **`8.83`** (`+0.30`) | **`9.49`** (`+0.07`) | **101/101 checks & 24/24 photometric gates (`porch_in 0.006` stop):** whole wheel arches (`0°` gap) & braking spray on red cabs, struck brass coin (`coin.otf`) & double-loop gourd, open gutter mirrors (`41.9%` connected, `3.51%` emerald), zero kerb holes, longer vinyl capes, connected lattice, blue-and-white porcelain, wider door wire, hybrid `.tx` cache on every still; Astra broke **`9.01`** visual (first `>9.00`) and Neon hit **`9.60`** tech (`PASS*`, pending `--gate` 1,800f motion proof) | [PR #30](https://github.com/sabrehagen/hong-kong-film-noir/pull/30) |
 | **Scorecard & Portable Bootstrap** | Dec 28 `17:28–17:44` | `—` | *(tooling + docs)* | — | — | — | Added theme-aware `Opus-R16` scorecard graphic to `README.md` and fresh-clone SHA-256 asset bootstrap (`scripts/fetch_assets.py`) with repo-relative portable paths | [PR #31](https://github.com/sabrehagen/hong-kong-film-noir/pull/31)–[#32](https://github.com/sabrehagen/hong-kong-film-noir/pull/32) |
 | **`Opus-R17` (5.3.1)** | Dec 28 `20:54–23:31` | *(hill-climb + 3-family A/B)* | `--fast` / `118.6 s` | **Top-Tier Blind + `visual-hill-climb` A/B** | **`8.96`** / **`8.91`** / **`8.94`** (`+0.11`) | **`9.55` PASS\*** (`+0.06`) | **102/102 checks & 24/24 gates (`672df29`), `25–4–1` (`85.0%`) blind order-swapped A/B win rate:** flush emerald `JENEY LOBSTER SEAFOOD` neon + 12-sided crimson strokes (`g/r 0.2999`), Shot 05 wet-road reflection basins (`f1150_hot` `70.6% / 7/24 → 36.9% / 16/24`), `4:4:4` JPEG + honest `0.12` acutance + `micro_texture_presharp` (`presharp_micro.json`), `.tx` `policy_digest()` provenance (`0` strays across `11` whole-read scans), edge door wear, curled paperback & tarnished brass; first calibrated panel tech mean `> 9.50` (`PASS*`, `--gate` 1,800f motion proof pending since R4) | [PR #33](https://github.com/sabrehagen/hong-kong-film-noir/pull/33) |
+| **`Opus-R18` (5.3.1)** | Dec 29 `04:12–07:09` | `24m 43s` `--fast` + full-mesh XHigh eval | `--fast` **`24m 43s`** / `97.8 s` | **Top-Tier Blind + Full-Mesh XHigh Cross-Review & Meta-Audit** | **`9.03`** / **`8.95`** / **`9.00`** (`+0.06`) | **`9.47`** (`-0.08`) | **First round to reach `9.00` visual (`0` open confirmed P0s across all 10 shots), `23–7–0` (`76.7%`) blind A/B (`70.0%` strict), `102/102` checks & `24/24` gates (`769fccd` / `ee98ac6`):** Shot 06 spall P0 closed (`-1.67 → +0.29 EV`, `Crop #10 0.573 → 0.843`), passive `gold_leaf` + `115 W` `pawn_spot` + sign-top lamps + unified incandescent `neon_red` (`390/400` mats, owner-approved `[0.27, 0.36]` crimson gate, `0.3105`), unified `chop()` tarmac ribbons (`Shot 05 dEV -0.81 → -0.27`), `768 spp` indoors + `brass_bright` hardware + `1.15 mm` door wire (`i02` median `66` vs Gold `67`), overlapped CPU metering (`0s` overhead), 12-worker build pool + 24-slice audit sweep | [PR #34](https://github.com/sabrehagen/hong-kong-film-noir/pull/34) |
+
+### `Opus-R18` (`769fccd` / `ee98ac6`, Blender 5.3.1) — First `9.00` Milestone, `0` Open P0s & Full-Mesh XHigh Evaluation
+
+`Opus-R18` is the first round on the calibrated top-tier scale to hit **`9.00` Combined Photographic Visual**, closing every confirmed P0 across all 10 shots (`0` open confirmed P0s) and expanding the `visual-hill-climb` harness into a **full-mesh XHigh adversarial cross-review** plus a **Stage B meta-audit** of `GPT-6.3-Astra XHigh`'s cross-review (`88%–94%` upheld: `29/33` by Opus XHigh, `31/33` by Neon XHigh, `0` unsafe fixes):
+
+- **Calibrated 3-Family Scores (`R17 → R18`):**
+  - **Judge #1 (`GPT-6.3-Astra high`):** Visual **`9.152`** (`+0.049` vs R17 `9.103`) · Technical **`9.44`** (`-0.05` vs R17 `9.49`)
+  - **Judge #2 (`Claude Opus 5.6 XHigh`):** Visual **`8.73`** (`+0.05` vs R17 `8.68`) · Technical **`9.40`** (`-0.04` vs R17 `9.44`)
+  - **Judge #3 (`Gemini Neon XHigh`):** Visual **`9.11`** (`+0.07` vs R17 `9.04`) · Technical **`9.58`** (`-0.14` vs R17 `9.72`, `PASS*`)
+  - **3-Family Panel Mean:** Visual **`9.00`** (`+0.06` vs R17 `8.94`; Exterior **`9.03`**, Interior **`8.95`**; XHigh-only mean `8.92`) · Technical **`9.47`** (`-0.08` vs R17 `9.55` due to pre-PR uncommitted `build.py`/`audit.py` perf diffs now aligned in `ee98ac6`, plus `--gate` 1,800-frame motion proof still pending since R4).
+- **Per-Shot 3-Judge Means (all 10 shots — 6 shots `≥ 9.00`):** Shot 01 `9.09` (`+0.04`) · Shot 03 `9.09` (`+0.08`) · Shot 05 `9.04` (`-0.01`) · Shot 04 `9.02` (`+0.11`) · i02 `9.01` (`+0.07`) · i04 `9.00` (`+0.05`) · Shot 02 `8.98` (`+0.01`) · Shot 06 `8.96` (`+0.19`) · i01 `8.94` (`+0.01`) · i03 `8.86` (`+0.02`).
+- **Blind Order-Swapped A/B (`R18` vs `R17`, 30 votes):** **`23–7–0` (`76.7%` win rate)** (`Astra 7–3`, `Opus 9–1*`, `Neon 7–3`; strictly blind `Astra+Neon` subset: **`14–6–0` / `70.0%`**; 8/10 shots won by R18 with five `3–0` sweeps: `shot01`, `shot04`, `shot05`, `i02`, `i04`).
+- **Adversarial Cross-Review Milestone (`0` Open Confirmed P0s):**
+  - `Shot 06` broken-brick spall P0 decisively closed (`-1.67 → +0.29 EV`, `Crop #10 micro 0.573 → 0.843`, `presharp 0.784`).
+  - `shot03:pawn_coin_gourd` unanimously downgraded **4-for-4** in full-mesh XHigh cross-review as a Gold atlas-framing artifact rather than a confirmed P0 defect.
+  - Stage B meta-audit of `GPT-6.3-Astra XHigh`'s cross-review upheld **`88%–94%`** of its verdicts with **`0` unsafe fixes** proposed.
+- **Headline Visual & Pipeline Upgrades:**
+  - **Shot 06 Spall & Steps:** `6 mm` raked mortar relief + focused `facade_near` closed the spall P0 (`-1.67 → +0.29 EV`) while feathered wet steps reached `-0.01 EV` with `0` water cutouts.
+  - **Shot 03 Passive Coin, Sign Lamps & Incandescent Crimson:** Replaced self-emissive `gold_leaf` with passive gilt + `115 W` `pawn_spot`, added sign-top fluorescent tubes (`LAMP_bank_v`, `LAMP_mingwah_l`), and unified `neon_red` incandescent core (`-1` material slot reclaimed → `390/400`; owner-approved crimson g/r gate `[0.27, 0.36]`, measured `0.3105`).
+  - **Shot 05 & Street Corridor:** Unified `chop()` wet-tarmac ribbons (`f1150_hot 15/24`, road `dEV -0.81 → -0.27`), 180° front-facing egg-waffle racks, brighter eave bulbs, lit dispensary shelves in Shot 01/04, lower-door taxi road grime, and `HERO` wet translucent rain capes.
+  - **Apartment `#408` (`768 spp` Indoors):** Upgraded interior sampling to `768 spp` (`256 spp` exteriors), satin `brass_bright` door hardware, `1.15 mm` door wire (`i02` door glass median `66` vs Gold `67`; `i03` `hall glass fine 14.9`), translucent silk lamp glow on palm, and clean wet threshold in `i04`.
+  - **Pipeline Performance (`24m 43s` `--fast`):** Overlapped CPU metering in `final.sh` (`0s` wall-time overhead, `2813950`), `BUILD_WORKERS=12` (`-t 16`) build pool, `AUDIT_WORKERS=24` (`-t 4`) 24-slice collision sweep (`118.6 s → 97.8 s`), and precomputed relief rays before render handshake (`ee98ac6`).
+- **Next Round (`Opus-R19`) Plan — Static `#408` Architecture:** Replace `#408`'s flown doorway/hallway set-piece swaps (`HALL_partition`, `HALL_porch_*`, `HALL_steps_right`, `268` hidden moves) with a single physically static `#408` architectural shell — eliminating the tight `partition_up` (`0.1073` vs `0.12` stop) bounce headroom bottleneck, hardening overlapped CPU metering provenance (`device` stamp + `shoot.py` in `manifest.metering()` + early-fail check), refining shared wet footway/step reflections (`shot05`/`shot06`/`i04`) and symmetric `i02`/`i03` door wire depths, and executing a fresh `--gate` 1,800-frame motion proof.
 
 ### `Opus-R17` (`672df29`, Blender 5.3.1) — Calibrated 3-Family & Blind A/B Summary
 
@@ -129,16 +153,16 @@ Full 60-second H.264 renders and motion-QA clips are available in [GitHub Releas
 
 ---
 
-## Ongoing Pull Request Workflow (`Opus-R18+`)
+## Ongoing Pull Request Workflow (`Opus-R19+`)
 
-Every future hill-climbing round (`Opus-R18`, `Opus-R19`, ...) follows a standardized, auditable PR workflow using [`scripts/create_round_pr.sh`](../scripts/create_round_pr.sh):
+Every future hill-climbing round (`Opus-R19`, `Opus-R20`, ...) follows a standardized, auditable PR workflow using [`scripts/create_round_pr.sh`](../scripts/create_round_pr.sh):
 
 ```bash
-# Example: archive, open, and auto-merge Opus-R18 once its 3 top-tier blind judges finish
+# Example: archive, open, and auto-merge Opus-R19 once its 3 top-tier blind judges finish
 ./scripts/create_round_pr.sh \
-  --round opus-r18 \
-  --title "Stage 28: Opus-R18 on Blender 5.3.1 — ..." \
-  --body-file docs/prs/pr_34_opus_r18.md \
+  --round opus-r19 \
+  --title "Stage 29: Opus-R19 on Blender 5.3.1 — ..." \
+  --body-file docs/prs/pr_35_opus_r19.md \
   --auto-merge
 ```
 
