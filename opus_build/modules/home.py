@@ -1,5 +1,6 @@
-"""#408: living room, tiled hallway, peeling-green double door, porch, stone
-steps and the celadon mosaic corner frontage under the Ming Wah neon.
+"""#408 from the street: one peeling-green door in a tiled porch, a flight of stone
+steps and the celadon mosaic corner frontage under the Ming Wah neon. All of it is
+one solid building: the leaf of the door is the only thing here that ever moves.
 
 Module space is the frontage frame: +X = viewer's right when looking at the
 door from the street (-u), +Y = into the building (-v), Z up.
@@ -16,7 +17,7 @@ from core.props import prop
 
 HM = frame(Vector((0, 0, 0)), Vector((-W.U[0], -W.U[1], 0)), Vector((-W.V[0], -W.V[1], 0)), Vector((0, 0, 1)))
 HZ, DH, (XR, XL), PD = W.HALL_Z, W.DOOR_H, W.DOOR_X, W.PORCH      # XR, XL: right and left jamb seen from inside
-WIN = W.WINDOWS[0]
+TIP = W.JAMB - W.LEAF - .006                                   # where the right-hand jamb begins: 6 mm of air beside the free edge of the shut leaf
 
 
 def mailbox(w, h, seed):
@@ -78,7 +79,7 @@ def gooseneck():
     m = M("bronze_dark")
     g.lathe([(.05, 0), (.045, .014), (.02, .02)], m, 18, T(0, 0, .16) @ Rx(90))
     g.tube([(0, 0, .16), (0, -.12, .20), (0, -.22, .18), (0, -.26, .10), (0, -.26, .05)], .010, m, 8)
-    g.lathe([(.020, .078), (.035, .063), (.05, .036), (.112, -.008), (.119, -.021), (.121, -.034), (.113, -.031), (.108, -.016), (.045, .026)], m, 30, T(0, -.26, 0))      # a deep skirt: it throws its light on the number and the steps and keeps it off the wall above
+    g.lathe([(.020, .078), (.035, .063), (.05, .040), (.112, .003), (.119, -.008), (.121, -.019), (.113, -.016), (.108, -.004), (.045, .031)], m, 30, T(0, -.26, 0))      # its skirt ends well above the lamp: the light runs down over the number and pools on the tiles and the steps under it
     filament_bulb(g, T(0, -.26, -.0435) @ S(1.26))
     return g
 
@@ -167,70 +168,6 @@ def spall_panel(g):
     return [(P, (bk, ed, ~mk), uv, False, need)]              # one unbroken sheet facing the street, laid as micropolygon relief by frontage()
 
 
-def flown(g, name, coll, dz, stowed_first=True, crease=30, me=None, base=None):
-    """Set piece that waits dz below its place and changes over inside its own windows (W.FLOWN, else W.SETS), while the
-    camera cannot see it. checks/sweep.py proves that on every frame, render/bounce.py proves the light does not jump."""
-    o = g.obj(name, coll, crease=crease) if g is not None else bpy.data.objects.new(name, me)
-    if g is None:
-        coll.objects.link(o)
-    root = bpy.data.objects.new(name + "_line", None)
-    root.matrix_world = HM if base is None else base
-    coll.objects.link(root)
-    o.parent = root
-    a, b = ((0, 0, dz), (0, 0, 0)) if stowed_first else ((0, 0, 0), (0, 0, dz))
-    K = [(1, a)]
-    for f0, f1 in W.FLOWN.get(name, W.SETS):
-        K += [(f0, a), (f1, b)]
-        a, b = b, a
-    key(o, "location", K + [(W.FRAMES, a)])
-    return o
-
-
-def street_neon(coll):
-    """What the pebbled glass of the shut door glows with: a high-sided lorry parked across the street, its dark flank under a
-    crimson restaurant sign and an emerald one. It drives off (W.FLOWN) before anyone can look out through the open door."""
-    from mathutils import Matrix
-    g = Geo()
-    y = 10.98
-    g.box((-2.4, y, 1.88), (5.4, .10, 3.26), M("street_haze"), bev=.03)      # the chamfered door looks down the street at x -3.9 .. -0.9
-    # what is left of two shop signs across the road once pebbled glass has had them: stacked strokes of unequal strength, a loose
-    # smear of each colour and a little lamp amber low down, never one round spot
-    rr = random.Random(17)
-    for cx, cz, w, h_, n, hot, dim in ((-1.38, 2.94, .22, .40, 9, "pane_red", "pane_red_dim"), (-2.90, 1.42, .15, .26, 6, "pane_green", "pane_green_dim")):
-        for i in range(n):
-            z = cz + h_ * ((i + .5) / n - .5) + rr.uniform(-.03, .03)
-            l, x_, tl = w * rr.uniform(.18, .52), cx + rr.uniform(-.34, .34) * w, rr.uniform(-.35, .35)
-            g.tube([(x_ - l / 2, y - .09, z - tl * l / 2), (x_ + l / 2, y - .09, z + tl * l / 2)], .032, M(hot if i % 3 != 0 else dim), 7)      # already as soft as the pane makes them: fat and dim, so few rays are wasted
-        g.tube([(cx + w * .55, y - .09, cz - h_ * .7), (cx + w * .50, y - .09, cz + h_ * .5)], .007, M(dim), 7)
-    for x_, z in ((-2.35, .62), (-1.95, .80), (-2.75, .70)):
-        g.tube([(x_, y - .09, z), (x_ + .16, y - .09, z + .02)], .035, M("pane_amber"), 6)
-    flown(g, "HALL_street_neon", coll, -3.56, stowed_first=False, base=Matrix())
-
-
-def porch_front(coll, rail, xr):
-    """The street door of Shot 06: tiled wall, cement edge and green timber frame round an opening one door wide, the old
-    leaf standing open in it. On the same tile grid as the facade behind."""
-    a, b = W.PORCH_X
-    ms, gr, ce = M("mosaic"), M("frame_green"), M("render_dark")
-    zt, y = 2.50, -.046
-    g = Geo()
-    x0, x1, zc = XR - .035, 1.385, HZ + DH + .100              # right edge tucked behind the downpipe
-    for q in (((b + .07, y, 0), (x1, y, 0), (x1, y, zc), (b + .07, y, zc)), ((x0, y, zt + .07), (b + .07, y, zt + .07), (b + .07, y, zc), (x0, y, zc)), ((x0, y, 0), (a - .07, y, 0), (a - .07, y, zt + .07), (x0, y, zt + .07))):
-        g.quad(*q, ms)
-    for q in (((x1, y, 0), (x1, .0, 0), (x1, .0, zc), (x1, y, zc)), ((x0, .0, 0), (x0, y, 0), (x0, y, zc), (x0, .0, zc)), ((x0, y, zc), (x1, y, zc), (x1, .0, zc), (x0, .0, zc))):
-        g.quad(*q, ce)
-    g.box(((b + .06 + XL - .02) / 2, .14, (HZ + zt) / 2), (XL - .02 - b - .06, .27, zt - HZ - .02), M("plaster_white"))      # back of the wall
-    for x, s in ((a, -1), (b, 1)):                            # cement reveal, then the frame
-        g.box((x + s * .055, y + .010, (zt + HZ) / 2), (.060, .055, zt - HZ + .10), ce, bev=.008); g.box((x + s * .012, .07, (zt + HZ) / 2), (.050, .16, zt - HZ), gr, bev=.004); g.box((x - s * .010, .115, (zt + HZ) / 2), (.030, .05, zt - HZ), gr, bev=.003)
-    g.box(((a + b) / 2, y + .010, zt + .055), (b - a + .17, .055, .060), ce, bev=.008); g.box(((a + b) / 2, .07, zt + .012), (b - a + .07, .16, .050), gr, bev=.004)
-    g.box(((a + b) / 2, .20, zt + .16), (b - a + .5, .30, .26), M("plaster_white"))
-    rail(g, xr)
-    foot(g, x1 - b - .163, .034, .024, 6, T(b + .163, y, 0), lost=True); foot(g, .870, .026, .020, 26, T(b + .160, -.920, 0) @ Rz(90))      # beside the steps the false front carries the same ragged foot as the wall it continues, and so does their open cheek
-    flown(g, "HALL_porch_front", coll, -3.7)
-    street_neon(coll)
-    flown(None, "HALL_porch_leaf", coll, -3.7, me=leaf_mesh(.88), base=HM @ T(a + .004, .045, HZ + .030) @ Rz(109))      # its own axes, so the paint knows where the joinery is
-
-
 def foot(g, run, h, w, seed, M_=None, z0=0.0, lost=False, cement=True):
     """Where an upright face stands on the ground, `run` metres along local X, outside -Y: a trowelled cement fillet of no constant height, black silt and moss washed up against it. `lost`: along a mosaic
     the lowest courses have let go tile by tile, on the facade's own grid."""
@@ -276,6 +213,25 @@ def worn_top(g, x0, x1, y0, y1, z, seed, deep, step=.012, tracks=(), cracks=()):
     g.grid(np.stack([X_, Y_, H], -1), M("step_stone"))
 
 
+def riser(g, x0, x1, y, z0, z1, seed, step=.0075):
+    """The upright face of a step, as sixty years of boots, crates and hand trucks have left it: rough-dressed stone, whole flakes knocked out along the foot and under
+    the nosing, a few deep bites with paler broken stone in the bottom of them, both ends rounded off. y is the plane it was dressed to; nothing stands further out, the deepest bite goes back 18 mm."""
+    from mathutils import noise
+    nn = lambda x, z, k, s_: noise.noise(Vector((x * k, z * k, seed * 2.3 + s_)))
+    e = np.array((0, .0025, .006, .011))                      # the ends turn back to the core within a finger's width
+    xs, zs = np.r_[x0 + e, np.linspace(x0, x1, int((x1 - x0) / step) + 1)[3:-3], x1 - e[::-1]], np.linspace(z0, z1, int((z1 - z0) / step) + 1)
+    P, D = np.empty((len(xs), len(zs), 3)), np.empty((len(xs), len(zs)))
+    for i, x in enumerate(xs):
+        end = max(0, 1 - min(x - x0, x1 - x) / .011)
+        for j, z in enumerate(zs):
+            h = .0018 + .0012 * nn(x, z, 9, 0) + .0010 * nn(x, z, 41, 3) + .0006 * nn(x, z, 110, 5)      # the mason's chisel
+            rim = max(0, 1 - (z - z0) / .045, 1 - (z1 - z) / .040)      # flakes start at an edge
+            h += .0085 * min(1, max(0, (nn(x, z * 1.3, 10, 9) + .34 * rim - .27) / .045)) + .0070 * min(1, max(0, (nn(x, z * 1.6, 25, 14) + .28 * rim - .36) / .05))
+            P[i, j], D[i, j] = (x, y + min(.0180, max(.0004, h)) * (1 - end) + .036 * end ** 2, z), h * (end == 0)
+    raw = np.minimum(np.minimum(D[1:, 1:], D[:-1, :-1]), np.minimum(D[1:, :-1], D[:-1, 1:])) > .0125
+    g.grid(P, M("step_stone"), mask=~raw); g.grid(P, M("spall_edge"), mask=raw)
+
+
 def pipe_foot(g, x, rr):
     """The bottom of a downpipe: a cast shoe rusted through at its lip, bedded in cement, and round it the mud each cloudburst leaves behind."""
     from mathutils import noise
@@ -303,12 +259,12 @@ def frontage(coll, parts):
     g.rect_wall(x1 - x0, H0, [hole_d, *holes_w, hole_s], ms, T(x0, 0, 0))
     relief("HOME_spall", coll, spall_panel(g), 1.8, HM)
     # porch reveal: mosaic both cheeks, rendered soffit
-    p5 = .02
+    p5, pw = .02, 5 * TILE                                   # how proud the piers stand, and their width: five courses, so the number beside the door clears them
     g.quad((XR, -p5, 0), (XR, PD, 0), (XR, PD, HZ + DH), (XR, -p5, HZ + DH), M("mosaic_porch"))
     g.quad((XL, PD, 0), (XL, 0, 0), (XL, 0, HZ + DH), (XL, PD, HZ + DH), ms)
     g.quad((XR, 0, HZ + DH), (XR, PD, HZ + DH), (XL, PD, HZ + DH), (XL, 0, HZ + DH), M("render_a"))
-    for x in (XR - .10, XL + .10):                           # proud piers either side
-        g.box((x, -p5 / 2 + .001, (HZ + DH) / 2), (.199, p5, HZ + DH), ms)
+    for x in (XR - pw / 2, XL + pw / 2):                      # proud piers either side
+        g.box((x, -p5 / 2 + .001, (HZ + DH) / 2), (pw - .001, p5, HZ + DH), ms)
     # cement edges round the opening
     for x in (XR - .010, XL + .010):
         g.box((x, -p5 - .004, (HZ + DH) / 2 + .02), (.026, .02, HZ + DH + .04), M("render_a"), bev=.004)
@@ -342,16 +298,17 @@ def frontage(coll, parts):
     g.obj("HOME_frontage", coll, HM)
     # corner return and upper floors
     tenement("HOME_up", coll, parts, HM @ T(x0, 0, 0), x1 - x0, 6, M("mosaic_plain"), 5, H0, 3.05, .3, 1.95, True)
-    # stone steps, in two lengths: the right-hand one is a set piece (W.SETS)
+    # three stone steps the whole width of the porch, a rail at either end
     st = M("step_stone")
-    xa, xs, xb = -W.STEPS[1], W.PORCH_X[1] + .16, -W.STEPS[0]
+    xa, xb = -W.STEPS[1], -W.STEPS[0]
 
     def flight(g, a, b):
         for i in range(3):
-            z, d = HZ * (3 - i) / 3, .30 * (i + 1)
-            g.box(((a + b) / 2, -d / 2 + .02, z / 2 - .004), (b - a, d + .04, z), st, bev=.012)
-            g.worn_block(((a + b) / 2, -d + .010, z - .024), (b - a + .008, .06, .048), st, seed=i + int(a * 10), r0=.007, r1=.022, step=.012)
-            worn_top(g, a + .003, b - .003, -d + .036, -d + .317 if i == 0 else -d + .279, z - .0014, 31 + i + int(a * 10), .0024, tracks=[(q, .16) for q in (-.62, -.28, .52, .86) if a < q < b])      # the nosing stands a hair proud of the tread behind it and keeps the rain there
+            z, d, q = HZ * (3 - i) / 3, .30 * (i + 1), .002 * (2 - i)      # each block 2 mm narrower than the one it stands on: no two cheeks in one plane
+            g.box(((a + b) / 2, -d / 2 + .031, z / 2 - .004), (b - a - 2 * q, d + .018, z), st, bev=.012)      # the core stands 22 mm behind the face the street sees
+            riser(g, a + q, b - q, -d, z - HZ / 3 - .012 if i < 2 else -.012, z - .030, 71 + i)
+            g.worn_block(((a + b) / 2, -d + .010, z - .024), (b - a + .008, .06, .048), st, seed=i + int(a * 10), r0=.007, r1=.050, step=.012)
+            worn_top(g, a + q + .003, b - q - .003, -d + .036, -d + .317 if i == 0 else -d + .279, z - .0014, 31 + i + int(a * 10), .0024, tracks=[(t, .16) for t in (-.24, .12, .44, .82)])      # the nosing stands a hair proud of the tread behind it and keeps the rain there
 
     def rail(g, x):                                           # tube handrail
         rb = M("rail_black")
@@ -360,20 +317,15 @@ def frontage(coll, parts):
         g.cyl((x, -.22, 1.31), (x, -.22, HZ), .014, rb, 10); g.cyl((x, -.56, 1.145), (x, -.56, .13), .014, rb, 10)
         g.lathe([(.05, 0), (.045, .012), (.02, .018)], rb, 16, T(x, -.93, 0))
     g = Geo()
-    flight(g, xa, xs)
+    flight(g, xa, xb)
     g.box(((XL + XR) / 2, (PD + .05 - .030) / 2, HZ - .0630), (XL - XR, PD + .08, .1140), st, bev=.004)
-    worn_top(g, XR + .001, XL - .001, -.029, PD + .040, HZ - .0006, 7, .0052, .008, ((-.34, .22), (.16, .16), (-.86, .14)), (((-1.40, .21), (-1.12, .17), (-.90, .20), (-.71, .12), (-.52, .14), (-.40, -.03)), ((.34, .41), (.41, .27), (.37, .15), (.52, .06), (.58, -.03))))      # the threshold: sixty years of soles, cracked across twice
+    worn_top(g, XR + .001, XL - .001, -.029, PD + .040, HZ - .0006, 7, .0052, .008, ((.36, .24), (.10, .15)), (((-.34, .15), (-.22, .10), (-.10, .14), (.02, .05), (.09, .07), (.17, -.03)), ((.47, .28), (.43, .16), (.56, .07), (.61, -.03))))      # the threshold: sixty years of soles, cracked across twice
     g.obj("HOME_steps", coll, HM)
-    g = Geo(); rail(g, xa + .075); g.obj("HOME_handrails", coll, HM)
-    g = Geo(); flight(g, xs, xb); rail(g, xb - .075)
-    foot(g, xb - xs, .012, .016, 21, T(xs, -.920, 0)); foot(g, xb - xs, .007, .010, 22, T(xs, -.620, 0), HZ / 3 - .004, cement=False); foot(g, xb - xs, .007, .010, 23, T(xs, -.320, 0), HZ * 2 / 3 - .004, cement=False)
-    foot(g, .870, .026, .020, 26, T(xb, -.920, 0) @ Rz(90))
-    flown(g, "HALL_steps_right", coll, -1.6, stowed_first=False)
-    porch_front(coll, rail, xs - .075)
+    g = Geo(); rail(g, xa + .075); rail(g, xb - .075); g.obj("HOME_handrails", coll, HM)
     g = Geo()                                                 # where stone and mosaic meet the pavement, and every step the next: nowhere a ruled line
-    foot(g, 4.10, .034, .024, 3, T(1.388, 0, 0), lost=True); foot(g, .575, .030, .020, 5, T(-2.298, 0, 0), lost=True)
-    foot(g, xs - xa, .012, .016, 11, T(xa, -.920, 0)); foot(g, xs - xa, .007, .010, 12, T(xa, -.620, 0), HZ / 3 - .004, cement=False); foot(g, xs - xa, .007, .010, 13, T(xa, -.320, 0), HZ * 2 / 3 - .004, cement=False)
-    foot(g, .92, .014, .016, 14, T(xa, .0, 0) @ Rz(-90))
+    foot(g, 4.10, .034, .024, 3, T(1.388, 0, 0), lost=True); foot(g, 1.388 - xb, .034, .024, 6, T(xb, 0, 0), lost=True); foot(g, 2.298 + xa, .030, .020, 5, T(-2.298, 0, 0), lost=True)
+    foot(g, xb - xa, .012, .016, 11, T(xa, -.894, 0)); foot(g, xb - xa, .007, .010, 12, T(xa, -.594, 0), HZ / 3 - .004, cement=False); foot(g, xb - xa, .007, .010, 13, T(xa, -.294, 0), HZ * 2 / 3 - .004, cement=False)
+    foot(g, .92, .014, .016, 14, T(xa, .0, 0) @ Rz(-90)); foot(g, .870, .026, .020, 26, T(xb, -.920, 0) @ Rz(90))
     g.obj("HOME_foot", coll, HM)
     # downpipes, conduits
     g = Geo()
@@ -396,23 +348,24 @@ def frontage(coll, parts):
     run = ((.36, -.24, .12), (.36, -.24, -.02), (.42, -.18, -.05), (.44, -.05, -.10), (-.74, -.05, -.13))      # its drain hugs the wall over the window head (z 2.74) and empties into the downpipe at x 1.60
     inst(parts.get("ac_home", ac_split, run), "HOME_ac", coll, HM @ T(2.36, -.02, 2.98))
     # number, lamp, porch furniture
-    digits("408", .215, .020, M("brass_bright"), .058).obj("HOME_no408_facade", coll, HM @ T(-1.70, -.004, 1.97) @ S(1.0))
+    digits("408", .215, .020, M("brass_bright"), .058).obj("HOME_no408_facade", coll, HM @ T(-.68, -.004, 1.97) @ S(.96))
     g = Geo()                                                 # balcony batten that carries L_balcony
     b0, b1 = HM.inverted() @ Vector((-1.85, 1.54, 5.38)), HM.inverted() @ Vector((-.25, 1.70, 5.38))
     g.tube([b0, b1], .045, M("plaster_white"), 8)
     for q in (b0.lerp(b1, .2), b0.lerp(b1, .8)):
         g.cyl(q, (q.x, 0, q.z + .1), .012, M("steel_dark"), 6)
     g.obj("HOME_balcony_batten", coll, HM)
-    gooseneck().obj("HOME_gooseneck", coll, HM @ T(-1.70, 0, 2.34) @ S(1.35))
+    gooseneck().obj("HOME_gooseneck", coll, HM @ T(-.68, 0, 2.34) @ S(1.35))
     R = HM @ T(XR, 0, 0) @ Rz(90)                            # plane of the 408-side cheek: local -Y = into the porch
     g = Geo()
-    g.box((.150, -.005, 2.100), (.150, .010, .080), M("mail_brown"), bev=.003)
+    ym = PD / 2                                               # everything on it hangs on the middle line of the cheek
+    g.box((ym, -.005, 2.100), (.150, .010, .080), M("mail_brown"), bev=.003)
     g.obj("HOME_no408_plate", coll, R)
-    digits("408", .046, .013, M("brass_bright")).obj("HOME_no408_porch", coll, R @ T(.150, 0, 2.100) @ S(1.15))
-    prop("industrial_wall_lamp", "HOME_lantern", coll, R @ T(.165, -.052, 2.165), h=.32)
-    for i, x in enumerate((.004, .115, .226)):
-        for j, z in enumerate((1.955, 1.765, 1.575, 1.385)):
-            inst(parts.get(("mb", i * 4 + j), mailbox, .108, .182, i * 4 + j), "HOME_mailbox", coll, R @ T(x + .012, 0, z) @ S(1, .40, 1))
+    digits("408", .046, .013, M("brass_bright")).obj("HOME_no408_porch", coll, R @ T(ym, 0, 2.100) @ S(1.15))
+    prop("industrial_wall_lamp", "HOME_lantern", coll, R @ T(ym, -.052, 2.165), h=.32)
+    for i in range(2):                                        # twelve flats, two columns of six between the street edge of the tiles and the door frame
+        for j in range(6):
+            inst(parts.get(("mb", i * 6 + j), mailbox, .108, .182, i * 6 + j), "HOME_mailbox", coll, R @ T(ym + (i - .5) * .110, 0, 1.955 - .190 * j) @ S(1, .40, 1))
     # Ming Wah neon on its raking bracket
     sg = sign("mingwah", .22)
     c = Vector((-.66, -.92, 3.10))
@@ -481,7 +434,7 @@ def leaf_mesh(w):
     only the rim lock plate and hinges (the camera never shows anyone touching it)."""
     g = Geo()
     h, t = DH - .06, .046
-    d, fr, br = M("door_green" if w > 1 else "door_green_p"), M("frame_green"), M("brass_bright")
+    d, fr, br = M("door_green"), M("frame_green"), M("brass_bright")
     st, z0, z1 = .125, 1.16, h - .16
     for x in (st / 2, w - st / 2):
         g.box((x, 0, h / 2), (st, t, h), d, bev=.004)
@@ -505,7 +458,7 @@ def leaf_mesh(w):
             xx = c_ + sl * zz + .0011 * np.where(np.arange(len(zz)) % 2, 1, -1) + .0012 * np.sin(zz * 21 + n_ * 1.7)
             ok = (xx > a + .001) & (xx < b - .001)
             if ok.sum() > 2:
-                g.tube([(x_, .0019 if sl > 0 else .0008, z_) for x_, z_ in zip(xx[ok], zz[ok])], .00115, wi, 5, caps=False)      # .45 mm of glass left over the outer strand
+                g.tube([(x_, .0015 if sl > 0 else .0010, z_) for x_, z_ in zip(xx[ok], zz[ok])], .00115, wi, 5, caps=False)      # both ways of the net at very nearly one depth, .85 mm of glass left over the outer strand
             c_ += .062; n_ += 1
     for s_ in (-1, 1):                                        # rim lock: a cast case gone brown, a pressed plate let into it, four slotted screws, the keyhole and the night latch worn bright by sixty years of keys
         x, y, rb = w - .062, s_ * t / 2, M("brass")
@@ -541,44 +494,46 @@ def leaf_paint(name, coll, w):
 
 
 def doors(coll):
-    """The green leaf on the interior-left jamb, opening by itself. Inside, the opening is wider than the leaf:
-    modules/interior.py `partition` closes the difference and frames the door while the hall is narrow."""
+    """The green leaf on the interior-left jamb, opening by itself, and the frame it shuts into: two jambs that fill the reveal from cheek to cheek, a stop
+    all round, a head, and a moulded architrave on the wallpaper. Shut, there is no gap anywhere for the street to shine through."""
     fr = Geo()
-    f = M("rosewood")
-    h, mid, span_, xj = DH - .02, (XL + XR) / 2, XL - XR, W.JAMB + .030
-    x0 = W.JAMB + .003
-    fr.box(((x0 + XL) / 2 + .004, PD + .045, HZ + h / 2), (XL - x0 + .008, .10, h), M("frame_green"), bev=.004); fr.box((x0 - .006, PD + .021, HZ + h / 2), (.046, .022, h), M("frame_green"), bev=.002)      # jamb and its stop bead
-    fr.box((W.JAMB - W.LEAF / 2, PD + .021, HZ + h - .040), (W.LEAF, .022, .050), M("frame_green"), bev=.002)
-    fr.box((mid, PD + .045, HZ + h - .015), (span_, .10, .05), M("frame_green"), bev=.004)
-    fr.box((XR - .010, PD + .004, HZ + h / 2), (.024, .012, h), f, bev=.002)
-    y = PD + .095
-    for x in (XR - .055, xj + .068):                          # moulded architrave on the room side; each layer butts under the same layer of the head, so no two faces share a plane
+    f, fg = M("rosewood"), M("frame_green")
+    h, xj = DH - .02, W.JAMB + .003
+    for a, b in ((XR - .008, TIP - .001), (xj, XL + .008)):  # each jamb is let 8 mm into its tiled cheek
+        fr.box(((a + b) / 2, PD + .0420, HZ + h / 2), (b - a, .0930, h), fg, bev=.004)      # flush with the plaster: the paper runs over their joint, the architrave over the edge of the paper
+    fr.box((xj - .006, PD + .021, HZ + h / 2 - .001), (.046, .022, h - .004), fg, bev=.002); fr.box((TIP + .008, PD + .021, HZ + h / 2 - .001), (.040, .022, h - .004), fg, bev=.002)      # stops: the leaf shuts against them
+    fr.box((W.JAMB - W.LEAF / 2, PD + .0205, HZ + h - .040), (W.LEAF - .010, .021, .050), fg, bev=.002)
+    fr.box(((XL + XR) / 2, PD + .0415, HZ + h + .003), (XL - XR + .012, .091, .046), fg, bev=.004)      # head, 4 mm over the leaf
+    y, x0, x1 = PD + .088, TIP - .003, xj + .030
+    for x in (x0 - .065, x1 + .065):                          # moulded architrave on the room side; each layer butts under the same layer of the head, so no two faces share a plane
         for w_, t_ in ((.13, .022), (.09, .034), (.03, .044)):
             top = h + .056 - w_ / 2
             fr.box((x, y + t_ / 2, HZ + top / 2), (w_, t_, top), f, bev=.005)
     for w_, t_ in ((.13, .022), (.09, .034), (.03, .044)):
-        fr.box(((xj + .133 + XR - .12) / 2, y + t_ / 2, HZ + h + .055), (xj + .133 - XR + .12, t_, w_), f, bev=.005)
+        fr.box(((x0 + x1) / 2, y + t_ / 2, HZ + h + .055), (x1 - x0 + .26, t_, w_), f, bev=.005)
     fr.obj("HOME_doorframe", coll, HM)
     D = W.DOOR
     k0, k1, c0, c1 = D["open_start"], D["open_peak"], D["close_start"], D["close_end"]
     span = lambda p, q, t: round(p + (q - p) * t)
-    root = bpy.data.objects.new("DOOR_main_hinge", None)
-    root.matrix_world = HM @ T(W.JAMB, PD + .060, HZ + .016) @ Rz(180)
-    coll.objects.link(root)
+    pin = (-.006, -.030)                                      # the knuckles of leaf_mesh(): the leaf turns on them, on its room side, and so swings clear of its own jamb
+    post, hinge = (bpy.data.objects.new(n, None) for n in ("DOOR_main_jamb", "DOOR_main_hinge"))
+    post.matrix_world = HM @ T(W.JAMB, PD + .060, HZ + .016) @ Rz(180) @ T(*pin, 0)
+    coll.objects.link(post); coll.objects.link(hinge)
+    hinge.parent = post
     o = bpy.data.objects.new("DOOR_main", leaf_mesh(W.LEAF))
     coll.objects.link(o)
-    o.parent = root
+    o.parent, o.location = hinge, (-pin[0], -pin[1], 0)
     leaf_paint("DOOR_paint", coll, W.LEAF).parent = o
     a = lambda d: (0, 0, -math.radians(d))
     top = W.SWING
-    key(o, "rotation_euler", [(1, a(0)), (k0, a(0)), (span(k0, k1, .35), a(.25 * top)), (span(k0, k1, .75), a(.86 * top)), (k1, a(top + 1.5)), (k1 + 16, a(top)), (c0, a(top)), (span(c0, c1, .5), a(.48 * top)), (c1, a(0)), (W.FRAMES, a(0))])
+    key(hinge, "rotation_euler", [(1, a(0)), (k0, a(0)), (span(k0, k1, .35), a(.25 * top)), (span(k0, k1, .75), a(.86 * top)), (k1, a(top + 1.5)), (k1 + 16, a(top)), (c0, a(top)), (span(c0, c1, .5), a(.48 * top)), (c1, a(0)), (W.FRAMES, a(0))])
 
 
 def storm_panel(coll):
     """Glazed green lining on the left cheek: the old outer leaf, folded back and screwed shut."""
     g = Geo()
     d, fr = M("door_green_b"), M("frame_green")
-    w, h, t = PD + .035, DH - .03, .040                       # local: X along the cheek from the street edge, -Y into the porch
+    w, h, t = .395, DH - .03, .040                            # local: X along the cheek from the street edge, -Y into the porch
     st, z0, z1 = .055, 1.08, h - .12
     for x in (st / 2, w - st / 2):
         g.box((x, -t / 2, h / 2), (st, t, h), d, bev=.004)
@@ -593,7 +548,7 @@ def storm_panel(coll):
         g.tube([(st, -t, za), (w - st, -t, za), (w - st, -t, zb), (st, -t, zb)], .0085, fr, 6, closed=True)
     for z in (.30, 1.05, h - .26):
         g.box((w - .016, -t - .002, z), (.030, .005, .10), M("brass"), bev=.001); g.cyl((w - .001, -t - .004, z - .05), (w - .001, -t - .004, z + .05), .007, M("brass"), 10)
-    m = HM @ T(XL - .002, -.030, HZ + .012) @ Rz(90) @ S(1, -1, 1)
+    m = HM @ T(XL - .002, -.030, HZ + .012) @ Rz(90) @ S((PD + .025) / w, -1, 1)      # built narrow to suit the reveal: the paint still knows where its joinery is
     g.obj("HOME_storm_panel", coll, m)
 
 

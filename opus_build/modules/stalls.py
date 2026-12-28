@@ -8,9 +8,7 @@ from core.geo import Geo, T, Rx, Ry, Rz, S, inst
 from core.kit import Parts, place, sign
 from core.mats import M, printed
 from core.props import _load
-from modules.home import HM, filament_bulb, flown
-
-HM_INV = HM.inverted()
+from modules.home import filament_bulb
 
 COLL = [None]
 
@@ -459,16 +457,10 @@ def near_stall(coll, parts):
                 g.tube([a, a.lerp(b, .5) + Vector((q, -q, 0)), b], .0016, M("taxi_red"), 5)
             g.lathe([(.0001, -.006), (.0055, -.003), (.0060, .002), (.0001, .007)], M("taxi_red"), 8, T(*(a + Vector((0, 0, .016)))))
     # foam boxes and crates by the steps: right foreground of Shot 05, centre of Shot 06
-    q = Geo(); q.M = HM_INV                                    # the catch by the steps arrives with the porch set, so the doorway shots stay clear
-    n0 = len(COLL[0].objects); w_ = Geo()
-    crate(w_, 1.77, 2.36, 0, .56, .37, .30, "crate_green", 88); crate(w_, 1.77, 1.74, 0, .56, .37, .30, "crate_red", 91)
-    CR = list(COLL[0].objects)[n0:]
-    foam(q, 1.74, 2.34, .305, .66, .44, .33, 94, "seafood_box", seed=1)
-    foam(q, 1.76, 1.73, .305, .60, .40, .30, 88, "lobster_box", seed=2)
-    foam(q, 1.75, 2.32, .640, .58, .40, .27, 86, "lobster_box", seed=7)
-    o = flown(q, "HALL_crates", coll, -1.6, crease=40)
-    for c in CR:
-        b = HM_INV @ c.matrix_world; c.parent = o; c.matrix_basis = b
+    crate(g, 1.77, 2.36, 0, .56, .37, .30, "crate_green", 88); crate(g, 1.77, 1.74, 0, .56, .37, .30, "crate_red", 91)      # tonight's catch at the end of the counter: it stands there from the first frame
+    foam(g, 1.74, 2.34, .305, .66, .44, .33, 94, "seafood_box", seed=1)
+    foam(g, 1.76, 1.73, .305, .60, .40, .30, 88, "lobster_box", seed=2)
+    foam(g, 1.75, 2.32, .640, .58, .40, .27, 86, "lobster_box", seed=7)
     crate(g, 1.94, 1.16, 0, .58, .40, .28, "crate_blue", 74)
     foam(g, 1.94, 1.16, .285, .66, .46, .24, 72, "seafood_box", lid=False, seed=4, tilt=16)      # open catch on its crate, tipped to the walker
     foam(g, 2.44, .78, 0, .56, .40, .32, 4, "lobster_box", seed=5); foam(g, 2.46, .78, .325, .54, .40, .30, -5, "seafood_box", seed=6)

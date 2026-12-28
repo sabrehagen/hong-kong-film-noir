@@ -448,7 +448,7 @@ def lay(coll):
     # pedestrian guardrail
     ye, bk = M("rail_yellow"), M("rail_blk2")
 
-    def railing(g, x0, x1, n, yr, post=.030, top=.026, mid=.019):
+    def railing(g, x0, x1, n, yr, post, top, mid):
         """Tubular Hong Kong kerb railing: posts and rails banded yellow and black, chipped where hawkers chain their carts."""
         for i in range(n):
             x = x0 + (x1 - x0) * i / (n - 1)
@@ -462,10 +462,5 @@ def lay(coll):
                     for q in range(k):
                         g.cyl((x + (xa - x) * q / k, yr, zz), (x + (xa - x) * (q + 1) / k, yr, zz), rad, (ye, bk)[(q + i) % 2], 12)
     g = Geo()
-    railing(g, *W.RAIL_X, 5, W.RAIL_Y)
+    railing(g, *W.RAIL_X, 8, W.RAIL_Y, .022, .020, .015)      # one length, seven bays of 1.11 m, bolted down for good: slim tube, for it stands close to the lens in Shot 06
     g.obj("GUARDRAIL", coll, crease=30)
-    from mathutils import Matrix
-    from modules.home import flown
-    g = Geo()
-    railing(g, -5.9, 1.6, 7, 4.06, .022, .020, .015)          # slimmer tube: it stands close to the lens in Shot 06
-    flown(g, "HALL_guardrail", coll, -1.6, crease=30, base=Matrix())
