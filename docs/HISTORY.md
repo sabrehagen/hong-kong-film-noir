@@ -1,6 +1,6 @@
 # Project history
 
-The complete record behind the [README](../README.md): how the reference images were made, how rounds are judged, every round's scores and timings, and the video releases. Rounds are archived as pull requests #1 to #25; the bodies are in [`prs/`](prs/).
+The complete record behind the [README](../README.md): how the reference images were made, how rounds are judged, every round's scores and timings, and the video releases. Rounds are archived as pull requests #1 to #30; the bodies are in [`prs/`](prs/).
 
 ## Gold Reference Generation (`GPT-6.3-Astra`)
 
@@ -86,6 +86,9 @@ Human-eye review caught structural realism gaps that aggregate metrics masked:
 | **`Opus-R13` (5.3.1)** | Dec 27 `09:16–14:51` | `47.9 min` *(single GPU 1)* | `--fast` **`2,876 s`** (`512/256 spp`) / `187.1 s` | **Top-Tier Blind (`hi/xhi/XHi`)** | **`8.37`** / **`8.39`** / **`8.37`** (`+0.14`) | **`9.39`** (`+0.08`) | **95/95 checks & 18/18 photometric gates:** watertight broken-brick `HOME_spall` restored in Shot 06 (Apartment #408 Lookback) (`+0.74`, `100%` EXR coverage via `core/patches.py`), taxi drivers across all cabs, raised seated POV knees (`2.58%/2.62%`) + dark oxblood lacquer + CC0 Cleveland Museum scrolls + crocheted lace in i01 (Apartment #408 Living Room), Shot 02 (Pavement & Boots Look-Down) gutter glitter (`14→29`), i02 (Apartment #408 Kitchenette) door-glass glint (`69→121`), wavelet steam, cloth hoods, furnished `GOLDEN DRAGON` & far windows, `370/400` mats (`-20` via `sg_cards`) | [PR #22](https://github.com/sabrehagen/hong-kong-film-noir/pull/22) |
 | **Evolution GIFs & Releases** | Dec 27 `21:18` | `—` | *(GIFs + 7 Releases)* | — | — | — | Added 5 locked-camera hill-climb evolution GIFs (`0.70 s` blink-comparator cadence, `1.4 s` / `2.8 s` bookends) at top of `README.md` ([`generate_progression_gif.py`](../scripts/generate_progression_gif.py)) and backfilled all 11 existing H.264 videos (`5` full 60 s films + `6` motion-QA clips) as GitHub Releases (`v0.1` → `v0.7`) | [PR #23](https://github.com/sabrehagen/hong-kong-film-noir/pull/23) |
 | **`Opus-R14` (5.3.1)** | Dec 27 `14:51–22:37` | `52.7 min` *(GPU 0)* | `--fast` **`3,161 s`** *(prior dual-GPU `2,059 s`)* / `131.7 s` | **Top-Tier Blind (`hi/xhi/XHi`)** | **`8.51`** / **`8.58`** / **`8.54`** (`+0.16`) | **`9.42`** (`+0.03`) | **99/99 checks & 22/22 photometric gates:** slim weathered green neon (gap `207→76/255`, Shot 03 `8.86/+0.35`), wet lettering + 3D drops/runs on signs/cabs/panes, rolled Dispersion/Anisotropic door glass (`i03` `8.56/+0.30`), `RasterizePoints` tyre mist (`mod_atmos` `14.7→4.38 MB`), `.tx` cache `13.9→9.8 GB`, wispy exhaust, lace clear of furniture, `llmctl` GPU reservation | [PR #25](https://github.com/sabrehagen/hong-kong-film-noir/pull/25) |
+| **Docs & SVG Figures** | Dec 28 `12:17–16:47` | `—` | *(docs + SVGs)* | — | — | — | Rewrote `README.md` for readers, moved deep reference into `docs/{ARCHITECTURE,HISTORY,GALLERY}.md`, redrew figures as light/dark SVGs | [PR #26](https://github.com/sabrehagen/hong-kong-film-noir/pull/26)–[#29](https://github.com/sabrehagen/hong-kong-film-noir/pull/29) |
+| **`Opus-R15` (WIP Swarm)** | Dec 28 `01:16` | *(WIP pass)* | `--fast` / `122.4 s` | **8-Judge + 8-Cross-Reviewer Swarm** | *(diagnostic pass)* | `97/99` *(2 fails)* | Rebuilt red taxi nose-to-tail in wet cherry lacquer, blazing square lamps, ruby tails, fixed floating brick tiles, restored `#408` ink-wash scrolls, gutter mirror ribbons, vinyl capes, struck gilt coin, hybrid `.tx` cache on every still; swarm cross-verified fixes for R16 | *(in PR #30)* |
+| **`Opus-R16` (5.3.1)** | Dec 28 `16:44` | *(swarm + build)* | `--fast` / `123.3 s` | **Top-Tier Blind (`hi/xhi/XHi`)** | **`8.85`** / **`8.82`** / **`8.83`** (`+0.30`) | **`9.49`** (`+0.07`) | **101/101 checks & 24/24 photometric gates (`porch_in 0.006` stop):** whole wheel arches (`0°` gap) & braking spray on red cabs, struck brass coin (`coin.otf`) & double-loop gourd, open gutter mirrors (`41.9%` connected, `3.51%` emerald), zero kerb holes, longer vinyl capes, connected lattice, blue-and-white porcelain, wider door wire, hybrid `.tx` cache on every still; Astra broke **`9.01`** visual (first `>9.00`) and Neon hit **`9.60`** tech (`PASS*`, pending `--gate` 1,800f motion proof) | [PR #30](https://github.com/sabrehagen/hong-kong-film-noir/pull/30) |
 
 > **Where time goes in a modern `--fast` round (`~135–160 min`):** GPU rendering is *not* the bottleneck! `final.sh --fast` takes just **4–7 min (~4%)** on dual RTX 4090s; ~63% is `Claude Opus 5.6 (xhigh)` deep reasoning & 20-file edits, ~20% is internal WIP test/audit reruns, and ~13% (`~18–24 min`) is the parallel 3-family top-tier blind judge panel (governed by `Gemini Neon XHigh`).
 
@@ -107,16 +110,16 @@ Full 60-second H.264 renders and motion-QA clips are available in [GitHub Releas
 
 ---
 
-## Ongoing Pull Request Workflow (`Opus-R15+`)
+## Ongoing Pull Request Workflow (`Opus-R17+`)
 
-Every future hill-climbing round (`Opus-R15`, `Opus-R16`, ...) follows a standardized, auditable PR workflow using [`scripts/create_round_pr.sh`](../scripts/create_round_pr.sh):
+Every future hill-climbing round (`Opus-R17`, `Opus-R18`, ...) follows a standardized, auditable PR workflow using [`scripts/create_round_pr.sh`](../scripts/create_round_pr.sh):
 
 ```bash
-# Example: archive, open, and auto-merge Opus-R15 once its 3 top-tier blind judges finish
+# Example: archive, open, and auto-merge Opus-R17 once its 3 top-tier blind judges finish
 ./scripts/create_round_pr.sh \
-  --round opus-r15 \
-  --title "Stage 26: Opus-R15 on Blender 5.3.1 — ..." \
-  --body-file docs/prs/pr_26_opus_r15.md \
+  --round opus-r17 \
+  --title "Stage 27: Opus-R17 on Blender 5.3.1 — ..." \
+  --body-file docs/prs/pr_31_opus_r17.md \
   --auto-merge
 ```
 

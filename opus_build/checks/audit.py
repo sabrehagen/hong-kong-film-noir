@@ -374,6 +374,27 @@ def hood_report(me):
     return int(out), float(cover), float(off)
 
 
+def arch_gaps(me):
+    """Degrees round each wheel arch of a cab at which one looks past the rolled lip into the well: level rays from outside, one a degree, 10, 18 and 26 mm beyond the
+    arch's own radius. Sheet steel (or a trim standing proud of it) must stop every one of them at the car's side."""
+    from modules.taxi import AX_F, AX_R, R_ARCH, WR, side_y
+    tree, out, n = BVHTree.FromPolygons([v.co for v in me.vertices], [tuple(p.vertices) for p in me.polygons]), {}, 0
+    for tag, ax in (("front", AX_F), ("rear", AX_R)):
+        for sg in (1, -1):
+            for d in (.010, .018, .026):
+                for a in range(4, 177):
+                    x, z = ax + (R_ARCH + d) * math.cos(math.radians(a)), WR + (R_ARCH + d) * math.sin(math.radians(a))
+                    q = tree.ray_cast(Vector((x, sg * 1.3, z)), Vector((0, -sg, 0)))[0]
+                    n += 1
+                    if q is None or sg * q.y < side_y(x, z) - .03:
+                        out.setdefault(f"{tag} {'left' if sg > 0 else 'right'}", set()).add(a)
+    return {k: sorted(v) for k, v in out.items()}, n
+
+
+gaps_, n_ = arch_gaps(bpy.data.objects["TAXI_KF3627_body"].data)
+info["taxi_arch_gap_degrees"] = sum(map(len, gaps_.values()))
+check("no gap between a cab's flank and the lip of its wheel arches (rays at every degree, three radii, all four arches)", not gaps_, {k: v[:8] for k, v in gaps_.items()} or f"{n_} rays")
+
 hood_ = {m.name: hood_report(m) for m in meshes if m.get("hood_up")}
 info.update(hooded_figures=len(hood_), hood_hair_pokes=sum(v[0] for v in hood_.values()), hood_min_cover_mm=round(min(v[1] for v in hood_.values()) * 1000, 1), hood_max_misalignment_deg=round(max(v[2] for v in hood_.values()), 1))
 check("hair never pokes through a hood (every hooded figure, every stride pose, >= 2 mm of cover)", len(hood_) >= 7 and all(v[0] == 0 and v[1] >= .002 for v in hood_.values()), {k: (v[0], round(v[1] * 1000, 1)) for k, v in hood_.items()})
@@ -582,9 +603,9 @@ for o in sp_:                                                  # the path each s
     t_ = drive.track(car)
     if np.abs(np.hypot(*v_.reshape(-1, 3)[:, :2].T) - t_["speed"]).max() > .06 * t_["speed"].max() + .9:
         bad_.append(o.name + " path")
-bench = bpy.data.scenes.new("spray_bench")                     # the same node group on a wheel rolling steadily at 1, 2 and 4 m/s through 20 mm of water
+bench = bpy.data.scenes.new("spray_bench")                     # the same node group on a wheel rolling steadily at 0.35, 2 and 4 m/s through 20 mm of water
 pop, fast, calm = [], [], 0
-for v in (.6, 2.0, 4.0):
+for v in (.35, 2.0, 4.0):
     me = bpy.data.meshes.new("bench"); me.vertices.add(120)
     me.vertices.foreach_set("co", np.stack([np.arange(120) * v / W.FPS, np.zeros(120), np.zeros(120)], 1).astype(np.float32).ravel())
     me.attributes.new("vel", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", np.tile((v, 0, 0), (120, 1)).astype(np.float32).ravel())
@@ -618,7 +639,7 @@ for v in (.6, 2.0, 4.0):
 bpy.data.scenes.remove(bench)
 info.update(spray_wheels=len(sp_), spray_population_swing=round(float(max(pop)), 4), spray_speed_ratio=round(float(max(fast)), 3), atmos_mb=round(os.path.getsize(f"{paths.PUBLISH}/mod_atmos.blend") / 1e6, 2))
 check("wheel spray: thrown from each wheel's own path, no pulse (drops in the air within 5 % over two full cycles), never faster than the tyre, none at a crawl", len(sp_) >= 24 and not bad_ and max(pop) < .05 and max(fast) <= 1.05 and calm == 0,
-      bad_ or f"{len(sp_)} wheels, swing {max(pop) * 100:.1f} %, speed ratio {max(fast):.2f}, {calm} drops at 0.6 m/s")
+      bad_ or f"{len(sp_)} wheels, swing {max(pop) * 100:.1f} %, speed ratio {max(fast):.2f}, {calm} drops at 0.35 m/s")
 check("atmosphere library stays under 15 MB", info["atmos_mb"] < 15, info["atmos_mb"])
 from core import fluid
 sims_ = []
@@ -705,12 +726,12 @@ for n, co, fs in cloth_:
         if ((c2.max(0) < lo) | (c2.min(0) > hi)).any():
             continue
         near_ = [q for q in f2 if (c2[list(q)].max(0) > lo).all() and (c2[list(q)].min(0) < hi).all()]
-        if near_ and n != "INT_armchair":
+        if near_:
             k_ = len({a for a, _ in t_.overlap(Lace_.FromPolygons(c2.tolist(), near_))})
             if k_:
                 cut_[f"{n} through {n2}"] = k_
 info["lace_cloths"] = len(cloth_)
-check("every lace cloth lies on its furniture without passing through it", len(cloth_) >= 3 and not cut_, cut_ or f"{len(cloth_)} objects with lace")
+check("every lace cloth lies on its furniture without passing through it", len(cloth_) >= 4 and not cut_, cut_ or f"{len(cloth_)} objects with lace")
 diced = {o.name: o for o in scene.objects if any(m.type == "SUBSURF" and m.use_adaptive_subdivision for m in o.modifiers)}
 odd_ = [n for n in diced if n not in ("ROAD_asphalt", "KERB_hero", "HOME_spall", "INT_tabletop", "DOOR_paint")] + [n for n, o in diced.items() if o.modifiers[-1].type != "SUBSURF" and n != "ROAD_asphalt"]
 for n, o in diced.items():
@@ -778,6 +799,25 @@ if X:
         except Exception as e:
             bad.append((f, str(e)))
     check("10 hero EXRs finite, expected (h, w), stamped with this master, Blender build, code and sample count, pixels hashed", not bad, bad or want)
+    def groups(m):
+        """Connected groups (by side or corner) of a mask: [(pixels, x, y of the first corner)], largest first."""
+        left, out = set(map(tuple, np.argwhere(m).tolist())), []
+        while left:
+            todo, g_ = [left.pop()], []
+            while todo:
+                i, j = todo.pop(); g_.append((i, j))
+                for q in [(i + a, j + b) for a in (-1, 0, 1) for b in (-1, 0, 1)]:
+                    if q in left:
+                        left.remove(q); todo.append(q)
+            out.append((len(g_), min(q[1] for q in g_), min(q[0] for q in g_)))
+        return sorted(out, reverse=True)
+    try:                                                      # single far pixels are rain drops the depth pass looks through; a patch of them is a hole in the set
+        z_ = read(f"{X}/f{W.SHOTS[1]:04d}.exr")[1]
+        void_ = [q for q in groups(z_.reshape(z_.shape[:2]) > 1e3) if q[0] > 20]
+    except Exception as e:
+        void_ = [str(e)]
+    info["lookdown_void_patches"] = len(void_)
+    check(f"f{W.SHOTS[1]:04d} no hole in the ground: no connected patch of more than 20 px looks out of the world (depth > 1 km)", not void_, void_[:4] or 0)
     from core import patches
     seen_, gone_ = {}, []
     for f in W.SHOTS + W.INTERIOR:                            # do the diced sheets stand in the finished pictures, pixel by pixel, where a ray from the lens meets them first?
@@ -810,7 +850,7 @@ if X:
     ph_ = manifest.load(f"{rd}/photometrics.json")
     miss_ = {k: v["value"] for k, v in ph_.get("gates", {}).items() if not v["passed"]}
     info["photometric_gates"] = {k: v["value"] for k, v in ph_.get("gates", {}).items()}
-    check("photometric gates, each between its own bounds: " + "; ".join(f"{k} {v['low']:g} to {v['high']:g}" for k, v in ph_.get("gates", {}).items()), ph_.get("photometric_pass") is True and len(ph_.get("gates", {})) >= 12, miss_ or f"{len(ph_.get('gates', {}))} gates")
+    check("photometric gates, each between its own bounds: " + "; ".join(f"{k} {v['low']:g} to {v['high']:g}" for k, v in ph_.get("gates", {}).items()), ph_.get("photometric_pass") is True and len(ph_.get("gates", {})) >= 24, miss_ or f"{len(ph_.get('gates', {}))} gates")
     check("photometric, timeline and (gate) motion proofs hashed in the manifest", must <= set(pr) and not bad, bad)
     mo = manifest.load(f"{rd}/motion.json")
     if GATE:

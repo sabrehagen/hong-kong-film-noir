@@ -1,0 +1,208 @@
+{
+ "frames": {
+  "540": {
+   "GOLD": {
+    "p10": 15.9,
+    "median": 57.3,
+    "p90": 151.7,
+    "texture": 9.07,
+    "halo_5_10px": 79.5
+   },
+   "A ours": {
+    "p10": 16.9,
+    "median": 49.8,
+    "p90": 133.8,
+    "texture": 8.23,
+    "halo_5_10px": 73.4
+   },
+   "R ours, R11": {
+    "p10": 17.2,
+    "median": 50.6,
+    "p90": 135.2,
+    "texture": 8.17,
+    "halo_5_10px": 77.4
+   },
+   "B Fog Glow, matched": {
+    "p10": 16.6,
+    "median": 49.3,
+    "p90": 133.4,
+    "texture": 8.26,
+    "halo_5_10px": 72.4
+   },
+   "C Fog Glow, neutral": {
+    "p10": 16.6,
+    "median": 49.3,
+    "p90": 133.5,
+    "texture": 8.26,
+    "halo_5_10px": 72.4
+   },
+   "D Film Grain 35 mm Portra 400": {
+    "p10": 19.8,
+    "median": 50.0,
+    "p90": 122.6,
+    "texture": 3.39,
+    "halo_5_10px": 89.3
+   }
+  },
+  "906": {
+   "GOLD": {
+    "p10": 16.9,
+    "median": 54.0,
+    "p90": 147.7,
+    "texture": 8.9,
+    "halo_5_10px": 60.9
+   },
+   "A ours": {
+    "p10": 15.5,
+    "median": 53.0,
+    "p90": 145.8,
+    "texture": 8.31,
+    "halo_5_10px": 75.0,
+    "sign_g_over_r": 0.2933
+   },
+   "R ours, R11": {
+    "p10": 15.6,
+    "median": 54.5,
+    "p90": 146.6,
+    "texture": 8.2,
+    "halo_5_10px": 77.0,
+    "sign_g_over_r": 0.2844
+   },
+   "B Fog Glow, matched": {
+    "p10": 15.4,
+    "median": 52.2,
+    "p90": 145.8,
+    "texture": 8.38,
+    "halo_5_10px": 73.1,
+    "sign_g_over_r": 0.2947
+   },
+   "C Fog Glow, neutral": {
+    "p10": 15.3,
+    "median": 52.2,
+    "p90": 145.8,
+    "texture": 8.38,
+    "halo_5_10px": 72.9,
+    "sign_g_over_r": 0.2966
+   },
+   "D Film Grain 35 mm Portra 400": {
+    "p10": 18.3,
+    "median": 52.5,
+    "p90": 134.3,
+    "texture": 3.47,
+    "halo_5_10px": 89.5,
+    "sign_g_over_r": 0.2758
+   }
+  },
+  "1150": {
+   "GOLD": {
+    "p10": 20.7,
+    "median": 59.4,
+    "p90": 146.6,
+    "texture": 7.69,
+    "halo_5_10px": 65.7
+   },
+   "A ours": {
+    "p10": 17.4,
+    "median": 53.6,
+    "p90": 162.7,
+    "texture": 8.67,
+    "halo_5_10px": 64.2
+   },
+   "R ours, R11": {
+    "p10": 17.8,
+    "median": 55.7,
+    "p90": 164.2,
+    "texture": 8.56,
+    "halo_5_10px": 71.9
+   },
+   "B Fog Glow, matched": {
+    "p10": 17.0,
+    "median": 52.7,
+    "p90": 162.4,
+    "texture": 8.71,
+    "halo_5_10px": 61.5
+   },
+   "C Fog Glow, neutral": {
+    "p10": 16.9,
+    "median": 52.6,
+    "p90": 162.5,
+    "texture": 8.72,
+    "halo_5_10px": 61.7
+   },
+   "D Film Grain 35 mm Portra 400": {
+    "p10": 19.8,
+    "median": 52.9,
+    "p90": 147.9,
+    "texture": 3.55,
+    "halo_5_10px": 91.8
+   }
+  },
+  "420": {
+   "GOLD": {
+    "p10": 13.0,
+    "median": 39.9,
+    "p90": 118.4,
+    "texture": 5.94,
+    "halo_5_10px": 101.7
+   },
+   "A ours": {
+    "p10": 12.7,
+    "median": 52.5,
+    "p90": 119.8,
+    "texture": 6.34,
+    "halo_5_10px": 118.3
+   },
+   "R ours, R11": {
+    "p10": 12.7,
+    "median": 52.6,
+    "p90": 119.9,
+    "texture": 6.33,
+    "halo_5_10px": 117.0
+   },
+   "B Fog Glow, matched": {
+    "p10": 12.7,
+    "median": 52.5,
+    "p90": 119.8,
+    "texture": 6.35,
+    "halo_5_10px": 118.5
+   },
+   "C Fog Glow, neutral": {
+    "p10": 12.7,
+    "median": 52.5,
+    "p90": 119.8,
+    "texture": 6.35,
+    "halo_5_10px": 118.6
+   },
+   "D Film Grain 35 mm Portra 400": {
+    "p10": 13.8,
+    "median": 52.9,
+    "p90": 117.2,
+    "texture": 2.75,
+    "halo_5_10px": 127.5
+   }
+  }
+ },
+ "exterior_p10": {
+  "A ours": 16.9,
+  "R ours, R11": 17.2,
+  "B Fog Glow, matched": 16.6,
+  "C Fog Glow, neutral": 16.6,
+  "D Film Grain 35 mm Portra 400": 19.8
+ },
+ "distance_to_gold": {
+  "A ours": 0.183,
+  "R ours, R11": 0.189,
+  "B Fog Glow, matched": 0.187,
+  "C Fog Glow, neutral": 0.187,
+  "D Film Grain 35 mm Portra 400": 1.093
+ },
+ "crimson_ok": {
+  "A ours": true,
+  "R ours, R11": true,
+  "B Fog Glow, matched": true,
+  "C Fog Glow, neutral": true,
+  "D Film Grain 35 mm Portra 400": true
+ },
+ "closest": "A ours",
+ "fog_glow_energy": 1.4002
+}

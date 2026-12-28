@@ -157,6 +157,11 @@ def build(coll):
     micro(o, 1.3)
     # the pools: one level sheet per hollow, reaching a hand under the road all round so the displaced gravel itself draws the shoreline
     xs, ys, gz, lv = W.pool()
+    xs, ys = xs.copy(), ys.copy()                             # the flood's own grid is shared: only this sheet is trimmed
+    for a, q in ((xs, GRATE[0]), (xs, GRATE[2]), (ys, GRATE[3])):      # its nearest grid lines are pulled onto the casting, so the water runs right up to the iron
+        i = int(np.abs(a - q).argmin())
+        if abs(a[i] - q) < .026:
+            a[i] = q
     wet = lv > gz
     for _ in range(3):
         q = np.pad(np.where(wet, lv, -9), 1, constant_values=-9)
@@ -165,7 +170,7 @@ def build(coll):
     X_, Y_ = np.meshgrid(xs, ys, indexing="ij")
     cell = wet[:-1, :-1] & wet[1:, :-1] & wet[:-1, 1:] & wet[1:, 1:]
     mx, my = (xs[:-1] + xs[1:]) / 2, (ys[:-1] + ys[1:]) / 2
-    cell &= ~((mx[:, None] > GRATE[0] - .03) & (mx[:, None] < GRATE[2] + .03) & (my[None] < GRATE[3] + .03))
+    cell &= ~((mx[:, None] > GRATE[0]) & (mx[:, None] < GRATE[2]) & (my[None] < GRATE[3]))
     g = Geo()
     g.grid(np.stack([X_, Y_, lv], -1), M("water"), mask=cell)
     o = g.obj("ROAD_water", coll, crease=None)
@@ -212,17 +217,17 @@ def build(coll):
                 rot.append((calm * r.choice((-1, 1)) * r.triangular(.004, .034, .012) * (1.5 if sk else 1), calm * r.choice((-1, 1)) * r.triangular(.003, .026, .009) * (1.5 if sk else 1), r.gauss(0, .006) + (math.pi if r.random() < .5 else 0) + (math.pi / 2 if across else 0)))
                 tone.append(min(1, max(0, r.gauss(.5, .26))))
                 var.append(10 + r.randrange(4) if half else r.randrange(10))
-    field(-15, 1.2, -5.65, 3.95, near_limit)
+    field(-15, 1.2, -5.60, 4.00, near_limit)               # the last course butts straight against the tactile tiles
     field(1.2, 62, .55, 4.15, near_limit, across=True)     # kerbside run laid across the footway
     field(-18, 62, 10.8, 13.9)
     scatter("PAVE_ecopavers", coll, tree, pv, pts, rot, tone, var)
     # tactile strip along the near kerb
-    tv = lib("LIB_tactile", [paver_mesh(f"tactile_{i}", .2965, .1965, M("tactile"), 40 + i, 1.2, (6, 4)) for i in range(4)])
+    tv = lib("LIB_tactile", [paver_mesh(f"tactile_{i}", .2965, .1465, M("tactile"), 40 + i, 1.2, (6, 3)) for i in range(4)])
     pts, rot, tone, var = [], [], [], []
     for i in range(-22, 5):
         x = i * .3 + .02
         calm = min(1, max(.25, abs(x - W.STANCE[0]) / .5 - .4))
-        pts.append((x, 4.05, .001 + path_z(x, 4.05) + calm * r.gauss(0, .0016)))
+        pts.append((x, 4.075, .001 + path_z(x, 4.075) + calm * r.gauss(0, .0016)))
         rot.append((calm * r.gauss(0, .013), calm * r.gauss(0, .011), r.gauss(0, .003)))
         tone.append(r.random()); var.append(r.randrange(4))
     scatter("PAVE_tactile", coll, tree, tv, pts, rot, tone, var)
@@ -234,7 +239,7 @@ def build(coll):
         near = [(x, x + L)]
         if x < GRATE[2] and x + L > GRATE[0]:
             near = [(x, GRATE[0]), (GRATE[2], x + L)]
-            g.box(((GRATE[0] + GRATE[2]) / 2, 4.174, -.075), (GRATE[2] - GRATE[0], .046, .14), M("kerb"), bev=.006)
+            g.worn_block(((GRATE[0] + GRATE[2]) / 2, 4.174, -.081), (GRATE[2] - GRATE[0], .046, .14), M("paver_bed"), seed=19, r0=.006, r1=.018, step=.012)      # crumbled wet bedding behind the casting
         for a, c in near:
             if c - a < .05:
                 continue
@@ -243,16 +248,18 @@ def build(coll):
             yaw = T((a + c) / 2, 4.226, 0) @ Rz(r.gauss(0, .22)) @ Rx(r.gauss(0, .5)) @ T(-(a + c) / 2, -4.226, 0)
             q = ((a + c) / 2, 4.226, -.092 + wear), (c - a - .008, .146, .19)
             if -3 < (a + c) / 2 < 2:                          # hero kerb: genuinely broken arrises
-                hero += [(P, m, None, fl, None) for P, fl in Geo.worn_faces(*q, int(x * 10) % 97, .012, .075, .009)]
+                hero += [(P, m, None, fl, None) for P, fl in Geo.worn_faces(*q, int(x * 10) % 97, .008, .032, .009)]
             else:
                 g.box(*q, m, yaw, bev=.013)
         g.box((x + L / 2, 10.70, -.092 + r.uniform(-.004, .004) + path_z(x + L / 2, 10.75)), (L - .008, .2, .19), M("kerb"), bev=.013)
         x += L
+    for xa, xb in ((W.X0, GRATE[0] - .002), (GRATE[2] + .002, W.X1)):      # concrete haunch the stones are bedded in, wholly under the road: nobody looks through an open joint into the void
+        g.box(((xa + xb) / 2, 4.230, -.167), (xb - xa, .150, .086), M("paver_bed"))
     g.obj("KERB_stones", coll, crease=30)
     relief("KERB_hero", coll, hero, 1.5)                      # the stones at his feet, their chipped paint and pitted concrete really in relief
     # DSD drain: real slotted casting over a pit
     g = Geo()
-    ci = M("cast_iron")
+    ci = M("cast_iron_wet")                                   # rain stands on this one; every other casting keeps cast_iron
     x0, y0, x1, y1 = GRATE
     zt = -.098
     g.box(((x0 + x1) / 2, y0 + .014, zt - .02), (x1 - x0, .028, .04), ci, bev=.004)
@@ -279,17 +286,17 @@ def build(coll):
         n = max(1, int((xb - xa) / .16))
         for i in range(n):
             a, b = xa + (xb - xa) * i / n, xa + (xb - xa) * (i + 1) / n
-            z = lambda x, yy: road_z(x, yy) + .0016      # the gravel wears through it
+            z = lambda x, yy: road_z(x, yy) + .0038      # just clear of the tallest displaced stones: the shader wears it through
             g.quad((a, y - w / 2, z(a, y - w / 2)), (b, y - w / 2, z(b, y - w / 2)), (b, y + w / 2, z(b, y + w / 2)), (a, y + w / 2, z(a, y + w / 2)), m)
     x = -30
     while x < 88:
-        if not 2.2 < x < 15:                              # worn away where the cabs cut across
+        if not 2.2 < x < 8.5:                             # worn away where the cabs cut across
             strip(x, x + 1.5, W.LANE_Y + .42, .10, lw)
         x += 2.6
     strip(1.2, 80, 4.56, .09, ly); strip(-30, -2.4, 4.56, .09, ly)
     strip(-30, 80, 10.36, .09, ly)
     g.obj("ROAD_paint", coll)
-    g = Geo()
+    g, ci = Geo(), M("cast_iron")
     for cx, cy, rr in ((-3.4, 5.5, .33), (1.4, 5.75, .30), (6.4, 7.9, .33), (12, 5.6, .33)):
         z = road_z(cx, cy) + .003
         g.lathe([(rr, -.02), (rr, .004), (rr - .02, .006), (rr - .024, -.001), (rr - .034, -.001), (rr - .038, .005), (.0001, .005)], ci, 40, T(cx, cy, z))
@@ -330,17 +337,17 @@ def build(coll):
     # pedestrian guardrail
     ye, bk = M("rail_yellow"), M("rail_blk2")
 
-    def railing(g, x0, x1, n, yr):
+    def railing(g, x0, x1, n, yr, post=.030, top=.026, mid=.019):
         """Tubular Hong Kong kerb railing: posts and rails banded yellow and black, chipped where hawkers chain their carts."""
         for i in range(n):
             x = x0 + (x1 - x0) * i / (n - 1)
             for q in range(6):
-                g.cyl((x, yr, .19 * q), (x, yr, .19 * (q + 1)), .030, (ye, bk)[(q + i) % 2], 14)
-            g.lathe([(.034, 1.13), (.030, 1.155), (.0001, 1.165)], (ye, bk)[i % 2], 14, T(x, yr, 0))
-            g.lathe([(.075, 0), (.072, .010), (.034, .016)], bk, 18, T(x, yr, 0))
+                g.cyl((x, yr, .19 * q), (x, yr, .19 * (q + 1)), post, (ye, bk)[(q + i) % 2], 14)
+            g.lathe([(post + .004, 1.13), (post, 1.155), (.0001, 1.165)], (ye, bk)[i % 2], 14, T(x, yr, 0))
+            g.lathe([(.075, 0), (.072, .010), (post + .004, .016)], bk, 18, T(x, yr, 0))
             if i < n - 1:
                 xa = x + (x1 - x0) / (n - 1)
-                for zz, rad, k in ((1.08, .026, 6), (.60, .019, 4), (.17, .019, 4)):
+                for zz, rad, k in ((1.08, top, 6), (.60, mid, 4), (.17, mid, 4)):
                     for q in range(k):
                         g.cyl((x + (xa - x) * q / k, yr, zz), (x + (xa - x) * (q + 1) / k, yr, zz), rad, (ye, bk)[(q + i) % 2], 12)
     g = Geo()
@@ -349,5 +356,5 @@ def build(coll):
     from mathutils import Matrix
     from modules.home import flown
     g = Geo()
-    railing(g, -5.9, 1.6, 7, 4.06)
+    railing(g, -5.9, 1.6, 7, 4.06, .022, .020, .015)          # slimmer tube: it stands close to the lens in Shot 06
     flown(g, "HALL_guardrail", coll, -1.6, crease=30, base=Matrix())

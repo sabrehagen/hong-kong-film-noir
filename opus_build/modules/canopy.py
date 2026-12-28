@@ -7,7 +7,7 @@ heading is ever given, never pitch or roll.
 import math, random
 import numpy as np
 from mathutils import Matrix, Vector
-from core import water, world as W
+from core import paths, water, world as W
 from core.geo import Geo, T, Rz, S, frame
 from core.kit import Parts, cable, channel_letters, place, regas, sign, spec, truss
 from core.mats import M
@@ -39,6 +39,29 @@ def ngaap_tubes(g, x, y, k):
     channel_letters(g, "ngaap", -.002, .040, k, (x, y))
 
 
+COIN_Y, HOLE, FIELD = -.34, .102, .362                       # cash coin on the big one: middle, half its square hole, radius of its lettered field
+BAT_K, BAT_Y = 1.35, .392                                     # the bat stands taller than its outline is drawn, its tail 45 mm clear of the boss
+
+
+def struck(x, y):
+    """0 to 1: how high 永興通寶 stands at coin points x, y (top, bottom, right, left of the hole), and how deep the punch has sunk the ground round it."""
+    import OpenImageIO as oiio
+    a = oiio.ImageBuf(f"{paths.TEX}/sign_coin_face.png").get_pixels(oiio.FLOAT)[::-1, :, 3]      # .74 m square, bottom row first
+    n = a.shape[0]
+
+    def soft(q, m):                                           # two box means of 2 m + 1 pixels
+        for _ in range(4):
+            c = np.cumsum(np.pad(q, ((m + 1, m), (0, 0)), mode="edge"), 0)
+            q = ((c[2 * m + 1:] - c[:-2 * m - 1]) / (2 * m + 1)).T
+        return q
+    face = soft(a, max(1, round(.0022 / .74 * n)))
+    moat = np.clip(soft(a, max(1, round(.0080 / .74 * n))) * 2.2, 0, 1) * (1 - face)
+    i, j = np.clip((y - COIN_Y + .37) / .74 * n - .5, 0, n - 1.001), np.clip((x + .37) / .74 * n - .5, 0, n - 1.001)
+    i0, j0 = i.astype(int), j.astype(int); u, v = i - i0, j - j0
+    at = lambda q: (q[i0, j0] * (1 - v) + q[i0, j0 + 1] * v) * (1 - u) + (q[i0 + 1, j0] * (1 - v) + q[i0 + 1, j0 + 1] * v) * u
+    return at(face), at(moat)
+
+
 def coin():
     """Hammered gilt coin, cash-coin boss and a red bent-tube bat."""
     g = Geo()
@@ -46,7 +69,7 @@ def coin():
     R = .82
     from mathutils import noise
     g.lathe([(R - .05, .010), (R - .01, .014), (R + .02, 0), (R + .02, -.16), (.0001, -.16)], gl, 96)
-    bt = np.array([(x, y + .34) for x, y in smooth(bat(.66), 5)])
+    bt = np.array([(x, y * BAT_K + BAT_Y) for x, y in smooth(bat(.66), 5)])
     e0, e1 = bt, np.roll(bt, -1, 0)
     na, nr = 560, 150                                          # beaten disc: dents, a raised bat and the cash-coin boss, all one skin
     A, Q = np.meshgrid(np.linspace(0, 2 * math.pi, na + 1), np.linspace(.002, 1, nr) ** .75 * (R - .05), indexing="ij")
@@ -64,23 +87,31 @@ def coin():
         w = Vector((x * s + .35 * noise.noise(Vector((x * 5, y * 5, 2))), y * s, 1.3))
         d1, d2 = noise.voronoi(w)[0][:2]
         return .012 * min(1, d1 / .75) ** 2 - .004 * math.exp(-((d2 - d1) / .10) ** 2) + .007 * noise.noise(Vector((x * 3, y * 3, 7)))
-    Z = np.array([[beaten(x, y) for x, y in zip(u, v)] for u, v in zip(X, Y)])
+    skin = lambda X, Y: np.array([[beaten(x, y) for x, y in zip(u, v)] for u, v in zip(X, Y)])
+    Z = skin(X, Y)
     Z += .012 * rise(Q / (R - .05) * 16 - 15)                   # a low struck rim: it is a flat medallion, not a dish
-    ribs = .006 * np.abs(np.sin(np.arctan2(Y - .62, np.abs(X) + 1e-6) * 9))
+    ribs = .006 * np.abs(np.sin(np.arctan2(Y - BAT_Y - .28 * BAT_K, np.abs(X) + 1e-6) * 9))
     Z += np.where(ins, .026 * rise(dist / .040) - ribs * rise(dist / .05), 0)
-    qc = np.hypot(X, Y + .34)
-    Z += .012 * rise((.375 - qc) / .010) + .014 * rise((qc - .300) / .012) * rise((.362 - qc) / .012)
+    def boss(Z, X, Y):                                         # 28 mm proud of the coin, a raised ring round its edge, the hammering all but polished out of it
+        qc = np.hypot(X, Y - COIN_Y)
+        up = rise((.375 - qc) / .010)
+        return Z * (1 - .85 * up) + .028 * up + .022 * rise((qc - .300) / .012) * rise((FIELD - qc) / .012)
+    Z = boss(Z, X, Y) - .009 * rise((.356 - np.hypot(X, Y - COIN_Y)) / .010)      # the skin sinks away under the lettered field laid on it
     cell = ins[:-1, :-1] & ins[1:, 1:]
     g.grid(np.stack([X, Y, Z], -1), gl, mask=~cell); g.grid(np.stack([X, Y, Z], -1), M("bat_red"), mask=cell)      # the bat is enamelled over the gilt
     g.tube([(x, y, .07) for x, y in ring(R - .015, 64)], .010, M("neon_coin"), 7, closed=True)
-    cy = -.34
+    cy = COIN_Y
+    g.lathe([(.3640, .0310), (.3760, .0265), (.3830, .0130), (.3835, -.0120)], M("bronze_dark"), 96, T(0, cy, 0))      # blackened bevel where boss and coin meet
     g.box((0, cy, .028), (.20, .20, .05), M("trim_black")); 
     for q in range(4):
         g.box((0, .116, .040), (.262, .032, .045), gl, T(0, cy, 0) @ Rz(90 * q))
-    g.quad((-.37, cy - .37, .040), (.37, cy - .37, .040), (.37, cy + .37, .040), (-.37, cy + .37, .040), M("sg_coin_face"))      # 永興大押 chased round the hole (top, bottom, right, left)
+    A, Q = np.meshgrid(np.linspace(-.37, .37, 129), np.linspace(cy - .37, cy + .37, 129), indexing="ij")      # the lettered field: 128 x 128 cells of the same gilt, 永興通寶 standing 10 mm out of it in a sunk ground
+    face, moat = struck(A, Q)
+    ok = (np.maximum(np.abs(A), np.abs(Q - cy)) > HOLE) & (np.hypot(A, Q - cy) <= FIELD)
+    g.grid(np.stack([A, Q, boss(skin(A, Q), A, Q) + .0015 + .010 * face - .0035 * moat], -1), gl, mask=ok[:-1, :-1] & ok[1:, :-1] & ok[:-1, 1:] & ok[1:, 1:])
     B = [tuple(q) for q in bt]
     g.tube([(x, y, .074) for x, y in B], .0120, M("neon_bat"), 8, closed=True)
-    q = lambda x, y: (x * .66, y * .66 + .34, .076)
+    q = lambda x, y: (x * .66, y * .66 * BAT_K + BAT_Y, .076)
     for sx in (-1, 1):                                       # finger bones run from the wrist to every point of the wing
         for tip in ((.99, -.17), (.72, -.23), (.41, -.25)):
             a, b = np.array(q(sx * .30, .28)), np.array(q(sx * tip[0], tip[1]))
@@ -89,17 +120,27 @@ def coin():
     return g
 
 
-def gourd(k=1.0):
-    """押 inside the pawnbroker's gourd: green double border on a dark board."""
+def inset(P, d, flat=9):
+    """Closed counter-clockwise outline moved d inwards, its normals smoothed over `flat` points: a second tube bent alongside the first, never across it."""
+    P = np.array(P)
+    t = np.roll(P, -1, 0) - np.roll(P, 1, 0)
+    n = np.stack([-t[:, 1], t[:, 0]], -1)
+    n = sum(np.roll(n, s, 0) for s in range(-(flat // 2), flat // 2 + 1))
+    return [tuple(q) for q in P + n / np.linalg.norm(n, axis=1, keepdims=True) * d]
+
+
+def gourd(k=1.0, tube_mat="neon_green_gourd"):
+    """押 inside the pawnbroker's gourd: green double border on a dark board. `tube_mat`: regas() (core/kit.py) knows both greens."""
     g = Geo()
-    out = [(0, .86), (.13, .83), (.17, .72), (.10, .62), (.13, .55), (.34, .54), (.60, .50), (.66, .34), (.58, .20), (.60, -.05), (.56, -.36), (.40, -.60), (.18, -.72), (0, -.75)]
+    out = [(0, .86), (.12, .825), (.172, .72), (.138, .605), (.108, .545), (.155, .500), (.29, .488), (.43, .515), (.56, .505), (.66, .425), (.700, .30), (.665, .165), (.585, .075), (.555, -.04), (.585, -.18), (.57, -.35), (.48, -.53), (.31, -.67), (.14, -.735), (0, -.75)]      # stopper, two round shoulders, a waist, the belly
     P = smooth([(x * k, y * k) for x, y in out] + [(-x * k, y * k) for x, y in out[::-1][1:-1]], 6)
     A = sum(P[i][0] * P[(i + 1) % len(P)][1] - P[(i + 1) % len(P)][0] * P[i][1] for i in range(len(P)))
     P = P if A > 0 else P[::-1]
     big = [(x * 1.07, y * 1.06) for x, y in P]
     g.prism(big, .16, M("steel_case"), T(0, 0, -.16))
     g.prism([(x * 1.03, y * 1.03) for x, y in P], .006, M("board_paint"))
-    g.tube([(x, y, .055) for x, y in P], .0085, M("neon_green"), 10, closed=True)
+    for q in (P, inset(P, .048 * k)):                         # .92 of the outline: one glass inside the other
+        g.tube([(x, y, .055) for x, y in q], .0115, M(tube_mat), 10, closed=True)
     ngaap_tubes(g, 0, -.12 * k, .92 * k)
     return g
 
@@ -162,10 +203,10 @@ def lettered(o, w, h):
     return o
 
 
-def crosses(a, b, pad=10):
-    """Does steel from a to b pass in front of a lettered face in the look-up?"""
+def crosses(a, b, pad=10, sag=0.0):
+    """Does steel from a to b (or a cable that sags) pass in front of a lettered face in the look-up?"""
     for t in np.linspace(0, 1, 40):
-        x, y, d = W.project(906, [p + (q - p) * t for p, q in zip(a, b)])
+        x, y, d = W.project(906, [p + (q - p) * t - (sag * 4 * t * (1 - t) if i == 2 else 0) for i, (p, q) in enumerate(zip(a, b))])
         for q, near in FACES:
             e = np.roll(q, -1, 0) - q
             s = e[:, 0] * (y - q[:, 1]) - e[:, 1] * (x - q[:, 0])
@@ -223,7 +264,7 @@ def build(coll):
     p = solve(1150, 553, 146, 0, 13.0)
     hang(coll, "pawn_corridor", bat_ring(.78, .60, "gold", "gold").mesh("pawn_corridor", 35), p, 180, YF, 1.0, .6)
     # low cantilever just past the Shot 05 camera: frames Shot 06, stays above Shot 05 and behind the Shot 01 pillar
-    hang(coll, "pawn_shield", gourd(1.0).mesh("pawn_shield", 35), (3.00, 3.80, 4.18), 180, W.WALL_N, 1.0, 1.72, k=.37, slim=True)
+    hang(coll, "pawn_shield", gourd(1.0, "neon_green").mesh("pawn_shield", 35), (3.00, 3.80, 4.18), 180, W.WALL_N, 1.0, 1.72, k=.37, slim=True)
     # --- west end: what the living-room window looks out on
     for n, px, py, x, k in (("clock05", 1560, 196, -9.6, .50), ("ice_n", 1385, 226, -9.6, .40)):      # one whole sign per pane
         o = place(me(n, .24), "SIGN_west_" + n, coll, solve(92, px, py, 0, x), 0)
@@ -245,9 +286,10 @@ def build(coll):
     for x in (-3.9, .35, 4.7):
         g.cyl((x, 8.40, 10.15), (x, YF, 12.4), .012, M("steel_dark"), 6); truss(g, (x, 8.40, 10.05), (x, YF, 10.05), .24, None, "steel_rust", .015)
     g.obj("GANTRY", coll)
-    for n, x, z, k in (("kamwah05", -2.10, 9.30, .46), ("siumei05", 1.35, 9.20, .74)):
+    for n, x, z, k in (("kamwah05", -2.10, 9.30, .70), ("siumei05", 1.35, 9.20, .74)):
         o = place(regas(me(n, .24), f"sign_{n}_new"), "SIGN_gantry_" + n, coll, (x, 8.25, z), -90); o.matrix_world = o.matrix_world @ S(k)
-    place(regas(parts.get("gourd_g", lambda: gourd(1.0).mesh("pawn_gantry", 35)), "pawn_gantry_new"), "SIGN_gantry_pawn", coll, (3.55, 8.10, 9.15), -90)
+    green = {"neon_red": "neon_green", "letter_ngaap": "letter_green_side", "letter_red_side": "letter_green_side"}      # this one is green throughout: red strokes inside the green border turned its pool in the gutter orange
+    place(regas(parts.get("gourd_g", lambda: gourd(1.0, "neon_green").mesh("pawn_gantry", 35)), "pawn_gantry_new", swap=green), "SIGN_gantry_pawn", coll, (3.55, 8.10, 9.15), -90)
     # --- receding corridor and lane signage (shared meshes): depth sparkle and wet-road streaks
     r = random.Random(41)
     pool = {0: ("far_hotel", "far_sauna", "far_noodle"), 1: ("far_mahjong", "far_tea", "far_salon")}
@@ -285,10 +327,14 @@ def build(coll):
         x, z = r.uniform(-8, 9), r.uniform(5.0, 13)
         a = (x, YF - r.uniform(.1, 1.8), z)
         b = (x + r.uniform(-5, 5), YF - r.uniform(.1, 1.8), z + r.uniform(-1.4, 1.4))
-        cable(g, a, b, r.uniform(.1, .8), r.choice((.007, .010, .014)))
+        sag, thick = r.uniform(.1, .8), r.choice((.007, .010, .014))
+        if not crosses(a, b, sag=sag):                       # none of them slices across a sign
+            cable(g, a, b, sag, thick)
     for i in range(16):                                      # across the road
         x, z = r.uniform(-7, 40), r.uniform(8.0, 13)
-        cable(g, (x, YF, z), (x + r.uniform(-4, 4), W.WALL_N, z + r.uniform(-1, 1)), r.uniform(.5, 1.4), .010, n=22)
+        a, b, sag = (x, YF, z), (x + r.uniform(-4, 4), W.WALL_N, z + r.uniform(-1, 1)), r.uniform(.5, 1.4)
+        if not crosses(a, b, sag=sag):                       # one of these used to cut the right wing of the pawn bat
+            cable(g, a, b, sag, .010, n=22)
     for i in range(16):
         x, z = r.uniform(3, 40), r.uniform(4.6, 9)
         cable(g, (x, W.WALL_N + r.uniform(.1, 1.4), z), (x + r.uniform(2, 7), W.WALL_N + r.uniform(.1, 1.4), z + r.uniform(-.8, .8)), r.uniform(.1, .5), .010)

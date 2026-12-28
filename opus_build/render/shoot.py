@@ -10,7 +10,7 @@ render code hash, samples and size; a frame is reused only if all of them match.
 import argparse, fcntl, os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import bpy
-from core import manifest, patches, paths, world as W
+from core import manifest, patches, paths, texcache, world as W
 from post.grade import read
 from render.assemble import RENDER, open_master, quality, settings
 
@@ -123,7 +123,7 @@ if __name__ == "__main__":
     res = tuple(map(int, a.res.split("x"))) if a.res else None
     settings(s, a.spp, a.pct, res)
     device()
-    s.render.use_texture_cache = False                        # pictures in full: read through the tiled copies the 1:1 crops lose 6 to 9 % of their fine texture (R14: trousers .89 of Gold against .98), and the cards have room for all of it
+    texcache.use(s)                                           # all but the scans that must be read whole (core/texcache.py WHOLE)
     os.makedirs(a.out, exist_ok=True)
     size = res[::-1] if res else (W.RES[1] * a.pct // 100, W.RES[0] * a.pct // 100)
     key = manifest.frame_key(spp=a.spp, size=list(size), device=s.cycles.device)

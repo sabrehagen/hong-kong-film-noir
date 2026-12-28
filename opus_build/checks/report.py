@@ -38,6 +38,7 @@ ROAD_SHOTS = (540, 744, 1060, 1150, 1260)
 PANE = ((800, 294, 944, 474), (754, 250, 870, 422))           # glass of the green door in i02: render, Gold (x0, y0, x1, y1 on their own pixels)
 PANE_I03 = ((815, 130, 1095, 360), (735, 125, 940, 330))        # the same pane from the hall, i03
 SIGN = (1040, 800, 1560, 910)                                 # red strokes of the hero sign at f906
+CLOTH = (((752, 830, 896, 1040), (620, 830, 740, 930)), ((1020, 830, 1140, 1040), (940, 800, 1090, 920)))      # trouser cloth and nothing else at f744, clear of pockets, boots and paving: left leg, right leg (render, Gold, on their own pixels)
 INT = ("i01_living", "i02_kitchenette", "i03_hallway", "i04_threshold")
 
 
@@ -68,7 +69,7 @@ if os.path.exists(f"{d}/.ab_sheet.png"):                      # checks/optics_ab
         for c, w in ((0, 4), (255, 1)):
             cv2.putText(ab, t, (8, 34 + i * 321 + 305), cv2.FONT_HERSHEY_SIMPLEX, .6, (c, c, c), w, cv2.LINE_AA)
     cv2.imwrite(f"{d}/ab_optics_glare_grain.jpg", ab, [cv2.IMWRITE_JPEG_QUALITY, 94])
-from checks.crops import TARGET, ratios, sheet as crop_sheet
+from checks.crops import TARGET, micro, ratios, sheet as crop_sheet
 F, C = ratios(d)
 crop_sheet(d, C)
 rows["micro_texture"] = dict(target=TARGET, frames=F, surfaces=C, below_target=sorted(k for k, v in {**F, **C}.items() if v < TARGET))
@@ -80,6 +81,39 @@ for f in ROAD_SHOTS:
     if "road_only_pct128" in rows[f"f{f:04d}_dev"]["opus"]:   # and the carriageway alone, without the cars and people the window also holds
         G[f"road only {f}"] = (rows[f"f{f:04d}_dev"]["opus"]["road_only_pct128"], round(g * ROAD_ONLY[0], 2), round(g * ROAD_ONLY[1], 2))
 G["gutter glitter 744"] = (rows["f0744_dev"]["opus"]["road_adjP90"], GLITTER, 40)      # step from pixel to pixel on the wet gravel at his feet: Gold has 28, a dead black sheet has 14
+
+
+def ribbons(im):
+    """The gutter under him at f744: do its reflections hang together? Of all bright pixels (luma 128 up) in the strip of water, the share that belongs to patches of more than 50 pixels touching
+    by side or corner; and how much of the strip the emerald sign fills. A mirror that trembles gives ribbons (Gold 47 % and 2.6 %), a rough one a shower of sparks (R14: 13 % and .1 %)."""
+    q = im[0:150, 614:1920]
+    l = cv2.cvtColor(q, cv2.COLOR_BGR2GRAY)
+    a = cv2.connectedComponentsWithStats((l >= 128).astype(np.uint8), connectivity=8)[2][1:, 4]
+    b, g, r = (q[..., i].astype(int) for i in range(3))
+    return dict(connected=round(float(a[a > 50].sum() / max(a.sum(), 1) * 100), 1), green=round(float(((g >= 90) & (g > 1.25 * r) & (g > 1.05 * b)).mean() * 100), 2))
+
+
+q = ribbons(cv2.imread(f"{d}/f0744_dev.jpg"))
+rows["f0744_gutter"] = dict(opus=q, gold=ribbons(cv2.resize(cv2.imread(sorted(glob.glob(GOLD + "/0*.png"))[1]), (1920, 1080), interpolation=cv2.INTER_CUBIC)))
+G["gutter reflections connected 744"], G["gutter emerald 744"] = (q["connected"], 28, 75), (q["green"], .7, 4)
+
+
+# --- diagnostics: written down for whoever tunes the picture, no gate reads them
+def hot(im):
+    """What the bright share of the road window at f1150 is made of: one mirror image that carries the whole gate, or light all over the street? The share of all pixels
+    of luma 128 and up that hangs together in the largest patch, and in how many of the 24 cells (6 rows by 4) at least 2 % of the pixels are that bright."""
+    x0, y0, x1, y1 = ROAD[1150]
+    m = (cv2.cvtColor(im, cv2.COLOR_BGR2GRAY)[int(y0 * H):int(y1 * H), int(x0 * W):int(x1 * W)] >= 128).astype(np.uint8)
+    a = cv2.connectedComponentsWithStats(m, connectivity=8)[2][1:, 4]
+    h, w = m.shape
+    return dict(largest_patch_pct=round(float(a.max() / a.sum() * 100), 1) if len(a) else 0.0, hot_cells_of_24=sum(bool(m[i * h // 6:(i + 1) * h // 6, j * w // 4:(j + 1) * w // 4].mean() >= .02) for i in range(6) for j in range(4)))
+
+
+rows["f1150_hot"] = dict(opus=hot(load(f"{d}/f1150_dev.jpg")), gold=hot(load(sorted(glob.glob(GOLD + "/0*.png"))[4])))
+q, g = cv2.imread(f"{d}/f0744_dev.jpg"), cv2.imread(sorted(glob.glob(GOLD + "/0*.png"))[1])
+cloth = [(micro(q[a[1]:a[3], a[0]:a[2]])[0], micro(g[b[1]:b[3], b[0]:b[2]])[0]) for a, b in CLOTH]
+rows["f0744_trouser_micro"] = {k: dict(opus=round(o, 2), gold=round(v, 2), ratio=round(o / max(v, 1e-3), 3)) for k, (o, v) in zip(("left", "right"), cloth)}
+print("[diag] f1150 hot", rows["f1150_hot"], "\n[diag] f0744 trouser cloth", rows["f0744_trouser_micro"])
 
 
 def pane(im, box):

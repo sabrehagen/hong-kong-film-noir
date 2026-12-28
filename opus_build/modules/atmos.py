@@ -47,7 +47,7 @@ def streak_nodes(coll, d):
     lie = k.n("FunctionNodeRotateRotation", {0: k.n("FunctionNodeAxisAngleToRotation", {"Axis": (0, 0, 1), "Angle": spin}).outputs[0], 1: k.n("FunctionNodeEulerToRotation", {0: tuple(aim)}).outputs[0]}, rotation_space="GLOBAL").outputs[0]
     ob = k.n("GeometryNodeObjectInfo", {"Object": src}).outputs["Geometry"]
     ins = k.n("GeometryNodeInstanceOnPoints", {"Points": gi["Geometry"], "Instance": ob, "Rotation": lie, "Scale": size}).outputs[0]
-    k.set(go.inputs[0], ins)                                  # 260,000 instances of one spindle: nothing is ever written out as triangles
+    k.set(go.inputs[0], ins)                                  # 350,000 instances of one spindle: nothing is ever written out as triangles
     return ng
 
 
@@ -115,7 +115,7 @@ def splashes(coll, n=5200):
         p = p[np.hypot(p[:, 0] - W.STANCE[0], p[:, 1] - W.STANCE[1]) > 2.1]      # looked straight down on, a bead in the air is only a white dot: there the rings tell it
         q = np.repeat(p, 3, 0) + r.normal(0, .016, (len(p) * 3, 2))
         z0 = W.ground(q[:, 0], q[:, 1])
-        k = r.choice((.0012, .0016, .0021, .0027, .0036), len(q))
+        k = r.choice((.0012, .0016, .0021, .0027), len(q))
         c = np.column_stack([q, z0 + .001 + np.minimum(r.exponential(.020, len(q)), .090)])
         me = bpy.data.meshes.new(f"SPRAY_splash_{s}")
         me.vertices.add(len(c)); me.vertices.foreach_set("co", c.astype(np.float32).ravel())
@@ -215,12 +215,12 @@ def spray_nodes():
     foot = vm("ADD", vm("SCALE", fwd, s=rnd(-.10, .09)).outputs[0], vm("SCALE", out_, s=rnd(-.02, .07)).outputs[0]).outputs[0]
     rise = fm("SUBTRACT", fm("MULTIPLY", upv, t), fm("MULTIPLY", fm("MULTIPLY", t, t), 4.905))
     pos = vm("ADD", vm("ADD", p0, foot).outputs[0], vm("ADD", vm("SCALE", ex, s=t).outputs[0], k.comb(0.0, 0.0, fm("ADD", rise, .004))).outputs[0]).outputs[0]
-    much = fm("MULTIPLY", k.step(v, .70, 1.45), k.step(deep, -.001, .010, .16, 1.0))      # nothing at a crawl; a wet road gives a little, a pool all it has
+    much = fm("MULTIPLY", k.step(v, .36, .80), k.step(deep, -.001, .010, .16, 1.0))      # nothing at a crawl; a wet road gives a little, a pool all it has
     much = fm("MULTIPLY", much, fm("GREATER_THAN", born, -.5))      # nothing is thrown before the film begins
     alive = k.n("FunctionNodeBooleanMath", {0: fm("LESS_THAN", rnd(0, 1), much), 1: fm("GREATER_THAN", rise, -.004)}, operation="AND").outputs[0]
     pts = k.n("GeometryNodePoints", {"Count": gi["Drops"], "Position": pos}).outputs[0]
     L = fm("ADD", fm("MULTIPLY", vm("LENGTH", now).outputs["Value"], SHUTTER), .0009)      # drawn as long as it flies while the shutter is open
-    size = fm("MULTIPLY", fm("ADD", .0007, fm("MULTIPLY", fm("POWER", rnd(0, 1), 3.0), .0042)), fm("SUBTRACT", 1.0, fm("MULTIPLY", age, .035)))
+    size = fm("MULTIPLY", fm("ADD", .0010, fm("MULTIPLY", fm("POWER", rnd(0, 1), 3.0), .0042)), fm("SUBTRACT", 1.0, fm("MULTIPLY", age, .035)))
     rot = k.n("FunctionNodeAlignRotationToVector", {"Vector": now}, axis="Z").outputs[0]
     bead = k.n("GeometryNodeSetMaterial", {"Geometry": k.n("GeometryNodeMeshIcoSphere", {"Radius": 1.0, "Subdivisions": 1}).outputs[0], "Material": gi["Material"]}).outputs[0]
     ins = k.n("GeometryNodeInstanceOnPoints", {"Points": pts, "Selection": alive, "Instance": bead, "Rotation": rot, "Scale": k.comb(size, size, fm("MULTIPLY", L, .5))}).outputs[0]
@@ -288,7 +288,7 @@ def mist_nodes():
 
 
 # vehicle: (tag, drops a wheel, half track to the outer face of the tyre, (axle x, ...), its mist)
-WAKES = {"KF3627": ("kf", 8200, .84, (1.40, -1.385), True), "LD7281": ("ld", 7000, .84, (1.40, -1.385), True), "MINIBUS": ("mb", 4200, 1.06, (2.02, -1.86), False), "TX4": ("tx4", 1900, .84, (1.40, -1.385), False),
+WAKES = {"KF3627": ("kf", 12000, .84, (1.40, -1.385), True), "LD7281": ("ld", 7000, .84, (1.40, -1.385), True), "MINIBUS": ("mb", 4200, 1.06, (2.02, -1.86), False), "TX4": ("tx4", 1900, .84, (1.40, -1.385), False),
          "TX7": ("tx7", 1900, .84, (-1.385,), False), "DECKER": ("dd", 2900, 1.30, (2.95, -3.92), False), "TX3": ("tx3", 4200, .84, (1.40, -1.385), False), "TX5": ("tx5", 4200, .84, (1.40, -1.385), False)}
 
 
@@ -371,7 +371,7 @@ def steam(coll):
     cx, cy = W.CART_N
     plume(coll, "STEAM_near", "wok", "steam_vdb", T(cx + .02, cy + .22, .985), 1.0)
     plume(coll, "STEAM_near_b", "wok", "steam_vdb_thin", T(cx + .55, cy + .10, .985) @ Rz(24), .82, 47)
-    plume(coll, "STEAM_near_c", "wok", "steam_vdb_thin", T(cx + 1.06, cy + .02, .985) @ Rz(-16), .74, 95)      # and off the pans in front of the hawker
+    plume(coll, "STEAM_near_c", "wok", "steam_vdb_thin", T(cx + .70, cy - .36, .985) @ Rz(118), .74, 95)      # and off the pans in front of the hawker, leaning his way: in Shot 05 it crosses his chest
     fx, fy = W.CART_F
     plume(coll, "STEAM_far", "wok", "steam_vdb", T(fx - .28, fy - .22, .985) @ Rz(192), 1.0, 23)
     plume(coll, "STEAM_far_b", "wok", "steam_vdb_thin", T(fx + .45, fy - .14, .985) @ Rz(170), .80, 80)
@@ -386,8 +386,8 @@ def home_m():
 
 
 def build(coll):
-    streaks("RAIN_near", coll, 27000, ((-7.5, 9), (-.5, 9.5)), 1, .00050, .00090)
-    streaks("RAIN_mid", coll, 82000, ((-13, 24), (3, 13.6)), 2, .0010, .0017)
+    streaks("RAIN_near", coll, 39150, ((-7.5, 9), (-.5, 9.5)), 1, .00039, .00070)
+    streaks("RAIN_mid", coll, 118900, ((-13, 24), (3, 13.6)), 2, .00078, .00133)
     streaks("RAIN_far", coll, 16000, ((20, 62), (1, 13.6)), 3, .0022, .0036)
     streaks("RAIN_west", coll, 5000, ((-16, -3.5), (-1.5, 4)), 4, .0009, .0015)
     streaks("RAIN_door", coll, 9000, ((-2.4, 2.4), (.55, 3.6)), 5, .00065, .0011)      # the curtain a step outside the door of #408

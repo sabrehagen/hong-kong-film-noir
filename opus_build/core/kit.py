@@ -190,12 +190,18 @@ def glasswork(g, s, w, h):
             g.lathe([(.0065, .0), (.0120, .005), (.0128, .034), (.0060, .046)], bk, 12, T(x, y, .048) @ Rx(180))
 
 
-def regas(me, name):
-    """Copy of a sign mesh with its tubes swapped for new, bright ones."""
+REGAS = {"neon_red": "neon_red_new", "neon_green": "neon_green_new", "neon_green_gourd": "neon_green_new", "neon_gold": "neon_gold_new"}
+
+
+def regas(me, name, swap=None):
+    """Copy of a sign mesh with its tubes swapped for new, bright ones. `swap` = {material: material} re-colours it first."""
     c = me.copy(); c.name = name
     for i, q in enumerate(c.materials):
-        if q and q.name in ("neon_red", "neon_green", "neon_gold"):
-            c.materials[i] = M(q.name + "_new")
+        if q:
+            n = (swap or {}).get(q.name, q.name)
+            n = REGAS.get(n, n)
+            if n != q.name:
+                c.materials[i] = M(n)
     return c
 
 
@@ -247,15 +253,21 @@ def ac_window():
     return g.mesh("ac_window", 35)
 
 
-def ac_split():
-    """Scanned outdoor unit on its bracket (CC0), rusted at the seams, its drain run down the wall. Local: outward -Y, origin at the wall."""
+def ac_split(drain=None):
+    """Scanned outdoor unit on its bracket (CC0), rusted at the seams, its drain run down the wall. Local: outward -Y, origin at the wall.
+    `drain` = another way for the drain (points in local space). That unit also gets the scan's loose hose, all there is below z = 0, cut
+    short from 36 to 14 cm, so nothing dangles in front of what lies under it."""
     from .props import baked
     from .geo import S
     me = baked("exterior_aircon_unit", "ac_split_scan", T(0, -.235, -.36) @ S(1.10), only=("rusted",))
+    if drain:
+        co = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get("co", co)
+        co[2::3] = np.where(co[2::3] < 0, co[2::3] * .38, co[2::3])
+        me.vertices.foreach_set("co", co); me.update()
     g = Geo()
-    g.tube([(.36, -.24, -.02), (.42, -.18, -.05), (.44, -.05, -.16), (.44, -.045, -1.4)], .016, M("pipe_grey"), 7)
+    g.tube(drain or [(.36, -.24, -.02), (.42, -.18, -.05), (.44, -.05, -.16), (.44, -.045, -1.4)], .016, M("pipe_grey"), 7)
     g.tube([(.30, -.20, .10), (.47, -.12, .06), (.48, -.03, .20), (.48, -.02, .75)], .011, M("cable"), 6)
-    return merged("ac_split", me, g)
+    return merged("ac_split_run" if drain else "ac_split", me, g)
 
 
 def merged(name, me, g):
@@ -443,6 +455,37 @@ def tenement(name, coll, parts, Mw, width, floors, mat, seed, z0=3.55, fh=3.05, 
     return H
 
 
+PRINTS = ((1, 2), (9, 1), (11, 2), (6, 2), (12, 3), (1, 4), (3, 4), (7, 7), (8, 7), (7, 1), (0, 1), (6, 3))      # cells of the goods sheet that read as printed cards: column, row from the top
+
+
+def cha_wall(g, m, L, r):
+    """Side wall of a cha chaan teng, L deep: dark panelled dado, framed prints either side of a mirror, menu slips above them.
+    m = frame of the wall: X to the viewer's right, -Y into the room."""
+    wd, gd = M("wood_dark"), M("goods_lit")
+    s0, s1 = .12, L - .14                                     # clear of the glazing bar and of the back wall
+    n, mid = s1 - s0, (s0 + s1) / 2
+
+    def card(x, z, w, h, y):
+        u, v = r.choice(PRINTS)
+        u, v, e = u / 16, 1 - (v + 1) / 8, .001
+        g.quad((x - w / 2, y, z - h / 2), (x + w / 2, y, z - h / 2), (x + w / 2, y, z + h / 2), (x - w / 2, y, z + h / 2), gd, ((u + e, v + e), (u + 1 / 16 - e, v + e), (u + 1 / 16 - e, v + 1 / 8 - e), (u + e, v + 1 / 8 - e)), m)
+    g.box((mid, -.012, .555), (n, .032, 1.07), wd, m)         # panelling to 1.1 m, its skirting, stiles and rail
+    g.box((mid, -.020, .100), (n, .052, .16), wd, m); g.box((mid, -.026, 1.110), (n + .01, .064, .036), wd, m)
+    k = max(3, round(n / .46))
+    for i in range(k + 1):
+        g.box((s0 + .03 + (n - .06) * i / k, -.030, .635), (.055, .022, .87), wd, m)
+    g.box((mid, -.010, 1.635), (.76, .034, .89), wd, m)       # the mirror
+    g.quad((mid - .33, -.0285, 1.24), (mid + .33, -.0285, 1.24), (mid + .33, -.0285, 2.03), (mid - .33, -.0285, 2.03), M("mirror"), M=m)
+    side = (n - .76) / 2
+    k = max(1, int(side / .42))
+    for a in (s0, mid + .38):
+        for i in range(k):
+            x, w = a + side * (i + .5) / k, min(.30, side / k - .05)
+            g.box((x, -.010, 1.45), (w, .034, .40), wd, m); card(x, 1.45, w - .05, .35, -.0285)
+            for q in (-.5, .5):
+                card(x + q * w * .56, 1.90 + r.uniform(-.02, .02), w * .42, .30, -.004)
+
+
 def shopfront(name, coll, Mw, w, h=2.75, depth=2.2, style="goods", seed=0, wall="win_warm", glazed=True, fill=1.0):
     """Lit ground-floor unit: recessed interior, shelving stocked from the goods
     atlas, steel-framed glazing. Local: opening spans x 0..w at y=0."""
@@ -455,6 +498,9 @@ def shopfront(name, coll, Mw, w, h=2.75, depth=2.2, style="goods", seed=0, wall=
     for x in (0, w):
         q = [(x, 0, 0), (x, depth, 0), (x, depth, h), (x, 0, h)]
         g.quad(*(q if x else q[::-1]), M("room_wall") if style == "cafe" else cw)
+    if style == "cafe":
+        for m in (Rz(90), T(w, depth, 0) @ Rz(-90)):
+            cha_wall(g, m, depth, random.Random(seed * 2 + 900 + int(m[0][3] > 0)))      # its own dice: the bills on the glass stay where they were
     n = max(1, int(w / 1.6))
     for i in range(n):                                       # ceiling tubes / pendant rows
         x = w * (i + .5) / n

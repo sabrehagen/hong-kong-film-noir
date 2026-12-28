@@ -86,27 +86,29 @@ def siumei(coll, parts):
     for i in range(4):
         g.box((x0 + (x1 - x0) * i / 3, Y - .14, 1.78), (.035, .04, 1.5), M("alu"))
     g.quad((x0, Y - .15, 1.02), (x1, Y - .15, 1.02), (x1, Y - .15, 2.55), (x0, Y - .15, 2.55), gl)
-    g.cyl((x0, Y + .12, 2.42), (x1, Y + .12, 2.42), .012, st, 8)
+    g.cyl((x0, Y + .12, 2.42), (x1, Y + .12, 2.42), .012, st, 8); g.cyl((x0, Y + .33, 2.29), (x1, Y + .33, 2.29), .012, st, 8)
     r = random.Random(2)
     wt = M("tile_white")                                      # tiled back wall bounces the window light through the meat
     g.quad((x0, Y + .52, 1.0), (x1, Y + .52, 1.0), (x1, Y + .52, 2.6), (x0, Y + .52, 2.6), wt, ((0, 0), (1.4, 0), (1.4, 1.6), (0, 1.6)))
     ro, ck = M("roast"), M("roast_dark")
     yy = Y + .10
-    for i, k in enumerate("gcgpgcg"):                         # geese, char siu, crispy pork: seven distinct hangers
-        x = x0 + .13 + i * .19
-        g.tube([(x, yy, 2.45), (x + .012, yy, 2.37), (x - .012, yy, 2.31)], .005, st, 5)
-        if k == "g":
-            m = T(x, yy, 2.31) @ Rz(r.uniform(-30, 30)) @ S(1.0, .82, 1)
-            g.lathe([(.0001, .01), (.026, -.02), (.021, -.09), (.024, -.16), (.058, -.22), (.090, -.33), (.092, -.42), (.070, -.52), (.030, -.58), (.0001, -.59)], ro if i % 4 else ck, 18, m)
-            for sx in (-1, 1):                               # wings and drumsticks
-                g.tube([(sx * .070, 0, -.27), (sx * .108, -.01, -.33), (sx * .094, -.02, -.41)], [.017, .021, .008], ro, 8, M=m); g.tube([(sx * .045, -.01, -.50), (sx * .066, -.01, -.60), (sx * .052, -.01, -.69)], [.034, .021, .008], ro, 8, M=m)
-            g.tube([(0, 0, -.02), (.015, -.02, .03), (.045, -.03, .03)], [.020, .019, .006], ck, 8, M=m)
-        elif k == "c":
-            for q, (dx, l) in enumerate(((-.052, .40), (0, .48), (.052, .36))):
-                P_ = [(x + dx + .008 * math.sin(t * 7 + q), yy + .010 * math.cos(t * 6 + q), 2.30 - l * t) for t in np.linspace(0, 1, 9)]
-                g.tube(P_, [.010 + .016 * math.sin(math.pi * min(1, t * 1.05 + .08)) ** .6 for t in np.linspace(0, 1, 9)], M("charsiu"), 9)
-        else:
-            g.box((x, yy, 2.05), (.155, .055, .46), M("charsiu"), bev=.018); g.box((x, yy - .030, 2.05), (.150, .014, .45), M("waffle"), bev=.006)
+    for ks, xa, step, g.M, r_ in (("gcgpgcg", .13, .19, T(), r), ("cgcgpcgc", .10, .172, T(0, .21, -.13), random.Random(5))):      # a second rail hangs behind the first, a hand lower, and fills its gaps
+        for i, k in enumerate(ks):                            # geese, char siu, crispy pork: every hanger distinct
+            x = x0 + xa + i * step
+            g.tube([(x, yy, 2.45), (x + .012, yy, 2.37), (x - .012, yy, 2.31)], .005, st, 5)
+            if k == "g":
+                m = T(x, yy, 2.31) @ Rz(r_.uniform(-30, 30)) @ S(1.0, .82, 1)
+                g.lathe([(.0001, .01), (.026, -.02), (.021, -.09), (.024, -.16), (.058, -.22), (.090, -.33), (.092, -.42), (.070, -.52), (.030, -.58), (.0001, -.59)], ro if i % 4 else ck, 18, m)
+                for sx in (-1, 1):                               # wings and drumsticks
+                    g.tube([(sx * .070, 0, -.27), (sx * .108, -.01, -.33), (sx * .094, -.02, -.41)], [.017, .021, .008], ro, 8, M=m); g.tube([(sx * .045, -.01, -.50), (sx * .066, -.01, -.60), (sx * .052, -.01, -.69)], [.034, .021, .008], ro, 8, M=m)
+                g.tube([(0, 0, -.02), (.015, -.02, .03), (.045, -.03, .03)], [.020, .019, .006], ck, 8, M=m)
+            elif k == "c":
+                for q, (dx, l) in enumerate(((-.052, .40), (0, .48), (.052, .36))):
+                    P_ = [(x + dx + .008 * math.sin(t * 7 + q), yy + .010 * math.cos(t * 6 + q), 2.30 - l * t) for t in np.linspace(0, 1, 9)]
+                    g.tube(P_, [.010 + .016 * math.sin(math.pi * min(1, t * 1.05 + .08)) ** .6 for t in np.linspace(0, 1, 9)], M("charsiu"), 9)
+            else:
+                g.box((x, yy, 2.05), (.155, .055, .46), M("charsiu"), bev=.018); g.box((x, yy - .030, 2.05), (.150, .014, .45), M("waffle"), bev=.006)
+    g.M = T()
     for i in range(5):
         g.lathe([(.0001, 0), (.13, 0), (.15, .045), (.14, .045), (.12, .01)], st, 20, T(x0 + .15 + i * .28, Y - .0, 1.04))
         for q in range(9):
@@ -176,6 +178,7 @@ def alley(coll, parts):
     for nm, Mw, seed in (("ALLEY_L", T(xa, Y, 0) @ Rz(90), 21), ("ALLEY_R", T(xb, Y + 32, 0) @ Rz(-90), 22)):
         tenement(nm, coll, parts, Mw, 32, 3, M("render_c" if seed == 21 else "render_b"), seed, 3.3, 3.0, .30, 2.3)
         g = Geo()
+        g.quad((0, .10, 0), (32, .10, 0), (32, .10, 3.4), (0, .10, 3.4), M("render_dark"))      # behind the bays: no sight line slips past a pilaster into the open sky
         r = random.Random(seed)
         x = 0.
         while x < 31:                                        # lane shop bays: shutters or glowing doors
@@ -222,7 +225,10 @@ def dragon(coll, parts):
         g.box((x, Y - .42, .72), (1.06, .52, .16), M("ice")); g.box((x, Y - .42, 1.13), (1.15, .6, .05), M("alu"))
         for q in range(4):
             g.box((x - .35 + q * .22, Y - .5, .84), (.18, .05, .06), M("fish"), bev=.02)
-        g.box((x, Y - .10, 1.45), (.9, .05, .05), M("tube_cool"))
+        g.box((x, Y - .15, 1.18), (.9, .04, .04), M("tube_cool"))      # strip lamp inside the hood of the tank: the street sees its glow on the glass behind, not the tube
+        g.box((x, Y - .42, 1.235), (1.19, .65, .025), M("alu")); g.box((x, Y - .735, 1.172), (1.17, .012, .105), M("alu"))
+        for sx in (-1, 1):
+            g.box((x + sx * .584, Y - .42, 1.172), (.012, .642, .105), M("alu"))
     g.obj("DRAGON_dressing", coll)
     g = Geo()                                                 # the dining room: a gilt dragon disc on a red wall, lanterns, laid tables, a shelf of brandy, people eating
     r_ = random.Random(31)

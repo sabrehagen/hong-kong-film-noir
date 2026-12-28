@@ -1,3 +1,4 @@
+coin.otf (four characters): Copyright 2017-2024 Adobe (http://www.adobe.com/), from Noto Serif CJK TC Bold, https://github.com/notofonts/noto-cjk
 Copyright 2024 The LXGW WenKai Project Authors (https://github.com/lxgw/LxgwWenkaiTC)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.

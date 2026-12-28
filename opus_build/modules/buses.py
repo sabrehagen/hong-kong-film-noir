@@ -173,7 +173,7 @@ def minibus():
         c.window(c.side(a), c.side(b), 1.42, 2.08)
     n = c.n
     c.window(n - 1 - 7, n - 1, 1.42, 2.08, True, True); c.window(n - 1 - 10, n - 1 - 8, 1.42, 2.08)      # big rear light, a quarter light each side of it
-    rule = lambda p: 1 if p[2] > 2.225 else 0
+    rule = lambda p: 1 if p[2] > 2.14 else 0           # the painted roof comes down to the window line
     c.build(g, (rule, ("bus_cream", "bus_red")), "bus_glass", .017, ([(.12, .085), (.30, .150), (.58, .185), (.82, .196), (1.0, .200)], (-2.3, 1.9)), arches=(((2.02, .355), .455), ((-1.86, .355), .455)))
     cr, rd, bk, ch, al = M("bus_cream"), M("bus_red"), M("trim_black"), M("chrome"), M("alu")
     # drip rail, waist strip, door seams, sliding-door track

@@ -69,7 +69,7 @@ def pot(g, x, y, z, r, h, fill, seed, n=60, spread=1.0):
             a, q = rr.uniform(0, 6.283), r * .86 * math.sqrt(rr.random())
             k = .021 * rr.uniform(.9, 1.12)
             zz = z + h * .74 + .055 * spread * (1 - (q / r) ** 2) * rr.uniform(.3, 1.0) + .010
-            g.lathe([(.0001, k), (k * .7, k * .7), (k, 0), (k * .7, -k * .7), (.0001, -k)], M("fishball"), 9, T(x + q * math.cos(a), y + q * math.sin(a), zz))
+            g.lathe([(k * math.sin(t) + .0001, k * math.cos(t)) for t in np.linspace(0, math.pi, 9)], M("fishball"), 16, T(x + q * math.cos(a), y + q * math.sin(a), zz))
     else:
         for lv in range(2 if fill == "siumai" else 1):
             for i in range(-4, 5):
@@ -77,7 +77,8 @@ def pot(g, x, y, z, r, h, fill, seed, n=60, spread=1.0):
                     px, py = i * .042 + lv * .02, j * .042
                     if math.hypot(px, py) < r * .86 - lv * .05:
                         k = .019
-                        g.lathe([(.0001, 0), (k * .9, 0), (k * 1.08, .020), (k * .95, .034), (.0001, .038)], M("siumai"), 9, T(x + px, y + py, z + h * .74 + lv * .036))
+                        g.lathe([(.0001, 0), (k * .86, 0), (k * 1.04, .012), (k * 1.08, .022), (k * .98, .032), (k * .80, .0355), (k * .55, .034), (.0001, .036)], M("siumai"), 16, T(x + px, y + py, z + h * .74 + lv * .036))
+                        g.lathe([(.0001, .0055), (.0045, .0035), (.0060, 0), (.0001, -.002)], M("charsiu"), 10, T(x + px, y + py, z + h * .74 + lv * .036 + .036))      # a dab of crab roe
 
 
 KIND = {"crate_red": "plastic_crate_02", "crate_green": "plastic_crate_03", "crate_blue": "plastic_crate_03"}
@@ -152,21 +153,22 @@ def foam(g, x, y, z, L, D, H, rz=0, label=None, lid=True, seed=0, tilt=0):
             q = T(r.uniform(-.03, .03) * L, yy, H * .955 + (.006 if not top_ else .034)) @ Rz((180 if i % 5 == 3 else 0) + r.uniform(-7, 7) + (16 * (-1) ** i if top_ else 0)) @ Rx(r.uniform(-5, 5))
             mackerel(g, m @ q, L * r.uniform(.70, .80), r.uniform(-.05, .05))
     if r.random() < .6 and lid:
-        g.box((r.choice((-.2, .22)) * L, 0, H * .5), (.022, D + .028, H + .022), M("tape"), m)
-    if label:
-        w, h = L * .72, L * .72 * .26 / .50
+        x_ = r.choice((-.2, .22)) * L                         # packing tape, pulled flat: round the box, and round the lid where it stands out
+        g.box((x_, 0, H * .5), (.012, D + .004, H + .004), M("tape"), m, bev=.002); g.box((x_, 0, H * .90), (.012, D + .028, H * .20 + .005), M("tape"), m, bev=.002)
+    if label:                                                 # one small stencil, the same on all four sides
+        w, h = L * .42, L * .42 * .26 / .50
         for sy in (-1, 1):
             q = [(-w / 2, 0), (w / 2, 0), (w / 2, h), (-w / 2, h)]
             g.add([(sy * -a if sy > 0 else a, sy * (D / 2 + .0018), H * .20 + b) for a, b in q], [(0, 1, 2, 3)], lm, [lu], M=m)
-        w = D * .80; h = w * .52
+        w = min(D * .80, L * .42); h = w * .52
         for sx in (-1, 1):
             g.add([(sx * (L / 2 + .0018), sx * a, H * .20 + b) for a, b in ((-w / 2, 0), (w / 2, 0), (w / 2, h), (-w / 2, h))], [(0, 1, 2, 3)], lm, [lu], M=m)
 
 
-def bulb(g, x, y, z, top):
+def bulb(g, x, y, z, top, mat="bulb"):
     g.cyl((x, y, z + .05), (x + .01, y, top), .0045, M("cable"), 5)
     g.cyl((x, y, z + .035), (x, y, z + .10), .019, M("black_plastic"), 12)
-    g.lathe([(.013, .04), (.016, .024), (.025, .002), (.028, -.016), (.022, -.036), (.009, -.045), (.0001, -.046)], M("bulb"), 18, T(x, y, z))
+    g.lathe([(.013, .04), (.016, .024), (.025, .002), (.028, -.016), (.022, -.036), (.009, -.045), (.0001, -.046)], M(mat), 18, T(x, y, z))
 
 
 def cart(g, L=2.35, D=.68, H=.92, seed=0, posts=(-1, 1)):
@@ -283,6 +285,52 @@ def pans(g, seed, mir=1, near=False):
     waffle_rack(g, T(.72 * mir, .10, H + .02) @ Rz(16 * mir) @ Rx(-24))
 
 
+def back_wall(coll):
+    """The wall behind the near hawker: two weathered corrugated sheets on angle iron, a ledge of tins and bottles, ladles and strainers on a rail.
+    Nothing stands more than 17 cm off the wall. Shot 06 looks past him at the first sheet, Shot 05 at the second."""
+    g, r, y0 = Geo(), random.Random(23), W.WALL_N
+    st, al = M("stainless"), M("alu")
+    for xa, xb, za, m, ph in ((3.62, 5.28, .32, "shutter", .0), (5.31, 6.92, 1.18, "pipe_grey", 1.3)):      # the second hangs clear above the meter box and the cartons
+        xs, zs = np.linspace(xa, xb, int((xb - xa) / .0095) + 1), np.linspace(za, 1.92, 12)
+        g.grid([[(x, y0 + .040 + .008 * math.sin(x * 82.7 + ph) + .004 * math.sin(x * 7 + 3 * z + ph) * math.sin(5 * z + 1), z) for z in zs] for x in xs], M(m), flip=True)
+        for z in (za + .03, 1.90):
+            g.box(((xa + xb) / 2, y0 + .066, z), (xb - xa + .02, .026, .034), M("steel_dark"), bev=.004)
+        g.box(((xa + xb) / 2, y0 + .085, 1.330), (xb - xa - .06, .150, .014), M("steel_dark"), bev=.003)
+        x = xa + .09
+        while x < xb - .10:                                   # sauces, tins, stacked bowls
+            q, h = r.random(), r.uniform(.09, .15)
+            if q < .45:
+                g.lathe([(.0001, 0), (.032, 0), (.032, h), (.012, h + .035), (.012, h + .06), (.0001, h + .06)], M(r.choice(("curry", "bucket_red", "food_white", "black_plastic"))), 14, T(x, y0 + .095, 1.337))
+            elif q < .75:
+                g.lathe([(.0001, 0), (.042, 0), (.042, h), (.044, h + .004), (.040, h + .008), (.0001, h + .008)], st if q < .60 else M("steel_rust"), 18, T(x, y0 + .095, 1.337))
+            else:
+                for i in range(5):
+                    g.lathe([(.022, 0), (.040, .020), (.052, .034), (.050, .035), (.036, .022), (.0001, .006)], M("food_white"), 18, T(x, y0 + .098, 1.337 + .011 * i))
+            x += r.uniform(.10, .19)
+    for xa, xb in ((3.70, 5.20), (5.38, 6.86)):
+        g.cyl((xa, y0 + .095, 1.80), (xb, y0 + .095, 1.80), .006, al, 8)
+        for x in (xa + .03, xb - .03):
+            g.cyl((x, y0 + .060, 1.80), (x, y0 + .095, 1.80), .005, al, 6)
+        x, i = xa + .10, 0
+        while x < xb - .08:                                   # ladle, strainer, slice, cleaver
+            m, l = T(x, y0 + .105, 1.795) @ Ry(r.uniform(-4, 4)), r.uniform(.22, .30)
+            if i % 4 < 3:
+                g.tube([(0, -.008, .012), (0, .003, .010), (0, .003, -.02), (0, 0, -l)], .0042, st if i % 2 else al, 6, M=m)
+            if i % 4 == 0:
+                g.lathe([(.0001, -.022), (.026, -.016), (.040, .002), (.043, .014), (.041, .014), (.036, .002), (.0001, -.018)], st, 18, m @ T(0, .006, -l - .012) @ Rx(-62))
+            elif i % 4 == 1:
+                g.tube([(.055 * math.cos(a), 0, .055 * math.sin(a) - l - .050) for a in np.linspace(0, 2 * math.pi, 18, endpoint=False)], .0032, st, 6, closed=True, M=m)
+                for k in range(-3, 4):
+                    c = math.sqrt(.053 ** 2 - (.0145 * k) ** 2)
+                    g.cyl((.0145 * k, .001, -l - .050 - c), (.0145 * k, .001, -l - .050 + c), .0011, st, 4, M=m); g.cyl((-c, -.001, .0145 * k - l - .050), (c, -.001, .0145 * k - l - .050), .0011, st, 4, M=m)
+            elif i % 4 == 2:
+                g.box((0, 0, -l - .045), (.078, .003, .105), st, m, bev=.001)
+            else:
+                g.cyl((0, .004, .0), (0, .004, -.115), .012, M("wood_dark"), 10, M=m); g.box((.022, .004, -.205), (.088, .0035, .185), st, m, bev=.001)
+            x += r.uniform(.13, .19); i += 1
+    g.obj("STALL_near_back", coll)
+
+
 def near_stall(coll, parts):
     cx, cy = W.CART_N
     Y1 = cy + 1.08                                            # eave line over the customers
@@ -291,19 +339,21 @@ def near_stall(coll, parts):
     steamers(g, 4.62 - cx, 1.78 - cy, .925 + .012, .150, 3, False)      # dim sum at the far end, clear of the hawker
     g.obj("STALL_near_cart", coll)
     g = Geo()
-    tarp(g, cx - 1.26, cx + 1.75, W.WALL_N + .04, Y1, 2.32, 2.64, .92, "tarp_green", .30, 3, .13)
+    tarp(g, cx - 1.26, cx + 1.75, W.WALL_N + .34, Y1, 2.32, 2.64, .92, "tarp_green", .30, 3, .13)
     al = M("alu")
     for x in (cx - 1.22, cx + 1.70):
-        for y in (W.WALL_N + .10, Y1 - .06):
+        for y in (W.WALL_N + .40, Y1 - .06):                  # held off the wall: the lamp over the #408 plate hangs in the gap
             if x < cx:
                 continue                                       # guyed to the wall and the kerb: counter and menu stay open
             g.cyl((x, y, 0), (x, y, 2.30), .016, al, 8)
-        g.cyl((x, W.WALL_N + .10, 2.29), (x, Y1 - .06, 2.29), .014, al, 8)
+        g.cyl((x, W.WALL_N + .40, 2.29), (x, Y1 - .06, 2.29), .014, al, 8)
     g.cyl((cx - 1.22, Y1 - .06, 2.29), (cx + 1.70, Y1 - .06, 2.29), .014, al, 8); g.cyl((cx - .7, Y1 - 1.0, 2.60), (cx + .8, Y1 - 1.0, 2.60), .014, al, 8)
     g.cyl((cx - 1.22, Y1 - .06, 2.29), (cx - .7, Y1 - 1.0, 2.60), .012, al, 8)
     g.obj("STALL_near_tarp", coll)
     g = Geo()                                                 # three bare filament bulbs along the open eave, two over the hob
-    for x, y, z in ((1.97, 3.05, 1.93), (1.98, 2.74, 1.88), (2.12, 2.48, 1.92), (cx + .15, cy + .1, 1.98), (cx + .95, cy + .1, 1.96)):
+    for x, y, z in ((1.97, 3.05, 2.12), (1.98, 2.74, 2.10), (2.02, 2.64, 2.12)):      # close under the eave, all of them left of the menu board from both cameras
+        bulb(g, x, y, z, 2.32, "bulb_eave")
+    for x, y, z in ((cx + .15, cy + .1, 1.98), (cx + .95, cy + .1, 1.96)):
         bulb(g, x, y, z, 2.32)
     bulb(g, -.28, 1.69, 4.88, 5.36)                           # naked bulb on the end of the balcony batten (L_kerb_bulb)
     for x, k in ((-3.0, 1.0), (-1.05, .8), (1.7, 1.0)):       # opal-bottomed fittings on a catenary across the pavement, above every frame line
@@ -385,4 +435,4 @@ def chestnut(coll, parts):
 def build(coll):
     COLL[0] = coll
     parts = Parts()
-    near_stall(coll, parts); far_stall(coll, parts); chestnut(coll, parts)
+    near_stall(coll, parts); back_wall(coll); far_stall(coll, parts); chestnut(coll, parts)
