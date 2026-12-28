@@ -29,15 +29,18 @@ audio/cc0_library/*
 tools/
 !tools/*.py
 
-# Heavy external CC0 texture/model/VDB/extension packs (reproducible via READY.json)
+# Heavy external CC0 texture/model/VDB/extension packs (reproducible via scripts/fetch_assets.py)
 assets/cc0_*/**
 !assets/cc0_*/
 !assets/cc0_*/READY.json
+assets/ph/
+assets/hdri/
 opus_build/assets/cc0_*/
 assets/vdb_steam/
 opus_build/assets/vdb_steam/
 assets/blender_extensions/
 assets/ocio/
+audio/.cache/
 
 # Runtime build outputs, caches, and locks
 publish/

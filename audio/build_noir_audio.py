@@ -26,19 +26,15 @@ import soundfile as sf
 from scipy.signal import butter, filtfilt, lfilter, sosfilt, sosfiltfilt
 
 SR = 48000
-ROOT = Path("/home/erika/.t3/projects/x-demo-recreation")
+ROOT = Path(os.environ.get("HK_REPO_ROOT") or Path(__file__).resolve().parent.parent)
 LIB = ROOT / "audio" / "cc0_library"
-SCRATCH_VO = Path(
-    "/home/erika/.t3/userdata/providers/antigravity/"
-    "ac0a3dfd6dddb20962cecff6ee5fe65e19d3923be20e52c5ab52ff877f7e4c32/"
-    "antigravity-acp/brain/6cc506f1-5078-43e9-a5db-7e234adeba16/scratch"
-)
-KOKORO_PY = SCRATCH_VO / "tts_venv" / "bin" / "python"
-KOKORO_MODEL = SCRATCH_VO / "kokoro_models" / "kokoro-v1.0.onnx"
-KOKORO_VOICES = SCRATCH_VO / "kokoro_models" / "voices-v1.0.bin"
-QWEN_PY = SCRATCH_VO / "qwen_tts_venv" / "bin" / "python"
-QWEN_VO_DIR = SCRATCH_VO / "noir_vo_qwen3"
-DECODE_CACHE = SCRATCH_VO / "cc0_decoded_48k"
+SCRATCH_VO = Path(os.environ.get("NOIR_AUDIO_CACHE") or (ROOT / "audio" / ".cache"))
+KOKORO_PY = Path(os.environ.get("KOKORO_PY") or (SCRATCH_VO / "tts_venv" / "bin" / "python"))
+KOKORO_MODEL = Path(os.environ.get("KOKORO_MODEL") or (SCRATCH_VO / "kokoro_models" / "kokoro-v1.0.onnx"))
+KOKORO_VOICES = Path(os.environ.get("KOKORO_VOICES") or (SCRATCH_VO / "kokoro_models" / "voices-v1.0.bin"))
+QWEN_PY = Path(os.environ.get("QWEN_PY") or (SCRATCH_VO / "qwen_tts_venv" / "bin" / "python"))
+QWEN_VO_DIR = Path(os.environ.get("QWEN_VO_DIR") or (SCRATCH_VO / "noir_vo_qwen3"))
+DECODE_CACHE = Path(os.environ.get("DECODE_CACHE") or (SCRATCH_VO / "cc0_decoded_48k"))
 
 
 # ---------------------------------------------------------------------------

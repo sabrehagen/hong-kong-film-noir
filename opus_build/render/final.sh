@@ -11,8 +11,20 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 R=${1:?round name}; MODE=${2:---fast}; case $MODE in --fast|--gate|--cpu) ;; *) echo "unknown mode $MODE"; exit 2;; esac
 S=$PWD/stills/$R; X=$S/exr; MV=$S/motion; T0=$(date +%s)
-export BLENDER_BIN=${BLENDER_BIN:-/home/erika/.t3/projects/x-demo-recreation/tools/blender/blender}
-export BPY=${BLENDER_PY:-$(ls "$(dirname "$BLENDER_BIN")"/*/python/bin/python3.* | head -1)}; HOST=${HOST_PY:-$HOME/media-env/bin/python}
+_REPO=$(cd .. && pwd)
+if [ -z "${BLENDER_BIN:-}" ]; then
+  for _b in "$_REPO/tools/blender/blender" "/home/erika/.t3/projects/x-demo-recreation/tools/blender/blender" "$(command -v blender 2>/dev/null || true)"; do
+    [ -n "$_b" ] && [ -x "$_b" ] && { BLENDER_BIN=$_b; break; }
+  done
+fi
+export BLENDER_BIN=${BLENDER_BIN:-blender}
+_BL_DIR=$(dirname "$(readlink -f "$BLENDER_BIN" 2>/dev/null || echo "$BLENDER_BIN")")
+export BPY=${BLENDER_PY:-$(ls "$_BL_DIR"/*/python/bin/python3.* 2>/dev/null | head -1)}
+if [ -z "${HOST_PY:-}" ]; then
+  if [ -x "$HOME/media-env/bin/python" ]; then HOST=$HOME/media-env/bin/python; else HOST=$(command -v python3); fi
+else
+  HOST=$HOST_PY
+fi
 export PYTHONDONTWRITEBYTECODE=1; unset OCIO                  # colours come from the config Blender ships, whatever the shell says
 mkdir -p publish "$X" "$MV"
 if [ "$MODE" = --cpu ]; then export CUDA_VISIBLE_DEVICES=""; elif [ -e publish/.gpu_hold ]; then echo "[final] GPU hold: $(cat publish/.gpu_hold). Only --cpu may run."; exit 3; fi
