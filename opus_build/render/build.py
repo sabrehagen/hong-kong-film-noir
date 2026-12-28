@@ -47,18 +47,18 @@ def build(name):
     print(f"[build] {name}: {os.path.getsize(final) / 1e6:.2f} MB in {time.time() - t:.1f}s", flush=True)
 
 
-WORKERS = int(os.environ.get("BUILD_WORKERS", 6))
-SLOW = ("people", "canopy", "atmos", "nearside", "farside")               # start the long ones first
+WORKERS = int(os.environ.get("BUILD_WORKERS", 12))
+SLOW = ("people", "interior", "ground", "canopy", "vehicles", "home", "body", "farside")               # start the long ones first
 
 
 def pool(names):
     """One Blender per module, WORKERS at a time. Raises if any of them fails."""
-    todo, live, bad = sorted(names, key=lambda n: SLOW.index(n) if n in SLOW else 9), {}, []
+    todo, live, bad = sorted(names, key=lambda n: SLOW.index(n) if n in SLOW else len(SLOW)), {}, []
     while todo or live:
         while todo and len(live) < WORKERS:
             n = todo.pop(0)
             log = tempfile.TemporaryFile("w+")                # a file, not a pipe: a chatty child can never block
-            live[n] = log, subprocess.Popen([bpy.app.binary_path, "-t", "24", "-b", "--factory-startup", "--python-exit-code", "1", "-P", os.path.abspath(__file__), "--", n],
+            live[n] = log, subprocess.Popen([bpy.app.binary_path, "-t", "16", "-b", "--factory-startup", "--python-exit-code", "1", "-P", os.path.abspath(__file__), "--", n],
                                        stdout=log, stderr=subprocess.STDOUT)
         for n, (log, p) in list(live.items()):
             if p.poll() is not None:

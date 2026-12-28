@@ -392,10 +392,10 @@ def low(flat, wide=1.0, dx=0.0, dy=0.0):
 def steam(coll):
     """Vapour off the hobs, simulated under the very awning it rolls along (core/fluid.py wok): it leaves the rims fast, leans with
     the draught and drifts out over the customers. Warm, because the bulbs hang inside it."""
-    cx, cy = W.CART_N                                         # three layers between the customers and the cook, none of them higher than his collar where the lens looks past at him
+    cx, cy = W.CART_N                                         # three layers between the customers and the cook, none of them higher than his chin where the lens looks past at him
     plume(coll, "STEAM_near", "wok", "steam_vdb", T(cx + .10, cy + .05, 1.00) @ Rz(10) @ Rx(-6) @ low(.35, 1.0, .35, -.10))      # the bank that lies across the pans, spreading towards the street
-    plume(coll, "STEAM_near_b", "wok", "steam_vdb_thin", T(cx + .25, cy - .16, 1.00) @ Rz(200) @ Rx(5) @ low(.29, .90, .30), start=47)      # and a flatter one that creeps the other way, off the covered pot and round his apron
-    plume(coll, "STEAM_near_c", "wok", "steam_vdb_thin", T(cx + .15, cy + .15, .985) @ Rz(-60) @ Ry(6) @ low(.62, .80, .20), start=95)      # loose wisps on top, drawn out over the queue and up under the canopies
+    plume(coll, "STEAM_near_b", "wok", "steam_vdb_thin", T(cx + .25, cy - .16, 1.00) @ Rz(200) @ Rx(5) @ low(.33, .90, .30), start=47)      # and a flatter one that creeps the other way, off the covered pot and round his apron: its top just brushes his chin, never his eyes
+    plume(coll, "STEAM_near_c", "wok", "steam_vdb_thin", T(cx + .15, cy + .15, .985) @ Rz(-60) @ Ry(6) @ low(.72, .82, .22), start=95)      # loose wisps on top, drawn out over the queue and up under the canopies
     fx, fy = W.CART_F
     plume(coll, "STEAM_far", "wok", "steam_vdb", T(fx - .28, fy - .22, .985) @ Rz(192), 1.0, 23)
     plume(coll, "STEAM_far_b", "wok", "steam_vdb_thin", T(fx + .45, fy - .14, .985) @ Rz(170), .80, 80)
@@ -414,8 +414,8 @@ def build(coll):
     streaks("RAIN_mid", coll, 124000, ((-13, 24), (3, 13.6)), 2, .00078, .00133)
     streaks("RAIN_far", coll, 16000, ((20, 62), (1, 13.6)), 3, .0022, .0036)
     streaks("RAIN_west", coll, 5000, ((-16, -3.5), (-1.5, 4)), 4, .0009, .0015)
-    streaks("RAIN_door", coll, 11000, ((-2.4, 2.4), (.55, 3.6)), 5, .00065, .0011)      # the curtain a step outside the door of #408
-    streaks("RAIN_door_fine", coll, 15000, ((-2.4, 2.4), (.9, 4.3)), 6, .00036, .00062)      # and the fine stuff between, that only shows with the street's lamps behind it
+    streaks("RAIN_door", coll, 7500, ((-2.4, 2.4), (.55, 3.6)), 5, .00125, .0020)      # the curtain a step outside the door of #408: a pixel wide from the hall, so that it survives the denoiser
+    streaks("RAIN_door_fine", coll, 9500, ((-2.4, 2.4), (.9, 4.3)), 6, .00072, .00115)      # and the fine stuff between, that only shows with the street's lamps behind it
     streaks("RAIN_alley", coll, 9000, ((-2.8, .25), (13.7, 31)), 7, .0011, .0019)      # it rains between the houses too: depth for the slot of sky the look-up reads
     splashes(coll)
     steam(coll)

@@ -1,0 +1,61 @@
+{
+ "below_target": [
+  "1 Wall behind neon",
+  "10 Broken brick by the door",
+  "11 Taxi nose and plate",
+  "12 Dining nook",
+  "4 Pavers and kerb",
+  "5 Hawker, steam, capes",
+  "7 Coffee table",
+  "9 Wallpaper, wired door glass",
+  "f0540_dev",
+  "f0744_dev",
+  "f0906_dev",
+  "f1060_dev",
+  "f1260_dev",
+  "i01_living",
+  "i02_kitchenette",
+  "i03_hallway",
+  "i04_threshold"
+ ],
+ "exr": {
+  "f0078.exr": "7ebe2286ce807089207927cfaff5bdb4ba68ce1a327d48d8a25c0ca18eb1db70",
+  "f0355.exr": "6e12d2588952910d5b11671626b2fc4d0ac063d849bafa6f617698c35379c570",
+  "f0420.exr": "b88d27d0eec9a49973d1681f4fa2593137a4ed36acf29ed2d8dd341181886c2c",
+  "f0470.exr": "ab2bb75d87485b680c4ffb44e0fe03bed1c0289240136695314e989adee7c1d2",
+  "f0540.exr": "9987db0d2d437471f380246f458866ab88d6d89e17642a2ffd0d3d1e61dc0bb5",
+  "f0744.exr": "8131355985db6e0e737c0ef3db5c3e1ba611c152d8eb1275b355b10b8895d5e1",
+  "f0906.exr": "3c5312d76129a95bbd89e18e098789e5fd865a4c0c3f3f4966bef9bca5475d7a",
+  "f1060.exr": "8e90f1d956856f7f6e679cf30285d642cc05ef57db732d7e0b3c1a025c4d729d",
+  "f1150.exr": "71c7665f08b0e25a684b7858f8f3376b4c0111037d9fb97cc87a20c6e5b76508",
+  "f1260.exr": "90f31cb2abde3313f1777fde3dea66347a3c196488df9d47a40580cacc1c8526"
+ },
+ "frames": {
+  "f0540_dev": 0.858,
+  "f0744_dev": 0.832,
+  "f0906_dev": 0.861,
+  "f1060_dev": 0.783,
+  "f1150_dev": 1.016,
+  "f1260_dev": 0.765,
+  "i01_living": 0.722,
+  "i02_kitchenette": 0.721,
+  "i03_hallway": 0.8,
+  "i04_threshold": 0.785
+ },
+ "grade": "7bd5b378c0df6e7d75d28a1922028dbb939ad22bb51a57e85a1732263a5d7b3c",
+ "surfaces": {
+  "1 Wall behind neon": 0.768,
+  "10 Broken brick by the door": 0.784,
+  "11 Taxi nose and plate": 0.794,
+  "12 Dining nook": 0.539,
+  "2 Sign black backing": 1.159,
+  "3 Pants and boots": 0.944,
+  "4 Pavers and kerb": 0.819,
+  "5 Hawker, steam, capes": 0.778,
+  "6 Street canyon": 0.907,
+  "7 Coffee table": 0.699,
+  "8 Kitchen benchtop": 1.06,
+  "9 Wallpaper, wired door glass": 0.712
+ },
+ "target": 0.88
+}

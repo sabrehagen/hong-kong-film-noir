@@ -267,18 +267,18 @@ def skewers(g, x, y, H, seed):
 
 
 def egg_waffle(g, m, nx, nz, seed, curl=.0):
-    """One sheet of egg waffle as it comes out of the irons: hollow bubbles in rows, joined by a crisp web, some burst or left behind, the edge torn. Local XZ, bubbles towards -Y, `curl` 1/m about Z."""
+    """One sheet of egg waffle as it comes out of the irons: hollow bubbles in rows, near enough round and all but touching, joined by a crisp thin web, some burst or left behind, the edge torn. Local XZ, bubbles towards -Y, `curl` 1/m about Z."""
     r = np.random.default_rng(seed)
-    pc, sub = .0318, 7
+    pc, sub = .0318, 11
     cx, cz = (np.arange(nx) + .5) * pc, (np.arange(nz) + .5) * pc
     rad = r.uniform(.0130, .0162, (nx, nz)); off = r.uniform(-.0016, .0016, (nx, nz, 2)); flat = r.random((nx, nz)) < .06
     n, k = nx * sub + 1, nz * sub + 1
     X, Z = np.meshgrid(np.linspace(0, nx * pc, n), np.linspace(0, nz * pc, k), indexing="ij")
-    H = .0018 + .0006 * np.sin(210 * X) * np.sin(190 * Z)
+    H = .0010 + .0004 * np.sin(210 * X) * np.sin(190 * Z)
     for i in range(nx):
         for j in range(nz):
             d = np.hypot(X - cx[i] - off[i, j, 0], Z - cz[j] - off[i, j, 1]) / rad[i, j]
-            H = np.maximum(H, (.28 if flat[i, j] else 1.0) * rad[i, j] * 1.12 * np.sqrt(np.clip(1 - d ** 2.4, 0, 1)))
+            H = np.maximum(H, (.28 if flat[i, j] else 1.0) * rad[i, j] * 1.32 * np.sqrt(np.clip(1 - d ** 2.4, 0, 1)))
     keep = np.ones((n - 1, k - 1), bool)
     xm, zm = (X[1:, 1:] + X[:-1, :-1]) / 2, (Z[1:, 1:] + Z[:-1, :-1]) / 2
     e = np.minimum(np.minimum(xm, nx * pc - xm), np.minimum(zm, nz * pc - zm))      # torn round the edge, corners gone
@@ -290,20 +290,21 @@ def egg_waffle(g, m, nx, nz, seed, curl=.0):
     g.grid(place_(H), M("waffle"), M=m, mask=keep); g.grid(place_(-H * .30), M("waffle"), M=m, mask=keep, flip=True)
 
 
-def waffle_rack(g, m, n=8):
-    """Open wire rack of golden egg waffles, a third smaller than the pans beside it. Two whole sheets stand in it, not in step, and what is left of a third leans on them."""
-    f, m = m, m @ S(.65)
-    al = M("alu")
-    for x in (-.21, .21):                                     # two hoops and rails: nothing solid behind the food
-        g.tube([(x, .05, -.02), (x, .05, .42), (x, -.05, .42), (x, -.05, -.02)], .006, al, 6, M=m)
-    for z in (-.012, .188, .40):
-        for y in (-.028, .050):
-            g.cyl((-.21, y, z), (.21, y, z), .0045, al, 6, M=m)
-    egg_waffle(g, f @ T(-.040, .012, -.002) @ Ry(-2.2) @ Rx(-2), 5, 7, 3, 2.6)
-    egg_waffle(g, f @ T(.066, .020, .001) @ Ry(3.4) @ Rx(3) @ Rz(-7), 4, 6, 8, 4.0)
-    egg_waffle(g, f @ T(.058, -.021, -.004) @ Ry(-8) @ Rx(-6), 3, 4, 15, 5.5)
-    for q in (-.105, .012, .094):                             # held by bulldog clips on the top rail
-        g.box((q, -.018, .262), (.017, .011, .013), M("steel_dark"), f, bev=.002)
+def waffle_rack(g, m, lean=22):
+    """Open wire rack of golden egg waffles, a third smaller than the pans beside it. It stands on the steel at m with its face (local -Y) to the customers and leans back from them by `lean` degrees.
+    One whole sheet is in full view; a second stands clear behind it and shows over what is left of a third. Each has its own wire to stand on: none touches another."""
+    al, f = M("alu"), m @ T(0, 0, .029) @ Rx(-lean)
+    hw, hd, a = .1365, .046, math.radians(lean)
+    foot_ = lambda y: (.0001 - .029 + (y + .0039) * math.sin(a)) / math.cos(a)      # where a leg meets the steel: the front pair is the longer
+    for x in (-hw, hw):                                       # two hoops and rails: nothing solid behind the food
+        g.tube([(x, hd, foot_(hd)), (x, hd, .273), (x, -hd, .273), (x, -hd, foot_(-hd))], .0039, al, 8, M=f)
+    for y, z in ((-hd, -.0078), (hd, -.0078), (hd, .122), (-hd, .260), (hd, .260), (-.020, -.0078), (.014, -.0078)):
+        g.cyl((-hw, y, z), (hw, y, z), .0029, al, 8, M=f)
+    egg_waffle(g, f @ T(-.047, -.0205, -.009) @ Ry(-1.2) @ Rx(-2), 5, 7, 3, 1.2)
+    egg_waffle(g, f @ T(.066, .0150, -.0065) @ Ry(1.6) @ Rx(-3), 4, 6, 8, 1.8)
+    egg_waffle(g, f @ T(.086, -.0205, -.0065) @ Ry(-1.8) @ Rx(-3), 3, 4, 15, 2.2)
+    for q in (-.105, .012, .094):                             # bulldog clips waiting on the top rail
+        g.box((q, -hd, .262), (.017, .011, .013), M("steel_dark"), f, bev=.002)
 
 
 def sizzler(g, m, seed):
@@ -338,7 +339,7 @@ def pans(g, seed, mir=1, near=False):
     """Counter dressing. `near` puts the food at the kerb end, open to the approaching walker."""
     H = .925
     if near:
-        waffle_rack(g, T(-.93, -.02, H + .02) @ Rz(58) @ Rx(-22))
+        waffle_rack(g, T(-.93, -.02, H - .005) @ Rz(238))      # faces whoever comes along the kerb: Shot 05 and Shot 06 both look into it
         pot(g, -.56, .15, H, .165, .080, "siumai", seed + 1)
         pot(g, -.10, .10, H, .235, .110, "ball", seed, 130, 1.5)
         pot(g, -.42, -.20, H, .120, .120, "lid", seed + 2)
@@ -361,7 +362,7 @@ def pans(g, seed, mir=1, near=False):
     pot(g, .08 * mir, -.10, H, .200, .185, "lid", seed + 3)
     pot(g, .16 * mir, .20, H, .120, .080, "ball", seed + 4, 36, .8)
     skewers(g, -.02 * mir, .28, H, seed)
-    waffle_rack(g, T(.72 * mir, .10, H + .02) @ Rz(16 * mir) @ Rx(-24))
+    waffle_rack(g, T(.72 * mir, .10, H - .005) @ Rz(180 + 16 * mir), 24)
 
 
 def back_wall(coll):

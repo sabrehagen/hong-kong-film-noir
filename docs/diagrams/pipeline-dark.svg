@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 590" width="880" height="590" role="img" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
-<title>Flow diagram of the build: paint the artwork, build the Blender libraries, assemble the master scene, then render on the GPUs while the audit runs on the CPUs, then grade and report, then mix the soundtrack.</title>
+<title>Flow diagram of the build: paint the artwork, build 390/400 materials and 12 libraries on 12 workers, assemble the master scene, then render on the GPUs while overlapped CPU metering and the 24-slice audit run on the CPUs, then grade and report, then mix the soundtrack.</title>
 <rect width="880" height="590" fill="#0d1117"/>
 <text x="24.0" y="30.0" font-size="17" font-weight="600" fill="#efefef" text-anchor="start">From Python to film</text>
 <text x="24.0" y="52.0" font-size="13" font-weight="400" fill="#9c9c9c" text-anchor="start">One command runs every stage. Nothing is edited by hand in the Blender interface.</text>
@@ -13,7 +13,7 @@
 <circle cx="52.0" cy="181.0" r="13" fill="#efefef"/>
 <text x="52.0" y="185.5" font-size="13" font-weight="600" fill="#0d1117" text-anchor="middle">2</text>
 <text x="78.0" y="177.0" font-size="14" font-weight="600" fill="#efefef" text-anchor="start">Build the libraries</text>
-<text x="78.0" y="196.0" font-size="12.5" font-weight="400" fill="#9c9c9c" text-anchor="start">Shared materials first, then 12 scene modules on 6 headless Blender workers.</text>
+<text x="78.0" y="196.0" font-size="12.5" font-weight="400" fill="#9c9c9c" text-anchor="start">390/400 shared materials first, then 12 scene modules on 12 headless workers.</text>
 <text x="840.0" y="185.0" font-size="12" font-weight="400" fill="#9c9c9c" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">render/build.py</text>
 <path d="M440.0 130.0 L440.0 150.0" fill="none" stroke="#474f5c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M440.0 150.0 L436.0 143.0 L444.0 143.0 Z" fill="#474f5c"/>
@@ -29,16 +29,16 @@
 <circle cx="52.0" cy="341.0" r="13" fill="#efefef"/>
 <text x="52.0" y="345.5" font-size="13" font-weight="600" fill="#0d1117" text-anchor="middle">4</text>
 <text x="78.0" y="337.0" font-size="14" font-weight="600" fill="#efefef" text-anchor="start">Render on the GPUs</text>
-<text x="78.0" y="356.0" font-size="12.5" font-weight="400" fill="#9c9c9c" text-anchor="start">Meter the exposure, then render ten 1080p</text>
-<text x="78.0" y="373.0" font-size="12.5" font-weight="400" fill="#9c9c9c" text-anchor="start">hero stills to EXR with Cycles and OptiX.</text>
+<text x="78.0" y="356.0" font-size="12.5" font-weight="400" fill="#9c9c9c" text-anchor="start">Render ten 1080p EXR stills (768 spp indoors)</text>
+<text x="78.0" y="373.0" font-size="12.5" font-weight="400" fill="#9c9c9c" text-anchor="start">with Cycles OptiX, rear proof and bounce.</text>
 <text x="78.0" y="392.0" font-size="12" font-weight="400" fill="#9c9c9c" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">render/shoot.py</text>
 <rect x="450.0" y="312.0" width="406.0" height="98.0" rx="10" fill="#161b22" stroke="#30363d"/>
 <circle cx="478.0" cy="341.0" r="13" fill="#efefef"/>
 <text x="478.0" y="345.5" font-size="13" font-weight="600" fill="#0d1117" text-anchor="middle">4</text>
-<text x="504.0" y="337.0" font-size="14" font-weight="600" fill="#efefef" text-anchor="start">Meanwhile, audit on the CPUs</text>
-<text x="504.0" y="356.0" font-size="12.5" font-weight="400" fill="#9c9c9c" text-anchor="start">102 scene checks, plus a collision sweep</text>
-<text x="504.0" y="373.0" font-size="12.5" font-weight="400" fill="#9c9c9c" text-anchor="start">across all 1,800 frames.</text>
-<text x="504.0" y="392.0" font-size="12" font-weight="400" fill="#9c9c9c" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">checks/audit.py</text>
+<text x="504.0" y="337.0" font-size="14" font-weight="600" fill="#efefef" text-anchor="start">Meanwhile, meter &amp; audit on CPUs</text>
+<text x="504.0" y="356.0" font-size="12.5" font-weight="400" fill="#9c9c9c" text-anchor="start">Overlapped CPU exposure metering (0s wait),</text>
+<text x="504.0" y="373.0" font-size="12.5" font-weight="400" fill="#9c9c9c" text-anchor="start">102 checks and 24-slice 1,800-frame sweep.</text>
+<text x="504.0" y="392.0" font-size="12" font-weight="400" fill="#9c9c9c" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">meter.sh · checks/audit.py</text>
 <path d="M440.0 290.0 L440.0 300.0 L227.0 300.0 L227.0 310.0" fill="none" stroke="#474f5c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M227.0 310.0 L223.0 303.0 L231.0 303.0 Z" fill="#474f5c"/>
 <path d="M227.0 410.0 L227.0 420.0 L440.0 420.0" fill="none" stroke="#474f5c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>

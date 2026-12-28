@@ -101,7 +101,7 @@ def channel_letters(g, name, z0, d, k=1.0, at=(0, 0), M_=None, slim=False):
         rad = t["r"] * min(1, k * 1.05)
         rad, n = (max(.0042, rad * .82), 7) if slim else (max(.0060, rad * .94), 12)      # never under 12 mm of glass: less is thinner than a pixel at Shot 04. Twelve sides turn 30 degrees each, under the 35 at which mesh() cuts facets
         up = .0075 if slim else max(.0075, rad + .0006)       # its back clears the acrylic
-        g.tube([(x, y, z0 + d + up) for x, y in q], rad, M("neon_red_sea" if name == "seafood" and t["c"] == "red" else "neon_" + t["c"]), n, closed=True, M=M_)
+        g.tube([(x, y, z0 + d + up) for x, y in q], rad, M("neon_" + t["c"]), n, closed=True, M=M_)
 
 
 def sign(name, depth=.26, double=False, casing="steel_case", tubes=True, back=True, slim=False):
@@ -194,7 +194,7 @@ def glasswork(g, s, w, h):
             g.lathe([(.0065, .0), (.0120, .005), (.0128, .034), (.0060, .046)], bk, 12, T(x, y, .048) @ Rx(180))
 
 
-REGAS = {"neon_red": "neon_red_new", "neon_red_sea": "neon_red_new", "neon_green": "neon_green_new", "neon_green_gourd": "neon_green_new", "neon_gold": "neon_gold_new"}
+REGAS = {"neon_red": "neon_red_new", "neon_green": "neon_green_new", "neon_green_gourd": "neon_green_new", "neon_gold": "neon_gold_new"}
 
 
 def regas(me, name, swap=None):

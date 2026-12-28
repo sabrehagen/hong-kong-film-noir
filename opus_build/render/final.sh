@@ -31,13 +31,13 @@ if [ "$MODE" = --cpu ]; then export CUDA_VISIBLE_DEVICES=""; elif [ -e publish/.
 exec 9>"publish/.final.lock"; flock -n 9 || { echo "another final.sh is running"; exit 3; }
 find "${X:?}" "${MV:?}" -name '.f*.tmp.exr' -type f -delete; find "${X:?}" "${MV:?}" -name '.claim.*' -type f -delete      # leftovers of an interrupted run (we hold the lock)
 rm -f "${S:?}"/.ab_sheet.png "${S:?}"/*.jpg "${S:?}"/*.png "${S:?}"/*.npy "${S:?}"/*.json "${S:?}"/*.mp4 "${MV:?}"/*/*.jpg       # derived files never outlive a round
-rm -f publish/.ready.* publish/.meter.*.tmp.exr publish/.bounce.* publish/.proof.*.log; READY=publish/.ready.$$            # stale handshakes of killed runs go first (we hold the lock)
-JOBS_=()
+rm -f publish/.ready.* publish/.meter.*.tmp.exr publish/.meter.*.log publish/.meter.part*.json publish/.bounce.* publish/.proof.*.log; READY=publish/.ready.$$            # stale handshakes of killed runs go first (we hold the lock)
+JOBS_=(); BG_=()
 fell() { local c; for c in $(pgrep -P "$1"); do fell "$c"; done; kill "$1" 2>/dev/null; }      # a job and everything it started
 finish() {                                                    # whatever happens: the first failing status is the script's status, no job and no handshake file survives
   local rc=$?; trap - EXIT; set +e
   if [ $rc -ne 0 ]; then touch "$READY.failed"; for j in "${JOBS_[@]}"; do fell "$j"; done; wait 2>/dev/null; fi
-  rm -f publish/.ready.* publish/.bounce.* publish/.proof.*.log; rm -rf "${S:?}/.presharp"; unclaim
+  rm -f publish/.ready.* publish/.bounce.* publish/.proof.*.log publish/.meter.*.tmp.exr publish/.meter.*.log publish/.meter.part*.json; rm -rf "${S:?}/.presharp"; unclaim
   exit $rc
 }
 trap finish EXIT; trap 'exit 130' INT; trap 'exit 143' TERM
@@ -45,7 +45,7 @@ if [ "$MODE" = --gate ]; then VRAM_TTL=${VRAM_TTL:-21600}; else VRAM_TTL=${VRAM_
 . render/vram.sh
 lap() { printf '[time] %-34s %4ds\n' "$1" $(($(date +%s) - T0)); }
 stage() { "$BLENDER_BIN" -t "${BLENDER_THREADS:-24}" -b --factory-startup --python-exit-code 1 -P "$@"; }
-gradeall() { find "$1" -maxdepth 1 -name 'f*.exr' -o -maxdepth 1 -name 'proof*.exr' | sort | xargs -P 8 -n "$2" sh -c '"$BPY" post/grade.py "$0" "$@"' "$3"; }
+gradeall() { find "$1" -maxdepth 1 -name 'f*.exr' -o -maxdepth 1 -name 'proof*.exr' | sort | xargs -P "${GRADE_WORKERS:-32}" -n "$2" sh -c '"$BPY" post/grade.py "$0" "$@"' "$3"; }
 rooms() { mv "$1/f0078_dev.jpg" "$1/i01_living.jpg"; mv "$1/f0355_dev.jpg" "$1/i02_kitchenette.jpg"; mv "$1/f0420_dev.jpg" "$1/i03_hallway.jpg"; mv "$1/f0470_dev.jpg" "$1/i04_threshold.jpg"; }      # the four interiors go by name
 presharp() {                                                  # the ten stills once more without the acutance the grade adds, measured and thrown away: the texture the render really has goes on record beside the texture of the finished picture
   local d=$S/.presharp rc=0
@@ -107,9 +107,9 @@ proof_and_bounce() {                                          # shard the 10 bou
         CUDA_VISIBLE_DEVICES=$g stage render/bounce.py -- "$S/bounce.json" --run "$run" > "publish/.bounce.$run.g$g.log" 2>&1 & p+=($!)
       fi
     done
-    JOBS_=("$AUD" "${p[@]}")
+    JOBS_=("${BG_[@]}" "${p[@]}")
     for pid in "${p[@]}"; do wait "$pid" || rc=1; done
-    JOBS_=("$AUD")
+    JOBS_=("${BG_[@]}")
     [ -s "$S/.proof.log" ] && cat "$S/.proof.log"
   fi
   if [ $rc -ne 0 ]; then
@@ -120,13 +120,25 @@ proof_and_bounce() {                                          # shard the 10 bou
   "$HOST" render/bounce.py "$S/bounce.json" --merge "$run" || { rm -f publish/.bounce."$run".*; return 1; }
   rm -f publish/.bounce."$run".*
 }
-JOBS_=("$AUD")
+BG_=("$AUD"); JOBS_=("${BG_[@]}")
 sound() { kill -0 "$AUD" 2>/dev/null || { echo "[final] the audit stopped early: no more GPU time is spent"; cat "$S/.audit.log" | tail -n 30; exit 1; }; }
+METER_PID=""
+if [ "${HK_METER_OVERLAP:-1}" = "1" ] && [ "${METER_DEVICE:-CPU}" = "CPU" ]; then
+  ( HK_DEVICE=CPU CUDA_VISIBLE_DEVICES="" render/meter.sh > "$S/.meter.log" 2>&1 ) & METER_PID=$!
+  BG_=("$AUD" "$METER_PID"); JOBS_=("${BG_[@]}")
+fi
 claim || exit 3                                               # one reservation from here to the last GPU stage (including --gate), held through every retry
-retry render/meter.sh > "$S/.meter.log" 2>&1 || { cat "$S/.meter.log"; exit 1; }; cat "$S/.meter.log"; sound; lap metering
-retry render/shoot.sh "$X" 470,420,355,78,1150,1260,540,1060,744,906; sound; lap "ten stills"      # longest-job-first: 512 spp indoors first, quickest exterior shots at the tail
+if [ -z "$METER_PID" ]; then
+  retry render/meter.sh > "$S/.meter.log" 2>&1 || { cat "$S/.meter.log"; exit 1; }; cat "$S/.meter.log"; sound; lap metering
+fi
+retry render/shoot.sh "$X" 470,420,355,78,1150,1260,540,1060,744,906; sound; lap "ten stills"      # longest-job-first: indoors first, quickest exterior shots at the tail
 retry proof_and_bounce; lap "sign rear + bounce"              # sign-rear proof alongside sharded 20-frame bounce across all ready GPUs
-gradeall "$X" 2 "$S"                                          # decodes every EXR via OpenImageIO, raises on corrupt/NaN
+if [ -n "$METER_PID" ]; then
+  wait "$METER_PID" || { cat "$S/.meter.log"; exit 1; }
+  cat "$S/.meter.log"; sound; lap "metering (overlapped CPU)"
+  METER_PID=""; BG_=("$AUD"); JOBS_=("${BG_[@]}")
+fi
+gradeall "$X" 1 "$S"                                          # decodes every EXR via OpenImageIO, raises on corrupt/NaN
 mv "$S/proof_seafood_rear_dev.jpg" "$S/proof_seafood_rear.jpg"
 rooms "$S"; lap grade
 optics() { local g; g=$(roomiest); wait_vram "$g" && CUDA_VISIBLE_DEVICES=$g stage checks/optics_ab.py -- "$X" "$S" 2>&1 | grep -E "\[ab\] (ext|dist|clos)"; }
@@ -140,7 +152,7 @@ presharp; lap "texture before sharpening"
 "$HOST" checks/report.py "$S"
 "$HOST" core/timeline.py "$S/camera_timeline.json"; lap report
 if [ "$MODE" = --gate ]; then                                # CPU-only film grade, clip cuts and motion proof (cards already released)
-  gradeall "$MV/film" 40 "$MV/film" >/dev/null
+  gradeall "$MV/film" 24 "$MV/film" >/dev/null
   cutf() { ffmpeg -y -loglevel error -framerate 30 -start_number "$2" -i "$MV/film/f%04d_dev.jpg" -frames:v "$3" -c:v libx264 -crf 17 -pix_fmt yuv420p -movflags +faststart "$S/$1_motion.mp4"; }
   cutf film 1 1800; cutf doorway 410 151; cutf lookdown 632 237
   "$HOST" checks/motion.py "$S/motion.json" "$MV/film=1-1800" "$MV/film=burst:906,1060,1150,1260"; lap "motion proof"

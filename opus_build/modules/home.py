@@ -67,7 +67,7 @@ def filament_bulb(g, m, mat="bulb"):
     """A clear tungsten lamp, 56 mm across, hanging cap up at m: the filament burns out to a white heart that stops short of the glass, its light runs down the pinch in amber, and the envelope is only a rim
     and two glints. A solid lit pear reads as a hole cut in the picture."""
     g.lathe([(.0132, .038), (.0134, .030), (.0168, .018), (.0228, .005), (.0270, -.008), (.0284, -.019), (.0266, -.031), (.0208, -.041), (.0115, -.0465), (.0001, -.0480)], M("win_clear"), 28, m)
-    g.lathe([(.0001, .0055), (.0072, .0040), (.0138, -.0045), (.0172, -.0160), (.0158, -.0270), (.0098, -.0345), (.0001, -.0370)], M(mat), 20, m)
+    g.lathe([(.0001, .0055), (.0098, .0040), (.0189, -.0045), (.0235, -.0160), (.0216, -.0270), (.0134, -.0345), (.0001, -.0370)], M(mat), 24, m)      # 47 mm of glare inside 57 mm of glass: more than 4 mm of clear rim all round
     g.lathe([(.0040, .0370), (.0046, .0200), (.0074, .0085), (.0050, .0050)], M("shade_globe"), 14, m)
     g.lathe([(.0138, .0350), (.0146, .0385), (.0138, .0415), (.0146, .0450), (.0138, .0480), (.0144, .0520)], M("brass_dull"), 18, m)
     g.lathe([(.0212, .0490), (.0222, .0520), (.0196, .0580), (.0188, .0880), (.0130, .0945), (.0102, .1060), (.0001, .1070)], M("black_plastic"), 18, m)
@@ -78,8 +78,8 @@ def gooseneck():
     m = M("bronze_dark")
     g.lathe([(.05, 0), (.045, .014), (.02, .02)], m, 18, T(0, 0, .16) @ Rx(90))
     g.tube([(0, 0, .16), (0, -.12, .20), (0, -.22, .18), (0, -.26, .10), (0, -.26, .05)], .010, m, 8)
-    g.lathe([(.020, .07), (.035, .055), (.05, .030), (.115, -.012), (.120, -.022), (.112, -.018), (.045, .020)], m, 30, T(0, -.26, 0))
-    filament_bulb(g, T(0, -.26, -.0515) @ S(1.26))
+    g.lathe([(.020, .078), (.035, .063), (.05, .036), (.112, -.008), (.119, -.021), (.121, -.034), (.113, -.031), (.108, -.016), (.045, .026)], m, 30, T(0, -.26, 0))      # a deep skirt: it throws its light on the number and the steps and keeps it off the wall above
+    filament_bulb(g, T(0, -.26, -.0435) @ S(1.26))
     return g
 
 
@@ -91,7 +91,7 @@ def spall_panel(g):
     """Facade patch where the mosaic has blown. Tiles go one by one, some only in
     half; a crumbling skirt of render and mortar slopes back to the brickwork, which
     is a 3.5 mm height field: worn bricks each set at its own depth and tilt, some with the face
-    blown off, joints raked a finger's width deep, smeared cement."""
+    blown off, joints raked half a dozen millimetres deep, smeared cement."""
     from mathutils import noise
     x0, z0, x1, z1 = SPALL
     nx, nz = round((x1 - x0) / TILE), round((z1 - z0) / TILE)
@@ -154,7 +154,7 @@ def spall_panel(g):
             face = .0175 + .0085 * (die[0] - .5) + .0070 * (die[1] - .5) * (u - .5) + .0045 * (die[2] - .5) * (v - .5) + .0021 * nn(x, z, 42, 5) + .0026 * abs(nn(x, z, 95, 17))
             if die[3] > .66:                                  # this one has lost its face to the frost: a ragged step down into the soft red inside
                 face += .0065 * min(1, max(0, (nn(x, z, 17, 40 + row) + .30) / .10)) + .0016 * nn(x, z, 60, 23)
-            rake = .0345 + .0032 * nn(x, z, 28, 5) + .0018 * nn(x, z, 88, 7)      # pointing washed out, sand in what is left of it
+            rake = .0235 + .0032 * nn(x, z, 28, 5) + .0018 * nn(x, z, 88, 7)      # pointing washed out, sand in what is left of it
             y_b = rake + (face - rake) * brick
             y_r = .0095 + .0035 * nn(x, z, 26, 8) + .0014 * nn(x, z, 90, 9)
             t = min(1, max(0, (.90 + .16 * nn(x, z, 24, 21) - F[i, j]) / .13))      # ragged render line
@@ -196,11 +196,11 @@ def street_neon(coll):
     # what is left of two shop signs across the road once pebbled glass has had them: stacked strokes of unequal strength, a loose
     # smear of each colour and a little lamp amber low down, never one round spot
     rr = random.Random(17)
-    for cx, cz, w, h_, n, hot, dim in ((-1.38, 2.94, .30, .54, 9, "pane_red", "pane_red_dim"), (-2.91, 1.50, .24, .40, 6, "pane_green", "pane_green_dim")):
+    for cx, cz, w, h_, n, hot, dim in ((-1.38, 2.94, .22, .40, 9, "pane_red", "pane_red_dim"), (-2.90, 1.42, .15, .26, 6, "pane_green", "pane_green_dim")):
         for i in range(n):
             z = cz + h_ * ((i + .5) / n - .5) + rr.uniform(-.03, .03)
             l, x_, tl = w * rr.uniform(.18, .52), cx + rr.uniform(-.34, .34) * w, rr.uniform(-.35, .35)
-            g.tube([(x_ - l / 2, y - .09, z - tl * l / 2), (x_ + l / 2, y - .09, z + tl * l / 2)], .045, M(hot if i % 3 != 0 else dim), 7)      # already as soft as the pane makes them: fat and dim, so few rays are wasted
+            g.tube([(x_ - l / 2, y - .09, z - tl * l / 2), (x_ + l / 2, y - .09, z + tl * l / 2)], .032, M(hot if i % 3 != 0 else dim), 7)      # already as soft as the pane makes them: fat and dim, so few rays are wasted
         g.tube([(cx + w * .55, y - .09, cz - h_ * .7), (cx + w * .50, y - .09, cz + h_ * .5)], .007, M(dim), 7)
     for x_, z in ((-2.35, .62), (-1.95, .80), (-2.75, .70)):
         g.tube([(x_, y - .09, z), (x_ + .16, y - .09, z + .02)], .035, M("pane_amber"), 6)
@@ -253,9 +253,9 @@ def foot(g, run, h, w, seed, M_=None, z0=0.0, lost=False, cement=True):
                     g.quad((a + e, -.0011, c + e), (a + TILE - e, -.0011, c + e), (a + TILE - e, -.0011, c + TILE - e), (a + e, -.0011, c + TILE - e), M("spall_edge" if (i * 7 + j * 3) % 5 < 2 else "joint_silt"), M=M_)
 
 
-def worn_top(g, x0, x1, y0, y1, z, seed, deep, level, step=.012, tracks=(), cracks=(), wet=lambda x, y: True):
-    """The upper face of a stone that has been walked on for sixty years, laid over its square core: hollowed along `tracks` (x, half width), pitted, cracked, with rain standing up to `level` where
-    `wet` allows. Nothing of it rises above z."""
+def worn_top(g, x0, x1, y0, y1, z, seed, deep, step=.012, tracks=(), cracks=()):
+    """The upper face of a stone that has been walked on for sixty years, laid over its square core: hollowed along `tracks` (x, half width), pitted, cracked. Nothing of it rises above z. The rain standing
+    on it is a coat of the stone's own shader (core/mats.py step_stone): a separate sheet of water throws a hard black shadow of its outline on what lies under it."""
     from mathutils import noise
     nn = lambda x, y, k, s_: noise.noise(Vector((x * k, y * k, seed * 1.9 + s_)))
     xs, ys = np.linspace(x0, x1, int((x1 - x0) / step) + 1), np.linspace(y0, y1, max(3, int((y1 - y0) / step) + 1))
@@ -274,10 +274,6 @@ def worn_top(g, x0, x1, y0, y1, z, seed, deep, level, step=.012, tracks=(), crac
             H[i, j] = z - deep * min(1.0, max(.0, h))
     X_, Y_ = np.meshgrid(xs, ys, indexing="ij")
     g.grid(np.stack([X_, Y_, H], -1), M("step_stone"))
-    lv = z - deep * level
-    low = (H < lv) & np.array([[bool(wet(x, y)) for y in ys] for x in xs])
-    q = np.pad(low, 1); low = q[1:-1, 1:-1] | q[2:, 1:-1] | q[:-2, 1:-1] | q[1:-1, 2:] | q[1:-1, :-2]
-    g.grid(np.stack([X_, Y_, np.full_like(H, lv)], -1), M("water"), mask=low[:-1, :-1] & low[1:, :-1] & low[:-1, 1:] & low[1:, 1:])
 
 
 def pipe_foot(g, x, rr):
@@ -355,7 +351,7 @@ def frontage(coll, parts):
             z, d = HZ * (3 - i) / 3, .30 * (i + 1)
             g.box(((a + b) / 2, -d / 2 + .02, z / 2 - .004), (b - a, d + .04, z), st, bev=.012)
             g.worn_block(((a + b) / 2, -d + .010, z - .024), (b - a + .008, .06, .048), st, seed=i + int(a * 10), r0=.007, r1=.022, step=.012)
-            worn_top(g, a + .003, b - .003, -d + .036, -d + .317 if i == 0 else -d + .279, z - .0014, 31 + i + int(a * 10), .0024, .52, tracks=[(q, .16) for q in (-.62, -.28, .52, .86) if a < q < b])      # the nosing stands a hair proud of the tread behind it and keeps the rain there
+            worn_top(g, a + .003, b - .003, -d + .036, -d + .317 if i == 0 else -d + .279, z - .0014, 31 + i + int(a * 10), .0024, tracks=[(q, .16) for q in (-.62, -.28, .52, .86) if a < q < b])      # the nosing stands a hair proud of the tread behind it and keeps the rain there
 
     def rail(g, x):                                           # tube handrail
         rb = M("rail_black")
@@ -366,8 +362,7 @@ def frontage(coll, parts):
     g = Geo()
     flight(g, xa, xs)
     g.box(((XL + XR) / 2, (PD + .05 - .030) / 2, HZ - .0630), (XL - XR, PD + .08, .1140), st, bev=.004)
-    worn_top(g, XR + .001, XL - .001, -.029, PD + .040, HZ - .0006, 7, .0052, .50, .008, ((-.34, .22), (.16, .16), (-.86, .14)), (((-1.40, .21), (-1.12, .17), (-.90, .20), (-.71, .12), (-.52, .14), (-.40, -.03)), ((.34, .41), (.41, .27), (.37, .15), (.52, .06), (.58, -.03))),
-             lambda x, y: y < .150 + .055 * math.sin(3.1 * x + 1) + .030 * math.sin(11 * x))      # the threshold: sixty years of soles, cracked across twice, wet as far as the rain is carried in
+    worn_top(g, XR + .001, XL - .001, -.029, PD + .040, HZ - .0006, 7, .0052, .008, ((-.34, .22), (.16, .16), (-.86, .14)), (((-1.40, .21), (-1.12, .17), (-.90, .20), (-.71, .12), (-.52, .14), (-.40, -.03)), ((.34, .41), (.41, .27), (.37, .15), (.52, .06), (.58, -.03))))      # the threshold: sixty years of soles, cracked across twice
     g.obj("HOME_steps", coll, HM)
     g = Geo(); rail(g, xa + .075); g.obj("HOME_handrails", coll, HM)
     g = Geo(); flight(g, xs, xb); rail(g, xb - .075)
@@ -486,7 +481,7 @@ def leaf_mesh(w):
     only the rim lock plate and hinges (the camera never shows anyone touching it)."""
     g = Geo()
     h, t = DH - .06, .046
-    d, fr, br = M("door_green" if w > 1 else "door_green_p"), M("frame_green"), M("brass_aged")
+    d, fr, br = M("door_green" if w > 1 else "door_green_p"), M("frame_green"), M("brass_bright")
     st, z0, z1 = .125, 1.16, h - .16
     for x in (st / 2, w - st / 2):
         g.box((x, 0, h / 2), (st, t, h), d, bev=.004)
@@ -510,7 +505,7 @@ def leaf_mesh(w):
             xx = c_ + sl * zz + .0011 * np.where(np.arange(len(zz)) % 2, 1, -1) + .0012 * np.sin(zz * 21 + n_ * 1.7)
             ok = (xx > a + .001) & (xx < b - .001)
             if ok.sum() > 2:
-                g.tube([(x_, .0022 if sl > 0 else .0011, z_) for x_, z_ in zip(xx[ok], zz[ok])], .00085, wi, 5, caps=False)
+                g.tube([(x_, .0019 if sl > 0 else .0008, z_) for x_, z_ in zip(xx[ok], zz[ok])], .00115, wi, 5, caps=False)      # .45 mm of glass left over the outer strand
             c_ += .062; n_ += 1
     for s_ in (-1, 1):                                        # rim lock: a cast case gone brown, a pressed plate let into it, four slotted screws, the keyhole and the night latch worn bright by sixty years of keys
         x, y, rb = w - .062, s_ * t / 2, M("brass")

@@ -194,6 +194,25 @@ def hang(coll, name, me, loc, face, wall_y=None, w=1.0, h=1.0, dbl=True, k=1.0, 
     return o
 
 
+def strip_lamp(coll, name, o, h, x, y, L=.60):
+    """A two-foot cool-white tube over the face of a painted box, on two straps hooked over its top edge: housing behind the glass, lamp-holders, a flex back into the case.
+    `y`: height of the tube in the sign's own frame, clear of the lettering; nothing of it touches the face or the lattice behind the top edge."""
+    g = Geo()
+    sc, al = M("steel_case"), M("alu")
+    g.box((x, y + .012, .052), (L + .080, .048, .030), sc, bev=.004)
+    g.cyl((x - L / 2, y, .088), (x + L / 2, y, .088), .013, M("tube_cool"), 12)
+    for sx in (-1, 1):
+        g.cyl((x + sx * (L / 2 - .016), y, .088), (x + sx * (L / 2 + .002), y, .088), .0138, al, 12)
+        g.box((x + sx * (L / 2 + .012), y + .002, .082), (.018, .034, .046), sc, bev=.003)
+        xx, top = x + sx * L * .33, h / 2 + .008
+        g.box((xx, top, .012), (.024, .005, .104), sc)
+        g.box((xx, (top + y + .030) / 2, .0615), (.024, top - y - .030 + .005, .005), sc)
+    e = x + L / 2 + .040
+    g.tube([(e - .012, y + .014, .052), (e + .035, y + .030, .050), (e + .050, h / 2 - .02, .040), (e + .048, h / 2 + .012, .010), (e + .045, h / 2 + .012, -.040)], .0045, M("cable"), 6)
+    return g.obj("LAMP_" + name, coll, o.matrix_world.copy())
+
+
+STRIPS = {"bank_v": (-.02, .865), "mingwah_l": (.03, .425)}      # x and y of the tube on its box, metres from the middle of the face
 FACES = []                                                    # lettered faces the Shot 03 look-up has to read
 
 
@@ -233,7 +252,9 @@ def build(coll):
         p = solve(906, px, py, 1, y)
         s = spec(n)
         k = .88 if n == "kamwah_big" else 1
-        lettered(hang(coll, n, me(n, .30), p, face, YF, s["w"], s["h"], dbl=s["h"] < 1.5, k=k), s["w"], s["h"])
+        o = lettered(hang(coll, n, me(n, .30), p, face, YF, s["w"], s["h"], dbl=s["h"] < 1.5, k=k), s["w"], s["h"])
+        if n in STRIPS:
+            strip_lamp(coll, n, o, s["h"], *STRIPS[n])
     hang(coll, "ice_l", me("ice_l", .28), (-4.45, 12.5, 6.68), -68, YF, 1.75, 1.0)      # above the Shot 01/04 frame line
     p = solve(906, 760, 268, 1, 11.9)
     lettered(hang(coll, "pawn_coin", coin().mesh("pawn_coin", 35), p, -92, YF, 1.5, 1.5), 1.4, 1.4)
@@ -288,7 +309,7 @@ def build(coll):
     g.obj("GANTRY", coll)
     for n, x, z, k in (("kamwah05", -2.10, 9.30, .70), ("siumei05", 1.35, 9.20, .74)):
         o = place(regas(sign(n, .24, slim=True).mesh("sign_" + n, 35), f"sign_{n}_new"), "SIGN_gantry_" + n, coll, (x, 8.25, z), -90); o.matrix_world = o.matrix_world @ S(k)
-    green = {"neon_red": "neon_green", "neon_red_sea": "neon_green", "letter_ngaap": "letter_green_side", "letter_red_side": "letter_green_side"}      # this one is green throughout: red strokes inside the green border turned its pool in the gutter orange
+    green = {"neon_red": "neon_green", "letter_ngaap": "letter_green_side", "letter_red_side": "letter_green_side"}      # this one is green throughout: red strokes inside the green border turned its pool in the gutter orange
     place(regas(parts.get("gourd_g", lambda: gourd(1.0, "neon_green", slim=True).mesh("pawn_gantry", 35)), "pawn_gantry_new", swap=green), "SIGN_gantry_pawn", coll, (3.55, 8.10, 9.15), -90)
     # --- receding corridor and lane signage (shared meshes): depth sparkle and wet-road streaks
     r = random.Random(41)
