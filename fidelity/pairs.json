@@ -1,0 +1,306 @@
+{
+  "project": "hong-kong-film-noir",
+  "framing": "equivalent",
+  "pairs": [
+    {
+      "id": "shot01",
+      "frame": 540,
+      "gold": "docs/references/hk_v2/01_hk_v2_doorway_reveal.png",
+      "render": "opus_build/stills/r16/f0540_dev.jpg",
+      "prev": null,
+      "regions": [
+        {
+          "name": "taxi_nose_plate",
+          "role": "hero",
+          "gold": [0.3996, 0.5983, 0.6304, 0.8974],
+          "render": [0.4635, 0.6019, 0.6635, 0.8611]
+        },
+        {
+          "name": "wet_road_left",
+          "role": "hero",
+          "gold": [0.1700, 0.6600, 0.4200, 0.8600],
+          "render": [0.1700, 0.6600, 0.4200, 0.8600]
+        },
+        {
+          "name": "hero_sign_seafood",
+          "role": "hero",
+          "gold": [0.6773, 0.0246, 0.9008, 0.1870],
+          "render": [0.6339, 0.1065, 0.8349, 0.2704]
+        },
+        {
+          "name": "hawker_stall_left",
+          "role": "secondary",
+          "gold": [0.1200, 0.4200, 0.4200, 0.7400],
+          "render": [0.1900, 0.4300, 0.4200, 0.6500]
+        }
+      ]
+    },
+    {
+      "id": "shot02",
+      "frame": 744,
+      "gold": "docs/references/hk_v2/02_hk_v2_pavement_shoes.png",
+      "render": "opus_build/stills/r16/f0744_dev.jpg",
+      "prev": null,
+      "regions": [
+        {
+          "name": "pants_and_boots",
+          "role": "hero",
+          "gold": [0.3924, 0.5726, 0.6232, 0.8718],
+          "render": [0.3927, 0.5722, 0.5927, 0.8315]
+        },
+        {
+          "name": "pavers_and_kerb",
+          "role": "hero",
+          "gold": [0.1232, 0.3868, 0.3540, 0.6859],
+          "render": [0.1229, 0.3870, 0.3229, 0.6463]
+        },
+        {
+          "name": "wet_gutter_top",
+          "role": "hero",
+          "gold": [0.3200, 0.0000, 1.0000, 0.2700],
+          "render": [0.3200, 0.0000, 1.0000, 0.2700]
+        }
+      ]
+    },
+    {
+      "id": "shot03",
+      "frame": 906,
+      "gold": "docs/references/hk_v2/03_hk_v2_overhead_canopy.png",
+      "render": "opus_build/stills/r16/f0906_dev.jpg",
+      "prev": null,
+      "regions": [
+        {
+          "name": "wall_behind_neon",
+          "role": "secondary",
+          "gold": [0.6647, 0.1090, 0.8954, 0.4081],
+          "render": [0.6646, 0.1093, 0.8646, 0.3685]
+        },
+        {
+          "name": "sign_backing_hero",
+          "role": "hero",
+          "gold": [0.6671, 0.6517, 0.8978, 0.9509],
+          "render": [0.6667, 0.6528, 0.8667, 0.9120]
+        },
+        {
+          "name": "hero_sign_strokes",
+          "role": "hero",
+          "gold": [0.5331, 0.5737, 0.9591, 0.9615],
+          "render": [0.5104, 0.6667, 0.8365, 0.9259]
+        },
+        {
+          "name": "pawn_coin_gourd",
+          "role": "hero",
+          "gold": [0.3726, 0.3350, 0.5150, 0.7479],
+          "render": [0.3958, 0.2150, 0.5100, 0.5450]
+        }
+      ]
+    },
+    {
+      "id": "shot04",
+      "frame": 1060,
+      "gold": "docs/references/hk_v2/04_hk_v2_street_panorama.png",
+      "render": "opus_build/stills/r16/f1060_dev.jpg",
+      "prev": null,
+      "regions": [
+        {
+          "name": "wet_road_strip",
+          "role": "hero",
+          "gold": [0.0000, 0.8400, 1.0000, 1.0000],
+          "render": [0.0000, 0.8400, 1.0000, 1.0000]
+        },
+        {
+          "name": "taxi_side_profile",
+          "role": "hero",
+          "gold": [0.4300, 0.5000, 0.9600, 0.8600],
+          "render": [0.4000, 0.5400, 0.9700, 0.8800]
+        },
+        {
+          "name": "hero_sign_seafood",
+          "role": "hero",
+          "gold": [0.5986, 0.0278, 0.7782, 0.3098],
+          "render": [0.6135, 0.0639, 0.8750, 0.2657]
+        },
+        {
+          "name": "hawker_stall_crowd",
+          "role": "secondary",
+          "gold": [0.0200, 0.4700, 0.3500, 0.8200],
+          "render": [0.0200, 0.4600, 0.3100, 0.7700]
+        }
+      ]
+    },
+    {
+      "id": "shot05",
+      "frame": 1150,
+      "gold": "docs/references/hk_v2/05_hk_v2_street_corridor.png",
+      "render": "opus_build/stills/r16/f1150_dev.jpg",
+      "prev": null,
+      "regions": [
+        {
+          "name": "hawker_steam_capes",
+          "role": "hero",
+          "gold": [0.7692, 0.3494, 1.0000, 0.6485],
+          "render": [0.8000, 0.4056, 1.0000, 0.6648]
+        },
+        {
+          "name": "street_canyon",
+          "role": "secondary",
+          "gold": [0.4237, 0.2201, 0.6544, 0.5192],
+          "render": [0.4240, 0.2204, 0.6240, 0.4796]
+        },
+        {
+          "name": "wet_road_corridor",
+          "role": "hero",
+          "gold": [0.3600, 0.5600, 0.5000, 1.0000],
+          "render": [0.3600, 0.5600, 0.5000, 1.0000]
+        },
+        {
+          "name": "taxi_rear_cluster",
+          "role": "hero",
+          "gold": [0.0400, 0.5200, 0.3400, 0.9000],
+          "render": [0.0600, 0.5200, 0.3600, 0.9000]
+        }
+      ]
+    },
+    {
+      "id": "shot06",
+      "frame": 1260,
+      "gold": "docs/references/hk_v2/06_hk_v2_apartment_lookback.png",
+      "render": "opus_build/stills/r16/f1260_dev.jpg",
+      "prev": null,
+      "regions": [
+        {
+          "name": "broken_brick_spall",
+          "role": "hero",
+          "gold": [0.7392, 0.5940, 0.9699, 0.8932],
+          "render": [0.7812, 0.7222, 0.9812, 0.9815]
+        },
+        {
+          "name": "left_wet_road",
+          "role": "hero",
+          "gold": [0.0000, 0.6200, 0.0700, 0.8000],
+          "render": [0.0000, 0.6200, 0.0700, 0.8000]
+        },
+        {
+          "name": "green_mosaic_facade",
+          "role": "hero",
+          "gold": [0.4100, 0.0500, 0.7100, 0.6400],
+          "render": [0.4100, 0.1400, 0.7200, 0.6400]
+        },
+        {
+          "name": "forecourt_steps",
+          "role": "hero",
+          "gold": [0.2400, 0.7600, 0.7200, 0.9800],
+          "render": [0.2400, 0.7600, 0.7200, 0.9800]
+        }
+      ]
+    },
+    {
+      "id": "i01",
+      "frame": 78,
+      "gold": "docs/references/hk_interior_v1/01_interior_living_seated.png",
+      "render": "opus_build/stills/r16/i01_living.jpg",
+      "prev": null,
+      "regions": [
+        {
+          "name": "coffee_table",
+          "role": "hero",
+          "gold": [0.3413, 0.7009, 0.5721, 1.0000],
+          "render": [0.3021, 0.6019, 0.5021, 0.8611]
+        },
+        {
+          "name": "dining_nook",
+          "role": "hero",
+          "gold": [0.1532, 0.2564, 0.3840, 0.5556],
+          "render": [0.1615, 0.1759, 0.3615, 0.4352]
+        },
+        {
+          "name": "rainy_window_right",
+          "role": "secondary",
+          "gold": [0.7100, 0.1500, 1.0000, 0.5300],
+          "render": [0.7600, 0.1300, 0.9800, 0.4500]
+        }
+      ]
+    },
+    {
+      "id": "i02",
+      "frame": 355,
+      "gold": "docs/references/hk_interior_v1/02_interior_living_kitchenette.png",
+      "render": "opus_build/stills/r16/i02_kitchenette.jpg",
+      "prev": null,
+      "regions": [
+        {
+          "name": "kitchen_benchtop_locked",
+          "role": "locked",
+          "gold": [0.7680, 0.5716, 0.9988, 0.8707],
+          "render": [0.7682, 0.5713, 0.9682, 0.8306]
+        },
+        {
+          "name": "distant_door_glass",
+          "role": "hero",
+          "gold": [0.4531, 0.2671, 0.5228, 0.4509],
+          "render": [0.4167, 0.2722, 0.4917, 0.4389]
+        },
+        {
+          "name": "hallway_arch_floor",
+          "role": "secondary",
+          "gold": [0.3500, 0.6200, 0.6200, 0.9600],
+          "render": [0.3500, 0.6200, 0.6200, 0.9600]
+        }
+      ]
+    },
+    {
+      "id": "i03",
+      "frame": 420,
+      "gold": "docs/references/hk_interior_v1/03_interior_hallway_to_door.png",
+      "render": "opus_build/stills/r16/i03_hallway.jpg",
+      "prev": null,
+      "regions": [
+        {
+          "name": "wallpaper_wired_glass",
+          "role": "hero",
+          "gold": [0.2590, 0.2158, 0.4898, 0.5150],
+          "render": [0.2797, 0.2204, 0.4797, 0.4796]
+        },
+        {
+          "name": "door_wired_pane",
+          "role": "hero",
+          "gold": [0.4380, 0.1335, 0.5680, 0.4950],
+          "render": [0.4220, 0.1204, 0.5730, 0.4800]
+        },
+        {
+          "name": "lower_green_door",
+          "role": "hero",
+          "gold": [0.4200, 0.5400, 0.5800, 0.9000],
+          "render": [0.4200, 0.5400, 0.5800, 0.9000]
+        }
+      ]
+    },
+    {
+      "id": "i04",
+      "frame": 470,
+      "gold": "docs/references/hk_interior_v1/04_interior_doorway_threshold.png",
+      "render": "opus_build/stills/r16/i04_threshold.jpg",
+      "prev": null,
+      "regions": [
+        {
+          "name": "doorway_taxi_rain",
+          "role": "hero",
+          "gold": [0.3600, 0.3000, 0.7200, 0.7600],
+          "render": [0.3600, 0.3000, 0.7200, 0.7600]
+        },
+        {
+          "name": "threshold_slab_pavers",
+          "role": "hero",
+          "gold": [0.3400, 0.7800, 0.7800, 0.9800],
+          "render": [0.3400, 0.7800, 0.7800, 0.9800]
+        },
+        {
+          "name": "hero_sign_through_door",
+          "role": "hero",
+          "gold": [0.6300, 0.1450, 0.8150, 0.2700],
+          "render": [0.6050, 0.0300, 0.8050, 0.2050]
+        }
+      ]
+    }
+  ]
+}
