@@ -37,7 +37,7 @@ fell() { local c; for c in $(pgrep -P "$1"); do fell "$c"; done; kill "$1" 2>/de
 finish() {                                                    # whatever happens: the first failing status is the script's status, no job and no handshake file survives
   local rc=$?; trap - EXIT; set +e
   if [ $rc -ne 0 ]; then touch "$READY.failed"; for j in "${JOBS_[@]}"; do fell "$j"; done; wait 2>/dev/null; fi
-  rm -f publish/.ready.* publish/.bounce.* publish/.proof.*.log; unclaim
+  rm -f publish/.ready.* publish/.bounce.* publish/.proof.*.log; rm -rf "${S:?}/.presharp"; unclaim
   exit $rc
 }
 trap finish EXIT; trap 'exit 130' INT; trap 'exit 143' TERM
@@ -46,6 +46,15 @@ if [ "$MODE" = --gate ]; then VRAM_TTL=${VRAM_TTL:-21600}; else VRAM_TTL=${VRAM_
 lap() { printf '[time] %-34s %4ds\n' "$1" $(($(date +%s) - T0)); }
 stage() { "$BLENDER_BIN" -t "${BLENDER_THREADS:-24}" -b --factory-startup --python-exit-code 1 -P "$@"; }
 gradeall() { find "$1" -maxdepth 1 -name 'f*.exr' -o -maxdepth 1 -name 'proof*.exr' | sort | xargs -P 8 -n "$2" sh -c '"$BPY" post/grade.py "$0" "$@"' "$3"; }
+rooms() { mv "$1/f0078_dev.jpg" "$1/i01_living.jpg"; mv "$1/f0355_dev.jpg" "$1/i02_kitchenette.jpg"; mv "$1/f0420_dev.jpg" "$1/i03_hallway.jpg"; mv "$1/f0470_dev.jpg" "$1/i04_threshold.jpg"; }      # the four interiors go by name
+presharp() {                                                  # the ten stills once more without the acutance the grade adds, measured and thrown away: the texture the render really has goes on record beside the texture of the finished picture
+  local d=$S/.presharp rc=0
+  rm -rf "${d:?}"; mkdir -p "$d"
+  find "$X" -maxdepth 1 -name 'f*.exr' | sort | xargs -P 10 -n 1 sh -c '"$BPY" post/grade.py "$0" "$1" --no-sharpen' "$d" >/dev/null || rc=$?
+  [ $rc -ne 0 ] || { rooms "$d" && "$HOST" checks/crops.py "$d" --presharp "$S/presharp_micro.json" --exr "$X"; } || rc=$?
+  rm -rf "${d:?}"
+  return $rc
+}
 art() {                                                       # repaint only when a source or a painted file no longer matches the last painting's checksums
   local n=$1 sum="publish/.$1.sum"; shift
   if [ -s "$sum" ] && sha256sum --check --status "$sum" 2>/dev/null; then echo "[art] $n unchanged"; return; fi
@@ -119,13 +128,14 @@ retry render/shoot.sh "$X" 470,420,355,78,1150,1260,540,1060,744,906; sound; lap
 retry proof_and_bounce; lap "sign rear + bounce"              # sign-rear proof alongside sharded 20-frame bounce across all ready GPUs
 gradeall "$X" 2 "$S"                                          # decodes every EXR via OpenImageIO, raises on corrupt/NaN
 mv "$S/proof_seafood_rear_dev.jpg" "$S/proof_seafood_rear.jpg"
-mv "$S/f0078_dev.jpg" "$S/i01_living.jpg"; mv "$S/f0355_dev.jpg" "$S/i02_kitchenette.jpg"; mv "$S/f0420_dev.jpg" "$S/i03_hallway.jpg"; mv "$S/f0470_dev.jpg" "$S/i04_threshold.jpg"; lap grade
+rooms "$S"; lap grade
 optics() { local g; g=$(roomiest); wait_vram "$g" && CUDA_VISIBLE_DEVICES=$g stage checks/optics_ab.py -- "$X" "$S" 2>&1 | grep -E "\[ab\] (ext|dist|clos)"; }
 retry optics; lap "optics A/B"
 if [ "$MODE" = --gate ]; then                                # stay under the same GPU reservation for the 1800-frame pass (no unclaim/re-claim thrash)
   mkdir -p "$MV/film"; retry render/shoot.sh "$MV/film" 1-1800 --res 854x480 --spp 48 > "$MV/film/clip.log" 2>&1; lap "1800 frames"
 fi
 unclaim                                                       # all GPU work is done: models may come back while CPU report, film grade and motion proofs run
+presharp; lap "texture before sharpening"
 "$BPY" checks/road.py "$S" "$X"
 "$HOST" checks/report.py "$S"
 "$HOST" core/timeline.py "$S/camera_timeline.json"; lap report

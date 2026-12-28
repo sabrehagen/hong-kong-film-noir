@@ -155,6 +155,12 @@ def make(name, s):
         img = img * (1 - m[..., None]) + col * m[..., None]
         if base == "clear":
             alpha = np.maximum(alpha, m)
+        if r.get("flush"):                                # green glass let into the board, lit from behind: no tube, no contour. The stroke map runs .50 at the rim to 1 over the gas (14 mm in), and under .45 outside, dying away over 22 mm of enamel (core/mats.py sign_board)
+            hard_e = (m > .5).astype(np.uint8)
+            d_in, d_out = (cv2.distanceTransform(q, cv2.DIST_L2, 5) / ppm for q in (hard_e, 1 - hard_e))
+            sub_core = hard_e * (.50 + .50 * np.clip(d_in / .014, 0, 1))
+            sub_halo = (1 - hard_e) * .45 * np.exp(-d_out / .022)
+            strokes = np.maximum(strokes, np.maximum(sub_core, sub_halo))
         if r["neon"]:                                     # distance to the nearest tube, for the falloff across the letter (core/mats.py channel letters)
             hard = (m > .5).astype(np.uint8)
             dist = cv2.distanceTransform(hard, cv2.DIST_L2, 5) / ppm

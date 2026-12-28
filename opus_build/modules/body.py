@@ -179,7 +179,8 @@ def denim(g, side):
     k = np.ones(5) / 5
     cx, cy = (np.convolve(np.pad(c, 2, "edge"), k, "valid") for c in (cx, cy))
     x, y = x - np.interp(h, b, cx), y - np.interp(h, b, cy)
-    want = lambda z: .0575 + .007 * np.exp(-((z - z0) / .07) ** 2) + .017 * np.minimum(1, (z - z0) / .22) + .010 * np.maximum(0, (z - .30) / .7) + .0105 * np.exp(-((z - KNEE) / .12) ** 2)
+    ankle = lambda z: (lambda t: t * t * (3 - 2 * t))(np.clip((.385 - z) / (.385 - z0 - .03), 0, 1))      # 0 from the calf up, 1 at the ankle: soaked cloth is taken in here, over the boot collar, and nowhere else
+    want = lambda z: .0575 + .007 * np.exp(-((z - z0) / .07) ** 2) + .017 * np.minimum(1, (z - z0) / .22) + .010 * np.maximum(0, (z - .30) / .7) + .0105 * np.exp(-((z - KNEE) / .12) ** 2) - .0092 * ankle(z)
     have = np.array([np.hypot(x[near(q)], y[near(q)] / 1.08).mean() for q in b])
     s = np.convolve(np.pad(want(np.interp(b, (0, .5, 1.0), (z0, KNEE, .985))) / have, 2, "edge"), k, "valid")
     s = np.interp(h, b, s)
@@ -191,9 +192,11 @@ def denim(g, side):
     dev = rr - base
     g_ = np.where(h > .72, 1.0, 2.1)
     rn = base + .022 * np.tanh(g_ * dev / .022)
+    up_ = z - z0                                              # and there it lies in small wet rolls, slack in front, where the hem has ridden up on the boot; the hem itself hangs flat
+    rn = rn + .0030 * np.exp(-((up_ - .058) / .030) ** 2) * (.62 + .38 * np.sin(a)) * (np.sin(up_ * 2 * np.pi / .029 + 1.5 * np.sin(a * 2 + side) + .7 * np.sin(a * 3 - 1.1 * side)) + .35 * np.sin(up_ * 2 * np.pi / .017 - 2.1 * np.sin(a + .6 * side)))
     x, y = x * rn / np.maximum(rr, 1e-6), y * rn / np.maximum(rr, 1e-6)
     t = (z - z0) / (z1 - z0)
-    yc = lambda z, t: .050 + .018 * t - (.058 if side < 0 else .010) * np.exp(-((z - z0) / .10) ** 2)      # the hem rides back on the ankle, clear of the laces
+    yc = lambda z, t: .050 + .018 * t - (.058 if side < 0 else .010) * np.exp(-((z - z0) / .10) ** 2) + (.0125 if side < 0 else .0085) * ankle(z)      # the hem rides back on the ankle, clear of the laces; what is taken in comes off the back and the sides
     P = np.column_stack([x, y + yc(z, t), z + .006 * np.sin(np.arctan2(y, x) * 2 + side) * (1 - t) ** 5])
     a = np.arctan2(P[:, 1] - yc(z, t), P[:, 0])
     # where the two legs were one garment the cut edges are laid down on the leg's own smooth shape, and a gusset lies just under them

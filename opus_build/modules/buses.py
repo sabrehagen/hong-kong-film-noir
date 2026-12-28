@@ -196,6 +196,16 @@ def minibus():
     seam = lambda pts: g.tube([(y, z, R(y, z) + .001) for y, z in pts], .0050, bk, 5, M=B)
     seam([(-.76, z) for z in np.linspace(.70, 2.18, 14)]); seam([(.76, z) for z in np.linspace(.70, 2.18, 14)]); seam([(y, .70) for y in np.linspace(-.76, .76, 14)]); seam([(-.05, z) for z in np.linspace(1.42, 2.08, 9)])
     g.box((-.05, 1.75, R(0, 1.75) - .001), (.060, .68, .012), cr, B, bev=.003)
+    on = lambda y, z, o: (y, z, R(y, z) + o)
+    g.tube([on(y, 2.168 - .030 * (abs(y) / .86) ** 6, .008) for y in np.linspace(-.86, .86, 25)], .0095, rd, 7, M=B)      # rain gutter across the back, over the rubber it was bedded in
+    g.tube([on(y, 2.154 - .030 * (abs(y) / .86) ** 6, .003) for y in np.linspace(-.86, .86, 25)], .0050, bk, 5, M=B)
+    g.lathe([(.024, -.004), (.024, .010), (.017, .016), (.0001, .018)], bk, 18, B @ T(*on(.16, 1.372, 0)))      # rear wiper at rest along the foot of the glass: boss, bent arm, blade in its spring frame
+    g.tube(rim_curve([on(.16, 1.372, .014), on(.10, 1.400, .026), on(-.06, 1.448, .024), on(-.20, 1.476, .017)], False, 2), .0055, bk, 6, M=B)
+    g.tube([on(y, 1.476 - .012 * (y + .20) ** 2, .012) for y in np.linspace(-.50, .10, 9)], .0050, bk, 5, M=B); g.tube([on(y, 1.470 - .012 * (y + .20) ** 2, .002) for y in np.linspace(-.52, .12, 9)], .0032, bk, 4, M=B)
+    kick = [[on(y, z, o) for z, o in ((.612, .0015), (.614, .0045), (.664, .0045), (.666, .0015))] for y in np.linspace(-.74, .74, 17)]
+    g.grid(kick, al, M=B)                                     # scuffed kick plate over the bumper, riveted on
+    for y in np.linspace(-.70, .70, 9):
+        g.lathe([(.0070, .0040), (.0055, .0068), (.0001, .0078)], al, 8, B @ T(*on(y, .639, 0)))
     g.box((0, 2.44, -.18), (1.34, .30, .42), rd, B, bev=.10); g.box((0, 2.445, .030), (1.12, .235, .022), bk, B, bev=.03)
     g.quad((-.53, 2.335, .0425), (.53, 2.335, .0425), (.53, 2.555, .0425), (-.53, 2.555, .0425), M("sg_bus_dest"), M=B)
     g.grid([[(y, z, R(y, z) + .0035) for z in (1.235, 1.352)] for y in np.linspace(-.84, .84, 15)], printed("bus_side")[0], M=B, uv=printed("bus_side", [[(i / 14, q) for q in (0, 1)] for i in range(15)])[1])

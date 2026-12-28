@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 286" width="880" height="286" role="img" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
-<title>Loop diagram: a round spec goes to the builder, then automated checks, then three blind judges, then the release gate. Failing a check returns to the builder. Scoring under 9.50 on either axis turns the judges' findings into the next spec. Passing leads to a full 1,800-frame render and a release.</title>
+<title>Loop diagram: a round spec goes to the builder, then 102 automated checks and 24 photometric gates, then three blind judges running order-swapped A/B and cross-review, then the release gate. Failing a check returns to the builder. Scoring under 9.50 on either axis turns the judges' findings into the next spec. Passing leads to a full 1,800-frame render and a release.</title>
 <rect width="880" height="286" fill="#ffffff"/>
 <text x="24.0" y="30.0" font-size="17" font-weight="600" fill="#191919" text-anchor="start">One round of the loop</text>
-<text x="24.0" y="52.0" font-size="13" font-weight="400" fill="#666666" text-anchor="start">One model builds. Three model families judge the result without seeing each other's scores.</text>
+<text x="24.0" y="52.0" font-size="13" font-weight="400" fill="#666666" text-anchor="start">One model builds. Three model families run blind A/B scoring and cross-review (visual-hill-climb).</text>
 <rect x="24.0" y="112.0" width="152.0" height="92.0" rx="10" fill="#f9f9f9" stroke="#e2e2e2"/>
 <text x="100.0" y="138.0" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Round spec</text>
 <text x="100.0" y="158.0" font-size="12" font-weight="400" fill="#666666" text-anchor="middle">Last round's findings</text>
@@ -15,15 +15,15 @@
 <path d="M192.0 158.0 L185.0 162.0 L185.0 154.0 Z" fill="#c2c2c2"/>
 <rect x="364.0" y="112.0" width="152.0" height="92.0" rx="10" fill="#f9f9f9" stroke="#e2e2e2"/>
 <text x="440.0" y="138.0" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Automated checks</text>
-<text x="440.0" y="158.0" font-size="12" font-weight="400" fill="#666666" text-anchor="middle">101 scene checks and</text>
+<text x="440.0" y="158.0" font-size="12" font-weight="400" fill="#666666" text-anchor="middle">102 scene checks and</text>
 <text x="440.0" y="174.0" font-size="12" font-weight="400" fill="#666666" text-anchor="middle">24 photometric gates</text>
 <path d="M348.0 158.0 L362.0 158.0" fill="none" stroke="#c2c2c2" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M362.0 158.0 L355.0 162.0 L355.0 154.0 Z" fill="#c2c2c2"/>
 <rect x="534.0" y="112.0" width="152.0" height="92.0" rx="10" fill="#f9f9f9" stroke="#e2e2e2"/>
 <text x="610.0" y="138.0" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Three blind judges</text>
-<text x="610.0" y="158.0" font-size="12" font-weight="400" fill="#666666" text-anchor="middle">GPT-6.3-Astra,</text>
-<text x="610.0" y="174.0" font-size="12" font-weight="400" fill="#666666" text-anchor="middle">Claude Opus 5.6,</text>
-<text x="610.0" y="190.0" font-size="12" font-weight="400" fill="#666666" text-anchor="middle">Gemini Neon</text>
+<text x="610.0" y="158.0" font-size="12" font-weight="400" fill="#666666" text-anchor="middle">Astra, Opus 5.6, Neon</text>
+<text x="610.0" y="174.0" font-size="12" font-weight="400" fill="#666666" text-anchor="middle">3-family blind A/B +</text>
+<text x="610.0" y="190.0" font-size="12" font-weight="400" fill="#666666" text-anchor="middle">cross-review loop</text>
 <path d="M518.0 158.0 L532.0 158.0" fill="none" stroke="#c2c2c2" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M532.0 158.0 L525.0 162.0 L525.0 154.0 Z" fill="#c2c2c2"/>
 <rect x="704.0" y="112.0" width="152.0" height="92.0" rx="10" fill="#f9f9f9" stroke="#e2e2e2"/>

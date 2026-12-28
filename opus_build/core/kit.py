@@ -66,9 +66,10 @@ def border_runs(P, run=4.5, gap=.017, start=.37):
 ART_K, TUBE_R = (.985, .97), .0118                          # artwork quad inside its tray, border tube radius (checks/audit.py measures with these)
 
 
-def channel_letters(g, name, z0, d, k=1.0, at=(0, 0), M_=None):
+def channel_letters(g, name, z0, d, k=1.0, at=(0, 0), M_=None, slim=False):
     """Red-flashed acrylic channel letters: every stroke is a shallow lit tray standing off the board, closed at the face,
-    with the bent tube run round its rim. Holes come from the nesting of the contours."""
+    with the bent tube run round its rim. Holes come from the nesting of the contours. `slim`: the 14 mm glass of
+    old, for the signs over the gutter, whose mirror images at f0744 sit close under the ceiling of their gate."""
     s = spec(name)
     tubes, uv_of = s["tubes"], lambda a: ((np.asarray(a, float) - np.array(at)) / k) / (s["w"], s["h"]) + .5      # the face reads its own sign's distance map
     L = [np.array(t["p"], float) * k + np.array(at) for t in tubes]
@@ -97,10 +98,13 @@ def channel_letters(g, name, z0, d, k=1.0, at=(0, 0), M_=None):
             fs = [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]
             g.add([(*p, 0) for p in l] + [(*p, d) for p in l], fs, M(f"letter_{c}_side"), [[(0, 0), (1, 0), (1, d), (0, d)]] * n, False, mm)
     for t, q in zip(tubes, L):
-        g.tube([(x, y, z0 + d + .0075) for x, y in q], max(.0042, t["r"] * .82 * min(1, k * 1.05)), M("neon_" + t["c"]), 7, closed=True, M=M_)
+        rad = t["r"] * min(1, k * 1.05)
+        rad, n = (max(.0042, rad * .82), 7) if slim else (max(.0060, rad * .94), 12)      # never under 12 mm of glass: less is thinner than a pixel at Shot 04. Twelve sides turn 30 degrees each, under the 35 at which mesh() cuts facets
+        up = .0075 if slim else max(.0075, rad + .0006)       # its back clears the acrylic
+        g.tube([(x, y, z0 + d + up) for x, y in q], rad, M("neon_red_sea" if name == "seafood" and t["c"] == "red" else "neon_" + t["c"]), n, closed=True, M=M_)
 
 
-def sign(name, depth=.26, double=False, casing="steel_case", tubes=True, back=True):
+def sign(name, depth=.26, double=False, casing="steel_case", tubes=True, back=True, slim=False):
     """Sign in local XY (face towards +Z). Opaque casing; the artwork face sits
     at z=0 and neon tubes stand off in front. Rear is bare corroded steel."""
     s = spec(name)
@@ -132,7 +136,7 @@ def sign(name, depth=.26, double=False, casing="steel_case", tubes=True, back=Tr
         for sd in ((1,) if not double else (1, -1)):
             Mx = Matrix() if sd > 0 else T(0, 0, -depth - .008) @ Ry(180)
             if s["tubes"]:
-                channel_letters(g, name, -.002, .050 if h > .8 else .030, M_=Mx)
+                channel_letters(g, name, -.002, .050 if h > .8 else .030, M_=Mx, slim=slim)
             b = s["border"]
             if b:
                 rt = b.get("r", TUBE_R)
@@ -190,7 +194,7 @@ def glasswork(g, s, w, h):
             g.lathe([(.0065, .0), (.0120, .005), (.0128, .034), (.0060, .046)], bk, 12, T(x, y, .048) @ Rx(180))
 
 
-REGAS = {"neon_red": "neon_red_new", "neon_green": "neon_green_new", "neon_green_gourd": "neon_green_new", "neon_gold": "neon_gold_new"}
+REGAS = {"neon_red": "neon_red_new", "neon_red_sea": "neon_red_new", "neon_green": "neon_green_new", "neon_green_gourd": "neon_green_new", "neon_gold": "neon_gold_new"}
 
 
 def regas(me, name, swap=None):

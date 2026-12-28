@@ -57,3 +57,6 @@ __pycache__/
 *.lock
 *.tmp
 .slots/
+
+# Intermediate visual-hill-climb evidence packs & round diffs
+fidelity/rounds/

@@ -1,6 +1,6 @@
 # Project history
 
-The complete record behind the [README](../README.md): how the reference images were made, how rounds are judged, every round's scores and timings, and the video releases. Rounds are archived as pull requests #1 to #30; the bodies are in [`prs/`](prs/).
+The complete record behind the [README](../README.md): how the reference images were made, how rounds are judged, every round's scores and timings, and the video releases. Rounds are archived as pull requests #1 to #33; the bodies are in [`prs/`](prs/).
 
 ## Gold Reference Generation (`GPT-6.3-Astra`)
 
@@ -89,6 +89,25 @@ Human-eye review caught structural realism gaps that aggregate metrics masked:
 | **Docs & SVG Figures** | Dec 28 `12:17–16:47` | `—` | *(docs + SVGs)* | — | — | — | Rewrote `README.md` for readers, moved deep reference into `docs/{ARCHITECTURE,HISTORY,GALLERY}.md`, redrew figures as light/dark SVGs | [PR #26](https://github.com/sabrehagen/hong-kong-film-noir/pull/26)–[#29](https://github.com/sabrehagen/hong-kong-film-noir/pull/29) |
 | **`Opus-R15` (WIP Swarm)** | Dec 28 `01:16` | *(WIP pass)* | `--fast` / `122.4 s` | **8-Judge + 8-Cross-Reviewer Swarm** | *(diagnostic pass)* | `97/99` *(2 fails)* | Rebuilt red taxi nose-to-tail in wet cherry lacquer, blazing square lamps, ruby tails, fixed floating brick tiles, restored `#408` ink-wash scrolls, gutter mirror ribbons, vinyl capes, struck gilt coin, hybrid `.tx` cache on every still; swarm cross-verified fixes for R16 | *(in PR #30)* |
 | **`Opus-R16` (5.3.1)** | Dec 28 `16:44` | *(swarm + build)* | `--fast` / `123.3 s` | **Top-Tier Blind (`hi/xhi/XHi`)** | **`8.85`** / **`8.82`** / **`8.83`** (`+0.30`) | **`9.49`** (`+0.07`) | **101/101 checks & 24/24 photometric gates (`porch_in 0.006` stop):** whole wheel arches (`0°` gap) & braking spray on red cabs, struck brass coin (`coin.otf`) & double-loop gourd, open gutter mirrors (`41.9%` connected, `3.51%` emerald), zero kerb holes, longer vinyl capes, connected lattice, blue-and-white porcelain, wider door wire, hybrid `.tx` cache on every still; Astra broke **`9.01`** visual (first `>9.00`) and Neon hit **`9.60`** tech (`PASS*`, pending `--gate` 1,800f motion proof) | [PR #30](https://github.com/sabrehagen/hong-kong-film-noir/pull/30) |
+| **Scorecard & Portable Bootstrap** | Dec 28 `17:28–17:44` | `—` | *(tooling + docs)* | — | — | — | Added theme-aware `Opus-R16` scorecard graphic to `README.md` and fresh-clone SHA-256 asset bootstrap (`scripts/fetch_assets.py`) with repo-relative portable paths | [PR #31](https://github.com/sabrehagen/hong-kong-film-noir/pull/31)–[#32](https://github.com/sabrehagen/hong-kong-film-noir/pull/32) |
+| **`Opus-R17` (5.3.1)** | Dec 28 `20:54–23:31` | *(hill-climb + 3-family A/B)* | `--fast` / `118.6 s` | **Top-Tier Blind + `visual-hill-climb` A/B** | **`8.96`** / **`8.91`** / **`8.94`** (`+0.11`) | **`9.55` PASS\*** (`+0.06`) | **102/102 checks & 24/24 gates (`672df29`), `25–4–1` (`85.0%`) blind order-swapped A/B win rate:** flush emerald `JENEY LOBSTER SEAFOOD` neon + 12-sided crimson strokes (`g/r 0.2999`), Shot 05 wet-road reflection basins (`f1150_hot` `70.6% / 7/24 → 36.9% / 16/24`), `4:4:4` JPEG + honest `0.12` acutance + `micro_texture_presharp` (`presharp_micro.json`), `.tx` `policy_digest()` provenance (`0` strays across `11` whole-read scans), edge door wear, curled paperback & tarnished brass; first calibrated panel tech mean `> 9.50` (`PASS*`, `--gate` 1,800f motion proof pending since R4) | [PR #33](https://github.com/sabrehagen/hong-kong-film-noir/pull/33) |
+
+### `Opus-R17` (`672df29`, Blender 5.3.1) — Calibrated 3-Family & Blind A/B Summary
+
+`Opus-R17` introduced the `visual-hill-climb` evaluation loop (`fidelity/locks.{md,json}`, 10-shot Region Atlas `fidelity/pairs.json`, `fidelity/ledger.jsonl`), pairing our calibrated 3-family top-tier panel with order-swapped blind A/B voting (30 votes across all 10 shots) and adversarial cross-review:
+
+- **Calibrated 3-Family Scores (`R16 → R17`):**
+  - **Judge #1 (`GPT-6.3-Astra high`):** Visual **`9.10`** (`9.103`, `+0.09` vs R16 `9.01`) · Technical **`9.49`** (`0.00` vs R16 `9.49`)
+  - **Judge #2 (`Claude Opus 5.6 xhigh`):** Visual **`8.68`** (`8.678`, `+0.09` vs R16 `8.59`) · Technical **`9.44`** (`+0.06` vs R16 `9.38`)
+  - **Judge #3 (`Gemini Neon XHigh`):** Visual **`9.04`** (`+0.14` vs R16 `8.90`) · Technical **`9.72`** (`+0.12` vs R16 `9.60`, `PASS*`)
+  - **3-Family Panel Mean:** Visual **`8.94`** (`+0.11` vs R16 `8.83`; Exterior `8.96`, Interior `8.91`) · Technical **`9.55`** (`+0.06` vs R16 `9.49`, first calibrated panel mean `> 9.50`; `--gate` 1,800-frame motion proof still pending since R4).
+- **Per-Shot 3-Judge Means (all 10 shots):** Shot 01 `9.05` (`+0.13`) · Shot 05 `9.05` (`+0.22`) · Shot 03 `9.01` (`+0.02`) · Shot 02 `8.97` (`+0.06`) · i04 `8.95` (`+0.10`) · i02 `8.94` (`+0.02`) · i01 `8.93` (`+0.17`) · Shot 04 `8.91` (`+0.15`) · i03 `8.84` (`+0.12`) · Shot 06 `8.77` (`+0.11`).
+- **Blind Order-Swapped A/B (`R17` vs `R16`, 30 votes):** **`25–4–1` (`85.0%` win rate for R17)** with `0` undeclared blast tiles and 2 confirmed open P0 regressions tracked for R18 (`gold_leaf` self-emission overshoot in Shot 03; lower-wall & rail-side lighting balance in Shot 06).
+- **Headline Engineering & Visual Wins:**
+  - **Shot 05 Wet-Road Basins:** Multi-basin carriageway height sculpting & east-lane facet tuning dropped `f1150_hot` clustering from `70.6% / 7/24` to **`36.9% / 16/24`** (matching Gold's `16/24` lit cells), lifting Shot 05 by `+0.22` to `9.05`.
+  - **Flush Emerald `JENEY LOBSTER SEAFOOD` & 12-Sided Neon:** Owner-approved flush backlit emerald subtitle under wet enamel and physical 3D `RAIN_SEAFOOD` beads/runs, 12-sided crimson tube geometry (`g/r 0.2999`), and `4:4:4` chroma-full JPEGs eliminating subsampled thin-stroke fringe.
+  - **Honest Texture & `.tx` Provenance (`102/102` checks, `24/24` gates):** Lowered post-grade acutance to an honest `0.12` and added `presharp_micro.json` (`micro_texture_presharp` + `drawn_by_grade`) so unsharpened render micro-texture is audited alongside finished stills; bound `texcache.policy_digest()` into EXR `frame_key()`, `manifest.metering()`, and `bounce.proof_key()`, with Check #102 guaranteeing `0` stray `.tx` copies for the `11` whole-read displacement/detail scans (`3,438` objects, `391` materials, `sweep_s 118.6 s`, `porch_in 0.0062` stop, `partition_up 0.1015` stop).
+  - **Interior, Crowd & Vehicle Polish:** Edge-focused `#408` door wear, curled coffee-table paperback & warmer interior balance (`i01` `+0.17`, `i03` `+0.12`), tarnished brass hardware, smooth `KF 3627` pull-away (`0.55 m/s` spray threshold), layered steam/rain, and glistening tilted Shot 06 mosaic tiles + spall plinth.
 
 > **Where time goes in a modern `--fast` round (`~135–160 min`):** GPU rendering is *not* the bottleneck! `final.sh --fast` takes just **4–7 min (~4%)** on dual RTX 4090s; ~63% is `Claude Opus 5.6 (xhigh)` deep reasoning & 20-file edits, ~20% is internal WIP test/audit reruns, and ~13% (`~18–24 min`) is the parallel 3-family top-tier blind judge panel (governed by `Gemini Neon XHigh`).
 
@@ -110,16 +129,16 @@ Full 60-second H.264 renders and motion-QA clips are available in [GitHub Releas
 
 ---
 
-## Ongoing Pull Request Workflow (`Opus-R17+`)
+## Ongoing Pull Request Workflow (`Opus-R18+`)
 
-Every future hill-climbing round (`Opus-R17`, `Opus-R18`, ...) follows a standardized, auditable PR workflow using [`scripts/create_round_pr.sh`](../scripts/create_round_pr.sh):
+Every future hill-climbing round (`Opus-R18`, `Opus-R19`, ...) follows a standardized, auditable PR workflow using [`scripts/create_round_pr.sh`](../scripts/create_round_pr.sh):
 
 ```bash
-# Example: archive, open, and auto-merge Opus-R17 once its 3 top-tier blind judges finish
+# Example: archive, open, and auto-merge Opus-R18 once its 3 top-tier blind judges finish
 ./scripts/create_round_pr.sh \
-  --round opus-r17 \
-  --title "Stage 27: Opus-R17 on Blender 5.3.1 — ..." \
-  --body-file docs/prs/pr_31_opus_r17.md \
+  --round opus-r18 \
+  --title "Stage 28: Opus-R18 on Blender 5.3.1 — ..." \
+  --body-file docs/prs/pr_34_opus_r18.md \
   --auto-merge
 ```
 

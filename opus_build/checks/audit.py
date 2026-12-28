@@ -63,6 +63,9 @@ from core import texcache
 old_tx = texcache.stale()
 info["texture_cache_mb"] = round(sum(os.path.getsize(f"{texcache.DIR}/{f}") for f in os.listdir(texcache.DIR)) / 1e6) if os.path.isdir(texcache.DIR) else 0
 check("every picture has a tiled copy made from exactly the file on disk (texture cache)", not old_tx and info["texture_cache_mb"] > 0, [os.path.basename(p) for p in old_tx[:4]] or f"{info['texture_cache_mb']} MB")
+stray_, whole_ = texcache.strays(), {os.path.basename(p) for p in texcache.pictures(True)}      # the other half of that policy: height maps and masks under the camera are never read through an averaged copy
+info.update(texture_policy=texcache.policy_digest(), read_whole=len(whole_))
+check("scans that must be read whole have no tiled copy on disk (core/texcache.py WHOLE)", not stray_, stray_[:4] or f"0 copies of {len(texcache.WHOLE)} scans, {len(whole_)} of them in use")
 check("zero raytraced AO nodes (nested groups included)", not ao, len(ao))
 check("zero light-path reflection tricks", not lp, len(lp))
 drv = [d.name for c in (bpy.data.objects, bpy.data.materials, bpy.data.meshes, bpy.data.lights, bpy.data.cameras, bpy.data.worlds, bpy.data.scenes, bpy.data.node_groups) for d in c
@@ -603,9 +606,9 @@ for o in sp_:                                                  # the path each s
     t_ = drive.track(car)
     if np.abs(np.hypot(*v_.reshape(-1, 3)[:, :2].T) - t_["speed"]).max() > .06 * t_["speed"].max() + .9:
         bad_.append(o.name + " path")
-bench = bpy.data.scenes.new("spray_bench")                     # the same node group on a wheel rolling steadily at 0.35, 2 and 4 m/s through 20 mm of water
+bench = bpy.data.scenes.new("spray_bench")                     # the same node group on a wheel rolling steadily at 0.50, 2 and 4 m/s through 20 mm of water
 pop, fast, calm = [], [], 0
-for v in (.35, 2.0, 4.0):
+for v in (.50, 2.0, 4.0):
     me = bpy.data.meshes.new("bench"); me.vertices.add(120)
     me.vertices.foreach_set("co", np.stack([np.arange(120) * v / W.FPS, np.zeros(120), np.zeros(120)], 1).astype(np.float32).ravel())
     me.attributes.new("vel", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", np.tile((v, 0, 0), (120, 1)).astype(np.float32).ravel())
@@ -639,7 +642,7 @@ for v in (.35, 2.0, 4.0):
 bpy.data.scenes.remove(bench)
 info.update(spray_wheels=len(sp_), spray_population_swing=round(float(max(pop)), 4), spray_speed_ratio=round(float(max(fast)), 3), atmos_mb=round(os.path.getsize(f"{paths.PUBLISH}/mod_atmos.blend") / 1e6, 2))
 check("wheel spray: thrown from each wheel's own path, no pulse (drops in the air within 5 % over two full cycles), never faster than the tyre, none at a crawl", len(sp_) >= 24 and not bad_ and max(pop) < .05 and max(fast) <= 1.05 and calm == 0,
-      bad_ or f"{len(sp_)} wheels, swing {max(pop) * 100:.1f} %, speed ratio {max(fast):.2f}, {calm} drops at 0.35 m/s")
+      bad_ or f"{len(sp_)} wheels, swing {max(pop) * 100:.1f} %, speed ratio {max(fast):.2f}, {calm} drops at 0.50 m/s")
 check("atmosphere library stays under 15 MB", info["atmos_mb"] < 15, info["atmos_mb"])
 from core import fluid
 sims_ = []
@@ -863,9 +866,10 @@ if X:
             done.append((os.path.getmtime(f"{paths.STILLS}/{q}/motion.json"), q.upper()))
     info["last_full_motion_round"] = max(done)[1] if done else None
     info["motion_proof"] = "current" if mo.get("scene") == manifest.scene() else f"skipped in --fast (last full film pass: {info['last_full_motion_round'] or 'none on disk'}, run --gate for a release)"
+    from render.bounce import proof_key
     bo = manifest.load(f"{rd}/bounce.json")
     info["bounce_continuity_stops"] = {k: (v["mean_stops"], v["worst_tile_stops"]) for k, v in bo.get("moves", {}).items()}
-    check("light and bounce do not jump when a set piece changes over (both ends of every move rendered with and without it: mean <= 0.05 stop, any 1/40 of the frame < 0.12 stop)", bo.get("scene") == manifest.scene() and len(bo.get("moves", {})) == 2 + 2 + 1
+    check("light and bounce do not jump when a set piece changes over (both ends of every move rendered with and without it: mean <= 0.05 stop, any 1/40 of the frame < 0.12 stop)", all(bo.get(k) == v for k, v in proof_key().items()) and len(bo.get("moves", {})) == 2 + 2 + 1
           and all(len(v["ends"]) == 2 and abs(v["mean_stops"]) <= .05 and v["worst_tile_stops"] < .12 for v in bo["moves"].values()), info["bounce_continuity_stops"])
     mine = os.path.basename(arg("--ready") or "-")            # the handshake of the run that is asking is not a leftover
     left = [p for p in manifest.leftovers(paths.PUBLISH, paths.STILLS) if not os.path.basename(p).startswith(mine)]

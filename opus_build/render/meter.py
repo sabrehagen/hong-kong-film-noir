@@ -36,15 +36,19 @@ if __name__ == "__main__":
     a = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     fr = sorted({*range(1, W.FRAMES + 1, STEP), W.FRAMES, *W.SHOTS, *W.INTERIOR})
     part = lambda i, n: f"{paths.PUBLISH}/.meter.part{i}of{n}.json"
+    key = dict(scene=manifest.scene(), code=manifest.metering(), texcache=texcache.policy_digest())
     if a and a[0] == "part":                                  # part I N: one interleaved share of the samples
         i, n = map(int, a[1:])
-        json.dump(measure(fr[i::n]), open(part(i, n), "w"))
+        json.dump(dict(key, log_mean=measure(fr[i::n])), open(part(i, n), "w"))
         sys.exit(0)
     if a and a[0] == "merge":
         got = {}
         for i in range(int(a[1])):
-            got.update({int(k): v for k, v in json.load(open(part(i, int(a[1])))).items()})
+            p = json.load(open(part(i, int(a[1]))))
             os.remove(part(i, int(a[1])))
+            if any(p.get(k) != v for k, v in key.items()):    # a share left behind by an earlier scene, meter or texture cache
+                raise RuntimeError(f"meter share {i} of {a[1]} was read from something else")
+            got.update({int(k): v for k, v in p["log_mean"].items()})
     else:
         got = measure(fr)
     m = [got[f] for f in fr]
@@ -59,7 +63,7 @@ if __name__ == "__main__":
         e[i] = e[i - 1] + (c[i] - e[i - 1]) * (1 - np.exp(-1 / (W.FPS * tau)))
     c = e
     k = np.unique(np.r_[every[::3], W.FRAMES, W.SHOTS, W.INTERIOR])
-    out = dict(scene=manifest.scene(), code=manifest.metering(), step=STEP, sigma=SIGMA, frames=k.tolist(), log_mean=np.round(2 ** c[k - 1], 6).tolist())
+    out = dict(key, step=STEP, sigma=SIGMA, frames=k.tolist(), log_mean=np.round(2 ** c[k - 1], 6).tolist())
     t = f"{EXPOSURE}.{os.getpid()}.tmp"
     json.dump(out, open(t, "w"))
     os.replace(t, EXPOSURE)

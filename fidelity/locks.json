@@ -1,0 +1,82 @@
+{
+  "locks": [
+    {
+      "id": "hero_sign_seafood",
+      "description": "Single far-side plumb 海鮮酒家 / JENEY LOBSTER SEAFOOD sign (141.8mm English-to-tube gap, 533/533 clear, opaque corroded steel rear, frozen neon_green double border, distinct 金龍酒家 / GOLDEN DRAGON in Shot 05). Owner-approved spec: JENEY LOBSTER SEAFOOD uses flush backlit emerald green inside sg_seafood under wet enamel & physical RAIN_SEAFOOD.",
+      "forbidden_keywords": [
+        "remove jeney",
+        "change lobster text",
+        "double-sided seafood",
+        "move seafood sign",
+        "change neon_green border",
+        "3d channel letters on english"
+      ],
+      "protected_regions": []
+    },
+    {
+      "id": "crop8_kitchen_benchtop",
+      "description": "Frozen Crop #8 (i02 kitchenette granite benchtop, gas stove, blue flame, clay pot, bowls, backsplash tiles, rosewood_k) must stay preserved.",
+      "forbidden_keywords": [
+        "change crop 8",
+        "rebuild kitchen benchtop",
+        "change gas burner",
+        "modify rosewood_k"
+      ],
+      "protected_regions": [
+        "i02:kitchen_benchtop_locked"
+      ]
+    },
+    {
+      "id": "seated_pov_knees",
+      "description": "Raised seated POV knees in i01 (~2.6% each at f0078) are locked — zero deduction.",
+      "forbidden_keywords": [
+        "remove knees",
+        "hide knees",
+        "remove pov legs"
+      ]
+    },
+    {
+      "id": "three_locked_paintings",
+      "description": "Exact 3 locked paintings in opus_build/core/art_home.py: i01 vertical R12 shanshui scroll, i01 dining-nook R12 shanshui horizontal, i02 kitchenette R13 Cleveland Museum scan.",
+      "forbidden_keywords": [
+        "replace painting",
+        "regenerate painting",
+        "change scroll art"
+      ],
+      "protected_files": [
+        "opus_build/core/art_home.py"
+      ]
+    },
+    {
+      "id": "no_hands_no_handles_zero_slide",
+      "description": "Zero POV hands/wrists/arms (forbidden_limb_frames == 0; approved non-POV taxi driver hands on wheel = 2), zero door handles/knobs/levers (handle_frames == 0), 0.000mm boot slide in Shot 02.",
+      "forbidden_keywords": [
+        "add pov hand",
+        "add hand on door",
+        "add door handle",
+        "add doorknob",
+        "add lever"
+      ]
+    },
+    {
+      "id": "physical_architecture",
+      "description": "Physical lights only (diffuse_only_lights <= 6, 0 animated per-shot lights, deceleration brake lights), 0 ShaderNodeLightPath, 0 ShaderNodeAmbientOcclusion, 0 drivers, 0 bpy.ops mesh edits, materials <= 396/400, retain OIIO thinned halation & non-blurring grain (no Fog Glow / Blender Film Grain).",
+      "forbidden_keywords": [
+        "shadernodelightpath",
+        "light path trick",
+        "enable fog glow",
+        "blender film grain",
+        "add driver"
+      ]
+    },
+    {
+      "id": "photometric_gates_intact",
+      "description": "All 24 existing photometric gates in opus_build/checks/report.py (including hero sign crimson g/r [0.27, 0.33]) stay strictly enforced without loosening bounds.",
+      "forbidden_keywords": [
+        "loosen gate",
+        "raise crimson ceiling",
+        "disable gate"
+      ]
+    }
+  ]
+}

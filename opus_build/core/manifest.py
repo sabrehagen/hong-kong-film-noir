@@ -46,7 +46,7 @@ def closure(files):
     return sorted(seen)
 
 
-RENDER_CODE = ["render/shoot.py", "render/assemble.py", "render/meter.py"]       # anything here invalidates EXRs
+RENDER_CODE = ["render/shoot.py", "render/assemble.py", "render/meter.py", "core/texcache.py"]       # anything here invalidates EXRs
 GRADE_CODE = ["post/grade.py", "post/exposure.json", "core/gait.py", "core/shake.py", "core/world.py"]          # anything here only means a re-grade
 _memo = {}
 
@@ -76,11 +76,12 @@ def code(rel):
 
 
 def metering():
-    """Digest of everything that decides what the light meter reads: its own code, the render settings, and log_mean() itself."""
+    """Digest of everything that decides what the light meter reads: its own code, the render settings, the texture cache and its policy, and log_mean() itself."""
+    from . import texcache
     with open(f"{paths.ROOT}/post/grade.py") as h:
         src = h.read()
     fn = next(ast.get_source_segment(src, n) for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef) and n.name == "log_mean")
-    return hashlib.sha256((code(["render/meter.py", "render/meter.sh", "render/assemble.py"]) + fn).encode()).hexdigest()
+    return hashlib.sha256((code(["render/meter.py", "render/meter.sh", "render/assemble.py"]) + texcache.policy_digest() + fn).encode()).hexdigest()
 
 
 def listing(d, ext):
@@ -198,8 +199,9 @@ def scene():
 
 
 def frame_key(**settings):
-    """What an EXR depends on: the exact master, every library behind it, Blender build, render code, settings, and which frame it is."""
-    return dict(blender=blender(), master=sha(f"{paths.PUBLISH}/master.blend"), libraries=libraries(), code=code(RENDER_CODE), **settings)
+    """What an EXR depends on: the exact master, every library behind it, Blender build, render code, which pictures are read whole and the copies of the rest, settings, and which frame it is."""
+    from . import texcache
+    return dict(blender=blender(), master=sha(f"{paths.PUBLISH}/master.blend"), libraries=libraries(), code=code(RENDER_CODE), texcache=texcache.policy_digest(), **settings)
 
 
 def frame_stamp(exr):

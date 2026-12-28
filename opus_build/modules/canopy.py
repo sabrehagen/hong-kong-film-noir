@@ -35,8 +35,8 @@ def ring(r, n=48):
     return [(r * math.cos(a), r * math.sin(a)) for a in np.linspace(0, 2 * math.pi, n, endpoint=False)]
 
 
-def ngaap_tubes(g, x, y, k):
-    channel_letters(g, "ngaap", -.002, .040, k, (x, y))
+def ngaap_tubes(g, x, y, k, slim=False):
+    channel_letters(g, "ngaap", -.002, .040, k, (x, y), slim=slim)
 
 
 COIN_Y, HOLE, FIELD = -.34, .102, .362                       # cash coin on the big one: middle, half its square hole, radius of its lettered field
@@ -129,8 +129,8 @@ def inset(P, d, flat=9):
     return [tuple(q) for q in P + n / np.linalg.norm(n, axis=1, keepdims=True) * d]
 
 
-def gourd(k=1.0, tube_mat="neon_green_gourd"):
-    """押 inside the pawnbroker's gourd: green double border on a dark board. `tube_mat`: regas() (core/kit.py) knows both greens."""
+def gourd(k=1.0, tube_mat="neon_green_gourd", slim=False):
+    """押 inside the pawnbroker's gourd: green double border on a dark board. `tube_mat`: regas() (core/kit.py) knows both greens. `slim`: see channel_letters."""
     g = Geo()
     out = [(0, .86), (.12, .825), (.172, .72), (.138, .605), (.108, .545), (.155, .500), (.29, .488), (.43, .515), (.56, .505), (.66, .425), (.700, .30), (.665, .165), (.585, .075), (.555, -.04), (.585, -.18), (.57, -.35), (.48, -.53), (.31, -.67), (.14, -.735), (0, -.75)]      # stopper, two round shoulders, a waist, the belly
     P = smooth([(x * k, y * k) for x, y in out] + [(-x * k, y * k) for x, y in out[::-1][1:-1]], 6)
@@ -141,7 +141,7 @@ def gourd(k=1.0, tube_mat="neon_green_gourd"):
     g.prism([(x * 1.03, y * 1.03) for x, y in P], .006, M("board_paint"))
     for q in (P, inset(P, .048 * k)):                         # .92 of the outline: one glass inside the other
         g.tube([(x, y, .055) for x, y in q], .0115, M(tube_mat), 10, closed=True)
-    ngaap_tubes(g, 0, -.12 * k, .92 * k)
+    ngaap_tubes(g, 0, -.12 * k, .92 * k, slim)
     return g
 
 
@@ -151,7 +151,7 @@ def bat_ring(wing=.72, r=.44, col="gold", bcol="red"):
     g.lathe([(.0001, 0), (r + .05, 0), (r + .06, -.03), (r + .06, -.13), (.0001, -.13)], M("board_paint"), 48)
     for q in (r, r - .045):
         g.tube([(x, y, .05) for x, y in ring(q, 56)], .0088, M("neon_" + col), 7, closed=True)
-    ngaap_tubes(g, 0, 0, r * 1.32)
+    ngaap_tubes(g, 0, 0, r * 1.58)                            # Gold's proportion, two thirds of the ring: at r = .40 its glass reaches .291, the inner ring begins at .346 (.436 and .546 at .60)
     B = [(x, y + r + .26 * wing / .72) for x, y in smooth(bat(wing), 5)]
     A = sum(B[i][0] * B[(i + 1) % len(B)][1] - B[(i + 1) % len(B)][0] * B[i][1] for i in range(len(B)))
     g.prism(B if A > 0 else B[::-1], .05, M("board_paint"), T(0, 0, -.06))
@@ -287,9 +287,9 @@ def build(coll):
         g.cyl((x, 8.40, 10.15), (x, YF, 12.4), .012, M("steel_dark"), 6); truss(g, (x, 8.40, 10.05), (x, YF, 10.05), .24, None, "steel_rust", .015)
     g.obj("GANTRY", coll)
     for n, x, z, k in (("kamwah05", -2.10, 9.30, .70), ("siumei05", 1.35, 9.20, .74)):
-        o = place(regas(me(n, .24), f"sign_{n}_new"), "SIGN_gantry_" + n, coll, (x, 8.25, z), -90); o.matrix_world = o.matrix_world @ S(k)
-    green = {"neon_red": "neon_green", "letter_ngaap": "letter_green_side", "letter_red_side": "letter_green_side"}      # this one is green throughout: red strokes inside the green border turned its pool in the gutter orange
-    place(regas(parts.get("gourd_g", lambda: gourd(1.0, "neon_green").mesh("pawn_gantry", 35)), "pawn_gantry_new", swap=green), "SIGN_gantry_pawn", coll, (3.55, 8.10, 9.15), -90)
+        o = place(regas(sign(n, .24, slim=True).mesh("sign_" + n, 35), f"sign_{n}_new"), "SIGN_gantry_" + n, coll, (x, 8.25, z), -90); o.matrix_world = o.matrix_world @ S(k)
+    green = {"neon_red": "neon_green", "neon_red_sea": "neon_green", "letter_ngaap": "letter_green_side", "letter_red_side": "letter_green_side"}      # this one is green throughout: red strokes inside the green border turned its pool in the gutter orange
+    place(regas(parts.get("gourd_g", lambda: gourd(1.0, "neon_green", slim=True).mesh("pawn_gantry", 35)), "pawn_gantry_new", swap=green), "SIGN_gantry_pawn", coll, (3.55, 8.10, 9.15), -90)
     # --- receding corridor and lane signage (shared meshes): depth sparkle and wet-road streaks
     r = random.Random(41)
     pool = {0: ("far_hotel", "far_sauna", "far_noodle"), 1: ("far_mahjong", "far_tea", "far_salon")}

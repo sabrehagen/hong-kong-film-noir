@@ -1,0 +1,11 @@
+# Hong Kong Film Noir — Mandatory User Locks
+
+Judges MUST NOT deduct points for, nor propose modifying, any of the following 7 locked project decisions:
+
+1. **Hero Sign Easter Egg (`SIGN_SEAFOOD_JENEY_LOBSTER`):** Single far-side, strictly plumb `海鮮酒家 / JENEY LOBSTER SEAFOOD`, `100%` unobstructed (`533/533` & `75/75` rays), `141.8 mm` English-to-tube clearance, opaque corroded steel rear (`0` rear emissive nodes), frozen `neon_green` double border, distinct `金龍酒家 / GOLDEN DRAGON` in `Shot 05`. **Owner-approved spec:** `JENEY LOBSTER SEAFOOD` renders as flush backlit emerald-green neon inside `sg_seafood` under the wet enamel coat & physical `RAIN_SEAFOOD` beads/runs (never 3D raised channel letters that bury the rain).
+2. **Frozen Crop `#8` (`i02` Kitchenette Benchtop & Cooker):** Granite benchtop, gas stove + blue flame, clay pot/kettle, bowls, backsplash tiles, and `rosewood_k` are locked.
+3. **Raised Seated POV Knees (`i01` Living Room):** `~2.6%` screen coverage per knee at `f0078` is intentional and locked (zero deduction vs Gold which omits seated knees).
+4. **Exact 3 Locked Wall Paintings (`opus_build/core/art_home.py`):** `i01` vertical `Opus-R12` Ink-Wash `shanshui` scroll, `i01` dining-nook `Opus-R12` Ink-Wash `shanshui` horizontal, and `i02` kitchenette `Opus-R13` Cleveland Museum scan.
+5. **Limbs, Boot Slide & Door Hardware:** Zero POV hands/arms (`forbidden_limb_frames == 0`), approved non-POV taxi driver hands on wheel (`2`), `0.000 mm` look-down boot slide, and zero door handles/knobs/levers (`handle_frames == 0`).
+6. **Physical Architecture & Optics:** Physical lights (`diffuse_only_lights <= 6`, `0` animated per-shot lights, deceleration-driven brake lamps), `0` `ShaderNodeLightPath`, `0` raytraced AO (`ShaderNodeAmbientOcclusion`), `0` drivers, `0` `bpy.ops` mesh edits, `materials <= 396/400`, approved pedestrian gait (`<= 20°/frame`), and retained thinned OIIO halation + non-blurring film grain (never Blender `Fog Glow` or `Film Grain`).
+7. **Gold References as Photorealism Benchmarks (Tier C):** Zero deduction for framing/composition/angle differences where physical realism matches Gold; all 24 existing photometric gates in `opus_build/checks/report.py` (including `hero sign crimson g/r` `[0.27, 0.33]`) remain strictly enforced.

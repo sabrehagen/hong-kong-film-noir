@@ -132,7 +132,7 @@ def zt(x):
 
 
 INSET = [(.140, .006), (.078, -.001), (.036, -.013), (.012, -.042)]              # shoulder roll: (inward, down)
-SIDE = [(.905, .008), (.886, .0035), (.872, -.0058), (.860, -.0066), (.846, .0015), (.80, .0012), (.72, -.001), (.64, .0), (.58, .0), (.50, .001), (.425, .0035), (.392, .0040), (.378, .0100), (.350, .0130), (.300, .022), (.262, .045), (.240, .11)]      # a pressed crease under the shoulder and another over the sill: each a line of light over a line of shade
+SIDE = [(.905, .0098), (.886, .0052), (.872, -.0060), (.860, -.0074), (.846, .0032), (.80, .0024), (.72, -.001), (.64, .0), (.58, .0), (.50, .001), (.425, .0035), (.392, .0040), (.378, .0100), (.350, .0130), (.300, .022), (.262, .045), (.240, .11)]      # a pressed crease under the shoulder and another over the sill: each a line of light over a line of shade. The door is widest a hand above the arches and leans in from there to the glass: 3 to 4 mm that a straight-edge would miss and a street lamp does not
 
 
 def side_in(x, z):
@@ -409,6 +409,8 @@ def cabin(g):
         g.tube(rail, .0060, ch, 6)                            # waist moulding
         drip = [tuple(p * (1, sg, 1) + np.array((0, sg * .006, .004))) for p in half[2:n - nf + 1, -1]]
         g.tube(drip, .0070, sil, 6)
+        lip = [tuple(p * (1, sg, 1) + np.array((0, sg * .0125, -.0010))) for p in half[c0 - 1:n - nf - nc + 2, -1]]
+        g.tube(rim_curve(lip, False, 1), .0024, ch, 6)        # the gutter over the doors is finished with a bright bead, front pillar to rear
     for z in np.linspace(.16, .76, 9):                        # rear screen heater wires
         i = np.linspace(-.44, .44, 9)
         lv = [outline(z)[-1][0] + .060 * ((q / .62) ** 2) * .9 + .014 for q in i]
@@ -481,6 +483,7 @@ def body():
     red, bk, ch = M("taxi_red"), M("trim_black"), M("chrome")
     skin = tub(g); cabin(g); bumper(g, False); bumper(g, True)
     cc = M("car_chrome")
+    flank = lambda x, z, sg: sg * skin.ray_cast(Vector((x, sg * 1.3, z)), Vector((0, -sg, 0)))[0].y      # where the pressed skin of that side really is
     down = lambda x, y, o=.0006: (x, y, skin.ray_cast(Vector((x, y, 2)), Vector((0, 0, -1)))[0].z + o)      # on the skin itself
 
     def line(pts, r=.0026, m=bk, deep=.0034):                # black rubber down in the bottom of every gap
@@ -495,9 +498,23 @@ def body():
     for x0, x1 in ((-.965, -.285), (-.240, .780), (.822, .985), (1.79, 1.935), (-2.08, -1.785)):      # rubbing strip with a bright insert
         for sg in (1, -1):
             n = 14
-            Q = [[(x, sg * (side_y(x, .505) + d), .505 + h) for h, d in ((-.034, .001), (-.029, .011), (.029, .011), (.034, .001))] for x in np.linspace(x0, x1, n)]
+            X_ = np.r_[x0 + np.array((0, .002, .006, .013)), np.linspace(x0 + .024, x1 - .024, n), x1 - np.array((.013, .006, .002, 0))]
+            end = lambda x: math.sqrt(max(0.0, 1 - max(0.0, 1 - min(x - x0, x1 - x) / .015) ** 2))      # each length is moulded shut at both ends, it is not sawn off
+            Q = [[(x, sg * (side_y(x, .505 + h * k) + .001 + d * k), .505 + h * (.70 + .30 * k)) for h, d in ((-.034, 0), (-.0325, .0055), (-.028, .010), (-.004, .0108), (.0, .0092), (.004, .0108), (.028, .010), (.0325, .0055), (.034, 0))] for x in X_ for k in (end(x),)]
             g.grid(Q, bk, flip=sg < 0)
-            g.tube([(x, sg * (side_y(x, .505) + .0118), .518) for x in np.linspace(x0, x1, n)], .0024, ch, 5)
+            g.tube([(x, sg * (side_y(x, .518) + .0122), .518) for x in np.linspace(x0 + .016, x1 - .016, n)], .0024, ch, 6)
+    for sg in (1, -1):                                        # the sill between the arches wears a strip of black stone guard, rolled at the top, tucked under the car at the bottom
+        X_ = np.linspace(-.955, .955, 40)
+        out_ = lambda x: math.sqrt(max(0.0, 1 - max(0.0, 1 - min(x + .955, .955 - x) / .020) ** 2))
+        g.grid([[(x, sg * (flank(x, z, sg) + .0004 + d * out_(x)), z) for z, d in ((.2810, 0), (.2800, .0030), (.2765, .0044), (.2700, .0040), (.2600, .0038), (.2500, .0036), (.2440, .0008))] for x in X_], bk, flip=sg > 0)
+        for ax in (AX_F, AX_R):                               # and behind every wheel a moulded guard on the flank, from the foot of the arch down to its flap: outside the lip, never on it
+            R_ = [(R_ARCH + .0110 + .034 * u, a) for a in np.linspace(171, 189, 13) for u in (0, .10, .28, .72, .90, 1)]
+            P_ = []
+            for q, (r_, a) in enumerate(R_):
+                u, e = q % 6, min(1, min(a - 171, 189 - a) / 2.4)
+                x, z = ax + r_ * math.cos(math.radians(a)), WR + r_ * math.sin(math.radians(a))
+                P_.append((x, sg * (flank(x, z, sg) + .0004 + .0042 * (0, .72, 1, 1, .72, 0)[u] * math.sqrt(max(0, e))), z))
+            g.grid(np.array(P_).reshape(13, 6, 3), bk, flip=sg < 0)
     for xh in (-.115, -.985):                                 # chrome pull handles in dished pockets
         for sg in (1, -1):
             y = side_y(xh, .845)
