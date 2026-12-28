@@ -427,13 +427,13 @@ check("nothing worn underneath cuts through a poncho (every figure, every stride
 # --- Whole-film sweep, one evaluation per frame, cut into slices that run side by side (checks/sweep.py) ---
 # Footprints are the real meshes: support functions of every vertex, not circles or boxes.
 import pickle, subprocess, tempfile, time
-t0_, SLICES = time.time(), int(os.environ.get("AUDIT_WORKERS", 12))
+t0_, SLICES = time.time(), int(os.environ.get("AUDIT_WORKERS", 24))
 cuts = [round(1 + W.FRAMES * i / SLICES) for i in range(SLICES + 1)]
 with tempfile.TemporaryDirectory() as td:
     jobs = []
     for i in range(SLICES):
         log = open(f"{td}/{i}.log", "w+")
-        jobs.append((log, f"{td}/{i}.pickle", subprocess.Popen([bpy.app.binary_path, "-t", "8", "-b", "--factory-startup", "--python-exit-code", "1", "-P", f"{paths.ROOT}/checks/sweep.py", "--",
+        jobs.append((log, f"{td}/{i}.pickle", subprocess.Popen([bpy.app.binary_path, "-t", "4", "-b", "--factory-startup", "--python-exit-code", "1", "-P", f"{paths.ROOT}/checks/sweep.py", "--",
                                                                 str(cuts[i]), str(cuts[i + 1] - 1), f"{td}/{i}.pickle"], stdout=log, stderr=subprocess.STDOUT)))
     parts = []
     for log, out_, p in jobs:
@@ -779,6 +779,14 @@ check(f"BODY never rises within 0.30 m of the eye (all {W.FRAMES} frames)", wors
 # --- rendered output ---------------------------------------------------------------------------------
 X, GATE = arg("--exr"), "--gate" in sys.argv
 info["mode"] = "gate" if GATE else "fast"
+want_relief = {}
+if X:                                                         # expected cage rays depend only on master.blend: precompute while the cards render
+    from core import patches
+    for f in W.SHOTS + W.INTERIOR:
+        if arg("--ready") and os.path.exists(arg("--ready") + ".failed"):
+            raise RuntimeError("the picture stages failed")
+        scene.frame_set(f)
+        want_relief[f] = patches.expected(scene)
 if arg("--ready"):                                            # the geometry checks ran while the pictures were still rendering
     while not os.path.exists(arg("--ready")):
         if os.path.exists(arg("--ready") + ".failed"):
@@ -821,16 +829,12 @@ if X:
         void_ = [str(e)]
     info["lookdown_void_patches"] = len(void_)
     check(f"f{W.SHOTS[1]:04d} no hole in the ground: no connected patch of more than 20 px looks out of the world (depth > 1 km)", not void_, void_[:4] or 0)
-    from core import patches
     seen_, gone_ = {}, []
     for f in W.SHOTS + W.INTERIOR:                            # do the diced sheets stand in the finished pictures, pixel by pixel, where a ray from the lens meets them first?
-        s_now = scene.frame_current
-        scene.frame_set(f)
-        cov_ = patches.covered(f"{X}/f{f:04d}.exr", patches.expected(scene))
+        cov_ = patches.covered(f"{X}/f{f:04d}.exr", want_relief[f])
         gone_ += [f"f{f} {q}" for q in patches.missing(cov_, f)]
         for q, v_ in cov_.items():
             seen_.setdefault(q, {})[f] = v_
-        scene.frame_set(s_now)
     info["relief_in_picture"] = seen_
     check("every micropolygon sheet is really in the rendered stills: right object, right depth, >= 93 % of the points a camera ray meets first; each in at least one", not gone_ and set(seen_) == set(patches.DICED), gone_ or sorted(set(patches.DICED) - set(seen_)) or {q: min(s_ for _, s_ in v_.values()) for q, v_ in seen_.items()})
     exp = manifest.load(f"{paths.ROOT}/post/exposure.json")
