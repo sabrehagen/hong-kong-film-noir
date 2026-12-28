@@ -76,6 +76,17 @@
         "loosen gate",
         "disable gate"
       ]
+    },
+    {
+      "id": "static_408_architecture",
+      "description": "Physically consistent static #408 architecture (extending Lock #7 Tier C): zero flown set-piece rigs (0 HALL_* objects, no bounce.py swap gate). Permanent solid single-door corridor & right door jamb sealing cleanly against the 1.03m swinging door leaf with Fu plaque on the permanent wall, real street refracting through frosted wired door glass (no proxy neon board), permanent doorway/steps/fish crates from f1, and permanent non-blocking kerb guardrail. Zero deduction for static architectural framing differences vs Gold where physical realism matches.",
+      "forbidden_keywords": [
+        "re-add flown",
+        "restore hall_partition",
+        "restore hall_street_neon",
+        "add flown set piece",
+        "add proxy neon board"
+      ]
     }
   ]
 }
