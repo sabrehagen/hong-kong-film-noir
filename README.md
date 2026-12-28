@@ -49,7 +49,11 @@ Each round is rendered from the same camera positions, so the rounds can be stac
 
 <img src="docs/diagrams/evolution_01_doorway_reveal.gif" alt="Animation stepping through the doorway shot from round R0 to round R14" width="880">
 
-Four more of these, plus reference-against-build comparisons and 1:1 crops, are in the [gallery](docs/GALLERY.md).
+And the street corridor and hawker stalls shot from R0 to R15:
+
+<img src="docs/diagrams/evolution_05_street_corridor_r0_r15.gif" alt="Animation stepping through the street corridor and hawker stalls shot from round R0 to round R15" width="880">
+
+More of these, plus reference-against-build comparisons and 1:1 crops, are in the [gallery](docs/GALLERY.md).
 
 Every round is scored out of 10 on two things: how real the frames look, and how sound the Blender build underneath them is.
 
