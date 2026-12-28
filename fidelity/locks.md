@@ -1,8 +1,8 @@
-# Hong Kong Film Noir — Mandatory User Locks (`Opus-R17+`)
+# Hong Kong Film Noir — Mandatory User Locks
 
 Judges MUST NOT deduct points for, nor propose modifying, any of the following 7 locked project decisions:
 
-1. **Hero Sign Easter Egg (`SIGN_SEAFOOD_JENEY_LOBSTER`):** Single far-side, strictly plumb `海鮮酒家 / JENEY LOBSTER SEAFOOD`, `100%` unobstructed (`533/533` & `75/75` rays), `141.8 mm` English-to-tube clearance, opaque corroded steel rear (`0` rear emissive nodes), frozen `neon_green` double border, distinct `金龍酒家 / GOLDEN DRAGON` in `Shot 05`. **Owner-approved R17 upgrade:** `JENEY LOBSTER SEAFOOD` renders as flush backlit emerald-green neon inside `sg_seafood` under the wet enamel coat & physical `RAIN_SEAFOOD` beads/runs (never 3D raised channel letters that bury the rain).
+1. **Hero Sign Easter Egg (`SIGN_SEAFOOD_JENEY_LOBSTER`):** Single far-side, strictly plumb `海鮮酒家 / JENEY LOBSTER SEAFOOD`, `100%` unobstructed (`533/533` & `75/75` rays), `141.8 mm` English-to-tube clearance, opaque corroded steel rear (`0` rear emissive nodes), frozen `neon_green` double border, distinct `金龍酒家 / GOLDEN DRAGON` in `Shot 05`. **Owner-approved spec:** `JENEY LOBSTER SEAFOOD` renders as flush backlit emerald-green neon inside `sg_seafood` under the wet enamel coat & physical `RAIN_SEAFOOD` beads/runs (never 3D raised channel letters that bury the rain).
 2. **Frozen Crop `#8` (`i02` Kitchenette Benchtop & Cooker):** Granite benchtop, gas stove + blue flame, clay pot/kettle, bowls, backsplash tiles, and `rosewood_k` are locked.
 3. **Raised Seated POV Knees (`i01` Living Room):** `~2.6%` screen coverage per knee at `f0078` is intentional and locked (zero deduction vs Gold which omits seated knees).
 4. **Exact 3 Locked Wall Paintings (`opus_build/core/art_home.py`):** `i01` vertical `Opus-R12` Ink-Wash `shanshui` scroll, `i01` dining-nook `Opus-R12` Ink-Wash `shanshui` horizontal, and `i02` kitchenette `Opus-R13` Cleveland Museum scan.

@@ -1,0 +1,61 @@
+{
+ "below_target": [
+  "1 Wall behind neon",
+  "10 Broken brick by the door",
+  "11 Taxi nose and plate",
+  "12 Dining nook",
+  "4 Pavers and kerb",
+  "5 Hawker, steam, capes",
+  "7 Coffee table",
+  "9 Wallpaper, wired door glass",
+  "f0540_dev",
+  "f0744_dev",
+  "f0906_dev",
+  "f1060_dev",
+  "f1260_dev",
+  "i01_living",
+  "i02_kitchenette",
+  "i03_hallway",
+  "i04_threshold"
+ ],
+ "exr": {
+  "f0078.exr": "cc5d68ab24c597c1ca0e2eb48759fc24a90ae4ad68100142e84fb7185badcabf",
+  "f0355.exr": "faa31ceae0afb5991a33fb733176db31c531d0d0bedeba098bb4ef463a17d51b",
+  "f0420.exr": "7fe40a73d9cbe3da6605f21553c5d5829d6e90b50cabba3c339fc3a4c818281f",
+  "f0470.exr": "f7f26b495ddfcd37d57a9aaa7675ee6c966c7edf46a31065cac84795d6e124b7",
+  "f0540.exr": "b8aecc653708d123c9ab1bf500be763e9ddc1bcb3461a650f616e75d67e7d124",
+  "f0744.exr": "9121052e2f72d1798e43648720c746a167d73c2fd85f45a236d9deac5415c648",
+  "f0906.exr": "0cddc768bce19e3d2da292a1c9475f6452a1dc417e4c4f48fc9cfa638eecf501",
+  "f1060.exr": "56d88c37c0fc40ec4c6169f75610f2e7d04ae766c46bd71c9d1a6259db76f781",
+  "f1150.exr": "904d4d2f1fc37431ed76dbc7795d2ae53ce560bb1cf46e2ee0784359285fa500",
+  "f1260.exr": "39948dd1223c2f8ffc6df4867755d9a962b24dddf1f9070f9863eaf25fbf13ef"
+ },
+ "frames": {
+  "f0540_dev": 0.846,
+  "f0744_dev": 0.808,
+  "f0906_dev": 0.878,
+  "f1060_dev": 0.743,
+  "f1150_dev": 1.041,
+  "f1260_dev": 0.753,
+  "i01_living": 0.716,
+  "i02_kitchenette": 0.72,
+  "i03_hallway": 0.805,
+  "i04_threshold": 0.75
+ },
+ "grade": "bbbf6efe4fc0f92de465018e2c240e3f1a548acb38fb30609243f15a51c0193e",
+ "surfaces": {
+  "1 Wall behind neon": 0.786,
+  "10 Broken brick by the door": 0.535,
+  "11 Taxi nose and plate": 0.768,
+  "12 Dining nook": 0.529,
+  "2 Sign black backing": 1.152,
+  "3 Pants and boots": 0.942,
+  "4 Pavers and kerb": 0.829,
+  "5 Hawker, steam, capes": 0.766,
+  "6 Street canyon": 0.909,
+  "7 Coffee table": 0.671,
+  "8 Kitchen benchtop": 1.042,
+  "9 Wallpaper, wired door glass": 0.829
+ },
+ "target": 0.88
+}

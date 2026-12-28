@@ -4,11 +4,11 @@
 Every GIF holds the exact same scene and camera angle steady while stepping chronologically
 through each hill-climbing round (0.70 s per frame, 1.4 s start / 2.8 s hold on the latest round):
 
-  1. docs/diagrams/evolution_01_doorway_reveal.gif   (Shot 01: Doorway Reveal, Opus-R0 -> R16)
-  2. docs/diagrams/evolution_03_overhead_canopy.gif  (Shot 03: Overhead Neon Canopy, Opus-R0 -> R16)
-  3. docs/diagrams/evolution_05_street_corridor.gif  (Shot 05: Street Corridor & Hawker Stalls, Opus-R0 -> R16)
-  4. docs/diagrams/evolution_02_pavement_boots.gif   (Shot 02: Pavement & Boots Look-Down, Opus-R0 -> R16)
-  5. docs/diagrams/evolution_i01_living_room.gif     (i01: Apartment #408 Living Room, Opus-R4 -> R16)
+  1. docs/diagrams/evolution_01_doorway_reveal.gif   (Shot 01: Doorway Reveal, Opus-R0 -> R17)
+  2. docs/diagrams/evolution_03_overhead_canopy.gif  (Shot 03: Overhead Neon Canopy, Opus-R0 -> R17)
+  3. docs/diagrams/evolution_05_street_corridor.gif  (Shot 05: Street Corridor & Hawker Stalls, Opus-R0 -> R17)
+  4. docs/diagrams/evolution_02_pavement_boots.gif   (Shot 02: Pavement & Boots Look-Down, Opus-R0 -> R17)
+  5. docs/diagrams/evolution_i01_living_room.gif     (i01: Apartment #408 Living Room, Opus-R4 -> R17)
 
 100% self-contained: reads directly from the archived contact sheets and native hero stills
 under docs/rounds/, using ffmpeg per-frame 256-color palettes to keep every GIF crisp and
@@ -55,7 +55,8 @@ OPUS_ROUNDS = [
     ("opus-r12", "Opus-R12", "Blender 5.3.1", "Displaced 4K asphalt · Mantaflow steam", "Glowing amber nook globe · wired glass", "Blind 8.23 · Tech 9.31", "Int 8.28 · Tech 9.31", EMERALD),
     ("opus-r13", "Opus-R13", "Blender 5.3.1", "Taxi drivers · watertight brick · lace", "Raised knees · oxblood lacquer · scrolls & lace", "Blind 8.37 · Tech 9.39", "Int 8.39 · Tech 9.39", EMERALD),
     ("opus-r14", "Opus-R14", "Blender 5.3.1", "Slim dirty green neon · wet lettering · rolled glass", "Rolled wired door glass · window raindrops · clean lace", "Blind 8.54 · Tech 9.42", "Int 8.58 · Tech 9.42", EMERALD),
-    ("opus-r16", "Opus-R16 (Latest)", "Blender 5.3.1", "Cherry taxi · struck coin · gutter mirrors · 101/101", "Ink scrolls · porcelain · connected lattice · wider wire", "Blind 8.83 · Tech 9.49", "Int 8.82 · Tech 9.49", EMERALD),
+    ("opus-r16", "Opus-R16", "Blender 5.3.1", "Cherry taxi · struck coin · gutter mirrors · 101/101", "Ink scrolls · porcelain · connected lattice · wider wire", "Blind 8.83 · Tech 9.49", "Int 8.82 · Tech 9.49", EMERALD),
+    ("opus-r17", "Opus-R17 (Latest)", "Blender 5.3.1", "Green JENEY neon · 4:4:4 · Shot 05 basins · 102/102", "Edge door wear · paperback · tarnished brass · 0.12 honest", "Blind 8.94 · Tech 9.55", "Int 8.91 · Tech 9.55", EMERALD),
 ]
 
 

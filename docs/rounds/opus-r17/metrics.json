@@ -1,0 +1,377 @@
+{
+ "assemble_s": 8.36,
+ "master_open_s": 4.32,
+ "objects": 3438,
+ "unique_meshes": 553,
+ "materials": 391,
+ "images": 273,
+ "lights": 66,
+ "diffuse_only_lights": 6,
+ "instances": 29117,
+ "linked_duplicates": 2608,
+ "unique_polygons": 5175508,
+ "shader_ao": 0,
+ "ocio_config": "BLENDER",
+ "texture_cache_mb": 2748,
+ "texture_policy": "bb71c1c429208528e8dc4d94710977eebd46945627c82e32e9473f13a2b599bb",
+ "read_whole": 11,
+ "drivers": 0,
+ "animated_lights": 0,
+ "brake_lights": 10,
+ "brake_lens_error": 0.00025,
+ "coincident_faces": 0,
+ "blend_mb": 238.47,
+ "sign_face_clear_f0470": 1.0,
+ "sign_face_clear_f0540": 1.0,
+ "sign_face_clear_f0906": 1.0,
+ "sign_face_clear_f1060": 1.0,
+ "english_to_tube_gap_mm": 141.8,
+ "plates": 13,
+ "driver_hands_on_wheel": 2,
+ "heads_of_hair": 38,
+ "hairs": 705000,
+ "skinned_figures": 19,
+ "taxi_arch_gap_degrees": 0,
+ "hooded_figures": 7,
+ "hood_hair_pokes": 0,
+ "hood_min_cover_mm": 13.3,
+ "hood_max_misalignment_deg": 1.0,
+ "clothing_pokes": 0,
+ "sweep_s": 118.6,
+ "vehicles": 58,
+ "parked_scooters": 5,
+ "pedestrians": 143,
+ "umbrellas": 46,
+ "frames_swept": 1800,
+ "min_light_gap_m": 0.215,
+ "min_gap_vehicle_vehicle_m": 0.162,
+ "min_gap_vehicle_parked_scooter_m": 0.159,
+ "min_gap_pedestrian_vehicle_m": 0.169,
+ "min_gap_pedestrian_parked_scooter_m": 0.099,
+ "min_gap_pedestrian_pedestrian_m": 0.048,
+ "min_gap_umbrella_umbrella_m": 0.047,
+ "min_gap_umbrella_other_head_m": 0.074,
+ "min_gap_umbrella_vehicle_m": 0.114,
+ "min_gap_ped_solid_m": 0.035,
+ "min_gap_umbrella_wall_m": 0.313,
+ "min_kerb_margin_m": 0.076,
+ "umbrella_awning_hits": 0,
+ "umbrella_awning_tests": 22988,
+ "leg_set_piece_tests": 581,
+ "pov_leg_furniture_hits": 0,
+ "door_furniture_hits": 0,
+ "pov_leg_door_hits": 0,
+ "set_piece_moves": 268,
+ "set_piece_moves_seen": 0,
+ "door_strip_frames": 95,
+ "door_strip_rays_seen": 0,
+ "false_front_protrusions": 0,
+ "seated_knee_screen_pct": {
+  "1": {
+   "L": 9.24,
+   "R": 9.41
+  },
+  "28": {
+   "L": 9.15,
+   "R": 9.45
+  },
+  "78": {
+   "L": 2.59,
+   "R": 2.63
+  },
+  "92": {
+   "L": 2.55,
+   "R": 2.58
+  }
+ },
+ "blinks": 12,
+ "blink_on_hero": 0.0,
+ "max_lookdown_foot_slide_mm": 0.0,
+ "lookdown_eye_to_ankle_cm": 12.8,
+ "lookdown_window": [
+  678,
+  813
+ ],
+ "max_rear_axle_slip_deg": 0.062,
+ "max_vehicle_accel_mps2": 3.36,
+ "max_vehicle_speed_mps": 14.2,
+ "max_steer_error_deg": 0.958,
+ "max_hip_gap_m": 0.0008,
+ "max_knee_gap_m": 0.0,
+ "min_camera_clearance_m": 0.198,
+ "splash_scatters": 6,
+ "splash_max_step_m": 0.0503,
+ "spray_wheels": 30,
+ "spray_population_swing": 0.0369,
+ "spray_speed_ratio": 0.981,
+ "atmos_mb": 5.73,
+ "volumes": 8,
+ "mist_wheels": 8,
+ "mist_frame_to_frame": 0.004,
+ "lace_cloths": 4,
+ "micropolygon_objects": [
+  "DOOR_paint",
+  "HOME_spall",
+  "INT_tabletop",
+  "KERB_hero",
+  "ROAD_asphalt"
+ ],
+ "max_leg_swing_deg_per_frame": 19.65,
+ "max_object_step_m": 0.591,
+ "max_object_turn_deg": 4.82,
+ "visibility_keys": 0,
+ "body_top_below_eye_m": 0.305,
+ "forbidden_limb_frames": 0,
+ "handle_frames": 0,
+ "mode": "fast",
+ "lookdown_void_patches": 0,
+ "relief_in_picture": {
+  "ROAD_asphalt": {
+   "540": [
+    113,
+    1.0
+   ],
+   "744": [
+    148,
+    1.0
+   ],
+   "1060": [
+    164,
+    1.0
+   ],
+   "1150": [
+    118,
+    1.0
+   ],
+   "1260": [
+    57,
+    1.0
+   ],
+   "470": [
+    89,
+    1.0
+   ]
+  },
+  "KERB_hero": {
+   "540": [
+    190,
+    1.0
+   ],
+   "744": [
+    208,
+    1.0
+   ],
+   "1150": [
+    378,
+    1.0
+   ],
+   "1260": [
+    84,
+    1.0
+   ],
+   "470": [
+    168,
+    1.0
+   ]
+  },
+  "DOOR_paint": {
+   "540": [
+    187,
+    1.0
+   ],
+   "355": [
+    466,
+    1.0
+   ],
+   "420": [
+    496,
+    1.0
+   ],
+   "470": [
+    407,
+    1.0
+   ]
+  },
+  "HOME_spall": {
+   "1260": [
+    224,
+    1.0
+   ]
+  },
+  "INT_tabletop": {
+   "78": [
+    352,
+    1.0
+   ],
+   "355": [
+    139,
+    1.0
+   ]
+  }
+ },
+ "max_exposure_step_stops": 0.0284,
+ "max_punch_step": 0.02221,
+ "max_punch_jerk": 0.00159,
+ "photometric_gates": {
+  "road 540": 15.35,
+  "road only 540": 7.14,
+  "road 744": 4.13,
+  "road only 744": 3.07,
+  "road 1060": 7.62,
+  "road only 1060": 7.83,
+  "road 1150": 8.17,
+  "road only 1150": 6.29,
+  "road 1260": 15.46,
+  "road only 1260": 12.18,
+  "gutter glitter 744": 23.0,
+  "gutter reflections connected 744": 42.7,
+  "gutter emerald 744": 3.52,
+  "door glass spread": 82.0,
+  "door glass median": 80.0,
+  "door glass soft std": 28.52,
+  "door glass glint": 102.0,
+  "hall glass spread": 80.0,
+  "hall glass median": 54.0,
+  "hall glass fine": 10.02,
+  "road median 1060": 47.0,
+  "hero sign crimson g/r": 0.2999,
+  "hero sign red pixels": 36426,
+  "exterior p10 (median of six)": 19.0
+ },
+ "last_full_motion_round": "R4",
+ "motion_proof": "skipped in --fast (last full film pass: R4, run --gate for a release)",
+ "bounce_continuity_stops": {
+  "guardrail_in_f1190-1206": [
+   -0.0016,
+   0.0191
+  ],
+  "partition_down_f1692-1706": [
+   -0.0,
+   0.001
+  ],
+  "partition_up_f440-449": [
+   0.0184,
+   0.1015
+  ],
+  "porch_in_f874-894": [
+   -0.0007,
+   0.0062
+  ],
+  "porch_out_f1584-1604": [
+   0.0057,
+   0.0213
+  ]
+ },
+ "master_sha256": "f0018d2b7bedfacbef805f021971aaa2954141a8c7b5bf4fea18b3eb79ba8743",
+ "audit_code_sha256": "0483a6a63a18c1f92f9407c8bb934b27791a4d5c20f6b2d90b50715d5a335242",
+ "sweep_code_sha256": "7f20700bdf9c753a4b625dc39bb76af5d4b8d0426af5f84c97d9942792bbcf99",
+ "render_code_sha256": "207587dd5172bd573ad1865ac04fcd81bca6320aff2af970079bc1001bf5eda8",
+ "grade_code_sha256": "bbbf6efe4fc0f92de465018e2c240e3f1a548acb38fb30609243f15a51c0193e",
+ "blender": "5.3.1 6dba84d904e6",
+ "passed_checks": [
+  "colour is read by Blender's own OpenColorIO config, every picture as sRGB or as plain data; nothing in the compositor",
+  "every picture has a tiled copy made from exactly the file on disk (texture cache)",
+  "scans that must be read whole have no tiled copy on disk (core/texcache.py WHOLE)",
+  "zero raytraced AO nodes (nested groups included)",
+  "zero light-path reflection tricks",
+  "zero drivers",
+  "diffuse-only fills <= 6",
+  "zero glossy-only reflection strips",
+  "zero co-located duplicate lights",
+  "lights carry no per-shot animation (brake lamps excepted: they follow the car's own deceleration)",
+  "tail lenses follow the same pedal on every vehicle (all 1800 frames)",
+  "brake lamps are driven by vehicle deceleration alone (all 1800 frames)",
+  "materials <= 400",
+  "every material comes from lib_materials.blend",
+  "all images exist, relative and inside opus_build",
+  "every texture decodes completely",
+  "master.blend holds only relative library paths",
+  "zero coincident duplicate surfaces",
+  "geometry built without bpy.ops",
+  "no imports from the Neon implementation",
+  "all .blend files Zstd-compressed",
+  "every downloaded CC0 map in use matches core/assets.lock.json",
+  "manifest matches sources, artwork, assets and binaries (assemble included)",
+  "sign lettering survives its stroke map (channel-packed alpha)",
+  "JENEY LOBSTER SEAFOOD exists exactly once",
+  "sign strictly plumb",
+  "sign on the far side of the road",
+  "rear casing: nothing behind the enamel gives light (every shader graph walked, every object in its footprint)",
+  "f0470 whole sign face open to the eye (100 %)",
+  "f0470 sign fully in frame, English line unobstructed",
+  "f0540 whole sign face open to the eye (100 %)",
+  "f0540 sign fully in frame, English line unobstructed",
+  "f0906 whole sign face open to the eye (100 %)",
+  "f0906 sign fully in frame, English line unobstructed",
+  "f1060 whole sign face open to the eye (100 %)",
+  "f1060 sign fully in frame, English line unobstructed",
+  "JENEY LOBSTER SEAFOOD clears the lower green tube",
+  "GOLDEN DRAGON distinct, single, far side",
+  "every vehicle and scooter carries its own registration",
+  "zero forbidden limb objects scene-wide",
+  "BODY = boots + cargo trousers only",
+  "BODY uses no skin material",
+  "every head of hair (native curves) is rooted in its own scalp",
+  "no exposed skin below the neck on any figure",
+  "doors carry no handle/knob/lever geometry",
+  "no gap between a cab's flank and the lip of its wheel arches (rays at every degree, three radii, all four arches)",
+  "hair never pokes through a hood (every hooded figure, every stride pose, >= 2 mm of cover)",
+  "hoods turn with the heads inside them (opening within 12 deg of the face)",
+  "nothing worn underneath cuts through a poncho (every figure, every stride pose)",
+  "no canopy steel across the lettering of the 10 look-up signs",
+  "the sweep saw every vehicle in the street",
+  "no vehicle ever rolls backwards",
+  "no two lights ever come within 0.15 m, whatever they ride on (every frame)",
+  "0 vehicle-vehicle overlaps, gap >= 0.150 m, 1800 frames",
+  "0 vehicle-parked scooter overlaps, gap >= 0.150 m, 1800 frames",
+  "0 pedestrian-vehicle overlaps, gap >= 0.080 m, 1800 frames",
+  "0 pedestrian-parked scooter overlaps, gap >= 0.080 m, 1800 frames",
+  "0 pedestrian-pedestrian overlaps, gap >= 0.000 m, 1800 frames",
+  "0 umbrella-umbrella overlaps, gap >= 0.025 m, 1800 frames",
+  "0 umbrella-other head overlaps, gap >= 0.000 m, 1800 frames",
+  "0 umbrella-vehicle overlaps, gap >= 0.000 m, 1800 frames",
+  "0 pedestrian-wall/stall/rail overlaps, gap >= 0.025 m, 1800 frames",
+  "0 umbrella-wall overlaps, 1800 frames",
+  "0 umbrella-awning/tarp/sign intersections (triangle test)",
+  "0 POV leg/boot intersections with stone steps, furniture, stalls, rails and walls, 1800 frames",
+  "0 door leaf intersections with furniture and walls through both swings",
+  "every flown set piece (hall partition, porch front and leaf, steps, fish boxes, crates, guardrail, street neon) moves only while out of the camera's view (65 x 37 rays, every frame of every move)",
+  "open strip beside the shut door never on camera while the partition is up (f1612-1706, 336 rays a frame)",
+  "nothing pokes through the false front of Shot 06 (2 cm grid of probes over its whole face)",
+  "0 door leaf or partition intersections with the POV legs",
+  "both charcoal knees on screen through the seated opening (each >= 1.0 % of frame at f1, f28, f78, f92)",
+  "8-12 natural blinks, eyes open on every hero still",
+  "boots stay planted through the whole look-down (slide <= 2.0 mm)",
+  "eye sits 8-15 cm ahead of the ankles at the look-down",
+  "rear axles never slip sideways (<= 2.0 deg)",
+  "vehicle acceleration, braking and cornering <= 4.0 m/s2",
+  "front wheels point where the driven path needs them (angle re-derived from chassis motion, <= 1.5 deg)",
+  "legs never part from the pelvis: max_hip_gap_m <= 0.010, all 1800 frames",
+  "knees never part (<= 0.010 m)",
+  "vehicles keep >= 0.06 m from the kerbs",
+  "camera clears all geometry by >= 0.165 m (every frame)",
+  "splash beads rise and fall without a pop: <= 0.06 m a frame, never sideways above the water, no visibility or scale keys",
+  "wheel spray: thrown from each wheel's own path, no pulse (drops in the air within 5 % over two full cycles), never faster than the tyre, none at a crawl",
+  "atmosphere library stays under 15 MB",
+  "steam, mist and exhaust play whole simulated sequences: every grid decodes and every one of 1,800 frames asks for the right file",
+  "tyre mist is rasterised in the street behind every hero wheel: there at speed, none after 1.5 s at a stand, never changes by more than 15 % from one frame to the next",
+  "every lace cloth lies on its furniture without passing through it",
+  "micropolygon relief: road, kerb, broken brick, table top and door paint only; clamped, at rest on every seam, cage edges <= 60 mm, every one a manifold sheet with no loose point, no corner contact and one outside",
+  "walker's legs swing within human range (<= 20 deg per frame, 600 deg/s)",
+  "nothing pops: no visibility keys, steps <= 0.60 m, turns <= 12 deg per frame, 1800 frames",
+  "BODY never rises within 0.30 m of the eye (all 1800 frames)",
+  "10 hero EXRs finite, expected (h, w), stamped with this master, Blender build, code and sample count, pixels hashed",
+  "f0744 no hole in the ground: no connected patch of more than 20 px looks out of the world (depth > 1 km)",
+  "every micropolygon sheet is really in the rendered stills: right object, right depth, >= 93 % of the points a camera ray meets first; each in at least one",
+  "exposure curve was metered from this scene (master and libraries) by this metering code",
+  "print contrast never snaps (<= .035 a frame, <= .0035 a frame of change in that)",
+  "exposure never moves faster than 0.08 stop per frame",
+  "graded stills recorded in the manifest with current grade code",
+  "photometric gates, each between its own bounds: road 540 11.2 to 17.5; road only 540 6.3 to 22.4; road 744 2.97 to 4.64; road only 744 1.67 to 5.94; road 1060 7.37 to 11.51; road only 1060 4.14 to 14.74; road 1150 5.98 to 9.35; road only 1150 3.37 to 11.97; road 1260 14.26 to 22.27; road only 1260 8.02 to 28.51; gutter glitter 744 22 to 40; gutter reflections connected 744 28 to 75; gutter emerald 744 0.7 to 4; door glass spread 80 to 135; door glass median 50 to 85; door glass soft std 19 to 99; door glass glint 65 to 255; hall glass spread 55 to 130; hall glass median 40 to 80; hall glass fine 8 to 22; road median 1060 42 to 80; hero sign crimson g/r 0.27 to 0.33; hero sign red pixels 25000 to 1e+06; exterior p10 (median of six) 18 to 21",
+  "photometric, timeline and (gate) motion proofs hashed in the manifest",
+  "light and bounce do not jump when a set piece changes over (both ends of every move rendered with and without it: mean <= 0.05 stop, any 1/40 of the frame < 0.12 stop)",
+  "no .tmp, .blend1 or .ready.* leftovers in publish/ or stills/"
+ ],
+ "checks_passed": 102,
+ "fails": []
+}
