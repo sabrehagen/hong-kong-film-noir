@@ -159,6 +159,8 @@ def adopt(root, kids):
 
 SHUTTER = W.SHUTTER / W.FPS                              # seconds the picture is exposed: a drop is drawn as long as it flies in that time
 SPAN = 16                                                     # frames a drop can stay up: the slot every point of a spray comes back to
+TYRE, KICK = .326, .34                                        # radius of a cab's tyre (the buses' are a third larger: near enough at their distance), and the share of the water that is carried up its tread before it is thrown
+ONSET = .55                                                   # m/s at which a tyre begins to throw water: below it (checks/audit.py rolls one at .50) the film only parts and closes behind it
 
 
 def spray_nodes():
@@ -166,7 +168,7 @@ def spray_nodes():
 
     The object's mesh is the wheel's own path: one vertex a frame at the tyre's contact, with its velocity and how deep it stands in
     water. Every point of the spray owns a slot of SPAN frames that starts at its own moment, evenly spread, so the number in the air
-    never pulses. In each slot it is thrown once, from where the wheel was at that moment, sideways, up and a little forward, never
+    never pulses. In each slot it is thrown once, from where the wheel was at that moment, sideways, up and a little forward or off the back of the tread, never
     faster than the wheel was turning, and then only gravity has it. The street is still: the car leaves its spray behind."""
     ng = bpy.data.node_groups.new("GN_WheelSpray", "GeometryNodeTree")
     for nm, io, ty, dv in (("Geometry", "INPUT", "NodeSocketGeometry", None), ("Drops", "INPUT", "NodeSocketInt", 1000), ("Side", "INPUT", "NodeSocketFloat", 1.0), ("Seed", "INPUT", "NodeSocketInt", 0), ("Material", "INPUT", "NodeSocketMaterial", None),
@@ -209,18 +211,25 @@ def spray_nodes():
     sp = fm("MINIMUM", sp, 2.6)
     lat, upv = fm("MULTIPLY", sp, fm("COSINE", el)), fm("MULTIPLY", sp, fm("SINE", el))
     ex = vm("ADD", vm("SCALE", out_, s=fm("MULTIPLY", lat, fm("COSINE", az))).outputs[0], vm("SCALE", fwd, s=fm("MULTIPLY", lat, fm("SINE", az))).outputs[0]).outputs[0]
+    foot = vm("ADD", vm("SCALE", fwd, s=rnd(-.10, .09)).outputs[0], vm("SCALE", out_, s=rnd(-.02, .07)).outputs[0]).outputs[0]
+    # and some of it rides up on the tread and lets go behind the wheel: at angle a past the contact a point of the tyre is R (1 - cos a) off the road and moves with v (1 - cos a) forwards, v sin a upwards
+    a_, kick, wide = fm("RADIANS", fm("ADD", 6.0, fm("MULTIPLY", fm("POWER", rnd(0, 1), 1.5), 35.0))), fm("LESS_THAN", rnd(0, 1), KICK), rnd(-1, 1)
+    ca, sa, vt = fm("SUBTRACT", 1.0, fm("COSINE", a_)), fm("SINE", a_), fm("MINIMUM", v, 3.0)
+    pick = lambda q, w: k.n("ShaderNodeMix", {0: kick, 4: q, 5: w}, data_type="VECTOR").outputs[1]
+    ex = pick(ex, vm("ADD", vm("SCALE", fwd, s=fm("MULTIPLY", vt, ca)).outputs[0], vm("SCALE", out_, s=fm("MULTIPLY", vt, fm("MULTIPLY", wide, .14))).outputs[0]).outputs[0])
+    foot = pick(foot, vm("ADD", vm("ADD", vm("SCALE", fwd, s=fm("MULTIPLY", sa, -TYRE)).outputs[0], vm("SCALE", out_, s=fm("SUBTRACT", fm("MULTIPLY", wide, .085), .085)).outputs[0]).outputs[0], k.comb(0.0, 0.0, fm("MULTIPLY", ca, TYRE))).outputs[0])
+    upv = k.lerp(kick, upv, fm("MULTIPLY", vt, sa))
     t = fm("DIVIDE", age, float(W.FPS))
     zv = fm("SUBTRACT", upv, fm("MULTIPLY", t, 9.81))
     now = vm("ADD", ex, k.comb(0.0, 0.0, zv)).outputs[0]
-    foot = vm("ADD", vm("SCALE", fwd, s=rnd(-.10, .09)).outputs[0], vm("SCALE", out_, s=rnd(-.02, .07)).outputs[0]).outputs[0]
     rise = fm("SUBTRACT", fm("MULTIPLY", upv, t), fm("MULTIPLY", fm("MULTIPLY", t, t), 4.905))
     pos = vm("ADD", vm("ADD", p0, foot).outputs[0], vm("ADD", vm("SCALE", ex, s=t).outputs[0], k.comb(0.0, 0.0, fm("ADD", rise, .004))).outputs[0]).outputs[0]
-    much = fm("MULTIPLY", k.step(v, .36, .80), k.step(deep, -.001, .010, .16, 1.0))      # nothing at a crawl; a wet road gives a little, a pool all it has
+    much = fm("MULTIPLY", k.step(v, ONSET, .80), k.step(deep, -.001, .010, .26, 1.0))      # nothing at walking pace; a wet road gives a little, a pool all it has
     much = fm("MULTIPLY", much, fm("GREATER_THAN", born, -.5))      # nothing is thrown before the film begins
-    alive = k.n("FunctionNodeBooleanMath", {0: fm("LESS_THAN", rnd(0, 1), much), 1: fm("GREATER_THAN", rise, -.004)}, operation="AND").outputs[0]
+    alive = k.n("FunctionNodeBooleanMath", {0: fm("LESS_THAN", rnd(0, 1), much), 1: fm("GREATER_THAN", fm("ADD", rise, k.mul(kick, k.mul(ca, TYRE))), -.004)}, operation="AND").outputs[0]
     pts = k.n("GeometryNodePoints", {"Count": gi["Drops"], "Position": pos}).outputs[0]
     L = fm("ADD", fm("MULTIPLY", vm("LENGTH", now).outputs["Value"], SHUTTER), .0009)      # drawn as long as it flies while the shutter is open
-    size = fm("MULTIPLY", fm("ADD", .0010, fm("MULTIPLY", fm("POWER", rnd(0, 1), 3.0), .0042)), fm("SUBTRACT", 1.0, fm("MULTIPLY", age, .035)))
+    size = fm("MULTIPLY", fm("ADD", .0011, fm("MULTIPLY", fm("POWER", rnd(0, 1), 2.6), .0046)), fm("SUBTRACT", 1.0, fm("MULTIPLY", age, .035)))
     rot = k.n("FunctionNodeAlignRotationToVector", {"Vector": now}, axis="Z").outputs[0]
     bead = k.n("GeometryNodeSetMaterial", {"Geometry": k.n("GeometryNodeMeshIcoSphere", {"Radius": 1.0, "Subdivisions": 1}).outputs[0], "Material": gi["Material"]}).outputs[0]
     ins = k.n("GeometryNodeInstanceOnPoints", {"Points": pts, "Selection": alive, "Instance": bead, "Rotation": rot, "Scale": k.comb(size, size, fm("MULTIPLY", L, .5))}).outputs[0]
@@ -229,6 +238,7 @@ def spray_nodes():
 
 
 LINGER = 45                                                   # frames a puff of mist can be told from the haze
+FINE = .14                                                    # how much of its full mist a wheel makes the moment it throws water: at a trot the puffs stay close to the tyre, so little goes a long way
 
 
 def mist_nodes():
@@ -271,7 +281,7 @@ def mist_nodes():
     here = vm("ADD", here, vm("SCALE", vm("SUBTRACT", curl, (.5, .5, .5)), s=k.mul(k.m("SQRT", t), 1.15)))
     hx, hy, hz = k.xyz(here)
     here = k.comb(hx, hy, k.m("MAXIMUM", hz, W.ROAD_Z + .02))
-    much = k.mul(k.mul(k.step(v, .8, 3.0), k.step(deep, -.001, .012, .35, 1.0)), k.m("GREATER_THAN", born, -.5))
+    much = k.mul(k.mul(k.m("MAXIMUM", k.step(v, .8, 3.0), k.step(v, ONSET, .95, 0.0, FINE)), k.step(deep, -.001, .012, .35, 1.0)), k.m("GREATER_THAN", born, -.5))      # and as soon as the tyre throws water at all, a breath of it hangs in the arch
     thick = k.mul(k.mul(k.step(age, .0, 2.5), k.m("EXPONENT", k.mul(t, -2.1))), k.mul(k.step(age, float(LINGER), LINGER * .7), much))
     pts = k.n("GeometryNodePoints", {"Count": gi["Puffs"], "Position": here}).outputs[0]
     pts = k.n("GeometryNodeStoreNamedAttribute", {"Geometry": pts, "Name": "thick", "Value": thick}, data_type="FLOAT", domain="POINT").outputs[0]
@@ -288,7 +298,7 @@ def mist_nodes():
 
 
 # vehicle: (tag, drops a wheel, half track to the outer face of the tyre, (axle x, ...), its mist)
-WAKES = {"KF3627": ("kf", 12000, .84, (1.40, -1.385), True), "LD7281": ("ld", 7000, .84, (1.40, -1.385), True), "MINIBUS": ("mb", 4200, 1.06, (2.02, -1.86), False), "TX4": ("tx4", 1900, .84, (1.40, -1.385), False),
+WAKES = {"KF3627": ("kf", 26000, .84, (1.40, -1.385), True), "LD7281": ("ld", 9000, .84, (1.40, -1.385), True), "MINIBUS": ("mb", 4200, 1.06, (2.02, -1.86), False), "TX4": ("tx4", 1900, .84, (1.40, -1.385), False),
          "TX7": ("tx7", 1900, .84, (-1.385,), False), "DECKER": ("dd", 2900, 1.30, (2.95, -3.92), False), "TX3": ("tx3", 4200, .84, (1.40, -1.385), False), "TX5": ("tx5", 4200, .84, (1.40, -1.385), False)}
 
 
@@ -360,18 +370,32 @@ def plume(coll, name, sim, mat, m, k=1.0, start=0):
     o = bpy.data.objects.new(name, d)
     with open(f"{fluid.folder(sim)}/meta.json") as h:
         g = json.load(h)["origin"]
-    o.matrix_world = m @ S(k) @ T(*g)
+    M_ = m @ S(k) @ T(*g)
     coll.objects.link(o)
+    if max(abs(M_.col[i].xyz.normalized() @ M_.col[j].xyz.normalized()) for i, j in ((0, 1), (0, 2), (1, 2))) > 1e-5:
+        rig = bpy.data.objects.get("STEAM_draught")           # an object by itself cannot lean without falling over: a sheared plume hangs from an empty that carries the shear
+        if rig is None:
+            rig = bpy.data.objects.new("STEAM_draught", None); coll.objects.link(rig)
+        o.parent, o.matrix_parent_inverse = rig, M_
+    else:
+        o.matrix_world = M_
     return o
+
+
+def low(flat, wide=1.0, dx=0.0, dy=0.0):
+    """A tall plume laid low: pressed to `flat` of its height and leant (dx, dy metres per metre) against the draught it was simulated in. What rolled along under the
+    awning now rolls along over the pans."""
+    m = Matrix.Identity(4); m[0][2], m[1][2] = dx, dy
+    return S(wide, wide, flat) @ m
 
 
 def steam(coll):
     """Vapour off the hobs, simulated under the very awning it rolls along (core/fluid.py wok): it leaves the rims fast, leans with
     the draught and drifts out over the customers. Warm, because the bulbs hang inside it."""
-    cx, cy = W.CART_N
-    plume(coll, "STEAM_near", "wok", "steam_vdb", T(cx + .02, cy + .22, .985), 1.0)
-    plume(coll, "STEAM_near_b", "wok", "steam_vdb_thin", T(cx + .55, cy + .10, .985) @ Rz(24), .82, 47)
-    plume(coll, "STEAM_near_c", "wok", "steam_vdb_thin", T(cx + .70, cy - .36, .985) @ Rz(118), .74, 95)      # and off the pans in front of the hawker, leaning his way: in Shot 05 it crosses his chest
+    cx, cy = W.CART_N                                         # three layers between the customers and the cook, none of them higher than his collar where the lens looks past at him
+    plume(coll, "STEAM_near", "wok", "steam_vdb", T(cx + .10, cy + .05, 1.00) @ Rz(10) @ Rx(-6) @ low(.35, 1.0, .35, -.10))      # the bank that lies across the pans, spreading towards the street
+    plume(coll, "STEAM_near_b", "wok", "steam_vdb_thin", T(cx + .25, cy - .16, 1.00) @ Rz(200) @ Rx(5) @ low(.29, .90, .30), start=47)      # and a flatter one that creeps the other way, off the covered pot and round his apron
+    plume(coll, "STEAM_near_c", "wok", "steam_vdb_thin", T(cx + .15, cy + .15, .985) @ Rz(-60) @ Ry(6) @ low(.62, .80, .20), start=95)      # loose wisps on top, drawn out over the queue and up under the canopies
     fx, fy = W.CART_F
     plume(coll, "STEAM_far", "wok", "steam_vdb", T(fx - .28, fy - .22, .985) @ Rz(192), 1.0, 23)
     plume(coll, "STEAM_far_b", "wok", "steam_vdb_thin", T(fx + .45, fy - .14, .985) @ Rz(170), .80, 80)
@@ -387,14 +411,16 @@ def home_m():
 
 def build(coll):
     streaks("RAIN_near", coll, 39150, ((-7.5, 9), (-.5, 9.5)), 1, .00039, .00070)
-    streaks("RAIN_mid", coll, 118900, ((-13, 24), (3, 13.6)), 2, .00078, .00133)
+    streaks("RAIN_mid", coll, 124000, ((-13, 24), (3, 13.6)), 2, .00078, .00133)
     streaks("RAIN_far", coll, 16000, ((20, 62), (1, 13.6)), 3, .0022, .0036)
     streaks("RAIN_west", coll, 5000, ((-16, -3.5), (-1.5, 4)), 4, .0009, .0015)
-    streaks("RAIN_door", coll, 9000, ((-2.4, 2.4), (.55, 3.6)), 5, .00065, .0011)      # the curtain a step outside the door of #408
+    streaks("RAIN_door", coll, 11000, ((-2.4, 2.4), (.55, 3.6)), 5, .00065, .0011)      # the curtain a step outside the door of #408
+    streaks("RAIN_door_fine", coll, 15000, ((-2.4, 2.4), (.9, 4.3)), 6, .00036, .00062)      # and the fine stuff between, that only shows with the street's lamps behind it
+    streaks("RAIN_alley", coll, 9000, ((-2.8, .25), (13.7, 31)), 7, .0011, .0019)      # it rains between the houses too: depth for the slot of sky the look-up reads
     splashes(coll)
     steam(coll)
     cx, cy = W.CART_N                                         # thin residual vapour round the simulated plumes
-    volume(coll, "STEAM_near_air", "steam_b", (cx - .70, cy + .44, 1.22), (1.5, 1.1, .62))
+    volume(coll, "STEAM_near_air", "steam_b", (cx - .28, cy + .26, 1.20), (2.2, 1.2, .54))
     volume(coll, "STEAM_far_air", "steam_b", (W.CART_F[0] - .62, W.CART_F[1] - .02, 1.66), (1.9, 1.35, 1.55))
     volume(coll, "MIST_street", "mist", (105, 60, 60), (620, 400, 121))
     volume(coll, "MIST_canyon", "mist_far", (190, 7, 40), (290, 260, 81))      # beyond 45 m the rain itself closes in
