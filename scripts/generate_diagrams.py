@@ -1,283 +1,273 @@
 #!/usr/bin/env python3
-"""Draw the three README figures with Pillow, using 2× supersampling."""
-from functools import lru_cache
-from pathlib import Path
+"""Draw the README figures as SVG: one light and one dark file per figure.
 
-from PIL import Image, ImageDraw, ImageFont
+Standard library only. Run it from anywhere:  python3 scripts/generate_diagrams.py
+The numbers plotted here are copied from docs/HISTORY.md; update both together.
+"""
+from pathlib import Path
+from xml.sax.saxutils import escape
 
 OUT = Path(__file__).resolve().parents[1] / "docs" / "diagrams"
-WIDTH = 2200
-PAPER, WHITE, INK, BODY, RULE = "#F7F8FA", "#FFFFFF", "#142037", "#43536A", "#D3DCE7"
-RED, BLUE, GREEN, GOLD = "#BD2343", "#2458C4", "#00765D", "#A45608"
-ROSE, SKY, MINT, CREAM = "#FDE6EB", "#E4EDFF", "#DBF5EB", "#FFF0D9"
+W = 880
+SANS = "system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
+MONO = "ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace"
+
+# Series colours are checked for colour-blind separation and contrast against each surface.
+THEMES = {
+    "light": dict(surface="#ffffff", ink="#191919", ink2="#666666", grid="#e7e7e7", axis="#c2c2c2",
+                  card="#f9f9f9", edge="#e2e2e2",
+                  series=("#257de0", "#f47230", "#00b894", "#f2a600"),
+                  on=("#ffffff", "#ffffff", "#ffffff", "#0b0b0b")),
+    "dark": dict(surface="#0d1117", ink="#efefef", ink2="#9c9c9c", grid="#262c36", axis="#474f5c",
+                 card="#161b22", edge="#30363d",
+                 series=("#338ced", "#e76624", "#00a888", "#d28e05"),
+                 on=("#ffffff", "#ffffff", "#ffffff", "#ffffff")),
+}
 
 
-@lru_cache(None)
-def font(size, bold):
-    weight = "Heavy" if bold else "Regular"
-    try:
-        return ImageFont.truetype(f"Lato-{weight}.ttf", size * 2)
-    except OSError:
-        return ImageFont.truetype("DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf", size * 2)
+class Fig:
+    def __init__(self, theme, height, title, subtitle, summary):
+        self.t, self.h, self.parts = THEMES[theme], height, []
+        self.summary = summary
+        self.text(24, 30, title, 17, weight=600)
+        self.text(24, 52, subtitle, 13, self.t["ink2"])
+
+    def add(self, s):
+        self.parts.append(s)
+
+    def text(self, x, y, s, size=13, fill=None, anchor="start", weight=400, mono=False):
+        family = f' font-family="{MONO}"' if mono else ""
+        self.add(f'<text x="{x:.1f}" y="{y:.1f}" font-size="{size}" font-weight="{weight}" '
+                 f'fill="{fill or self.t["ink"]}" text-anchor="{anchor}"{family}>{escape(s)}</text>')
+
+    def rect(self, x, y, w, h, fill, r=0, stroke=None):
+        edge = f' stroke="{stroke}"' if stroke else ""
+        self.add(f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" rx="{r}" fill="{fill}"{edge}/>')
+
+    def line(self, pts, stroke, width=1.0, dash=None):
+        d = "M" + " L".join(f"{x:.1f} {y:.1f}" for x, y in pts)
+        extra = f' stroke-dasharray="{dash}"' if dash else ""
+        self.add(f'<path d="{d}" fill="none" stroke="{stroke}" stroke-width="{width}" '
+                 f'stroke-linecap="round" stroke-linejoin="round"{extra}/>')
+
+    def dot(self, x, y, r, fill, stroke=None, width=2.0):
+        edge = f' stroke="{stroke}" stroke-width="{width}"' if stroke else ""
+        self.add(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r}" fill="{fill}"{edge}/>')
+
+    def arrow(self, pts, color=None):
+        """A connector through pts with a small head at the last point."""
+        color = color or self.t["axis"]
+        self.line(pts, color, 1.5)
+        (x0, y0), (x1, y1) = pts[-2], pts[-1]
+        n = max(abs(x1 - x0) + abs(y1 - y0), 1e-6)
+        ux, uy = (x1 - x0) / n, (y1 - y0) / n
+        self.add(f'<path d="M{x1:.1f} {y1:.1f} L{x1 - 7*ux - 4*uy:.1f} {y1 - 7*uy + 4*ux:.1f} '
+                 f'L{x1 - 7*ux + 4*uy:.1f} {y1 - 7*uy - 4*ux:.1f} Z" fill="{color}"/>')
+
+    def save(self, name, theme):
+        body = "\n".join(self.parts)
+        svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {self.h}" width="{W}" height="{self.h}" '
+               f'role="img" font-family="{SANS}">\n<title>{escape(self.summary)}</title>\n'
+               f'<rect width="{W}" height="{self.h}" fill="{self.t["surface"]}"/>\n{body}\n</svg>\n')
+        (OUT / f"{name}-{theme}.svg").write_text(svg, encoding="utf-8")
 
 
-def scaled(values):
-    return tuple(round(v * 2) for v in values)
+# Panel means per round: (label, visual, technical). R0-R8 were scored by judges on lower
+# reasoning tiers; from the R8 re-score onward the same three families run at their top tier.
+EARLY = [("R0", 7.32, 9.03), ("R1", 7.60, 9.38), ("R2", 7.94, 9.43), ("R3", 7.99, 9.60), ("R4", 7.66, 9.55),
+         ("R5", 8.08, 9.67), ("R6", 8.41, 9.61), ("R7", 8.63, 9.60), ("R8", 8.78, 9.64)]
+LATE = [("R8", 7.73, 8.78), ("R9", 7.93, 8.97), ("R10", 8.08, 9.18), ("R11", 8.10, 9.25),
+        ("R12", 8.23, 9.31), ("R13", 8.37, 9.39), ("R14", 8.54, 9.42)]
+GATE = 9.50
 
 
-class Figure:
-    def __init__(self, height, number, title):
-        self.image = Image.new("RGB", scaled((WIDTH, height)), PAPER)
-        self.draw = ImageDraw.Draw(self.image)
-        self.box(76, 54, 52, 30, RED, 5)
-        for x in range(82, 125, 10):
-            for y in (58, 76):
-                self.box(x, y, 5, 4, WHITE, 1)
-        self.text(148, 69, "HONG KONG FILM NOIR", 26, RED, True)
-        self.text(2124, 69, f"FIG.  0{number}   /   03", 26, BODY, True, "r")
-        self.text(74, 155, title, 72, INK, True, limit=2050)
+def scores(theme):
+    f = Fig(theme, 446, "Judge scores by round",
+            "Mean of the judge panel, out of 10. A round can only be released when both lines reach 9.50.",
+            "Line chart of visual and technical judge scores for rounds R0 to R14. Scores rose to 8.78 visual and 9.64 "
+            "technical by R8, fell to 7.73 and 8.78 when the same build was re-scored by stricter judges, and have "
+            "climbed back to 8.54 and 9.42 by R14. The release gate is 9.50 on both.")
+    t = f.t
+    left, right, top, bottom = 44, 744, 126, 386
+    rounds = EARLY + LATE
+    step = (right - left - 28) / (len(rounds) - 1)
+    x = lambda i: left + 14 + i * step
+    y = lambda v: bottom - (v - 7) / 3 * (bottom - top)
 
-    def text(self, x, y, label, size, color=INK, bold=False, align="l", limit=None):
-        while limit and font(size, bold).getlength(label) > limit * 2:
-            size -= 1
-        assert size >= 16, label
-        self.draw.text(scaled((x, y)), label, color, font(size, bold), anchor=align + "m")
+    for i, (name, key) in enumerate((("Visual: how real the frames look", 0), ("Technical: how sound the Blender build is", 1))):
+        lx = 24 + i * 262
+        f.line([(lx, 80), (lx + 18, 80)], t["series"][key], 2)
+        f.dot(lx + 9, 80, 4, t["series"][key], t["surface"])
+        f.text(lx + 26, 84.5, name, 12.5, t["ink2"])
 
-    def box(self, x, y, w, h, color=WHITE, radius=24):
-        self.draw.rounded_rectangle(scaled((x, y, x+w, y+h)), radius*2, color)
+    for v in (7, 8, 9, 10):
+        f.line([(left, y(v)), (right, y(v))], t["axis"] if v == 7 else t["grid"])
+        f.text(left - 8, y(v) + 4, str(v), 12, t["ink2"], "end")
+    split = (x(len(EARLY) - 1) + x(len(EARLY))) / 2
+    f.line([(split, top - 14), (split, bottom)], t["axis"])
+    f.text((left + split) / 2, top - 12, "Judges on lower reasoning tiers", 12, t["ink2"], "middle")
+    f.text((split + right) / 2, top - 12, "Same judges on their top tier", 12, t["ink2"], "middle")
 
-    def circle(self, x, y, r, color):
-        self.draw.ellipse(scaled((x-r, y-r, x+r, y+r)), color)
+    f.line([(left, y(GATE)), (right, y(GATE))], t["ink2"], 1.5, "6 4")
+    f.text(right + 10, y(GATE) - 7, f"Release gate {GATE:.2f}", 12, t["ink2"])
 
-    def line(self, points, color=RULE, width=3):
-        self.draw.line([scaled(p) for p in points], color, width*2, joint="curve")
+    for i, (label, _, _) in enumerate(rounds):
+        f.text(x(i), bottom + 18, label, 11.5, t["ink2"], "middle")
+    f.text(x(len(EARLY)), bottom + 32, "re-scored", 11.5, t["ink2"], "middle")
 
-    def arrow(self, x, y, dx, dy, color=BODY):
-        end = x+dx, y+dy
-        a, b = dx / (abs(dx)+abs(dy)), dy / (abs(dx)+abs(dy))
-        self.line([(x, y), end], color, 6)
-        self.line([(x+dx-16*a+13*b, y+dy-16*b-13*a), end,
-                   (x+dx-16*a-13*b, y+dy-16*b+13*a)], color, 6)
-
-    def icon(self, kind, x, y, color, scale=1):
-        """Line illustrations in local coordinates, centered on the origin."""
-        def path(*points):
-            self.line([(x+a*scale, y+b*scale) for a, b in points], color, round(6*scale))
-
-        def rect(a, b, w, h):
-            self.draw.rounded_rectangle(scaled((x+a*scale, y+b*scale, x+(a+w)*scale,
-                                                y+(b+h)*scale)), round(14*scale),
-                                        outline=color, width=round(11*scale))
-
-        def ring(a, b, r):
-            self.draw.ellipse(scaled((x+(a-r)*scale, y+(b-r)*scale, x+(a+r)*scale,
-                                      y+(b+r)*scale)), outline=color, width=round(11*scale))
-
-        if kind == "code":
-            rect(-60, -48, 120, 96)
-            path((-59,-23), (59,-23))
-            for a in (-46, -34, -22):
-                self.circle(x+a*scale, y-35*scale, 3*scale, color)
-            path((-21,-4), (-37,11), (-21,26))
-            path((21,-4), (37,11), (21,26))
-            path((6,-9), (-6,31))
-        elif kind == "libs":
-            for a, b in ((0,-32), (-30,18), (30,18)):
-                path((a,b-32), (a+28,b-16), (a+28,b+16), (a,b+32),
-                     (a-28,b+16), (a-28,b-16), (a,b-32))
-                path((a-28,b-16), (a,b), (a+28,b-16))
-                path((a,b), (a,b+32))
-        elif kind == "gpu":
-            for b in (-31, 31):
-                rect(-65,b-25,130,50)
-                for a in (-35, 5):
-                    ring(a,b,15)
-                    self.circle(x+a*scale, y+b*scale, 4*scale, color)
-                for a in (35, 46):
-                    path((a,b-10), (a,b+10))
-        elif kind == "camera":
-            path((-58,-28), (-27,-28), (-17,-46), (17,-46), (27,-28),
-                 (58,-28), (58,44), (-58,44), (-58,-28))
-            ring(0,7,26)
-            ring(0,7,13)
-            path((36,-13), (48,-13))
-        elif kind == "sound":
-            for i, h in enumerate((12, 29, 52, 23, 41, 60, 32, 19, 9)):
-                self.box(x+(i-4)*15-4, y-h, 8, h*2, color, 4)
-        elif kind == "merge":
-            ring(-34,-42,12)
-            ring(-34,42,12)
-            ring(36,-42,12)
-            path((-34,-30), (-34,30))
-            path((36,-30), (36,-12), (15,9), (-34,9))
-        elif kind == "eye":
-            path((-61,0), (-37,-25), (-15,-34), (15,-34), (37,-25), (61,0),
-                 (37,25), (15,34), (-15,34), (-37,25), (-61,0))
-            ring(0,0,19)
-        elif kind == "search":
-            ring(-10,-10,38)
-            path((16,16), (53,53))
-        elif kind == "bolt":
-            path((10,-54), (-36,6), (-5,6), (-13,54), (36,-8), (5,-8), (10,-54))
-
-    def save(self, name):
-        path = OUT / (name + ".png")
-        size = WIDTH, self.image.height // 2
-        self.image.resize(size, Image.Resampling.LANCZOS).save(path)
-        print(f"{path}  {size[0]}×{size[1]}")
+    for key in (0, 1):
+        color = t["series"][key]
+        for start, group in ((0, EARLY), (len(EARLY), LATE)):
+            f.line([(x(start + i), y(r[key + 1])) for i, r in enumerate(group)], color, 2)
+        for i, r in enumerate(rounds):
+            f.dot(x(i), y(r[key + 1]), 4, color, t["surface"])
+    last = len(rounds) - 1
+    f.text(right + 10, y(rounds[last][1]) + 4, f"Visual {rounds[last][1]:.2f}", 12.5, weight=600)
+    f.text(right + 10, y(rounds[last][2]) + 17, f"Technical {rounds[last][2]:.2f}", 12.5, weight=600)
+    peak, reset = len(EARLY) - 1, len(EARLY)
+    for i, key, dy in ((peak, 0, -10), (peak, 1, -10), (reset, 0, 20), (reset, 1, 20)):
+        f.text(x(i), y(rounds[i][key + 1]) + dy, f"{rounds[i][key + 1]:.2f}", 12, anchor="middle", weight=600)
+    f.save("scores", theme)
 
 
-def pipeline():
-    fig = Figure(1250, 1, "How One Python Codebase Builds a 60s Film")
-    stages = [
-        ("code", BLUE, SKY, ("Python", "Blueprint"),
-         ("One source defines", "street geometry, gait,", "traffic and procedural", "signage."), ("core/ + art.py",)),
-        ("libs", GOLD, CREAM, ("12 Parallel", "Blender Libraries"),
-         ("Six headless workers", "build in parallel and", "link them into one", "master.blend."),
-         ("modules/*.py", "+ lib_materials.blend")),
-        ("gpu", RED, ROSE, ("Dual RTX 4090", "Render & Auto QA"),
-         ("10 hero 1080p EXRs", "render alongside 82", "geometry and collision", "checks."), ("~4–6 min",)),
-        ("camera", BLUE, SKY, ("Filmic Grade", "& 1:1 Crops"),
-         ("Linear OIIO grading,", "blinks, photometrics", "and DSLR inspection", "sheets at 100% zoom."), ("post/grade.py",)),
-        ("sound", GREEN, MINT, ("Spatial Noir Audio", "& Master Film"),
-         ("48 kHz CC0 Hong Kong", "street sounds and a", "detective voiceover join", "the 60s 1080p MP4."),
-         ("audio/", "build_noir_audio.py")),
-    ]
-    fig.box(50, 252, 2100, 766, WHITE, 38)
-    for i, (kind, color, tint, heading, body, sources) in enumerate(stages):
-        x = 276 + 412*i
-        if i < 4:
-            fig.arrow(x+66, 322, 280, 0, "#9CAFC5")
-        fig.circle(x, 322, 36, INK)
-        fig.text(x, 321, str(i+1), 40, WHITE, True, "m")
-        fig.circle(x, 492, 103, tint)
-        fig.icon(kind, x, 492, color)
-        for j, label in enumerate(heading):
-            fig.text(x, 644+j*48, label, 42, INK, True, "m", 384)
-        for j, label in enumerate(body):
-            fig.text(x, 758+j*39, label, 32, BODY, False, "m", 374)
-        for j, label in enumerate(sources):
-            fig.text(x, 951+(j-(len(sources)-1)/2)*32, label, 29 if i != 2 else 40,
-                     color, True, "m", 372)
-    fig.box(50, 1070, 2100, 118, INK, 30)
-    for i, label in enumerate(("Blender 5.3.1 Cycles", "1,800 frames @ 30 fps",
-                               "Zero manual GUI edits", "Zero POV hands")):
-        fig.text(312+525*i, 1128, label, 35, WHITE, True, "m", 470)
-        if i:
-            fig.circle(50+525*i, 1129, 6, "#FF8499")
-    fig.save("engineering_pipeline")
-
-
-def judging():
-    fig = Figure(1350, 2, "Multi-Model Hill Climbing & Blind Judging Loop")
-    fig.box(72, 246, 522, 472)
-    fig.text(110, 304, "Inputs", 43, INK, True)
-    inputs = [
-        ("camera", "Astra Gold Refs", "6 exteriors + 4 interiors"),
-        ("eye", "Human-Eye Reviews", ""),
-        ("search", "Open-Source Ecosystem Scout", "OpenDRT, Camera Shakify, MPFB2"),
-    ]
-    for i, (kind, name, note) in enumerate(inputs):
-        y = 396+i*110
-        fig.icon(kind, 143, y, BLUE, .56)
-        fig.text(205, y-15 if note else y, name, 33, INK, True, limit=365)
-        if note:
-            fig.text(205 if not i else 110, y+36 if not i else y+54, note, 28,
-                     BODY, limit=362 if not i else 460)
-    fig.arrow(608, 406, 62, 0)
-    fig.box(688, 246, 616, 318, SKY)
-    fig.icon("code", 764, 310, BLUE, .56)
-    fig.text(830, 310, "Single Builder", 43, BLUE, True)
-    fig.text(996, 388, "Claude Opus 5.6 (xhigh)", 40, INK, True, "m", 562)
-    fig.text(996, 442, "Edits Python modules", 33, BODY, False, "m")
-    fig.text(996, 508, "99/99 checks & 22/22 gates passed", 33, GREEN, True, "m", 560)
-    fig.arrow(1318, 406, 62, 0)
-    fig.text(1400, 271, "Blind Panel • 3 Model Families", 42, INK, True, limit=720)
-    fig.text(1400, 331, "Scores shown as visual / technical", 30, BODY)
-    judges = [
-        ("GPT-6.3-Astra (high)", "7.87 / 8.90", "8.77 / 9.46"),
-        ("Claude Opus 5.6 (xhigh)", "7.80 / 8.80", "8.38 / 9.31"),
-        ("Gemini Neon (XHigh)", "7.51 / 8.65", "8.46 / 9.49"),
-    ]
-    for i, (name, old, new) in enumerate(judges):
-        y = 440+i*151
-        fig.box(1398, y-67, 730, 134)
-        fig.circle(1464, y, 35, ROSE)
-        fig.text(1464, y, str(i+1), 36, RED, True, "m")
-        fig.text(1530, y-26, name, 35, INK, True, limit=575)
-        fig.text(1530, y+28, "R8  "+old, 31, BODY, limit=221)
-        fig.arrow(1770, y+28, 43, 0, RED)
-        fig.text(1840, y+28, "R14  "+new, 31, INK, True, limit=263)
-    fig.box(1398, 838, 730, 151, CREAM)
-    fig.text(1763, 887, "R8 calibration • Upgrading all 3 judges exposed", 29, GOLD, True, "m", 678)
-    fig.text(1763, 941, "+1.06 visual / +0.86 technical inflation", 33, GOLD, True, "m", 678)
-    fig.arrow(1384, 785, -62, 0)
-    fig.box(688, 727, 616, 262, INK)
-    fig.text(996, 773, "Dual-Axis Release Gate", 35, WHITE, True, "m")
-    fig.text(996, 834, "Visual ≥ 9.50", 42, WHITE, True, "m")
-    fig.text(996, 886, "AND Technical ≥ 9.50", 42, WHITE, True, "m", 570)
-    fig.text(996, 950, "Opus-R14 mean  8.54 / 9.42 (+0.16 / +0.03)", 31, "#C8D7EF", True, "m", 570)
-    fig.arrow(724, 716, 0, -134, RED)
-    fig.icon("merge", 789, 647, RED, .47)
-    fig.text(839, 623, "Either score < 9.50", 31, RED, True)
-    fig.text(839, 670, "Next Round Spec + Auto-Merged PR", 28, RED, True, limit=464)
-    fig.arrow(674, 863, -64, 0, GREEN)
-    fig.box(72, 766, 522, 223, MINT)
-    fig.text(333, 814, "Both scores ≥ 9.50", 32, GREEN, True, "m")
-    fig.text(333, 875, "1,800f Motion QA (--gate)", 34, INK, True, "m", 466)
-    fig.text(333, 938, "→  Final Film", 41, GREEN, True, "m")
-    fig.line([(76,1042), (2124,1042)])
-    fig.text(76, 1110, "GPU rendering is only 4% of a round.", 46, INK, True)
-    x = 76
-    for i, (share, label, color) in enumerate(((63, "Builder Thinking", BLUE), (20, "WIP Tests", "#E19030"),
-                                                (13, "3-Judge Audit", RED), (4, "Dual-GPU Render", GREEN))):
-        w = 2048*share/100
-        fig.box(x, 1172, w-4, 36, color, 7)
+def round_time(theme):
+    f = Fig(theme, 138, "Where the time goes in one round",
+            "A typical look-development round from R5 to R10: 135 to 160 minutes in total, on two GPUs.",
+            "Share of a round's wall-clock time: builder reasoning and edits 63%, test and audit reruns 20%, "
+            "blind judge panel 13%, GPU rendering 4%.")
+    t = f.t
+    parts = (("Builder reasoning and edits", 63), ("Test and audit reruns", 20),
+             ("Blind judge panel", 13), ("GPU rendering", 4))
+    x, full = 24.0, W - 48
+    lx = 24.0
+    for i, (name, share) in enumerate(parts):
+        w = full * share / 100
+        f.rect(x, 70, w - 2, 28, t["series"][i], 4)
+        f.text(x + 9, 88.5, f"{share}%", 13, t["on"][i], weight=600)
         x += w
-        fig.circle(91+i*522, 1267, 13, color)
-        fig.text(122+i*522, 1267, f"{share}%  {label}", 34, INK, True, limit=435)
-    fig.save("hillclimb_judge_loop")
+        f.rect(lx, 113, 10, 10, t["series"][i], 2)
+        f.text(lx + 16, 122.5, name, 12.5, t["ink2"])
+        lx += 16 + len(name) * 7.1 + 30
+    f.save("round_time", theme)
 
 
-def cache():
-    fig = Figure(900, 3, "Why Iteration Is 18× Faster (Smart Rebuild Cache)")
-    fig.text(76, 241, "AST import-closure hashing (core/manifest.py) rebuilds only what changed — zero stale caches.",
-             35, BODY, limit=2048)
-    fig.text(76, 331, "What changed", 34, INK, True)
-    for x, color, label in ((671, BLUE, "Rebuild"), (1000, "#CFD8E4", "Skip")):
-        fig.box(x, 310, 50, 42, color, 21)
-        if color == BLUE:
-            fig.icon("bolt", x+25, 331, WHITE, .3)
-        fig.text(x+68, 331, label, 32, BODY, True)
-    fig.text(2124, 331, "Time in --fast  (18× vs. --gate)", 31, BODY, True, "r")
-    rows = [
-        ("Grade / Exposure Tweak", "post/grade.py", {4}, "~3 sec"),
-        ("Shader / Texture Edit", "core/mats.py", {1,3,4}, "~18 sec + render"),
-        ("Single Scene Module", "taxi.py or interior.py", {2,3,4}, "~35 sec + render"),
-        ("Core Layout Change", "core/world.py  ·  6 workers", set(range(5)), "~4–6 min"),
-    ]
-    stages = [("2D Art", 155), ("Materials", 208), ("12 Geometry Libs", 294),
-              ("GPU Render", 235), ("OIIO Grade", 223)]
-    for i, (name, source, active, duration) in enumerate(rows):
-        y = 433+i*125
-        fig.line([(76,y-62), (2124,y-62)])
-        fig.text(76, y, str(i+1), 46, RED, True)
-        fig.text(138, y-21, name, 35, INK, True, limit=433)
-        fig.text(138, y+24, source, 29, BODY, limit=433)
-        x = 596
-        for j, (stage, w) in enumerate(stages):
-            run = j in active
-            fig.box(x, y-36, w, 72, BLUE if run else "#E5EAF1", 36)
-            label = "1 Dirty Lib" if i == 2 and j == 2 else stage
-            fig.text(x+w/2, y, label, 31, WHITE if run else "#586981", run, "m", w-26)
-            x += w+12
-        fig.box(1790, y-41, 334, 82, MINT, 41)
-        fig.text(1957, y, duration, 38, GREEN, True, "m", 302)
-    fig.save("ast_cache_matrix")
+def pipeline(theme):
+    f = Fig(theme, 574, "From Python to film",
+            "One command runs every stage. Nothing is edited by hand in the Blender interface.",
+            "Flow diagram of the build: paint the artwork, build the Blender libraries, assemble the master scene, "
+            "then render on the GPUs while the audit runs on the CPUs, then grade and report, then mix the soundtrack.")
+    t = f.t
+
+    def card(n, x, y, w, h, title, lines, script):
+        f.rect(x, y, w, h, t["card"], 10, t["edge"])
+        f.dot(x + 28, y + 29, 13, t["ink"])
+        f.text(x + 28, y + 33.5, str(n), 13, t["surface"], "middle", 600)
+        f.text(x + 54, y + 25, title, 14, weight=600)
+        for i, s in enumerate(lines):
+            f.text(x + 54, y + 44 + i * 17, s, 12.5, t["ink2"])
+        if len(lines) == 1:
+            f.text(x + w - 16, y + 33, script, 12, t["ink2"], "end", mono=True)
+        else:
+            f.text(x + 54, y + 44 + len(lines) * 17 + 2, script, 12, t["ink2"], mono=True)
+
+    wide, mid = W - 48, W / 2
+    rows = (("Paint the artwork", "Sign lettering, wallpaper, decals and neon stroke maps, drawn by plain Python.", "core/art.py"),
+            ("Build the libraries", "Shared materials first, then 12 scene modules on 6 headless Blender workers.", "render/build.py"),
+            ("Assemble the master scene", "Link every library, the camera and the light rig into one master.blend.", "render/assemble.py"))
+    for i, (title, body, script) in enumerate(rows):
+        card(i + 1, 24, 72 + i * 80, wide, 58, title, [body], script)
+        if i:
+            f.arrow([(mid, 72 + i * 80 - 22), (mid, 72 + i * 80 - 2)])
+    half = (wide - 20) / 2
+    fy, fh = 312, 98
+    card(4, 24, fy, half, fh, "Render on the GPUs",
+         ["Meter the exposure, then render ten 1080p", "hero stills to EXR with Cycles and OptiX."], "render/shoot.py")
+    card(4, 24 + half + 20, fy, half, fh, "Meanwhile, audit on the CPUs",
+         ["99 scene checks, plus a collision sweep", "across all 1,800 frames."], "checks/audit.py")
+    a, b = 24 + half / 2, 24 + half + 20 + half / 2
+    for cx in (a, b):
+        f.arrow([(mid, 290), (mid, 300), (cx, 300), (cx, fy - 2)])
+        f.line([(cx, fy + fh), (cx, fy + fh + 10), (mid, fy + fh + 10)], t["axis"], 1.5)
+    f.arrow([(mid, fy + fh + 10), (mid, fy + fh + 20)])
+    card(5, 24, fy + fh + 22, wide, 58, "Grade and report",
+         ["Grade the EXRs, cut contact sheets and 1:1 crops, test 22 photometric gates."], "post/grade.py")
+    f.arrow([(mid, fy + fh + 80), (mid, fy + fh + 100)])
+    card(6, 24, fy + fh + 102, wide, 58, "Mix the soundtrack",
+         ["Detective voiceover and 36 street recordings, synced to the camera timeline."], "audio/build_noir_audio.py")
+    f.save("pipeline", theme)
+
+
+def judge_loop(theme):
+    f = Fig(theme, 286, "One round of the loop",
+            "One model builds. Three model families judge the result without seeing each other's scores.",
+            "Loop diagram: a round spec goes to the builder, then automated checks, then three blind judges, then the "
+            "release gate. Failing a check returns to the builder. Scoring under 9.50 on either axis turns the judges' "
+            "findings into the next spec. Passing leads to a full 1,800-frame render and a release.")
+    t = f.t
+    boxes = (("Round spec", ("Last round's findings", "plus human review")),
+             ("Builder", ("Claude Opus 5.6", "edits the Python")),
+             ("Automated checks", ("99 scene checks and", "22 photometric gates")),
+             ("Three blind judges", ("GPT-6.3-Astra,", "Claude Opus 5.6,", "Gemini Neon")),
+             ("Release gate", ("Visual and technical", "both at least 9.50")))
+    bw, bh, by, gap = 152, 92, 112, 18
+    cx = [24 + i * (bw + gap) + bw / 2 for i in range(5)]
+    for i, (title, lines) in enumerate(boxes):
+        f.rect(cx[i] - bw / 2, by, bw, bh, t["card"], 10, t["edge"])
+        f.text(cx[i], by + 26, title, 14, anchor="middle", weight=600)
+        for j, s in enumerate(lines):
+            f.text(cx[i], by + 46 + j * 16, s, 12, t["ink2"], "middle")
+        if i:
+            f.arrow([(cx[i - 1] + bw / 2 + 2, by + bh / 2), (cx[i] - bw / 2 - 2, by + bh / 2)])
+    f.arrow([(cx[2] - 30, by - 2), (cx[2] - 30, by - 20), (cx[1] + 30, by - 20), (cx[1] + 30, by - 2)])
+    f.text((cx[1] + cx[2]) / 2, by - 27, "A check fails", 12, t["ink2"], "middle")
+    f.arrow([(cx[4], by - 2), (cx[4], by - 22)])
+    f.text(W - 24, by - 30, "Pass: render all 1,800 frames, then release", 12, t["ink2"], "end")
+    low = by + bh + 34
+    f.arrow([(cx[4], by + bh + 2), (cx[4], low), (cx[0], low), (cx[0], by + bh + 2)])
+    f.text(W / 2, low + 22, "Either score under 9.50: the judges' ranked findings become the next round's spec",
+           12.5, t["ink2"], "middle")
+    f.save("judge_loop", theme)
+
+
+def rebuild_matrix(theme):
+    f = Fig(theme, 326, "What runs again after an edit",
+            "The build hashes each stage's real imports, so only the stages an edit can affect are rebuilt.",
+            "Matrix of four kinds of edit against five build stages. A grade edit reruns only the grade. A shader edit "
+            "reruns materials, master, render and grade. One scene module reruns one of the 12 scene libraries, master, "
+            "render and grade. Shared code reruns everything.")
+    t = f.t
+    stages = ("Materials", "Scene libraries", "Master scene", "Render", "Grade")
+    cols = (372, 496, 628, 738, 826)
+    edits = (("Grade or exposure", "post/grade.py", {4}, ""),
+             ("Shader or texture", "core/mats.py", {0, 2, 3, 4}, ""),
+             ("One scene module", "modules/stalls.py", {1, 2, 3, 4}, "1 of 12"),
+             ("Shared code", "core/world.py", {0, 1, 2, 3, 4}, "all 12"))
+    f.text(24, 92, "You edit", 12, t["ink2"], weight=600)
+    for cx, name in zip(cols, stages):
+        f.text(cx, 92, name, 12, t["ink2"], "middle", 600)
+    for i, (title, path, runs, note) in enumerate(edits):
+        y = 132 + i * 48
+        f.line([(24, y - 24), (W - 24, y - 24)], t["grid"])
+        f.text(24, y - 2, title, 13.5, weight=600)
+        f.text(24, y + 14, path, 11.5, t["ink2"], mono=True)
+        for j, cx in enumerate(cols):
+            if j in runs:
+                f.dot(cx, y, 8, t["series"][0])
+            else:
+                f.dot(cx, y, 7.25, "none", t["axis"], 1.5)
+            if j == 1 and note:
+                f.text(cx + 15, y + 4, note, 11.5, t["ink2"])
+    f.line([(24, 300), (W - 24, 300)], t["grid"])
+    f.dot(32, 314, 6, t["series"][0])
+    f.text(44, 318, "Runs again", 12, t["ink2"])
+    f.dot(132, 314, 5.25, "none", t["axis"], 1.5)
+    f.text(144, 318, "Reused from the last build", 12, t["ink2"])
+    f.save("rebuild_matrix", theme)
 
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
-    pipeline()
-    judging()
-    cache()
+    for theme in THEMES:
+        for draw in (scores, round_time, pipeline, judge_loop, rebuild_matrix):
+            draw(theme)
+    print(f"wrote {len(THEMES) * 5} figures to {OUT}")
