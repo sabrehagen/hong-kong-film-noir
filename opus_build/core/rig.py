@@ -46,11 +46,11 @@ LIGHTS = [
     ("neon_mingwah", "AREA", D(.38, .42, 3.10), D(.36, .0, 3.16), 2.0, (1, .012, .008), (.80, .24), dict(spread=128)),      # what the sign throws back on the wet tiles behind its bracket, wide enough to die away down the wall instead of stopping at a line. It hangs behind the board, square to the wall and clear of the slanting case, and over the lintel: nothing of it reaches the cheek of the porch or the doorway
     # #408
     ("goose", "POINT", D(1.70, .36, 2.254), None, 28, (1, .47, .145), .05, {}),
-    ("lantern", "POINT", D(1.32, -.165, 2.32), None, 10, TUNG, .05, {}),
+    ("lantern", "POINT", D(1.32, -.165, 2.32), None, 8, TUNG, .05, {}),
     # inside #408: every lamp has its fixture in modules/interior.py
-    ("foyer_sconce", "POINT", H(W.HALL_X[1] - .225, 1.81, 1.605), None, 11, (1, .57, .235), .075, {}),
-    ("foyer_bowl", "POINT", H(.36, 1.95, 2.16), None, 44, (1, .575, .215), .11, {}),
-    ("foyer_right", "AREA", H(-1.36, 1.35, 2.50), H(-1.72, .46, 1.50), 5.0, (1, .60, .25), (.20, .20), dict(spread=85)),      # bulkhead over the wide side of the foyer, turned to the wall with the fu on it: shut off from the hall while the partition stands
+    ("foyer_sconce", "POINT", H(W.HALL_X[1] - .225, 1.81, 1.605), None, 12, (1, .57, .235), .075, {}),
+    ("foyer_bowl", "POINT", H(.36, 1.95, 2.16), None, 48, (1, .575, .215), .11, {}),
+    ("foyer_right", "AREA", H(-1.36, 1.35, 2.50), H(-1.72, .46, 1.50), 2.5, (1, .60, .25), (.20, .20), dict(spread=85)),      # bulkhead over the wide side of the foyer, turned to the wall with the fu on it: shut off from the hall while the partition stands
     ("corridor_a", "POINT", H(*W.corridor(1.9), 2.26), None, 16, (1, .48, .13), .10, {}),
     ("corridor_b", "POINT", H(*W.corridor(4.2), 2.26), None, 50, (1, .48, .13), .10, {}),
     ("corridor_c", "POINT", H(*W.corridor(7.6), 2.26), None, 92, (1, .56, .20), .10, {}),
@@ -77,7 +77,7 @@ LIGHTS = [
     ("sky_fill_1", "AREA", (22, 7.2, 17), (22, 7.2, 0), 760, (.62, .80, 1.0), (20, 6), dict(diffuse_only=True)),
     ("sky_fill_2", "AREA", (50, 7.2, 17), (50, 7.2, 0), 1150, (.66, .82, 1.0), (24, 6), dict(diffuse_only=True)),
     ("facade_far", "AREA", (5.5, 4.6, 7.75), (5.5, 14.0, 6.4), 460, (1, .66, .40), (20.0, 2.0), dict(diffuse_only=True, spread=78)),
-    ("facade_near", "AREA", (-4.2, 7.2, 5.2), (-3.6, -.4, .3), 85, (1, .58, .30), (6.0, 2.0), dict(diffuse_only=True, spread=68)),      # on the wall under the window of #408, where the brick lies bare; the pavers and the gutter get no more of it than they did
+    ("facade_near", "AREA", (-3.2, 4.6, 4.8), (-2.3, -.4, .70), 46, (1, .58, .30), (3.2, 1.4), dict(diffuse_only=True, spread=48)),      # focused on the spalled brick under #408's window (x -2.8..-1.6): clear of the open doorway so the foyer bounce stays flat when the partition lifts
 ]
 
 
