@@ -1,18 +1,19 @@
 """Every readable surface in the film: artwork spec only (pure data).
 
 row = (text, font, glyph height m, centre x, centre y, colour, advance m or None,
-       vertical?, neon tube colour or None)
+       vertical?, neon tube colour or None, flush: lamplit glass let into the face, no tube of its own)
 """
 R, DR, G, DG, NV, BK, GD, CR, WH = (
     (196, 24, 20), (150, 20, 18), (30, 110, 70), (18, 74, 52), (24, 38, 74), (26, 24, 22),
     (226, 178, 84), (238, 214, 160), (250, 250, 244))
+LG = (58, 238, 118)                                           # lamp green. Its luma has to stay over .40: core/mats.py sign_board and checks/audit.py both tell lettering from board by it
 IV, IVW, CLEAN = "ivory", "ivory_worn", "white"
 nR, nG, nY, nW = "red", "green", "gold", "white"
 TUBE_D = .060                                                 # metres from its tube at which a letter's distance map reaches zero
 
 
-def row(t, f, h, x, y, c, adv=None, vert=False, neon=None):
-    return dict(t=t, f=f, h=h, x=x, y=y, c=c, adv=adv, vert=vert, neon=neon)
+def row(t, f, h, x, y, c, adv=None, vert=False, neon=None, flush=False):
+    return dict(t=t, f=f, h=h, x=x, y=y, c=c, adv=adv, vert=vert, neon=neon, flush=flush)
 
 
 def sign(w, h, base, rows, **k):
@@ -23,7 +24,7 @@ SIGNS = {
     # --- the hero: one physical, single sided neon on the far side ---------
     "seafood": sign(4.60, 1.95, "board_red", [
         row("海鮮酒家", "brush", 0.98, 0, 0.27, DR, 1.03, neon=nR),
-        row("JENEY LOBSTER SEAFOOD", "latin", 0.235, 0, -0.56, CR, 0.034)],
+        row("JENEY LOBSTER SEAFOOD", "latin", 0.235, 0, -0.56, LG, 0.034, flush=True)],
         border=dict(c=nG, inset=0.0703, step=0.16, n=2, pitch=.075, r=.0085)),      # slim 17 mm glass, a hand of dark board between the pair; the inner edge stays where it was
     "gdragon": sign(4.00, 1.75, "board_red", [
         row("金龍酒家", "brush", 0.86, 0, 0.22, DR, 0.91, neon=nR),

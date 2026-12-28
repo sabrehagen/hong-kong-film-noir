@@ -2,7 +2,9 @@
 every frame. Same constants for all shots; the only adaptive term is a damped
 exposure meter that behaves like the eye settling as the walker moves.
 
-  python post/grade.py OUTDIR in.exr [in2.exr ...]
+  python post/grade.py OUTDIR in.exr [in2.exr ...] [--live-meter] [--no-sharpen]
+
+--no-sharpen leaves the acutance term out: what is measured then is texture the render has, not texture the grade drew.
 """
 import json, os, sys
 import numpy as np
@@ -15,8 +17,8 @@ GRAIN = .0085                                                 # display units at
 # colour timing: (frame, exposure trim in stops, shadow lift 0..1, lamplight warmth 0..1), eased between keys; PUNCH is print contrast on its own keys
 PUNCH = [(1, .60), (330, .15), (362, .15), (416, .95), (482, .0), (540, .50), (744, .30), (906, .40), (1060, .35), (1150, .40), (1260, .35), (1500, .4), (1800, .5)]
 
-TIMING = [(1, -.90, .9, .7), (100, -.92, .9, .7), (240, -.60, .9, 1.4), (330, -.88, 1.0, 1.3), (362, -.88, 1.0, 1.3), (405, -1.08, 1.0, .80), (430, -1.08, 1.0, .80), (470, -.86, 1.0, .5), (520, -.28, .85, .05), (560, -.28, .85, 0),
-          (700, -.28, .95, 0), (760, -.28, .95, 0), (880, .09, .45, 1.4), (930, .09, .45, 1.4), (1040, .50, .25, .12), (1080, .50, .25, .12), (1140, -.09, .90, .1), (1210, -.08, .60, .4), (1270, -.12, .35, 1.0), (1470, -.15, .2, .8), (1530, -1.0, .8, 1.4),
+TIMING = [(1, -.82, .9, .7), (100, -.84, .9, .7), (240, -.60, .9, 1.4), (330, -.88, 1.0, 1.3), (362, -.88, 1.0, 1.3), (405, -1.16, 1.0, 1.05), (430, -1.16, 1.0, 1.05), (470, -.86, 1.0, .5), (520, -.28, .85, .05), (560, -.28, .85, 0),
+          (700, -.28, .95, 0), (760, -.28, .95, 0), (880, .14, .45, 2.2), (930, .14, .45, 2.2), (1040, .36, .18, .12), (1080, .36, .18, .12), (1140, -.09, .90, .1), (1210, -.08, .60, .4), (1270, -.12, .35, 1.0), (1470, -.15, .2, .8), (1530, -1.0, .8, 1.4),
           (1600, -.80, .9, 1.4), (1660, -.66, .9, 1.4), (1800, -.98, .9, 1.2)]
 
 
@@ -196,7 +198,7 @@ def halation(x, u, rings=RINGS):
     return x
 
 
-def grade(rgb, seed=0, ev=None, blink=0.0, soft=0.0, warm=0.0, z=None, punch=0.0, spread=halation, grain=GRAIN):
+def grade(rgb, seed=0, ev=None, blink=0.0, soft=0.0, warm=0.0, z=None, punch=0.0, spread=halation, grain=GRAIN, sharpen=True):
     h, w, _ = rgb.shape
     u = w / 1440
     meter = log_mean(rgb)
@@ -231,8 +233,9 @@ def grade(rgb, seed=0, ev=None, blink=0.0, soft=0.0, warm=0.0, z=None, punch=0.0
     q = np.clip((s @ LUM)[..., None], 1e-4, 1)
     k_ = 2 * q - .62                                          # harder paper: pivots a little under mid grey, gentle in the shadows, hue untouched
     s = s * np.clip(1 + punch * (1 - q) * np.where(k_ < 0, .45 * k_, k_), .2, 2)
-    # gentle local contrast; the lens keeps what acutance the render really has (<= .12 at a pixel, no halo), more of it where the shadows are lifted: rooms and the pavement, where the denoiser leans hardest
-    s = s + .24 * (s - blur(s, 22 * u)) * (1 - np.abs(2 * s - 1)) + (.12 + .20 * min(1.0, soft)) * (s - blur(s, .9 * u))
+    # gentle local contrast; the lens keeps what acutance the render really has: .12 at a pixel, no halo, the same in every shot
+    fine = .12 * (s - blur(s, .9 * u)) if sharpen else 0.0
+    s = s + .24 * (s - blur(s, 22 * u)) * (1 - np.abs(2 * s - 1)) + fine
     # vignette, then high-ISO grain: clumped silver, mostly shared between the layers, strongest in the lower mids
     yy, xx = np.mgrid[0:h, 0:w]
     r2 = ((xx / w - .5) ** 2 + ((yy / h - .5) * h / w) ** 2) / .33
@@ -251,6 +254,7 @@ def write(path, a, q=94):
     o = oiio.ImageOutput.create(path)
     sp = oiio.ImageSpec(b.shape[1], b.shape[0], 3, oiio.UINT8)
     sp.attribute("Compression", f"jpeg:{q}")
+    sp.attribute("jpeg:subsampling", "4:4:4")                 # a neon tube is two pixels wide: at 4:2:0 its pale core takes the colour of the red beside it
     sp.attribute("oiio:ColorSpace", "sRGB")
     if not (o.open(path, sp) and o.write_image(np.ascontiguousarray(b)) and o.close()):
         raise IOError(o.geterror())
@@ -267,7 +271,7 @@ if __name__ == "__main__":
         if z is None:
             raise IOError(f"{p}: no depth pass, the distance haze needs it")
         f = int(n[1:]) if n[:1] == "f" and n[1:].isdigit() else None
-        img, info = grade(rgb, f or 0, (None if f is None else meter_ev(log_mean(rgb)) + timing(f)[0]) if live or f is None else timeline_ev(f), blink_at(f) if f else 0.0, *(timing(f)[1:] if f else (0.0, 0.0)), z=z if f else None, punch=print_punch(f) if f else 0.0)
+        img, info = grade(rgb, f or 0, (None if f is None else meter_ev(log_mean(rgb)) + timing(f)[0]) if live or f is None else timeline_ev(f), blink_at(f) if f else 0.0, *(timing(f)[1:] if f else (0.0, 0.0)), z=z if f else None, punch=print_punch(f) if f else 0.0, sharpen="--no-sharpen" not in sys.argv)
         write(f"{out}/{n}_dev.jpg", img)
         g = np.round((img * 255) @ np.array((.299, .587, .114)))
         print(n, {k: round(v, 3) for k, v in info.items()}, "med", np.median(g), "p90", np.percentile(g, 90), "R:B", round(float(img[..., 0].mean() / img[..., 2].mean()), 2))
