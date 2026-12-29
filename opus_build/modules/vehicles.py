@@ -181,7 +181,7 @@ def bead_nodes():
 
 
 def build(coll):
-    body, wh = taxi.body(), taxi.wheel()
+    body, wh, hair = taxi.body(), taxi.wheel(), taxi.driver_hair()
     top, seats = taxi.roof_box(), {k: taxi.seats_badge(k) for k in ("front", "rear", "wing")}
     pl = {(v, e): plate(f"{v}_{e}", *((.24, .19) if v in ("vb", "tr", "wb", "ud", "rc") else (.36, .215))) for n, v in PLATES.items() for e in ("f", "r") if e == "r" or n in drive.CARS}      # only the cabs ever show their noses
 
@@ -194,6 +194,9 @@ def build(coll):
         root = bpy.data.objects.new(f"TAXI_{nm}", None)
         coll.objects.link(root)
         child(body, f"TAXI_{nm}_body", root, Matrix()); child(top, f"TAXI_{nm}_roofbox", root, Matrix())
+        if nm in ("KF3627", "LD7281", "TX3", "TX4"):          # near enough to see that the man at the wheel has hair, and not a cap: one head of it for the four
+            o = bpy.data.objects.new(f"TAXI_{nm}_hair", hair); coll.objects.link(o)
+            o.parent = root
         if nm in ("KF3627", "LD7281"):                        # the two that come close
             w_ = child(body, f"BEADS_{nm}", root, Matrix())
             md = w_.modifiers.new("Beads", "NODES"); md.node_group, md.show_viewport = bpy.data.node_groups.get("GN_CoachBeads") or bead_nodes(), False      # without its beads this is a second copy of the coachwork: visibility rays pass it by name
@@ -226,10 +229,10 @@ def build(coll):
                 hb = drive.hub(nm, ax, sg * (yw - .035))
                 bake(q, "location", np.stack([0 * hb + ax, 0 * hb + sg * (yw - .035), rw + hb], 1), 2e-4)
         child(pl[PLATES[nm], "r"], nm + "_plateR", o, frame(Vector((x - .034, 0, z)), Vector((0, -1, 0)), Vector((0, 0, 1)), Vector((-1, 0, 0))))
-    # traffic that never comes near: platoons riding ahead of the double-decker and behind TX3, 60 to 260 m off
+    # traffic that never comes near: platoons riding ahead of the double-decker and of TX4, 60 to 260 m off; and two stragglers behind TX3
     rr = random.Random(99)
-    far = (("DECKER", [(12.5 + i * 8.6 + rr.uniform(-1, 1), .47 + rr.uniform(-.03, .03), 0) for i in range(20)]), ("TAXI_TX3", [(-(16.5 + i * 11.5 + rr.uniform(-2, 2)), rr.uniform(-.02, .02), 0) for i in range(13)]),
-           ("TAXI_TX4", [(33.0 + i * 9.4 + rr.uniform(-1, 1), rr.uniform(-.01, .02), 0) for i in range(17)]))
+    far = (("DECKER", [(12.5 + i * 8.6 + rr.uniform(-1, 1), .47 + rr.uniform(-.03, .03), 0) for i in range(20)]), ("TAXI_TX3", [(-20.0, -.01, .15), (-46.5, .012, -.2)]),
+           ("TAXI_TX4", [(33.0 + i * 9.4 + rr.uniform(-1.7, 1.7), rr.uniform(.0, .045), rr.uniform(-.20, .20)) for i in range(17)]))      # no two drivers keep the same distance or hold quite the same line; .15 m between the lanes is all there is to play with, and as much between the near lane and the scooter parked at its kerb
     for lead, spots in far:
         nm = lead.split("_")[-1]
         t = drive.track(nm)
@@ -247,7 +250,7 @@ def build(coll):
                 for sg in (1, -1):
                     w = child(wh, f"FARCAR_{nm}_{i:02d}_wheel{'F' if ax > 0 else 'R'}{'L' if sg > 0 else 'R'}", o, T(ax, sg * HALF, WH))
                     w.rotation_mode = "XYZ"
-                    if nm == "TX3" and i < 4:                 # these four pass the camera on its way home
+                    if nm == "TX3":                           # these two pass the camera on its way home
                         sp = t["travel"] / WR * (1 if sg < 0 else -1)
                         bake(w, "rotation_euler", np.stack([0 * sp, sp, 0 * sp + (0 if sg < 0 else math.pi)], 1))
                     else:

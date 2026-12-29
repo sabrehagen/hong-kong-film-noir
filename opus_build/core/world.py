@@ -13,9 +13,11 @@ FPS, FRAMES, RES = 30, 1800, (1920, 1080)
 SHUTTER = .36                         # of a frame: 12 ms. The renderer and everything that draws its own motion blur read it here
 SHOTS = (540, 744, 906, 1060, 1150, 1260)          # exterior hero beats 01..06
 INTERIOR = (78, 355, 420, 470)                   # interior hero beats 01..04
-DOOR = dict(open_start=432, open_peak=464, close_start=1548, close_end=1612)
+DOOR = dict(open_start=422, open_peak=460, close_start=1548, close_end=1612)      # the curve between these is swing() in modules/home.py
 LOOKDOWN = (678, 813)                 # both boots stay planted through this whole window
 STANCE = (-0.62, 3.74)                # ankle line while looking down
+WAIT = (468, 490)                     # both boots stand a pace inside the front door while it swings
+PLANTED = (664, 944)                  # both boots stand still at the kerb for Shots 02 and 03: down at the water, up at the signs
 FOCAL, SENSOR = 26.7, 36.0            # one POV lens for the whole take
 FPX = FOCAL / SENSOR                  # focal length in frame widths
 
@@ -39,7 +41,8 @@ LEAF, SWING, JAMB = 1.03, 95.0, 0.875  # the green door hangs on the interior le
 HALL_X, ARCH_X = (-0.38, 1.10), (-0.31, 1.03)      # tiled hallway and fretwork arch
 HALL_N = HALL_X[0]                    # its right-hand wall, papered, unpierced
 STEPS = (-1.18, 0.50)                 # stone steps, extent along the wall (frontage u)
-SEAT = dict(hip=(1.755, 1.42, .53), feet=(2.27, .125), stool=.228, back=(2.06, .115), draw=((133, 147), (141, 156)), rise=(152, 206), sit=(1748, 1786), centre=(1.665, 1.42))
+SEAT = dict(hip=(1.755, 1.42, .53), feet=(2.27, .145), stool=.228, back=(2.06, .115), draw=((133, 147), (141, 156)), rise=(152, 206), sit=(1744, 1774), centre=(1.665, 1.42),
+            rest={-1: 2.275, 1: 2.255}, toe={-1: 9.0, 1: -11.0}, splay={-1: 9.5, 1: 11.0}, lift={-1: (1762, 1776), 1: (1768, 1782)})      # at ease on the stool, left (-1) and right: ankle x, toes and knees fallen outward (degrees), and when each boot goes back up at the end
 # eyes: (first frame of closing, frames to close, frames held, frames to open); none within 12 frames of a hero beat
 BLINKS = ((41, 4, 1, 6), (108, 4, 1, 6), (196, 4, 1, 6), (292, 4, 1, 6), (392, 4, 1, 7), (497, 5, 1, 8), (640, 4, 1, 6), (838, 4, 1, 6), (992, 4, 1, 6), (1202, 4, 1, 6), (1452, 4, 1, 6), (1785, 13, 3, 0))
 # --- #408, in frontage space: X = -u (interior left), Y = -v (into the building) ---
@@ -195,105 +198,110 @@ SOLIDS = {
 }
 
 # --- camera -----------------------------------------------------------------
-# frame, x, y, z, heading (deg CCW from +X), pitch (deg up), roll.  Base path only:
-# core/gait.py adds footfall-locked bob, sway, roll and breathing on top.
+# Owner-approved Cut 7: an unhurried walk that never stops for a still. Base path only: core/gait.py runs smooth curves through these keys and
+# adds what each footfall does to the head.
 _d, _h, _f = door, lambda x, y, z: home(x, y, HALL_Z + z), HALL_Z
 _n = 90 + math.degrees(THETA)         # heading of the view straight out of the front door
-CAM = [
-    # sunk back in the armchair, feet up on the stool: knees, tea table, the room, the rain
-    (1,    *_h(1.40, 1.42, 1.11), _n + 86, -33.0, 0.0),
-    (28,   *_h(1.40, 1.42, 1.11), _n + 87, -31.0, 0.0),
-    (56,   *_h(1.40, 1.42, 1.11), _n + 90, -7.9, 0.0),
-    (92,   *_h(1.40, 1.42, 1.11), _n + 90, -7.9, 0.0),
-    (114,  *_h(1.41, 1.42, 1.115), _n + 68, 1.5, 0.0),
-    (134,  *_h(1.53, 1.42, 1.200), _n + 82, -16.0, 0.0),            # sitting up as he takes his feet off the stool
-    # feet back, weight forward over them, and up
-    (160,  *_h(1.96, 1.44, 1.200), _n + 89, -38.0, 0.0),
-    (184,  *_h(2.14, 1.48, 1.34), _n + 92, -27.0, 0.0),
-    (206,  *_h(2.10, 1.52, 1.61), _n + 98, -9.0, 0.0),
-    (214,  *_h(2.10, 1.56, 1.62), _n + 102, -7.0, 0.0),
-    (237,  *_h(2.44, 2.40, 1.62), _n + 146, -5.0, 0.0),
-    (263,  *_h(2.72, 3.60, 1.62), _n + 184, -4.0, 0.0),
-    (296, *_h(2.36, 5.25, 1.62), _n + 243, -4.0, 0.0),
-    (328, *_h(1.52, 6.80, 1.61), _n + 302, -5.0, 0.0),
-    (355,  *_h(0.58, 7.05, 1.55), _n + 354.5, -5.4, 0.0),
-    (387,  *_h(0.45, 5.89, 1.58), _n + 359, -6.0, 0.0),
-    (420,  *_h(0.35, 4.20, 1.52), _n + 360, -7.4, 0.0),
-    # the door lets itself open: he makes for it down the hall, a glance down left at the keys on the chest as he comes past
-    (428,  *_h(0.34, 3.94, 1.525), _n + 360, -7.4, 0.0),
-    (437,  *_h(0.40, 3.38, 1.53), _n + 408, -38.0, 0.0),
-    (450,  *_h(0.32, 2.47, 1.59), _n + 407.5, -37.0, 0.0),
-    (461,  *_h(0.30, 1.69, 1.45), _n + 370, -12.0, 0.0),
-    (470,  *_h(0.54, 1.42, 1.42), _n + 358.2, -4.4, 0.0),           # out from behind the right-hand jamb: the whole of the seafood sign stands clear in the doorway
-    (505,  *_h(0.53, 1.29, 1.54), _n + 358.5, -5.4, 0.0),
-    # out through the door, down the middle of it
-    (540,  *_h(0.38, 1.11, 1.58), _n + 360, -2.9, 0.0),
-    (558,  *_h(0.38, 0.61, 1.59), _n + 359.5, -4.5, 0.0),
-    (576,  *_h(0.38, 0.14, 1.55), _n + 358, -8.0, 0.0),
-    (589,  *_h(0.38, -0.44, 1.42), _n + 356, -11.0, 0.0),
-    (602,  *_h(0.30, -0.78, 1.19), _n + 355, -11.3, 0.0),
-    (615,  *_h(0.22, -1.16, 1.226), 454.5, -11.5, 0.0),
-    (629,  -0.44, 1.92, 1.63, 453.0, -11.0, 0.0),
-    (644,  -0.54, 2.80, 1.64, 451.5, -11.0, 0.0),
-    # stop at the kerb, plant both feet, only then look down
-    (655,  -0.60, 3.50, 1.64, 450.0, -11.0, 0.0),
-    (665,  -0.62, 3.80, 1.63, 450.0, -11.0, 0.0),
-    (684,  -0.62, 3.80, 1.63, 450.0, -13.0, 0.0),
-    (731,  -0.62, 3.865, 1.47, 450.0, -83.0, -1.0),
-    (744,  -0.62, 3.865, 1.46, 450.0, -84.0, -1.0),
-    (760,  -0.62, 3.865, 1.47, 450.0, -82.0, -1.0),
-    (804,  -0.62, 3.80, 1.63, 450.0, -6.0, 0.0),
-    (817,  -0.60, 3.80, 1.64, 450.0, 4.0, 0.0),
-    (860,  -0.14, 3.90, 1.66, 449.0, 22.0, 0.0),
-    (906,  0.00, 3.95, 1.66, 447.6, 31.1, 0.0),
-    (983,  -0.70, 2.60, 1.66, 450.0, 9.0, 0.0),
-    (1060,  -1.20, 1.45, 1.66, 450.0, 0.4, 0.0),
-    (1105,  -1.30, 2.70, 1.65, 410.0, -1.5, 0.0),
-    (1150,  -2.10, 3.84, 1.66, 368.4, -2.9, 0.0),
-    (1186, -2.95, 3.62, 1.65, 312.0, -3.0, 0.0),            # a look round at his own front door as he backs away
-    (1212, -3.90, 3.62, 1.65, 309.5, -2.4, 0.0),
-    (1260, -5.30, 3.80, 1.62, 333.0, 0.4, 0.0),
-    (1350, -2.45, 2.62, 1.65, 314.0, -6.0, 0.0),
+# where the eye is at each hero beat, to the millimetre: x, y, z, heading (deg CCW from +X), pitch (deg up), roll
+MARKS = {
+    355: (0.6514, -7.0500, 1.9507, _n + 354.557, -5.392, 0.0),
+    420: (0.3849, -4.1888, 1.9214, _n + 359.924, -7.424, 0.0),
+    470: (*_h(0.600, 1.570, 1.530), _n + 358.2, -4.4, 0.0),         # a pace short of the leaf, which is still coming round: the whole of the seafood sign stands clear between its edge and the right-hand jamb
+    540: (-0.1776, -1.1578, 1.9797, _n + 360.023, -3.004, 0.0),
+    744: (-0.6170, 3.8666, 1.4631, 450.148, -83.947, -0.958),
+    906: (-0.6200, 3.8000, 1.6500, 444.2, 30.5, 0.0),
+    1060: (-1.2056, 1.4468, 1.6565, 449.930, 0.325, 0.0),
+    1150: (-2.1011, 3.8435, 1.6595, 368.509, -2.943, 0.0),
+    1260: (-5.3011, 3.8007, 1.6205, 333.007, 0.418, 0.0),
+}
+CAM = [                               # frame, x, y, z
+    (1,    *_h(1.40, 1.42, 1.110)),   # sunk back in the armchair, feet up on the stool: knees, tea table, the room, the rain
+    (124,  *_h(1.40, 1.42, 1.110)),
+    (150,  *_h(1.62, 1.43, 1.190)),   # feet back, weight forward over them, and up
+    (180,  *_h(1.98, 1.46, 1.390)),
+    (208,  *_h(2.12, 1.56, 1.610)),
+    (233,  *_h(2.44, 2.40, 1.610)),
+    (259,  *_h(2.70, 3.62, 1.610)),
+    (292,  *_h(2.36, 5.20, 1.610)),
+    (327,  *_h(1.52, 6.72, 1.600)),   # round the yoke-back chair
+    (355,  *MARKS[355][:3]),
+    (373,  *_h(0.47, 6.52, 1.560)),
+    (404,  *_h(0.36, 4.90, 1.540)),
+    (420,  *MARKS[420][:3]),          # an easier pace past the lamp
+    (430,  *_h(0.36, 3.73, 1.520)),
+    (445,  *_h(0.42, 2.83, 1.525)),   # the door lets itself open: he slows for it and waits a pace off while it comes round
+    (457,  *_h(0.54, 2.08, 1.530)),
+    (470,  *MARKS[470][:3]),
+    (488,  *_h(0.60, 1.55, 1.535)),
+    (516,  *_h(0.47, 1.38, 1.560)),
+    (540,  *MARKS[540][:3]),
+    (554,  *_h(0.37, 0.58, 1.580)),   # out through the middle of it and down the steps
+    (568,  *_h(0.37, 0.00, 1.560)),
+    (587,  *_h(0.37, -0.50, 1.420)),
+    (604,  *_h(0.33, -1.00, 1.240)),
+    (617,  *_h(0.27, -1.52, 1.222)),
+    (633,  -0.49, 2.32, 1.620),
+    (649,  -0.59, 3.22, 1.620),
+    (664,  -0.62, 3.80, 1.620),       # the kerb: both feet planted, only then down, then up
+    (690,  -0.62, 3.80, 1.620),
+    (732,  -0.62, 3.865, 1.470),
+    (744,  *MARKS[744][:3]),
+    (756,  -0.62, 3.865, 1.470),
+    (802,  -0.62, 3.80, 1.620),
+    (906,  *MARKS[906][:3]),
+    (944,  -0.62, 3.80, 1.650),
+    (1060, *MARKS[1060][:3]),         # backing off until the street stands in front of him
+    (1105, -1.36, 2.72, 1.650),
+    (1150, *MARKS[1150][:3]),
+    (1200, -3.74, 3.72, 1.640),
+    (1250, *MARKS[1260][:3]),
+    (1260, *MARKS[1260][:3]),
+    (1286, -5.30, 3.80, 1.620),
+    (1322, -4.10, 3.30, 1.630),
+    (1358, -2.76, 2.74, 1.630),
     # home again, up the same steps and through the same door; it swings shut behind
-    (1403, *_d(-0.32, 1.9912, 1.64), _n + 181, -8.0, 0.0),
-    (1447, *_d(-0.31, 1.0544, 1.62), _n + 180, -7.0, 0.0),
-    (1470, *_d(-0.30, 0.4812, 1.80), _n + 178, -5.0, 0.0),
-    (1496, *_d(-0.30, -0.2402, _f + 1.59), _n + 174, -4.0, 0.0),
-    (1540, *_h(0.30, 2.30, 1.62), _n + 172, -4.0, 0.0),
-    (1578, *_h(0.34, 3.90, 1.62), _n + 174, -4.0, 0.0),
-    (1618, *_h(0.92, 4.72, 1.62), _n + 128, -4.0, 0.0),
-    (1652, *_h(2.38, 4.80, 1.62), _n + 60, -4.0, 0.0),
-    (1688, *_h(2.74, 3.56, 1.62), _n + 6, -4.0, 0.0),
-    (1722, *_h(2.42, 2.34, 1.62), _n + 10, -5.0, 0.0),
-    (1748, *_h(2.10, 1.54, 1.56), _n + 64, -9.0, 0.0),
-    (1768, *_h(2.00, 1.44, 1.14), _n + 80, -24.0, 0.0),
-    (1786, *_h(1.42, 1.42, 1.12), _n + 90, -8.0, 0.0),
-    (1800, *_h(1.415, 1.42, 1.115), _n + 91, -11.0, 0.0),
+    (1404, *_d(-0.34, 2.00, 1.63)),
+    (1446, *_d(-0.34, 1.05, 1.61)),
+    (1472, *_d(-0.34, 0.42, 1.79)),
+    (1498, *_d(-0.34, -0.26, _f + 1.58)),
+    (1542, *_h(0.34, 2.25, 1.610)),
+    (1582, *_h(0.36, 3.95, 1.610)),
+    (1620, *_h(1.02, 4.78, 1.610)),
+    (1656, *_h(2.38, 4.76, 1.610)),
+    (1690, *_h(2.72, 3.52, 1.610)),
+    (1720, *_h(2.40, 2.26, 1.600)),
+    (1744, *_h(2.06, 1.52, 1.560)),   # in front of the chair, down into it, and the feet go back up
+    (1760, *_h(1.86, 1.44, 1.250)),
+    (1774, *_h(1.40, 1.42, 1.115)),
+    (1800, *_h(1.40, 1.42, 1.110)),
 ]
+HEADING = [(1, _n + 90), (55, _n + 90.5), (95, _n + 87.5), (122, _n + 78), (152, _n + 86), (185, _n + 95), (212, _n + 106), (248, _n + 158), (290, _n + 236), (326, _n + 312), (344, _n + 349), (355, MARKS[355][3]), (362, _n + 356), (387, _n + 359),
+           (420, MARKS[420][3]), (446, _n + 360), (470, MARKS[470][3]), (505, _n + 359.2), (540, MARKS[540][3]), (586, _n + 363), (615, _n + 356), (658, 450), (744, MARKS[744][3]), (820, 450), (906, MARKS[906][3]),
+           (985, 449.6), (1030, 450), (1060, MARKS[1060][3]), (1066, 449), (1106, 407), (1143, 370.5), (1150, MARKS[1150][3]), (1157, 366.5), (1200, 326), (1250, MARKS[1260][3]), (1260, MARKS[1260][3]), (1288, 331), (1345, 312), (1408, _n + 181), (1468, _n + 178),
+           (1538, _n + 173), (1582, _n + 170), (1624, _n + 122), (1660, _n + 56), (1692, _n + 10), (1722, _n + 16), (1748, _n + 66), (1774, _n + 90), (1800, _n + 90.2)]
+PITCH = [(1, -7.9), (85, -7.9), (122, -4.2), (155, -13.5), (185, -12), (212, -7.2), (275, -5.2), (355, MARKS[355][4]), (420, MARKS[420][4]), (440, -7.4), (470, MARKS[470][4]), (540, MARKS[540][4]), (588, -9.5), (648, -10.5),
+         (676, -11.5), (728, -82.5), (744, MARKS[744][4]), (760, -82.5), (806, -5), (845, 14), (906, MARKS[906][4]), (925, 30), (985, 11), (1060, MARKS[1060][4]), (1105, -1.4), (1150, MARKS[1150][4]), (1205, -2.2),
+         (1260, MARKS[1260][4]), (1345, -4.5), (1425, -7.8), (1485, -4.8), (1560, -4.8), (1660, -4.8), (1730, -6.4), (1756, -13), (1776, -8.5), (1800, -9.2)]
+ROLL = [(1, 0), (690, 0), (731, -1), (744, MARKS[744][5]), (760, -1), (804, 0), (1800, 0)]
+LEAN = [(1, 0, 0), (432, 0, 0), (458, .062, .085), (496, .062, .085), (526, 0, 0), (1800, 0, 0)]      # waiting for the leaf he leans out past it: his feet stay this much (m) nearer the middle of the hall and further back from the door
+GAZE = 18                             # frames in which his eyes settle on a hero view, and leave it again
+WHIP = (1315, 1325, 1352, 1406)       # the cab goes by: his head snaps round to it, holds it, and comes back
 
-
-# the glance at the key dish turns the head on its own clock, slower than the body walks and clear of both stills: even speed
-# with soft ends, so the whole rotation stays under 4.5 degrees a frame. (frame, value)
-GLANCE = {"heading": [(416, _n + 360), (425, _n + 360), (440, _n + 408.5), (451, _n + 407.5), (465, _n + 358.2), (474, _n + 358.2)],
-          "pitch": [(416, -7.4), (429, -7.4), (441, -38.5), (449, -38.0), (462, -4.4), (474, -4.4)]}
+# The sight lines the built street was set out by. Signs, coin, gourd and the leaves in the water hang where these say (project, unproject), so
+# they are part of #408's street like any wall: they stay when the walk past them changes. Never retime these rows
+SURVEY = {
+    92: (*_h(1.40, 1.42, 1.11), _n + 90, -7.9, 0.0),
+    540: (*_h(0.38, 1.11, 1.58), _n + 360, -2.9, 0.0),
+    744: (-0.62, 3.865, 1.46, 450.0, -84.0, -1.0),
+    906: (0.00, 3.95, 1.66, 447.6, 31.1, 0.0),
+    1060: (-1.20, 1.45, 1.66, 450.0, 0.4, 0.0),
+    1150: (-2.10, 3.84, 1.66, 368.4, -2.9, 0.0),
+    1260: (-5.30, 3.80, 1.62, 333.0, 0.4, 0.0),
+}
 
 
 def cam_at(frame):
-    for row in CAM:
-        if row[0] == frame:
-            return row[1:]
-    raise KeyError(frame)
-
-
-HOLD = 5                              # the walker pauses for a third of a second on each hero beat
-
-
-def cam_keys():
-    """CAM with a short dwell around every hero beat (no smear in the stills)."""
-    out = []
-    for row in CAM:
-        out += [(row[0] + d, *row[1:]) for d in ((-HOLD, 0, HOLD) if row[0] in SHOTS else (-4, 0, 4) if row[0] == INTERIOR[3] else (-4, 0, 2) if row[0] == INTERIOR[2] else (-3, 0, 4) if row[0] == INTERIOR[1] else (0,))]
-    return out
+    return SURVEY[frame]
 
 
 def basis(heading, pitch, roll=0.0):
@@ -308,7 +316,7 @@ def basis(heading, pitch, roll=0.0):
 
 
 def project(frame, p, W=1664, H=936):
-    """World point -> Gold-pixel coordinates (x, y, depth) for a hero frame."""
+    """World point -> Gold-pixel coordinates (x, y, depth) along the sight lines of a surveyed frame."""
     x, y, z, h, pi, ro = cam_at(frame)
     r, u, f = basis(h, pi, ro)
     d = (p[0] - x, p[1] - y, p[2] - z)

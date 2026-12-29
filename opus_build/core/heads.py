@@ -42,6 +42,57 @@ def skin(name):
     return dst
 
 
+def _blur(a, ax, r=7):
+    c = np.cumsum(np.insert(np.pad(a, [(r, r) if i == ax else (0, 0) for i in (0, 1)], mode="edge").astype(np.float64), 0, 0, axis=ax), axis=ax)
+    n = a.shape[ax]
+    return ((np.take(c, np.arange(n) + 2 * r + 1, ax) - np.take(c, np.arange(n), ax)) / (2 * r + 1)).astype(np.float32)
+
+
+def hand_skin(name="old_asian_male"):
+    """The head, the neck and the two hands with their wrists out of the photographed body (MakeHuman system assets, CC0) in the body's own UV layout; every other pixel is one flat skin tone. Returns its path."""
+    dst = f"{LOCAL}/skin_driver.png"
+    if not os.path.exists(dst):
+        import OpenImageIO as oiio
+        from core import garments
+        from modules.people import MIX
+        from modules.taxi import Pate, WHO
+        v, G = head(MIX[WHO], whole=True); uv = np.asarray(base()[1]); J = garments.fitted("male_casualsuit01", MIX[WHO])[3]
+        d = f"{paths.ROOT}/assets/cc0_r12/makehuman/makehuman_system_assets/skins/{name}"
+        b = oiio.ImageBuf(f"{d}/{next(f for f in sorted(os.listdir(d)) if f.endswith('.png'))}").get_pixels(oiio.FLOAT)[..., :3]
+        h, w = b.shape[:2]
+        keep = np.zeros((h, w), np.float32)
+        def part(q):
+            p = v[[c[0] for c in q]].mean(0)
+            s = "l" if p[1] > 0 else "r"; E, W = J[f"{s}-elbow"], J[f"{s}-hand"]; t = (p - E) @ (W - E) / ((W - E) @ (W - E))
+            arm = t > .66 and np.linalg.norm(p - E - np.clip(t, 0, 1.8) * (W - E)) < .115
+            w_ = uv[[c[1] for c in q]].mean(0)
+            return arm or (abs(p[1]) < .100 and -.050 < p[2]) or (abs(p[1]) < .085 and -.115 < p[2] < .06 and w_[0] < .60 and w_[1] > .78)
+        for q in G["body"]:
+            if part(q):
+                P = uv[[c[1] for c in q]] * (w, -h) + (0, h)
+                x0, y0 = np.maximum(np.floor(P.min(0)).astype(int) - 7, 0); x1, y1 = np.minimum(np.ceil(P.max(0)).astype(int) + 8, (w, h))
+                keep[y0:y1, x0:x1] = 1                       # quads are a few pixels across: their boxes with a margin are the mask
+        tone = np.median(b[keep > 0], 0)
+        o = np.where(keep[..., None] > 0, b, tone)
+        # the scalp is dyed under his hair, coming on over a finger's breadth from the hairline: no ground of another colour shows between the hairs at the temples
+        pate, dye = Pate(MIX[WHO]), np.zeros((h, w), np.float32)
+        (v_, f_, u_), _ = head(MIX[WHO])
+        for q, t in zip(f_, u_):
+            P = np.array(t) * (w, -h) + (0, h); c = v_[list(q)].mean(0)
+            if abs(c[1]) < .0790 and c[2] > .06:
+                x0, y0 = np.floor(P.min(0)).astype(int); x1, y1 = np.ceil(P.max(0)).astype(int) + 1
+                dye[y0:y1, x0:x1] = np.maximum(dye[y0:y1, x0:x1], np.clip((pate.inside(c)[0] + .001) / .011, 0, 1))
+        for _ in range(3):
+            for ax in (0, 1):
+                dye = _blur(dye, ax)
+        o = o * (1 - dye[..., None] * (.84, .86, .87))
+        im = oiio.ImageBuf(oiio.ImageSpec(w, h, 3, "uint8")); im.set_pixels(oiio.ROI(0, w, 0, h, 0, 1, 0, 3), o.astype(np.float32))
+        if not im.write(dst + ".tmp.png"):
+            raise IOError(oiio.geterror())
+        os.replace(dst + ".tmp.png", dst)
+    return dst
+
+
 def base():
     if "base" not in _c:
         vendor()

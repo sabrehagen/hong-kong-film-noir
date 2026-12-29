@@ -22,6 +22,7 @@ RELAID = ((3.56, 5.45, .36, .12, -.017, 5), (2.98, 5.26, .22, .09, -.015, -10), 
           (3.50, 5.00, .060, .30, .024, 24), (3.93, 5.17, .085, .24, .026, -31), (4.34, 4.98, .055, .25, .024, 9), (4.80, 5.12, .110, .22, .022, -38), (4.10, 5.17, .44, .045, .018, 8), (2.56, 5.24, .080, .40, .026, -22), (3.22, 5.30, .060, .34, .026, 15), (2.72, 4.86, .50, .055, .016, 7), (9.75, 5.98, .070, .32, .022, 12), (10.75, 6.02, .075, .32, .024, -10), (14.75, 6.46, .080, .34, .020, 8))      # ribs: tarmac that did not sink with the rest, cutting one long pool into many
 COURT = ((-1.42, 1.34, .46, .20, -.0085, 14), (-.70, 2.60, .52, .21, -.0085, -10), (.02, 2.34, .40, .17, -.0080, 22), (.40, 1.82, .42, .16, -.0085, -24), (-.34, 3.02, .36, .13, -.0080, 8), (.66, 2.74, .46, .17, -.0085, 12),
          (-1.22, 2.06, .34, .16, -.0080, -28), (.92, 1.62, .30, .14, -.0075, 30), (-2.10, 2.62, .50, .20, -.0070, -8))      # the same in front of #408: bricks that have settled where everybody turns in from the street. The lamp over the number, the stall and the signs across the road find themselves in them
+THRESH = ((.10, 3.32, .25, .070, -.0080, -5), (.64, 3.40, .19, .13, -.0085, 10))      # two more on the way in from the kerb, for Shot 06 alone: they end 2 cm short of the bottom of the frame Shot 02 has of his boots, or to the right of it
 
 
 def ovals(rows, x, y):
@@ -55,7 +56,7 @@ def relaid():
         x, y = np.asarray(x, float), np.asarray(y, float)
         return keep[0](x, y) + np.minimum(ovals(RELAID, x, y), stood(x, y) + .0030) * W._fade(x, 1.55, 1.75)
     W.road_z = road
-    W.path_z = lambda x, y: keep[1](x, y) + ovals(COURT, x, y) * W._fade(W.STANCE[1] - .42 - np.asarray(y, float), .0, .25)
+    W.path_z = lambda x, y: keep[1](x, y) + ovals(COURT, x, y) * W._fade(W.STANCE[1] - .42 - np.asarray(y, float), .0, .25) + ovals(THRESH, x, y)
     W._pool = {}
     try:
         yield
@@ -207,13 +208,14 @@ def film(name, coll, xs, ys, ground, level, keep=True):
 
 
 def court_water(coll):
-    """Puddles before the door of #408. Every hollow of COURT fills to its brim and no further: the bricks that stand a little prouder break its edge, the joints lead it on."""
+    """Puddles before the door of #408. Every hollow of COURT and THRESH fills to its brim and no further: the bricks that stand a little prouder break its edge, the joints lead it on."""
     step = .025
-    for i, (a, b, u, v, *_) in enumerate(COURT):
+    for i, row in enumerate(COURT + THRESH):
+        a, b, u, v, h, _ = row
         R = max(u, v) * 1.5
         xs, ys = np.arange(a - R, a + R, step), np.arange(b - R, b + R, step)
         X, Y = np.meshgrid(xs, ys, indexing="ij")
-        inside = ovals(COURT[i:i + 1], X, Y) / COURT[i][4]      # 1 in the middle, 0 outside
+        inside = ovals((row,), X, Y) / h      # 1 in the middle, 0 outside
         z = W.path_z(X, Y)
         brim = z[(inside > .10) & (inside < .16)]
         film(f"ROAD_water_court_{i}", coll, xs, ys, z - .0022, np.full(z.shape, np.percentile(brim, 12) + .0012), inside > .05)

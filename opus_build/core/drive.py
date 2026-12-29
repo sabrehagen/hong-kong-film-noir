@@ -51,6 +51,22 @@ def arcs(x, y, h0, segs, step=.35):
     return out
 
 
+def pull(fr, at=1324, x_at=.35, x_first=118.0):
+    """TX3's speed law, as x of its chassis on every frame. It idles far up the road, comes down it, slows to a roll at 3.2 m/s for the man on the kerb, and at f1190 the driver puts his foot down: the pull
+    builds in .7 s and dies away as the engine runs out of torque, 3.2 to 8.8 m/s, so that its nose comes into the edge of the view at f1324. Long past, it eases off behind the traffic."""
+    up = lambda a, b: (lambda t: t ** 3 * (10 + t * (6 * t - 15)))(np.clip((fr - a) / (b - a), 0, 1))
+    t = np.maximum(fr - 1190, 0) / W.FPS
+    a = np.clip(t / .72, 0, 1); a = a ** 3 * (10 + a * (6 * a - 15)) * np.exp(-t / 1.42)
+    v = 3.2 + 5.6 * np.cumsum(a) / a.sum()
+    v = v + (.5 - v) * up(1470, 1710)
+    run = lambda v: np.r_[0, np.cumsum((v[1:] + v[:-1]) / 2)] / W.FPS
+    way = lambda top: np.where(fr < 1190, .2 + (top - .2) * up(700, 850) + (3.2 - top) * up(1090, 1185), v)
+    went = [run(way(q))[at - 1] for q in (0.0, 1.0)]
+    top = (x_first - x_at - went[0]) / (went[1] - went[0])      # the cruise that brings it from there to here in time
+    s = run(way(top))
+    return x_at + s[at - 1] - s
+
+
 # KF 3627 pulls out round the waiting traffic, noses in towards #408 (33 degrees off the kerb line) and
 # creeps there while the walker comes down the hall, then straightens up and leaves along the near lane
 WEAVE = [(96, NEAR), (60, NEAR), (40, NEAR), (24, NEAR), (20, NEAR), (17.55, NEAR)] + arcs(17.55, NEAR, 180, ((9.9, -34), (9.9, 34)))[::3] + arcs(6.2, 8.716, 180, ((5.2, 40), (5.2, -40)))[1::3] + [(-6.6, 5.6), (-10.5, 5.45), (-17, NEAR), (-30, NEAR), (-60, NEAR), (-140, NEAR)]
@@ -59,7 +75,7 @@ CARS = {
     "TX5": dict(way=DRIFT, keys=[(1, 58), (150, 40), (240, 23), (300, 9), (350, -4), (410, -21), (470, -41), (560, -70), (680, -98), (800, -112), (1800, -116)], sig=9),
     "KF3627": dict(way=WEAVE, keys=[(1, 86), (120, 58), (230, 34.5), (305, 20.6), (345, 14.4), (385, 9.0), (406, 6.8), (424, 5.2), (441, 3.70), (456, 3.01), (475, 2.923), (504, 2.910), (510, 2.910), (516, 2.890), (522, 2.838), (528, 2.757), (534, 2.651), (540, 2.523),
                                     (546, 2.363), (552, 2.156), (558, 1.882), (564, 1.518), (570, 1.048), (576, .459), (582, -.243), (588, -1.039), (594, -1.907), (600, -2.828), (606, -3.777), (620, -6.1), (646, -11.5), (684, -22), (742, -42), (830, -80), (937, -99), (1800, -102)], sig=4),      # one pull of the throttle from a stand at f506 to the bend at f606, least jerk between: .88 m/s and still gathering at f540, never easing off on the way
-    "TX3": dict(way=[(130, NEAR), (60, NEAR), (20, NEAR), (0, NEAR), (-30, NEAR), (-90, NEAR)], keys=[(1, 118), (783, 112), (975, 92), (1075, 68), (1150, 46), (1205, 28), (1260, 13.6), (1325, .2), (1412, -16), (1550, -44), (1675, -64), (1800, -72)], sig=9),
+    "TX3": dict(way=[(x, NEAR) for x in (130, 60, 20, 0, -30, -120)], law=pull),
     "LD7281": dict(way=[(-60, FAR), (-40, FAR), (-24, 8.86), (-10, 8.56), (-5, 8.42), (-.9, 8.40)] + arcs(-.9, 8.40, 0, ((7, -21), (7, 21)))[::3] + [(5.6, 7.42)] + arcs(5.6, 7.42, 0, ((13, 14), (13, -14)))[::4] + [(14.5, 8.26), (19, 8.50), (26, 8.62), (50, 8.70)],
                    keys=[(1, -42), (725, -38), (860, -31), (948, -17), (1004, -5.9), (1022, -3.00), (1036, -1.45), (1048, -1.08), (1060, -.90), (1072, -.72), (1084, -.24), (1103, 1.45), (1119, 2.95), (1131, 3.52), (1142, 3.70), (1150, 3.81), (1160, 3.95), (1174, 4.42), (1210, 6.7), (1260, 9.66), (1375, 13.4), (1500, 16.6), (1800, 28)], sig=8),
     "TX4": dict(way=[(0, 7.33), (30, 7.33), (90, 7.37)], keys=[(1, 20.0), (629, 20.6), (1014, 21.0), (1150, 21.9), (1260, 25.6), (1500, 34.2), (1800, 47)], sig=16),
@@ -87,10 +103,13 @@ def track(name):
         X, Y = spline(ch, P[:, 0], u), spline(ch, P[:, 1], u)
         s = np.r_[0, np.cumsum(np.hypot(np.diff(X), np.diff(Y)))]
         sg = np.sign(P[-1, 0] - P[0, 0])
-        ks = np.interp([sg * k[1] for k in c["keys"]], sg * X, s)
-        kf = np.array([k[0] for k in c["keys"]], float)       # run the keys out past both ends so nothing starts from rest on camera
-        kf, ks = np.r_[kf[0] - 200, kf, kf[-1] + 200], np.r_[ks[0] - 200 * (ks[1] - ks[0]) / (kf[1] - kf[0]), ks, ks[-1] + 200 * (ks[-1] - ks[-2]) / (kf[-1] - kf[-2])]
-        st = gauss(np.maximum.accumulate(_hermite(fr, kf, ks)), c["sig"])
+        if "law" in c:                                        # x of the chassis is given; its rear axle trails it by CAR_REAR on a straight road
+            st = np.interp(sg * (c["law"](fr) - sg * -CAR_REAR), sg * X, s)
+        else:
+            ks = np.interp([sg * k[1] for k in c["keys"]], sg * X, s)
+            kf = np.array([k[0] for k in c["keys"]], float)   # run the keys out past both ends so nothing starts from rest on camera
+            kf, ks = np.r_[kf[0] - 200, kf, kf[-1] + 200], np.r_[ks[0] - 200 * (ks[1] - ks[0]) / (kf[1] - kf[0]), ks, ks[-1] + 200 * (ks[-1] - ks[-2]) / (kf[-1] - kf[-2])]
+            st = gauss(np.maximum.accumulate(_hermite(fr, kf, ks)), c["sig"])
         dX, dY = np.gradient(X, s), np.gradient(Y, s)
         hd = np.unwrap(np.arctan2(dY, dX))
         kap = np.gradient(hd, s)

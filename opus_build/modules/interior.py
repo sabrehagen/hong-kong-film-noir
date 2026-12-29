@@ -8,13 +8,14 @@ import math, random
 import numpy as np
 from mathutils import Vector
 from core import cloth, world as W
-from core.geo import Geo, T, Rx, Ry, Rz, S, frame, inst, relief
+from core.geo import ARRIS, TIMBER, Geo, T, Rx, Ry, Rz, S, frame, inst, relief
 from core.mats import M
 from core.props import baked, prop
 from modules.home import HM, HZ, TIP
 
 FL = T(0, 0, HZ)
 CL, RAIL = W.CEIL, .90
+TIMBER.add("screen_fret"); ARRIS.add("screen_fret")           # the old screen to the nook has a lacquer of its own; it is cut and rubbed like every other member (core/geo.py)
 
 
 def sp(P, n=8):
@@ -55,18 +56,57 @@ def chair_rail(g, x0, x1, Mw, seed):
     g.grid(P, M("rail_wood"), M=Mw, flip=True)
 
 
+GRIME = .14                                                   # m of paper beside every timber and in every corner that dusters never reach
+SILT = (0, .04, .09, GRIME)                                   # where that tide is sampled: it is a curve, and these four chords follow it
+
+
+def trim_edge(x, z, w, h, holes):
+    """0 to 1: how close a point of the paper lies to a corner of the room, a casing, the chair rail or the picture rail. .72 beside one of them, 1 in the angle between two,
+    0 from GRIME on. Measured from the edge one sees: what a casing covers counts as touching it. The shaders read it as the vertex attribute of the same name (core/mats.py wallpaper)."""
+    d = [x, w - x, np.maximum(z - RAIL_PROF[-1][1], 0), np.maximum(h - .108 - z, 0)]
+    for s0, z0, s1, z1, side, top in holes:
+        d.append(np.hypot(np.maximum(np.maximum(s0 - side - x, x - s1 - side), 0), np.maximum(np.maximum(z0 - z, z - z1 - top), 0)))
+    v = np.sort((1 - np.clip(np.stack(d) / GRIME, 0, 1)) ** 1.5, 0)
+    return np.minimum(1.0, .72 * v[-1] + .38 * v[-2])
+
+
+def paper_wall(g, w, h, holes, mat, Mw, slip=0.0):
+    """The papered face in one sheet, cut into strips beside everything grime gathers against. Every strip runs the whole wall, so no seam ends in the middle of another edge, and
+    the pattern is laid in metres straight across all of them (`slip`: how far before the wall's own beginning its first length was hung)."""
+    def lines(hard, soft, top):
+        out = sorted({0.0, top, *(q for q in hard if 0 < q < top)})
+        for q in sorted(soft):
+            if 0 < q < top and min(abs(q - k) for k in out) > .004:      # no slivers
+                out.append(q)
+        return np.array(sorted(out))
+    X = lines([q[k] for q in holes for k in (0, 2)], [e for k in SILT for e in (k, w - k, *(v for q in holes for v in (q[0] - q[4] - k, q[2] + q[4] + k)))], w)
+    Z = lines([q[k] for q in holes for k in (1, 3)] + [RAIL], [e for k in SILT for e in (RAIL_PROF[-1][1] + k, h - .108 - k, *(q[3] + q[5] + k for q in holes))] + [h - .095], h)
+    cx, cz = np.meshgrid((X[:-1] + X[1:]) / 2, (Z[:-1] + Z[1:]) / 2, indexing="ij")
+    open_ = np.ones(cx.shape, bool)
+    for q in holes:
+        open_ &= ~((q[0] < cx) & (cx < q[2]) & (q[1] < cz) & (cz < q[3]))
+    x, z = np.meshgrid(X, Z, indexing="ij")
+    q = np.pad(open_, 1)
+    used = (q[1:, 1:] | q[:-1, 1:] | q[1:, :-1] | q[:-1, :-1]).ravel()      # no loose points in the doorways
+    at, n = np.cumsum(used) - 1, len(Z)
+    uv = np.stack([x + slip, z], -1).reshape(-1, 2)
+    fs = [(i * n + j, (i + 1) * n + j, (i + 1) * n + j + 1, i * n + j + 1) for i, j in zip(*np.nonzero(open_))]
+    g.tide.append((g.nv, trim_edge(x, z, w, h, holes).ravel()[used]))
+    g.add(np.stack([x, np.zeros_like(x), z], -1).reshape(-1, 3)[used], [[int(at[i]) for i in f] for f in fs], mat, [[tuple(uv[i]) for i in f] for f in fs], M=Mw)
+
+
 def wall(g, a, b, holes=(), h=CL, wains=True, red=False, paper="wallpaper", trim=(0, 0), slip=0.0, strip=False):
     """Papered wall over panelled dado, room on the right hand of a->b.
-    holes: (s0, z0, s1, z1) along the wall. The dado stops `trim` short of either side of a hole, where the architrave stands; `slip`: how far (m)
+    holes: (s0, z0, s1, z1, and how far its casing laps over the paper beside it and above it) along the wall. The dado stops `trim` short of either side of a hole, where the architrave stands; `slip`: how far (m)
     before the wall's own beginning its first strip of paper was hung; `strip`: what is left of the dado between a casing and a corner is one plain stile."""
     A, B = Vector((*a, 0)), Vector((*b, 0))
     d = (B - A).normalized()
     Mw, w = frame(A, d, Vector((-d.y, d.x, 0)), Vector((0, 0, 1))), (B - A).length
     rw = M("rosewood_red")
-    if slip:
-        g.quad((0, 0, 0), (w, 0, 0), (w, 0, h), (0, 0, h), M(paper), ((slip, 0), (slip + w, 0), (slip + w, h), (slip, h)), Mw)
+    if wains:
+        paper_wall(g, w, h, holes, M(paper), Mw, slip)
     else:
-        g.rect_wall(w, h, list(holes), M(paper) if wains else M("ceiling"), Mw)
+        g.rect_wall(w, h, [q[:4] for q in holes], M("ceiling"), Mw)
     cuts = sorted((max(0, q[0] - trim[0]), min(w, q[2] + trim[1])) for q in holes if q[1] < RAIL - .02)
     segs, x = [], 0
     for c0, c1 in cuts:
@@ -356,9 +396,9 @@ def leafy(g, x, y, z, n, L, seed, mat="palm_leaf", droop=1.0):
         g.grid(P, M(mat))
 
 
-def palm(g, x, y, z, seed=4, room=(.62, .43, .36, .26)):
+def palm(g, x, y, z, seed=4, room=(.62, .43, .36, .26), shun=(0, 0, 0, 0, 0)):
     """Kentia palm in its corner. `room`: how far a frond may lean towards -X (the lamp), +X (the wall), -Y (the glass) and +Y (the wireless, the scroll above
-    it). A frond that would reach further stands straighter instead."""
+    it). A frond that would reach further stands straighter instead, and so does one that would brush what is stood beside it: `shun`, an upright cylinder (x, y, radius, foot, head)."""
     r = random.Random(seed)
     m = M("palm_leaf")
     for i in range(26):
@@ -367,18 +407,26 @@ def palm(g, x, y, z, seed=4, room=(.62, .43, .36, .26)):
             L, u = L * .55, 2.1
         ca, sa = math.cos(a), math.sin(a)
         far = min(L * .72, room[ca > 0] / max(abs(ca), 1e-3), room[2 + (sa > 0)] / max(abs(sa), 1e-3))
-        st = np.array([(x + ca * far * t ** 1.35, y + sa * far * t ** 1.35, z + L * (u * t - .85 * t ** 2.4)) for t in np.linspace(0, 1, 22)])
+        for _ in range(12):
+            st = np.array([(x + ca * far * t ** 1.35, y + sa * far * t ** 1.35, z + L * (u * t - .85 * t ** 2.4)) for t in np.linspace(0, 1, 22)])
+            leaf = []
+            for k in range(7, 22):
+                tn = st[min(21, k + 1)] - st[k - 1]
+                tn /= np.linalg.norm(tn)
+                sd = np.cross(tn, (0, 0, 1)); sd /= max(np.linalg.norm(sd), 1e-6)
+                l = .235 * math.sin(math.pi * (k - 5.5) / 18) ** .7 * (L / .85)
+                for s in (-1, 1):
+                    d = sd * s * .80 + tn * .62
+                    p1, p2 = st[k] + d * l * .55 + np.array((0, 0, -.004)), st[k] + d * l + np.array((0, 0, -.20 * l - .02))
+                    w = np.cross(d, (0, 0, 1)); w = w / np.linalg.norm(w) * .013
+                    leaf.append((st[k], p1 - w, p2, p1 + w))
+            q = np.concatenate([st, np.reshape(leaf, (-1, 3))])
+            if not ((np.hypot(q[:, 0] - shun[0], q[:, 1] - shun[1]) < shun[2]) & (q[:, 2] > shun[3]) & (q[:, 2] < shun[4])).any():
+                break
+            far *= .85
         g.tube(st, [.0055 * (1 - .7 * t) for t in np.linspace(0, 1, 22)], M("leaf_green"), 5)
-        for k in range(7, 22):
-            tn = st[min(21, k + 1)] - st[k - 1]
-            tn /= np.linalg.norm(tn)
-            sd = np.cross(tn, (0, 0, 1)); sd /= max(np.linalg.norm(sd), 1e-6)
-            l = .235 * math.sin(math.pi * (k - 5.5) / 18) ** .7 * (L / .85)
-            for s in (-1, 1):
-                d = sd * s * .80 + tn * .62
-                p1, p2 = st[k] + d * l * .55 + np.array((0, 0, -.004)), st[k] + d * l + np.array((0, 0, -.20 * l - .02))
-                w = np.cross(d, (0, 0, 1)); w = w / np.linalg.norm(w) * .013
-                g.add([st[k], p1 - w, p2, p1 + w], [(0, 1, 2, 3)], m)
+        for q in leaf:
+            g.add(q, [(0, 1, 2, 3)], m)
 
 
 def pot(g, x, y, z, r, h):
@@ -575,7 +623,7 @@ def bent_chair(g, m):
     g.tube([(.155 * math.cos(a), .155 * math.sin(a), .24) for a in np.linspace(0, 6.283, 24, endpoint=False)], .008, f, 6, closed=True, M=m)
 
 
-def table_relief(coll, m, w, l, h):
+def table_relief(coll, m, w, l, h, M_=None):
     """The top of that table again, board by board, a quarter of a millimetre proud of it: the only part of it that is really displaced."""
     b, tp, tx, G = .090, M("tabletop"), M("tabletop_x"), []
     for cx, cy, sx, sy, mt in ((-(w - b) / 2, 0, b, l, tp), ((w - b) / 2, 0, b, l, tp), (0, -(l - b) / 2, w - 2 * b, b, tx), (0, (l - b) / 2, w - 2 * b, b, tx), (0, 0, w - 2 * b, l - 2 * b, tp)):
@@ -586,7 +634,7 @@ def table_relief(coll, m, w, l, h):
         corner = (np.abs(X) > w / 2 - .080) & (np.abs(Y) > l / 2 - .080)      # not under the brass
         c = corner[1:, 1:] | corner[:-1, 1:] | corner[1:, :-1] | corner[:-1, :-1]
         G.append((P, mt, None, False, ~c))
-    relief("INT_tabletop", coll, G, 1.6, HM, FL @ m)
+    relief("INT_tabletop", coll, G, 1.6, M_ or HM, FL @ m)
 
 
 def coffee_table(g, m, w, l, h):
@@ -620,11 +668,11 @@ def campaign_corner(g, m, br):
         g.lathe([(.0054, -.0001), (.0056, .0003), (.0050, .0004), (.0044, -.0004), (.0041, -.0002), (.0038, .0005), (.0024, .0009), (.0001, .0010)], br, 18, m @ q); g.box((0, 0, .0009), (.0070, .0009, .0004), M("trim_black"), m @ q @ Rz(a))
 
 
-def tea_tray(g, coll, x, y, z):
+def tea_tray(g, coll, x, y, z, M_=None):
     """Turned rosewood tray carrying the scanned tea set, glazed celadon."""
     f = M("rosewood")
     g.lathe([(.0001, 0), (.200, 0), (.218, .010), (.224, .034), (.215, .035), (.206, .013), (.0001, .010)], f, 64, T(x, y, z))
-    B = HM @ FL @ T(x, y, z + .0115)
+    B = (M_ or HM) @ FL @ T(x, y, z + .0115)
     prop("tea_set_01", "INT_teapot", coll, B @ T(.040, -.050, 0) @ Rz(200), h=.190, only=("teapot",))
     for i, (dx, dy, a) in enumerate(((-.115, .090, 40), (-.138, -.026, 150))):
         prop("tea_set_01", f"INT_teacup{i}", coll, B @ T(dx, dy, 0) @ Rz(a), h=.064, only=("cup_small_01",))
@@ -689,22 +737,30 @@ def shell(coll):
     nx0, ny0, nx1, ny1 = W.NOOK
     ox0, ox1 = W.OPENING
     (hr, hl), (ar, al_) = W.HALL_X, W.ARCH_X                  # foyer and arch: right and left ends (interior left is +X)
-    win = lambda x: [(x - b, z0 - HZ, x - a, z1 - HZ) for a, z0, b, z1 in W.WINDOWS]
+    win = lambda x: [(x - b, z0 - HZ, x - a, z1 - HZ, .07, .07) for a, z0, b, z1 in W.WINDOWS]
     SC = (1.96, 3.50, .58, 2.12)                              # lattice screen: y0, y1, z0, z1
+    ARCH, WIDE, LATT = (.04, .076), (.06, .076), (.045, .092)      # what the casings of the arch, the broad opening and the screen cover of the paper: beside the hole, above it
     g = geo()
+    g.tide = []                                               # (first vertex, trim_edge of the vertices from there on), one entry a papered wall
     wall(g, (hl, fy1), (hl, fy0)); wall(g, (hr, fy0), (hr, fy1), slip=fy0 - .45)      # the long right-hand wall of the hallway: papered and panelled from the door to the arch, not one opening in it
-    wall(g, (hl, fy0), (hr, fy0), [(hl - W.JAMB - .027, 0, hl - TIP + .003, W.DOOR_H - .02)], trim=(.136, .130), strip=True); wall(g, (hr, fy1), (hl, fy1), [(ar - hr, 0, al_ - hr, 2.32)], strip=True)      # round the door the paper runs in under the architrave and the dado stops at it
+    wall(g, (hl, fy0), (hr, fy0), [(hl - W.JAMB - .027, 0, hl - TIP + .003, W.DOOR_H - .02, .133, .12)], trim=(.136, .130), strip=True); wall(g, (hr, fy1), (hl, fy1), [(ar - hr, 0, al_ - hr, 2.32, *ARCH)], strip=True)      # round the door the paper runs in under the architrave and the dado stops at it
     g.box((hr - .05, (fy0 + fy1) / 2, CL / 2), (.09, fy1 - fy0 + .10, CL), M("trim_black"))      # the brickwork behind that wall: no street light comes through it
     g.boards = 71                                             # every board from here on is cut where it always was: the grain of the rooms is signed off
-    wall(g, (rx1, ry0), (rx0, ry0), [(rx1 - ox1, 0, rx1 - ox0, 2.35), (rx1 - al_, 0, rx1 - ar, 2.32)])
-    wall(g, (lx0, ly1), (lx1, ly1), [(ox0 - lx0, 0, ox1 - lx0, 2.35)])
+    wall(g, (rx1, ry0), (rx0, ry0), [(rx1 - ox1, 0, rx1 - ox0, 2.35, *WIDE), (rx1 - al_, 0, rx1 - ar, 2.32, *ARCH)])
+    wall(g, (lx0, ly1), (lx1, ly1), [(ox0 - lx0, 0, ox1 - lx0, 2.35, *WIDE)])
     wall(g, (lx1, ly0), (lx0, ly0), win(lx1))
     wall(g, (lx0, ly0), (lx0, ly1))
-    wall(g, (lx1, ly1), (lx1, ly0), [(ly1 - SC[1], SC[2], ly1 - SC[0], SC[3])])
-    wall(g, (nx0, ny0), (nx0, ny1), [(SC[0] - ny0, SC[2], SC[1] - ny0, SC[3])])
+    wall(g, (lx1, ly1), (lx1, ly0), [(ly1 - SC[1], SC[2], ly1 - SC[0], SC[3], *LATT)], slip=.46)      # frames the scroll between two climbing boughs in i01
+    wall(g, (nx0, ny0), (nx0, ny1), [(SC[0] - ny0, SC[2], SC[1] - ny0, SC[3], *LATT)])
     wall(g, (nx0, ny1), (nx1, ny1), paper="wallpaper_nook"); wall(g, (nx1, ny1), (nx1, ny0), paper="wallpaper_nook"); wall(g, (nx1, ny0), (nx0, ny0), paper="wallpaper_nook")
     wall(g, (rx0, ry0), (rx0, ry1)); wall(g, (rx0, ry1), (rx1, ry1)); wall(g, (rx1, ry1), (rx1, ry0))
-    g.obj("INT_walls", coll, HM)
+    o = g.obj("INT_walls", coll, HM)
+    t = np.zeros(g.nv, np.float32)
+    for i, v in g.tide:
+        t[i:i + len(v)] = v
+    if len(o.data.vertices) != len(t):
+        raise RuntimeError("INT_walls lost vertices")
+    o.data.attributes.new("trim_edge", "FLOAT", "POINT").data.foreach_set("value", t)
     g = geo()
     ce, pq = M("ceiling"), M("parquet")
     for x0, y0, x1, y1 in ((hr, fy0, hl, ry0), W.LIVING, W.REAR, W.NOOK, (ox0, ly1, ox1, ry0)):
@@ -727,7 +783,7 @@ def shell(coll):
     g = geo()                                                 # joinery
     casing(g, ar + .02, al_ - .02, (fy1 + ry0) / 2, 2.30); casing(g, ox0, ox1, (ly1 + ry0) / 2, 2.33); casing(g, SC[0], SC[1], (lx1 + nx0) / 2, SC[3] + .02, .14, .09, "y")
     meander_arch(g, (ar + al_) / 2, (fy1 + ry0) / 2, al_ - ar - .16, 2.270)      # stepped fretwork hanging in the foyer arch, its top rail let into the head
-    keyed_screen(g, frame(Vector(((lx1 + nx0) / 2, SC[1] - .03, SC[2] + .02)), Vector((0, -1, 0)), Vector((1, 0, 0)), Vector((0, 0, 1))), SC[1] - SC[0] - .06, SC[3] - SC[2] - .03, 16, 17)
+    keyed_screen(g, frame(Vector(((lx1 + nx0) / 2, SC[1] - .03, SC[2] + .02)), Vector((0, -1, 0)), Vector((1, 0, 0)), Vector((0, 0, 1))), SC[1] - SC[0] - .06, SC[3] - SC[2] - .03, 16, 17, mat="screen_fret")
     for x, sx in ((lx1 - .012, -1), (nx0 + .012, 1)):          # base of the screen: three sunk panels between stiles, a bolection round each
         ya, yb, zb = SC[0], SC[1], SC[2]
         rr = M("rosewood")
@@ -960,7 +1016,7 @@ def rear_room(coll):
     g.obj("INT_rear_bowl", coll, HM)
     g = geo()                                                 # the long back wall, passed on the way out and home
     X_, Y_, Z_ = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
-    for x, w, h, art in ((.42, .46, .92, "scroll"), (1.32, .92, .54, "landscape")):
+    for x, w, h, art in ((-.28, .46, .92, "scroll"), (.97, .92, .54, "landscape")):
         scroll(g, frame(Vector((x, ry1 - .004, 1.66)), X_, Y_, Z_), w, h, art)
     g.obj("INT_rear_scrolls", coll, HM)
     # antiques round the rear room, passed on the walk from the armchair to the arch
