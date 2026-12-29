@@ -23,23 +23,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          sparse-checkout: web
+          sparse-checkout: |
+            web
+            docs/diagrams
+            docs/rounds
+            docs/references
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run build:app
-      # Production stills, audio and motion proofs are not all present in Git.
-      - name: Restore the published media snapshot
-        env:
-          MEDIA_SHA256: cbee096c6e77117d43179f95ef160fbec7f69cfaaed81c07bec49162cdc010ce
-        run: |
-          curl -fL --retry 4 --retry-all-errors -o "$RUNNER_TEMP/media.tar.gz" \
-            "https://github.com/${GITHUB_REPOSITORY}/releases/download/v0.12-production-archive/production-archive-media.tar.gz"
-          echo "$MEDIA_SHA256  $RUNNER_TEMP/media.tar.gz" | sha256sum --check
-          tar -xzf "$RUNNER_TEMP/media.tar.gz" -C web/dist
-          test -s web/dist/media/archive.json
+      - run: npm run build:pages
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: web/dist

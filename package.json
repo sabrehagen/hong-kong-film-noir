@@ -8,6 +8,7 @@
     "start": "npm run dev",
     "build": "npm run media && npm run build:app",
     "build:app": "vite build web",
+    "build:pages": "npm run build:app && node web/pages.mjs",
     "preview": "vite preview web",
     "test": "playwright test"
   },

@@ -39,16 +39,8 @@ Playwright builds and serves the production app on loopback port 4188. The playb
 
 ## GitHub Pages
 
-[Open the production archive](https://jacksondelahunt.com/hong-kong-film-noir/). Changes to the web app on `main` trigger the [Pages workflow](../.github/workflows/pages.yml). It builds the frontend, verifies and extracts the published media snapshot, then deploys only `web/dist`. The workflow can also be run manually.
+[Open the production archive](https://jacksondelahunt.com/hong-kong-film-noir/). Changes to the app on `main` trigger the [Pages workflow](../.github/workflows/pages.yml). It can also be run manually.
 
-For the exact published collection, run the following after `npm ci` from the repository root. This stages the snapshot in the build output and leaves local source media alone.
+After `npm ci`, use `npm run build:pages` followed by `npm run preview` to run the published edition. This build requires curl and tar. It uses the checked-in references, diagrams and render archive, motion clips from the original video releases and the [v0.12 supplemental media packs](https://github.com/sabrehagen/hong-kong-film-noir/releases/tag/v0.12-production-archive). It preserves the original JPEG stills and uses 192 kbps MP3 copies of the local WAV recordings. The local development build continues to use the original masters.
 
-```sh
-npm run build:app
-gh release download v0.12-production-archive --pattern production-archive-media.tar.gz --dir /tmp
-echo 'cbee096c6e77117d43179f95ef160fbec7f69cfaaed81c07bec49162cdc010ce  /tmp/production-archive-media.tar.gz' | sha256sum --check
-tar -xzf /tmp/production-archive-media.tar.gz -C web/dist
-npm run preview
-```
-
-To update the collection, rebuild and inspect the media locally. Package only the generated `media` directory with `tar -C web/public -czf /tmp/production-archive-media.tar.gz media`. Publish it with a new release tag and update the tag and SHA-256 digest in the workflow and these instructions.
+The [Pages indexer](pages.mjs) verifies each downloaded file against [the checksums and source paths](pages-sources.json), generates thumbnails and copies just the indexed files into `web/dist/media`. To cache downloads across builds, set `ARCHIVE_CACHE` to a local directory. For a new edition, update the release tag, the archive index and the list of verified sources together.
