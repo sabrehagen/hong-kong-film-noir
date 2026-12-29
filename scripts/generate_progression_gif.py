@@ -4,11 +4,11 @@
 Every GIF holds the exact same scene and camera angle steady while stepping chronologically
 through each hill-climbing round (0.70 s per frame, 1.4 s start / 2.8 s hold on the latest round):
 
-  1. docs/diagrams/evolution_01_doorway_reveal.gif   (Shot 01: Doorway Reveal, Opus-R0 -> R18)
-  2. docs/diagrams/evolution_03_overhead_canopy.gif  (Shot 03: Overhead Neon Canopy, Opus-R0 -> R18)
-  3. docs/diagrams/evolution_05_street_corridor.gif  (Shot 05: Street Corridor & Hawker Stalls, Opus-R0 -> R18)
-  4. docs/diagrams/evolution_02_pavement_boots.gif   (Shot 02: Pavement & Boots Look-Down, Opus-R0 -> R18)
-  5. docs/diagrams/evolution_i01_living_room.gif     (i01: Apartment #408 Living Room, Opus-R4 -> R18)
+  1. docs/diagrams/evolution_01_doorway_reveal.gif   (Shot 01: Doorway Reveal, Opus-R0 -> R19)
+  2. docs/diagrams/evolution_03_overhead_canopy.gif  (Shot 03: Overhead Neon Canopy, Opus-R0 -> R19)
+  3. docs/diagrams/evolution_05_street_corridor.gif  (Shot 05: Street Corridor & Hawker Stalls, Opus-R0 -> R19)
+  4. docs/diagrams/evolution_02_pavement_boots.gif   (Shot 02: Pavement & Boots Look-Down, Opus-R0 -> R19)
+  5. docs/diagrams/evolution_i01_living_room.gif     (i01: Apartment #408 Living Room, Opus-R4 -> R19)
 
 100% self-contained: reads directly from the archived contact sheets and native hero stills
 under docs/rounds/, using ffmpeg per-frame 256-color palettes to keep every GIF crisp and
@@ -57,7 +57,8 @@ OPUS_ROUNDS = [
     ("opus-r14", "Opus-R14", "Blender 5.3.1", "Slim dirty green neon · wet lettering · rolled glass", "Rolled wired door glass · window raindrops · clean lace", "Blind 8.54 · Tech 9.42", "Int 8.58 · Tech 9.42", EMERALD),
     ("opus-r16", "Opus-R16", "Blender 5.3.1", "Cherry taxi · struck coin · gutter mirrors · 101/101", "Ink scrolls · porcelain · connected lattice · wider wire", "Blind 8.83 · Tech 9.49", "Int 8.82 · Tech 9.49", EMERALD),
     ("opus-r17", "Opus-R17", "Blender 5.3.1", "Green JENEY neon · 4:4:4 · Shot 05 basins · 102/102", "Edge door wear · paperback · tarnished brass · 0.12 honest", "Blind 8.94 · Tech 9.55", "Int 8.91 · Tech 9.55", EMERALD),
-    ("opus-r18", "Opus-R18 (Latest)", "Blender 5.3.1", "0 P0s · spall closed · wet ribbons · 390/400", "768 spp · satin brass · 1.15 mm wire", "Blind 9.00 · Tech 9.47", "Int 8.95 · Tech 9.47", EMERALD),
+    ("opus-r18", "Opus-R18", "Blender 5.3.1", "0 P0s · spall closed · wet ribbons · 390/400", "768 spp · satin brass · 1.15 mm wire", "Blind 9.00 · Tech 9.47", "Int 8.95 · Tech 9.47", EMERALD),
+    ("opus-r19", "Opus-R19 (Latest)", "Blender 5.3.1", "Static #408 · 0 HALL_* · 0 P0s · 380 mats", "Static #408 · real-street glass · 0 P0s", "Blind 9.04 · Tech 9.57", "Int 8.99 · Tech 9.57", EMERALD),
 ]
 
 
