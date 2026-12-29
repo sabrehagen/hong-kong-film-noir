@@ -490,9 +490,36 @@ info.update(leg_door_tests=R["near_door"], pov_leg_furniture_hits=len(leg_hit), 
 check(f"0 POV leg/boot intersections with stone steps, furniture, stalls, rails and walls, {W.FRAMES} frames", not leg_hit, sorted(leg_hit.items()))
 check("0 door leaf intersections with furniture and walls through both swings", not door_hit, sorted(door_hit.items()))
 # #408 is one solid building: nothing in it is stowed, swapped or flown in for a shot (fidelity/locks.md, lock 8)
-hall_obs = [o.name for o in obs if o.name.startswith("HALL_")]
-info["flown_set_pieces"] = len(hall_obs)
-check("zero flown set pieces (physically consistent static #408 architecture, 0 HALL_* objects)", not hall_obs, hall_obs[:6] or 0)
+MOVERS = re.compile(r"^(POV$|BODY_|PED_|VENDOR_|UMB|TAXI_|DECKER|MINIBUS|PLATOON_|FARCAR_|SCOOTER_|BEADS_|RAIN_|SPRAY_|MIST_|STEAM_|EXHAUST_|FLAME|L_|BRAKE_)")      # the walker, people, traffic, weather, lamps (these have checks of their own)
+LEAF_ = ("DOOR_main_hinge", "DOOR_main", "DOOR_paint", "DOOR_glass")      # the one leaf that swings
+
+
+def flown(objects):
+    """What could be moved, scaled, hidden or swapped at any frame of the film though it is part of the built street, as {name: why}. It asks for no list of set pieces: whatever is not a known mover counts as
+    architecture (HOME_, INT_, GUARDRAIL, STALL_, FAR_, NEAR_, DIST_, and any name not thought of yet), and must hold no action, NLA strip, driver or constraint, neither itself nor on its mesh, its shape keys or
+    anything it hangs from. With nothing keyed it stands where it stands on every frame. The door leaf may turn on its hinge and do nothing else."""
+    def keyed(d):
+        a = getattr(d, "animation_data", None)
+        return ([c.data_path for c in fcurves(a)] if a and a.action else []) + (["NLA"] if a and len(a.nla_tracks) else []) + (["driver"] if a and len(a.drivers) else [])
+    out = {}
+    for o in objects:
+        if o.name.startswith("HALL_"):
+            out[o.name] = "HALL_*"
+        elif not MOVERS.match(o.name):
+            q = o
+            while q is not None and o.name not in out:
+                why = keyed(q) + keyed(q.data) + keyed(getattr(q.data, "shape_keys", None)) + [c.type for c in q.constraints]
+                if q.name in LEAF_ and o.name in LEAF_:
+                    why = [w for w in why if w != "rotation_euler"]
+                if why or (q is not o and MOVERS.match(q.name)):
+                    out[o.name] = f"{q.name}: {', '.join(sorted(set(why))) or 'rides on it'}"
+                q = q.parent
+    return out
+
+
+flown_ = flown(obs)
+info["flown_set_pieces"], info["static_architecture_objects"] = len(flown_), sum(not MOVERS.match(o.name) and o.name not in LEAF_ for o in obs)
+check(f"zero flown set pieces (physically consistent static #408 architecture: 0 HALL_* objects, no key, constraint or moving parent on any built object, all {W.FRAMES} frames; only the door leaf turns on its hinge)", not flown_, dict(list(flown_.items())[:6]) or f"{info['static_architecture_objects']} built objects at rest")
 check("0 door leaf intersections with the POV legs", not door_leg, sorted(door_leg.items()))
 # seated opening: cast a screen grid and count what is really trouser on camera
 knee = {}
