@@ -6,7 +6,7 @@
 #   --gate            all of that plus every one of the 1800 frames, the clips cut from it and the motion proof.
 # Any failing stage aborts with its exit code. Incremental: only stale libraries rebuild; an EXR is reused only when
 # master, render code, samples and size all match its stamp; a grade change just re-grades.
-# On the cards one worker a card: metering, stills, and sign-rear proof alongside sharded bounce. The audit's geometry sweep is CPU work and overlaps them.
+# On the cards one worker a card: the stills, then the sign-rear proof. Metering and the audit's geometry sweep are CPU work and overlap them: if either fails, the stills stop there and then.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 R=${1:?round name}; MODE=${2:---fast}; case $MODE in --fast|--gate|--cpu) ;; *) echo "unknown mode $MODE"; exit 2;; esac
@@ -31,13 +31,13 @@ if [ "$MODE" = --cpu ]; then export CUDA_VISIBLE_DEVICES=""; elif [ -e publish/.
 exec 9>"publish/.final.lock"; flock -n 9 || { echo "another final.sh is running"; exit 3; }
 find "${X:?}" "${MV:?}" -name '.f*.tmp.exr' -type f -delete; find "${X:?}" "${MV:?}" -name '.claim.*' -type f -delete      # leftovers of an interrupted run (we hold the lock)
 rm -f "${S:?}"/.ab_sheet.png "${S:?}"/*.jpg "${S:?}"/*.png "${S:?}"/*.npy "${S:?}"/*.json "${S:?}"/*.mp4 "${MV:?}"/*/*.jpg       # derived files never outlive a round
-rm -f publish/.ready.* publish/.meter.*.tmp.exr publish/.meter.*.log publish/.meter.part*.json publish/.bounce.* publish/.proof.*.log; READY=publish/.ready.$$            # stale handshakes of killed runs go first (we hold the lock)
+rm -f publish/.ready.* publish/.meter.*.tmp.exr publish/.meter.*.log publish/.meter.part*.json publish/.meter.*.rc publish/.proof.*.log; READY=publish/.ready.$$; METER_RC=publish/.meter.$$.rc            # stale handshakes of killed runs go first (we hold the lock)
 JOBS_=(); BG_=()
 fell() { local c; for c in $(pgrep -P "$1"); do fell "$c"; done; kill "$1" 2>/dev/null; }      # a job and everything it started
 finish() {                                                    # whatever happens: the first failing status is the script's status, no job and no handshake file survives
   local rc=$?; trap - EXIT; set +e
   if [ $rc -ne 0 ]; then touch "$READY.failed"; for j in "${JOBS_[@]}"; do fell "$j"; done; wait 2>/dev/null; fi
-  rm -f publish/.ready.* publish/.bounce.* publish/.proof.*.log publish/.meter.*.tmp.exr publish/.meter.*.log publish/.meter.part*.json; rm -rf "${S:?}/.presharp"; unclaim
+  rm -f publish/.ready.* publish/.proof.*.log publish/.meter.*.tmp.exr publish/.meter.*.log publish/.meter.part*.json publish/.meter.*.rc; rm -rf "${S:?}/.presharp"; unclaim
   exit $rc
 }
 trap finish EXIT; trap 'exit 130' INT; trap 'exit 143' TERM
@@ -45,7 +45,7 @@ if [ "$MODE" = --gate ]; then VRAM_TTL=${VRAM_TTL:-21600}; else VRAM_TTL=${VRAM_
 . render/vram.sh
 lap() { printf '[time] %-34s %4ds\n' "$1" $(($(date +%s) - T0)); }
 stage() { "$BLENDER_BIN" -t "${BLENDER_THREADS:-24}" -b --factory-startup --python-exit-code 1 -P "$@"; }
-gradeall() { find "$1" -maxdepth 1 -name 'f*.exr' -o -maxdepth 1 -name 'proof*.exr' | sort | xargs -P "${GRADE_WORKERS:-32}" -n "$2" sh -c '"$BPY" post/grade.py "$0" "$@"' "$3"; }
+gradeall() { find "$1" -maxdepth 1 \( -name 'f*.exr' -o -name 'proof*.exr' \) | sort | xargs -P "${GRADE_WORKERS:-32}" -n "$2" sh -c '"$BPY" post/grade.py "$0" "$@"' "$3"; }
 rooms() { mv "$1/f0078_dev.jpg" "$1/i01_living.jpg"; mv "$1/f0355_dev.jpg" "$1/i02_kitchenette.jpg"; mv "$1/f0420_dev.jpg" "$1/i03_hallway.jpg"; mv "$1/f0470_dev.jpg" "$1/i04_threshold.jpg"; }      # the four interiors go by name
 presharp() {                                                  # the ten stills once more without the acutance the grade adds, measured and thrown away: the texture the render really has goes on record beside the texture of the finished picture
   local d=$S/.presharp rc=0
@@ -73,66 +73,43 @@ if [ "$MODE" = --cpu ]; then
 fi
 G=(); [ "$MODE" = --gate ] && G=(--gate)
 ( stage checks/audit.py -- --exr "$X" --out "$S/metrics.json" --ready "$READY" "${G[@]}" > "$S/.audit.log" 2>&1 ) & AUD=$!
-proof_on() {                                                  # GPU index -> render sign-rear proof, record clean line in .proof.log
-  local g=$1 log="publish/.proof.$$.log" rc=0
+proof_rear() {                                                # the back of the hero sign under work lights, on whichever card has the most room
+  local g log="publish/.proof.$$.log" rc=0
+  g=$(roomiest); wait_vram "$g" || return 1
   CUDA_VISIBLE_DEVICES=$g stage render/proof_rear.py -- "$X/proof_seafood_rear.exr" > "$log" 2>&1 || rc=$?
-  grep -E "\[(shot|skip)\]" "$log" > "$S/.proof.log" || true
-  if [ $rc -ne 0 ]; then tail -n 20 "$log" >&2; fi
+  grep -E "\[(shot|skip)\]" "$log" || true
+  [ $rc -eq 0 ] || tail -n 20 "$log" >&2
   rm -f "$log"
   return $rc
 }
-proof_and_bounce() {                                          # shard the 10 bounce endpoints across all ready GPUs while running sign-rear proof alongside
-  local use=() p=() rc=0 run="$$.$(date +%s%N)" need_bounce=1 g i pid
-  read -ra use <<< "$(ready_gpus "$GPUS")" || return $?
-  [ ${#use[@]} -gt 0 ] || return 2
-  rm -f publish/.bounce.*
-  if "$HOST" render/bounce.py "$S/bounce.json" --check; then need_bounce=0; fi
-  if [ "$need_bounce" -eq 0 ]; then
-    proof_on "${use[0]}" || return $?
-    cat "$S/.proof.log"
-    return 0
-  fi
-  if [ ${#use[@]} -eq 1 ]; then
-    proof_on "${use[0]}" || return $?
-    cat "$S/.proof.log"
-    CUDA_VISIBLE_DEVICES=${use[0]} stage render/bounce.py -- "$S/bounce.json" --run "$run" > "publish/.bounce.$run.g${use[0]}.log" 2>&1 || rc=$?
-  else
-    # First card (and any 3rd+ cards) start draining the 10-endpoint bounce queue immediately;
-    # second card runs the sign-rear proof first, then joins the same bounce queue.
-    for i in "${!use[@]}"; do
-      g=${use[$i]}
-      if [ "$i" -eq 1 ]; then
-        ( proof_on "$g" && CUDA_VISIBLE_DEVICES=$g stage render/bounce.py -- "$S/bounce.json" --run "$run" > "publish/.bounce.$run.g$g.log" 2>&1 ) & p+=($!)
-      else
-        CUDA_VISIBLE_DEVICES=$g stage render/bounce.py -- "$S/bounce.json" --run "$run" > "publish/.bounce.$run.g$g.log" 2>&1 & p+=($!)
-      fi
-    done
-    JOBS_=("${BG_[@]}" "${p[@]}")
-    for pid in "${p[@]}"; do wait "$pid" || rc=1; done
-    JOBS_=("${BG_[@]}")
-    [ -s "$S/.proof.log" ] && cat "$S/.proof.log"
-  fi
-  if [ $rc -ne 0 ]; then
-    tail -n 20 publish/.bounce."$run".g*.log >&2 2>/dev/null || true
-    rm -f publish/.bounce."$run".*
-    return 1
-  fi
-  "$HOST" render/bounce.py "$S/bounce.json" --merge "$run" || { rm -f publish/.bounce."$run".*; return 1; }
-  rm -f publish/.bounce."$run".*
+BG_=("$AUD"); JOBS_=("${BG_[@]}"); METER_PID=""
+sound() {                                                     # no more GPU time is spent once the audit, or the light meter running beside the stills, has failed
+  local alive=1 rc
+  kill -0 "$AUD" 2>/dev/null || { echo "[final] the audit stopped early: no more GPU time is spent"; tail -n 30 "$S/.audit.log"; exit 1; }
+  [ -n "$METER_PID" ] || return 0
+  kill -0 "$METER_PID" 2>/dev/null || alive=0                  # gone is not failed: it leaves its status in METER_RC before it goes, so look for the process first and for the note second
+  rc=$(cat "$METER_RC" 2>/dev/null || true)
+  case "$alive:$rc" in *:0|1:) return 0;; esac
+  echo "[final] metering failed (${rc:-killed}): no more GPU time is spent"; tail -n 30 "$S/.meter.log"; exit 1
 }
-BG_=("$AUD"); JOBS_=("${BG_[@]}")
-sound() { kill -0 "$AUD" 2>/dev/null || { echo "[final] the audit stopped early: no more GPU time is spent"; cat "$S/.audit.log" | tail -n 30; exit 1; }; }
-METER_PID=""
+watched() {                                                   # a stage on the cards, with an ear to the CPU jobs beside it: when one of them fails, `finish` ends the stage in the middle of a frame
+  local j rc=0
+  "$@" & j=$!; JOBS_=("${BG_[@]}" "$j")
+  while kill -0 "$j" 2>/dev/null; do sound; sleep 1; done
+  wait "$j" || rc=$?
+  JOBS_=("${BG_[@]}"); sound
+  return $rc
+}
 if [ "${HK_METER_OVERLAP:-1}" = "1" ] && [ "${METER_DEVICE:-CPU}" = "CPU" ]; then
-  ( HK_DEVICE=CPU CUDA_VISIBLE_DEVICES="" render/meter.sh > "$S/.meter.log" 2>&1 ) & METER_PID=$!
+  ( rc=0; HK_DEVICE=CPU CUDA_VISIBLE_DEVICES="" render/meter.sh > "$S/.meter.log" 2>&1 || rc=$?; echo "$rc" > "$METER_RC"; exit "$rc" ) & METER_PID=$!
   BG_=("$AUD" "$METER_PID"); JOBS_=("${BG_[@]}")
 fi
 claim || exit 3                                               # one reservation from here to the last GPU stage (including --gate), held through every retry
 if [ -z "$METER_PID" ]; then
   retry render/meter.sh > "$S/.meter.log" 2>&1 || { cat "$S/.meter.log"; exit 1; }; cat "$S/.meter.log"; sound; lap metering
 fi
-retry render/shoot.sh "$X" 470,420,355,78,1150,1260,540,1060,744,906; sound; lap "ten stills"      # longest-job-first: indoors first, quickest exterior shots at the tail
-retry proof_and_bounce; lap "sign rear + bounce"              # sign-rear proof alongside sharded 20-frame bounce across all ready GPUs
+watched retry render/shoot.sh "$X" 470,420,355,78,1150,1260,540,1060,744,906; lap "ten stills"      # longest-job-first: indoors first, quickest exterior shots at the tail
+watched retry proof_rear; lap "sign rear proof"
 if [ -n "$METER_PID" ]; then
   wait "$METER_PID" || { cat "$S/.meter.log"; exit 1; }
   cat "$S/.meter.log"; sound; lap "metering (overlapped CPU)"

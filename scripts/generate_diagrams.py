@@ -78,16 +78,16 @@ EARLY = [("R0", 7.32, 9.03), ("R1", 7.60, 9.38), ("R2", 7.94, 9.43), ("R3", 7.99
          ("R5", 8.08, 9.67), ("R6", 8.41, 9.61), ("R7", 8.63, 9.60), ("R8", 8.78, 9.64)]
 LATE = [("R8", 7.73, 8.78), ("R9", 7.93, 8.97), ("R10", 8.08, 9.18), ("R11", 8.10, 9.25),
         ("R12", 8.23, 9.31), ("R13", 8.37, 9.39), ("R14", 8.54, 9.42), ("R16", 8.83, 9.49),
-        ("R17", 8.94, 9.55), ("R18", 9.00, 9.47)]
+        ("R17", 8.94, 9.55), ("R18", 9.00, 9.47), ("R19", 9.04, 9.57)]
 GATE = 9.50
 
 
 def scores(theme):
     f = Fig(theme, 446, "Judge scores by round",
             "Mean of the judge panel, out of 10. A round can only be released when both lines reach 9.50.",
-            "Line chart of visual and technical judge scores for rounds R0 to R18. Scores rose to 8.78 visual and 9.64 "
+            "Line chart of visual and technical judge scores for rounds R0 to R19. Scores rose to 8.78 visual and 9.64 "
             "technical by R8, fell to 7.73 and 8.78 when the same build was re-scored by stricter judges, and have "
-            "climbed to 9.00 visual and 9.47 technical by R18. The release gate is 9.50 on both.")
+            "climbed to 9.04 visual and 9.57 technical by R19. The release gate is 9.50 on both.")
     t = f.t
     left, right, top, bottom = 44, 744, 126, 386
     rounds = EARLY + LATE
@@ -110,7 +110,7 @@ def scores(theme):
     f.text((split + right) / 2, top - 12, "Same judges on their top tier", 12, t["ink2"], "middle")
 
     f.line([(left, y(GATE)), (right, y(GATE))], t["ink2"], 1.5, "6 4")
-    f.text(right + 10, y(GATE) - 7, f"Release gate {GATE:.2f}", 12, t["ink2"])
+    f.text(right + 10, y(GATE) + 15, f"Release gate {GATE:.2f}", 12, t["ink2"])
 
     for i, (label, _, _) in enumerate(rounds):
         f.text(x(i), bottom + 18, label, 11.5, t["ink2"], "middle")
@@ -124,7 +124,7 @@ def scores(theme):
             f.dot(x(i), y(r[key + 1]), 4, color, t["surface"])
     last = len(rounds) - 1
     f.text(right + 10, y(rounds[last][1]) + 4, f"Visual {rounds[last][1]:.2f}", 12.5, weight=600)
-    f.text(right + 10, y(rounds[last][2]) + 13, f"Technical {rounds[last][2]:.2f}", 12.5, weight=600)
+    f.text(right + 10, y(rounds[last][2]) - 5, f"Technical {rounds[last][2]:.2f}", 12.5, weight=600)
     peak, reset = len(EARLY) - 1, len(EARLY)
     for i, key, dy in ((peak, 0, -10), (peak, 1, -10), (reset, 0, 20), (reset, 1, 20)):
         f.text(x(i), y(rounds[i][key + 1]) + dy, f"{rounds[i][key + 1]:.2f}", 12, anchor="middle", weight=600)
@@ -158,9 +158,9 @@ def round_time(theme):
 def pipeline(theme):
     f = Fig(theme, 590, "From Python to film",
             "One command runs every stage. Nothing is edited by hand in the Blender interface.",
-            "Flow diagram of the build: paint the artwork, build 390/400 materials and 12 libraries on 12 workers, "
-            "assemble the master scene, then render on the GPUs while overlapped CPU metering and the 24-slice audit "
-            "run on the CPUs, then grade and report, then mix the soundtrack.")
+            "Flow diagram of the build: paint the artwork, build 380/400 materials and 12 libraries on 12 workers, "
+            "assemble the master scene (static #408, 0 flown set pieces), then render on the GPUs while overlapped CPU "
+            "metering and the 99-check 24-slice audit run on the CPUs, then grade and report, then mix the soundtrack.")
     t = f.t
 
     def card(n, x, y, w, h, title, lines, script):
@@ -177,8 +177,8 @@ def pipeline(theme):
 
     wide, mid = W - 48, W / 2
     rows = (("Paint the artwork", "Sign lettering, wallpaper, decals and neon stroke maps, drawn by plain Python.", "core/art.py"),
-            ("Build the libraries", "390/400 shared materials first, then 12 scene modules on 12 headless workers.", "render/build.py"),
-            ("Assemble the master scene", "Link every library, the camera and the light rig into one master.blend.", "render/assemble.py"))
+            ("Build the libraries", "380/400 shared materials first, then 12 scene modules on 12 headless workers.", "render/build.py"),
+            ("Assemble the master scene", "Link all 12 static libraries (0 flown rigs), camera and 62 physical lights.", "render/assemble.py"))
     for i, (title, body, script) in enumerate(rows):
         card(i + 1, 24, 72 + i * 80, wide, 58, title, [body], script)
         if i:
@@ -186,16 +186,16 @@ def pipeline(theme):
     half = (wide - 20) / 2
     fy, fh = 312, 98
     card(4, 24, fy, half, fh, "Render on the GPUs",
-         ["Render ten 1080p EXR stills (768 spp indoors)", "with Cycles OptiX, rear proof and bounce."], "render/shoot.py")
+         ["Render ten 1080p EXR stills (768/256 spp)", "with Cycles OptiX and sign-rear proof."], "render/shoot.py · proof_rear.py")
     card(4, 24 + half + 20, fy, half, fh, "Meanwhile, meter & audit on CPUs",
-         ["Overlapped CPU exposure metering (0s wait),", "102 checks and 24-slice 1,800-frame sweep."], "meter.sh · checks/audit.py")
+         ["Overlapped CPU metering (1s abort watch),", "99 checks (0 HALL_*) and 24-slice sweep."], "meter.sh · checks/audit.py")
     a, b = 24 + half / 2, 24 + half + 20 + half / 2
     for cx in (a, b):
         f.arrow([(mid, 290), (mid, 300), (cx, 300), (cx, fy - 2)])
         f.line([(cx, fy + fh), (cx, fy + fh + 10), (mid, fy + fh + 10)], t["axis"], 1.5)
     f.arrow([(mid, fy + fh + 10), (mid, fy + fh + 20)])
     card(5, 24, fy + fh + 22, wide, 58, "Grade and report",
-         ["Grade the EXRs, cut contact sheets and 1:1 crops, test 24 photometric gates."], "post/grade.py")
+         ["Grade EXRs (4:4:4), cut contact sheets & 1:1 crops, verify 24 pinned gates."], "post/grade.py")
     f.arrow([(mid, fy + fh + 80), (mid, fy + fh + 100)])
     card(6, 24, fy + fh + 102, wide, 58, "Mix the soundtrack",
          ["Detective voiceover and 36 street recordings, synced to the camera timeline."], "audio/build_noir_audio.py")
@@ -204,17 +204,17 @@ def pipeline(theme):
 
 def judge_loop(theme):
     f = Fig(theme, 286, "One round of the loop",
-            "One model builds. Three model families run blind A/B scoring and cross-review (visual-hill-climb).",
-            "Loop diagram: a round spec goes to the builder, then 102 automated checks and 24 photometric gates, then "
-            "three blind judges running order-swapped A/B and cross-review, then the release gate. Failing a check "
-            "returns to the builder. Scoring under 9.50 on either axis turns the judges' findings into the next spec. "
-            "Passing leads to a full 1,800-frame render and a release.")
+            "One model builds. Three model families run XHigh blind A/B scoring and cross-review (visual-hill-climb).",
+            "Loop diagram: a round spec goes to the builder, then 99 automated checks (0 flown rigs) and 24 photometric "
+            "gates, then three XHigh blind judges running order-swapped A/B and cross-review, then the release gate. "
+            "Failing a check returns to the builder. Scoring under 9.50 on either axis turns the judges' findings into "
+            "the next spec. Passing leads to a full 1,800-frame render and a release.")
     t = f.t
     boxes = (("Round spec", ("Last round's findings", "plus human review")),
              ("Builder", ("Claude Opus 5.6", "edits the Python")),
-             ("Automated checks", ("102 scene checks and", "24 photometric gates")),
-             ("Three blind judges", ("Astra, Opus 5.6, Neon", "3-family blind A/B +", "XHigh cross-review")),
-             ("Release gate", ("Visual and technical", "both at least 9.50", "R18: 9.00 / 9.47")))
+             ("Automated checks", ("99 scene checks,", "24 gates, 0 HALL_*")),
+             ("Three blind judges", ("Astra, Opus, Neon", "all XHigh · blind A/B", "+ cross-review")),
+             ("Release gate", ("Visual and technical", "both at least 9.50", "R19: 9.04 / 9.57*")))
     bw, bh, by, gap = 152, 92, 112, 18
     cx = [24 + i * (bw + gap) + bw / 2 for i in range(5)]
     for i, (title, lines) in enumerate(boxes):
@@ -271,9 +271,194 @@ def rebuild_matrix(theme):
     f.save("rebuild_matrix", theme)
 
 
+SCORECARD_THEMES = {
+    "light": dict(
+        surface="#fcfcfc", card="#ffffff", edge="#e4e4e7", ink="#09090b", ink2="#71717a",
+        grid="#e4e4e7", track="#e4e4e7", blue="#2563eb", blue_tint="#eef4fe",
+        teal="#0d9488", green="#16a34a", amber="#d97706",
+    ),
+    "dark": dict(
+        surface="#0d1117", card="#161b22", edge="#2b313a", ink="#f4f4f5", ink2="#9ca3af",
+        grid="#262c36", track="#2a303a", blue="#3b82f6", blue_tint="#192538",
+        teal="#14b8a6", green="#22c55e", amber="#f59e0b",
+    ),
+}
+
+R19_SHOTS = [
+    ("Shot 03 (Overhead Neon Canopy)", 9.34, 8.94, 9.25, 9.09, 9.18, +0.09),
+    ("Shot 01 (Doorway Reveal)", 9.22, 8.92, 9.25, 9.09, 9.13, +0.04),
+    ("i02 (Apartment #408 Kitchenette)", 9.23, 8.78, 9.35, 9.01, 9.12, +0.11),
+    ("Shot 05 (Street Corridor & Hawker Stalls)", 9.24, 8.81, 9.25, 9.04, 9.10, +0.06),
+    ("Shot 04 (Street Panorama)", 9.14, 8.78, 9.10, 9.02, 9.01, -0.01),
+    ("Shot 02 (Pavement & Boots Look-Down)", 9.09, 8.72, 9.20, 8.98, 9.00, +0.02),
+    ("Shot 06 (Apartment #408 Lookback)", 9.22, 8.70, 9.05, 8.96, 8.99, +0.03),
+    ("i01 (Apartment #408 Living Room)", 9.09, 8.61, 9.20, 8.94, 8.97, +0.03),
+    ("i04 (Apartment #408 Doorway Threshold)", 9.18, 8.70, 9.00, 9.00, 8.96, -0.04),
+    ("i03 (Apartment #408 Hallway)", 9.16, 8.57, 9.05, 8.86, 8.93, +0.07),
+]
+
+
+def scorecard_r19(theme):
+    c = SCORECARD_THEMES[theme]
+    h = 862
+    parts = []
+    add = parts.append
+
+    def txt(x, y, s, size=12, fill=None, anchor="start", weight=400, mono=False, letter_spacing=None):
+        fam = f' font-family="{MONO}"' if mono else ""
+        ls = f' letter-spacing="{letter_spacing}"' if letter_spacing else ""
+        add(f'<text x="{x:.1f}" y="{y:.1f}" font-size="{size}" font-weight="{weight}" '
+            f'fill="{fill or c["ink"]}" text-anchor="{anchor}"{fam}{ls}>{escape(s)}</text>')
+
+    def rect(x, y, w, hh, fill, r=0, stroke=None, sw=1):
+        edge = f' stroke="{stroke}" stroke-width="{sw}"' if stroke else ""
+        add(f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{hh:.1f}" rx="{r}" fill="{fill}"{edge}/>')
+
+    def seg(x0, y0, x1, y1, stroke, sw=1, dash=None):
+        extra = f' stroke-dasharray="{dash}"' if dash else ""
+        add(f'<line x1="{x0:.1f}" y1="{y0:.1f}" x2="{x1:.1f}" y2="{y1:.1f}" stroke="{stroke}" stroke-width="{sw}"{extra}/>')
+
+    # Row 1: 4 KPI cards
+    kpis = [
+        ("PANEL VISUAL (10 SHOTS)", "9.04", "+0.04", c["green"], 84, "Ext 9.07 · Int 8.99 · 0 P0s"),
+        ("AXIS B TECHNICAL", "9.57", "+0.10", c["green"], 84, "PASS* · --gate pending"),
+        ("BLIND A/B (30 VOTES)", "75.0%", "22–7–1", c["green"], 100, "R19 vs R18 · 75.0% strict"),
+        ("STATIC #408 · LOCK #8", "99/99", "3/3 PASS", c["green"], 100, "0 HALL_* · 380 mats · 24/24"),
+    ]
+    kw, kh, kgap = 203.0, 94.0, 12.0
+    for i, (label, val, badge, bcol, boff, sub) in enumerate(kpis):
+        kx = 16.0 + i * (kw + kgap)
+        rect(kx, 16.0, kw, kh, c["card"], 10, c["edge"])
+        txt(kx + 14, 38, label, 10.5, c["ink2"], weight=600, letter_spacing="0.04em")
+        txt(kx + 14, 70, val, 23, c["ink"], weight=700, mono=True)
+        txt(kx + boff, 69, badge, 12.5, bcol, weight=700, mono=True)
+        txt(kx + 14, 92, sub, 11, c["ink2"])
+
+    # Row 2: Trajectory chart card
+    rect(16.0, 124.0, 848.0, 264.0, c["card"], 10, c["edge"])
+    txt(34, 152, "Calibrated 3-Family Panel Trajectory (Opus-R8 → Opus-R19)", 14, c["ink"], weight=600)
+    # Legend right side
+    add(f'<circle cx="516.0" cy="147.5" r="4" fill="{c["blue"]}"/>')
+    txt(525, 151.5, "Panel Visual Mean", 11.5, c["ink2"])
+    add(f'<circle cx="639.0" cy="147.5" r="4" fill="{c["teal"]}"/>')
+    txt(648, 151.5, "Panel Axis B Tech", 11.5, c["ink2"])
+    seg(750, 147.5, 766, 147.5, c["amber"], 2, "4 3")
+    txt(772, 151.5, "9.50 Gate", 11.5, c["ink2"])
+
+    px0, px1, py0, py1 = 68.0, 836.0, 178.0, 354.0
+    cy = lambda v: py1 - (v - 7.4) / 2.4 * (py1 - py0)
+    cx = lambda i: 92.0 + i * 72.0
+
+    vis_pts = [(cx(i), cy(r[1])) for i, r in enumerate(LATE)]
+    tech_pts = [(cx(i), cy(r[2])) for i, r in enumerate(LATE)]
+
+    area_d = ("M" + " L".join(f"{x:.1f} {y:.1f}" for x, y in vis_pts) +
+              f" L{vis_pts[-1][0]:.1f} {cy(7.5):.1f} L{vis_pts[0][0]:.1f} {cy(7.5):.1f} Z")
+    add(f'<path d="{area_d}" fill="{c["blue_tint"]}"/>')
+
+    for v in (7.5, 8.0, 8.5, 9.0, 9.5):
+        yv = cy(v)
+        seg(px0, yv, px1, yv, c["grid"], 1)
+        txt(px0 - 10, yv + 3.5, f"{v:.1f}", 10.5, c["ink2"], "end", mono=True)
+
+    ygate = cy(9.50)
+    seg(px0, ygate, px1, ygate, c["amber"], 1.5, "6 4")
+    txt(px0 + 8, ygate - 8, "9.50 RELEASE GATE", 10, c["amber"], weight=600, mono=True)
+
+    t_poly = " ".join(f"{x:.1f},{y:.1f}" for x, y in tech_pts)
+    v_poly = " ".join(f"{x:.1f},{y:.1f}" for x, y in vis_pts)
+    add(f'<polyline fill="none" stroke="{c["teal"]}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" points="{t_poly}"/>')
+    add(f'<polyline fill="none" stroke="{c["blue"]}" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round" points="{v_poly}"/>')
+
+    # Tech points + non-overlapping labels
+    tech_dy = [-9, -9, -9, 15, 15, 15, 15, 15, -10, 16, -10]
+    for i, ((px, py), r) in enumerate(zip(tech_pts, LATE)):
+        is_last = i == len(LATE) - 1
+        add(f'<circle cx="{px:.1f}" cy="{py:.1f}" r="{5.0 if is_last else 3.6}" fill="{c["teal"]}" stroke="{c["card"]}" stroke-width="1.5"/>')
+        txt(px, py + tech_dy[i], f"{r[2]:.2f}", 11 if is_last else 10, c["teal"], "middle", 700 if is_last else 500, mono=True)
+
+    # Visual points + labels
+    for i, ((px, py), r) in enumerate(zip(vis_pts, LATE)):
+        is_last = i == len(LATE) - 1
+        add(f'<circle cx="{px:.1f}" cy="{py:.1f}" r="{5.2 if is_last else 3.6}" fill="{c["blue"]}" stroke="{c["card"]}" stroke-width="1.5"/>')
+        txt(px, py + 16, f"{r[1]:.2f}", 11 if is_last else 10, c["blue"], "middle", 700 if is_last else 500, mono=True)
+
+    # X-axis labels
+    for i, r in enumerate(LATE):
+        is_last = i == len(LATE) - 1
+        txt(cx(i), 374, r[0], 11, c["ink"] if is_last else c["ink2"], "middle", 700 if is_last else 400, mono=True)
+
+    # Row 3: Per-shot breakdown card
+    rect(16.0, 402.0, 848.0, 444.0, c["card"], 10, c["edge"])
+    txt(34, 430, "Opus-R19 Per-Shot 3-Family XHigh Breakdown (vs R18 & 9.50 Gate)", 14, c["ink"], weight=600)
+    txt(846, 430, "Bar scale: 8.0 → 10.0 (amber tick = 9.50)", 11.5, c["ink2"], "end")
+
+    cols = dict(shot=34, astra=414, opus=472, neon=530, prev=588, mean=662, delta=724, bar=742, bw=104)
+    y_hd = 456
+    txt(cols["shot"], y_hd, "SHOT", 10.5, c["ink2"], weight=600, letter_spacing="0.04em")
+    for key, lbl in (("astra", "ASTRA"), ("opus", "OPUS"), ("neon", "NEON"), ("prev", "R18"), ("mean", "R19 MEAN"), ("delta", "Δ")):
+        txt(cols[key], y_hd, lbl, 10.5, c["ink2"], "end", 600, mono=True, letter_spacing="0.04em")
+    txt(cols["bar"], y_hd, "PROGRESS", 10.5, c["ink2"], weight=600, letter_spacing="0.04em")
+    seg(34, 466, 846, 466, c["edge"], 1)
+
+    def draw_bar(y_center, val, fill_col):
+        frac = max(0.0, min(1.0, (val - 8.0) / 2.0))
+        bx, bw, bh = cols["bar"], cols["bw"], 7.5
+        by = y_center - bh / 2
+        rect(bx, by, bw, bh, c["track"], 3.75)
+        rect(bx, by, bw * frac, bh, fill_col, 3.75)
+        gx = bx + bw * 0.75
+        seg(gx, by - 1, gx, by + bh + 1, c["amber"], 1.8)
+
+    for idx, (label, a, o, n, r18, m, d) in enumerate(R19_SHOTS):
+        ry = 488 + idx * 28
+        txt(cols["shot"], ry, label, 12.2, c["ink"])
+        txt(cols["astra"], ry, f"{a:.2f}", 12, c["ink"], "end", mono=True)
+        txt(cols["opus"], ry, f"{o:.2f}", 12, c["ink"], "end", mono=True)
+        txt(cols["neon"], ry, f"{n:.2f}", 12, c["ink"], "end", mono=True)
+        txt(cols["prev"], ry, f"{r18:.2f}", 12, c["ink2"], "end", mono=True)
+        txt(cols["mean"], ry, f"{m:.2f}", 12.2, c["ink"], "end", 700, mono=True)
+        d_str = f"+{d:.2f}" if d >= 0 else f"−{abs(d):.2f}"
+        txt(cols["delta"], ry, d_str, 12, c["green"] if d >= 0 else c["amber"], "end", 600, mono=True)
+        draw_bar(ry - 4, m, c["blue"])
+        sep_w = 1.6 if idx == len(R19_SHOTS) - 1 else 1.0
+        seg(34, ry + 10, 846, ry + 10, c["edge"], sep_w)
+
+    # Footer rows (separate text elements for universal SVG renderer compatibility)
+    foot_rows = [
+        ("Panel Visual Mean", 156, "(all 3 XHigh · strict VHC 8.28)", 9.19, 8.75, 9.17, 9.00, 9.04, +0.04, c["blue"]),
+        ("Axis B Technical", 156, "(0 HALL_* · --gate pending)", 9.47, 9.46, 9.78, 9.47, 9.57, +0.10, c["teal"]),
+    ]
+    for fidx, (bold_lbl, sub_x, muted_lbl, a, o, n, r18, m, d, bcol) in enumerate(foot_rows):
+        fy = 774 + fidx * 30
+        txt(cols["shot"], fy, bold_lbl, 12.2, c["ink"], weight=700)
+        txt(sub_x, fy, muted_lbl, 11.8, c["ink2"])
+        txt(cols["astra"], fy, f"{a:.2f}", 12, c["ink"], "end", 700, mono=True)
+        txt(cols["opus"], fy, f"{o:.2f}", 12, c["ink"], "end", 700, mono=True)
+        txt(cols["neon"], fy, f"{n:.2f}", 12, c["ink"], "end", 700, mono=True)
+        txt(cols["prev"], fy, f"{r18:.2f}", 12, c["ink2"], "end", 600, mono=True)
+        txt(cols["mean"], fy, f"{m:.2f}", 12.4, c["ink"], "end", 700, mono=True)
+        d_str = f"+{d:.2f}" if d >= 0 else f"−{abs(d):.2f}"
+        txt(cols["delta"], fy, d_str, 12, c["green"] if d >= 0 else c["amber"], "end", 700, mono=True)
+        draw_bar(fy - 4, m, bcol)
+        if fidx == 0:
+            seg(34, fy + 11, 846, fy + 11, c["edge"], 1)
+
+    txt(34, 832, "Sealed commit 2be896b · Blender 5.3.1 · 0 P0s across all 3 labs · Static #408 3/3 PASS (Lock #8) · Blind A/B 22–7–1 (75.0%)",
+        11, c["ink2"])
+
+    summary = ("Opus-R19 calibrated 3-family XHigh judge scorecard: 9.04 visual (+0.04), 9.57 technical (+0.10, "
+               "clears 9.50 pending --gate motion proof), 75.0% (22-7-1) blind order-swapped A/B win rate across 30 votes, "
+               "0 P0s across all 3 labs, Static #408 3/3 PASS under Lock #8, 99/99 checks, 24/24 gates, 380/400 materials.")
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {h}" width="{W}" height="{h}" '
+           f'role="img" font-family="{SANS}">\n<title>{escape(summary)}</title>\n'
+           f'<rect width="{W}" height="{h}" fill="{c["surface"]}"/>\n' + "\n".join(parts) + "\n</svg>\n")
+    (OUT / f"scorecard_r19-{theme}.svg").write_text(svg, encoding="utf-8")
+
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     for theme in THEMES:
-        for draw in (scores, round_time, pipeline, judge_loop, rebuild_matrix):
+        for draw in (scores, round_time, pipeline, judge_loop, rebuild_matrix, scorecard_r19):
             draw(theme)
-    print(f"wrote {len(THEMES) * 5} figures to {OUT}")
+    print(f"wrote {len(THEMES) * 6} figures to {OUT}")

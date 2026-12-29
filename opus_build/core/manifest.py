@@ -76,12 +76,12 @@ def code(rel):
 
 
 def metering():
-    """Digest of everything that decides what the light meter reads: its own code, the render settings, the texture cache and its policy, and log_mean() itself."""
+    """Digest of everything that decides what the light meter reads: its own code, the render settings, the device it renders on (device() in render/shoot.py), the texture cache and its policy, and log_mean() itself."""
     from . import texcache
     with open(f"{paths.ROOT}/post/grade.py") as h:
         src = h.read()
     fn = next(ast.get_source_segment(src, n) for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef) and n.name == "log_mean")
-    return hashlib.sha256((code(["render/meter.py", "render/meter.sh", "render/assemble.py"]) + texcache.policy_digest() + fn).encode()).hexdigest()
+    return hashlib.sha256((code(["render/meter.py", "render/meter.sh", "render/assemble.py", "render/shoot.py"]) + texcache.policy_digest() + fn).encode()).hexdigest()
 
 
 def listing(d, ext):

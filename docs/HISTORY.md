@@ -1,6 +1,6 @@
 # Project history
 
-The complete record behind the [README](../README.md): how the reference images were made, how rounds are judged, every round's scores and timings, and the video releases. Rounds are archived as pull requests #1 to #34; the bodies are in [`prs/`](prs/).
+The complete record behind the [README](../README.md): how the reference images were made, how rounds are judged, every round's scores and timings, and the video releases. Rounds are archived as pull requests #1 to #35; the bodies are in [`prs/`](prs/).
 
 ## Gold Reference Generation (`GPT-6.3-Astra`)
 
@@ -18,8 +18,8 @@ Before writing scene geometry, we generated and iteratively critiqued photoreali
 ### Dedicated Builder vs. Strictly Blind 3-Family Panel
 - **Single Dedicated Builder:** `Claude Opus 5.6 (xhigh)` owns all Blender scene engineering inside `opus_build/`, receiving unified, evidence-backed specifications synthesized after each judging cycle.
 - **Three Independent Model-Family Judges:** Every round is audited in parallel by three separate model families — strictly read-only, strictly blind to sibling judges, inspecting all 10 full-resolution `1920×1080` renders, native-grid 1:1 surface crops (`surface_crops_1to1.jpg`), `proof_seafood_rear.jpg`, metrics/photometrics, and source code:
-  1. **Judge #1:** `GPT-6.3-Astra (high)`
-  2. **Judge #2:** `Claude Opus 5.6 (xhigh)`
+  1. **Judge #1:** `GPT-6.3-Astra` (`high` in R8–R18; upgraded to **`XHigh`** in R19 for an effort-matched 3-family XHigh panel)
+  2. **Judge #2:** `Claude Opus 5.6 (XHigh)`
   3. **Judge #3:** `Gemini Neon (XHigh)`
 - **Dual-Axis `≥ 9.50 / 10` Release Gate:** Both **Axis A (DSLR-at-100%-Zoom Photographic Fidelity)** and **Axis B (Technical Blender Architecture & Provenance)** must clear `≥ 9.50 / 10`, followed by a clean `--gate` 1,800-frame motion verification pass.
 
@@ -92,6 +92,28 @@ Human-eye review caught structural realism gaps that aggregate metrics masked:
 | **Scorecard & Portable Bootstrap** | Dec 28 `17:28–17:44` | `—` | *(tooling + docs)* | — | — | — | Added theme-aware `Opus-R16` scorecard graphic to `README.md` and fresh-clone SHA-256 asset bootstrap (`scripts/fetch_assets.py`) with repo-relative portable paths | [PR #31](https://github.com/sabrehagen/hong-kong-film-noir/pull/31)–[#32](https://github.com/sabrehagen/hong-kong-film-noir/pull/32) |
 | **`Opus-R17` (5.3.1)** | Dec 28 `20:54–23:31` | *(hill-climb + 3-family A/B)* | `--fast` / `118.6 s` | **Top-Tier Blind + `visual-hill-climb` A/B** | **`8.96`** / **`8.91`** / **`8.94`** (`+0.11`) | **`9.55` PASS\*** (`+0.06`) | **102/102 checks & 24/24 gates (`672df29`), `25–4–1` (`85.0%`) blind order-swapped A/B win rate:** flush emerald `JENEY LOBSTER SEAFOOD` neon + 12-sided crimson strokes (`g/r 0.2999`), Shot 05 wet-road reflection basins (`f1150_hot` `70.6% / 7/24 → 36.9% / 16/24`), `4:4:4` JPEG + honest `0.12` acutance + `micro_texture_presharp` (`presharp_micro.json`), `.tx` `policy_digest()` provenance (`0` strays across `11` whole-read scans), edge door wear, curled paperback & tarnished brass; first calibrated panel tech mean `> 9.50` (`PASS*`, `--gate` 1,800f motion proof pending since R4) | [PR #33](https://github.com/sabrehagen/hong-kong-film-noir/pull/33) |
 | **`Opus-R18` (5.3.1)** | Dec 29 `04:12–07:09` | `24m 43s` `--fast` + full-mesh XHigh eval | `--fast` **`24m 43s`** / `97.8 s` | **Top-Tier Blind + Full-Mesh XHigh Cross-Review & Meta-Audit** | **`9.03`** / **`8.95`** / **`9.00`** (`+0.06`) | **`9.47`** (`-0.08`) | **First round to reach `9.00` visual (`0` open confirmed P0s across all 10 shots), `23–7–0` (`76.7%`) blind A/B (`70.0%` strict), `102/102` checks & `24/24` gates (`769fccd` / `ee98ac6`):** Shot 06 spall P0 closed (`-1.67 → +0.29 EV`, `Crop #10 0.573 → 0.843`), passive `gold_leaf` + `115 W` `pawn_spot` + sign-top lamps + unified incandescent `neon_red` (`390/400` mats, owner-approved `[0.27, 0.36]` crimson gate, `0.3105`), unified `chop()` tarmac ribbons (`Shot 05 dEV -0.81 → -0.27`), `768 spp` indoors + `brass_bright` hardware + `1.15 mm` door wire (`i02` median `66` vs Gold `67`), overlapped CPU metering (`0s` overhead), 12-worker build pool + 24-slice audit sweep | [PR #34](https://github.com/sabrehagen/hong-kong-film-noir/pull/34) |
+| **`Opus-R19` (5.3.1)** | Dec 29 `07:36–12:06` | `~4.5 h` static `#408` rebuild + effort-matched XHigh eval | `--fast` / `135.3 s` (`8.17 s` assemble) | **Effort-Matched 3-Family XHigh + Blind A/B + 5-Way Cross-Review** | **`9.07`** / **`8.99`** / **`9.04`** (`+0.04`) | **`9.57` PASS\*** (`+0.10`) | **Static `#408` Milestone (`0 HALL_*`, `3/3 PASS` Lock #8), `9.57` Tech PASS\*, Unanimous `0/0/0` P0s, `22–7–1` (`75.0%`) blind A/B (`75.0%` strict), `99/99` checks & `24/24` pinned gates (`2be896b`):** eliminated ALL 4 flown set-piece rigs (`HALL_partition`, `HALL_street_neon`, `HALL_porch_*`/`HALL_steps_right`/`HALL_crates`, `HALL_guardrail`), deleted `render/bounce.py` + 4 flown-set audits; permanent single-door `#408` with real Hong Kong street refracting through frosted wired door glass (`visible_transmission=False` on alley lamps, `0` dispersion, `0` proxy lorry, `0 / 758,160` shut-door light-leak rays); `380/400` mats (`-10`, 6 proxy mats deleted), `62` lights; hardened overlapped CPU metering (`exposure_metered_on = CPU`, 1s abort watch, `shoot.py` in `manifest.metering()`, trap cleanup); strict VHC mean `8.28` (`+0.60`); `--gate` 1,800f motion proof still pending since R4 | [PR #35](https://github.com/sabrehagen/hong-kong-film-noir/pull/35) |
+
+### `Opus-R19` (`2be896b`, Blender 5.3.1) — Static `#408` Architecture (`0 HALL_*`), Axis B `9.57` PASS\*, Effort-Matched 3-Family XHigh & Unanimous `0` P0s
+
+`Opus-R19` retires every flown doorway/hallway set-piece swap in the project, rebuilding `#408` as one physically consistent permanent single-door apartment corridor and facade (codified as **User Lock #8**, `static_408_architecture`), lifting **Axis B Technical back over the `9.50` bar to a new all-time panel high (`9.57`)** and advancing **Combined Photographic Visual to `9.04`** under an **effort-matched 3-family XHigh judge panel** (all three labs at `xhigh`, `0 errors, 0 warnings`, `8/8` locks respected):
+
+- **Effort-Matched 3-Family XHigh Scores (`R18 → R19`):**
+  - **Judge #1 (`GPT-6.3-Astra XHigh`):** Visual **`9.19`** (`9.191`, `+0.04` vs R18 `9.152`; Ext `9.21`, Int `9.17`) · Technical **`9.47`** (`+0.03`) · Strict VHC `8.15` · `0 P0 / 9 P1` · Static `#408`: **PASS**
+  - **Judge #2 (`Claude Opus 5.6 XHigh`):** Visual **`8.75`** (`+0.02` vs R18 `8.73`; Ext `8.81`, Int `8.67`) · Technical **`9.46`** (`+0.06`) · Strict VHC `8.21` · `0 P0 / 16 P1` · Static `#408`: **PASS**
+  - **Judge #3 (`Gemini Neon XHigh`):** Visual **`9.17`** (`+0.06` vs R18 `9.11`; Ext `9.18`, Int `9.15`) · Technical **`9.78`** (`+0.20`, `PASS*`) · Strict VHC `8.49` · `0 P0 / 14 P1` · Static `#408`: **PASS**
+  - **3-Family Panel Mean:** Visual **`9.04`** (`+0.04` vs R18 `9.00`; Exterior **`9.07`**, Interior **`8.99`**) · Technical **`9.57`** (`+0.10` vs R18 `9.47` — **clears `≥ 9.50`**, with the mandatory release caveat that the 1,800-frame `--gate` motion proof remains pending since `R4`) · Strict `visual-hill-climb` Mean **`8.28`** (`+0.60` vs R18 `7.69`) · **Unanimous `0` P0s across all 3 labs (`0/0/0`)** · **3/3 Unanimous PASS on Static `#408` under Lock #8**.
+- **Per-Shot 3-Judge Means (all 10 shots — 8 shots improved vs R18, 6 shots `≥ 9.00`, 4 shots `≥ 9.10`):** Shot 03 `9.18` (`+0.09`) · Shot 01 `9.13` (`+0.04`) · i02 `9.12` (`+0.11`) · Shot 05 `9.10` (`+0.06`) · Shot 04 `9.01` (`-0.01`) · Shot 02 `9.00` (`+0.02`) · Shot 06 `8.99` (`+0.03`) · i01 `8.97` (`+0.03`) · i04 `8.96` (`-0.04`) · i03 `8.93` (`+0.07`).
+- **Strictly Blind Order-Swapped A/B (`R19` vs `R18`, uniform `mtime`, all 3 labs at XHigh, 30 votes):** **`22–7–1` (`75.0%` win rate)** — `Astra XHigh 9–1–0 (90%)`, `Opus XHigh 7–2–1 (75%)`, `Neon XHigh 6–4–0 (60%)`; strictly blind `Astra + Neon` subtotal (20 votes): **`15–5–0` (`75.0%`)**. R19 won **8 of 10 shots** (`shot01`, `shot05`, `i01`, `i02` `3–0` sweeps; `i03` `2–0–1`; `shot02`, `shot03`, `i04` `2–1`).
+- **Core Architectural Milestone — Static `#408` (`0 HALL_*`) & Real-Street Glass Refraction:**
+  - Eliminated ALL 4 flown set-piece rigs (`HALL_partition`, `HALL_street_neon`, `HALL_porch_*`/`HALL_steps_right`/`HALL_crates`, `HALL_guardrail`) and deleted `opus_build/render/bounce.py` plus 4 flown-set audit checks, adding an explicit `0 HALL_*` static-architecture check (`99/99` checks PASS, `24/24` photometric gates pinned by name).
+  - Rebuilt `#408` as one permanent solid single-door apartment corridor and facade (`0 / 758,160` shut-door light-leak rays), with the real Hong Kong street refracting directly through frosted pebbled wired door glass (`o.visible_transmission = False` on helper alley lamps, zero dispersion, zero proxy lorry; `door glass 99/69/29.44/88`, `hall glass 104/57/17.34`, driving `i02` `+0.11` to `9.12` with `0 P0 / 0 P1` across Astra & Neon).
+  - Reclaimed 10 material slots (`380 / 400` in-scene materials, 6 proxy mats deleted) and trimmed lights `66 → 62`; verified `SIGN_SEAFOOD` `533/533` face & `75/75` English rays clear across all 4 frames (`f470/f540/f906/f1060`), `road 540 = 16.55`, `hero sign crimson g/r = 0.3093` (`35,785` px), and `0` pokes/hits/voids.
+  - Hardened overlapped CPU metering (`exposure_metered_on = CPU` stamped in `post/exposure.json` & `metrics.json`, 1s early-abort polling in `final.sh`, `render/shoot.py` hashed into `manifest.metering()`, and temp-file `EXIT` trap cleanup in `render/meter.sh`).
+- **Phase 2 Adversarial Cross-Review & `Opus-R20` Top Wins:** Five cross-family XHigh reviews (`Astra→Opus`, `Neon→Opus`, `Opus→Astra`, `Neon→Astra`, `Opus→Neon`) audited all 64 P1s and converged on the highest-leverage `R20` targets:
+  - Fix `HOME_gooseneck` opaque bulb self-shadowing, remove `shot06`'s duplicate `408` plaque & over-bright hallway wall panel, and fix `DOOR_main.visible_shadow=True` + `caustics_refractive=False` causing `i04`'s open-leaf shadow pocket.
+  - Lift `shot02`'s lower trouser `twill` via its `hgt` mask, restore `i03`'s `frame_green` bevel moulding contrast and frosted-glass transmission body, smooth `shot05`/`shot06` `ROAD_water` confetti & unify the `paver` kerb-strip wet sheen, and re-aim `shot03`'s `facade_far` upward with fuller sky rain density.
+  - Execute the full **1,800-frame `--gate` motion proof** (last run at `R4`) to retire the sole remaining Axis B release blocker.
 
 ### `Opus-R18` (`769fccd` / `ee98ac6`, Blender 5.3.1) — First `9.00` Milestone, `0` Open P0s & Full-Mesh XHigh Evaluation
 
@@ -153,16 +175,16 @@ Full 60-second H.264 renders and motion-QA clips are available in [GitHub Releas
 
 ---
 
-## Ongoing Pull Request Workflow (`Opus-R19+`)
+## Ongoing Pull Request Workflow (`Opus-R20+`)
 
-Every future hill-climbing round (`Opus-R19`, `Opus-R20`, ...) follows a standardized, auditable PR workflow using [`scripts/create_round_pr.sh`](../scripts/create_round_pr.sh):
+Every future hill-climbing round (`Opus-R20`, `Opus-R21`, ...) follows a standardized, auditable PR workflow using [`scripts/create_round_pr.sh`](../scripts/create_round_pr.sh):
 
 ```bash
-# Example: archive, open, and auto-merge Opus-R19 once its 3 top-tier blind judges finish
+# Example: archive, open, and auto-merge Opus-R20 once its 3 XHigh blind judges finish
 ./scripts/create_round_pr.sh \
-  --round opus-r19 \
-  --title "Stage 29: Opus-R19 on Blender 5.3.1 — ..." \
-  --body-file docs/prs/pr_35_opus_r19.md \
+  --round opus-r20 \
+  --title "Stage 30: Opus-R20 on Blender 5.3.1 — ..." \
+  --body-file docs/prs/pr_36_opus_r20.md \
   --auto-merge
 ```
 

@@ -30,9 +30,9 @@ def merge(parts):
         for k in out["boot_pos"]:
             out["boot_pos"][k] += p["boot_pos"][k]
         out["hit"] |= p["hit"]
-        for k in ("fly_moved", "strip_frames", "sway", "near_set"):
+        for k in ("sway", "near_door"):
             out[k] += p[k]
-        for k in ("leg_hit", "door_hit", "door_leg", "fly_seen", "strip_seen"):
+        for k in ("leg_hit", "door_hit", "door_leg"):
             for q, f in p[k].items():
                 out[k][q] = min(f, out[k].get(q, 9999))
     return out
@@ -187,20 +187,14 @@ def run(fa, fb):
 
 
     T_ = [(o.name, *bvh(o, o.matrix_world)) for o in obs if o.type == "MESH" and o.name.startswith(("STALL_", "CAFE_", "SIUMEI_", "PHARM_", "DRAGON_", "SIGN_", "ALLEY_"))]
-    # --- the walker's own legs and both door leaves against everything solid -------------------
-    rides = lambda o: o.name if o.name.startswith("HALL_") else o.parent.name if o.parent and o.parent.name.startswith("HALL_") else None
-    FURN = [o for o in obs if o.type == "MESH" and not rides(o) and (o.name.startswith(("INT_", "STALL_", "SCOOTER_", "CRATE_")) or o.name in ("HOME_steps", "HOME_handrails", "HOME_frontage", "HOME_doorframe", "HOME_storm_panel", "HOME_pipes", "HOME_mailbox"))
+    # --- the walker's own legs and the door leaf against everything solid ----------------------
+    FURN = [o for o in obs if o.type == "MESH" and (o.name.startswith(("INT_", "STALL_", "SCOOTER_", "CRATE_", "GUARDRAIL")) or o.name in ("HOME_steps", "HOME_handrails", "HOME_frontage", "HOME_doorframe", "HOME_storm_panel", "HOME_pipes", "HOME_mailbox"))
             and not o.name.startswith(("INT_floors", "INT_rug", "INT_viewer_chair", "INT_footstool", "INT_nook", "STALL_near_tarp"))]
     F_ = [(o.name, *bvh(o, o.matrix_world)) for o in FURN]
-    EARTH = [bvh(o, o.matrix_world)[0] for o in obs if o.type == "MESH" and o.name.startswith(("ROAD_asphalt", "PAVE_", "KERB_", "INT_floors"))]      # the real ground: a stowed set is out of sight only if these stand before it
-    door_ = [o for o in obs if o.type == "MESH" and (o.name.startswith("DOOR_") or rides(o))]      # the leaf, and every set piece with whatever stands on it
+    door_ = [o for o in obs if o.type == "MESH" and o.name.startswith("DOOR_")]      # the leaf and the paint film that rides on it: nothing else in #408 moves
     trousers = [o for o in body if "trouser" in o.name]
     dbox = {o.name: np.c_[np.array(o.bound_box), np.ones(8)].T for o in door_}
-    flown = [(o, W.FLOWN.get(rides(o), W.SETS)) for o in obs if o.type == "MESH" and rides(o)]      # set pieces may only move while the camera cannot see them
-    fly_z, fly_seen, fly_moved, strip_seen, strip_frames = {}, {}, 0, {}, 0
-    STRIP = [Vector((*W.home(x, W.PORCH + .06, 0)[:2], z)) for x in np.linspace(W.DOOR_X[0] + .03, W.JAMB - W.LEAF - .03, 14) for z in np.linspace(W.HALL_Z + .04, W.HALL_Z + W.DOOR_H - .06, 24)]      # gap beside the shut door
-    SIGHT = EARTH + [tr for _, tr, _, _ in F_]
-    hit_, leg_hit, door_hit, door_leg, sway, near_set = set(), {}, {}, {}, 0, 0
+    hit_, leg_hit, door_hit, door_leg, sway, near_door = set(), {}, {}, {}, 0, 0
     lamps, light_gap = [o for o in scene.objects if o.type == "LIGHT"], (9.0, 0, "")
     iu = np.triu_indices(len(lamps), 1)
     for f in range(max(1, fa - 1), fb + 1):
@@ -210,7 +204,6 @@ def run(fa, fb):
         light_gap = min(light_gap, (float(d_[j_]), f, f"{lamps[iu[0][j_]].name} / {lamps[iu[1][j_]].name}"), key=lambda v: v[0])
         if f < fa:                                         # the frame before the slice only primes the motion checks
             was = np.array([o.matrix_world for o in movers])
-            fly_z = {o.name: o.matrix_world.translation.z for o, _ in flown}      # a piece already moving at the seam is counted too
             continue
         dg = bpy.context.evaluated_depsgraph_get()
         cam = scene.camera.matrix_world.translation
@@ -241,35 +234,6 @@ def run(fa, fb):
             hx = plan_hip[f - 1] + np.array((math.sin(plan_yaw[f - 1]), -math.cos(plan_yaw[f - 1]), 0)) * gait.HIP_HW * sd
             hip_gap = max(hip_gap, (float(np.linalg.norm(th @ (0, .068, .46, 1) - (*hx, 1))), f"{nm} f{f}"))
             knee_gap = max(knee_gap, (float(np.linalg.norm(th @ (0, .068, 0, 1) - sh @ (0, .050, .52, 1))), f"{nm} f{f}"))
-        tr_, br_, bl_, tl_ = scene.camera.data.view_frame(scene=scene)
-        R3 = scene.camera.matrix_world.to_3x3()
-        for fly, spans in flown:
-            z_ = fly.matrix_world.translation.z
-            z0_ = fly_z.get(fly.name, z_)
-            if any(a - 1 <= f <= b + 1 for a, b in spans):
-                fly_moved += abs(z_ - z0_) > 1e-6
-                tp, n_ = bvh_moving(fly, fly.matrix_world), 0
-                for ix in range(65):
-                    for iy in range(37):
-                        d = (R3 @ (bl_ + (br_ - bl_) * (ix / 64) + (tl_ - bl_) * (iy / 36))).normalized()
-                        h_ = tp.ray_cast(cam, d)
-                        if h_[0] and not any(tr.ray_cast(cam, d, h_[3] - .002)[0] for tr in SIGHT):      # on screen unless something solid, or the ground itself, stands before it
-                            n_ += 1
-                if n_:
-                    fly_seen[f"{fly.name} f{f}"] = n_
-            elif abs(z_ - z0_) > 1e-6 and f - 1 not in [b + 1 for _, b in spans]:
-                fly_seen[f"{fly.name} f{f}"] = -1             # moved outside its window
-            fly_z[fly.name] = z_
-        if W.DOOR["close_end"] <= f <= W.FLY[1][1]:            # door shut, partition still up: is the open strip next to it ever in the picture?
-            strip_frames += 1
-            Ri = scene.camera.matrix_world.inverted()
-            solid = [tr for _, tr, _, _ in F_] + [bvh_moving(d, d.matrix_world) for d in door_]
-            for p in STRIP:
-                q = Ri @ p
-                if q.z < -.05 and abs(q.x / q.z) < .5 / W.FPX and abs(q.y / q.z) < .5 / W.FPX * 9 / 16:
-                    d = p - cam
-                    if not any(tr.ray_cast(cam, d.normalized(), d.length - .01)[0] for tr in solid):
-                        strip_seen[f"f{f}"] = strip_seen.get(f"f{f}", 0) + 1
         now = np.array([o.matrix_world for o in movers])
         if was is not None:                                      # popping: nothing may teleport or snap between frames
             d_ = np.linalg.norm(now[:, :3, 3] - was[:, :3, 3], axis=1)
@@ -318,23 +282,20 @@ def run(fa, fb):
                         hit_.add((u.name, n))
             sway += 1
         swing_ = W.DOOR["open_start"] - 1 <= f <= W.DOOR["open_peak"] + 22 or W.DOOR["close_start"] - 1 <= f <= W.DOOR["close_end"] + 12
-        # set pieces and door leaves are met wherever and whenever the legs are near them: a box test on every frame of the film
+        # the leaf is met wherever and whenever the legs are near it: a box test on every frame of the film
         # decides, never a list of frames
         lb = [(np.array(o.evaluated_get(dg).matrix_world) @ np.c_[np.array(o.evaluated_get(dg).bound_box), np.ones(8)].T)[:3] for o in trousers + boots]
         llo, lhi = np.min([q.min(1) for q in lb], 0) - .06, np.max([q.max(1) for q in lb], 0) + .06
         D_ = []
         for d in door_:
             q = (np.array(d.matrix_world) @ dbox[d.name])[:3]
-            if swing_ and not rides(d) or ((q.min(1) < lhi).all() and (q.max(1) > llo).all()) or swing_ and rides(d) == "HALL_partition":
+            if swing_ or ((q.min(1) < lhi).all() and (q.max(1) > llo).all()):
                 D_.append((d.name, bvh_moving(d, d.matrix_world)))
-        near_set += len(D_)
+        near_door += len(D_)
         if swing_:
             for n, t in D_:
-                for q, tq in D_:                              # the leaf must clear the flown partition while both move
-                    if n < q and "DOOR_main" in (n, q) and "DOOR_paint" not in (n, q) and t.overlap(tq):      # its own paint film rides on it
-                        door_hit.setdefault((n, q), f)
                 for m, tr, lo, hi in F_:
-                    if n.startswith("DOOR_") and not m.startswith(("HOME_doorframe", "HOME_frontage")) and t.overlap(tr):
+                    if not m.startswith(("HOME_doorframe", "HOME_frontage")) and t.overlap(tr):
                         door_hit.setdefault((n, m), f)
         for o in trousers + boots:
             e = o.evaluated_get(dg)
@@ -354,8 +315,8 @@ def run(fa, fb):
                 for n, td in D_:
                     if t.overlap(td):
                         door_leg.setdefault((o.name, n), f)
-    pack = dict(light_gap=light_gap, near_set=near_set, best=best, b_solid=b_solid, b_can=b_can, b_kerb=b_kerb, tight=tight, worst=worst, axle=axle, yaw=yaw, steer=steer, hip_gap=hip_gap, knee_gap=knee_gap, jump=jump, legs=legs, snap=snap,
-                boot_pos=boot_pos, hit=hit_, leg_hit=leg_hit, door_hit=door_hit, door_leg=door_leg, fly_seen=fly_seen, fly_moved=fly_moved, strip_seen=strip_seen, strip_frames=strip_frames, flown_names=sorted({o.name for o, _ in flown}), cars=[o.name for o in cars],
+    pack = dict(light_gap=light_gap, near_door=near_door, best=best, b_solid=b_solid, b_can=b_can, b_kerb=b_kerb, tight=tight, worst=worst, axle=axle, yaw=yaw, steer=steer, hip_gap=hip_gap, knee_gap=knee_gap, jump=jump, legs=legs, snap=snap,
+                boot_pos=boot_pos, hit=hit_, leg_hit=leg_hit, door_hit=door_hit, door_leg=door_leg, cars=[o.name for o in cars],
                 sway=sway, counts=dict(vehicles=len(veh), parked_scooters=int((kind == "parked").sum()), pedestrians=len(ppl), umbrellas=len(can)), label={k: LABEL[k] for k in RULE}, rule=RULE,
                 base={o.name: (wheels[o.name][0].matrix_basis.translation.x - wheels[o.name][2].matrix_basis.translation.x) if wheels[o.name][0] else None for o in cars})
     return pack

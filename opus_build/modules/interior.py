@@ -1,21 +1,19 @@
-"""#408 inside: tiled foyer behind the green door, fretwork arch, rear room with
+"""#408 inside: tiled hallway behind the green door, fretwork arch, rear room with
 kitchenette, window room and the dining nook behind a stepped lattice screen.
 
 Frontage space (see modules/home.py): +X = interior left when facing the street,
 +Y = into the building; z is measured from the finished floor.
 """
 import math, random
-import bpy
 import numpy as np
 from mathutils import Vector
 from core import cloth, world as W
-from core.geo import Geo, T, Rx, Ry, Rz, S, frame, inst, key, relief
+from core.geo import Geo, T, Rx, Ry, Rz, S, frame, inst, relief
 from core.mats import M
 from core.props import baked, prop
-from modules.home import HM, HZ, XL, XR
+from modules.home import HM, HZ, TIP
 
 FL = T(0, 0, HZ)
-CORR_LAMPS = (1.9, 4.2, 7.6)                              # metres down the common corridor
 CL, RAIL = W.CEIL, .90
 
 
@@ -57,15 +55,19 @@ def chair_rail(g, x0, x1, Mw, seed):
     g.grid(P, M("rail_wood"), M=Mw, flip=True)
 
 
-def wall(g, a, b, holes=(), h=CL, wains=True, red=False, paper="wallpaper"):
+def wall(g, a, b, holes=(), h=CL, wains=True, red=False, paper="wallpaper", trim=(0, 0), slip=0.0, strip=False):
     """Papered wall over panelled dado, room on the right hand of a->b.
-    holes: (s0, z0, s1, z1) along the wall."""
+    holes: (s0, z0, s1, z1) along the wall. The dado stops `trim` short of either side of a hole, where the architrave stands; `slip`: how far (m)
+    before the wall's own beginning its first strip of paper was hung; `strip`: what is left of the dado between a casing and a corner is one plain stile."""
     A, B = Vector((*a, 0)), Vector((*b, 0))
     d = (B - A).normalized()
     Mw, w = frame(A, d, Vector((-d.y, d.x, 0)), Vector((0, 0, 1))), (B - A).length
     rw = M("rosewood_red")
-    g.rect_wall(w, h, list(holes), M(paper) if wains else M("ceiling"), Mw)
-    cuts = sorted((max(0, q[0]), min(w, q[2])) for q in holes if q[1] < RAIL - .02)
+    if slip:
+        g.quad((0, 0, 0), (w, 0, 0), (w, 0, h), (0, 0, h), M(paper), ((slip, 0), (slip + w, 0), (slip + w, h), (slip, h)), Mw)
+    else:
+        g.rect_wall(w, h, list(holes), M(paper) if wains else M("ceiling"), Mw)
+    cuts = sorted((max(0, q[0] - trim[0]), min(w, q[2] + trim[1])) for q in holes if q[1] < RAIL - .02)
     segs, x = [], 0
     for c0, c1 in cuts:
         segs.append((x, c0)); x = c1
@@ -79,6 +81,10 @@ def wall(g, a, b, holes=(), h=CL, wains=True, red=False, paper="wallpaper"):
         for z, k, t in ((.075, .15, .036), (RAIL - .085, .10, .030)):
             g.box((c, -t / 2, z), (L, t, k), rw, Mw, bev=.004)
         n = max(1, round(L / .47))
+        if strip and L < .13:
+            g.box((c, -.0145, .48), (L, .029, .68), rw, Mw, bev=.003)
+            chair_rail(g, x0, x1, Mw, int(abs(A.x * 31 + A.y * 17 + x0 * 7) * 10) % 9973)
+            continue
         for i in range(n + 1):
             g.box((x0 + L * i / n + (.032 if i == 0 else -.032 if i == n else 0), -.015, .48), (.064, .030, .68), rw, Mw, bev=.003)
         for i in range(n):                                    # moulded field inside every bay
@@ -686,8 +692,10 @@ def shell(coll):
     win = lambda x: [(x - b, z0 - HZ, x - a, z1 - HZ) for a, z0, b, z1 in W.WINDOWS]
     SC = (1.96, 3.50, .58, 2.12)                              # lattice screen: y0, y1, z0, z1
     g = geo()
-    wall(g, (hl, fy1), (hl, fy0)); wall(g, (hr, fy0), (hr, fy1), [(1.05 - fy0, 0, 2.45 - fy0, 2.26)])
-    wall(g, (hl, fy0), (hr, fy0), [(hl - XL, 0, hl - XR, W.DOOR_H - .02)]); wall(g, (hr, fy1), (hl, fy1), [(ar - hr, 0, al_ - hr, 2.32)])
+    wall(g, (hl, fy1), (hl, fy0)); wall(g, (hr, fy0), (hr, fy1), slip=fy0 - .45)      # the long right-hand wall of the hallway: papered and panelled from the door to the arch, not one opening in it
+    wall(g, (hl, fy0), (hr, fy0), [(hl - W.JAMB - .027, 0, hl - TIP + .003, W.DOOR_H - .02)], trim=(.136, .130), strip=True); wall(g, (hr, fy1), (hl, fy1), [(ar - hr, 0, al_ - hr, 2.32)], strip=True)      # round the door the paper runs in under the architrave and the dado stops at it
+    g.box((hr - .05, (fy0 + fy1) / 2, CL / 2), (.09, fy1 - fy0 + .10, CL), M("trim_black"))      # the brickwork behind that wall: no street light comes through it
+    g.boards = 71                                             # every board from here on is cut where it always was: the grain of the rooms is signed off
     wall(g, (rx1, ry0), (rx0, ry0), [(rx1 - ox1, 0, rx1 - ox0, 2.35), (rx1 - al_, 0, rx1 - ar, 2.32)])
     wall(g, (lx0, ly1), (lx1, ly1), [(ox0 - lx0, 0, ox1 - lx0, 2.35)])
     wall(g, (lx1, ly0), (lx0, ly0), win(lx1))
@@ -713,8 +721,8 @@ def shell(coll):
     g.box(((ar + al_) / 2, ry0 + .01, .004), (al_ - ar, .07, .010), M("brass"), bev=.003)
     mx, my, nx_, ny_ = .86, .30, 116, 40                       # coir mat with a real, trodden pile
     rr, mc = random.Random(8), .36
-    pile = [[(mc - mx / 2 + mx * i / nx_, .47 + my * j / ny_, .009 + (0 if min(i, j, nx_ - i, ny_ - j) == 0 else rr.uniform(.0, .006) - .003 * math.exp(-((i / nx_ - .5) / .22) ** 2))) for j in range(ny_ + 1)] for i in range(nx_ + 1)]
-    g.grid(pile, M("coir"), smooth=False); g.box((mc, .47 + my / 2, .0045), (mx, my, .008), M("coir"))
+    pile = [[(mc - mx / 2 + mx * i / nx_, fy0 + .02 + my * j / ny_, .009 + (0 if min(i, j, nx_ - i, ny_ - j) == 0 else rr.uniform(.0, .006) - .003 * math.exp(-((i / nx_ - .5) / .22) ** 2))) for j in range(ny_ + 1)] for i in range(nx_ + 1)]
+    g.grid(pile, M("coir"), smooth=False); g.box((mc, fy0 + .02 + my / 2, .0045), (mx, my, .008), M("coir"))
     g.obj("INT_floors", coll, HM)
     g = geo()                                                 # joinery
     casing(g, ar + .02, al_ - .02, (fy1 + ry0) / 2, 2.30); casing(g, ox0, ox1, (ly1 + ry0) / 2, 2.33); casing(g, SC[0], SC[1], (lx1 + nx0) / 2, SC[3] + .02, .14, .09, "y")
@@ -736,95 +744,6 @@ def shell(coll):
         g.box((x + sx * .012, (ya + yb) / 2, zb + .004), (.052, yb - ya, .022), rr, bev=.005)
     lattice(g, T(5.03, ly1 - .03, .98), .32, 1.36, 3, 12, lambda i, j: True, .008); g.box((5.19, ly1 - .015, 1.66), (.38, .016, 1.44), dg, bev=.004)
     g.obj("INT_joinery", coll, HM)
-
-
-def partition(coll):
-    """The papered right-hand wall of the narrow hall with the door's right casing: a flown set wall (W.FLY)."""
-    fy0, fy1 = W.FOYER
-    hn, tip = W.HALL_N, W.JAMB - W.LEAF - .006                # wall plane, free edge of the shut leaf
-    g = geo()
-    wall(g, (hn, fy0), (hn, fy1 - .004)); wall(g, (tip - .10, fy0 + .003), (hn, fy0 + .003))
-    f, h = M("rosewood"), W.DOOR_H - .02
-    g.box((tip - .026, .407, h / 2 - .02), (.050, .096, h - .05), M("frame_green"), bev=.004); g.box((tip + .008, W.PORCH + .021, h / 2 - .02), (.040, .022, h - .05), M("frame_green"), bev=.002)
-    for w_, t_ in ((.13, .022), (.09, .034), (.03, .044)):    # moulded architrave, twin of the one on the hinge side
-        g.box((tip - .068, fy0 + .006 + t_ / 2, h / 2 + .03), (w_, t_, h + .06), f, bev=.005)
-    g.box((hn - .05, (fy0 + fy1) / 2, CL / 2), (.09, fy1 - fy0 - .02, CL), M("trim_black"))      # carcass: lets no street light through
-    for i, (a, w) in enumerate(((.075, .035), (.150, .020))):
-        g.box((hn + a, (fy0 + fy1) / 2, .0012), (w, fy1 - fy0 - 2 * a, .0018 + .0002 * i), M("border_ochre"))
-    plaque(g, T(hn + .003, 1.98, 1.56) @ Rz(90), "fu", .285)
-    o = g.obj("HALL_partition", coll)
-    root = bpy.data.objects.new("HALL_partition_line", None)
-    root.matrix_world = HM
-    coll.objects.link(root)
-    o.parent = root
-    (u0, u1), (d0, d1), h = W.FLY
-    key(o, "location", [(1, (0, 0, 0)), (u0, (0, 0, 0)), (u1, (0, 0, h)), (d0, (0, 0, h)), (d1, (0, 0, 0)), (W.FRAMES, (0, 0, 0))])
-
-
-CORR = W.CORR                                                 # like the chamfered corner outside; turned so the street looks along the letter-box wall
-
-
-def corridor(coll):
-    """The common corridor of the block, running off the right of the foyer on the diagonal: Shot 06 looks straight
-    down it from the street."""
-    hr = W.HALL_X[0]
-    ya, yb, h, S_ = 1.05, 2.45, 2.46, 9.6
-    c, s = math.cos(math.radians(CORR)), math.sin(math.radians(CORR))
-    A = Vector((hr - .10, ya, 0))
-    X_, Y_ = Vector((-s, c, 0)), Vector((c, s, 0))            # along the corridor; across it, left wall to right wall
-    wd, s1 = (yb - ya) * s, (yb - ya) * c
-    m = frame(A, X_, Y_, Vector((0, 0, 1)))
-    g = geo()
-    up, dado, sk = M("hall_wall"), M("corridor_dado"), M("rosewood")
-    for t, sa in ((0, 0), (wd, s1)):
-        o = 1 if t == 0 else -1
-        for z0, z1, mt in ((0, 1.18, dado), (1.18, h, up)):
-            q = [(sa, t, z0), (S_, t, z0), (S_, t, z1), (sa, t, z1)]
-            uv = [(sa, z0), (S_, z0), (S_, z1), (sa, z1)]
-            g.quad(*(q if t else q[::-1]), mt, uv if t else uv[::-1], M=m)
-        g.box(((sa + S_) / 2, t + o * .006, 1.18), (S_ - sa, .012, .035), M("border_ochre"), m); g.box(((sa + S_) / 2, t + o * .010, .07), (S_ - sa, .020, .14), sk, m, bev=.004)
-    g.quad((S_, 0, 0), (S_, wd, 0), (S_, wd, h), (S_, 0, h), up, ((0, 0), (1.4, 0), (1.4, h), (0, h)), M=m)
-    g.quad((0, 0, 0), (S_, 0, 0), (S_, wd, 0), (s1, wd, 0), M("foyer_tile"), M=m); g.quad((s1, wd, h), (S_, wd, h), (S_, 0, h), (0, 0, h), M("ceiling"), M=m)
-    casing(g, ya + .02, yb - .02, hr - .05, 2.24, .12, .10, "y")
-
-    def flat(x, t, w=.82):                                    # flat door: panelled, chipped green, couplets either side
-        o = 1 if t == 0 else -1
-        g.box((x, t + o * .010, 1.06), (w + .16, .05, 2.14), sk, m, bev=.006); g.box((x, t + o * .030, 1.03), (w, .03, 2.04), M("door_green_b"), m, bev=.004)
-        for z, k in ((.52, .70), (1.48, .86)):
-            g.tube([(x - w * .34, t + o * .048, z - k / 2), (x + w * .34, t + o * .048, z - k / 2), (x + w * .34, t + o * .048, z + k / 2), (x - w * .34, t + o * .048, z + k / 2)], .011, M("frame_green"), 6, closed=True, M=m)
-        q = [(x + a, t + o * .056, 1.72 + b) for a, b in ((-.075, -.075), (.075, -.075), (.075, .075), (-.075, .075))]
-        g.quad(*(q if t else q[::-1]), M("fu"), M=m)
-        for s_ in (-1, 1):
-            g.box((x + s_ * (w / 2 + .16), t + o * .010, 1.42), (.11, .006, 1.05), M("taxi_red"), m)
-    for x, t in ((5.9, wd), (8.1, wd), (3.4, 0), (6.3, 0)):
-        flat(x, t)
-    g.box((S_ - .015, wd / 2, 1.06), (.05, 1.02, 2.14), sk, m, bev=.006); g.box((S_ - .035, wd / 2, 1.03), (.03, .84, 2.04), M("door_green_b"), m, bev=.004)      # the door at the far end
-    for z, k in ((.52, .70), (1.48, .86)):
-        g.tube([(S_ - .053, wd / 2 + a, z + b) for a, b in ((-.28, -k / 2), (.28, -k / 2), (.28, k / 2), (-.28, k / 2))], .011, M("frame_green"), 6, closed=True, M=m)
-    for i in range(16):                                       # three ranks of letter boxes on the wall the street sees
-        x = s1 + .95 + i * .145
-        for z in (1.72, 1.485, 1.25):
-            g.box((x, wd - .055, z), (.138, .10, .226), M("trim_black"), m, bev=.003); g.box((x, wd - .104, z), (.124, .012, .208), M("mail_brown"), m, bev=.005); g.box((x, wd - .111, z + .066), (.086, .005, .017), M("trim_black"), m); g.box((x, wd - .1125, z + .080), (.092, .009, .005), M("brass"), m, bev=.001); g.box((x, wd - .1110, z + .034), (.046, .003, .020), M("food_white"), m); g.lathe([(.007, 0), (.0001, .005)], M("brass"), 8, m @ T(x + .04, wd - .106, z) @ Rx(90))
-        if i % 3 != 1:
-            g.quad((x - .032, wd - .1065, 1.20), (x + .030, wd - .1065, 1.20), (x + .030, wd - .1065, 1.29), (x - .032, wd - .1065, 1.29), M("food_white"), M=m)
-    g.box((s1 + 3.25, wd - .006, 1.66), (.52, .010, .40), M("cardboard"), m)      # management notices, half torn off
-    for i, (dx, dz, w, q) in enumerate(((-.12, .05, .17, .23), (.11, .02, .19, .26), (.02, -.13, .12, .09))):
-        g.box((s1 + 3.25 + dx, wd - .012, 1.66 + dz), (w, .002, q), M("food_white"), m @ T(s1 + 3.25 + dx, 0, 1.66 + dz) @ Ry((-3, 4, -7)[i]) @ T(-s1 - 3.25 - dx, 0, -1.66 - dz))
-    for z, r_ in ((2.30, .018), (2.24, .011)):
-        g.tube([(s1 + .1, wd - .03, z), (S_ - .1, wd - .03, z)], r_, M("pipe_cream"), 8, M=m)
-    for x in CORR_LAMPS:                                      # opal bulkheads down the middle
-        g.lathe([(.150, h), (.152, h - .018), (.140, h - .026)], M("brass"), 28, m @ T(x, wd / 2, 0)); g.lathe([(.138, h - .020), (.130, h - .060), (.085, h - .092), (.0001, h - .102)], M("shade_corridor"), 28, m @ T(x, wd / 2, 0))
-    g.obj("INT_corridor", coll, HM)
-    from modules.home import flown
-    g = Geo()                                                 # the corridor's own door: shut until the porch set of Shot 06 opens it
-    x, yc, w = hr - .10, (ya + yb) / 2, yb - ya - .10
-    dg_, fr_ = M("door_green_b"), M("frame_green")
-    g.box((x, yc, 1.105), (.040, w, 2.20), dg_, bev=.004)
-    for z, k in ((.55, .78), (1.52, .92)):
-        for q in (-1, 1):
-            g.tube([(x + .022, yc + q * w / 4 - w * .19, z - k / 2), (x + .022, yc + q * w / 4 + w * .19, z - k / 2), (x + .022, yc + q * w / 4 + w * .19, z + k / 2), (x + .022, yc + q * w / 4 - w * .19, z + k / 2)], .011, fr_, 6, closed=True)
-    g.box((x + .021, yc, 1.105), (.006, .030, 2.20), fr_, bev=.002)
-    flown(g, "HALL_corridor_door", coll, -2.9, stowed_first=False, base=HM @ FL)
 
 
 def window_room(coll):
@@ -994,7 +913,7 @@ def foyer(coll):
     A_ = [[((r_ + (.0016 * math.cos(18 * a) if 1 < k_ < 5 else 0)) * math.cos(a), (r_ + (.0016 * math.cos(18 * a) if 1 < k_ < 5 else 0)) * math.sin(a), h_ - (.008 * max(0, math.cos(3 * a) - .93) / .07 if k_ in (4, 5) else 0)) for k_, (r_, h_) in enumerate(((.0001, 0), (.040, 0), (.046, .004), (.053, .022), (.055, .030), (.048, .031), (.039, .014), (.034, .010), (.0001, .010)))] for a in np.linspace(0, 2 * math.pi, 145)]
     g.grid(A_, M("jade_glass"), M=gl_)
     g.tube([(.006, .004, .0125), (.030, .020, .0155), (.047, .031, .0300)], .0038, M("food_white"), 10, M=gl_); g.tube([(.0465, .0307, .0298), (.056, .037, .0355)], .0039, M("cardboard"), 10, M=gl_)
-    ux, uy = hw - .355, 1.605                                   # straight porcelain cylinder for the umbrella
+    ux, uy = hw - .240, 1.655                                   # straight porcelain cylinder for the umbrella, drawn in towards the chest: the way to the door is clear past it
     g.lathe([(.0001, .02), (.092, .02), (.098, 0), (.104, .004), (.104, .030), (.101, .040), (.101, .515), (.107, .525), (.107, .545), (.098, .548), (.094, .53), (.094, .05), (.0001, .04)], M("porcelain_stand"), 56, T(ux, uy, 0))
     g.tube([(ux - .02, uy + .02, .04), (ux + .02, uy + .01, .60), (ux + .030, uy + .005, .78)], .006, M("alu"), 10); g.tube(sp([(ux + .030, uy + .005, .74), (ux + .032, uy + .004, .86), (ux + .026, uy - .012, .900), (ux + .010, uy - .036, .915), (ux - .006, uy - .058, .900), (ux - .012, uy - .068, .868)]), .0105, M("bakelite"), 14); g.lathe([(.0125, 0), (.0130, .004), (.0130, .022), (.0118, .026)], M("brass"), 16, T(ux + .030, uy + .005, .735))
     P = []                                                    # eight gores furled round the shaft, held by their strap: drawn tight at the ferrule in the stand, loose in deep pleats at the hem under the crook
@@ -1012,8 +931,7 @@ def foyer(coll):
     g.obj("INT_foyer_console", coll, HM)
     g = geo()
     sconce_down(g, T(hw, 1.81, 1.66) @ Rz(-90))
-    g.lathe([(.150, CL), (.152, CL - .018), (.140, CL - .026)], M("brass"), 28, T(-1.36, 1.35, 0)); g.lathe([(.138, CL - .020), (.130, CL - .060), (.085, CL - .092), (.0001, CL - .102)], M("shade_corridor"), 28, T(-1.36, 1.35, 0))
-    plaque(g, T(-1.745, W.FOYER[0] + .003, 1.56) @ Rz(180) @ S(1, 1, 1.20), "fu", .195)      # beside the wide opening: 2.6 cm of wallpaper left between its points and the architrave (x -1.52) on one side, the corner on the other
+    plaque(g, T(hr + .003, 1.98, 1.56) @ Rz(90), "fu", .285)      # on the right-hand wall, across from the lamp
     drop_bowl(g, .36, 1.95)
     g.obj("INT_foyer_lights", coll, HM)
     lamp_bulbs(coll, "INT_foyer_lamp")
@@ -1170,8 +1088,6 @@ def rear_room(coll):
 
 def build(coll):
     shell(coll)
-    partition(coll)
-    corridor(coll)
     foyer(coll)
     rear_room(coll)
     window_room(coll)

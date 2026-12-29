@@ -14,7 +14,10 @@ def hairline(a, style):
     t = abs((a + math.pi) % (2 * math.pi) - math.pi) / math.pi
     lo = {"short": -.55, "bob": -.80, "long": -1.25, "crop": -.36}[style]
     f = lambda x, p, q: max(0, min(1, (x - p) / (q - p))) ** 2 * (3 - 2 * max(0, min(1, (x - p) / (q - p))))
-    side = {"short": .02, "crop": .17}.get(style, lo * .75)
+    if style == "crop":                                       # a barber's cut follows the stubble in the photographed scalps: up a little to the corners of the brow, then down over the temples to the sideburns in one long curve, and round behind the ears; nowhere level
+        d = t * 180
+        return .600 + .050 * f(d, 6, 40) - .570 * f(d, 46, 86) + (lo - .080) * f(d, 86, 110) + (.010 * math.sin(3 * a + .9) + .007 * math.sin(8 * a + 2.1)) * (1 - f(d, 66, 90))
+    side = {"short": .02}.get(style, lo * .75)
     return .50 + (side - .50) * f(t, .27, .37) + (lo - side) * f(t, .47, .60)
 
 
@@ -77,7 +80,7 @@ def head(g, z, hair="short", who=0, tilt=0.0, turn=0.0, lean=0.0, locks=True, ne
         solid = cap[i, j] * (1 - f_) + cap[i, j + 1] * f_
     g.grid(solid * (.965 if strands is not None else 1.0) + c0, M("hair"), M=m)
     if strands is not None:
-        strands.append(hairs(cap, c0, np.array(m), who, hair, neat, damp))
+        strands.append(hairs(cap, c0, np.array(m), who, hair, neat, damp, (v, f)))
         return (cap + c0).reshape(-1, 3)
     rr = random.Random(who * 31 + 7)                         # rain-soaked locks lying over the cap, some escaping the hairline
     n_u, n_v = cap.shape[:2]
@@ -114,7 +117,41 @@ def row_step(cap):
     return np.linalg.norm(cap[:, -1] - cap[:, -3], axis=1) / 2
 
 
-def hairs(cap, c0, X, who, style, neat, damp=False):
+def forelocks(cap, c0, who, damp, K, skull):
+    """The front of a short cut, (n, K, 3) points about c0. Wet locks of a few dozen hairs, each lock with its own length, lean and place, fall from behind the hairline over the
+    brow and lie on the skin itself (`skull`: vertices and faces of the head), round to the temples, where they are cut short. Skin shows between them; no two end level."""
+    from mathutils.bvhtree import BVHTree
+    r = np.random.default_rng(who + 92)
+    nu, nv = cap.shape[:2]
+    n, side = (1150 if damp else 1500), -1 if who % 2 else 1
+    tree = BVHTree.FromPolygons((skull[0] - c0).tolist(), [tuple(q) for q in skull[1]])
+    A, Z = np.linspace(-1.6, 1.6, 65), np.linspace(.0, .125, 51)      # how far the skin stands from the middle of the skull, by bearing and height
+    R = np.array([[next((.3 - h[3] for h in [tree.ray_cast(Vector((.3 * math.cos(a), .3 * math.sin(a), z)), Vector((-math.cos(a), -math.sin(a), 0)))] if h[0]), .0) for z in Z] for a in A])
+
+    def skin(a, z):
+        i, j = np.clip((a - A[0]) / (A[1] - A[0]), 0, len(A) - 1.001), np.clip((z - Z[0]) / (Z[1] - Z[0]), 0, len(Z) - 1.001)
+        a_, b_ = i.astype(int), j.astype(int); fa, fb = i - a_, j - b_
+        return (R[a_, b_] * (1 - fa) + R[a_ + 1, b_] * fa) * (1 - fb) + (R[a_, b_ + 1] * (1 - fa) + R[a_ + 1, b_ + 1] * fa) * fb
+    a0 = r.uniform(-1.12, 1.12, n)
+    u, v = (a0 / (2 * np.pi) * (nu - 1)) % (nu - 1), r.uniform(8.0, 13.2 if damp else 14.2, n)
+    i, j = u.astype(int), v.astype(int); fi, fj = (u - i)[:, None], (v - j)[:, None]
+    root = (cap[i, j] * (1 - fi) + cap[i + 1, j] * fi) * (1 - fj) + (cap[i, j + 1] * (1 - fi) + cap[i + 1, j + 1] * fi) * fj
+    line = cap[i, -1, 2] * (1 - fi[:, 0]) + cap[i + 1, -1, 2] * fi[:, 0]      # the hairline under each root
+    lk = np.round(a0 * 7.5 + r.normal(0, .20, n)).astype(int) + 32
+    at, long_, lean = r.uniform(-.42, .42, 64)[lk], r.uniform(.45, 1.20, 64)[lk] ** 2, r.uniform(-.3, 2.6, 64)[lk]
+    t = np.clip((np.abs(a0) - .55) / .55, 0, 1); t = 1 - .75 * t * t * (3 - 2 * t)
+    ln = (.005 + (.030 if damp else .018) * long_) * t * r.uniform(.45, 1.15, n)
+    s = np.linspace(0, 1, K)[None]
+    a = np.arctan2(root[:, 1], root[:, 0])[:, None]
+    a = a + ((lk - 32 + at) / 7.5 - a0)[:, None] * r.uniform(.45, .92, (n, 1)) * s ** 1.2 + side * .11 * (lean * t * r.uniform(.5, 1.3, n))[:, None] * s ** 2
+    z = root[:, 2:] - (root[:, 2] - line + ln)[:, None] * (s * .80 + .20 * s ** 2)
+    k = np.clip(s * 1.6, 0, 1); k = k * k * (3 - 2 * k)
+    on = skin(a, z)
+    q = np.maximum(np.hypot(root[:, 0], root[:, 1])[:, None] * (1 - k) + (on + .0016) * k, on + .0010) + .0042 * np.sin(np.pi * np.minimum(1, s * 1.08)) * r.uniform(.2, 1.3, (n, 1))
+    return np.stack([q * np.cos(a), q * np.sin(a), z], -1) + r.normal(0, .0003, (n, K, 3)) * s[..., None]
+
+
+def hairs(cap, c0, X, who, style, neat, damp=False, skull=None):
     """Wet hair, one by one: rooted all over the scalp, combed the way the cap falls, drawn together into clumps towards the tips.
     Returns (n, 14, 3) points in the figure's own space."""
     r = np.random.default_rng(who * 7 + 3)
@@ -151,23 +188,20 @@ def hairs(cap, c0, X, who, style, neat, damp=False):
         a = h.uniform(-1.62, 1.62, k); ih = (a / (2 * np.pi) * (nu - 1)) % (nu - 1); st = row_step(cap)[np.round(ih).astype(int)]
         jr = nv - 1.3 - (.024 * np.sqrt(h.random(k)) + .0022 * (1 + np.sin(a * 9 + who)) + .0012 * np.sin(a * 25)) / st
         P = np.concatenate([P, path(ih, jr, jr + np.minimum(h.uniform(.007, .019, k) / st, (nv - 1 - jr) * h.uniform(.45, 1.0, k)), h.normal(-.7 if who % 2 else .7, .8, k), h.choice((.0006, .0012, .0024), k), h.uniform(0, 6.3, k))])
+    if style == "crop":
+        P = np.concatenate([P, forelocks(cap, c0, who, damp, K, skull)]) + c0
+        return P @ X[:3, :3].T + X[:3, 3]
     # a fringe: combed forward and to one side, clumped by the rain, each strand of its own length; no hard line where the hair begins
-    m_ = 1500 if not damp else 640
+    m_ = 1500
     a0 = r.uniform(-1.12, 1.12, m_); side = -1 if who % 2 else 1
     iu = (a0 / (2 * np.pi) * (nu - 1)) % (nu - 1)
     root = np.minimum(nv - 1.001, r.uniform(8.0, 14.2, m_))
     ln = (.030 + .5 * np.maximum(0, .020 - np.abs(a0 - side * .35) * .012)) * r.uniform(.45, 1.15, m_) * (.75 if neat else 1.15)
     clump = np.round(a0 * 13 + r.normal(0, .25, m_)) / 13
-    fall = 1.0
-    if damp:                                                  # fewer, wetter locks: each of its own length and lean, parted on one side, where the forehead is bare
-        lk = np.round(a0 * 7.5 + r.normal(0, .16, m_)).astype(int); clump = lk / 7.5
-        own_, lean_ = r.uniform(.35, 1.30, 64)[lk + 32], r.uniform(.2, 2.2, 64)[lk + 32]
-        root = np.minimum(root, 13.2)
-        ln, fall = (.013 + .020 * np.clip(.5 + a0 * side * .9, 0, 1)) * own_ * r.uniform(.70, 1.12, m_), lean_[:, None]
     i_, j_ = iu.astype(int), root.astype(int); fi, fj = (iu - i_)[:, None], (root - j_)[:, None]
     R0 = (cap[i_, j_] * (1 - fi) + cap[(i_ + 1) % nu, j_] * fi) * (1 - fj) + (cap[i_, np.minimum(j_ + 1, nv - 1)] * (1 - fi) + cap[(i_ + 1) % nu, np.minimum(j_ + 1, nv - 1)] * fi) * fj
     s_ = np.linspace(0, 1, K)[None, :]
-    y = R0[:, 1:2] + (clump - a0)[:, None] * .080 * s_ ** 1.2 + side * .010 * fall * s_ ** 2 * r.uniform(.4, 1.3, (m_, 1))
+    y = R0[:, 1:2] + (clump - a0)[:, None] * .080 * s_ ** 1.2 + side * .010 * s_ ** 2 * r.uniform(.4, 1.3, (m_, 1))
     drop = ((nv - 1 - root) * .0042 + ln)[:, None]
     z = R0[:, 2:] - drop * (s_ * .80 + .20 * s_ ** 2)
     brow = .0905 - 3.3 * y ** 2                               # how far the forehead stands out, from the middle of the skull
@@ -893,8 +927,9 @@ def build(coll):
         inst(vm, "VENDOR_" + nm, coll, T(x, y, .0) @ Rz(h))
         hr_ = bpy.data.objects.new(f"VENDOR_{nm}_hair", vhr[nm]); coll.objects.link(hr_); hr_.matrix_world = T(x, y, .0) @ Rz(h)
     fixed("clear", 11.08, 3.08, -80); fixed("dark", 12.18, 3.10, -104)
-    # far stall queue: two hoods, then one umbrella clear of the menu board; between them the stall mirrors in the road
-    fixed("olive_pack", -5.92, 10.80, 66, None, .97); fixed("black_pack", -4.98, 10.76, 112); fixed("clear_pack", -4.02, 10.84, 126, "umb_plaid_b", .98, tilt=(.07, -.09), lift=-.05, grip=GRIP)
+    # far stall queue: a hood clear of the menu board, then a hood and an umbrella at the far end of the counter. Shots 01 and 04 look through the gap between them at the hawker's face, his baskets
+    # and a pan of fish balls, and through it the stall mirrors in the road
+    fixed("olive_pack", -5.92, 10.80, 66, None, .97); fixed("black_pack", -4.98, 10.76, 112, nudge=(.48, .0)); fixed("clear_pack", -4.02, 10.84, 126, "umb_plaid_b", .98, nudge=(.40, -.01), tilt=(.07, -.09), lift=-.05, grip=GRIP)
     fixed("navy", -8.32, 11.02, 38, "umb_black", 1.02, False, (.057, -.047), tilt=(-.02, .09), spin=.5, grip=(.150, .150))      # tipped to the shops, inside the kerb, a flat of its hem to the next canopy; `room` and `spin` leave the dice for the crowd below as they were
     # far-side foot traffic: one file at one pace, so spacing never changes
     x = -30.0
