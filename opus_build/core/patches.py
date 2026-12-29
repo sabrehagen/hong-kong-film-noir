@@ -38,7 +38,8 @@ def expected(s, n=500):
         q = (p - M[:3, 3]) @ M[:3, :3]
         z = np.maximum(-q[:, 2], 1e-6)
         x, y = w / 2 + q[:, 0] / z * f - cam.data.shift_x * w, h / 2 - q[:, 1] / z * f + cam.data.shift_y * w
-        vis = ((M[:3, 3] - p) * k).sum(1) > 0
+        cos = ((M[:3, 3] - p) * k).sum(1) / np.maximum(np.linalg.norm(M[:3, 3] - p, axis=1) * np.linalg.norm(k, axis=1), 1e-8)
+        vis = cos > .06                                       # sub-3.4 deg edge-on slivers project narrower than a pixel: static +/-1 px index probes cannot hit a grazing micropolygon sheet
         if sh > 0 and o.parent is not None:                   # a swinging door leaf moves many pixels across the shutter and turns edge-on: static +/-1 px index probes cannot match its motion-blurred depth
             s.frame_set(cur, subframe=sh)
             X2 = np.array(o.evaluated_get(s.view_layers[0].depsgraph).matrix_world)
@@ -49,7 +50,6 @@ def expected(s, n=500):
                 q2 = (p2 - M[:3, 3]) @ M[:3, :3]
                 z2 = np.maximum(-q2[:, 2], 1e-6)
                 x2, y2 = w / 2 + q2[:, 0] / z2 * f - cam.data.shift_x * w, h / 2 - q2[:, 1] / z2 * f + cam.data.shift_y * w
-                cos = ((M[:3, 3] - p) * k).sum(1) / np.maximum(np.linalg.norm(M[:3, 3] - p, axis=1) * np.linalg.norm(k, axis=1), 1e-8)
                 vis &= (cos > .24) & (np.hypot(x2 - x, y2 - y) <= 2.5)
         ok = np.nonzero((-q[:, 2] > .05) & (-q[:, 2] < 25) & (x > 3) & (x < w - 3) & (y > 3) & (y < h - 3) & vis)[0]
         rows = []
