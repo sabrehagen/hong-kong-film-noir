@@ -99,8 +99,8 @@ def streaks(name, coll, n, box, seed, wmin, wmax, off_lens=1.15):
             o.visible_shadow = o.visible_diffuse = False
 
 
-SKY = dict(n=90000, box=((-6, 8), (5.0, 13.6)), bot=7.2, top=15.0, fade=1.0, w=(.0018, .0028))      # upper-canyon rain above the shopfronts, filling the open sky slot
-LAMPS = ((.4, 9.95, 9.4, 2.8), (-1.55, 11.42, 7.35, 2.2))      # world-space (x, y, z, radius) around the street lamp and pawn spot: thin drops inside their immediate glare sphere so none renders as a white snowblob
+SKY = dict(n=90000, box=((-6, 8), (5.0, 13.6)), bot=8.2, top=15.4, fade=1.0, w=(.0011, .0018))      # upper-canyon rain above the shopfronts, filling the open sky slot cleanly
+LAMPS = ((.4, 9.95, 9.4, 3.8), (-1.55, 11.42, 7.35, 2.4))      # world-space (x, y, z, radius) around the street lamp and pawn spot: thin drops inside their immediate glare sphere so none renders as a white snowblob
 
 
 def sky_rain(coll, seed=9):
