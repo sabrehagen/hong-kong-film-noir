@@ -13,6 +13,7 @@ from modules.vehicles import drive_root
 SLANT = (.0262, -.0112)                                       # wind: dx, dy per metre fallen; a degree and a half off plumb
 FALL = (43, 47, 53, 59, 67, 73, 83, 97)                        # frames each size of drop takes from the top of the box to the street: coprime, so the pattern never comes round again
 TOP, BOT = 13.0, -.1
+DOWN = np.array((*SLANT, -1.0)) / math.sqrt(SLANT[0] ** 2 + SLANT[1] ** 2 + 1)
 
 
 def dry(x, y, z):
@@ -23,11 +24,10 @@ def dry(x, y, z):
     return v < .10 or (x > 2.1 and y < W.WALL_N + .05)
 
 
-def streak_nodes(coll, d):
-    """Points with a `size` (radius, radius, length) -> spindles lying along the fall, thickest two thirds down."""
-    ng = bpy.data.node_groups.get("GN_RainStreaks")
-    if ng:
-        return ng
+def spindle():
+    """One streak, a unit long and round: thickest two thirds down, how far along it a point lies in its UVs."""
+    if "LIB_rain_spindle" in bpy.data.objects:
+        return bpy.data.objects["LIB_rain_spindle"]
     V = [(0, 0, .5)] + [(math.cos(b) * k, math.sin(b) * k, z) for z, k in ((.16, .8), (-.24, 1.0)) for b in (0, 2.0944, 4.1888)] + [(0, 0, -.5)]
     F = [(0, 1, 2), (0, 2, 3), (0, 3, 1), (7, 5, 4), (7, 6, 5), (7, 4, 6)] + [f for i in range(3) for f in ((1 + i, 4 + i, 4 + (i + 1) % 3), (1 + i, 4 + (i + 1) % 3, 1 + (i + 1) % 3))]
     me = bpy.data.meshes.new("rain_spindle")
@@ -36,18 +36,27 @@ def streak_nodes(coll, d):
     me.polygons.foreach_set("use_smooth", np.ones(len(F), bool))
     t = np.array((0, .34, .34, .34, .74, .74, .74, 1.0))[np.array(F).ravel()]
     me.uv_layers.new(name="UVMap").uv.foreach_set("vector", np.stack([t, 0 * t], 1).astype(np.float32).ravel()); me.update()
-    src = bpy.data.objects.new("LIB_rain_spindle", me)
-    ng = bpy.data.node_groups.new("GN_RainStreaks", "GeometryNodeTree")
+    return bpy.data.objects.new("LIB_rain_spindle", me)
+
+
+def streak_tree(name):
+    """An empty geometry tree for points with a `size` (radius, radius, length), and what turns a spindle to lie along the fall at any roll."""
+    ng = bpy.data.node_groups.new(name, "GeometryNodeTree")
     ng.interface.new_socket("Geometry", in_out="INPUT", socket_type="NodeSocketGeometry"); ng.interface.new_socket("Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
     k = NT(ng)
     gi, go = k.n("NodeGroupInput").outputs, k.n("NodeGroupOutput")
     size = k.n("GeometryNodeInputNamedAttribute", {"Name": "size"}, data_type="FLOAT_VECTOR").outputs[0]
     spin = k.n("FunctionNodeRandomValue", {"Min": 0.0, "Max": 6.2832, "ID": k.n("GeometryNodeInputIndex").outputs[0]}, data_type="FLOAT").outputs[0]
-    aim = Vector(-d).to_track_quat("Z", "Y").to_euler()
+    aim = Vector(-DOWN).to_track_quat("Z", "Y").to_euler()
     lie = k.n("FunctionNodeRotateRotation", {0: k.n("FunctionNodeAxisAngleToRotation", {"Axis": (0, 0, 1), "Angle": spin}).outputs[0], 1: k.n("FunctionNodeEulerToRotation", {0: tuple(aim)}).outputs[0]}, rotation_space="GLOBAL").outputs[0]
-    ob = k.n("GeometryNodeObjectInfo", {"Object": src}).outputs["Geometry"]
-    ins = k.n("GeometryNodeInstanceOnPoints", {"Points": gi["Geometry"], "Instance": ob, "Rotation": lie, "Scale": size}).outputs[0]
-    k.set(go.inputs[0], ins)                                  # 350,000 instances of one spindle: nothing is ever written out as triangles
+    return ng, k, gi, go, size, lie, k.n("GeometryNodeObjectInfo", {"Object": spindle()}).outputs["Geometry"]
+
+
+def streak_nodes():
+    ng = bpy.data.node_groups.get("GN_RainStreaks")
+    if ng is None:
+        ng, k, gi, go, size, lie, one = streak_tree("GN_RainStreaks")
+        k.set(go.inputs[0], k.n("GeometryNodeInstanceOnPoints", {"Points": gi["Geometry"], "Instance": one, "Rotation": lie, "Scale": size}).outputs[0])      # 350,000 instances of one spindle: nothing is ever written out as triangles
     return ng
 
 
@@ -56,9 +65,7 @@ def streaks(name, coll, n, box, seed, wmin, wmax, off_lens=1.15):
     falls in a sixtieth of a second, the exposure the eye expects of rain. The length is in the mesh, so the renderer adds no blur of its own."""
     path = np.array([k[1:3] for k in W.CAM])                 # keep streaks off the lens: nothing closer than an arm-free metre
     path = np.concatenate([path[:-1] + (path[1:] - path[:-1]) * t for t in np.linspace(0, 1, 8)])
-    d = np.array((SLANT[0], SLANT[1], -1.0)); d /= np.linalg.norm(d)
-    H = TOP - BOT
-    tree = streak_nodes(coll, d)
+    H, tree = TOP - BOT, streak_nodes()
     for q, T_ in enumerate(FALL):
         r = np.random.default_rng(seed * 100 + q)
         (x0, x1), (y0, y1) = box
@@ -92,6 +99,46 @@ def streaks(name, coll, n, box, seed, wmin, wmax, off_lens=1.15):
             o.visible_shadow = o.visible_diffuse = False
 
 
+SKY = dict(n=90000, box=((-6, 8), (5.0, 13.6)), bot=7.2, top=15.0, fade=1.0, w=(.0018, .0028))      # upper-canyon rain above the shopfronts, filling the open sky slot
+LAMPS = ((.4, 9.95, 9.4, 2.8), (-1.55, 11.42, 7.35, 2.2))      # world-space (x, y, z, radius) around the street lamp and pawn spot: thin drops inside their immediate glare sphere so none renders as a white snowblob
+
+
+def sky_rain(coll, seed=9):
+    """Upper-canyon rain above z = 7.2 m: 100 % physical world-space band (zero camera/frame coupling). Every drop falls at its own terminal speed (4.2 to 8.2 m/s), wraps seamlessly through the
+    upper air, and thins smoothly at its top/bottom edges and within the immediate glare sphere of the two overhead lamps."""
+    r, n = np.random.default_rng(seed), SKY["n"]
+    (x0, x1), (y0, y1) = SKY["box"]
+    x, y = r.uniform(x0, x1, n), r.uniform(y0, y1, n)
+    lo, hi_ = SKY["bot"], SKY["top"]
+    z, v = r.uniform(lo, hi_, n), r.uniform(4.2, 8.2, n)      # m/s
+    w = r.uniform(*SKY["w"], n) * (.70 + .60 * (v - 4.0) / 5.1)
+    me = bpy.data.meshes.new("RAIN_sky")
+    me.vertices.add(n); me.vertices.foreach_set("co", np.stack([x, y, z], 1).astype(np.float32).ravel())
+    me.attributes.new("size", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", np.stack([w, w, v / 60 * r.uniform(.92, 1.08, n)], 1).astype(np.float32).ravel())
+    me.attributes.new("fall", "FLOAT", "POINT").data.foreach_set("value", v.astype(np.float32))
+    me.materials.append(M("spray_streak")); me.update()
+    ng, k, gi, go, size, lie, one = streak_tree("GN_RainSky")
+    vm = lambda op, a, b: k.n("ShaderNodeVectorMath", {0: a, **({1: b} if b is not None else {})}, operation=op).outputs[1 if op in ("LENGTH", "DISTANCE", "DOT_PRODUCT") else 0]
+    fall = k.n("GeometryNodeInputNamedAttribute", {"Name": "fall"}, data_type="FLOAT").outputs[0]
+    at = k.n("GeometryNodeInputPosition").outputs[0]
+    px, py, pz = k.xyz(at)
+    H, t = hi_ - lo, k.m("DIVIDE", k.n("GeometryNodeInputSceneTime").outputs["Frame"], float(W.FPS))
+    z_ = k.add(lo, k.mul(H, k.m("FRACT", k.m("DIVIDE", k.sub(k.sub(pz, lo), k.mul(fall, t)), H))))
+    gone = k.sub(hi_, z_)                                     # metres fallen since entering the upper layer
+    pts = k.n("GeometryNodeSetPosition", {"Geometry": gi["Geometry"], "Position": k.comb(k.add(px, k.mul(gone, SLANT[0])), k.add(py, k.mul(gone, SLANT[1])), z_)}).outputs[0]
+    thin = k.mul(k.step(k.sub(pz, lo), 0.0, SKY["fade"]), k.step(k.sub(hi_, pz), 0.0, SKY["fade"]))
+    for lx, ly, lz, reach in LAMPS:
+        d = vm("DISTANCE", at, (lx, ly, lz))
+        thin = k.mul(thin, k.step(d, reach * .35, reach))
+    sx, _, sl = k.xyz(size)
+    ins = k.n("GeometryNodeInstanceOnPoints", {"Points": pts, "Instance": one, "Rotation": lie, "Scale": k.comb(k.mul(sx, thin), k.mul(sx, thin), sl)}).outputs[0]
+    k.set(go.inputs[0], k.n("GeometryNodeSetMaterial", {"Geometry": ins, "Material": M("spray_streak")}).outputs[0])
+    o = bpy.data.objects.new("RAIN_sky", me); coll.objects.link(o)
+    md = o.modifiers.new("Streaks", "NODES"); md.node_group, md.show_viewport = ng, False
+    o.cycles.use_motion_blur = False
+    o.visible_shadow = o.visible_diffuse = False
+
+
 HOP = dict(sets=6, up=8, period=24, depth=.115)                 # splash beads: scatters taking turns, frames in the air, frames per turn, depth they wait at
 
 
@@ -112,7 +159,8 @@ def splashes(coll, n=5200):
         p = np.stack([r.uniform(-11, 16, n), r.uniform(-1.6, 12.6, n)], 1)
         p = p[[not dry(x, y, .3) for x, y in p]]
         p = p[np.sqrt(((p[:, None] - path[None]) ** 2).sum(-1)).min(1) > .55]
-        p = p[np.hypot(p[:, 0] - W.STANCE[0], p[:, 1] - W.STANCE[1]) > 2.1]      # looked straight down on, a bead in the air is only a white dot: there the rings tell it
+        stance_pad = (np.abs(p[:, 0] - W.STANCE[0]) < 1.42) & (p[:, 1] > W.STANCE[1] - .60) & (p[:, 1] < W.STANCE[1] + 1.32)
+        p = p[(np.hypot(p[:, 0] - W.STANCE[0], p[:, 1] - W.STANCE[1]) > 1.45) & ~stance_pad]      # quiet pad around his kerbside stance where ripples tell the rain, while leaving the carriageway splashes live
         q = np.repeat(p, 3, 0) + r.normal(0, .016, (len(p) * 3, 2))
         z0 = W.ground(q[:, 0], q[:, 1])
         k = r.choice((.0012, .0016, .0021, .0027), len(q))
@@ -417,6 +465,8 @@ def build(coll):
     streaks("RAIN_door", coll, 7500, ((-2.4, 2.4), (.55, 3.6)), 5, .00125, .0020)      # the curtain a step outside the door of #408: a pixel wide from the hall, so that it survives the denoiser
     streaks("RAIN_door_fine", coll, 9500, ((-2.4, 2.4), (.9, 4.3)), 6, .00072, .00115)      # and the fine stuff between, that only shows with the street's lamps behind it
     streaks("RAIN_alley", coll, 9000, ((-2.8, .25), (13.7, 31)), 7, .0011, .0019)      # it rains between the houses too: depth for the slot of sky the look-up reads
+    streaks("RAIN_veil", coll, 20000, ((-2.4, 2.4), (.9, 3.2)), 8, .0008, .0013)      # a thin veil through that curtain: one looks out of the hall through rain, not past it
+    sky_rain(coll)
     splashes(coll)
     steam(coll)
     cx, cy = W.CART_N                                         # thin residual vapour round the simulated plumes

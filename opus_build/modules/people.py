@@ -502,6 +502,11 @@ def rained_on(g, P, seed, n, up=.25):
     g.add(V, F, M("rain_drop"), None, True)
 
 
+# daypacks by figure (seed): width, height and depth against the pattern, how far what is in it has slumped to the bottom, how much higher (m) it is worn. Nobody in the far queue bought the same one;
+# all of them grow away from the back they hang on, never into it
+BAGS = {3: (1.07, .92, 1.10, 1.8, -.012), 5: (.94, .96, .95, 1.2, .012), 7: (.92, 1.10, 1.02, .5, .012)}
+
+
 def figure(seed, mat, pack=None, hood_up=False, hair="short", shoes="shoe_dark", trousers="trouser", hem=.42, stride=0.0, phase=0.0, sheet=None, look=None, yoke=False, grid=STILL, stand=None):
     """Poncho figure facing +X, ~1.70 m tall: cloth-simulated PVC over real clothes.
     Topology is identical for every phase, so walk poses stack as shape keys."""
@@ -563,7 +568,9 @@ def figure(seed, mat, pack=None, hood_up=False, hair="short", shoes="shoe_dark",
     if pack:                                                 # daypack over the poncho
         b = M(pack)
         rp = random.Random(seed * 23 + 11)
-        m = T(-.205, 0, 1.115) @ Ry(-4) @ Rx(rp.uniform(-3.5, 3.5))
+        wd, hi, dp, slump, up_ = BAGS.get(seed, (1.0, 1.0, 1.0, 1.0, 0.0))
+        m = T(-.205, 0, 1.115 + up_) @ Ry(-4) @ Rx(rp.uniform(-3.5, 3.5)) @ T(.0425, 0, 0) @ S(dp, wd, hi) @ T(-.0425, 0, 0)      # sized about the panel that lies on the back
+        full = lambda z: (1 - slump * .12 * z / .22) / (1 - .12 * z / .22)      # how much wider than the pattern it bellies at height z: its straps go with it
 
         def pillow(c, s_, e=.42, sag=0.0):                    # stuffed fabric volume: superellipsoid with a little slump
             P_ = []
@@ -580,7 +587,7 @@ def figure(seed, mat, pack=None, hood_up=False, hair="short", shoes="shoe_dark",
             g.grid(P_, b, M=m)
             if grid == HERO:
                 rained_on(g, np.array(P_)[:, 1:-1] @ np.array(m)[:3, :3].T + np.array(m)[:3, 3], seed + len(g.f) % 97, 170, .10)
-        pillow((-.050, 0, 0), (.185, .295, .44), .46, 1); pillow((-.135, 0, -.085), (.075, .235, .20), .40, 1); pillow((-.122, 0, .100), (.060, .210, .105), .40)
+        pillow((-.050, 0, 0), (.185, .295, .44), .46, slump); pillow((-.135, 0, -.085), (.075, .235, .20), .40, slump); pillow((-.122, 0, .100), (.060, .210, .105), .40)
         for z0_, w0 in ((.205, .13), (-.005, .11)):           # welted zips
             g.tube([(-.05 - (.098 if z0_ < .1 else .088) * math.cos(a), w0 * 1.02 * math.sin(a), z0_ - .02) for a in np.linspace(-1.35, 1.35, 17)], .0036, M("trim_black"), 6, M=m)
         g.tube([(-.128, .10, .155), (-.146, 0, .165), (-.128, -.10, .155)], .004, M("alu"), 6, M=m)
@@ -589,13 +596,13 @@ def figure(seed, mat, pack=None, hood_up=False, hair="short", shoes="shoe_dark",
         for s in (-1, 1):                                     # side straps drawn over the bag, and what is left of the shoulder strap hanging from its buckle: nobody's two tails are the same length
             L_, sw = rp.uniform(.07, .19), rp.uniform(-.03, .03)
             for z_ in (.085, -.095):
-                g.grid([[(x, s * (.1475 + .0035 - .055 * max(0, (abs(x + .05) - .055) / .05) ** 2), z_ + dz) for dz in (-.0075, .0075)] for x in np.linspace(-.125, .02, 9)], M("webbing"), M=m, flip=s < 0)
-            g.box((-.055, s * .1530, .085), (.026, .006, .021), M("trim_black"), m, bev=.0018)
-            Q_ = [(.028 - .012 * t, s * (.128 + .010 * math.sin(2.2 * t)) + sw * t * t, -.185 - L_ * t) for t in np.linspace(0, 1, 8)]
+                g.grid([[(x, s * full(z_) * (.1475 + .0035 - .055 * max(0, (abs(x + .05) - .055) / .05) ** 2), z_ + dz) for dz in (-.0075, .0075)] for x in np.linspace(-.125, .02, 9)], M("webbing"), M=m, flip=s < 0)
+            g.box((-.055, s * .1530 * full(.085), .085), (.026, .006, .021), M("trim_black"), m, bev=.0018)
+            Q_ = [(.028 - .012 * t, s * (.128 * full(-.185) + .010 * math.sin(2.2 * t)) + sw * t * t, -.185 - L_ * t) for t in np.linspace(0, 1, 8)]
             g.grid([[(x, y - s * .0005, z), (x - .0145, y + s * .0025, z - .002)] for x, y, z in Q_], M("webbing"), M=m, flip=s > 0)
-            g.box((.020, s * .1290, -.186), (.024, .007, .017), M("trim_black"), m, bev=.002)
+            g.box((.020, s * .1290 * full(-.185), -.186), (.024, .007, .017), M("trim_black"), m, bev=.002)
         for s in (-1, 1):
-            W_ = [(-.13, s * .095, 1.33), (-.06, s * .110, 1.448), (.06, s * .112, 1.425), (.150, s * .112, 1.30), (.166, s * .108, 1.22)]
+            W_ = [(-.13, s * .095, 1.33 + up_ + .22 * (hi - 1)), (-.06, s * .110, 1.448), (.06, s * .112, 1.425), (.150, s * .112, 1.30), (.166, s * .108, 1.22)]
             Pn = []
             for i in range(len(W_) - 1):
                 for t in np.linspace(0, 1, 5, endpoint=False):
@@ -914,8 +921,9 @@ def build(coll):
         person(kind, x + nudge[0], y + nudge[1], h, umb, s, **k)      # `nudge`: a step aside after his place was taken, so that the crowd drawn round it stays as it was
     # near stall queue: the Shot 05 trio, seen from the front three-quarter in Shot 06
     fixed("dark_pack", 2.90, 2.78, -44, "umb_plaid", 1.0, tilt=(-.16, .10), lift=-.03, hand=-1, grip=GRIP)
-    fixed("olive", 3.52, 3.09, -58, None, .97)
-    fixed("black_pack", 4.405, 3.46, -74, "umb_black", 1.02, tilt=(-.06, .16), lift=-.05, hand=-1, grip=(.168, .168))
+    # these two step closer to the counter without hiding behind each other: keeps the trio readable while opening the kerb-side wet paving reflections in Shots 05 and 06
+    fixed("olive", 3.52, 3.09, -58, None, .97, nudge=(.06, -.15))
+    fixed("black_pack", 4.405, 3.46, -74, "umb_black", 1.02, nudge=(.02, -.34), tilt=(-.06, .16), lift=-.05, hand=-1, grip=(.168, .168))
     AT_WORK = (((.16, .14, -.98), (.40, -.22, -.89)), ((.18, -.12, -.98), (.42, .24, -.87)))      # both forearms down behind the pots, busy: the sleeves end below the rims
     AT_WOK = (((.06, .13, -.99), (.36, -.56, -.75)), ((.40, -.26, -.88), (.80, .14, -.58)))      # the right one reaching over the wok, elbow out, the left one low across the apron: both sleeves end behind the pots and the waffle rack
     vms = {"near": vendor(5, (27, -9, 4), AT_WOK, shirt="shirt_work", lean=12, side=6.0, twist=-13.0, damp=True), "far": vendor(2, (21, -18, 4), AT_WORK, shirt="shirt_work", lean=9), "chestnut": vendor(3, (18, 10, -4), shirt="shirt_check")}
