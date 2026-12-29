@@ -4,7 +4,7 @@ import math, random
 import numpy as np
 from mathutils import Vector
 from core import world as W
-from core.geo import Geo, T, Rx, Ry, Rz, S, inst
+from core.geo import Geo, T, Rx, Ry, Rz, S, frame, inst
 from core.kit import Parts, place, sign
 from core.mats import M, printed
 from core.props import _load
@@ -126,15 +126,20 @@ def mackerel(g, m, L, bend=0.0):
     g.lathe([(.0135 * L, -.004 * L), (.0130 * L, .004 * L), (.0080 * L, .0068 * L)], M("eye_white"), 16, e); g.lathe([(.0082 * L, .0064 * L), (.0060 * L, .0080 * L), (.0001, .0086 * L)], M("iris"), 14, e)
 
 
-def foam(g, x, y, z, L, D, H, rz=0, label=None, lid=True, seed=0, tilt=0):
+def foam(g, x, y, z, L, D, H, rz=0, label=None, lid=True, seed=0, tilt=0, bed=0.0):
     """Expanded-polystyrene seafood box with proud lid, straps and stencil."""
-    # tilt props the back edge up so the catch faces the customer (local +Y is the low side)
+    # tilt props the back edge up so the catch faces the customer (local +Y is the low side); bed: how far above z the chock under it finds something to stand on
     m = T(x, y, z) @ Rz(rz) @ T(0, D / 2, 0) @ Rx(-tilt) @ T(0, -D / 2, 0)
     c = M("styrofoam")
     r = random.Random(seed)
     lm, lu = printed(label) if label else (None, None)
     if tilt:
-        g.box((0, -D / 2 + .05, -math.tan(math.radians(tilt)) * D * .45), (L * .8, .08, .06), M("wood_dark"), m, bev=.006)
+        co, ta = math.cos(math.radians(tilt)), math.tan(math.radians(tilt))      # a length of timber on edge, upright on the back rim of the crate, its top sawn to the slope of the box
+        under = lambda q: (D / 2 - q) * ta + .010 / co        # the underside of the box and a centimetre more: its rubbed arris comes down over the wood
+        c_, y1 = .004, D / 2 - D * co + .010
+        y2 = y1 + .045
+        P = [(y1 + c_, bed), (y2 - c_, bed), (y2, bed + c_), (y2, under(y2) - c_), (y2 - c_, under(y2 - c_)), (y1 + c_, under(y1 + c_)), (y1, under(y1) - c_), (y1, bed + c_)]
+        g.prism(P, L * .8, M("wood_dark"), T(x, y, z) @ Rz(rz) @ frame(Vector((-L * .4, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1)), Vector((1, 0, 0))))
     def eps(at, size, r0, r1, s_):
         """A block of beads that has been thrown about the market for years: arrises rubbed round, bites out of the rim."""
         for P, fl in Geo.worn_faces(at, size, seed * 7 + s_, r0, r1, .021):
@@ -462,7 +467,7 @@ def near_stall(coll, parts):
     foam(g, 1.76, 1.73, .305, .60, .40, .30, 88, "lobster_box", seed=2)
     foam(g, 1.75, 2.32, .640, .58, .40, .27, 86, "lobster_box", seed=7)
     crate(g, 1.94, 1.16, 0, .58, .40, .28, "crate_blue", 74)
-    foam(g, 1.94, 1.16, .285, .66, .46, .24, 72, "seafood_box", lid=False, seed=4, tilt=16)      # open catch on its crate, tipped to the walker
+    foam(g, 1.94, 1.16, .285, .66, .46, .24, 72, "seafood_box", lid=False, seed=4, tilt=16, bed=-.0055)      # open catch on its crate, tipped to the walker
     foam(g, 2.44, .78, 0, .56, .40, .32, 4, "lobster_box", seed=5); foam(g, 2.46, .78, .325, .54, .40, .30, -5, "seafood_box", seed=6)
     crate(g, 2.62, 1.24, 0, .52, .36, .28, "crate_green", 5); crate(g, 2.62, 1.24, .29, .52, .36, .28, "crate_red", -4); foam(g, 2.62, 1.24, .58, .54, .38, .28, 3, "lobster_box", seed=8)
     g.lathe([(.0001, .0), (.13, 0), (.155, .30), (.165, .30), (.165, .31), (.148, .31), (.125, .02)], M("bucket_red"), 26, T(4.72, 2.62, 0))

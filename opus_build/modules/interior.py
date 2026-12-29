@@ -818,7 +818,9 @@ def window_room(coll):
     g.cyl((x, y, zl + .16), (x, y, CL), .0036, M("cable"), 6); g.lathe([(.05, CL - .03), (.045, CL)], M("brass"), 20, T(x, y, 0))
     g.lathe([(.0001, .172), (.010, .170), (.013, .140), (.024, .134), (.026, .116), (.036, .110), (.052, .092), (.054, .084), (.050, .080)], M("brass_dull"), 32, T(x, y, zl)); d_ = geo(); d_.lathe([(.0001, -.056), (.020, -.058), (.022, -.062), (.020, -.066), (.012, -.072), (.009, -.082), (.004, -.088), (.0001, -.096)], M("brass_dull"), 32, T(x, y, zl))
     d_.obj("INT_nook_finial", coll, HM).visible_shadow = False      # a finial under the globe, small: the lamplight falls past it onto the blossom and the table
-    g.lathe([(.0001, -.030), (.022, -.022), (.029, .004), (.022, .032), (.012, .050)], M("lamp_core"), 20, T(x, y, zl))
+    lamp_ = geo(); lamp_.lathe([(.0001, -.030), (.022, -.022), (.029, .004), (.022, .032), (.012, .050)], M("lamp_core"), 20, T(x, y, zl))
+    o_nb = lamp_.obj("INT_nook_bulb", coll, HM)
+    o_nb.visible_shadow = o_nb.visible_diffuse = False        # L_nook_pendant sits in the middle of it: the lamp must not stand in its own light
     n = 168                                                  # fourteen-lobed blown globe, amber glass, squat as a pumpkin
     P = []
     for i in range(n):
