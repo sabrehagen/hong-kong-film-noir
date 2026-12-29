@@ -1,0 +1,59 @@
+name: Publish production archive
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'web/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/pages.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: web
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build:app
+      # Production stills, audio and motion proofs are not all present in Git.
+      - name: Restore the published media snapshot
+        env:
+          MEDIA_SHA256: cbee096c6e77117d43179f95ef160fbec7f69cfaaed81c07bec49162cdc010ce
+        run: |
+          curl -fL --retry 4 --retry-all-errors -o "$RUNNER_TEMP/media.tar.gz" \
+            "https://github.com/${GITHUB_REPOSITORY}/releases/download/v0.12-production-archive/production-archive-media.tar.gz"
+          echo "$MEDIA_SHA256  $RUNNER_TEMP/media.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/media.tar.gz" -C web/dist
+          test -s web/dist/media/archive.json
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: web/dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

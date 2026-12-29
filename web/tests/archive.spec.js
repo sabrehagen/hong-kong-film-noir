@@ -1,0 +1,136 @@
+import { test, expect } from '@playwright/test'
+import { existsSync } from 'node:fs'
+
+const button = (page, name) => page.getByRole('button', { name, exact: true })
+const choose = (page, name) => button(page, name).click()
+
+test('ten references open on the correct shot and first available round', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('.strip button')).toHaveCount(10)
+  await choose(page, 'View full image')
+  await page.keyboard.press('ArrowRight')
+  await expect(page.locator('dialog img')).toHaveAttribute('src', /ref-1.png/)
+  await page.keyboard.press('Escape')
+  await choose(page, 'Explore evolution')
+  await expect(page.getByLabel('Version A')).toHaveValue('-1')
+  await expect(page.getByLabel('Version B')).toHaveValue('0')
+  await page.goBack()
+  await choose(page, 'Living Room')
+  await choose(page, 'Explore evolution')
+  await expect(page.getByLabel('Select shot')).toHaveValue('6')
+  await expect(page.getByLabel('Version B')).toHaveValue('3')
+  await expect(button(page, 'Previous round B')).toBeDisabled()
+  await expect(page.locator('.side0.layer img')).toHaveAttribute('src', /ref-6.png/)
+})
+test('compare two rounds, drag, zoom, pan, change modes, step and replay', async ({ page }) => {
+  await page.goto('/')
+  await choose(page, 'Compare')
+  await expect(page.getByLabel('Version A')).toHaveValue('4')
+  await expect(page.getByLabel('Version B')).toHaveValue('10')
+  const { x, y, width, height } = await page.locator('.board').boundingBox()
+  await page.mouse.move(x + width / 2, y + height / 2)
+  await page.mouse.down()
+  await page.mouse.move(x + width / 4, y + height / 2)
+  await page.mouse.up()
+  expect(+(await page.locator('input').inputValue())).toBeCloseTo(25, 0)
+  await choose(page, 'Zoom in')
+  await page.mouse.move(x + width * 0.65, y + height / 2)
+  await page.mouse.down()
+  await page.mouse.move(x + width * 0.75, y + height / 2)
+  await page.mouse.up()
+  const transforms = await page
+    .locator('.layer img')
+    .evaluateAll((imgs) => imgs.map((i) => i.style.transform))
+  expect(transforms[0]).toEqual(transforms[1])
+  expect(transforms[0]).not.toContain('translate(0%')
+  await choose(page, 'Fullscreen')
+  await page.keyboard.press('Escape')
+  await choose(page, 'Split')
+  await expect(page.locator('.Split .layer')).toHaveCount(2)
+  await page.keyboard.press('Shift+ArrowRight')
+  await page.keyboard.press('ArrowLeft')
+  await expect(page.getByLabel('Version A')).toHaveValue('5')
+  await expect(page.getByLabel('Version B')).toHaveValue('9')
+  await choose(page, 'Single')
+  await expect(page.locator('.layer')).toHaveCount(1)
+  await choose(page, 'Play rounds')
+  await expect(page.getByLabel('Version B')).toHaveValue('10')
+  await choose(page, 'Pause')
+  await page.reload()
+  await expect(page.locator('.Single')).toBeVisible()
+  await expect(page.getByLabel('Version B')).toHaveValue('10')
+})
+test('journal, side quests and production studies', async ({ page }) => {
+  await page.goto('/')
+  await choose(page, 'Rounds')
+  await expect(page.locator('.chapter')).toHaveCount(21)
+  await page.locator('.chapter').nth(10).click()
+  await expect(page.locator('h1')).toHaveText('Neon on wet asphalt')
+  await choose(page, 'Next')
+  await expect(page.locator('h1')).toHaveText('Dinner for one')
+  await page.goBack()
+  await expect(page.locator('h1')).toHaveText('Neon on wet asphalt')
+  await page.getByText('Compare this shot').click()
+  await expect(page.getByLabel('Version A')).toHaveValue('9')
+  await choose(page, 'Side quests')
+  await page.locator('.tests').click()
+  await page.getByText('R10 · Colour test', { exact: false }).click()
+  await expect(page.locator('dialog img')).toHaveJSProperty('complete', true)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('dialog')).toHaveCount(0)
+})
+test('all archive links resolve to files and the ten shots stay aligned', async ({ request }) => {
+  const data = await (await request.get('/media/archive.json')).json()
+  expect(data.refs).toHaveLength(10)
+  for (const { r, shots } of data.rounds) expect(shots).toHaveLength(r < 3 ? 6 : 10)
+  for (const name of JSON.stringify(data).matchAll(/"(?:file|thumb|full)":"([^"]+)"/g))
+    expect(existsSync('web/public/media/' + name[1]), name[1]).toBe(true)
+})
+test('watch with sound, switch clips, audition takes and field recordings', async ({
+  page,
+  request,
+}) => {
+  const data = await (await request.get('/media/archive.json')).json()
+  test.skip(!data.movies.length || !data.audio.length, 'Production media absent')
+  await page.goto('/')
+  await choose(page, 'Watch film')
+  await page.waitForFunction(
+    () =>
+      document.querySelector('video')?.currentTime > 0.3 &&
+      document.querySelector('audio')?.currentTime > 0.1,
+  )
+  await page.locator('video').evaluate((v) => (v.currentTime = 22))
+  await page.waitForFunction(() => document.querySelector('audio').currentTime > 21)
+  await choose(page, 'R04 · Doorway')
+  await expect(page.locator('audio')).toHaveCount(0)
+  await choose(page, 'Close')
+  await choose(page, 'Audio')
+  await page.locator('audio').evaluate((a) => {
+    a.currentTime = 12
+  })
+  await page.locator('.tracks button').nth(1).click()
+  await page.waitForFunction(() => document.querySelector('audio')?.currentTime > 12.1)
+  await choose(page, 'Local takes')
+  await page.locator('.tracks button').first().click()
+  await page.waitForFunction(
+    () =>
+      document.querySelector('audio')?.currentTime > 0 &&
+      document.querySelector('audio').currentTime < 4,
+  )
+  await choose(page, 'Field recordings')
+  await page.locator('.tracks button').first().click()
+  await expect(page.locator('audio')).toHaveAttribute('src', /cc0_library/)
+})
+test('mobile layouts keep navigation, active shots and rounds visible', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto('/')
+  await choose(page, 'Doorway Threshold')
+  await expect(button(page, 'Doorway Threshold')).toBeInViewport()
+  await choose(page, 'Explore evolution')
+  await page.getByLabel('Version B').selectOption('19')
+  await expect(button(page, 'Show Round 19')).toBeInViewport()
+  for (const name of ['Compare', 'Hero shots', 'Rounds', 'Side quests', 'Audio']) {
+    await choose(page, name)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+  }
+})

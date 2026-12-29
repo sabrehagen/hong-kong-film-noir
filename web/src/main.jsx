@@ -1,0 +1,377 @@
+import React, { useEffect, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import {
+  Columns2,
+  FolderOpen,
+  Play,
+  ArrowUpRight,
+  ChevronRight,
+  ChevronLeft,
+  NotebookText,
+  Film,
+} from 'lucide-react'
+import '@fontsource/bebas-neue/latin-400.css'
+import '@fontsource/ibm-plex-mono/latin-500.css'
+import '@fontsource-variable/dm-sans'
+import '@fontsource-variable/newsreader'
+import './style.css'
+import Hero, { details } from './Hero'
+import Compare from './Compare'
+import { Gallery, Quest, Audio, FilmPlayer, Modal, Wave } from './Library'
+import { chapters, quests, shots, pad, media } from './story'
+
+const nav = ['Hero shots', 'Compare', 'Rounds', 'Side quests', 'Audio']
+const query = new URLSearchParams(location.search)
+function App({ archive }) {
+  const { rounds, audio, movies } = archive
+  const find = (r) => rounds.find((item) => item.r === r)
+  const [page, setPage] = useState(
+    nav.find((n) => n === query.get('page')) ?? (query.has('shot') ? 'Compare' : 'Hero shots'),
+  )
+  const [hero, setHero] = useState(shots[+query.get('hero') - 1] ? +query.get('hero') - 1 : 0)
+  const [shot, setShot] = useState(shots[+query.get('shot') - 1] ? +query.get('shot') - 1 : 4)
+  const [pair, setPair] = useState(() =>
+    ['a', 'b'].map((key, i) => {
+      const r = parseInt(query.get(key))
+      return (r === -1 && i === 0) || find(r)?.shots[shot] ? r : [4, 10][i]
+    }),
+  )
+  const [mode, setMode] = useState(
+    ['Single', 'Split'].includes(query.get('view')) ? query.get('view') : 'Wipe',
+  )
+  const [dialog, open] = useState(null)
+  const [quest, setQuest] = useState(quests.find((q) => q.id === query.get('quest')))
+  const [chapter, setChapter] = useState(query.has('round') ? +query.get('round') : undefined)
+  const [group, setGroup] = useState(query.get('group'))
+  useEffect(() => {
+    const params = new URLSearchParams()
+    if (page === 'Compare') {
+      params.set('shot', shot + 1)
+      params.set('a', pair[0])
+      params.set('b', pair[1])
+      params.set('view', mode)
+    } else if (page === 'Hero shots') {
+      if (hero) params.set('hero', hero + 1)
+    } else {
+      params.set('page', page)
+      if (quest) params.set('quest', quest.id)
+      if (chapter != null) params.set('round', chapter)
+      if (group) params.set('group', group)
+    }
+    history.replaceState(
+      { page, hero, shot, pair, mode, chapter, quest: quest?.id, group },
+      '',
+      location.pathname + (params.size ? '?' + params : ''),
+    )
+  }, [page, hero, shot, pair, mode, chapter, quest, group])
+  useEffect(() => {
+    function restore({ state }) {
+      if (!state?.page) return
+      setPage(state.page)
+      setHero(state.hero)
+      setShot(state.shot)
+      setPair(state.pair)
+      setMode(state.mode)
+      setChapter(state.chapter)
+      setQuest(quests.find((q) => q.id === state.quest))
+      setGroup(state.group)
+      open(null)
+    }
+    window.addEventListener('popstate', restore)
+    return () => window.removeEventListener('popstate', restore)
+  }, [])
+  function go(to, detail) {
+    if (page !== to || quest || chapter != null || detail) history.pushState(history.state, '')
+    setQuest(to === 'Side quests' ? detail : undefined)
+    setChapter(to === 'Rounds' ? detail : undefined)
+    setGroup(to === 'Audio' ? detail : undefined)
+    setPage(to)
+    open(null)
+    window.scrollTo(0, 0)
+  }
+  function compare(r, i) {
+    const valid = rounds.filter((row) => row.shots[i])
+    const j = valid.findIndex((row) => row.r === r)
+    if (j < 0) return
+    setPair([valid[j - 1]?.r ?? -1, r])
+    setShot(i)
+    setMode('Wipe')
+    go('Compare')
+  }
+  function evolve(r) {
+    setShot(hero)
+    setPair([-1, r])
+    setMode('Wipe')
+    go('Compare')
+  }
+  const read = (r) => go('Rounds', r)
+  const explore = (q) => go('Side quests', q)
+  const watch = (movie) => open({ movie, kind: 'film' })
+  const enlarge = (items, index) => open({ items, index })
+  const current = chapters[chapter]
+  const row = find(chapter)
+  const questCard = (q) => {
+    const still = find(q.id === 'tests' ? 10 : q.rounds.find((r) => find(r)))?.shots[q.shot]
+    return (
+      <button className={'quest-card ' + q.id} key={q.id} onClick={() => explore(q)}>
+        <div className="cover">
+          {q.id === 'voice' ? <Wave peaks={archive.wave} /> : <img src={media(still.thumb)} alt="" />}
+        </div>
+        <span>
+          <small>{q.category}</small>
+          <strong>{q.title}</strong>
+        </span>
+        <ChevronRight size={17} />
+      </button>
+    )
+  }
+  return (
+    <>
+      <header>
+        <div className="wrap bar">
+          <button className="brand" onClick={() => go('Hero shots')}>
+            <img src="./seal.svg" alt="香港黑夜" />
+            <span>
+              Hong Kong Film Noir<small>Production Archive</small>
+            </span>
+          </button>
+          <nav>
+            {nav.map((name) => (
+              <button
+                key={name}
+                aria-current={page === name ? 'page' : undefined}
+                onClick={() => go(name)}
+              >
+                {name}
+              </button>
+            ))}
+          </nav>
+          <button className="watch" onClick={() => watch(movies.find((m) => m.title === 'Full film'))}>
+            <Play size={14} fill="currentColor" /> Watch film
+          </button>
+        </div>
+      </header>
+      <main className={page === 'Hero shots' ? 'landing' : 'wrap'}>
+        {page === 'Hero shots' && (
+          <Hero
+            {...{ archive, find, enlarge, evolve }}
+            active={hero}
+            select={setHero}
+            blocked={!!dialog}
+          />
+        )}
+        {page === 'Compare' && (
+          <div className="workspace">
+            <Compare
+              {...{ rounds, find, shot, setShot, enlarge, pair, setPair, mode, setMode }}
+              refs={archive.refs}
+              blocked={!!dialog}
+            />
+            <aside>
+              <div className="section-head">
+                <NotebookText size={17} />
+                Production notes
+              </div>
+              {(mode === 'Single' ? [1] : [0, 1]).map((i) => {
+                if (pair[i] === -1)
+                  return (
+                    <button
+                      className="note side0"
+                      key={i}
+                      onClick={() => {
+                        setHero(shot)
+                        go('Hero shots')
+                      }}
+                    >
+                      <span className="note-top">
+                        <b className="letter">A</b>Reference
+                        <ArrowUpRight size={17} />
+                      </span>
+                      <h2>{shots[shot]}</h2>
+                      <p>{details[shot]}</p>
+                    </button>
+                  )
+                const n = chapters[pair[i]]
+                return (
+                  <button className={'note side' + i} key={i} onClick={() => read(n.r)}>
+                    <span className="note-top">
+                      <b className="letter">{'AB'[i]}</b>Round {pad(n.r)}
+                      <time>{n.day} Dec 2026</time>
+                      <ArrowUpRight size={17} />
+                    </span>
+                    <h2>{n.title}</h2>
+                    <p>{n.summary}</p>
+                  </button>
+                )
+              })}
+              <div className="section-head related">
+                <FolderOpen size={17} />
+                Side quests
+                <button className="link" onClick={() => explore()}>
+                  View all <ArrowUpRight size={14} />
+                </button>
+              </div>
+              <div className="quick">
+                {[...quests]
+                  .sort((a, b) => {
+                    const weight = (q) =>
+                      Number(q.rounds.includes(pair[1])) +
+                      Number(mode !== 'Single' && q.rounds.includes(pair[0])) +
+                      (q.shot === shot ? 0.5 : 0)
+                    return weight(b) - weight(a)
+                  })
+                  .slice(0, 3)
+                  .map(questCard)}
+              </div>
+            </aside>
+          </div>
+        )}
+        {page === 'Rounds' && !current && (
+          <article>
+            <small>Production journal · December 2026</small>
+            <h1>Rounds</h1>
+            <p>
+              One minute in Mong Kok, built in Blender. Follow the walk from a warm apartment to a
+              rain-soaked street and back, one revision at a time.
+            </p>
+            <button className="origin" onClick={() => explore(quests.at(-1))}>
+              <Film />
+              Before Round 00 · Concepts and early builds <ArrowUpRight size={16} />
+            </button>
+            <div className="grid">
+              {chapters.map((n) => (
+                <button className="chapter" key={n.r} onClick={() => read(n.r)}>
+                  {find(n.r) && <img loading="lazy" alt="" src={media(find(n.r).shots[n.shot].thumb)} />}
+                  <small>
+                    Round {pad(n.r)} · {n.day} Dec{' '}
+                    {n.r === 15 ? '· Diagnostic' : n.r === 20 ? '· Motion proof' : ''}
+                  </small>
+                  <h2>{n.title}</h2>
+                  <p>{n.summary}</p>
+                </button>
+              ))}
+            </div>
+          </article>
+        )}
+        {page === 'Rounds' && current && (
+          <article>
+            <div className="step">
+              <button onClick={() => read()}>
+                <ChevronLeft />
+                All rounds
+              </button>
+              <button onClick={() => read(chapter - 1)} disabled={!chapter}>
+                <ChevronLeft />
+                Previous
+              </button>
+              <button onClick={() => read(chapter + 1)} disabled={chapter === 20}>
+                Next
+                <ChevronRight />
+              </button>
+            </div>
+            <div className="feature">
+              {row && (
+                <button onClick={() => compare(chapter, current.shot)}>
+                  <img src={media(row.shots[current.shot].full)} alt={shots[current.shot]} />
+                  <span className="watch">
+                    <Columns2 size={16} />
+                    Compare this shot
+                  </span>
+                </button>
+              )}
+              <div>
+                <small>
+                  Round {pad(chapter)} · {current.day} Dec 2026
+                </small>
+                <h1>{current.title}</h1>
+                <p>{current.summary}</p>
+                <p>{current.story}</p>
+                {current.visual && (
+                  <p className="score">
+                    Visual {current.visual.toFixed(2)} / 10　 Technical {current.technical.toFixed(2)} /
+                    10
+                  </p>
+                )}
+                {row?.stats && (
+                  <div className="stats">
+                    {Object.entries(row.stats)
+                      .filter(([, v]) => v != null)
+                      .map(([k, v]) => (
+                        <span key={k}>
+                          {v.toLocaleString('en-US')} {k}
+                        </span>
+                      ))}
+                  </div>
+                )}
+              </div>
+            </div>
+            {row && (
+              <>
+                <h2>Camera views</h2>
+                <div className="grid smallgrid">
+                  {row.shots.map((s, i) => (
+                    <button key={i} onClick={() => compare(chapter, i)}>
+                      <img src={media(s.thumb)} alt="" />
+                      {shots[i]} <Columns2 size={14} />
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+            {!row && <p>This checkout has production notes only for this round.</p>}
+            <Gallery title="From the cutting room" items={row?.extras} enlarge={enlarge} />
+            {movies.some((m) => m.r === chapter) && (
+              <>
+                <h2>Motion tests</h2>
+                {movies
+                  .filter((m) => m.r === chapter)
+                  .map((m) => (
+                    <button className="watch" key={m.file} onClick={() => watch(m)}>
+                      <Play size={14} />
+                      {m.title}
+                    </button>
+                  ))}
+              </>
+            )}
+            <h2>Related side quests</h2>
+            <div className="quick">
+              {quests.filter((q) => q.rounds.includes(chapter)).map(questCard)}
+            </div>
+          </article>
+        )}
+        {page === 'Side quests' && !quest && (
+          <article>
+            <small>Behind the scenes</small>
+            <h1>Side quests</h1>
+            <p>
+              Trace a single detail across rounds, from the shape of a wheel arch to the grain in a night
+              exposure.
+            </p>
+            <div className="quest-grid">{quests.map(questCard)}</div>
+          </article>
+        )}
+        {page === 'Side quests' && quest && (
+          <Quest
+            {...{ quest, explore, archive, find, compare, read, enlarge, watch }}
+            audio={(category) => go('Audio', category)}
+          />
+        )}
+        {page === 'Audio' && <Audio initialGroup={group} tracks={audio} wave={archive.wave} />}
+      </main>
+      {dialog && (
+        <Modal close={() => open(null)}>
+          {dialog.kind === 'film' ? (
+            <FilmPlayer movie={dialog.movie} movies={movies} mix={audio.find((t) => t.approved)} />
+          ) : (
+            <Gallery enlarged items={dialog.items} start={dialog.index} />
+          )}
+        </Modal>
+      )}
+    </>
+  )
+}
+const root = createRoot(document.querySelector('#root'))
+fetch(media('archive.json'))
+  .then((r) => r.json())
+  .then((archive) => root.render(<App archive={archive} />))
+  .catch(() => root.render(<p>Archive unavailable. Run npm run media and refresh this page.</p>))

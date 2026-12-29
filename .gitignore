@@ -60,3 +60,8 @@ __pycache__/
 
 # Intermediate visual-hill-climb evidence packs & round diffs
 fidelity/rounds/
+
+# Production archive web app
+/node_modules/
+/test-results/
+/playwright-report/

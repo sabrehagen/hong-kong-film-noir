@@ -161,6 +161,8 @@ Human-eye review caught structural realism gaps that aggregate metrics masked:
 
 ## Video releases
 
+[The production archive](https://jacksondelahunt.com/hong-kong-film-noir/) uses the [v0.12 media snapshot](https://github.com/sabrehagen/hong-kong-film-noir/releases/tag/v0.12-production-archive). It contains ten generated references, 198 comparison frames across R0–R20, production studies, 83 recordings and nine motion proofs. The R20 images in this edition come from the 480p proof at `056b98e`.
+
 Full 60-second H.264 renders and motion-QA clips are available in [GitHub Releases](https://github.com/sabrehagen/hong-kong-film-noir/releases):
 
 | Release Tag | Stage / Milestone | Format & Duration | Included H.264 Assets |
