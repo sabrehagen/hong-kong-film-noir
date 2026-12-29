@@ -922,8 +922,8 @@ def build(coll):
     # near stall queue: the Shot 05 trio, seen from the front three-quarter in Shot 06
     fixed("dark_pack", 2.90, 2.78, -44, "umb_plaid", 1.0, tilt=(-.16, .10), lift=-.03, hand=-1, grip=GRIP)
     # these two step closer to the counter without hiding behind each other: keeps the trio readable while opening the kerb-side wet paving reflections in Shots 05 and 06
-    fixed("olive", 3.52, 3.09, -58, None, .97, nudge=(.06, -.15))
-    fixed("black_pack", 4.405, 3.46, -74, "umb_black", 1.02, nudge=(-.06, -.26), tilt=(-.06, .16), lift=-.05, hand=-1, grip=(.168, .168))
+    fixed("olive", 3.52, 3.09, -58, None, .97, nudge=(.02, -.14))
+    fixed("black_pack", 4.405, 3.46, -74, "umb_black", 1.02, nudge=(.00, -.14), tilt=(-.06, .16), lift=-.05, hand=-1, grip=(.168, .168))
     AT_WORK = (((.16, .14, -.98), (.40, -.22, -.89)), ((.18, -.12, -.98), (.42, .24, -.87)))      # both forearms down behind the pots, busy: the sleeves end below the rims
     AT_WOK = (((.06, .13, -.99), (.36, -.56, -.75)), ((.40, -.26, -.88), (.80, .14, -.58)))      # the right one reaching over the wok, elbow out, the left one low across the apron: both sleeves end behind the pots and the waffle rack
     vms = {"near": vendor(5, (27, -9, 4), AT_WOK, shirt="shirt_work", lean=12, side=6.0, twist=-13.0, damp=True), "far": vendor(2, (21, -18, 4), AT_WORK, shirt="shirt_work", lean=9), "chestnut": vendor(3, (18, 10, -4), shirt="shirt_check")}
