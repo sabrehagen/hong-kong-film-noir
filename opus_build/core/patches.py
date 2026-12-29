@@ -22,6 +22,8 @@ def expected(s, n=500):
     M = np.array(cam.matrix_world.normalized())
     w, h = s.render.resolution_x * s.render.resolution_percentage // 100, s.render.resolution_y * s.render.resolution_percentage // 100
     f = cam.data.lens / cam.data.sensor_width * w
+    cur = s.frame_current
+    sh = s.render.motion_blur_shutter * .5 if s.render.use_motion_blur else 0.0
     out, eye = {}, Vector(M[:3, 3])
     for name in DICED:
         o = s.objects.get(name)
@@ -30,12 +32,26 @@ def expected(s, n=500):
         me, X = o.data, np.array(o.evaluated_get(dg).matrix_world)
         c, k = np.empty(len(me.polygons) * 3, np.float32), np.empty(len(me.polygons) * 3, np.float32)
         me.polygons.foreach_get("center", c); me.polygons.foreach_get("normal", k)
-        p = c.reshape(-1, 3) @ X[:3, :3].T + X[:3, 3]
+        c3 = c.reshape(-1, 3)
+        p = c3 @ X[:3, :3].T + X[:3, 3]
         k = k.reshape(-1, 3) @ X[:3, :3].T
         q = (p - M[:3, 3]) @ M[:3, :3]
         z = np.maximum(-q[:, 2], 1e-6)
         x, y = w / 2 + q[:, 0] / z * f - cam.data.shift_x * w, h / 2 - q[:, 1] / z * f + cam.data.shift_y * w
-        ok = np.nonzero((-q[:, 2] > .05) & (-q[:, 2] < 25) & (x > 3) & (x < w - 3) & (y > 3) & (y < h - 3) & (((M[:3, 3] - p) * k).sum(1) > 0))[0]
+        vis = ((M[:3, 3] - p) * k).sum(1) > 0
+        if sh > 0 and o.parent is not None:                   # a swinging door leaf moves many pixels across the shutter and turns edge-on: static +/-1 px index probes cannot match its motion-blurred depth
+            s.frame_set(cur, subframe=sh)
+            X2 = np.array(o.evaluated_get(s.view_layers[0].depsgraph).matrix_world)
+            s.frame_set(cur)
+            dg = s.view_layers[0].depsgraph
+            if not np.allclose(X2, X, atol=1e-5):
+                p2 = c3 @ X2[:3, :3].T + X2[:3, 3]
+                q2 = (p2 - M[:3, 3]) @ M[:3, :3]
+                z2 = np.maximum(-q2[:, 2], 1e-6)
+                x2, y2 = w / 2 + q2[:, 0] / z2 * f - cam.data.shift_x * w, h / 2 - q2[:, 1] / z2 * f + cam.data.shift_y * w
+                cos = ((M[:3, 3] - p) * k).sum(1) / np.maximum(np.linalg.norm(M[:3, 3] - p, axis=1) * np.linalg.norm(k, axis=1), 1e-8)
+                vis &= (cos > .24) & (np.hypot(x2 - x, y2 - y) <= 2.5)
+        ok = np.nonzero((-q[:, 2] > .05) & (-q[:, 2] < 25) & (x > 3) & (x < w - 3) & (y > 3) & (y < h - 3) & vis)[0]
         rows = []
         for i in np.random.default_rng(7).permutation(ok)[:n]:
             d, o_ = (Vector(p[i]) - eye).normalized(), eye
