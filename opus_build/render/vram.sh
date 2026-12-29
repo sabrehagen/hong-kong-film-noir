@@ -12,7 +12,7 @@ claim() {                                                     # reserve the card
   if [ -n "${VRAM_TTL:-}" ] && [ "$VRAM_TTL" != "0" ] && [ "$VRAM_TTL" != "none" ]; then ttl_args=(--ttl "$VRAM_TTL"); fi
   TOKEN="blender hk-$(hostname -s)-$$-$(date +%s)-$(od -An -N6 -tx1 /dev/urandom | tr -d ' \n')"      # ours and nobody else's: llmctl hangs up after ten minutes, the gateway may still grant the request later, and by this name we know it
   for n in 1 2 3 4 5 6 7 8; do                                # the gateway may be restarting
-    out=$(llmctl gpu reserve --reason "$TOKEN" "${ttl_args[@]}" --gpus "$(echo $GPUS | tr ' ' ,)" --json 2>&1) || true
+    out=$(llmctl gpu reserve --force --nest --reason "$TOKEN" "${ttl_args[@]}" --gpus "$(echo $GPUS | tr ' ' ,)" --json 2>&1) || true
     RES=$(ours)
     [ -n "$RES" ] && { export HK_RESERVED=$RES; echo "[vram] GPU $GPUS reserved ($RES, ttl=${VRAM_TTL:-none}s, $TOKEN), models unloaded" >&2; return 0; }
     echo "[vram] no reservation yet: $(echo "$out" | tail -n 1 | cut -c1-160)" >&2; sleep 20
