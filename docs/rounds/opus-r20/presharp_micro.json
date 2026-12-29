@@ -1,0 +1,58 @@
+{
+ "below_target": [
+  "1 Wall behind neon",
+  "10 Broken brick by the door",
+  "12 Dining nook",
+  "4 Pavers and kerb",
+  "5 Hawker, steam, capes",
+  "7 Coffee table",
+  "9 Wallpaper, wired door glass",
+  "f0744_dev",
+  "f1060_dev",
+  "f1260_dev",
+  "i01_living",
+  "i02_kitchenette",
+  "i03_hallway",
+  "i04_threshold"
+ ],
+ "exr": {
+  "f0078.exr": "ac1cd19e70dbd18ac5b7b2aea1e5c61f8f96b23b16133fcfd3bad94f712eb2de",
+  "f0355.exr": "3f8049d83b1d27cbb8fa5f3028cfe602f86ad430c0d479f87d343e6e9c4ac569",
+  "f0420.exr": "c9cdafa8b806207d28d5cc6e950478e8f8f5591efd8d0a187619995aaf17b923",
+  "f0470.exr": "2d468224fe23a34ba84b39f87462e79cf2048c392ab89ed32ed3e22b90eb6eaa",
+  "f0540.exr": "13957d9a3b1fa311e9ee109ae9db491cb4224b31ffb9315f1bceca6ca8199de4",
+  "f0744.exr": "7da2d601c49cf8cb2c228cbe35bb457270f2381cc663931ca3126eb7438866d9",
+  "f0906.exr": "4981698b21b304108b767824d657d8e3a2108e458537a6c1f6a6c69ed18ec44f",
+  "f1060.exr": "a8e142f6343df8cd34eae744c292ba80fbce73bc0182d7a535a41cd5c23cba1f",
+  "f1150.exr": "4b283ce3012e5943f514c03a301e169249d25290db50c16f23714f3fbe121ac6",
+  "f1260.exr": "011499e594f35632620b071645c1b8b728e35934f9068ff21c8da5b03fc70d74"
+ },
+ "frames": {
+  "f0540_dev": 0.939,
+  "f0744_dev": 0.841,
+  "f0906_dev": 0.891,
+  "f1060_dev": 0.797,
+  "f1150_dev": 0.967,
+  "f1260_dev": 0.774,
+  "i01_living": 0.726,
+  "i02_kitchenette": 0.748,
+  "i03_hallway": 0.792,
+  "i04_threshold": 0.856
+ },
+ "grade": "21bfb2bb7883568675ffd71364d1e683344c4d1067249b6fec97fb4dddf41898",
+ "surfaces": {
+  "1 Wall behind neon": 0.859,
+  "10 Broken brick by the door": 0.727,
+  "11 Taxi nose and plate": 0.914,
+  "12 Dining nook": 0.572,
+  "2 Sign black backing": 1.168,
+  "3 Pants and boots": 0.964,
+  "4 Pavers and kerb": 0.819,
+  "5 Hawker, steam, capes": 0.767,
+  "6 Street canyon": 0.901,
+  "7 Coffee table": 0.7,
+  "8 Kitchen benchtop": 1.051,
+  "9 Wallpaper, wired door glass": 0.731
+ },
+ "target": 0.88
+}

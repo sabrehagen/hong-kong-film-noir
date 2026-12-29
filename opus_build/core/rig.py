@@ -45,18 +45,18 @@ LIGHTS = [
     ("neon_seafood", "AREA", (1.98, 11.62, 4.36), (.6, 8.2, 0), 46, (1, .045, .030), (3.6, .9), dict(spread=165, diffuse_only=True)),
     ("neon_mingwah", "AREA", D(.38, .42, 3.10), D(.36, .0, 3.16), 2.0, (1, .012, .008), (.80, .24), dict(spread=128)),      # what the sign throws back on the wet tiles behind its bracket, wide enough to die away down the wall instead of stopping at a line. It hangs behind the board, square to the wall and clear of the slanting case, and over the lintel: nothing of it reaches the cheek of the porch or the doorway
     # #408
-    ("goose", "POINT", D(.68, .36, 2.254), None, 42, (1, .47, .145), .05, {}),      # in its gooseneck shade over the brass 408, beside the door
+    ("goose", "POINT", D(.68, .36, 2.254), None, 36, (1, .47, .145), .05, dict(glass="HOME_gooseneck_bulb")),      # in its gooseneck shade over the brass 408, beside the door: it burns round its own lamp glass
     ("lantern", "POINT", D(.22, -.12, 2.32), None, 10, TUNG, .05, {}),      # caged lamp on the right cheek of the porch
     # inside #408: every lamp has its fixture in modules/interior.py
     ("foyer_sconce", "POINT", H(W.HALL_X[1] - .225, 1.81, 1.605), None, 14, (1, .57, .235), .105, {}),
-    ("foyer_bowl", "POINT", H(.36, 1.95, 2.16), None, 56, (1, .575, .215), .11, {}),
+    ("foyer_bowl", "POINT", H(.36, 1.95, 2.16), None, 44, (1, .575, .215), .11, {}),      # it lights the papered wall that Shot 06 sees through the open door: no more of it than i03 needs
     ("rear_bowl", "POINT", H(.90, 5.20, 2.40), None, 100, (1, .58, .235), .08, {}),
     ("kitchen_strip", "AREA", H(W.REAR[0] + .270, 4.43, 1.643), H(W.REAR[0] + .235, 4.43, 0), 40, (1, .60, .24), (.05, 1.18), dict(spread=165)),
     ("living_sconce", "POINT", H(4.80, 3.345, 1.585), None, 34, (1, .56, .215), .035, {}),
     ("lamp_window", "POINT", H(1.90, .56, 1.34), None, 135, (1, .56, .215), .06, {}),
     ("lamp_chair", "POINT", H(3.88, .52, 1.12), None, 38, (1, .56, .215), .06, {}),
     ("living_bowl", "POINT", H(3.25, 1.95, 2.40), None, 110, (1, .60, .25), .10, {}),
-    ("nook_pendant", "POINT", H(6.57, 3.08, 1.585), None, 38, (1, .56, .215), .035, {}),      # the bulb inside its fluted amber globe: it washes the back wall, the painting and the chairs as much as the table
+    ("nook_pendant", "POINT", H(6.57, 3.08, 1.585), None, 13, (1, .56, .215), .035, dict(glass="INT_nook_bulb")),      # the bulb inside its fluted amber globe: unshadowed & diffuse-invisible so direct/MIS light washes cleanly without noise or blowout
     ("nook_spot", "SPOT", H(6.57, 3.08, 1.37), H(6.57, 3.08, 0), 14, (1, .56, .215), .035, dict(cone=125, blend=1.0)),      # and what falls out of the open mouth of the globe, straight down on the table: a hand below the bulb, over the blossom
     ("nook_picture", "AREA", H(7.205, 3.315, 1.672), H(6.20, 3.06, 1.02), 2.2, (1, .60, .26), (.05, .34), dict(spread=118)),      # the brass lamp over the painting: a rim on the blossom, the chair backs and the table
     # traffic
@@ -72,7 +72,7 @@ LIGHTS = [
     ("sky_fill_0", "AREA", (0, 7.2, 17), (0, 7.2, 0), 640, (.58, .79, 1.0), (18, 6), dict(diffuse_only=True)),
     ("sky_fill_1", "AREA", (22, 7.2, 17), (22, 7.2, 0), 760, (.62, .80, 1.0), (20, 6), dict(diffuse_only=True)),
     ("sky_fill_2", "AREA", (50, 7.2, 17), (50, 7.2, 0), 1150, (.66, .82, 1.0), (24, 6), dict(diffuse_only=True)),
-    ("facade_far", "AREA", (3.8, 4.6, 7.65), (3.8, 14.0, 5.8), 470, (1, .66, .40), (26.0, 2.0), dict(diffuse_only=True, spread=78)),      # long enough to take in the storeys over the cafe (x -9..-3) as well as the dispensary's
+    ("facade_far", "AREA", (3.8, 4.6, 7.65), (3.8, 14.0, 7.0), 560, (1, .66, .40), (26.0, 2.0), dict(diffuse_only=True, spread=78)),      # aimed at the masonry over the signs (z 8.5 to 12), which Shot 03 looks up at; long enough to take in the storeys over the cafe (x -9..-3) as well as the dispensary's
     ("facade_near", "AREA", (-3.2, 4.6, 4.8), (-2.3, -.4, .70), 42, (1, .58, .30), (3.2, 1.4), dict(diffuse_only=True, spread=48)),      # focused on the spalled brick under #408's window (x -2.8..-1.6): clear of the doorway, and little of it on the mosaic round about
 ]
 
@@ -122,6 +122,9 @@ def lights(scene):
             L.spread = math.radians(ex.get("spread", 150))
         else:
             L.shadow_soft_size = size
+        if "glass" in ex:                                     # a lamp glass that casts no shadow can still stop the rays bounced towards the lamp (visible_diffuse), and with them two thirds of its light on the wall: then the lamp is only aimed at, which is as bright and noisier
+            q = bpy.data.objects.get(ex["glass"])
+            L.cycles.use_multiple_importance_sampling = q is not None and not q.visible_diffuse
         if kind == "SPOT":
             L.spot_size, L.spot_blend = math.radians(ex["cone"]), ex.get("blend", .65)
         o = bpy.data.objects.new("L_" + name, L)

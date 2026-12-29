@@ -48,7 +48,7 @@ def turned(im, g, f):
     d = RAYS @ VIEW[f - 1] @ VIEW[g - 1].T
     z = np.maximum(d[:, 2], 1e-3)
     u, v = d[:, 0] / z * _fx + GW / 2 - .5, GH / 2 - .5 - d[:, 1] / z * _fx
-    return cv2.remap(im, u.astype(np.float32).reshape(GH, GW), v.astype(np.float32).reshape(GH, GW), cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=VOID)
+    return cv2.remap(im, u.astype(np.float32).reshape(GH, GW), v.astype(np.float32).reshape(GH, GW), cv2.INTER_CUBIC, borderMode=cv2.BORDER_CONSTANT, borderValue=VOID)      # cubic avoids bilinear highlight bleed into dark medians on the -4/6 neighbours
 
 
 def blip(S, i, first):

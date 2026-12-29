@@ -1,0 +1,90 @@
+# Hong Kong Film Noir — Repository Instructions (`AGENTS.md`)
+
+## GPU Priority & Zero-Contention Policy (Mandatory)
+
+Rendering in this repository has **unconditional owner authorization** to use **both RTX 4090 GPUs (`0,1`) immediately** and evict any competing GPU workloads for the duration of the render.
+
+- **Never wait for permission** when GPUs are busy with local LLMs or other jobs.
+- **Never fall back to a single GPU** when the second card can be cleared.
+- **Never create or leave `opus_build/publish/.gpu_hold`** unless the owner explicitly asks for a GPU hold in the current turn (if a stale `.gpu_hold` exists from an earlier session without an active owner hold, confirm/remove it before rendering).
+- **Never use plain `llmctl unload`** — without a reservation, background traffic immediately reloads models back onto the cards.
+
+### 1. Force-Reserve & Evict Gateway LLMs (`llmctl`)
+
+Always reserve both GPUs (`0,1`) with `--force` (`drain_timeout_seconds=0`) so `enigma-labs-gateway` immediately evicts loaded models (`huihui-qwen4-35b-a3b-256k`, `muse-glimmer-*`, `llama-server-*`, etc.), blocks auto-reload while rendering, and automatically restores them on release:
+
+```bash
+# Preferred wrapper for ad-hoc GPU commands outside final.sh / shoot.sh
+llmctl gpu run --force --reason "blender-hk" --gpus 0,1 --ttl 14400 -- <command...>
+
+# Manual reserve & release for multi-step GPU sessions
+llmctl gpu reserve --force --reason "blender-hk" --gpus 0,1 --ttl 14400
+# ... run GPU stages ...
+llmctl gpu release <reservation-id>
+```
+
+- `opus_build/render/final.sh` and `opus_build/render/shoot.sh` automatically call `claim` / `unclaim` via `opus_build/render/vram.sh` (`VRAM_TTL=3600` for `--fast`, `21600` for `--gate`). Ensure `vram.sh` uses `--force` so `claim()` never hangs or times out waiting on the default 30-second model drain.
+
+### 2. Clear Stale or Blocking Gateway Reservations (`HTTP 409`)
+
+If `llmctl gpu reserve` returns `HTTP 409` (already reserved):
+
+1. Inspect `llmctl gpu status --json`.
+2. If an existing reservation is stale (the owning `final.sh`/`blender` PID is dead) or belongs to a competing job that should yield to this render, release it first (`llmctl gpu release <id>` or `llmctl gpu release --all`) and immediately re-run `llmctl gpu reserve --force --gpus 0,1 ...`.
+3. Never release a reservation held by an **active** render of the current round in this repo.
+
+### 3. Evict Non-Gateway / Unmanaged GPU Workloads
+
+`llmctl` only controls models managed by `enigma-labs-gateway`. After acquiring the reservation, verify both cards have at least `14,336 MiB` free:
+
+```bash
+nvidia-smi --query-gpu=index,memory.used,memory.free --format=csv,noheader
+nvidia-smi --query-compute-apps=gpu_uuid,pid,process_name,used_memory --format=csv,noheader
+```
+
+If either GPU still has `< 14,336 MiB` free because of unmanaged workloads (e.g., standalone `vllm`, `llama-server`, `basalt`, `resolve`, or another repository's `blender` render):
+
+1. Identify the competing PID(s) and confirm they are not part of an active render for this repository.
+2. Evict them cleanly (`kill -TERM <pid>`, wait 3–5 s, then `kill -KILL <pid>` if VRAM is still held) until both GPUs report `>= 14,336 MiB` free.
+3. **Protected processes — NEVER kill:** `t3`, desktop/display servers (`Xorg`, `Xwayland`, `gnome-shell`, `kwin`, Wayland compositors), or `llm_gateway.server` (`enigma-labs-gateway`) itself.
+
+### 4. Release GPUs Immediately After GPU Stages Finish
+
+Always release the `llmctl` reservation as soon as rendering finishes (before CPU grading, reporting, or judging) so evicted local LLMs restore in the background. `opus_build/render/final.sh` handles this automatically right after GPU stages and via its `EXIT` trap.
+
+---
+
+## Core Project Invariants
+
+- **Build & render entry point:** `opus_build/render/final.sh <round> [--cpu | --fast | --gate]` (never edit `.blend` files by hand; default to `--fast` per the `--gate` policy below).
+- **Mandatory rules & locks:** Follow `CONTRACT.md` (first-person `EYE` camera only, zero POV hands/sleeves/handles, plumb unobstructed `海鮮酒家 / JENEY LOBSTER SEAFOOD` sign) and all 8 owner locks in `fidelity/locks.md`.
+- **Git identity:** Never override git author or committer identity with `-c user.email`, `--author`, or environment variables; always commit with the identity configured in git config.
+
+---
+
+## Render Mode & `--gate` Execution Policy (Mandatory)
+
+- **Default to `--fast` for hill-climbing rounds:** Standard visual hill-climbing iterations (`Opus-R21+`) MUST run `opus_build/render/final.sh <round> --fast` (10 native 1080p hero stills + overlapped CPU metering + 24-slice 1,800-frame CPU geometry/collision audit).
+- **NEVER blindly auto-trigger `--gate` on Technical `≥ 9.50`:** Do **not** run `opus_build/render/final.sh <round> --gate` (1,800-frame full-film motion proof, ~7–11 h GPU cost) merely because Axis B Technical clears `≥ 9.50`, because judges note that `--gate` is pending or stale since an earlier round, or because a subsequent `--fast` commit changed the scene digest relative to the last `--gate` pass.
+- **Strict `--gate` trigger criteria:** Run `final.sh <round> --gate` **only** when one of the following is true:
+  1. **Release-candidate sign-off:** **Both** calibrated 3-family panel means (**Visual ≥ 9.50 AND Technical ≥ 9.50**) have cleared the release bar and the round is performing final release-candidate verification, **or**
+  2. **Explicit owner request:** The owner explicitly asks for a `--gate` run in the current turn.
+- **Judge briefing & scoring hygiene:** When briefing judges on `--fast` rounds while Visual is `< 9.50`, explicitly note that `--fast` is owner-directed to keep iteration rounds fast (~4.5–5.5 h) and that a skipped/older `--gate` proof must **not** be treated as an automatic trigger to run `--gate` on the next round.
+
+---
+
+## Pull Request, Scorecard Graphic & GitHub Release Policy (Mandatory)
+
+Every hill-climbing round PR (`Opus-R<N>`) and every PR that adds a binary, video, audio, or render asset MUST follow these rules without exception:
+
+### 1. Hill-Climbing Dashboard Scorecard Graphic (PR + `README.md`)
+
+- **Generate the latest theme-aware dashboard PNGs:** Produce `docs/diagrams/scorecard_r<N>-dark.png`, `docs/diagrams/scorecard_r<N>-light.png`, and `docs/diagrams/scorecard_r<N>.html` matching the R16–R18 dashboard layout (4 KPI cards, Calibrated 3-Family Panel Trajectory chart through `R<N>`, and Per-Shot 3-Family Panel Breakdown with progress bars).
+- **Always embed in the PR:** Every hill-climbing PR description MUST include the `<picture>` scorecard graphic near the top of the PR body alongside the full Visual Inspection Gallery (exterior & interior contact sheets, **front** views `f0906_dev.jpg` / `f0540_dev.jpg` and rear opacity proof `proof_seafood_rear.jpg` of `海鮮酒家 / JENEY LOBSTER SEAFOOD`, round-specific spotlights, 1:1 surface crops, and Optics A/B). Verify `HTTP 200` on every raw GitHub image URL before or immediately after opening the PR.
+- **Always update `README.md`:** In the same PR, update the `<picture>` scorecard block near the top of `README.md` to reference the latest `docs/diagrams/scorecard_r<N>-dark.png` and `docs/diagrams/scorecard_r<N>-light.png` (along with the hero still, latest round summary, judge table, and Watch It release table).
+
+### 2. Full Published GitHub Releases for Added Assets (Never Pre-Release or Draft)
+
+- **Release every added binary / media / render asset:** Whenever a round or PR produces or adds a non-git binary or media asset (full 60 s films, `--gate` 1,800-frame motion proof clips such as `film_motion.mp4` / `doorway_motion.mp4` / `lookdown_motion.mp4`, preview/motion test videos, rendered audio/voiceover packs, or large binary scene assets), create a GitHub Release attaching those assets during the PR merge flow or immediately post-PR.
+- **MUST be a full published release:** **NEVER** create releases as pre-releases or drafts (`draft: false`, `prerelease: false`, `make_latest: "true"` in the GitHub API; never pass `--prerelease` or `--draft` to `gh release create`, and pass `--latest`). Pre-releases are hidden from the repository's main Releases badge and `/releases/latest`.
+- **Post-publish verification & docs sync:** After creating the release, confirm via the GitHub Releases API that `draft == false`, `prerelease == false`, all asset download URLs are live, and the release is linked in both `README.md` (`## Watch it`) and `docs/HISTORY.md` (`## Video releases`).

@@ -281,22 +281,67 @@ def slab(g, y0, y1, z0, z1, off, dep, mat, tail=False, n=None, edge=.006, mm=Non
 
 
 def bumper(g, tail):
-    """Bumper wrapped round the corner on the body outline: a deep band of gloss black over a slim red valance. In front the valance has a slot for the radiator and a recess each side of it."""
+    """Bumper wrapped round the corner and along the flank to the wheel well, terminating concentrically with the wheel arch in a softly rounded molded edge."""
     bk, red, well = M("bumper"), M("taxi_red"), M("throat")
-    a = 1.12
-    ss = np.r_[-a, np.linspace(-a + .05, a - .05, 61), a]
-    if tail:
-        ss = np.sign(ss + 1e-9) * (S_END - np.abs(ss))
-    top = [(-.030, .650), (.022, .648), (.058, .638), (.071, .620), (.074, .580), (.073, .520), (.068, .466), (.053, .448)] if not tail else [(-.030, .622), (.022, .620), (.058, .610), (.071, .594), (.074, .560), (.073, .510), (.068, .464), (.053, .448)]
-    low = [(.053, .448), (.058, .440), (.058, .426), (.057, .408), (.056, .396), (.056, .350), (.054, .338), (.046, .322), (.022, .282), (-.05, .262)]
-    slot = {4: .004, 5: .004}
+    R_stop, r_fil = R_ARCH + .016, .022                       # 8 mm painted reveal outside the rolled arch lip, with a 22 mm tangent fillet at the upper tip
+    ax = AX_R if tail else AX_F
+    s_corner, L_cap = .96, .034                               # corner-to-flank transition, and molded rounded edge return length
+    end_phi = np.radians((15, 30, 45, 60, 74, 84, 90))
+    top = ([(-.030, .650), (.022, .648), (.058, .638), (.071, .620), (.074, .580), (.073, .520), (.068, .466), (.053, .448), (.042, .4485), (.015, .4495), (-.030, .450)]
+           if not tail else
+           [(-.030, .622), (.022, .620), (.058, .610), (.071, .594), (.074, .560), (.073, .510), (.068, .464), (.053, .448), (.042, .4485), (.015, .4495), (-.030, .450)])
+    low = [(-.030, .447), (.015, .4475), (.042, .448), (.053, .448), (.058, .440), (.058, .426), (.057, .408), (.056, .396), (.056, .350), (.054, .338), (.046, .322), (.022, .282), (-.050, .262)]
+    slot = {7: .004, 8: .004}
+    z_hi = top[0][1]
+    z_c = z_hi - r_fil
+    dx_c = math.sqrt(max(0.0, (R_stop + r_fil) ** 2 - (z_c - WR) ** 2))
+    z_tan = WR + (z_c - WR) * R_stop / (R_stop + r_fil)
+
+    def d_stop_of_z(z, is_top):
+        """Arc-length distance from nose/tail center to the wheel-arch-aligned stop curve (with C1 tangent fillet at the upper corner)."""
+        if is_top and z > z_tan:
+            dx = dx_c - math.sqrt(max(0.0, r_fil * r_fil - (z - z_c) ** 2))
+        else:
+            dx = math.sqrt(max(0.0, R_stop * R_stop - (z - WR) ** 2))
+        x = (ax - dx) if tail else (ax + dx)
+        s = s_of_x(x)
+        return (S_END - s) if tail else s
+
+    mid_st = [("mid", float(s), 0.0, False) for s in np.linspace(-s_corner, s_corner, 45)]
+    cap_st = lambda sg: [("side", sg, float(t), False) for t in np.linspace(0, 1, 9)[1:]] + [("cap", sg, float(ph), False) for ph in end_phi] + [("cap", sg, math.pi / 2, True)]
+    st = cap_st(-1)[::-1] + mid_st + cap_st(1)
     for prof, m in ((top, bk), (low, red)):
+        is_top = prof is top
         P = []
-        for i, s in enumerate(ss):
-            p, n = at(s if abs(s) > 1e-9 else 1e-9)
-            k = (0, .55, 1)[min(i, len(ss) - 1 - i, 2)]
-            open_ = prof is low and not tail and (abs(p[1]) < .345 or .47 < abs(p[1]) < .64)
-            P.append([(*(p + n * ((slot.get(j, o) if open_ else o) * k - .004)), z) for j, (o, z) in enumerate(prof)])
+        for kind, a1, a2, tk in st:
+            row = []
+            for j, (o, z) in enumerate(prof):
+                ds_stop = d_stop_of_z(z, is_top)
+                ds_cap0 = max(s_corner + .02, ds_stop - L_cap)
+                if kind == "mid":
+                    sg, d_arc, t_side, k_end = (1.0 if a1 >= 0 else -1.0), abs(a1), 0.0, 1.0
+                elif kind == "side":
+                    sg, t_side, k_end = a1, a2, 1.0
+                    d_arc = s_corner + t_side * (ds_cap0 - s_corner)
+                else:
+                    sg, ph, t_side = a1, a2, 1.0
+                    d_arc = (ds_stop - .002) if tk else (ds_cap0 + L_cap * math.sin(ph))
+                    k_end = 0.0 if tk else math.cos(ph)
+                s_val = sg * ((S_END - d_arc) if tail else d_arc)
+                p, n = at(s_val if abs(s_val) > 1e-9 else 1e-9)
+                sm = t_side * t_side * (3.0 - 2.0 * t_side)
+                flank_scale = 1.0 - (.46 if is_top else .50) * sm
+                open_ = (not is_top) and (not tail) and kind == "mid" and (abs(p[1]) < .345 or .47 < abs(p[1]) < .64)
+                o_skin = -side_in(p[0], z)
+                o_tuck = o_skin - (.014 if tk else .004)
+                o_raw = (slot.get(j, o) if open_ else o) - .004
+                if o_raw <= o_tuck:
+                    o_ = min(o_raw, o_tuck)
+                else:
+                    o_flank = o_skin + (o_raw - o_skin) * flank_scale
+                    o_ = o_tuck + (o_flank - o_tuck) * k_end
+                row.append((*(p + n * o_), z))
+            P.append(row)
         v, f = subd(P, None, 2)
         g.add(v, [q if tail else q[::-1] for q in f], m, None, True)
     if not tail:
@@ -495,7 +540,7 @@ def body():
     line([(-1.157 + .03 * (z - .7), z) for z in zz(.940, .66, 8)])
     line([(AX_R + .392 * math.cos(math.radians(a)), WR + .392 * math.sin(math.radians(a))) for a in np.linspace(56, 4, 10)], .0040, bk, .0008)
     line([(x, .290) for x in np.linspace(-.985, .80, 26)])
-    for x0, x1 in ((-.965, -.285), (-.240, .780), (.822, .985), (1.79, 1.935), (-2.08, -1.785)):      # rubbing strip with a bright insert
+    for x0, x1 in ((-.965, -.285), (-.240, .780), (.822, .985)):      # side rubbing strip with a bright insert (between arches only)
         for sg in (1, -1):
             n = 14
             X_ = np.r_[x0 + np.array((0, .002, .006, .013)), np.linspace(x0 + .024, x1 - .024, n), x1 - np.array((.013, .006, .002, 0))]
@@ -507,7 +552,7 @@ def body():
         X_ = np.linspace(-.955, .955, 40)
         out_ = lambda x: math.sqrt(max(0.0, 1 - max(0.0, 1 - min(x + .955, .955 - x) / .020) ** 2))
         g.grid([[(x, sg * (flank(x, z, sg) + .0004 + d * out_(x)), z) for z, d in ((.2810, 0), (.2800, .0030), (.2765, .0044), (.2700, .0040), (.2600, .0038), (.2500, .0036), (.2440, .0008))] for x in X_], bk, flip=sg > 0)
-        for ax in (AX_F, AX_R):                               # and behind every wheel a moulded guard on the flank, from the foot of the arch down to its flap: outside the lip, never on it
+        for ax in (AX_F,):                                    # behind the front wheel a moulded stone guard on the flank, from the foot of the arch down to its flap (rear arch is wrapped by the rear bumper)
             R_ = [(R_ARCH + .0110 + .034 * u, a) for a in np.linspace(171, 189, 13) for u in (0, .10, .28, .72, .90, 1)]
             P_ = []
             for q, (r_, a) in enumerate(R_):
@@ -624,7 +669,7 @@ def driver(g):
     from modules.people import MIX, head
     who = 5
     mix = MIX[who]
-    seat = T(.078, -.36, 1.190) @ Ry(4) @ Rz(-3)
+    seat = T(.015, -.36, 1.185) @ Ry(-12) @ Rz(-3)
     X = np.array(seat)
     V, F, U, J = garments.fitted("male_casualsuit01", mix)
     body, G = heads.head(mix, whole=True)
@@ -686,7 +731,7 @@ def driver(g):
         q = lat + zz[:, None] * f_ + hh[:, None] * n1 + w
         g.add(q, [tuple(at_[c[0]] for c in p_) for p_ in fs], M("skin"), None, True, M=seat)
     keep = g.M.copy()
-    g.M = keep @ T(.078, -.36, 1.190) @ Ry(4) @ Rz(-3)
+    g.M = keep @ T(.015, -.36, 1.185) @ Ry(-2) @ Rz(-3)
     head(g, 0.0, "crop", who, 3, 4, 0, neat=True)
     g.M = keep
 

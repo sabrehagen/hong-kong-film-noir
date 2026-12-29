@@ -75,13 +75,14 @@ def filament_bulb(g, m, mat="bulb"):
 
 
 def gooseneck():
-    g = Geo()
+    """(arm, rose and shade; the lamp). Two meshes: the shade holds the light back and throws the cone, the lamp is L_goose itself (core/rig.py) and must not stand in its own light."""
+    g, lamp = Geo(), Geo()
     m = M("bronze_dark")
     g.lathe([(.05, 0), (.045, .014), (.02, .02)], m, 18, T(0, 0, .16) @ Rx(90))
     g.tube([(0, 0, .16), (0, -.12, .20), (0, -.22, .18), (0, -.26, .10), (0, -.26, .05)], .010, m, 8)
-    g.lathe([(.020, .078), (.035, .063), (.05, .040), (.112, .003), (.119, -.008), (.121, -.019), (.113, -.016), (.108, -.004), (.045, .031)], m, 30, T(0, -.26, 0))      # its skirt ends well above the lamp: the light runs down over the number and pools on the tiles and the steps under it
-    filament_bulb(g, T(0, -.26, -.0435) @ S(1.26))
-    return g
+    g.lathe([(.0088, .0835), (.020, .078), (.035, .063), (.05, .040), (.112, .003), (.119, -.008), (.121, -.019), (.113, -.016), (.108, -.004), (.045, .031)], m, 30, T(0, -.26, 0))      # its skirt ends well above the lamp: the light runs down over the number and pools on the tiles and the steps under it
+    filament_bulb(lamp, T(0, -.26, -.0435) @ S(1.26))
+    return g, lamp
 
 
 TILE = .0225
@@ -312,10 +313,11 @@ def frontage(coll, parts):
 
     def rail(g, x):                                           # tube handrail
         rb = M("rail_black")
-        p = [(x, .0, 1.34), (x, -.10, 1.34), (x, -.20, 1.32), (x, -.82, 1.02), (x, -.90, .97), (x, -.93, .90), (x, -.93, 0)]
+        p = [(x, .0, 1.34), (x, -.10, 1.34), (x, -.20, 1.32), (x, -.82, 1.02), (x, -.92, .97), (x, -.955, .90), (x, -.955, 0)]      # comes down 14 mm clear of the nosing of the bottom step (y -.92)
         g.tube(p, .021, rb, 12)
-        g.cyl((x, -.22, 1.31), (x, -.22, HZ), .014, rb, 10); g.cyl((x, -.56, 1.145), (x, -.56, .13), .014, rb, 10)
-        g.lathe([(.05, 0), (.045, .012), (.02, .018)], rb, 16, T(x, -.93, 0))
+        g.cyl((x, -.22, 1.31), (x, -.22, HZ - .012), .014, rb, 10); g.cyl((x, -.56, 1.145), (x, -.56, .13), .014, rb, 10)      # both let into the stone: the treads are worn hollow
+        g.lathe([(.05, 0), (.045, .012), (.02, .018)], rb, 16, T(x, -.955, 0))
+        g.lathe([(.05, -.001), (.05, .0205), (.045, .0325), (.02, .0385)], rb, 24, T(x, .0, 1.34) @ Rx(90))      # its rose, half on the pier and half beside it: deep enough to reach the wall behind (the pier stands 19 mm proud)
     g = Geo()
     flight(g, xa, xb)
     g.box(((XL + XR) / 2, (PD + .05 - .030) / 2, HZ - .0630), (XL - XR, PD + .08, .1140), st, bev=.004)
@@ -355,13 +357,11 @@ def frontage(coll, parts):
     for q in (b0.lerp(b1, .2), b0.lerp(b1, .8)):
         g.cyl(q, (q.x, 0, q.z + .1), .012, M("steel_dark"), 6)
     g.obj("HOME_balcony_batten", coll, HM)
-    gooseneck().obj("HOME_gooseneck", coll, HM @ T(-.68, 0, 2.34) @ S(1.35))
+    for g, n in zip(gooseneck(), ("HOME_gooseneck", "HOME_gooseneck_bulb")):
+        o_ = g.obj(n, coll, HM @ T(-.68, 0, 2.34) @ S(1.35))
+        o_.visible_shadow = o_.visible_diffuse = (n == "HOME_gooseneck")
     R = HM @ T(XR, 0, 0) @ Rz(90)                            # plane of the 408-side cheek: local -Y = into the porch
-    g = Geo()
     ym = PD / 2                                               # everything on it hangs on the middle line of the cheek
-    g.box((ym, -.005, 2.100), (.150, .010, .080), M("mail_brown"), bev=.003)
-    g.obj("HOME_no408_plate", coll, R)
-    digits("408", .046, .013, M("brass_bright")).obj("HOME_no408_porch", coll, R @ T(ym, 0, 2.100) @ S(1.15))
     prop("industrial_wall_lamp", "HOME_lantern", coll, R @ T(ym, -.052, 2.165), h=.32)
     for i in range(2):                                        # twelve flats, two columns of six between the street edge of the tiles and the door frame
         for j in range(6):
@@ -442,12 +442,14 @@ def leaf_mesh(w):
         g.box((w / 2, 0, z + k / 2), (w - 2 * st + .004, t * .97, k), d, bev=.003)
     a, b = st, w - st
     g.box(((a + b) / 2, 0, .58), (b - a, .016, .68), d); g.box(((a + b) / 2, 0, .58), (b - a - .12, .034, .56), d, bev=.012)
+    runs = []                                                 # vertices of the painted mouldings
     for za, zb in ((.24, .92), (z0, z1)):                     # bolection mouldings, both faces
         for s_ in (-1, 1):
-            y = s_ * (t / 2 + .003)
-            g.tube([(a, y, za), (b, y, za), (b, y, zb), (a, y, zb)], .0105, fr, 6, closed=True)
+            y, n = s_ * (t / 2 + .003), g.nv
+            g.tube([(a, y, za), (b, y, za), (b, y, zb), (a, y, zb)], .0105, *((fr, 6) if za == z0 else (d, 12)), closed=True)      # round the panel it is painted with the leaf, only the glazing bead is dark
+            if za != z0:
+                runs.append(range(n, g.nv))
     g.box((w / 2, 0, -.004), (w - .012, .014, .014), M("bag_black"))      # brush seal
-    g.box(((a + b) / 2, 0, (z0 + z1) / 2), (b - a, .007, z1 - z0), M("door_glass"))
     wi = M("wire_steel")                                      # welded safety wire: tall diamonds, a dozen across the pane, each strand crimped over the next, one net rolled into the pane just under its room face
     for sl in (.74, -.74):
         lo, hi = a - max(0, sl) * z1 + min(0, sl) * 0, b + max(0, -sl) * z1
@@ -472,7 +474,22 @@ def leaf_mesh(w):
         g.lathe([(.0085, 0), (.0080, .0016), (.0052, .0020)], rb, 18, turn(x, y + s_ * .0190, .988) @ S(1, 1.55, 1)); g.box((x, y + s_ * .0194, .985), (.0034, .0012, .0125), M("trim_black")); g.lathe([(.0032, 0), (.0001, .0002)], M("trim_black"), 12, turn(x, y + s_ * .0200, .9925))
     for z in (.26, 1.08, h - .24):
         g.cyl((-.006, -.030, z - .06), (-.006, -.030, z + .06), .0095, br, 12); g.box((.011, -t / 2 - .002, z), (.022, .004, .11), br)
-    return g.mesh(f"door_leaf_408_{round(w * 1000)}", 30)
+    me = g.mesh(f"door_leaf_408_{round(w * 1000)}", 30)
+    for e in me.edges:                                        # twelve sides turn 30 degrees each, just where the crease is drawn: the painted moulding is round along its runs, crisp only at its mitres
+        i, j = e.vertices
+        if (i - j) % 12 == 0 and any(i in q and j in q for q in runs):
+            e.use_edge_sharp = False
+    return me
+
+
+def leaf_glass(name, coll, w):
+    """The frosted pane of the leaf, an object of its own: it hangs in the leaf and turns with it, but it does not hold the light back. The wood, the beads and the wire net do."""
+    a, b, z0, z1 = .125, w - .125, 1.16, DH - .22             # the daylight opening of leaf_mesh()
+    g = Geo()
+    g.box(((a + b) / 2, 0, (z0 + z1) / 2), (b - a, .007, z1 - z0), M("door_glass"))
+    o = g.obj(name, coll)
+    o.visible_shadow = False
+    return o
 
 
 def leaf_paint(name, coll, w):
@@ -524,6 +541,7 @@ def doors(coll):
     coll.objects.link(o)
     o.parent, o.location = hinge, (-pin[0], -pin[1], 0)
     leaf_paint("DOOR_paint", coll, W.LEAF).parent = o
+    leaf_glass("DOOR_glass", coll, W.LEAF).parent = o
     a = lambda d: (0, 0, -math.radians(d))
     top = W.SWING
     key(hinge, "rotation_euler", [(1, a(0)), (k0, a(0)), (span(k0, k1, .35), a(.25 * top)), (span(k0, k1, .75), a(.86 * top)), (k1, a(top + 1.5)), (k1 + 16, a(top)), (c0, a(top)), (span(c0, c1, .5), a(.48 * top)), (c1, a(0)), (W.FRAMES, a(0))])

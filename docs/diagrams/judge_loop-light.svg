@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 286" width="880" height="286" role="img" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
-<title>Loop diagram: a round spec goes to the builder, then 99 automated checks (0 flown rigs) and 24 photometric gates, then three XHigh blind judges running order-swapped A/B and cross-review, then the release gate. Failing a check returns to the builder. Scoring under 9.50 on either axis turns the judges' findings into the next spec. Passing leads to a full 1,800-frame render and a release.</title>
+<title>Loop diagram: a round spec goes to the builder, then 99 automated checks (2,406 static architecture objects, 0 flown rigs) and 24 photometric gates, then three top-tier blind judges running order-swapped A/B and cross-review, then the release gate. Failing a check returns to the builder. Scoring under 9.50 on either axis turns the judges' findings into the next spec. Passing leads to a full 1,800-frame render and a release.</title>
 <rect width="880" height="286" fill="#ffffff"/>
 <text x="24.0" y="30.0" font-size="17" font-weight="600" fill="#191919" text-anchor="start">One round of the loop</text>
-<text x="24.0" y="52.0" font-size="13" font-weight="400" fill="#666666" text-anchor="start">One model builds. Three model families run XHigh blind A/B scoring and cross-review (visual-hill-climb).</text>
+<text x="24.0" y="52.0" font-size="13" font-weight="400" fill="#666666" text-anchor="start">One model builds. Three model families run top-tier blind A/B scoring and cross-review (visual-hill-climb).</text>
 <rect x="24.0" y="112.0" width="152.0" height="92.0" rx="10" fill="#f9f9f9" stroke="#e2e2e2"/>
 <text x="100.0" y="138.0" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Round spec</text>
 <text x="100.0" y="158.0" font-size="12" font-weight="400" fill="#666666" text-anchor="middle">Last round's findings</text>
@@ -16,13 +16,13 @@
 <rect x="364.0" y="112.0" width="152.0" height="92.0" rx="10" fill="#f9f9f9" stroke="#e2e2e2"/>
 <text x="440.0" y="138.0" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Automated checks</text>
 <text x="440.0" y="158.0" font-size="12" font-weight="400" fill="#666666" text-anchor="middle">99 scene checks,</text>
-<text x="440.0" y="174.0" font-size="12" font-weight="400" fill="#666666" text-anchor="middle">24 gates, 0 HALL_*</text>
+<text x="440.0" y="174.0" font-size="12" font-weight="400" fill="#666666" text-anchor="middle">24 gates, 0 flown</text>
 <path d="M348.0 158.0 L362.0 158.0" fill="none" stroke="#c2c2c2" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M362.0 158.0 L355.0 162.0 L355.0 154.0 Z" fill="#c2c2c2"/>
 <rect x="534.0" y="112.0" width="152.0" height="92.0" rx="10" fill="#f9f9f9" stroke="#e2e2e2"/>
 <text x="610.0" y="138.0" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Three blind judges</text>
 <text x="610.0" y="158.0" font-size="12" font-weight="400" fill="#666666" text-anchor="middle">Astra, Opus, Neon</text>
-<text x="610.0" y="174.0" font-size="12" font-weight="400" fill="#666666" text-anchor="middle">all XHigh · blind A/B</text>
+<text x="610.0" y="174.0" font-size="12" font-weight="400" fill="#666666" text-anchor="middle">top-tier · blind A/B</text>
 <text x="610.0" y="190.0" font-size="12" font-weight="400" fill="#666666" text-anchor="middle">+ cross-review</text>
 <path d="M518.0 158.0 L532.0 158.0" fill="none" stroke="#c2c2c2" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M532.0 158.0 L525.0 162.0 L525.0 154.0 Z" fill="#c2c2c2"/>
@@ -30,7 +30,7 @@
 <text x="780.0" y="138.0" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Release gate</text>
 <text x="780.0" y="158.0" font-size="12" font-weight="400" fill="#666666" text-anchor="middle">Visual and technical</text>
 <text x="780.0" y="174.0" font-size="12" font-weight="400" fill="#666666" text-anchor="middle">both at least 9.50</text>
-<text x="780.0" y="190.0" font-size="12" font-weight="400" fill="#666666" text-anchor="middle">R19: 9.04 / 9.57*</text>
+<text x="780.0" y="190.0" font-size="12" font-weight="400" fill="#666666" text-anchor="middle">R20: 9.10 / 9.60</text>
 <path d="M688.0 158.0 L702.0 158.0" fill="none" stroke="#c2c2c2" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M702.0 158.0 L695.0 162.0 L695.0 154.0 Z" fill="#c2c2c2"/>
 <path d="M410.0 110.0 L410.0 92.0 L300.0 92.0 L300.0 110.0" fill="none" stroke="#c2c2c2" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>

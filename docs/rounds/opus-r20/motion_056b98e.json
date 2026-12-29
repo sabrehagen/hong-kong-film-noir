@@ -1,0 +1,42 @@
+{
+ "film": {
+  "frames": 1800,
+  "first": 1,
+  "last": 1800,
+  "max_global_flicker_pct": 1.583,
+  "flicker_frame": 453,
+  "limit_pct": 1.8,
+  "injected_3pct_blinks_caught": "322/322",
+  "luma_min": 8.79,
+  "luma_max": 88.79,
+  "eye_blinks": 12,
+  "ok": true
+ },
+ "beat_906": {
+  "shimmer": 3.93,
+  "shimmer_limit": 9.0,
+  "max_global_flicker_pct": 0.296,
+  "ok": true
+ },
+ "beat_1060": {
+  "shimmer": 5.77,
+  "shimmer_limit": 9.0,
+  "max_global_flicker_pct": 0.233,
+  "ok": true
+ },
+ "beat_1150": {
+  "shimmer": 5.41,
+  "shimmer_limit": 9.0,
+  "max_global_flicker_pct": 0.406,
+  "ok": true
+ },
+ "beat_1260": {
+  "shimmer": 4.73,
+  "shimmer_limit": 9.0,
+  "max_global_flicker_pct": 0.333,
+  "ok": true
+ },
+ "pass": true,
+ "scene": "0ae839e2d1313a020345410fbf4bd346ed9d1d208afdb5ae27b049e1b08535f1",
+ "commit": "056b98e"
+}
