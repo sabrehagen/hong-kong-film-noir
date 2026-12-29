@@ -78,16 +78,16 @@ EARLY = [("R0", 7.32, 9.03), ("R1", 7.60, 9.38), ("R2", 7.94, 9.43), ("R3", 7.99
          ("R5", 8.08, 9.67), ("R6", 8.41, 9.61), ("R7", 8.63, 9.60), ("R8", 8.78, 9.64)]
 LATE = [("R8", 7.73, 8.78), ("R9", 7.93, 8.97), ("R10", 8.08, 9.18), ("R11", 8.10, 9.25),
         ("R12", 8.23, 9.31), ("R13", 8.37, 9.39), ("R14", 8.54, 9.42), ("R16", 8.83, 9.49),
-        ("R17", 8.94, 9.55), ("R18", 9.00, 9.47), ("R19", 9.04, 9.57)]
+        ("R17", 8.94, 9.55), ("R18", 9.00, 9.47), ("R19", 9.04, 9.57), ("R20", 9.10, 9.60)]
 GATE = 9.50
 
 
 def scores(theme):
     f = Fig(theme, 446, "Judge scores by round",
             "Mean of the judge panel, out of 10. A round can only be released when both lines reach 9.50.",
-            "Line chart of visual and technical judge scores for rounds R0 to R19. Scores rose to 8.78 visual and 9.64 "
+            "Line chart of visual and technical judge scores for rounds R0 to R20. Scores rose to 8.78 visual and 9.64 "
             "technical by R8, fell to 7.73 and 8.78 when the same build was re-scored by stricter judges, and have "
-            "climbed to 9.04 visual and 9.57 technical by R19. The release gate is 9.50 on both.")
+            "climbed to 9.10 visual and 9.60 technical by R20. The release gate is 9.50 on both.")
     t = f.t
     left, right, top, bottom = 44, 744, 126, 386
     rounds = EARLY + LATE
@@ -110,7 +110,7 @@ def scores(theme):
     f.text((split + right) / 2, top - 12, "Same judges on their top tier", 12, t["ink2"], "middle")
 
     f.line([(left, y(GATE)), (right, y(GATE))], t["ink2"], 1.5, "6 4")
-    f.text(right + 10, y(GATE) + 15, f"Release gate {GATE:.2f}", 12, t["ink2"])
+    f.text(right + 10, y(GATE) + 16, f"Release gate {GATE:.2f}", 12, t["ink2"])
 
     for i, (label, _, _) in enumerate(rounds):
         f.text(x(i), bottom + 18, label, 11.5, t["ink2"], "middle")
@@ -124,7 +124,7 @@ def scores(theme):
             f.dot(x(i), y(r[key + 1]), 4, color, t["surface"])
     last = len(rounds) - 1
     f.text(right + 10, y(rounds[last][1]) + 4, f"Visual {rounds[last][1]:.2f}", 12.5, weight=600)
-    f.text(right + 10, y(rounds[last][2]) - 5, f"Technical {rounds[last][2]:.2f}", 12.5, weight=600)
+    f.text(right + 10, y(rounds[last][2]) - 4, f"Technical {rounds[last][2]:.2f}", 12.5, weight=600)
     peak, reset = len(EARLY) - 1, len(EARLY)
     for i, key, dy in ((peak, 0, -10), (peak, 1, -10), (reset, 0, 20), (reset, 1, 20)):
         f.text(x(i), y(rounds[i][key + 1]) + dy, f"{rounds[i][key + 1]:.2f}", 12, anchor="middle", weight=600)
@@ -159,8 +159,9 @@ def pipeline(theme):
     f = Fig(theme, 590, "From Python to film",
             "One command runs every stage. Nothing is edited by hand in the Blender interface.",
             "Flow diagram of the build: paint the artwork, build 380/400 materials and 12 libraries on 12 workers, "
-            "assemble the master scene (static #408, 0 flown set pieces), then render on the GPUs while overlapped CPU "
-            "metering and the 99-check 24-slice audit run on the CPUs, then grade and report, then mix the soundtrack.")
+            "assemble the master scene (static #408, 0 flown set pieces / 2,406 static objects), then render on the "
+            "GPUs while overlapped CPU metering and the 99-check 24-slice audit run on the CPUs, then grade and "
+            "report, then mix the soundtrack.")
     t = f.t
 
     def card(n, x, y, w, h, title, lines, script):
@@ -188,7 +189,7 @@ def pipeline(theme):
     card(4, 24, fy, half, fh, "Render on the GPUs",
          ["Render ten 1080p EXR stills (768/256 spp)", "with Cycles OptiX and sign-rear proof."], "render/shoot.py · proof_rear.py")
     card(4, 24 + half + 20, fy, half, fh, "Meanwhile, meter & audit on CPUs",
-         ["Overlapped CPU metering (1s abort watch),", "99 checks (0 HALL_*) and 24-slice sweep."], "meter.sh · checks/audit.py")
+         ["Overlapped CPU metering (1s abort watch),", "99 checks (2,406 static) & 24-slice sweep."], "meter.sh · checks/audit.py")
     a, b = 24 + half / 2, 24 + half + 20 + half / 2
     for cx in (a, b):
         f.arrow([(mid, 290), (mid, 300), (cx, 300), (cx, fy - 2)])
@@ -204,17 +205,17 @@ def pipeline(theme):
 
 def judge_loop(theme):
     f = Fig(theme, 286, "One round of the loop",
-            "One model builds. Three model families run XHigh blind A/B scoring and cross-review (visual-hill-climb).",
-            "Loop diagram: a round spec goes to the builder, then 99 automated checks (0 flown rigs) and 24 photometric "
-            "gates, then three XHigh blind judges running order-swapped A/B and cross-review, then the release gate. "
-            "Failing a check returns to the builder. Scoring under 9.50 on either axis turns the judges' findings into "
-            "the next spec. Passing leads to a full 1,800-frame render and a release.")
+            "One model builds. Three model families run top-tier blind A/B scoring and cross-review (visual-hill-climb).",
+            "Loop diagram: a round spec goes to the builder, then 99 automated checks (2,406 static architecture objects, "
+            "0 flown rigs) and 24 photometric gates, then three top-tier blind judges running order-swapped A/B and "
+            "cross-review, then the release gate. Failing a check returns to the builder. Scoring under 9.50 on either "
+            "axis turns the judges' findings into the next spec. Passing leads to a full 1,800-frame render and a release.")
     t = f.t
     boxes = (("Round spec", ("Last round's findings", "plus human review")),
              ("Builder", ("Claude Opus 5.6", "edits the Python")),
-             ("Automated checks", ("99 scene checks,", "24 gates, 0 HALL_*")),
-             ("Three blind judges", ("Astra, Opus, Neon", "all XHigh · blind A/B", "+ cross-review")),
-             ("Release gate", ("Visual and technical", "both at least 9.50", "R19: 9.04 / 9.57*")))
+             ("Automated checks", ("99 scene checks,", "24 gates, 0 flown")),
+             ("Three blind judges", ("Astra, Opus, Neon", "top-tier · blind A/B", "+ cross-review")),
+             ("Release gate", ("Visual and technical", "both at least 9.50", "R20: 9.10 / 9.60")))
     bw, bh, by, gap = 152, 92, 112, 18
     cx = [24 + i * (bw + gap) + bw / 2 for i in range(5)]
     for i, (title, lines) in enumerate(boxes):
@@ -349,8 +350,9 @@ def scorecard_r19(theme):
     cy = lambda v: py1 - (v - 7.4) / 2.4 * (py1 - py0)
     cx = lambda i: 92.0 + i * 72.0
 
-    vis_pts = [(cx(i), cy(r[1])) for i, r in enumerate(LATE)]
-    tech_pts = [(cx(i), cy(r[2])) for i, r in enumerate(LATE)]
+    late_r19 = LATE[:11]
+    vis_pts = [(cx(i), cy(r[1])) for i, r in enumerate(late_r19)]
+    tech_pts = [(cx(i), cy(r[2])) for i, r in enumerate(late_r19)]
 
     area_d = ("M" + " L".join(f"{x:.1f} {y:.1f}" for x, y in vis_pts) +
               f" L{vis_pts[-1][0]:.1f} {cy(7.5):.1f} L{vis_pts[0][0]:.1f} {cy(7.5):.1f} Z")
@@ -372,20 +374,20 @@ def scorecard_r19(theme):
 
     # Tech points + non-overlapping labels
     tech_dy = [-9, -9, -9, 15, 15, 15, 15, 15, -10, 16, -10]
-    for i, ((px, py), r) in enumerate(zip(tech_pts, LATE)):
-        is_last = i == len(LATE) - 1
+    for i, ((px, py), r) in enumerate(zip(tech_pts, late_r19)):
+        is_last = i == len(late_r19) - 1
         add(f'<circle cx="{px:.1f}" cy="{py:.1f}" r="{5.0 if is_last else 3.6}" fill="{c["teal"]}" stroke="{c["card"]}" stroke-width="1.5"/>')
         txt(px, py + tech_dy[i], f"{r[2]:.2f}", 11 if is_last else 10, c["teal"], "middle", 700 if is_last else 500, mono=True)
 
     # Visual points + labels
-    for i, ((px, py), r) in enumerate(zip(vis_pts, LATE)):
-        is_last = i == len(LATE) - 1
+    for i, ((px, py), r) in enumerate(zip(vis_pts, late_r19)):
+        is_last = i == len(late_r19) - 1
         add(f'<circle cx="{px:.1f}" cy="{py:.1f}" r="{5.2 if is_last else 3.6}" fill="{c["blue"]}" stroke="{c["card"]}" stroke-width="1.5"/>')
         txt(px, py + 16, f"{r[1]:.2f}", 11 if is_last else 10, c["blue"], "middle", 700 if is_last else 500, mono=True)
 
     # X-axis labels
-    for i, r in enumerate(LATE):
-        is_last = i == len(LATE) - 1
+    for i, r in enumerate(late_r19):
+        is_last = i == len(late_r19) - 1
         txt(cx(i), 374, r[0], 11, c["ink"] if is_last else c["ink2"], "middle", 700 if is_last else 400, mono=True)
 
     # Row 3: Per-shot breakdown card

@@ -53,6 +53,27 @@ if [[ ! -f "$BODY_FILE" ]]; then
   exit 1
 fi
 
+# Enforce AGENTS.md scorecard rule for hill-climbing round PRs (opus-r<N>)
+if [[ "$ROUND" =~ ^opus-r([0-9]+)$ ]]; then
+  RNUM="${BASH_REMATCH[1]}"
+  SC_DARK="docs/diagrams/scorecard_r${RNUM}-dark.png"
+  SC_LIGHT="docs/diagrams/scorecard_r${RNUM}-light.png"
+  for sc in "$SC_DARK" "$SC_LIGHT"; do
+    if [[ ! -f "$REPO_ROOT/$sc" ]]; then
+      echo "ERROR: Missing required scorecard PNG: $sc (see AGENTS.md)" >&2
+      exit 4
+    fi
+    if ! grep -q "$sc" "$BODY_FILE"; then
+      echo "ERROR: PR body ($BODY_FILE) must embed $sc (see AGENTS.md)" >&2
+      exit 4
+    fi
+    if ! grep -q "$sc" "$REPO_ROOT/README.md"; then
+      echo "ERROR: README.md must be updated to embed $sc (see AGENTS.md)" >&2
+      exit 4
+    fi
+  done
+fi
+
 if [[ -z "${GH_TOKEN:-}" && -f "${HOME}/.zshenv" ]]; then
   set +u
   # shellcheck disable=SC1091
