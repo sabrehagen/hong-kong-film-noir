@@ -1,4 +1,5 @@
 // Public excerpts only. For review and attribution rules see docs/GLOSSARY.md.
+// Source labels distinguish discussions with the same position. An omitted label means the original production conversation.
 // Each headword maps to the exact span to mark, or null for related context.
 export const glossaryMessages = [
   {
@@ -653,6 +654,21 @@ export const glossaryMessages = [
       {
         text: "thick backlit volumetric hawker steam clouds, layered backlit diagonal falling rain streaks, and warm sepia-charcoal Kowloon night lighting",
         terms: { "Rain streak": "rain streaks", "Volumetric lighting": "volumetric" },
+      },
+    ],
+  },
+  {
+    position: 1318,
+    date: "2026-12-23",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "silky rain bed, DSD drain trickle, HK eATS pedestrian crossing pulse, and R→C→L wet-asphalt taxi pass-by",
+        terms: {
+          "Sound bed": "rain bed",
+          "Pass-by": "pass-by",
+          "Audible traffic signal": "eATS pedestrian crossing pulse",
+        },
       },
     ],
   },
@@ -1516,6 +1532,10 @@ export const glossaryMessages = [
         text: "denim fabric (heavy weave + stitching), cotton jersey, rough linen (also fixes smooth interior lamp shades & textiles)",
         terms: { "Jersey": "jersey", "Linen": "linen" },
       },
+      {
+        text: "Custom Blender 5.2 Mantaflow High-Res OpenVDB Steam Bakes",
+        terms: { "Mantaflow": "Mantaflow" },
+      },
     ],
   },
   {
@@ -1981,6 +2001,10 @@ export const glossaryMessages = [
       {
         text: "Locks that winning take as a single voice anchor into Qwen3-TTS-12Hz-1.7B-Base so all 4 monologue lines have identical speaker identity",
         terms: { "Voice anchor": "voice anchor" },
+      },
+      {
+        text: "natural-language voice direction + consistent voice cloning […] Auditions 3 natural-language 1940s hardboiled Film Noir private-detective prompts",
+        terms: { "Voice cloning": "voice cloning" },
       },
     ],
   },
@@ -2692,6 +2716,10 @@ export const glossaryMessages = [
         text: "a black grommet on the left rear quarter deck outside the rear glass",
         terms: { "Grommet": "grommet" },
       },
+      {
+        text: "I moved the radio aerial base […] onto a black grommet on the left rear quarter",
+        terms: { "Aerial": "aerial" },
+      },
     ],
   },
   {
@@ -2882,6 +2910,1567 @@ export const glossaryMessages = [
       {
         text: "softer backrest crest shoulders + deeper undulating lace drape, slightly fuller front bentwood elbow, and a concealed seat-deck/rear-support bearing gap.",
         terms: { "Seat deck": "seat-deck" },
+      },
+    ],
+  },
+  {
+    position: 9132,
+    date: "2026-12-30",
+    role: "user",
+    excerpts: [
+      {
+        text: "i noticed the Chinese characters on the neon sign have a drop shadow behind them, this creates realism.",
+        terms: { "Drop shadow": "drop shadow" },
+      },
+    ],
+  },
+  {
+    position: 9151,
+    date: "2026-12-30",
+    role: "user",
+    excerpts: [
+      {
+        text: "the gold reference has a rounded fillet edge, with a corded seam running along the edge. this is more natural than our version",
+        terms: { "Cushion edge": "rounded fillet edge" },
+      },
+    ],
+  },
+  {
+    position: 9166,
+    date: "2026-12-30",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "extruded channel-letter returns behind a 3 mm illuminated acrylic lip",
+        terms: { "Extrusion": "extruded" },
+      },
+    ],
+  },
+  {
+    source: "Armchair review",
+    position: 27,
+    date: "2026-12-30",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "The current seat boxing, crown, continuous piping and metre-based UV orientation are convincing.",
+        terms: { "Boxing": "boxing", "Cushion crown": "crown" },
+      },
+      {
+        text: "Gold has a supported, nearly square pillow with upright needlecord ribs.",
+        terms: { "Needlecord": "needlecord" },
+      },
+      {
+        text: "Retain the existing six fans, double-sided cotton and picot edging.",
+        terms: { "Picot": "picot" },
+      },
+    ],
+  },
+  {
+    source: "Café furnishings",
+    position: 0,
+    date: "2026-12-23",
+    role: "brief",
+    excerpts: [
+      {
+        text: "small dim watch/electronics repair shop, tiny noodle/congee stall with warm interior, newspaper/cigarette kiosk",
+        terms: { "Congee 粥": "congee", "Kiosk": "kiosk" },
+      },
+    ],
+  },
+  {
+    source: "Café furnishings",
+    position: 1,
+    date: "2026-12-23",
+    role: "brief",
+    excerpts: [
+      {
+        text: "round stainless-edge Formica café tables […] with 12 slightly mismatched chrome/red-vinyl round stools",
+        terms: { "Formica": "Formica", "Vinyl": "vinyl" },
+      },
+    ],
+  },
+  {
+    source: "Camera reference",
+    position: 0,
+    date: "2026-12-23",
+    role: "brief",
+    excerpts: [
+      {
+        text: "35mm/28mm handheld eye-level look, natural filmic grain, authentic lens halation around neon tubes",
+        terms: { "Handheld": "handheld", "Eye level": "eye-level" },
+      },
+      {
+        text: "shopfront and laundromat/convenience window",
+        terms: { "Shopfront": "shopfront" },
+      },
+    ],
+  },
+  {
+    source: "Canvas shoe study",
+    position: 1,
+    date: "2026-12-23",
+    role: "brief",
+    excerpts: [
+      {
+        text: "thick vulcanized rubber outsole & foxing tape with toe bumper ridge, stitched rubber toe-cap seam, layered canvas eyestay & quarter panels with subtle crease folds",
+        terms: {
+          "Vulcanised rubber": "vulcanized rubber",
+          "Foxing": "foxing tape",
+          "Eyestay": "eyestay",
+          "Toe cap": "toe-cap",
+        },
+      },
+    ],
+  },
+  {
+    source: "Compositing review",
+    position: 23,
+    date: "2026-12-27",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "the installed compositor essentials library contains Film Grain, Bloom, Sensor Noise, Chromatic Aberration, Tune Image, Project with Depth",
+        terms: { "Chromatic aberration": "Chromatic Aberration", "Sensor noise": "Sensor Noise" },
+      },
+      {
+        text: "Standard Vector pass […] Verify compatibility with production motion blur",
+        terms: { "Vector pass": "Vector pass" },
+      },
+    ],
+  },
+  {
+    source: "Costume and colour design",
+    position: 1,
+    date: "2026-12-23",
+    role: "brief",
+    excerpts: [
+      {
+        text: "outward gusset protrusion + double-stitched flap overhang + dark seam shadow crease",
+        terms: { "Gusset": "gusset", "Pocket flap": "flap" },
+      },
+      {
+        text: "Gentle warm documentary white balance […] balanced slightly warm in shadows/midtones",
+        terms: { "White balance": "white balance" },
+      },
+    ],
+  },
+  {
+    source: "Crowd motion review",
+    position: 53,
+    date: "2026-12-26",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "The footprint sweep also reduces root motion to planar translation and yaw.",
+        terms: { "Root motion": "root motion" },
+      },
+    ],
+  },
+  {
+    source: "Door hardware",
+    position: 0,
+    date: "2026-12-23",
+    role: "brief",
+    excerpts: [
+      {
+        text: "Doorframe jambs, metal weatherstrip threshold […] 3 brass barrel hinges […] brass round doorknob + deadbolt lockplate",
+        terms: { "Weatherstrip": "weatherstrip", "Barrel hinge": "barrel hinges", "Deadbolt": "deadbolt" },
+      },
+    ],
+  },
+  {
+    source: "Door material review",
+    position: 73,
+    date: "2026-12-29",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "Pointiness depends on mesh vertex normals",
+        terms: { "Vertex normal": "vertex normals", "Pointiness": "Pointiness" },
+      },
+    ],
+  },
+  {
+    source: "Door surround",
+    position: 1,
+    date: "2026-12-23",
+    role: "brief",
+    excerpts: [
+      {
+        text: "interior & exterior align seamlessly with zero Z-fighting",
+        terms: { "Z-fighting": "Z-fighting" },
+      },
+      {
+        text: "Weathered dark-green painted wood door surround & pediment cornice",
+        terms: { "Pediment": "pediment" },
+      },
+    ],
+  },
+  {
+    source: "Doorway review",
+    position: 63,
+    date: "2026-12-28",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "crushed black off-center coir doormat",
+        terms: { "Coir": "coir" },
+      },
+      {
+        text: "75%-dark wallpaper butt seams",
+        terms: { "Butt seam": "butt seams" },
+      },
+      {
+        text: "oversized surface hinge flaps & dark rim lock plate",
+        terms: { "Rim lock": "rim lock" },
+      },
+    ],
+  },
+  {
+    source: "Drain and façade design",
+    position: 1,
+    date: "2026-12-23",
+    role: "brief",
+    excerpts: [
+      {
+        text: "Heavy Slotted Cast-Iron HK Road Gully Drain",
+        terms: { "Road gully": "Road Gully" },
+      },
+      {
+        text: "heavy vertical rain-runoff grime stains under sills/AC units",
+        terms: { "Runoff": "runoff" },
+      },
+    ],
+  },
+  {
+    source: "Entrance masonry",
+    position: 0,
+    date: "2026-12-28",
+    role: "brief",
+    excerpts: [
+      {
+        text: "cement/silt fillets + permanent twin […] handrails",
+        terms: { "Cement fillet": "cement/silt fillets" },
+      },
+    ],
+  },
+  {
+    source: "Entrance paintwork",
+    position: 1,
+    date: "2026-12-24",
+    role: "brief",
+    excerpts: [
+      {
+        text: "Deepen the green paint contrast & blistering along the door stiles/rails",
+        terms: { "Blistering": "blistering" },
+      },
+    ],
+  },
+  {
+    source: "Façade weathering",
+    position: 1,
+    date: "2026-12-23",
+    role: "brief",
+    excerpts: [
+      {
+        text: "heavy damp darkened lower wall splash zone […] world-space Z darkening + wet sheen",
+        terms: { "World space": "world-space" },
+      },
+    ],
+  },
+  {
+    source: "Film render brief",
+    position: 0,
+    date: "2026-12-25",
+    role: "brief",
+    excerpts: [
+      {
+        text: "stepping through the doorway + subtle CIE veiling glare & wet-air neon halation",
+        terms: { "Veiling glare": "veiling glare" },
+      },
+      {
+        text: "180° motion blur, 32–48 spp with adaptive sampling 0.025 + OIDN",
+        terms: { "Adaptive sampling": "adaptive sampling" },
+      },
+      {
+        text: "H.264 MP4 […] -crf 17",
+        terms: { "Constant rate factor": "-crf 17" },
+      },
+    ],
+  },
+  {
+    source: "First street review",
+    position: 14,
+    date: "2026-12-23",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "Its rear quarter panel is extremely flat, the trunk corners are sharp, the lamp assemblies are rectangular luminous blocks",
+        terms: { "Quarter panel": "quarter panel" },
+      },
+      {
+        text: "with visible seats, headrests and driver silhouette",
+        terms: { "Head restraint": "headrests", "Silhouette": "silhouette" },
+      },
+      {
+        text: "Route actual strokes or outlined strokes with visible negative space.",
+        terms: { "Negative space": "negative space" },
+      },
+      {
+        text: "Ceiling battens | 1.2 m fluorescent fittings with opaque housings",
+        terms: { "Batten light": "Ceiling battens" },
+      },
+      {
+        text: "Shop interior depth | 3.5–6 m […] Glazing setback | 0.25–0.60 m",
+        terms: { "Setback": "setback" },
+      },
+      {
+        text: "Aluminum mullions | 30–55 mm wide, 40–75 mm deep",
+        terms: { "Aluminium": "Aluminum" },
+      },
+    ],
+  },
+  {
+    source: "Footpath design",
+    position: 0,
+    date: "2026-12-23",
+    role: "brief",
+    excerpts: [
+      {
+        text: "Distinct per-block slight height settlement variation […] + crisp beveled chamfer edges + gritty concrete surface pitting",
+        terms: { "Settlement": "settlement", "Chamfer": "chamfer", "Concrete": "concrete" },
+      },
+    ],
+  },
+  {
+    source: "Furniture and footwear study",
+    position: 38,
+    date: "2026-12-26",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "Chair rails, skirting, arch heads",
+        terms: { "Skirting": "skirting" },
+      },
+      {
+        text: "Vertical stiles, jambs, cupboard panels",
+        terms: { "Stile": "stiles" },
+      },
+      {
+        text: "Ground-to-toe upper height 54–61 mm. […] Toe spring 10–13 mm. […] Ball width 106–110 mm before lug expansion.",
+        terms: { "Toe spring": "Toe spring" },
+      },
+      {
+        text: "Maintain inverse-square falloff. The lower proposed foyer powers assume removal of the extreme […] exposure",
+        terms: { "Inverse-square law": "inverse-square falloff" },
+      },
+      {
+        text: "I measured the actual diffuse scans after sRGB decoding. These are approximate linear luminance percentiles.",
+        terms: { "sRGB": "sRGB" },
+      },
+    ],
+  },
+  {
+    source: "Hallway detail",
+    position: 47,
+    date: "2026-12-28",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "speckled center door panel + brighter flat escutcheon",
+        terms: { "Escutcheon": "escutcheon" },
+      },
+    ],
+  },
+  {
+    source: "Hawker cart detail",
+    position: 0,
+    date: "2026-12-23",
+    role: "brief",
+    excerpts: [
+      {
+        text: "siu mai bamboo/steel steamer trays filled with yellow dumplings, egg-waffle iron & stacked golden bubble waffles (雞蛋仔), tongs & paper skewer cups",
+        terms: { "Steamer tray": "steamer trays", "Waffle iron": "egg-waffle iron" },
+      },
+    ],
+  },
+  {
+    source: "Hong Kong street reference",
+    position: 0,
+    date: "2026-12-23",
+    role: "brief",
+    excerpts: [
+      {
+        text: "Hong Kong red-and-silver boxy Toyota Crown Comfort taxi (glowing red TAXI roof sign)",
+        terms: { "Roof sign": "roof sign" },
+      },
+      {
+        text: "海鮮酒家 Seafood Restaurant, 賓館 Guesthouse, 燒味 Roast Meats, 冰室 Cafe, 鐘錶 Watches, 大廈 Mansion, 麻雀 Mahjong",
+        terms: { "Seafood restaurant 海鮮酒家": "海鮮酒家 Seafood Restaurant", "Watch shop 鐘錶": "鐘錶 Watches" },
+      },
+      {
+        text: "visible metal sign boxes, dark painted glass bend-backs/electrodes, steel mounting trusses",
+        terms: { "Bend-back": "bend-backs" },
+      },
+    ],
+  },
+  {
+    source: "Hong Kong street reference",
+    position: 22,
+    date: "2026-12-23",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "The pavement now shows broken reflections and a readable 渠務署 / DSD marking on the drain.",
+        terms: { "Drainage Services Department 渠務署": "渠務署 / DSD" },
+      },
+    ],
+  },
+  {
+    source: "Image brightness review",
+    position: 25,
+    date: "2026-12-23",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "These are display-referred brightness measurements on a 0–255 scale. They measure the developed image",
+        terms: { "Display-referred": "display-referred" },
+      },
+    ],
+  },
+  {
+    source: "Image measurement",
+    position: 83,
+    date: "2026-12-28",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "key-to-fill ratio in stops, shadow direction, penumbra width, light-pool falloff",
+        terms: { "Key light": "key", "Key-to-fill ratio": "key-to-fill ratio", "Penumbra": "penumbra" },
+      },
+      {
+        text: "the global median moves with framing. Auto-exposure hides light changes",
+        terms: { "Auto-exposure": "Auto-exposure" },
+      },
+      {
+        text: "false colour with one band per stop, waveform, blurred signed EV map",
+        terms: { "False colour": "false colour", "Waveform monitor": "waveform" },
+      },
+      {
+        text: "vectorscope with the skin line […] RGB parade, palette strips with area shares",
+        terms: { "Vectorscope": "vectorscope", "RGB parade": "RGB parade" },
+      },
+      {
+        text: "exposure drift, flicker, and warped-frame error using optical flow",
+        terms: { "Optical flow": "optical flow" },
+      },
+      {
+        text: "PSNR | 7/10 | +0.11 […] SSIM | 3/10 | −0.64 […] MS-SSIM | 1/10 (chance) | −0.46",
+        terms: { "PSNR": "PSNR", "SSIM": "SSIM" },
+      },
+    ],
+  },
+  {
+    source: "Interior and street lighting",
+    position: 0,
+    date: "2026-12-23",
+    role: "brief",
+    excerpts: [
+      {
+        text: "warm pendant light […] + warm under-cabinet strip area light",
+        terms: { "Strip light": "strip area light" },
+      },
+      {
+        text: "positioned behind camera near-clip so it casts a faint shadow & reflection in glass",
+        terms: { "Near clipping plane": "near-clip" },
+      },
+    ],
+  },
+  {
+    source: "Interior and street lighting",
+    position: 1,
+    date: "2026-12-23",
+    role: "brief",
+    excerpts: [
+      {
+        text: "wet brick, wet sidewalk, and puddles catch lush photographic color without noisy fireflies",
+        terms: { "Fireflies": "fireflies" },
+      },
+    ],
+  },
+  {
+    source: "Interior detail review",
+    position: 114,
+    date: "2026-12-26",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "a closed lid and finial. The twigs penetrate that lid.",
+        terms: { "Finial": "finial" },
+      },
+    ],
+  },
+  {
+    source: "Interior finishes",
+    position: 185,
+    date: "2026-12-29",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "openings, dado and picture rail",
+        terms: { "Picture rail": "picture rail" },
+      },
+    ],
+  },
+  {
+    source: "Kerb repair",
+    position: 94,
+    date: "2026-12-28",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "The fix is a concrete haunch behind the kerb.",
+        terms: { "Haunch": "haunch" },
+      },
+    ],
+  },
+  {
+    source: "Kitchen design",
+    position: 1,
+    date: "2026-12-23",
+    role: "brief",
+    excerpts: [
+      {
+        text: "recessed brass pulls, slightly worn butcher-block/laminate countertop, recessed stainless steel sink",
+        terms: { "Cabinet pull": "brass pulls", "Butcher block": "butcher-block", "Laminate": "laminate" },
+      },
+      {
+        text: "glossy off-white subway tile backsplash",
+        terms: { "Subway tile": "subway tile" },
+      },
+    ],
+  },
+  {
+    source: "Lamp review",
+    position: 194,
+    date: "2026-12-26",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "the brass drip dish under the globe blocks the downlight.",
+        terms: { "Downlight": "downlight" },
+      },
+    ],
+  },
+  {
+    source: "Lightbox weathering",
+    position: 0,
+    date: "2026-12-24",
+    role: "brief",
+    excerpts: [
+      {
+        text: "Aged yellowed-sepia plastic grime + sharp vertical rust-drip streaks from corroded top rivets",
+        terms: { "Rivet": "rivets", "Sepia": "sepia" },
+      },
+    ],
+  },
+  {
+    source: "Lighting noise review",
+    position: 154,
+    date: "2026-12-29",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "turns off multiple importance sampling for this lamp. Brightness is the same, but the render is noisier",
+        terms: { "Multiple importance sampling": "multiple importance sampling" },
+      },
+    ],
+  },
+  {
+    source: "Market canopy review",
+    position: 22,
+    date: "2026-12-24",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "Gold has a deep, sagging green-and-white canopy with a visibly wet, irregular valance.",
+        terms: { "Awning valance": "valance" },
+      },
+    ],
+  },
+  {
+    source: "Mesh conversion review",
+    position: 58,
+    date: "2026-12-24",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "It drops sharp edges, custom normals, colour attributes and extra UV layers",
+        terms: { "Custom normals": "custom normals" },
+      },
+    ],
+  },
+  {
+    source: "Mix review",
+    position: 35,
+    date: "2026-12-29",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "hard-clips the premaster to ±0.98 before loudness normalization and writes PCM24",
+        terms: { "Loudness normalisation": "loudness normalization" },
+      },
+    ],
+  },
+  {
+    source: "Mix review",
+    position: 58,
+    date: "2026-12-29",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "Several independent beds, filtered copies, intermediate arrays and reverb buffers coexist.",
+        terms: { "Reverberation": "reverb" },
+      },
+    ],
+  },
+  {
+    source: "Motion blur review",
+    position: 0,
+    date: "2026-12-30",
+    role: "brief",
+    excerpts: [
+      {
+        text: "reducing shutter angle […] physically accurate walking motion blur when comparing frozen movie frames",
+        terms: { "Shutter angle": "shutter angle" },
+      },
+    ],
+  },
+  {
+    source: "Motion quality review",
+    position: 28,
+    date: "2026-12-23",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "the supplied stills cannot establish ripple animation quality, temporal denoising stability, pedestrian motion or reflection flicker.",
+        terms: { "Temporal denoising": "temporal denoising" },
+      },
+    ],
+  },
+  {
+    source: "Narration tone",
+    position: 0,
+    date: "2026-12-26",
+    role: "brief",
+    excerpts: [
+      {
+        text: "tuning the ribbon-mic EQ chain gently […] richer 24 kHz spectrum",
+        terms: { "Equalisation": "EQ", "Ribbon microphone": "ribbon-mic" },
+      },
+    ],
+  },
+  {
+    source: "Narrator performance",
+    position: 230,
+    date: "2026-12-28",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "Breathiness on \"stern, hardened, low and close\" now lands between 2J and the splice, nearer 2J",
+        terms: { "Breathiness": "Breathiness" },
+      },
+    ],
+  },
+  {
+    source: "Neon and haze review",
+    position: 73,
+    date: "2026-12-26",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "A calibrated baked contour-irradiance map is a reasonable production optimization if direct sampling proves noisy.",
+        terms: { "Irradiance": "irradiance" },
+      },
+      {
+        text: "Feather the second volume's onset over approximately 45–75 m. Preserve substantial extinction in the deep distance.",
+        terms: { "Extinction": "extinction" },
+      },
+      {
+        text: "uses object-space noise rather than a true center",
+        terms: { "Object space": "object-space" },
+      },
+    ],
+  },
+  {
+    source: "Neon geometry",
+    position: 0,
+    date: "2026-12-24",
+    role: "brief",
+    excerpts: [
+      {
+        text: "Optimize sub-pixel neon curve tessellation […] on distant/minor signs while keeping hero signs",
+        terms: { "Tessellation": "tessellation", "Subpixel": "sub-pixel" },
+      },
+    ],
+  },
+  {
+    source: "Neon tube study",
+    position: 0,
+    date: "2026-12-27",
+    role: "brief",
+    excerpts: [
+      {
+        text: "standoff mounting depth above the rusted backing, electrode boots/dark bends/blackout paint segments",
+        terms: { "Blackout paint": "blackout paint" },
+      },
+      {
+        text: "a slim, deep mercury-argon emerald-jade glass tube with a hot narrow core",
+        terms: { "Mercury–argon tube": "mercury-argon" },
+      },
+    ],
+  },
+  {
+    source: "Paving pattern",
+    position: 1,
+    date: "2026-12-23",
+    role: "brief",
+    excerpts: [
+      {
+        text: "coarse speckled grey-brown granite Hong Kong Eco-Pavers (200×100mm stretcher bond) with noticeably recessed dark wet mossy mortar joints",
+        terms: { "Stretcher bond": "stretcher bond" },
+      },
+    ],
+  },
+  {
+    source: "Porch lighting",
+    position: 64,
+    date: "2026-12-28",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "no direct light on the porch cheek, 0.03% of its output passes below the lintel",
+        terms: { "Lintel": "lintel" },
+      },
+    ],
+  },
+  {
+    source: "Production audit",
+    position: 133,
+    date: "2026-12-29",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "evaluate frustum/backface culling […] before any subframe check",
+        terms: { "Backface culling": "backface culling" },
+      },
+      {
+        text: "diegetic ambience cues (horns, diesel rumble, crowd voices, hawker steam, door foley)",
+        terms: { "Diegetic sound": "diegetic" },
+      },
+    ],
+  },
+  {
+    source: "Rain on footwear",
+    position: 0,
+    date: "2026-12-24",
+    role: "brief",
+    excerpts: [
+      {
+        text: "broad leather/mesh outside the raindrop mask uses […] authentic matte damp nubuck/cordura",
+        terms: { "Cordura": "cordura" },
+      },
+    ],
+  },
+  {
+    source: "Rear sign review",
+    position: 60,
+    date: "2026-12-26",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "opaque weathered steel, stiffeners, conduit and transformer boxes without reverse lettering",
+        terms: { "Stiffener": "stiffeners", "Conduit": "conduit" },
+      },
+    ],
+  },
+  {
+    source: "Reflection study",
+    position: 46,
+    date: "2026-12-24",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "I independently projected the reflected source centers using the current camera quaternion and 72° horizontal field of view.",
+        terms: { "Quaternion": "quaternion" },
+      },
+      {
+        text: "This suppresses neutral surfaces and makes much of the image share the same brown chromaticity.",
+        terms: { "Chromaticity": "chromaticity" },
+      },
+    ],
+  },
+  {
+    source: "Render pass review",
+    position: 114,
+    date: "2026-12-27",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "single-sample aliased Object Index (IndexOB) with 3×3 neighborhood dilation",
+        terms: { "Object index": "Object Index" },
+      },
+    ],
+  },
+  {
+    source: "Rendering studies",
+    position: 42,
+    date: "2026-12-26",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "rolling upward advection .22–.48 m/s, sideways draft .08–.20 m/s, and distinct time offsets",
+        terms: { "Advection": "advection" },
+      },
+      {
+        text: "a custom rational tone curve, hue-preserving maximum-channel correction, gamma 2.2 and additional display-space contrast",
+        terms: { "Gamma": "gamma", "Tone curve": "tone curve" },
+      },
+      {
+        text: "eight separate 17 × 25 gore grids, sharing coincident rib-edge positions and independent UV islands.",
+        terms: { "UV island": "UV islands" },
+      },
+      {
+        text: "Light tree | Enabled | Keep enabled",
+        terms: { "Light tree": "Light tree" },
+      },
+      {
+        text: "The installed Blender distribution includes PyOpenColorIO and its […] OCIO configuration",
+        terms: { "OpenColorIO": "OCIO" },
+      },
+    ],
+  },
+  {
+    source: "Road surface study",
+    position: 1,
+    date: "2026-12-23",
+    role: "brief",
+    excerpts: [
+      {
+        text: "heavy coarse stony aggregate, dark tar-sealed alligator cracks, patched rectangular utility road cuts, oil/diesel stains down lane centers, brown-ochre gutter silt",
+        terms: {
+          "Alligator cracking": "alligator cracks",
+          "Utility cut": "utility road cuts",
+          "Ochre": "ochre",
+        },
+      },
+    ],
+  },
+  {
+    source: "Roast meat window",
+    position: 0,
+    date: "2026-12-24",
+    role: "brief",
+    excerpts: [
+      {
+        text: "hanging roast ducks with a warm tiled/stainless glass display cabinet, glowing amber meat-hook rail, glistening roast pork belly/char siu trays, and wooden chopping block",
+        terms: { "Char siu 叉燒": "char siu", "Display cabinet": "glass display cabinet" },
+      },
+    ],
+  },
+  {
+    source: "Scene reconstruction",
+    position: 394,
+    date: "2026-12-25",
+    role: "brief",
+    excerpts: [
+      {
+        text: "all moving vehicles along smooth Ackermann/wheelbase-aware spline curves with steered front wheels",
+        terms: { "Spline": "spline" },
+      },
+    ],
+  },
+  {
+    source: "Scene reconstruction",
+    position: 707,
+    date: "2026-12-25",
+    role: "brief",
+    excerpts: [
+      {
+        text: "rainy glass condensation streaks, striped awning + warm bulbs",
+        terms: { "Condensation": "condensation" },
+      },
+      {
+        text: "physically translucent pleated silk / fluted milk glass showing soft warm internal bulb falloff",
+        terms: { "Silk": "silk", "Milk glass": "milk glass" },
+      },
+    ],
+  },
+  {
+    source: "Scene reconstruction",
+    position: 950,
+    date: "2026-12-25",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "the 鐘錶 neon is clipped by the window mullion",
+        terms: { "Mullion": "mullion" },
+      },
+    ],
+  },
+  {
+    source: "Scene reconstruction",
+    position: 1022,
+    date: "2026-12-25",
+    role: "brief",
+    excerpts: [
+      {
+        text: "add real coarse stoneware grain/soot to the clay kettle",
+        terms: { "Stoneware": "stoneware" },
+      },
+    ],
+  },
+  {
+    source: "Scene reconstruction",
+    position: 1166,
+    date: "2026-12-25",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "an octree over the full-resolution grids for every frame. I'll bake them down to centimetre voxels.",
+        terms: { "Voxel": "voxels", "Octree": "octree" },
+      },
+    ],
+  },
+  {
+    source: "Scene reconstruction",
+    position: 1539,
+    date: "2026-12-25",
+    role: "brief",
+    excerpts: [
+      {
+        text: "stitched leather/mesh panel seams, metal lace hooks/eyelets, chunky Vibram lug sole edges & resting water beads",
+        terms: { "Lace hook": "lace hooks" },
+      },
+    ],
+  },
+  {
+    source: "Scene reconstruction",
+    position: 2325,
+    date: "2026-12-26",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "I added 大押, 茶樓 and 酒店 so the wet ground has something red to mirror.",
+        terms: { "Tea house 茶樓": "茶樓" },
+      },
+    ],
+  },
+  {
+    source: "Scene reconstruction",
+    position: 2554,
+    date: "2026-12-26",
+    role: "brief",
+    excerpts: [
+      {
+        text: "porcelain tube standoffs, black silicone electrode caps, and crossover jumper wires behind hero neon signs",
+        terms: { "Electrode cap": "electrode caps", "Silicone": "silicone", "Jumper wire": "jumper wires" },
+      },
+    ],
+  },
+  {
+    source: "Scene reconstruction",
+    position: 3364,
+    date: "2026-12-27",
+    role: "brief",
+    excerpts: [
+      {
+        text: "low-key warm cabin/dashboard bounce […] + warm dash instrument glow",
+        terms: { "Low-key lighting": "low-key" },
+      },
+    ],
+  },
+  {
+    source: "Shading and animation review",
+    position: 43,
+    date: "2026-12-29",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "a consistent roughness-to-microfacet-width convention",
+        terms: { "Microfacet": "microfacet" },
+      },
+    ],
+  },
+  {
+    source: "Shading and animation review",
+    position: 86,
+    date: "2026-12-29",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "All seven use Bézier interpolation with horizontal endpoint handles.",
+        terms: { "Bézier curve": "Bézier", "Interpolation": "interpolation" },
+      },
+      {
+        text: "procedural density masks, anisotropic scattering and VDB density modulation",
+        terms: { "Anisotropic scattering": "anisotropic scattering" },
+      },
+      {
+        text: "Straight-alpha images contain premultiplied RGB",
+        terms: { "Premultiplied alpha": "premultiplied RGB" },
+      },
+    ],
+  },
+  {
+    source: "Shoe proportions",
+    position: 77,
+    date: "2026-12-29",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "broad forefoot (100%) → pinched medial/lateral waist (~65–72%) → flared heel pod",
+        terms: { "Forefoot": "forefoot", "Medial": "medial", "Lateral": "lateral" },
+      },
+    ],
+  },
+  {
+    source: "Shop sign design",
+    position: 0,
+    date: "2026-12-23",
+    role: "brief",
+    excerpts: [
+      {
+        text: "paired steel I-beam / angle-iron arms bolted to wall plates, triangular diagonal cross-bracing struts, angled top tie-rods/guy-wires",
+        terms: {
+          "Angle iron": "angle-iron",
+          "I-beam": "I-beam",
+          "Wall plate": "wall plates",
+          "Strut": "struts",
+          "Tie rod": "tie-rods",
+          "Guy wire": "guy-wires",
+        },
+      },
+      {
+        text: "賓館 / GUEST HOUSE (tall vertical crimson box with glowing warm-red/white neon calligraphy + 3D neon border!)",
+        terms: { "Guesthouse 賓館": "賓館 / GUEST HOUSE" },
+      },
+      {
+        text: "麻雀 (vivid jade-green neon vertical!)",
+        terms: { "Mahjong 麻雀": "麻雀" },
+      },
+    ],
+  },
+  {
+    source: "Sign reflection test",
+    position: 86,
+    date: "2026-12-28",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "inspect GlossyDir vs Emit AOVs",
+        terms: { "AOV": "AOVs" },
+      },
+    ],
+  },
+  {
+    source: "Soundtrack continuity",
+    position: 0,
+    date: "2026-12-30",
+    role: "brief",
+    excerpts: [
+      {
+        text: "natural fade-in/fade-out at [0..0.5 s] and [59.5..60.0 s] […] a 100 ms stereo dropout",
+        terms: { "Fade": "fade-in/fade-out", "Dropout": "dropout" },
+      },
+    ],
+  },
+  {
+    source: "Spatial sound design",
+    position: 1,
+    date: "2026-12-23",
+    role: "brief",
+    excerpts: [
+      {
+        text: "Low cozy room tone + subtle refrigerator compressor hum",
+        terms: { "Room tone": "room tone" },
+      },
+      {
+        text: "cinematic, head-tracked binaural-flavored stereo soundscape",
+        terms: { "Binaural sound": "binaural", "Soundscape": "soundscape" },
+      },
+      {
+        text: "ITD/ILD panning + head-shadow low-pass filtering",
+        terms: { "Head shadow": "head-shadow" },
+      },
+      {
+        text: "rich outdoor neon city -> quiet indoor return, clear footstep transients, zero clipping!",
+        terms: { "Transient": "transients", "Audio clipping": "clipping" },
+      },
+      {
+        text: "exactly 60.000 seconds, 48 kHz, 24-bit/float stereo WAV, integrated loudness -16.0 LUFS ± 0.4 LU, true peak <= -1.5 dBTP",
+        terms: { "WAV": "WAV", "Integrated loudness": "integrated loudness" },
+      },
+      {
+        text: "a clean visual spectrogram + RMS loudness timeline",
+        terms: { "RMS": "RMS" },
+      },
+    ],
+  },
+  {
+    source: "Spatial sound design",
+    position: 22,
+    date: "2026-12-23",
+    role: "measurement",
+    excerpts: [
+      {
+        text: "48000Hz stereo PCM_24 […] Sample Peak: -2.96 dBFS",
+        terms: { "PCM": "PCM_24", "Sample peak": "Sample Peak" },
+      },
+    ],
+  },
+  {
+    source: "Street construction review",
+    position: 25,
+    date: "2026-12-24",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "Actual dark catch basin depth. […] Oxidation concentrated inside recessed lettering. […] Polished metal on exposed edges.",
+        terms: { "Catch basin": "catch basin", "Oxidation": "Oxidation" },
+      },
+      {
+        text: "Road crown. […] Wheel ruts. […] Broad settlement. […] Local depressions.",
+        terms: { "Wheel rut": "Wheel ruts" },
+      },
+      {
+        text: "an extremely bright reflection when the incident source has enormous radiance.",
+        terms: { "Radiance": "radiance" },
+      },
+      {
+        text: "For separately authored materials, blend their correctly decoded tangent-space normals with a normalized or reoriented normal workflow.",
+        terms: { "Tangent space": "tangent-space" },
+      },
+      {
+        text: "Procedurally lofted vehicle with many independently attached details",
+        terms: { "Lofting": "lofted" },
+      },
+      {
+        text: "Introduce light groups and diagnostic render passes for […] World. […] Practical neon. […] White shop lights.",
+        terms: { "Light group": "light groups" },
+      },
+    ],
+  },
+  {
+    source: "Street crowd review",
+    position: 37,
+    date: "2026-12-24",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "Reposition the foreground backpacks visibly against the upper backs, with shoulder straps, zipper lines and restrained surface wear.",
+        terms: { "Zip fastener": "zipper" },
+      },
+      {
+        text: "Recover both handrail leading lines where physically visible.",
+        terms: { "Leading lines": "leading lines" },
+      },
+    ],
+  },
+  {
+    source: "Street framing review",
+    position: 23,
+    date: "2026-12-23",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "Test selective exposure compensation of +0.35 EV for 03, +0.55 EV for 04, and +0.70 EV for 05",
+        terms: { "Exposure compensation": "exposure compensation" },
+      },
+      {
+        text: "Rotate the curb diagonal approximately 10–13° clockwise in screen space.",
+        terms: { "Screen space": "screen space" },
+      },
+    ],
+  },
+  {
+    source: "Street reference",
+    position: 0,
+    date: "2026-12-23",
+    role: "brief",
+    excerpts: [
+      {
+        text: "small flat wet concrete stoop landing (~1m deep), then 2 concrete steps going DOWN",
+        terms: { "Landing": "landing" },
+      },
+      {
+        text: "a realistic 28mm wide-angle eye-level POV standing on the near wet sidewalk looking ACROSS the rain-slicked asphalt street",
+        terms: { "Wide-angle lens": "wide-angle" },
+      },
+      {
+        text: "Foreground/midground right: a humming glowing vending machine on the near sidewalk edge",
+        terms: { "Foreground": "Foreground", "Midground": "midground" },
+      },
+    ],
+  },
+  {
+    source: "Street sound study",
+    position: 0,
+    date: "2026-12-23",
+    role: "brief",
+    excerpts: [
+      {
+        text: "low warm 4-cylinder LPG taxi engine purr (70–150 Hz Doppler pitch shift) + rich wet asphalt tire-spray sizzle/whoosh",
+        terms: { "Pitch shift": "pitch shift" },
+      },
+      {
+        text: "formant-shaped warm voice murmur bed",
+        terms: { "Formant": "formant" },
+      },
+      {
+        text: "roll off smoothly above 3.5 kHz […] raw flat white noise or sharp 3–7 kHz sibilance/static",
+        terms: { "Sibilance": "sibilance", "White noise": "white noise" },
+      },
+      {
+        text: "Warm, natural spectral tilt (cinema/documentary pink-to-brown rolloff)",
+        terms: { "Spectral tilt": "spectral tilt" },
+      },
+    ],
+  },
+  {
+    source: "Street walking preview",
+    position: 69,
+    date: "2026-12-26",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "Toe-off foot-skating / choppy stride from 6-pose linear shape keys",
+        terms: { "Toe-off": "Toe-off", "Foot skating": "foot-skating" },
+      },
+    ],
+  },
+  {
+    source: "Taxi and street layout",
+    position: 0,
+    date: "2026-12-23",
+    role: "brief",
+    excerpts: [
+      {
+        text: "beveled rubber tire sidewall + grooved tread + recessed silver steel wheel rim / multi-spoke Crown Comfort hubcap + dark brake disc behind",
+        terms: { "Tyre sidewall": "tire sidewall", "Wheel rim": "wheel rim", "Brake disc": "brake disc" },
+      },
+      {
+        text: "recessed front radiator grille with chrome surround, wiper blades, wing mirrors",
+        terms: { "Wiper blade": "wiper blades" },
+      },
+      {
+        text: "break up the continuous near-curb rail […] with a realistic pedestrian crossing gap",
+        terms: { "Pedestrian crossing": "pedestrian crossing" },
+      },
+    ],
+  },
+  {
+    source: "Taxi body detail",
+    position: 0,
+    date: "2026-12-28",
+    role: "brief",
+    excerpts: [
+      {
+        text: "varied contrapposto weight shifts, subtle head turns, relaxed elbow/shoulder angles",
+        terms: { "Contrapposto": "contrapposto" },
+      },
+    ],
+  },
+  {
+    source: "Taxi body detail",
+    position: 212,
+    date: "2026-12-28",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "The rub strips have moulded ends, and the drip rail has a chrome bead. […] I added a sill stone guard and a guard behind each wheel. The arch lips did not move.",
+        terms: { "Drip rail": "drip rail", "Stone guard": "stone guard", "Arch lip": "arch lips" },
+      },
+    ],
+  },
+  {
+    source: "Taxi bumper study",
+    position: 59,
+    date: "2026-12-29",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "remove the front and rear overhang rubbing strips while keeping the side segments between the wheel arches",
+        terms: { "Rubbing strip": "rubbing strips" },
+      },
+    ],
+  },
+  {
+    source: "Taxi bumper study",
+    position: 139,
+    date: "2026-12-29",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "adding a tangent circular corner fillet at the upper arch tip, removing the stray rear wheel stone guard under the wrapped rear valance",
+        terms: { "Fillet": "fillet", "Rear valance": "rear valance" },
+      },
+    ],
+  },
+  {
+    source: "Taxi bumper study",
+    position: 155,
+    date: "2026-12-29",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "terminating concentrically with the wheel-arch curve in a rounded molded edge with a 22 mm C1 tangent fillet at the upper tip",
+        terms: { "Tangency": "tangent" },
+      },
+    ],
+  },
+  {
+    source: "Taxi cabin",
+    position: 0,
+    date: "2026-12-23",
+    role: "brief",
+    excerpts: [
+      {
+        text: "softly emissive dashboard/meter/taximeter red-green LED readout",
+        terms: { "Taximeter": "taximeter" },
+      },
+    ],
+  },
+  {
+    source: "Taxi front proportions",
+    position: 73,
+    date: "2026-12-30",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "The grille, lamps, bumper, bonnet gap line and front 5 SEATS badge all moved back with it. The side repeater is now at x = 1.66.",
+        terms: { "Side repeater": "side repeater" },
+      },
+    ],
+  },
+  {
+    source: "Taxi interior",
+    position: 0,
+    date: "2026-12-24",
+    role: "brief",
+    excerpts: [
+      {
+        text: "dark charcoal headrests, rear parcel shelf, steering wheel, dashboard hood, driver silhouette",
+        terms: { "Parcel shelf": "parcel shelf", "Dashboard hood": "dashboard hood" },
+      },
+    ],
+  },
+  {
+    source: "Texture filtering",
+    position: 169,
+    date: "2026-12-27",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "one texel is about one pixel […] The full-image path always reads level 0 and lets the pixel filter do the averaging",
+        terms: { "Texel": "texel" },
+      },
+    ],
+  },
+  {
+    source: "Texture resolution",
+    position: 77,
+    date: "2026-12-29",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "screen-space texel density […] for a background hydrant",
+        terms: { "Texel density": "texel density" },
+      },
+    ],
+  },
+  {
+    source: "Trail shoe construction",
+    position: 0,
+    date: "2026-12-23",
+    role: "brief",
+    excerpts: [
+      {
+        text: "taller reinforced heel counter & padded waterproof collar",
+        terms: { "Heel counter": "heel counter", "Ankle collar": "padded waterproof collar" },
+      },
+      {
+        text: "dark charcoal-black round braided trail laces criss-crossing asymmetrically over a padded gusseted tongue",
+        terms: { "Gusseted tongue": "gusseted tongue", "Braiding": "braided" },
+      },
+    ],
+  },
+  {
+    source: "Trail shoe upper",
+    position: 1,
+    date: "2026-12-23",
+    role: "brief",
+    excerpts: [
+      {
+        text: "layered ballistic-mesh toebox, stitched synthetic leather mudguard overlay, padded tongue with visible tongue seams",
+        terms: { "Mudguard": "mudguard", "Synthetic leather": "synthetic leather" },
+      },
+    ],
+  },
+  {
+    source: "Transport and railings",
+    position: 0,
+    date: "2026-12-23",
+    role: "brief",
+    excerpts: [
+      {
+        text: "weathered galvanized/stainless HK pedestrian guardrails along the far curb",
+        terms: { "Galvanising": "galvanized" },
+      },
+      {
+        text: "gold/cream & red/maroon livery, softly lit upper & lower passenger deck windows, glowing amber LED route box",
+        terms: { "Livery": "livery", "LED": "LED" },
+      },
+    ],
+  },
+  {
+    source: "Umbrella design",
+    position: 0,
+    date: "2026-12-23",
+    role: "brief",
+    excerpts: [
+      {
+        text: "wet black nylon umbrellas tilted naturally at varied angles",
+        terms: { "Nylon": "nylon" },
+      },
+    ],
+  },
+  {
+    source: "Vehicle proportions",
+    position: 111,
+    date: "2026-12-27",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "widen wheel track slightly […] to close the tucked arch gap",
+        terms: { "Wheel track": "wheel track" },
+      },
+      {
+        text: "Catmull-Clark subd rounds out the crisp boxy YXS10 window corners",
+        terms: { "Catmull–Clark subdivision": "Catmull-Clark" },
+      },
+      {
+        text: "Raise interior Cycles samples / tighten noise threshold (0.008) and ensure OIDN uses Albedo + Normal",
+        terms: { "Noise threshold": "noise threshold" },
+      },
+    ],
+  },
+  {
+    source: "Voice editing",
+    position: 71,
+    date: "2026-12-28",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "Crossfade take room-tone […] stop shrinking […] pauses, cap stretch ±3%.",
+        terms: { "Crossfade": "Crossfade" },
+      },
+    ],
+  },
+  {
+    source: "Voice matching review",
+    position: 154,
+    date: "2026-12-28",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "the clone rarely drops all the way into gold's sub-60 Hz phrase-final vocal fry",
+        terms: { "Vocal fry": "vocal fry" },
+      },
+      {
+        text: "pitch, breathiness, timbre, or artifacts",
+        terms: { "Timbre": "timbre" },
+      },
+      {
+        text: "24 kHz mono, non-clipping (peak 0.42–0.65)",
+        terms: { "Mono": "mono" },
+      },
+      {
+        text: "Sharp high-shelf EQ […] Shifted Burg LPC formants f3/f4 upward",
+        terms: { "High shelf": "high-shelf EQ", "Linear predictive coding": "LPC" },
+      },
+      {
+        text: "Adaptive WSOLA slowdown […] Phase-vocoder time-stretch",
+        terms: { "Time stretching": "time-stretch", "Phase vocoder": "Phase-vocoder", "WSOLA": "WSOLA" },
+      },
+      {
+        text: "100% word-accurate via ASR transcription",
+        terms: { "Automatic speech recognition": "ASR" },
+      },
+    ],
+  },
+  {
+    source: "Walking motion review",
+    position: 73,
+    date: "2026-12-29",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "The walker uses a 30-frame gait cycle at .84 m/s. The planted interval lasts 58% of the cycle",
+        terms: { "Gait cycle": "gait cycle" },
+      },
+      {
+        text: "identifies duplicate faces without regard to intended material, orientation, UV seam or semantic ownership",
+        terms: { "UV seam": "UV seam" },
+      },
+    ],
+  },
+  {
+    source: "Wet boot materials",
+    position: 1,
+    date: "2026-12-24",
+    role: "brief",
+    excerpts: [
+      {
+        text: "matte damp tactical ballistic mesh, nubuck suede & vulcanized rubber",
+        terms: { "Nubuck": "nubuck", "Suede": "suede" },
+      },
+    ],
+  },
+  {
+    source: "Wet road photometry",
+    position: 24,
+    date: "2026-12-23",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "The measured source-to-reflection ratios are approximately 13.4× on the left and 8.9× on the right in scene-linear luminance",
+        terms: { "Scene-linear": "scene-linear" },
+      },
+    ],
+  },
+  {
+    source: "Wheel spray study",
+    position: 0,
+    date: "2026-12-24",
+    role: "brief",
+    excerpts: [
+      {
+        text: "A fine cloud of […] tiny 3D translucent glossy water-droplet beads & rooster-tail spray particles",
+        terms: { "Rooster tail": "rooster-tail" },
+      },
+    ],
+  },
+  {
+    source: "Window construction",
+    position: 170,
+    date: "2026-12-28",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "With the new sill and two paper muntins it is 279 bars",
+        terms: { "Muntin": "muntins" },
       },
     ],
   },

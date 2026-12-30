@@ -4,9 +4,9 @@
 
 After judging and feedback, **before finishing each hill-climbing round**, run the [glossary review](docs/GLOSSARY.md) with **GPT-6.3-Astra at extra high reasoning** (`gpt-6.3-astra`, `xhigh`). Do this for every round, including rounds with no score improvement, without waiting for a separate glossary request.
 
-- Read all new user and assistant messages in the production thread since the guide’s saved `afterPosition`. Include relevant round discussions, keeping each thread’s position separate. Recheck for late messages at the end.
+- Inventory **all project threads and descendants** with `t3_thread_list` (`includeSubagents: true`, active and archived, all pages). Include forks, nested and read-only subagents, earlier attempts and parallel work. Use the [collector](scripts/glossary-review.mjs) and [per-thread ledger](docs/glossary-sources.json) to read every new message, including design briefs and reviews. Start new and retry sources at `-1`. Reread all histories from `-1` when the method changes or a missed category surfaces. Check scene comments and docstrings too. Repeat discovery before finishing.
 - Review compound descriptions and open leads. Add verified terms, aliases and examples to the website. Classify each term in the [taxonomy](web/src/taxonomyData.js) and check its related terms. Prefer the earliest message that shows the term’s meaning in context. Preserve a clearer existing example over a routine status update.
-- Test the changes and include them with the updated guide in the round PR. Report the reviewed range and results even when no terms were added. Only advance through messages actually reviewed. If a source is unavailable, record the gap for the next pass and keep its last confirmed position.
+- Test the changes and include them with the updated ledger in the round PR. Report coverage and gaps even when no terms were added. Only advance through messages actually reviewed. If a source is unavailable, record the gap for the next pass and keep its last confirmed position.
 
 ## GPU Priority & Zero-Contention Policy (Mandatory)
 

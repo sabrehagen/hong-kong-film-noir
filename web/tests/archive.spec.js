@@ -153,6 +153,18 @@ test('glossary searches terms, alternate names and descriptions across sections'
   const first = page.locator('dt').first()
   for (const [query, term] of [
     ['TWILL', 'Twill'],
+    ['fillets', 'Fillet'],
+    ['22 mm C1 tangent fillet', 'Fillet'],
+    ['cement/silt fillets', 'Cement fillet'],
+    ['rounded fillet edge with a corded seam running along the edge', 'Cushion edge'],
+    ['corded seam', 'Welt piping'],
+    ['drop shadow', 'Drop shadow'],
+    ['needlecord', 'Needlecord'],
+    ['eyestay', 'Eyestay'],
+    ['running bond', 'Stretcher bond'],
+    ['渠務署', 'Drainage Services Department 渠務署'],
+    ['room tone', 'Room tone'],
+    ['WSOLA', 'WSOLA'],
     ['diagonal weave', 'Twill'],
     ['draped', 'Drape'],
     ['cuffs', 'Cuff'],
@@ -212,10 +224,12 @@ test('glossary searches terms, alternate names and descriptions across sections'
 test('glossary has one reviewed message excerpt for every term', () => {
   const positions = new Set()
   const sourced = []
-  for (const { position, role, date, excerpts } of glossaryMessages) {
-    expect(Number.isInteger(position) && position >= 0 && !positions.has(position)).toBe(true)
-    positions.add(position)
-    expect(['user', 'assistant']).toContain(role)
+  for (const { source, position, role, date, excerpts } of glossaryMessages) {
+    const id = (source ?? 'Production conversation') + '#' + position
+    expect(Number.isInteger(position) && position >= 0 && !positions.has(id), id).toBe(true)
+    positions.add(id)
+    if (source) expect(source).toMatch(/^[\p{L} &’-]+$/u)
+    expect(['user', 'assistant', 'brief', 'measurement']).toContain(role)
     expect(new Date(date).toISOString().slice(0, 10)).toBe(date)
     expect(excerpts.length).toBeGreaterThan(0)
     for (const { text, terms } of excerpts) {
@@ -228,6 +242,33 @@ test('glossary has one reviewed message excerpt for every term', () => {
     }
   }
   expect(sourced.sort()).toEqual(glossary.flatMap((s) => s.terms.map(([term]) => term)).sort())
+})
+
+test('glossary distinguishes sources and meanings of fillet across the project', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 })
+  await page.goto('/?page=Glossary&q=fillet')
+  await expect(page.locator('dt').first()).toHaveText('Fillet')
+  const dialog = page.getByRole('dialog')
+  for (const [term, source, role, phrase] of [
+    ['Fillet', 'Taxi bumper study', 'Assistant', 'fillet'],
+    ['Cement fillet', 'Entrance masonry', 'Design brief', 'cement/silt fillets'],
+    ['Cushion edge', 'Production conversation', 'User', 'rounded fillet edge'],
+  ]) {
+    await choose(page, 'View message for ' + term)
+    await expect(dialog.locator('small')).toHaveText(source)
+    await expect(dialog.locator('.message-byline')).toContainText(role)
+    await expect(dialog.locator('mark')).toHaveText(phrase)
+    expect(await dialog.evaluate((d) => d.scrollWidth <= d.clientWidth)).toBe(true)
+    await choose(page, 'Close')
+  }
+  await choose(page, 'Explore Fillet in Taxonomy')
+  await expect(page.locator('#tax-name')).toHaveText('Fillet')
+  await expect(page.locator('.tax-entry > p')).toContainText('22 mm')
+  await page.getByRole('link', { name: /^Cement fillet / }).click()
+  await choose(page, 'View message')
+  await page.reload()
+  await expect(dialog.locator('small')).toHaveText('Entrance masonry')
+  await expect(dialog.locator('mark')).toHaveText('cement/silt fillets')
 })
 
 test('glossary opens a useful passage, links to it and preserves the filters', async ({ page }) => {
