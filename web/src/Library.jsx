@@ -12,6 +12,7 @@ import {
   Columns2,
 } from 'lucide-react'
 import { shots, pad, media, releases } from './story'
+import './studies.css'
 
 export function Modal({ close, label, children }) {
   const ref = useRef()
@@ -59,14 +60,14 @@ export function Gallery({ items, title, enlarge, enlarged, start = 0 }) {
   if (enlarged)
     return (
       <div className="lightbox">
-        <div className={native ? 'native' : ''}>
-          <img src={media(items[index].full)} alt={items[index].title} onClick={() => zoom(!native)} />
+        <div key={index} className={native ? 'native' : ''}>
+          <img src={media(items[index].full)} alt={items[index].caption || items[index].title} onClick={() => zoom(!native)} />
         </div>
         <footer>
           <button onClick={() => step(-1)} aria-label="Previous image">
             <ChevronLeft />
           </button>
-          {index + 1} / {items.length}　{items[index].title}
+          <span>{index + 1} / {items.length}　{items[index].title}</span>
           <button aria-label="Next image" onClick={() => step(1)}>
             <ChevronRight />
           </button>
@@ -91,8 +92,52 @@ export function Gallery({ items, title, enlarge, enlarged, start = 0 }) {
   )
 }
 
-export function Quest({ quest, explore, archive, find, compare, read, enlarge, watch, audio }) {
-  const { id, rounds, shot, title, category, text } = quest
+function StudyViewer({ items, enlarge }) {
+  const [index, select] = useState(0)
+  const item = items[index]
+  return (
+    <figure className="study-viewer">
+      <button
+        className="study-image"
+        onClick={() => enlarge(items, index)}
+        aria-label={'Enlarge ' + item.title}
+      >
+        <img src={media(item.full)} alt={item.title} />
+        <ZoomIn size={20} />
+      </button>
+      <figcaption>
+        <small>Production study · {pad(index + 1)} / {pad(items.length)}</small>
+        <div aria-live="polite">
+          <h2>{item.title}</h2>
+          <p>{item.caption}</p>
+        </div>
+        {items.length > 1 && (
+          <div className="study-strip" role="group" aria-label="Choose a study">
+            {items.map((s, i) => (
+              <button
+                key={s.full}
+                aria-pressed={index === i}
+                aria-label={s.title}
+                title={s.title}
+                onClick={() => select(i)}
+              >
+                <img src={media(s.thumb)} alt="" />
+                <span>{pad(i + 1)}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        <a href={media(item.full)} target="_blank" rel="noreferrer">
+          Open original <ArrowUpRight size={16} />
+        </a>
+      </figcaption>
+    </figure>
+  )
+}
+
+export function Quest({ quest, explore, archive, find, compare, evolve, read, enlarge, watch, audio }) {
+  const { id, rounds, shot, title, category, text, study } = quest
+  const images = archive.studies[id]
   const match = {
     tests: /CPU|Colour|stride/,
     sign: /rear casing/,
@@ -119,6 +164,19 @@ export function Quest({ quest, explore, archive, find, compare, read, enlarge, w
       <small>{category}</small>
       <h1>{title}</h1>
       <p>{text}</p>
+      {images && <StudyViewer key={id} items={images} enlarge={enlarge} />}
+      {study && (
+        <>
+          <h2>Round {pad(study.round)} study</h2>
+          <p>{study.text}</p>
+        </>
+      )}
+      {images && views.length > 0 && (
+        <button className="primary" onClick={() => evolve(views.at(-1), shot)}>
+          <Columns2 size={16} />
+          Compare Round {pad(views.at(-1))} with the reference
+        </button>
+      )}
       {id === 'voice' && (
         <button className="primary" onClick={() => audio('ElevenLabs')}>
           <AudioLines />
@@ -144,6 +202,9 @@ export function Quest({ quest, explore, archive, find, compare, read, enlarge, w
               <Play size={14} />R{pad(m.r)} · {m.title}
             </button>
           ))}
+          <a href={releases + '/tag/v0.10-walking-motion-cut7-reference'} target="_blank" rel="noreferrer">
+            Cut 7 motion study <ArrowUpRight size={16} />
+          </a>
           <a href={releases} target="_blank" rel="noreferrer">
             All published tests <ArrowUpRight size={16} />
           </a>
@@ -172,7 +233,7 @@ export function Quest({ quest, explore, archive, find, compare, read, enlarge, w
         </>
       )}
       <Gallery title="Production studies" items={extras} enlarge={enlarge} />
-      <h2>Round by round</h2>
+      <h2>{study ? 'Earlier renders' : 'Round by round'}</h2>
       <div className="grid smallgrid">
         {views.map((r) => (
           <button key={r} onClick={() => compare(r, shot)}>

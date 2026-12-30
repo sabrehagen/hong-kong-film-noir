@@ -1,3 +1,4 @@
+import { chapters, quests, shots } from '../src/story.js'
 import { test, expect } from '@playwright/test'
 import { existsSync } from 'node:fs'
 import { glossary } from '../src/terms.js'
@@ -68,7 +69,10 @@ test('compare two rounds, drag, zoom, pan, change modes, step and replay', async
 test('journal, side quests and production studies', async ({ page }) => {
   await page.goto('/')
   await choose(page, 'Rounds')
-  await expect(page.locator('.chapter')).toHaveCount(21)
+  await expect(page.locator('.chapter')).toHaveCount(chapters.length)
+  await page.locator('.chapter').last().click()
+  await expect(button(page, 'Next')).toBeDisabled()
+  await choose(page, 'All rounds')
   await page.locator('.chapter').nth(10).click()
   await expect(page.locator('h1')).toHaveText('Neon on wet asphalt')
   await choose(page, 'Next')
@@ -84,12 +88,93 @@ test('journal, side quests and production studies', async ({ page }) => {
   await page.keyboard.press('Escape')
   await expect(page.locator('dialog')).toHaveCount(0)
 })
+test('side quests separate Round 22 studies from earlier renders and open the matching reference', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto('/?page=Side+quests')
+  for (const { id, shot } of quests.filter((q) => q.study?.round === 22)) {
+    await page.locator('.quest-card.' + id).click()
+    await expect(page).toHaveURL(new RegExp('quest=' + id))
+    await page.reload()
+    await expect(page.getByRole('heading', { name: 'Round 22 study' })).toBeVisible()
+    await expect(page.getByText('R22 notes')).toHaveCount(0)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+    await choose(page, 'Compare Round 21 with the reference')
+    await expect(page.getByLabel('Select shot')).toHaveValue(String(shot))
+    await expect(page.getByLabel('Version A')).toHaveValue('-1')
+    await expect(page.getByLabel('Version B')).toHaveValue('21')
+    await page.goBack()
+    await choose(page, 'R21 notes')
+    await page.locator('.quest-card.' + id).click()
+    await choose(page, 'All side quests')
+  }
+  await choose(page, 'Rounds')
+  await page.locator('.origin').click()
+  await expect(page.locator('h1')).toHaveText('Before the first round')
+})
+test('the route, shoe overlays and review decisions can be inspected at full size', async ({ page }) => {
+  await page.goto('/?page=Side+quests&quest=motion')
+  await expect(page.locator('.study-image img')).toHaveAttribute('src', /walk-plan.png$/)
+  await expect(page.locator('figcaption')).toContainText('blue line')
+  await choose(page, 'Enlarge Two ways through the street')
+  await choose(page, 'Toggle original size')
+  await expect(page.locator('dialog .native img')).toHaveJSProperty('naturalHeight', 1800)
+  await page.keyboard.press('ArrowRight')
+  await expect(page.locator('dialog img')).toHaveAttribute('src', /cut7-seated.jpg$/)
+  await page.keyboard.press('Escape')
+  await choose(page, 'Turning towards the taxi')
+  await expect(page.locator('figcaption a')).toHaveAttribute('href', /cut7-turn.jpg$/)
+  await page.setViewportSize({ width: 320, height: 700 })
+  await page.goto('/?page=Side+quests&quest=boots')
+  await expect(page.locator('.study-image img')).toHaveAttribute('src', /boot-measurements.png$/)
+  await choose(page, 'The missing waist')
+  await expect(page.locator('.study-image img')).toHaveAttribute('src', /boot-outline.png$/)
+  await choose(page, 'A wider stance')
+  await choose(page, 'Enlarge A wider stance')
+  await expect(page.locator('dialog img')).toHaveAttribute('src', /boot-remodel.jpg$/)
+  await page.keyboard.press('Escape')
+  for (const [id, decision] of [['steam', 'leave the plume alone'], ['blur', 'reconsider the same frames']]) {
+    await page.goto('/?page=Side+quests&quest=' + id)
+    await expect(page.locator('article > p').first()).toContainText(decision)
+    await expect(page.locator('.study-image')).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+  }
+})
 test('all archive links resolve to files and the ten shots stay aligned', async ({ request }) => {
   const data = await (await request.get('/media/archive.json')).json()
   expect(data.refs).toHaveLength(10)
+  const ids = data.rounds.map((r) => r.r)
+  expect(ids).toEqual([...new Set(ids)].sort((a, b) => a - b))
+  for (const r of [20, 21]) {
+    const row = data.rounds.find((row) => row.r === r)
+    expect(row.shots.every((s) => s.source === 'Production still')).toBeTruthy()
+    expect(row.shots.map((s) => s.frame)).toEqual([540, 744, 906, 1060, 1150, 1260, 78, 355, 420, 470])
+    if (r === 20 && process.env.ARCHIVE_PAGES === '1')
+      expect(row.extras.filter((e) => e.title.includes('056b98e'))).toHaveLength(10)
+  }
+  for (const id of [
+    'motion', 'boots', 'bonnet', 'armchair', 'wallpaper', 'driver', 'steam',
+    'blur', 'crowd', 'sign', 'taxi', 'home', 'road',
+  ]) {
+    expect(data.studies[id]?.length, id).toBeGreaterThan(0)
+    for (const item of data.studies[id]) {
+      expect(item.title && item.caption, id).toBeTruthy()
+      expect(item.full).toMatch(/^study-[\w-]+\.(png|jpg)$/)
+    }
+  }
+  expect(new Set(quests.map((q) => q.id)).size).toBe(quests.length)
+  for (const { id, rounds, shot, study } of quests) {
+    expect(shots[shot], id).toBeTruthy()
+    expect(rounds, id).toEqual([...new Set(rounds)].sort((a, b) => a - b))
+    for (const r of rounds) expect(chapters[r]?.r, id).toBe(r)
+    const cover = data.rounds.find((row) => rounds.includes(row.r))
+    expect(cover?.shots[shot]?.thumb, id).toBeTruthy()
+    if (study) expect(study.round, id).toBeGreaterThan(rounds.at(-1))
+  }
   for (const { r, shots } of data.rounds) expect(shots).toHaveLength(r < 3 ? 6 : 10)
   for (const name of JSON.stringify(data).matchAll(/"(?:file|thumb|full)":"([^"]+)"/g))
-    expect(existsSync('web/public/media/' + name[1]), name[1]).toBe(true)
+    expect(existsSync('web/dist/media/' + name[1]), name[1]).toBe(true)
 })
 test('watch with sound, switch clips, audition takes and field recordings', async ({
   page,

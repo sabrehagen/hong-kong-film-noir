@@ -1,5 +1,7 @@
 # Hong Kong Film Noir production archive
 
+To bring the site up to date, follow the [website update guide](../docs/WEBSITE.md). It covers the shared glossary checkpoint, turning filmmaker feedback into Side quests, and checking which frames reach GitHub Pages.
+
 Run the app from the repository root with Node 22.12 or later and npm.
 
 ```sh
@@ -14,6 +16,7 @@ Open the local URL printed by Vite. Use **Explore evolution** on any of the ten 
 - Pick versions A and B independently. A can also hold the generated reference. The numbered timeline and arrow keys step through B. Shift-click or Shift plus an arrow changes A.
 - Drag the wipe, zoom both images together and drag either zoomed image to pan. Select the source label under the thumbnails for the unobstructed image at original size.
 - Press Play to advance through the available rounds. Each comparison has its own URL. Interior coverage starts at Round 03.
+- In **Side quests**, choose a study beneath its caption. Open the image to inspect the detail at native size. Try the [walking map](https://jacksondelahunt.com/hong-kong-film-noir/?page=Side+quests&quest=motion) or the [boot measurements](https://jacksondelahunt.com/hong-kong-film-noir/?page=Side+quests&quest=boots).
 - Open either production note for the round journal, camera views, tests and related side quests. The early Hong Kong and Neon contact sheets are in **Before the first round**.
 - The screening room pairs the silent full-length proofs with the approved Stern 2 stereo mix in the browser. The shorter studies stay silent. The **Audio** tab includes alternate mixes, auditions and field recordings.
 - Open **Glossary** to browse by subject or search for a word, an alternate spelling or a detail you remember. Try `belt line`, `plum branch` or `diagonal weave`. Select the image control in a section to inspect the Round 19 still at full size. The URL preserves the search and section.
@@ -28,7 +31,7 @@ The [media indexer](media.mjs) stages files under `web/public/media` when you ru
 - The [generated references](../docs/references) and [round archive](../docs/rounds) work on a clean checkout. When native stills are missing, the app identifies crops from the 3 × 2 exterior and 2 × 2 interior contact sheets.
 - Local production files in `opus_build/stills` add native frames, the Round 15 diagnostic pass, CPU previews and motion tests. FFmpeg on PATH extracts matching Round 20 frames from the 480p proof at commit `056b98e`. The later taxi revisions are outside this proof.
 - Local files in `audio` add the finished mixes, audition exports and field recordings. The reference voice and raw audition subdirectories are excluded.
-- The [round text](src/story.js) draws on the [history](../docs/HISTORY.md), [production reports](../docs/prs), render metrics and local production notes. Rounds 15 and 20 have no final panel scores. The Round 08 numbers use the calibrated review.
+- The [round text](src/story.js) draws on the [history](../docs/HISTORY.md), [production reports](../docs/prs), render metrics and local production notes. Round 15 was a diagnostic pass. Compare shows the scored stills through Round 21. The Round 20 gallery preserves frames from the earlier 480p proof. The Round 08 numbers use the calibrated review.
 - The [glossary](src/terms.js) covers production vocabulary from early studies through the Round 22 revisions. The Round 19 stills illustrate the locations and subjects. Some terms describe earlier tests or later refinements. Follow the [glossary guide](../docs/GLOSSARY.md) to review new sources and check compound descriptions such as `1960s HK bentwood show-wood club chair`.
 - [AI Process](src/AIProcess.jsx) pairs excerpts from the production conversation with the [image prompts](../docs/references/hk_v2/PROMPTS.md) and archived frames. The [briefs](src/briefs.js) include the opening request, six shot descriptions with file instructions omitted, and a new template for readers.
 
@@ -41,12 +44,14 @@ npx playwright install chromium
 npm test
 ```
 
-Playwright builds and serves the production app on loopback port 4188. The playback test requires the local media.
+Playwright builds and serves the production app on loopback port 4188. Run `ARCHIVE_DOCS_ONLY=1 npm test` with tracked images only, or `ARCHIVE_PAGES=1 npm test` to build and test the GitHub Pages edition with its published media. Playback requires audio and video.
 
 ## GitHub Pages
 
 [Open the production archive](https://jacksondelahunt.com/hong-kong-film-noir/). Changes to the app on `main` trigger the [Pages workflow](../.github/workflows/pages.yml). It can also be run manually.
 
 After `npm ci`, use `npm run build:pages` followed by `npm run preview` to run the published edition. This build requires curl and tar. It uses the checked-in references, diagrams and render archive, motion clips from the original video releases and the [v0.12 supplemental media packs](https://github.com/sabrehagen/hong-kong-film-noir/releases/tag/v0.12-production-archive). It preserves the original JPEG stills and uses 192 kbps MP3 copies of the local WAV recordings. The local development build continues to use the original masters.
+
+Both builds include the [curated studies](studies.mjs) and the [latest tracked rounds](rounds.mjs). The [v0.13 collection](https://github.com/sabrehagen/hong-kong-film-noir/releases/tag/v0.13-side-quest-studies) provides the study originals in one download.
 
 The [Pages indexer](pages.mjs) verifies each downloaded file against [the checksums and source paths](pages-sources.json), generates thumbnails and copies just the indexed files into `web/dist/media`. To cache downloads across builds, set `ARCHIVE_CACHE` to a local directory. For a new edition, update the release tag, the archive index and the list of verified sources together.

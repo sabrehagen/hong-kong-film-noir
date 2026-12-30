@@ -119,8 +119,8 @@ function App({ archive }) {
     setMode('Wipe')
     go('Compare')
   }
-  function evolve(r) {
-    setShot(hero)
+  function evolve(r, i = hero) {
+    setShot(i)
     setPair([-1, r])
     setMode('Wipe')
     go('Compare')
@@ -132,7 +132,8 @@ function App({ archive }) {
   const current = chapters[chapter]
   const row = find(chapter)
   const questCard = (q) => {
-    const still = find(q.id === 'tests' ? 10 : q.rounds.find((r) => find(r)))?.shots[q.shot]
+    const still = archive.studies[q.id]?.[0] ??
+      find(q.id === 'tests' ? 10 : q.rounds.find((r) => find(r)))?.shots[q.shot]
     return (
       <button className={'quest-card ' + q.id} key={q.id} onClick={() => explore(q)}>
         <div className="cover">
@@ -256,7 +257,7 @@ function App({ archive }) {
               One minute in Mong Kok, built in Blender. Follow the walk from a warm apartment to a
               rain-soaked street and back, one revision at a time.
             </p>
-            <button className="origin" onClick={() => explore(quests.at(-1))}>
+            <button className="origin" onClick={() => explore(quests.find((q) => q.id === 'gold'))}>
               <Film />
               Before Round 00 · Concepts and early builds <ArrowUpRight size={16} />
             </button>
@@ -266,7 +267,7 @@ function App({ archive }) {
                   {find(n.r) && <img loading="lazy" alt="" src={media(find(n.r).shots[n.shot].thumb)} />}
                   <small>
                     Round {pad(n.r)} · {n.day} Dec{' '}
-                    {n.r === 15 ? '· Diagnostic' : n.r === 20 ? '· Motion proof' : ''}
+                    {n.r === 15 ? '· Diagnostic' : ''}
                   </small>
                   <h2>{n.title}</h2>
                   <p>{n.summary}</p>
@@ -286,7 +287,7 @@ function App({ archive }) {
                 <ChevronLeft />
                 Previous
               </button>
-              <button onClick={() => read(chapter + 1)} disabled={chapter === 20}>
+              <button onClick={() => read(chapter + 1)} disabled={chapter === chapters.length - 1}>
                 Next
                 <ChevronRight />
               </button>
@@ -374,7 +375,7 @@ function App({ archive }) {
         )}
         {page === 'Side quests' && quest && (
           <Quest
-            {...{ quest, explore, archive, find, compare, read, enlarge, watch }}
+            {...{ quest, explore, archive, find, compare, evolve, read, enlarge, watch }}
             audio={(category) => go('Audio', category)}
           />
         )}

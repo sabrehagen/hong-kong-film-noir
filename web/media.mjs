@@ -12,12 +12,14 @@ import {
 import { spawnSync } from 'node:child_process'
 import { basename, extname } from 'node:path'
 import sharp from 'sharp'
+import { frames, latestRound, readRound, proofGallery } from './rounds.mjs'
+import { collectStudies } from './studies.mjs'
 
 const out = 'web/public/media/'
 const stills = 'opus_build/stills'
 const local = !process.env.ARCHIVE_DOCS_ONLY
 const files = (dir) => (existsSync(dir) ? readdirSync(dir).sort() : [])
-const present = (path) => existsSync(path) && (local || path.startsWith('docs/'))
+const present = (path) => existsSync(path) && (local || path.startsWith('docs/') || path.startsWith('web/studies/'))
 const manifest = { rounds: [], refs: [], history: [], audio: [], movies: [] }
 const used = new Set(['archive.json'])
 mkdirSync(out, { recursive: true })
@@ -52,41 +54,11 @@ async function photo(src, id, tile) {
       .toFile(out + thumb)
   return { full, thumb }
 }
-const frames = [540, 744, 906, 1060, 1150, 1260, 78, 355, 420, 470]
-const home = ['i01_living', 'i02_kitchenette', 'i03_hallway', 'i04_threshold']
-const frameName = (f) => 'f' + String(f).padStart(4, '0')
-for (let r = 0; r <= 19; r++) {
+for (let r = 0; r <= latestRound; r++) {
   const docs = 'docs/rounds/opus-r' + r
   const source = (name) => [stills + '/r' + r + '/' + name, docs + '/' + name].find(present)
-  const stats = source('metrics.json')
-  if (!stats) continue
-  const { objects, materials, lights, pedestrians, vehicles } = JSON.parse(readFileSync(stats))
-  const row = { r, stats: { objects, materials, lights, pedestrians, vehicles }, shots: [], extras: [] }
-  for (const [i, f] of frames.entries()) {
-    const frame = r < 3 ? ([385, 650, 860][i] ?? f) : f
-    const name = (i < 6 ? frameName(frame) + '_dev' : home[i - 6]) + '.jpg'
-    const native = source(name)
-    const sheet = source(i < 6 ? 'contact_sheet.jpg' : 'interior_contact_sheet.jpg')
-    if (!native && !sheet) continue
-    const img = await photo(
-      native || sheet,
-      'r' + r + '-' + i + (native ? '' : '-tile'),
-      native ? null : i,
-    )
-    row.shots.push({ ...img, frame, source: native ? 'Production still' : 'Contact sheet crop' })
-  }
-  for (const [name, title] of Object.entries({
-    surface_crops_1to1: 'Surface details at 1:1',
-    proof_seafood_rear: 'Seafood sign · rear casing',
-    ab_optics_glare_grain: 'Optics · glare and grain',
-    walk_stride_strip: 'Pedestrian stride study',
-    opendrt_vs_agx_r10_ab: 'Colour test · OpenDRT vs AgX',
-    contact_sheet: 'Street contact sheet',
-    interior_contact_sheet: 'Apartment contact sheet',
-  })) {
-    const src = source(name + '.jpg')
-    if (src) row.extras.push({ title, ...(await photo(src, 'r' + r + '-' + name)) })
-  }
+  if (!source('metrics.json') && r === 15) continue // local diagnostic pass
+  const row = await readRound(r, source, photo)
   const cpu = stills + '/r' + r + '/cpu_preview/'
   for (const name of files(cpu).filter((n) => /^f\d+.jpg$/.test(n) && local))
     row.extras.push({
@@ -106,7 +78,7 @@ for (const r of [20, 4, 3, 2]) {
     manifest.movies.push({ r, title, file: copy(dir + '/' + name, 'r' + r + '-' + name) })
   }
 }
-// Round 20 has a verified 480p motion proof at 056b98e, but no developed stills.
+// The earlier R20 film predates the scored stills. Keep its frames separate.
 const film = manifest.movies.find((m) => m.r === 20 && m.title === 'Full film')
 if (film && spawnSync('ffmpeg', ['-version']).status === 0) {
   const shots = []
@@ -131,7 +103,7 @@ if (film && spawnSync('ffmpeg', ['-version']).status === 0) {
     }
     shots.push({ frame, source: '480p motion proof · 056b98e', ...(await photo(out + id + '.jpg', id)) })
   }
-  manifest.rounds.push({ r: 20, shots, extras: [] })
+  manifest.rounds.find((row) => row.r === 20).extras.push(...proofGallery(shots))
 }
 for (const set of ['hk_v2', 'hk_interior_v1']) {
   const dir = 'docs/references/' + set
@@ -206,6 +178,7 @@ if (present('audio/' + approved)) {
     return Math.round(2 + 32 * Math.sqrt(peak / 8388608))
   })
 }
+manifest.studies = await collectStudies(photo)
 manifest.audio.sort((a, b) => Number(b.approved) - Number(a.approved))
 for (const name of files(out)) if (!used.has(name)) rmSync(out + name)
 writeFileSync(out + 'archive.json', JSON.stringify(manifest))
