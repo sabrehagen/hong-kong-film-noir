@@ -101,14 +101,15 @@ def street(coll, parts):
     r = random.Random(2024)
     g = Geo()                                                 # carriageway, footways, kerbs, paint
     pv, asp, kb = M("paver_bed"), M("asphalt"), M("kerb")
-    for x0, x1 in ((W.X1 - .5, XE + 60), (XW - 40, W.X0 + .5)):
-        g.quad((x0, W.KERB_N, W.ROAD_Z + .02), (x1, W.KERB_N, W.ROAD_Z + .02), (x1, W.KERB_F, W.ROAD_Z + .02), (x0, W.KERB_F, W.ROAD_Z + .02), asp)
+    for x0, x1 in W.BEYOND:                                   # core/world.py keeps the measures: tyres roll on this too
+        g.quad((x0, W.KERB_N, W.SLAB), (x1, W.KERB_N, W.SLAB), (x1, W.KERB_F, W.SLAB), (x0, W.KERB_F, W.SLAB), asp)
         for y0, y1 in ((-12 if x0 < 0 else NEARY, W.KERB_N), (W.KERB_F, FARY)):
             g.quad((x0, y0, -.004), (x1, y0, -.004), (x1, y1, -.004), (x0, y1, -.004), M("pave_far"))
         for y in (W.KERB_N - .07, W.KERB_F + .07):
             g.box(((x0 + x1) / 2, y, -.09), (x1 - x0, .15, .19), kb)
-        for y in (4.56, 10.36):
-            g.quad((x0, y - .045, W.ROAD_Z + .026), (x1, y - .045, W.ROAD_Z + .026), (x1, y + .045, W.ROAD_Z + .026), (x0, y + .045, W.ROAD_Z + .026), M("lane_yellow"))
+        ym, e, z = W.SLAB_PAINT
+        for y in ym:
+            g.quad((x0, y - e, z), (x1, y - e, z), (x1, y + e, z), (x0, y + e, z), M("lane_yellow"))
     g.obj("DIST_ground", coll)
     seed = 1
     for side in (1, -1):

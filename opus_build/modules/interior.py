@@ -396,9 +396,24 @@ def leafy(g, x, y, z, n, L, seed, mat="palm_leaf", droop=1.0):
         g.grid(P, M(mat))
 
 
-def palm(g, x, y, z, seed=4, room=(.62, .43, .36, .26), shun=(0, 0, 0, 0, 0)):
+def leaflet(root, d, l, roll, fold=17.0):
+    """One leaflet of a kentia: a narrow blade that arches over and hangs at the tip, folded along its midrib and rolled `roll` degrees about it, its leading edge down. Dead level, as they were, they showed
+    an eye at their own height nothing but an edge. Two halves, [5 stations][midrib, edge], so the crease stays a crease and the rest is smooth."""
+    s = np.array((0, .22, .50, .78, 1.0))
+    P = root + d * (l * s * (1 - .05 * s))[:, None] - np.array((0, 0, 1)) * ((.20 * l + .02) * s ** 1.8)[:, None]
+    t = np.gradient(P, axis=0); t /= np.linalg.norm(t, axis=1, keepdims=True)
+    side = np.cross(t, (0, 0, 1)); side /= np.linalg.norm(side, axis=1, keepdims=True)
+    up = np.cross(side, t)
+    a, f = math.radians(roll), math.radians(fold)
+    out, nrm = side * math.cos(a) + up * math.sin(a), up * math.cos(a) - side * math.sin(a)
+    w = (.013 * np.array((.18, .80, 1.0, .68, 0)))[:, None]
+    return [np.stack([P, P + w * (q * out * math.cos(f) + nrm * math.sin(f))], 1) for q in (-1, 1)]
+
+
+def palm(g, x, y, z, seed=4, room=(.62, .43, .36, .26), shun=(0, 0, 0, 0, 0), jamb=(.36, -.23)):
     """Kentia palm in its corner. `room`: how far a frond may lean towards -X (the lamp), +X (the wall), -Y (the glass) and +Y (the wireless, the scroll above
-    it). A frond that would reach further stands straighter instead, and so does one that would brush what is stood beside it: `shun`, an upright cylinder (x, y, radius, foot, head)."""
+    it). A frond that would reach further stands straighter instead, and so does one that would brush what is stood beside it: `shun`, an upright cylinder (x, y, radius, foot, head).
+    `jamb`: further along +X than this the window has ended and its casing stands there, this far over in Y: a leaflet that would run into it has stayed shorter."""
     r = random.Random(seed)
     m = M("palm_leaf")
     for i in range(26):
@@ -409,24 +424,28 @@ def palm(g, x, y, z, seed=4, room=(.62, .43, .36, .26), shun=(0, 0, 0, 0, 0)):
         far = min(L * .72, room[ca > 0] / max(abs(ca), 1e-3), room[2 + (sa > 0)] / max(abs(sa), 1e-3))
         for _ in range(12):
             st = np.array([(x + ca * far * t ** 1.35, y + sa * far * t ** 1.35, z + L * (u * t - .85 * t ** 2.4)) for t in np.linspace(0, 1, 22)])
-            leaf = []
+            leaf, sway = [], random.Random(seed * 100 + i)    # a stream of its own: the fronds stand where they always stood
             for k in range(7, 22):
                 tn = st[min(21, k + 1)] - st[k - 1]
                 tn /= np.linalg.norm(tn)
                 sd = np.cross(tn, (0, 0, 1)); sd /= max(np.linalg.norm(sd), 1e-6)
                 l = .235 * math.sin(math.pi * (k - 5.5) / 18) ** .7 * (L / .85)
                 for s in (-1, 1):
-                    d = sd * s * .80 + tn * .62
-                    p1, p2 = st[k] + d * l * .55 + np.array((0, 0, -.004)), st[k] + d * l + np.array((0, 0, -.20 * l - .02))
-                    w = np.cross(d, (0, 0, 1)); w = w / np.linalg.norm(w) * .013
-                    leaf.append((st[k], p1 - w, p2, p1 + w))
+                    roll, m_ = s * (29 + 12 * (k - 7) / 14 + sway.uniform(-1, 1)), l
+                    while True:
+                        q = leaflet(st[k], sd * s * .80 + tn * .62, m_, roll)
+                        c = np.reshape(q, (-1, 3))
+                        if m_ < .3 * l or not ((c[:, 0] > x + jamb[0]) & (c[:, 1] < y + jamb[1])).any():
+                            break
+                        m_ *= .9
+                    leaf += q                                 # 28 degrees at the foot of the frond, 42 at its tip, the two rows mirrored: they turn their faces to the room
             q = np.concatenate([st, np.reshape(leaf, (-1, 3))])
             if not ((np.hypot(q[:, 0] - shun[0], q[:, 1] - shun[1]) < shun[2]) & (q[:, 2] > shun[3]) & (q[:, 2] < shun[4])).any():
                 break
             far *= .85
         g.tube(st, [.0055 * (1 - .7 * t) for t in np.linspace(0, 1, 22)], M("leaf_green"), 5)
         for q in leaf:
-            g.add(q, [(0, 1, 2, 3)], m)
+            g.grid(q, m)
 
 
 def pot(g, x, y, z, r, h):
@@ -811,8 +830,8 @@ def window_room(coll):
     novel(g, T(3.36, 1.76, .4215) @ Rz(-66) @ S(1.32))
     g.obj("INT_table", coll, HM)
     g = geo()
-    P = [[(2.30 + 2.05 * i / 40, 1.16 + 1.50 * j / 30, .006 + .003 * math.sin(i * .7 + j * .4)) for j in range(31)] for i in range(41)]
-    g.grid(P, M("rug"), uv=[[(i / 40, j / 30) for j in range(31)] for i in range(41)])
+    P = [[(2.30 + 2.05 * i / 40, .56 + 2.10 * j / 42, .006 + .003 * math.sin(i * .7 + j * .4)) for j in range(43)] for i in range(41)]
+    g.grid(P, M("rug"), uv=[[(i / 40, j / 42) for j in range(43)] for i in range(41)])
     g.obj("INT_rug", coll, HM)
     g = geo()
     F = lambda x, y, a: T(x, y, 0) @ Rz(a)                    # furniture fronts face local -Y
@@ -825,7 +844,7 @@ def window_room(coll):
     radio(g, F(5.19, 1.10, -90) @ T(0, 0, .842))
     pot(g, 4.05, 3.27, 1.122, .085, .14); prop("calathea_orbifolia_01", "INT_calathea_chest", coll, HM @ FL @ T(4.05, 3.27, 1.235) @ Rz(40), h=.27, only=("_a",))
     g.box((4.28, 3.27, 1.155), (.17, .13, .066), M("mail_brown"), bev=.006); g.box((4.28, 3.27, 1.176), (.174, .134, .008), M("brass"))
-    scroll(g, frame(Vector((lx1 - .004, 1.24, 1.52)), Vector((0, -1, 0)), Vector((1, 0, 0)), Vector((0, 0, 1))), .368, .630, "scroll")      # from the armchair: wire and tack in the picture, wallpaper over them, and 24 pixels of air between its foot and the tallest book
+    scroll(g, frame(Vector((lx1 - .004, 1.24, 1.545)), Vector((0, -1, 0)), Vector((1, 0, 0)), Vector((0, 0, 1))), .368, .630, "scroll")      # from the armchair: wire and tack in the picture, wallpaper over them, and under its foot ten centimetres of bare wall before the wireless begins
     sconce_down(g, T(4.80, ly1, 1.64))
     g.obj("INT_window_room", coll, HM)
     if BULBS:

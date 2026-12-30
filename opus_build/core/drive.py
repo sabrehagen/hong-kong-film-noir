@@ -1,8 +1,13 @@
 """Vehicle kinematics (pure numpy). The rear axle follows a C2 curve and the body
-heading is that curve's tangent (Ackermann bicycle model), so there is no side
-slip by construction; front wheels steer by atan(wheelbase * curvature). Speed
-comes from arc-length keys, smoothed so braking and cornering stay comfortable."""
-import math
+heading is that curve's tangent (Ackermann), so there is no side slip by
+construction; each front wheel steers round the one centre the whole car turns
+about, and every wheel rolls exactly as far as its own hub travels. Speed comes
+from arc-length keys, smoothed so braking and cornering stay comfortable.
+
+`who` is a vehicle by name, or (name, dx, dy, dh): a cab that keeps its place dx
+ahead of that one and dy to its left (m), turned dh degrees."""
+import math, os
+from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 from . import world as W
 from .gait import _hermite
@@ -86,15 +91,21 @@ HEAVY = {"MINIBUS": (8.92, [(1, -30), (530, -30), (572, -29.1), (620, -24.5), (6
 _c = {}
 
 
-def track(name):
-    """Per-frame dict: root x, y, heading (rad), steer (rad), travel (m), speed, accel."""
-    if name in _c:
-        return _c[name]
+def track(who):
+    """Per-frame dict: root x, y, heading (rad), kap (1/m, curvature under the rear axle), steer (rad, of the car as a whole), travel (m), speed, accel."""
+    if who in _c:
+        return _c[who]
     fr = np.arange(1, N + 1, dtype=float)
-    if name in HEAVY:
+    name = who
+    if isinstance(who, tuple):
+        t, (dx, dy, dh) = track(who[0]), who[1:]
+        c, s, h = np.cos(t["h"]), np.sin(t["h"]), t["h"] + math.radians(dh)
+        x, y = t["x"] + c * dx - s * dy, t["y"] + s * dx + c * dy
+        o = dict(x=x, y=y, h=h, kap=t["kap"], steer=t["steer"], travel=t["travel"], rear=np.stack([x + CAR_REAR * np.cos(h), y + CAR_REAR * np.sin(h)], 1))
+    elif name in HEAVY:
         y, keys = HEAVY[name]
         x = gauss(np.maximum.accumulate(_hermite(fr, *np.array(keys, float).T)), 16)      # a bus in a queue waits, it never rolls back
-        o = dict(x=x, y=np.full(N, y), h=np.zeros(N), steer=np.zeros(N), travel=x - x[0], rear=np.stack([x, np.full(N, y)], 1))
+        o = dict(x=x, y=np.full(N, y), h=np.zeros(N), kap=np.zeros(N), steer=np.zeros(N), travel=x - x[0], rear=np.stack([x, np.full(N, y)], 1))
     else:
         c = CARS[name]
         P = np.array(c["way"], float)
@@ -123,35 +134,111 @@ def track(name):
             w = np.clip(gauss((a_ > 3.2).astype(float), 9) * 2.5, 0, 1)
             st = st * (1 - w) + gauss(st, 7) * w
         x, y, h, k = (np.interp(st, s, v) for v in (X, Y, hd, kap))
-        o = dict(x=x - CAR_REAR * np.cos(h), y=y - CAR_REAR * np.sin(h), h=h, steer=np.arctan(WHEELBASE * k), travel=st - st[0], rear=np.stack([x, y], 1))
+        o = dict(x=x - CAR_REAR * np.cos(h), y=y - CAR_REAR * np.sin(h), h=h, kap=k, steer=np.arctan(WHEELBASE * k), travel=st - st[0], rear=np.stack([x, y], 1))
     v = np.gradient(o["rear"], axis=0) * W.FPS
     o["speed"] = np.hypot(*v.T)
     o["accel"] = np.hypot(*(np.gradient(v, axis=0) * W.FPS).T)
-    _c[name] = o
+    _c[who] = o
     return o
 
 
-AXLES = {"MINIBUS": (2.02, -1.86, 1.0), "DECKER": (2.95, -3.30, 1.2)}      # front and rear axle, half track; taxis below
+AXLES = {"MINIBUS": (2.02, -1.86, 1.0), "DECKER": (2.95, -3.30, 1.2)}      # front and rear axle, half track: what the chassis is sprung on; cabs below
+SPRUNG, STROKE = 3.0, .045                                    # frames over which the springs take up what the wheels meet (a body bounces at 1.6 Hz); how far a wheel may move against the body (m)
 
 
-def stand(name):
-    """Pose of a chassis on its own four tyres: height of the root and roll and pitch per frame, from the road under each contact."""
-    t = track(name)
-    a, b, w = AXLES.get(name, (CAR_REAR + WHEELBASE, CAR_REAR, HALF))
+def tyre(r, hub, section):
+    """A lathed tyre as the road feels it: free radius, height of its hub under load, and its section, ((metres to the left of the hub, radius there), ...)."""
+    m, q = np.array(section, float).T
+    at = np.linspace(m[0], m[-1], max(2, round((m[-1] - m[0]) / .013)) + 1)      # 13 mm apart, finer than the pattern on a manhole cover
+    return r, hub, at, np.interp(at, m, q)
+
+
+_w = [(.092, .275), (.084, .298), (.070, .308), (.035, .312), (.012, .3125)]
+CAB = tyre(WR, .320, [(sg * m, .205 + (q - .205) * (WR - .205) / .1075) for sg, l in ((-1, _w), (1, _w[::-1])) for m, q in l])      # modules/taxi.py wheel(): under load the foot of it gives 6 mm
+bus_tyre = lambda r, w, y: tyre(r, r, ((-w, r), (-.006, r)) if y > 0 else ((.006, r), (w, r)))      # modules/buses.py bus_wheel(): square across, all of it on the inner side of its hub
+
+
+def needs(x, y, fwd, lean, shoe, step=.008):
+    """How high the hub of a tyre at (x, y) has to be to clear all it stands over: the whole of its foot is held against the street as built, not the point under the axle.
+    `fwd`: the way it rolls (rad); `lean`: rise of its axle to the left (m/m). A seam, a cover, a stripe or the iron of the drain lifts it from the moment the curve of the tread meets the edge.
+    `step`: how finely the foot is felt out along the road. Where it finds an edge it is felt out once more, three times as finely, every point standing for the lowest bit of tread round it: nothing slips through between."""
+    r, hub, m, q = shoe
+    a, fine = step * np.arange(-round(.17 / step), round(.17 / step) + 1), step < .004
+    round_ = np.sqrt(q[:, None] ** 2 - np.maximum(np.abs(a) - step / 2 * fine, 0) ** 2)      # from the axle down to the tread, m across, a along
+    out, c, s = W.SLAB + (round_.max(1) - lean[:, None] * m).max(1), np.cos(fwd), np.sin(fwd)
+    ends, (paint, half, _) = W.sheet()[0][[0, -1]], W.SLAB_PAINT
+    near = np.nonzero((x > ends[0] - .3) & (x < ends[1] + .3) | (np.abs(y[:, None] - paint) < half + np.abs(m).max() + .008).any(1))[0]      # beyond the laid sheet, clear of the stripes, there is only the plain slab
+    edge, some = np.zeros(len(x), bool), max(1, 160000 // round_.size)
+    for i in range(0, len(near), some):
+        k = near[i:i + some]
+        e, f, g = c[k, None, None], s[k, None, None], lean[k, None, None]
+        o = m[:, None] + g * r                                # an axle that leans sets its tyre down a little to that side
+        top = np.maximum(W.support_z(x[k, None, None] + e * a - f * o, y[k, None, None] + f * a + e * o), -1.0)
+        out[k] = (top + round_ - g * m[:, None]).max((1, 2))
+        edge[k] = (np.abs(np.diff(top, axis=2)).max((1, 2)) > .0012) | (np.abs(np.diff(top, axis=1)).max((1, 2)) > .0020)
+    out -= r - hub
+    if step == .008 and edge.any():
+        m2 = np.linspace(m[0], m[-1], 4 * len(m))
+        q2 = np.max([np.interp(m2 + d * (m2[1] - m2[0]) / 2, m, q) for d in (-1, 0, 1)], 0)
+        out[edge] = needs(x[edge], y[edge], fwd[edge], lean[edge], (r, hub, m2, q2), step / 3)
+    return out
+
+
+def _moves(*v):
+    """Frames on which any of these arrays is new, and for every frame which of those it repeats: half this traffic is standing still."""
+    new = np.r_[True, np.any([np.abs(np.diff(a)) > 1e-9 for a in v], 0)]
+    return np.nonzero(new)[0], np.cumsum(new) - 1
+
+
+def stand(who):
+    """Pose of a chassis on its own four tyres: height of the root and roll and pitch per frame, from what each of them stands on."""
+    if ("stand", who) in _c:
+        return _c["stand", who]
+    t = track(who)
+    a, b, w = AXLES.get(who, (CAR_REAR + WHEELBASE, CAR_REAR, HALF))
     c, s = np.cos(t["h"]), np.sin(t["h"])
-    z = {(p, q): gauss(W.road_z(t["x"] + c * p - s * q * w, t["y"] + s * p + c * q * w), 1.2) for p in (a, b) for q in (1, -1)}
+    i, back = _moves(t["x"], t["y"], t["h"])
+    z = {}
+    for p in (a, b):
+        for q in (1, -1):
+            shoe = {"MINIBUS": bus_tyre(.355, .22, q), "DECKER": bus_tyre(.49, .28, q)}.get(who, CAB)
+            z[p, q] = gauss((needs((t["x"] + c * p - s * q * w)[i], (t["y"] + s * p + c * q * w)[i], t["h"][i], 0 * i, shoe, .02) - shoe[1])[back], SPRUNG)
     zf, zr = (z[a, 1] + z[a, -1]) / 2, (z[b, 1] + z[b, -1]) / 2
-    return zr + (zf - zr) * (-b) / (a - b) + .001, np.arctan((z[a, 1] + z[b, 1] - z[a, -1] - z[b, -1]) / (4 * w)), -np.arctan((zf - zr) / (a - b))
+    _c["stand", who] = zr + (zf - zr) * (-b) / (a - b) + .001, np.arctan((z[a, 1] + z[b, 1] - z[a, -1] - z[b, -1]) / (4 * w)), -np.arctan((zf - zr) / (a - b))
+    return _c["stand", who]
 
 
-def hub(name, ax, y):
-    """How far one wheel's hub moves against the body (m, up positive) so that its tyre stands on the road it is really over: the springs
-    take up what a rigid chassis on four points cannot."""
-    t = track(name)
-    z, roll, pitch = stand(name)
-    c, s = np.cos(t["h"]), np.sin(t["h"])
-    want = gauss(W.road_z(t["x"] + c * ax - s * y, t["y"] + s * ax + c * y), .8)
-    return np.clip(want - (z - .001 - np.sin(pitch) * ax + np.cos(pitch) * np.sin(roll) * y), -.045, .045)
+def wheel(who, ax, y, shoe=CAB):
+    """One wheel, its hub `ax` ahead of the root and `y` to the left of it: (lift, steer, spin) per frame. Lift: how far the hub moves against the body (m, up positive) so that the tyre just clears
+    everything under its foot, on every frame. Steer: rad, positive to the left. Spin: rad since frame 1, forwards positive, never wrapped: what the hub has travelled along the road the way the wheel
+    points, over its radius. Where the hub stands, the wheel stands."""
+    if (who, ax, y) in _c:
+        return _c[who, ax, y]
+    t = track(who)
+    z, roll, pitch = stand(who)
+    a = ax - (AXLES[who][1] if who in AXLES else CAR_REAR)
+    steer = np.arctan2(a * t["kap"], 1 - y * t["kap"]) if ax > 0 else 0 * t["kap"]
+    c, s, cp, sp, cr, sr = (f(q) for q in (t["h"], pitch, roll) for f in (np.cos, np.sin))
+    u, v = cp * ax + sp * (sr * y + cr * shoe[1]), cr * y - sr * shoe[1]      # the hub, seen from above in the car's own directions
+    lean = sp * np.sin(steer) + cp * sr * np.cos(steer)
+    X, Y, fwd = t["x"] + c * u - s * v, t["y"] + s * u + c * v, t["h"] + steer
+    i, back = _moves(X, Y, fwd, lean)
+    high = needs(X[i], Y[i], fwd[i], lean[i], shoe)[back] + 1e-4
+    lift = (high - z + sp * ax - cp * sr * y) / (cp * cr) - shoe[1]
+    if np.abs(lift).max() > STROKE:
+        raise RuntimeError(f"{who}: the wheel at ({ax}, {y}) wants {np.abs(lift).max() * 1000:.0f} mm of travel on f{int(np.abs(lift).argmax()) + 1}")
+    X, Y = t["x"] + c * ax - s * y, t["y"] + s * ax + c * y   # over the ground, as the car goes: a body that nods on its springs turns no wheel
+    mid = (fwd[1:] + fwd[:-1]) / 2
+    d = np.diff(X) * np.cos(mid) + np.diff(Y) * np.sin(mid)
+    d = np.where(np.abs(d) < 1e-6, 0, np.sign(d) * np.hypot(d, np.diff(high)))
+    _c[who, ax, y] = lift, steer, np.r_[0, np.cumsum(d)] / shoe[0]
+    return _c[who, ax, y]
+
+
+def warm(cars):
+    """Work out many vehicles side by side, {who: arguments of wheel() for each of its wheels}: all of it is numpy, which lets threads run."""
+    with ThreadPoolExecutor(min(16, os.cpu_count() or 4)) as ex:
+        list(ex.map(lambda q: [wheel(q[0], *w) for w in q[1]], cars.items()))
 
 
 def braking(name):

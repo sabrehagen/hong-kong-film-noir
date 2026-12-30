@@ -12,16 +12,23 @@ gravelly Film Noir private detective voiceover:
   - Final film voice (`--vo-engine elevenlabs`): the approved ElevenLabs "Stern 2" takes (audio/voice_reference/README.md),
     read from disk, close-mic at +1.5 dB. Nothing here ever calls the ElevenLabs API.
 
-Every event is placed from the camera timeline; without --timeline the owner-approved Cut 7 is used. Frame 1 is t = 0, and
+Every event is placed from the camera timeline; without --timeline the owner-approved Cut 7 is used, which gives the same mix to
+the bit as docs/rounds/opus-r21/camera_timeline.json. Frame 1 is t = 0 (seconds() below is the only place where frames become time), and
 what is lined up with a frame is the loudest moment of the recording, not the start of its file.
+
+The recordings and the takes are only ever read. The mix replaces --out in one piece, and only when its loudness is right.
 
 Usage:
     python3 audio/build_noir_audio.py [--vo-engine qwen3|kokoro|elevenlabs] [--timeline path/to/camera_timeline.json] [--out audio/mix_noir_qwen3_preview.wav]
 """
 import argparse
+import functools
+import hashlib
+import io
 import json
 import math
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -43,31 +50,83 @@ ELEVEN_VO_DIR = Path(os.environ.get("ELEVEN_VO_DIR") or (SCRATCH_VO / "noir_vo_s
 VOICE_REF = ROOT / "audio" / "voice_reference"
 QWEN_VO_DIR = Path(os.environ.get("QWEN_VO_DIR") or (SCRATCH_VO / "noir_vo_qwen3"))
 DECODE_CACHE = Path(os.environ.get("DECODE_CACHE") or (SCRATCH_VO / "cc0_decoded_48k"))
+SOURCES = (LIB, VOICE_REF, ROOT / "audio" / "auditions_elevenlabs", ELEVEN_VO_DIR)  # never written to
+STERN2_SHA256 = (  # the approved takes, line 0 to 3
+    "e3ba31ea434a5183ab244d24666b7ad0ef6b1d45b85afd7db5da7b21a8dee917",
+    "6918e2f85940a26c33282a956d91efe28188207dac20629b34d0173d285b7aeb",
+    "9656767fc3c12a98bfc2b6fb1e34a3d9ee00cd071edd936a8fd5719c3d34bc2b",
+    "04e8393e0713df2e339acfa478fd7f98eddaf9adbf26def1086143fea2ad2191",
+)
+LUFS, LUFS_TOL, PEAK_MAX = -16.0, 0.3, -1.0  # what a finished mix has to measure: LUFS, LU either way, dBTP
+
+
+def seconds(frame: float, fps: float) -> float:
+    """When a frame comes on screen. Frames count from 1, time from 0."""
+    return (frame - 1) / fps
+
+
+def sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def writable(folder: Path) -> Path:
+    """The folder, unless it lies in one of the source trees."""
+    for src in SOURCES:
+        if folder.resolve().is_relative_to(src.resolve()):
+            raise PermissionError(f"{folder} belongs to the sources in {src}, which are read-only")
+    return folder
 
 
 # ---------------------------------------------------------------------------
 # Audio loading & DSP helpers
 # ---------------------------------------------------------------------------
+@functools.cache
+def _decoder() -> str:
+    return subprocess.run(["ffmpeg", "-version"], capture_output=True, text=True, check=True).stdout.splitlines()[0]
+
+
+def _replace(path: Path, data: bytes):
+    """Put a whole file in place at once: a reader sees the old one or the new one, never half of one."""
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
+    try:
+        with os.fdopen(fd, "wb") as h:
+            h.write(data)
+            h.flush()
+            os.fsync(h.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        os.unlink(tmp)
+        raise
+
+
 def load_audio(filename: str, stereo: bool = True) -> np.ndarray:
-    """Load any CC0 library asset resampled cleanly to 48 kHz float32."""
-    DECODE_CACHE.mkdir(parents=True, exist_ok=True)
+    """Load any CC0 library asset resampled cleanly to 48 kHz float32.
+
+    A decoded copy is named after what it was made from (content of the source, format, decoder) and has its own SHA-256 beside it,
+    written last. One that is missing, cut short or altered is decoded again.
+    """
     src = LIB / filename
     if not src.exists():
         raise FileNotFoundError(f"Missing CC0 asset: {src}")
     ch = 2 if stereo else 1
-    cached = DECODE_CACHE / f"{src.stem}_{ch}ch_48k.wav"
-    if not cached.exists():
-        subprocess.run(
-            ["ffmpeg", "-y", "-v", "error", "-i", str(src), "-ar", str(SR), "-ac", str(ch), str(cached)],
-            check=True,
-        )
-    x, sr = sf.read(str(cached), dtype="float32")
-    assert sr == SR
-    if stereo and x.ndim == 1:
-        x = np.stack([x, x], axis=1)
-    elif not stereo and x.ndim == 2:
-        x = x.mean(axis=1)
-    return x.astype(np.float32)
+    key = sha256(f"{sha256(src.read_bytes())} pcm_s16le {ch}ch {SR}Hz {_decoder()}".encode())
+    cached = writable(DECODE_CACHE) / f"{src.stem}_{ch}ch_48k_{key[:16]}.wav"
+    seal = cached.with_suffix(".sha256")
+    data = cached.read_bytes() if cached.exists() and seal.exists() else None
+    if data is None or sha256(data) != seal.read_text().strip():
+        DECODE_CACHE.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=DECODE_CACHE, prefix=".decode_") as td:
+            subprocess.run(
+                ["ffmpeg", "-y", "-v", "error", "-i", str(src), "-ar", str(SR), "-ac", str(ch), "-c:a", "pcm_s16le", f"{td}/48k.wav"],
+                check=True,
+            )
+            data = Path(td, "48k.wav").read_bytes()
+        _replace(cached, data)
+        _replace(seal, sha256(data).encode())
+    x, sr = sf.read(io.BytesIO(data), dtype="float32", always_2d=True)
+    if sr != SR or x.shape[1] != ch or not len(x):
+        raise ValueError(f"{cached}: {len(x)} samples, {x.shape[1]} channels at {sr} Hz")
+    return x if stereo else x[:, 0]
 
 
 def butter_filter(x: np.ndarray, cutoff, btype: str, order: int = 4) -> np.ndarray:
@@ -364,18 +423,23 @@ for i, text in enumerate(lines):
 
 
 def _elevenlabs_takes() -> list[Path]:
-    """The approved "Stern 2" takes, from the cache or from audio/voice_reference. Never generates: a missing take is an error.
+    """The approved "Stern 2" takes, from the cache or from audio/voice_reference, known by their SHA-256. Never generates: a missing take is an error.
 
     Point ELEVEN_VO_DIR at another read (line_0.mp3 .. line_3.mp3) to mix that one instead.
     """
     n = range(len(NOIR_LINES))
-    sets = [[ELEVEN_VO_DIR / f"line_{i}.mp3" for i in n]]
-    if "ELEVEN_VO_DIR" not in os.environ:
-        sets.append([VOICE_REF / f"stern2_line_{i}.mp3" for i in n])
-    for takes in sets:
-        if all(p.exists() for p in takes):
+    approved = lambda takes: all(p.exists() and sha256(p.read_bytes()) == h for p, h in zip(takes, STERN2_SHA256))
+    named = [ELEVEN_VO_DIR / f"line_{i}.mp3" for i in n]
+    if "ELEVEN_VO_DIR" in os.environ:
+        if gone := [str(p) for p in named if not p.exists()]:
+            raise FileNotFoundError(f"Missing ElevenLabs takes: {gone}")
+        if not approved(named):
+            print(f"  [VO/elevenlabs] {ELEVEN_VO_DIR} is not the approved Stern 2 read")
+        return named
+    for takes in (named, [VOICE_REF / f"stern2_line_{i}.mp3" for i in n]):
+        if approved(takes):
             return takes
-    raise FileNotFoundError(f"Missing ElevenLabs takes: {[str(p) for p in sets[0] if not p.exists()]}")
+    raise FileNotFoundError(f"The approved Stern 2 takes are neither in {ELEVEN_VO_DIR} nor in {VOICE_REF}")
 
 
 def tighten_pauses(x: np.ndarray, max_pause_s: float | None, thresh_db: float = -38.0, edge_s: float = 0.04) -> np.ndarray:
@@ -421,8 +485,8 @@ def close_mic_compress(x: np.ndarray, ratio: float = 2.5, thresh_dbfs: float = -
 
 def vo_cues(tl: dict) -> list[tuple[float, float]]:
     """(start, latest end) in seconds of the four lines, tied to what the camera does rather than to the clock."""
-    fps, hero, door = tl["fps"], tl["hero_frames"], tl["door"]
-    t = lambda f: (f - 1) / fps
+    hero, door = tl["hero_frames"], tl["door"]
+    t = lambda f: seconds(f, tl["fps"])
     by = min(tl["vehicle_passbys"], key=lambda v: v.get("min_range_m") or 99.0)      # the taxi that nearly brushes him
     return [
         (0.55, t(door["open_start_frame"]) - 0.15),                                      # in the armchair, done before the latch goes
@@ -437,8 +501,11 @@ def synthesize_noir_vo(
     cues: list[tuple[float, float]],
     vo_engine: str = "qwen3",
     close: bool = False,
-) -> tuple[np.ndarray, np.ndarray]:
-    """Generate/load the hardboiled private detective monologue and process with noir ribbon-mic EQ."""
+) -> tuple[np.ndarray, np.ndarray, int]:
+    """Generate/load the hardboiled private detective monologue and process with noir ribbon-mic EQ.
+
+    Returns the voice, the ducking curve and how many lines run past the end of their window.
+    """
     if vo_engine == "elevenlabs":
         takes = _elevenlabs_takes()
     elif vo_engine in ("qwen3", "kokoro"):
@@ -450,6 +517,7 @@ def synthesize_noir_vo(
     n_total = int(round(duration_s * SR))
     vo_mono = np.zeros(n_total, dtype=np.float32)
 
+    late = 0
     free = 0.35                                              # no line starts before this, or before the one ahead of it is over
     for i, (raw_p, (t_start, t_end)) in enumerate(zip(takes, cues)):
         with tempfile.TemporaryDirectory() as td:            # the takes' own folder is only ever read
@@ -464,7 +532,9 @@ def synthesize_noir_vo(
         free = te + 0.30
         clip = rms_normalize(clip, target_dbfs=-19.5 if vo_engine == "kokoro" else -19.2)
         add_at(vo_mono, clip, ts, 1.0)
-        print(f"  [VO/{vo_engine} line {i}] {ts:5.2f}s -> {te:5.2f}s ({te - ts:.2f}s), window {t_start:.2f}..{t_end:.2f}s" + ("  LATE" if te > t_end + 0.005 else ""))
+        over = te > t_end + 0.005
+        late += over
+        print(f"  [VO/{vo_engine} line {i}] {ts:5.2f}s -> {te:5.2f}s ({te - ts:.2f}s), window {t_start:.2f}..{t_end:.2f}s" + ("  LATE" if over else ""))
 
     if vo_engine != "kokoro":
         # Mastering-grade Film Noir cinema ribbon-mic EQ chain tuned for Qwen3-TTS's rich 24 kHz spectrum:
@@ -504,22 +574,25 @@ def synthesize_noir_vo(
     sm = ((cs[win_n:] - cs[:-win_n]) / win_n).astype(np.float32)
     speech_act = np.clip((sm - 0.004) / 0.025, 0.0, 1.0)
     duck = (1.0 - (0.42 if close else 0.30) * speech_act).astype(np.float32)
-    return vo_stereo, duck
+    return vo_stereo, duck, late
 
 
 # ---------------------------------------------------------------------------
-# The owner-approved Cut 7 (60.0 s, 1800 frames @ 30 fps): what is mixed when no camera_timeline.json is passed
+# The owner-approved Cut 7 (60.0 s, 1800 frames @ 30 fps): what is mixed when no camera_timeline.json is passed. Every beat, footfall
+# and pass-by is the one in docs/rounds/opus-r21/camera_timeline.json; opus_build/checks/delivery.py --self-test compares the two.
 # ---------------------------------------------------------------------------
-CUT7_STEPS = (                                               # every footfall: surface, then side and frame
-    ("wood", "R152 L180 L234 R254 L274 R294 L315 R338 L367 R387"),
-    ("tile", "L407 R427 L493 R529 L566"),
-    ("stairs", "R585 L602"),
-    ("stone", "R624 L645"),
-    ("puddle", "R1061 L1102 R1141"),
-    ("stone", "L1176 R1210 L1302 R1324 L1347 R1368 L1389 R1417"),
-    ("stairs", "L1449 R1464 L1479"),
-    ("tile", "R1506 L1526 R1546 L1566"),
-    ("wood", "R1588 L1615 R1638 L1660 R1680 L1700 R1720 L1744"),
+CUT7_STEPS = (                                               # all 70 footfalls: surface, then side and frame
+    ("wood", "R147 L156 R218 L237 R255 L273 R290 L305 R319 L334 R348 L374 R391 L408"),
+    ("tile", "R427 L443 R459 L468 R517 L548"),
+    ("stairs", "R565 L581 R593"),
+    ("stone", "L605 R620 L637"),
+    ("puddle", "R653 L664"),
+    ("stone", "R966 L986 R1004 L1022 R1044 L1081 R1101 L1120"),
+    ("puddle", "R1136 L1156"),
+    ("stone", "R1173 L1189 R1205 L1220 R1236 L1249 R1300 L1318 R1337 L1355 R1370 L1384 R1401 L1430"),
+    ("stairs", "R1450 L1462 R1475"),
+    ("tile", "L1495 R1514 L1531 R1548"),
+    ("wood", "L1565 R1584 L1607 R1630 L1648 R1670 L1687 R1705 L1722 R1738 L1747"),
 )
 
 
@@ -529,23 +602,23 @@ def default_timeline() -> dict:
         "frames": 1800,
         "duration_s": 60.0,
         "hero_frames": {"interior_01": 78, "interior_02": 355, "interior_03": 420, "interior_04": 470, "exterior_01": 540, "exterior_02": 744, "exterior_03": 906, "exterior_04": 1060, "exterior_05": 1150, "exterior_06": 1260},
-        "door": {"open_start_frame": 422, "open_peak_frame": 460, "open_settle_frame": 467, "close_start_frame": 1548, "close_end_frame": 1608, "latch_frame": 1612},
+        "door": {"open_start_frame": 422, "open_peak_frame": 460, "open_settle_frame": 467, "close_start_frame": 1548, "close_end_frame": 1612},
         "lookdown": {"plant_frame": 678, "release_frame": 813},
         "seated": {"rise_start_frame": 152, "standing_frame": 206, "sit_start_frame": 1744, "settled_frame": 1774, "boots_up_frames": [1776, 1782]},
         "footsteps": [{"frame": int(q[1:]), "side": q[0], "surface": surf} for surf, run in CUT7_STEPS for q in run.split()],
         "vehicle_passbys": [
-            {"name": "KF3627", "enter_frame": 516, "peak_frame": 590, "exit_frame": 674, "side": "L", "speed_mps": 4.24, "splash_frame": 540, "min_range_m": 6.48},
-            {"name": "MINIBUS", "enter_frame": 643, "peak_frame": 716, "exit_frame": 886, "side": "L", "speed_mps": 7.39, "splash_frame": None, "min_range_m": 5.07},
-            {"name": "LD7281", "enter_frame": 927, "peak_frame": 1021, "exit_frame": 1511, "side": "L", "speed_mps": 3.62, "splash_frame": None, "min_range_m": 6.66},
-            {"name": "TX3", "enter_frame": 1260, "peak_frame": 1337, "exit_frame": 1405, "side": "L", "speed_mps": 8.57, "splash_frame": 1333, "min_range_m": 2.27},
+            {"name": "KF3627", "enter_frame": 516, "peak_frame": 588, "exit_frame": 674, "side": "L", "speed_mps": 4.11, "splash_frame": 540, "min_range_m": 6.0},
+            {"name": "MINIBUS", "enter_frame": 643, "peak_frame": 716, "exit_frame": 886, "side": "L", "speed_mps": 7.39, "splash_frame": None, "min_range_m": 5.08},
+            {"name": "LD7281", "enter_frame": 924, "peak_frame": 1018, "exit_frame": 1491, "side": "L", "speed_mps": 3.96, "splash_frame": None, "min_range_m": 6.43},
+            {"name": "TX3", "enter_frame": 1272, "peak_frame": 1337, "exit_frame": 1396, "side": "L", "speed_mps": 8.57, "splash_frame": 1337, "min_range_m": 2.26},
         ],
     }
 
 
 def door_beats(door: dict) -> dict:
-    """Frames of the heavy timber door. Timelines name only the start and end of each swing; the rest follows from the leaf's
-    own weight in Cut 7: free of the frame 6 frames after the latch goes, at rest 70 after it; home 60 frames after it is let
-    go (it rebounds half a degree) and latched 4 later."""
+    """Frames of the heavy timber door. Timelines name the start and end of each swing and, since R22, where the open leaf comes to
+    rest (7 frames after its furthest); the rest follows from its own weight in Cut 7: free of the frame 6 frames after the
+    latch goes; home 60 frames after it is let go (it rebounds half a degree) and latched 4 later, at close_end_frame."""
     a, c = door["open_start_frame"], door["close_start_frame"]
     slam = min(door["close_end_frame"], c + 60)
     return dict(unlatch=a, free=a + 6, stop=door["open_peak_frame"], settle=door.get("open_settle_frame", door["open_peak_frame"] + 7), close=c, slam=slam, latch=door.get("latch_frame", slam + 4))
@@ -559,17 +632,27 @@ def sit_beats(tl: dict) -> dict:
     return dict(sit=a, settled=q.get("settled_frame", a + 30), boot_L=boots[0], boot_R=boots[1])
 
 
+def measure(path: Path) -> tuple[float, float, float]:
+    """Integrated loudness (LUFS), loudness range (LU) and true peak (dBTP) of a finished file, EBU R128."""
+    err = subprocess.run(["ffmpeg", "-nostats", "-i", str(path), "-af", "ebur128=peak=true:framelog=quiet", "-f", "null", "-"], capture_output=True, text=True, check=True).stderr
+    err = err[err.rindex("Summary:"):]
+    return tuple(float(re.search(rf"{k}:\s+(\S+) {u}", err)[1]) for k, u in (("I", "LUFS"), ("LRA", "LU"), ("Peak", "dBFS")))
+
+
 def build_mix(tl: dict, out_path: Path, vo_engine: str = "qwen3", vo_gain_db: float = 0.0, vo_close: bool = False):
+    writable(out_path.parent)
+    if lent := [k for k in default_timeline() if k not in tl]:
+        print(f"Not in this timeline, taken from Cut 7: {', '.join(lent)}")
     tl = {**default_timeline(), **tl}
+    if tl.get("clock", {}).get("first_frame", 1) != 1:
+        raise ValueError(f"this timeline does not count its frames from 1: {tl['clock']}")
     fps = float(tl["fps"])
     frames = int(tl["frames"])
     dur = float(tl.get("duration_s", frames / fps))
     n_total = int(round(dur * SR))
     t_axis = np.arange(n_total, dtype=np.float32) / SR
 
-    def at(frame: float) -> float:
-        """Seconds at which a frame (1-based) comes on screen."""
-        return (frame - 1) / fps
+    at = functools.partial(seconds, fps=fps)
 
     beats, sit, hero = door_beats(tl["door"]), sit_beats(tl), tl["hero_frames"]
     t_open0, t_open1 = at(beats["unlatch"]), at(beats["stop"])
@@ -781,50 +864,47 @@ def build_mix(tl: dict, out_path: Path, vo_engine: str = "qwen3", vo_gain_db: fl
         "elevenlabs": f"ElevenLabs eleven_v4 takes from disk, {ELEVEN_VO_DIR.name}",
     }[vo_engine]
     print(f"6/7 Synthesizing Film Noir Private Detective Voiceover ({engine_label})...")
-    vo_stereo, duck = synthesize_noir_vo(dur, vo_cues(tl), vo_engine=vo_engine, close=vo_close)
+    vo_stereo, duck, late = synthesize_noir_vo(dur, vo_cues(tl), vo_engine=vo_engine, close=vo_close)
 
     print("7/7 Mastering stereo mix with sidechain ducking & EBU R128 (-16.0 LUFS / -1.5 dBTP)...")
     # Gentle sidechain ducking on ambience & distant events when detective speaks; foley (door/steps) stays present!
     mix = bed_amb * duck[:, None] + bed_events * (0.55 + 0.45 * duck[:, None]) + bed_foley * 0.92 + vo_stereo * 1.15 * 10 ** (vo_gain_db / 20)
     mix = fade_edges(mix, 0.15, 0.45)
 
-    # Write pre-mastered float WAV then run two-pass ffmpeg loudnorm to exact -16.0 LUFS / -1.5 dBTP
+    # Write the pre-master, run two-pass ffmpeg loudnorm to exact -16.0 LUFS / -1.5 dBTP, measure, and only then put it in place
+    if over := int((np.abs(mix) > 0.98).any(axis=1).sum()):
+        print(f"  [mix] {over} samples clipped before mastering")
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_raw = out_path.with_suffix(".raw.wav")
-    sf.write(str(tmp_raw), np.clip(mix, -0.98, 0.98), SR, subtype="PCM_24")
+    with tempfile.TemporaryDirectory(dir=out_path.parent, prefix=".mix_") as td:
+        raw, done = Path(td, "raw.wav"), Path(td, "mix.wav")
+        sf.write(str(raw), np.clip(mix, -0.98, 0.98), SR, subtype="PCM_24")
 
-    # The limiter overshoots its ceiling by a few hundredths of a dB, so it is set 0.1 dB under the -1.5 dBTP that is promised
-    p1 = subprocess.run(
-        ["ffmpeg", "-y", "-i", str(tmp_raw), "-af", "loudnorm=I=-16.0:TP=-1.6:LRA=9:print_format=json", "-f", "null", "-"],
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-    js_str = p1.stderr[p1.stderr.rfind("{") : p1.stderr.rfind("}") + 1]
-    stats = json.loads(js_str)
-    ln_filter = (
-        f"loudnorm=I=-16.0:TP=-1.6:LRA=9:linear=true:"
-        f"measured_I={stats['input_i']}:measured_TP={stats['input_tp']}:"
-        f"measured_LRA={stats['input_lra']}:measured_thresh={stats['input_thresh']}:"
-        f"offset={stats['target_offset']}"
-    )
-    subprocess.run(
-        ["ffmpeg", "-y", "-v", "error", "-i", str(tmp_raw), "-af", ln_filter, "-ar", str(SR), "-ac", "2", "-c:a", "pcm_s24le", str(out_path)],
-        check=True,
-    )
-    tmp_raw.unlink(missing_ok=True)
-
-    # Verify final integrated loudness + true peak
-    p2 = subprocess.run(
-        ["ffmpeg", "-i", str(out_path), "-af", "ebur128=peak=true", "-f", "null", "-"],
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-    summary = [l.strip() for l in p2.stderr.splitlines() if "I:" in l or "Peak:" in l or "LRA:" in l][-6:]
+        # The limiter overshoots its ceiling by a few hundredths of a dB, so it is set 0.1 dB under the -1.5 dBTP that is promised
+        p1 = subprocess.run(
+            ["ffmpeg", "-y", "-i", str(raw), "-af", f"loudnorm=I={LUFS}:TP=-1.6:LRA=9:print_format=json", "-f", "null", "-"],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        js_str = p1.stderr[p1.stderr.rfind("{") : p1.stderr.rfind("}") + 1]
+        stats = json.loads(js_str)
+        ln_filter = (
+            f"loudnorm=I={LUFS}:TP=-1.6:LRA=9:linear=true:"
+            f"measured_I={stats['input_i']}:measured_TP={stats['input_tp']}:"
+            f"measured_LRA={stats['input_lra']}:measured_thresh={stats['input_thresh']}:"
+            f"offset={stats['target_offset']}"
+        )
+        subprocess.run(
+            ["ffmpeg", "-y", "-v", "error", "-i", str(raw), "-af", ln_filter, "-ar", str(SR), "-ac", "2", "-c:a", "pcm_s24le", str(done)],
+            check=True,
+        )
+        loud, lra, peak = measure(done)
+        if not (abs(loud - LUFS) <= LUFS_TOL and peak <= PEAK_MAX):
+            raise SystemExit(f"not written: {loud} LUFS (wanted {LUFS} +/- {LUFS_TOL}), true peak {peak} dBTP (at most {PEAK_MAX})")
+        os.replace(done, out_path)
     print(f"WROTE MASTER: {out_path} ({dur:.2f}s @ {SR}Hz 24-bit stereo)")
-    for l in summary:
-        print(" ", l)
+    print(f"  I: {loud:.1f} LUFS   LRA: {lra:.1f} LU   true peak: {peak:.1f} dBTP")
+    print(f"  {len(tl['footsteps'])} footfalls, {len(tl['vehicle_passbys'])} pass-bys, {late} voice lines past their window")
 
 
 def main():
@@ -838,7 +918,7 @@ def main():
     approved = args.vo_engine == "elevenlabs"
     gain_db = args.vo_gain_db if args.vo_gain_db is not None else (1.5 if approved else 0.0)
     close = args.vo_close if args.vo_close is not None else approved
-    if args.timeline and os.path.exists(args.timeline):
+    if args.timeline:                                        # one that was asked for and is not there is an error, never quietly Cut 7
         tl = json.loads(Path(args.timeline).read_text())
         print(f"Loaded timeline from {args.timeline}: {tl.get('frames')} frames @ {tl.get('fps')} fps")
     else:

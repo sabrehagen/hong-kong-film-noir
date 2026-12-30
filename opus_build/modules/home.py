@@ -10,13 +10,14 @@ import bpy
 import numpy as np
 from mathutils import Vector
 from core import water, world as W
-from core.geo import Geo, T, Rx, Ry, Rz, S, frame, inst, key, relief
+from core.geo import TIMBER, Geo, T, Rx, Ry, Rz, S, frame, inst, key, relief
 from core.kit import Parts, ac_split, cable, sign, tenement
 from core.mats import M
 from core.props import prop
 
 HM = frame(Vector((0, 0, 0)), Vector((-W.U[0], -W.U[1], 0)), Vector((-W.V[0], -W.V[1], 0)), Vector((0, 0, 1)))
 HZ, DH, (XR, XL), PD = W.HALL_Z, W.DOOR_H, W.DOOR_X, W.PORCH      # XR, XL: right and left jamb seen from inside
+TIMBER.add("blind_wood")                                      # slats are cut like every other member (core/geo.py): their grain runs along them, and each still counts as a board, so no other board on the front changes its figure
 TIP = W.JAMB - W.LEAF - .006                                   # where the right-hand jamb begins: 6 mm of air beside the free edge of the shut leaf
 
 
@@ -283,9 +284,10 @@ def frontage(coll, parts):
         g.quad((a, .085, z0), (b, .085, z0), (b, .085, z1), (a, .085, z1), M("win_rain"))
         water.on_face(coll, f"pane_{'L' if a < 3 else 'R'}", b - a, z1 - z0, "glass", 17 + int(a * 10), HM @ T((a + b) / 2, .085, (z0 + z1) / 2) @ Rx(90), M("rain_on_glass"))      # what he sees the street through
         pane_beads(coll, "L" if a < 3 else "R", b - a, z1 - z0, 17 + int(a * 10), HM @ T((a + b) / 2, .085, (z0 + z1) / 2) @ Rx(90))
+        slat = M("blind_wood" if "blind_wood" in bpy.data.materials else "rosewood")      # a square-edged slat is all edge: rosewood's rubbed arrises wore it orange from end to end
         for i in range(int((z1 - z0) / .042 * drop)):           # raised blind, tilted shut towards the room: the street sees the dark tops of the slats and slivers of lamplight between them
             z = z1 - .06 - i * .042
-            g.box(((a + b) / 2, .155, z), (b - a - .06, .050, .0042), M("rosewood"), T(0, .155, z) @ Rx(43) @ T(0, -.155, -z))
+            g.box(((a + b) / 2, .155, z), (b - a - .06, .050, .0042), slat, T(0, .155, z) @ Rx(43) @ T(0, -.155, -z))
         ln = M("rosewood")                                      # room side: timber lining from the steel frame to the wallpaper, and its casing
         for x in (a + .010, b - .010):
             g.box((x, .236, (z0 + z1) / 2), (.020, .148, z1 - z0), ln)

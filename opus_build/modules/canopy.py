@@ -74,13 +74,14 @@ def coin():
     na, nr = 560, 150                                          # beaten disc: dents, a raised bat and the cash-coin boss, all one skin
     A, Q = np.meshgrid(np.linspace(0, 2 * math.pi, na + 1), np.linspace(.002, 1, nr) ** .75 * (R - .05), indexing="ij")
     X, Y = Q * np.cos(A), Q * np.sin(A)
-    p = np.stack([X, Y], -1)[..., None, :]
-    d = e1 - e0
-    t = np.clip(((p - e0) * d).sum(-1) / (d * d).sum(-1), 0, 1)
-    dist = np.sqrt((((p - e0) - t[..., None] * d) ** 2).sum(-1)).min(-1)
-    y0, y1 = e0[:, 1], e1[:, 1]
-    cr = ((y0 > p[..., 1]) != (y1 > p[..., 1])) & (p[..., 0] < (e1[:, 0] - e0[:, 0]) * (p[..., 1] - y0) / np.where(y1 == y0, 1e-9, y1 - y0) + e0[:, 0])
-    ins = (cr.sum(-1) % 2 == 1) & (dist > .004)              # enamel stops under the glass
+    d, y0, y1 = e1 - e0, e0[:, 1], e1[:, 1]
+    def outline(X, Y):                                         # how far from the outline of the bat, and is it inside
+        p = np.stack([X, Y], -1)[..., None, :]
+        t = np.clip(((p - e0) * d).sum(-1) / (d * d).sum(-1), 0, 1)
+        cr = ((y0 > p[..., 1]) != (y1 > p[..., 1])) & (p[..., 0] < (e1[:, 0] - e0[:, 0]) * (p[..., 1] - y0) / np.where(y1 == y0, 1e-9, y1 - y0) + e0[:, 0])
+        return np.sqrt((((p - e0) - t[..., None] * d) ** 2).sum(-1)).min(-1), cr.sum(-1) % 2 == 1
+    dist, ins = map(np.concatenate, zip(*(outline(X[i:i + 16], Y[i:i + 16]) for i in range(0, len(X), 16))))      # sixteen spokes at a time: all 561 against every edge at once took 269 MB an array
+    ins &= dist > .004                                         # enamel stops under the glass
     rise = lambda q: np.clip(q, 0, 1) ** 2 * (3 - 2 * np.clip(q, 0, 1))
     def beaten(x, y):                                          # planishing-hammer facets: shallow bowls meeting in soft ridges
         s = 7.5
@@ -142,7 +143,7 @@ def gourd(k=1.0, tube_mat="neon_green_gourd", slim=False, glass=1.0):
     g.prism([(x * 1.03, y * 1.03) for x, y in P], .006, M("board_paint"))
     for q in (P, inset(P, .048 * k)):                         # .92 of the outline: one glass inside the other
         g.tube([(x, y, .055 - .0115 * (1 - glass)) for x, y in q], .0115 * glass, M(tube_mat), 10, closed=True)
-    ngaap_tubes(g, 0, -.12 * k, .92 * k, slim)
+    ngaap_tubes(g, 0, -.03 * k, .96 * k, slim)
     return g
 
 

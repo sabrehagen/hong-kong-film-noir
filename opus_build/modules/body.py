@@ -17,15 +17,19 @@ def nz(a, z, s):
     return (math.sin(a * 3 + z * 17 + s) * .5 + math.sin(a * 5 - z * 31 + 2.1 * s) * .3 + math.sin(a * 2 + z * 47 + s * 3.3) * .35)
 
 
+SOLE, AFT, WIDE = .338, .0187, 1.25                          # length of a boot; how far its heel stands behind the origin (the risers of #408 leave the toe no more room: what the boot gains it gains behind the ankle); its breadth over the last as first drawn
+
+
 def boot(side):
     g = Geo()
+    g.M = T(0, -AFT, 0)                                       # everything below is measured from the back of the heel
     B, Rb, Ms, Lc = M("boot"), M("boot_rubber"), M("boot_mesh"), M("lace")      # low trail shoe: stitched nubuck over mesh
-    L = .290
-    # Reebok ZigTech hourglass last scaled to 122 mm bare forefoot (140 mm with lugs):
-    # flared heel pod (104 mm) -> pinched medial arch waist (87 mm) -> broad asymmetric ball (122 mm) -> rounded trail toe
+    L, KW, KH = SOLE, WIDE, 1.09                              # a heavy boot, half as broad over its lugs as it is long, as in Gold Shot 02; not so much higher
+    # Reebok ZigTech hourglass last scaled to 154 mm bare forefoot (173 mm with lugs):
+    # flared heel pod (130 mm) -> pinched medial arch waist (114 mm) -> broad asymmetric ball (154 mm) -> broad round trail toe
     _tk = np.array((0.00, 0.04, 0.09, 0.15, 0.21, 0.29, 0.36, 0.42, 0.48, 0.56, 0.64, 0.71, 0.79, 0.86, 0.92, 0.96, 1.00))
-    _ik = np.array((0.000, 0.032, 0.045, 0.0510, 0.0520, 0.0465, 0.0395, 0.0365, 0.0392, 0.0495, 0.0588, 0.0612, 0.0595, 0.0532, 0.0425, 0.0300, 0.000))
-    _ok = np.array((0.000, 0.032, 0.046, 0.0510, 0.0520, 0.0504, 0.0498, 0.0508, 0.0550, 0.0600, 0.0618, 0.0608, 0.0548, 0.0455, 0.0340, 0.0235, 0.000))
+    _ik = np.array((0.000, 0.032, 0.045, 0.0510, 0.0520, 0.0475, 0.0422, 0.0402, 0.0428, 0.0512, 0.0590, 0.0612, 0.0598, 0.0545, 0.0452, 0.0335, 0.000)) * KW
+    _ok = np.array((0.000, 0.032, 0.046, 0.0510, 0.0520, 0.0504, 0.0498, 0.0508, 0.0550, 0.0600, 0.0622, 0.0622, 0.0585, 0.0510, 0.0405, 0.0292, 0.000)) * KW
     def _slopes(xk, yk):
         h_, d_ = np.diff(xk), np.diff(yk) / np.diff(xk)
         m_ = np.zeros_like(xk)
@@ -53,7 +57,7 @@ def boot(side):
     n = len(rim)
     def ring(k, z, dy=0):
         return [(p[0] * k, L * .5 + (p[1] - L * .5) * (1 + (k - 1) * .55) + dy, z(p) if callable(z) else z) for p in rim]
-    toe = lambda p: .012 * max(0, (p[1] / L - .72) / .28) ** 2
+    toe = lambda p: .0135 * max(0, (p[1] / L - .72) / .28) ** 2
     st, wb, ey = M("stitch"), M("webbing"), M("eyelet")
     # outsole: a low cupped rubber unit; from above only a rim of small, even lugs shows round its edge
     ang = np.linspace(0, 2 * math.pi, n, endpoint=False)
@@ -61,21 +65,21 @@ def boot(side):
     def lug(k, z, amp, cut=0.0):
         r = np.array(ring(k, z)); d = r - np.array((0, L * .5, 0)); d[:, 2] = 0
         d /= np.linalg.norm(d, axis=1, keepdims=True)
-        w = np.clip(np.sin(arc / .022 * 2 * math.pi) * 5.0 + .5, 0, 1)      # pure outward chunky lugs (12 mm lug, 10 mm notch)
-        return r + d * (amp * w)[:, None]
-    P = [lug(.96, lambda p: toe(p), .0), lug(1.015, lambda p: .001 + toe(p), .0060), lug(1.028, lambda p: .010 + toe(p), .0074), lug(1.026, lambda p: .0175 + toe(p), .0058), lug(1.020, lambda p: .0195 + toe(p), .0),
-         lug(1.026, lambda p: .0215 + toe(p), .0), lug(1.028, lambda p: .0300 + toe(p), .0), lug(1.015, lambda p: .0345 + toe(p), .0), lug(.98, lambda p: .0350 + toe(p), .0), lug(.86, lambda p: .0365 + toe(p), .0)]
+        w = np.clip(np.sin(arc / (.022 * KW) * 2 * math.pi) * 5.0 + .5, 0, 1)      # pure outward chunky lugs (13 mm lug, 11 mm notch)
+        return r + d * (amp * KW * w)[:, None]
+    P = [lug(k, lambda p, z=z: z * KH + toe(p), amp) for k, z, amp in ((.96, .0, .0), (1.015, .001, .0060), (1.028, .010, .0074), (1.026, .0175, .0058), (1.020, .0195, .0), (1.026, .0215, .0), (1.028, .0300, .0), (1.015, .0345, .0), (.98, .0350, .0), (.86, .0365, .0))]
     g.grid(np.array(P).transpose(1, 0, 2), Rb, closed_u=True)
     # upper: one analytic skin over the last, t from heel to toe, q across it from the outer welt to the inner
-    HT = ((0, .30, .38, .46, .54, .62, .70, .78, .86, .93, 1.0), (.150, .149, .138, .1215, .1060, .0915, .0800, .0720, .0670, .0620, .0560))
+    HT = ((0, .30, .38, .46, .54, .62, .70, .78, .86, .93, 1.0), (.156, .155, .145, .1300, .1145, .0995, .0872, .0785, .0730, .0676, .0610))      # KH over the foot, less at the ankle: the collar stays under the hem
+    ZW = .0335 * KH                                           # the welt, where the upper meets the sole
     def skin(t, q, off=0.0):
         def raw(t, q):
             t = min(max(t, 0), 1)
             a, b = half(t, side < 0), half(t, side > 0)
             f = q * math.pi / 2
             end = math.sqrt(max(0, 1 - (max(0, t - .80) / .205) ** 2.5))
-            z0 = .0335 + toe((0, t * L))
-            h = z0 + (float(np.interp(t, *HT)) - .0335) * max(.02, end)
+            z0 = ZW + toe((0, t * L))
+            h = z0 + (float(np.interp(t, *HT)) - ZW) * max(.02, end)
             w = (a if q > 0 else b) * 1.005 + (.0018 + .0018 * math.exp(-((t - .68) / .18) ** 2)) * math.sin(abs(q) * math.pi) * (1 if t < .8 else end)      # contoured upper: hugs the pinched arch waist, fills out over the forefoot
             z = z0 + (h - z0) * max(0, math.cos(f)) ** .78
             fl = math.exp(-((t - .665) / .055) ** 2) * math.cos(f)
@@ -154,17 +158,18 @@ def boot(side):
             o = .0118 + .0034 * (s > 0)
             t0, t1 = rows[i], rows[i + 1]
             cord((A(i, s), skin(t0 * .66 + t1 * .34, s * .075, o), skin(t0 * .34 + t1 * .66, -s * .075, o), A(i + 1, -s)))
-    sh = []                                                   # padded ankle collar
+    ak = AFT + .062                                           # padded ankle collar, as wide as the ankle in it and no wider: it goes up inside the trousers
+    sh = []
     for i in range(44):
         a = 2 * math.pi * i / 44
         row = []
         for t in np.linspace(0, 1, 13):
             pad_ = .0034 * abs(math.sin(t * 2.5 * math.pi)) * (t > .2)
-            row.append(((.0385 + .0025 * t + pad_) * math.cos(a), .076 - .004 * t + (.048 - .002 * t + pad_) * math.sin(a), .098 + .088 * t + .012 * t * math.sin(a)))
+            row.append(((.0385 + .0025 * t + pad_) * math.cos(a), ak + .010 - .004 * t + (.043 - .002 * t + pad_) * math.sin(a), .098 + .061 * t + .002 * t * math.sin(a)))
         sh.append(row)
     g.grid(sh, B, closed_u=True)
     g.tube([(p[-1][0] * .97, p[-1][1], p[-1][2]) for p in sh], .0062, Ms, 8, closed=True)
-    g.lathe([(.034, .150), (.0345, .188), (.0340, .215), (.031, .232), (.0001, .236)], M("sock"), 28, T(0, .070, 0) @ S(1, 1.06, 1))      # dark ribbed sock filling the collar
+    g.lathe([(.034, .140), (.0340, .166), (.0315, .180), (.0270, .189), (.0001, .192)], M("sock"), 28, T(0, ak + .008, 0) @ S(1, 1.06, 1))      # dark ribbed sock filling the collar
     r_ = random.Random(77 + side)                             # rain standing on the leather: real drops, 1 to 5 mm, a few run together
     for i in range(230):
         t, q = r_.uniform(.36, .985), r_.uniform(-.86, .86)
@@ -180,8 +185,8 @@ def boot(side):
 
 NA, NZ = 132, 224                                         # columns round the leg, rows up it
 FIT = {-1: .214, 1: .170}                                 # hem height each leg is cut, fitted and gridded at
-CUFF = {-1: .234, 1: .202}                                # where the hem hangs: both boots show laces, tongue, arch waist and collar
-RIDE = {-1: (.058, .075), 1: (.010, .046)}                # how far the hem is dragged back on the ankle: as fitted, as worn
+CUFF = {-1: .198, 1: .190}                                # where the hem hangs: both boots show laces, tongue and arch waist; the collar stays inside
+RIDE = {-1: (.026, .026), 1: (.020, .020)}                # how far the hem is dragged back on the ankle: as fitted, as worn
 KNEE = .52                                                # rest-pose knee height above the sole
 
 
@@ -202,7 +207,8 @@ def denim(g, side):
     cx, cy = (np.convolve(np.pad(c, 2, "edge"), k, "valid") for c in (cx, cy))
     x, y = x - np.interp(h, b, cx), y - np.interp(h, b, cy)
     ankle = lambda z: (lambda t: t * t * (3 - 2 * t))(np.clip((.385 - z) / (.385 - z0 - .03), 0, 1))      # 0 from the calf up, 1 at the ankle: soaked cloth is taken in here, over the boot collar, and nowhere else
-    want = lambda z: .0575 + .007 * np.exp(-((z - z0) / .07) ** 2) + .017 * np.minimum(1, (z - z0) / .22) + .010 * np.maximum(0, (z - .30) / .7) + .0045 * np.exp(-((z - KNEE) / .12) ** 2) - .0092 * ankle(z)
+    calf = lambda z: (lambda t: t * t * (3 - 2 * t))(np.clip((.48 - z) / .14, 0, 1))      # below the knee, and only there, the leg is cut narrower
+    want = lambda z: .0575 + .0220 * np.exp(-((z - z0) / .07) ** 2) + .017 * np.minimum(1, (z - z0) / .22) + .010 * np.maximum(0, (z - .30) / .7) + .0045 * np.exp(-((z - KNEE) / .12) ** 2) - .0092 * ankle(z) - .005 * calf(z)
     have = np.array([np.hypot(x[near(q)], y[near(q)] / 1.08).mean() for q in b])
     s = np.convolve(np.pad(want(np.interp(b, (0, .5, 1.0), (z0, KNEE, .985))) / have, 2, "edge"), k, "valid")
     s = np.interp(h, b, s)
@@ -216,7 +222,8 @@ def denim(g, side):
     rn = base + .022 * np.tanh(g_ * dev / .022)
     up_ = z - z0                                              # and there it lies in small wet rolls, slack in front, where the hem has ridden up on the boot; the hem itself hangs flat
     rn = rn + .0030 * np.exp(-((up_ - .058) / .030) ** 2) * (.62 + .38 * np.sin(a)) * (np.sin(up_ * 2 * np.pi / .029 + 1.5 * np.sin(a * 2 + side) + .7 * np.sin(a * 3 - 1.1 * side)) + .35 * np.sin(up_ * 2 * np.pi / .017 - 2.1 * np.sin(a + .6 * side)))
-    x, y = x * rn / np.maximum(rr, 1e-6), y * rn / np.maximum(rr, 1e-6)
+    q = 1 + 1.3 * np.exp(-((z - z0) / .10) ** 2) * ((np.abs(np.cos(a)) ** 3.4 + np.abs(np.sin(a)) ** 3.4) ** (-1 / 3.4) - 1)      # the hem lies across the boot, broad in front and square at the corners, not round like a pipe
+    x, y = x * rn * q / np.maximum(rr, 1e-6), y * rn * q / np.maximum(rr, 1e-6)
     t = (z - z0) / (z1 - z0)
     yc = lambda z, t: .050 + .018 * t - RIDE[side][0] * np.exp(-((z - z0) / .10) ** 2) + (.0125 if side < 0 else .0085) * ankle(z)      # the hem rides back on the ankle, clear of the laces; what is taken in comes off the back and the sides
     P = np.column_stack([x, y + yc(z, t), z + .006 * np.sin(np.arctan2(y, x) * 2 + side) * (1 - t) ** 5])
@@ -254,7 +261,7 @@ def denim(g, side):
     metric = []
     for f in F:                                               # twill runs true: metres round the leg and up it, never torn at the back seam
         q = np.array([a[i] for i in f]); q = q[0] + np.remainder(q - q[0] + np.pi, 2 * np.pi) - np.pi
-        metric.append([(w * .070, P[i, 2]) for w, i in zip(q, f)])
+        metric.append([(w * .070, .48 + abs(P[i, 2] - .48)) for w, i in zip(q, f)])      # `twill` (core/mats.py) reads its wear off this height and bleaches whatever lies under .44: now that he sees his own cuffs, the scale is folded back below the knee, true to gauge, and shin and hem wear the charcoal of the thigh
     tw = M("twill")
     g.add(P, F, tw, metric, True)
     for l in garments.rims(F):                                # double-turned hem, a finger thick; the cut edge at the waist is closed below
@@ -396,12 +403,13 @@ def animate(coll):
         keys = {k: [] for k in ("boot", "shin", "thigh")}
         F = p["feet"][side]
         boots = [Matrix.Translation((x, y, z + .004)) @ Rz(math.degrees(h) - 90) @ T(0, -.062, 0) for x, y, z, h, t in F]
-        boots = [m @ T(0, .20, 0) @ Rx(-float(q)) @ T(0, -.20, 0) for m, q in zip(boots, p["pitch"][side])]
+        ball = .69 * SOLE - AFT                               # where the sole bends
+        boots = [m @ T(0, ball, 0) @ Rx(-float(q)) @ T(0, -ball, 0) for m, q in zip(boots, p["pitch"][side])]
         for i, m in enumerate(boots):                         # rolling over the ball of the foot must not press toe or heel through the floor (nobody rolls sitting down)
             if p["seated"][i] > .5:
                 continue
             up = 0.0
-            for pt in ((0, .288, .011), (0, .262, .0045), (0, .0, .0), (.052, .222, .0), (-.052, .222, .0)):
+            for pt in ((0, SOLE + .010 - AFT, .0135), (0, .903 * SOLE - AFT, .0050), (0, -AFT, .0), (.052 * WIDE, .766 * SOLE - AFT, .0), (-.052 * WIDE, .766 * SOLE - AFT, .0)):      # the foremost lug and the spring of the toe, heel, both sides of the ball
                 q = m @ Vector(pt)
                 d_ = gait.ground_z(q.x, q.y) + .0025 - q.z
                 up = max(up, d_ if d_ < .035 else 0.0)

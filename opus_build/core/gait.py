@@ -239,11 +239,10 @@ def plan():
         f = int(np.clip(f, 0, N - 1))
         if f + 1 >= Q["sit"][0] + 2:
             return seat_foot(side, "back")
-        lat, stag = LATERAL * side, 0.0
-        if k0 - 14 <= f <= k1:                                # relaxed uneven stance at the kerb
-            lat, stag = (.115 if side > 0 else -.135), (.045 if side > 0 else -.045)
-        h = hs[f]
-        toe = math.radians(-4 if side > 0 else 6)
+        lat, stag, toe = LATERAL * side, 0.0, (-4 if side > 0 else 6)
+        if k0 - 14 <= f <= k1:                                # relaxed uneven stance at the kerb, toes well out, as in Gold Shot 02 (the last of the boot itself curves a few degrees in)
+            lat, stag, toe = (.115, .045, -14) if side > 0 else (-.135, -.045, 12)
+        h, toe = hs[f], math.radians(toe)
         return bx[f] + math.sin(h) * lat + math.cos(h) * stag, by[f] - math.cos(h) * lat + math.sin(h) * stag, h + toe
 
     # Footsteps come off the distance walked, not the clock: one step is one unit of phase, its boot stands under the hip at the whole number and lands a little
@@ -343,8 +342,9 @@ def plan():
     sway, roll, sweep = (_smooth(v * gate, 3.4) for v in (sway, roll, sweep))
     x, y, z, hd, pt = (np.interp(fr + ahead, fr, v) for v in (x, y, z, hd, pt))
     bx, by = under(x, y, hd)
-    bow = np.clip((1.62 - z) / .12, 0, 1) * ((fr >= a) & (fr <= b))
-    hip = np.stack([bx - np.cos(hs) * .145 * bow, by - np.sin(hs) * .145 * bow, z * (1 - kerb) + 1.62 * kerb - crouch + bob - .005 * bow], 1)
+    bow = _ramp((1.62 - z) / .157) * ((fr >= a) & (fr <= b))      # who bends over his own feet puts his seat back and stands on straight legs: the knees go behind the ankles and leave boots and hems in sight
+    hip = np.stack([bx - np.cos(hs) * .26 * bow, by - np.sin(hs) * .26 * bow, z * (1 - kerb) + 1.62 * kerb - crouch + bob - .005 * bow], 1)
+    hs = hs + math.radians(12) * bow                          # the right boot stands ahead, so the right hip does too, or the left knee would have to bend for it
     chair = np.array(W.home(*Q["hip"][:2], W.HALL_Z + Q["hip"][2]))
     hip = hip * (1 - seated[:, None]) + chair * seated[:, None]
     for _ in range(9):                                        # a long stride lets the pelvis down as far as the legs ask, and no further
