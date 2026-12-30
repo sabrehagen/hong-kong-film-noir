@@ -18,10 +18,11 @@ import './style.css'
 import Hero, { details } from './Hero'
 import Compare from './Compare'
 import Glossary from './Glossary'
+import AIProcess from './AIProcess'
 import { Gallery, Quest, Audio, FilmPlayer, Modal, Wave } from './Library'
 import { chapters, quests, shots, pad, media } from './story'
 
-const nav = ['Hero shots', 'Compare', 'Rounds', 'Side quests', 'Audio', 'Glossary']
+const nav = ['Hero shots', 'Compare', 'Rounds', 'Side quests', 'Audio', 'Glossary', 'AI Process']
 const query = new URLSearchParams(location.search)
 function App({ archive }) {
   const { rounds, audio, movies } = archive
@@ -160,6 +161,7 @@ function App({ archive }) {
         {page === 'Hero shots' && (
           <Hero
             {...{ archive, find, enlarge, evolve }}
+            showProcess={() => go('AI Process')}
             active={hero}
             select={setHero}
             blocked={!!dialog}
@@ -362,6 +364,7 @@ function App({ archive }) {
           />
         )}
         {page === 'Audio' && <Audio initialGroup={group} tracks={audio} wave={archive.wave} />}
+        {page === 'AI Process' && <AIProcess {...{ archive, find, enlarge, read, explore }} />}
         {page === 'Glossary' && (
           <Glossary
             stills={find(19).shots}

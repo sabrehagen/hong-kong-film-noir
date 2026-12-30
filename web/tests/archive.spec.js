@@ -179,7 +179,7 @@ test('glossary searches terms, alternate names and descriptions across sections'
   await expect(page.getByRole('heading', { name: 'Textiles & tailoring' })).toBeAttached()
 })
 
-test('mobile glossary keeps all six pages reachable and filters by section', async ({ page }) => {
+test('mobile glossary keeps the navigation reachable and filters by section', async ({ page }) => {
   await page.goto('/?page=Glossary')
   const sections = page.getByLabel('Glossary section', { exact: true })
   for (const width of [320, 375, 768]) {
@@ -193,4 +193,60 @@ test('mobile glossary keeps all six pages reachable and filters by section', asy
   await expect(page.locator('dt', { hasText: 'Wainscoting' })).toBeAttached()
   await page.getByRole('searchbox').fill('arris')
   await expect(page.locator('dt').first()).toHaveText('Arris')
+})
+
+test('AI Process connects the opening prompts, reference sheets and review rounds', async ({ page }) => {
+  await page.goto('/')
+  await choose(page, 'Read the original prompts')
+  await expect(page).toHaveURL(/page=AI\+Process/)
+  await expect(page.locator('h1')).toHaveText('AI Process')
+  await expect(page.locator('.exchange blockquote')).toHaveCount(8)
+  await page.getByText('The opening prompt', { exact: true }).click()
+  await expect(page.locator('details[open]')).toContainText('until the input reference images are a 9/10')
+  await page.locator('summary').last().click()
+  await expect(page.locator('details').last()).toContainText('looking back at the character')
+  await choose(page, 'First film')
+  await expect(page.locator('figure').first().getByRole('img')).toHaveAttribute('alt', 'Initial POV')
+  const sheet = page.getByRole('region', { name: 'The night the references became Gold' })
+  await choose(sheet, 'Enlarge Gold reference · Pavement & Boots')
+  await expect(page.locator('dialog img')).toHaveAttribute('src', /ref-1.png/)
+  await page.keyboard.press('ArrowRight')
+  await expect(page.locator('dialog img')).toHaveAttribute('src', /ref-2.png/)
+  await page.keyboard.press('Escape')
+  await choose(page, 'Open Round 02')
+  await expect(page.locator('h1')).toHaveText('Sound enters the street')
+  await page.goBack()
+  await expect(page.locator('h1')).toHaveText('AI Process')
+  await choose(page, 'See what the scores missed')
+  await expect(page.locator('h1')).toHaveText('What the scores missed')
+})
+
+test('AI Process works on a phone, including every image and the reusable brief', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.setViewportSize({ width: 320, height: 812 })
+  await page.goto('/')
+  await expect(button(page, 'AI Process')).toBeInViewport({ ratio: 1 })
+  await choose(page, 'AI Process')
+  await page.reload()
+  await expect(page.locator('.exchange figure')).toHaveCount(8)
+  for (const figure of await page.locator('.exchange figure').all()) {
+    for (const view of await figure.locator('.process-views button').all()) {
+      await view.click()
+      await expect(view).toHaveAttribute('aria-pressed', 'true')
+      for (const img of await figure.getByRole('img').all()) {
+        await img.scrollIntoViewIfNeeded()
+        await img.evaluate((element) => element.decode())
+      }
+    }
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+  await choose(page, 'Jump to the reusable brief')
+  const heading = page.getByRole('heading', { name: 'A brief you can reuse' })
+  await expect(heading).toBeFocused()
+  await expect(heading).toBeInViewport({ ratio: 1 })
+  await choose(page, 'Copy brief')
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('wait for approval')
 })

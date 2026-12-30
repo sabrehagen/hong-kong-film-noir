@@ -1,0 +1,343 @@
+import React, { useRef, useState } from 'react'
+import { ArrowDown, ArrowUpRight, ChevronDown, Copy, Maximize } from 'lucide-react'
+import { media, pad, quests, shots } from './story'
+import { opening, firstViews, starter } from './briefs'
+import './ai-process.css'
+
+const repository = 'https://github.com/sabrehagen/hong-kong-film-noir/blob/main/'
+
+function Prompt({ label, text }) {
+  return (
+    <details>
+      <summary>{label} <ChevronDown size={16} /></summary>
+      <p>{text}</p>
+    </details>
+  )
+}
+
+function Exchange({ number, when, title, quote, children, views, enlarge }) {
+  const [active, select] = useState(0)
+  const [label, view, caption] = views[active]
+  const frames = Array.isArray(view) ? view : [view]
+  return (
+    <section className="exchange" aria-labelledby={'exchange-' + number}>
+      <div>
+        <small><b>{pad(number)}</b> {when}</small>
+        <h2 id={'exchange-' + number}>{title}</h2>
+        <blockquote>“{quote}”</blockquote>
+      </div>
+      <figure>
+        <div className="process-views" role="group" aria-label={title + ' images'}>
+          {views.map(([name], i) => (
+            <button key={name} aria-pressed={i === active} onClick={() => select(i)}>
+              {name}
+            </button>
+          ))}
+        </div>
+        <div className={frames.length > 1 ? 'process-sheet' : 'process-still'}>
+          {frames.map((frame, i) => (
+            <button
+              key={frame.full}
+              aria-label={'Enlarge ' + frame.title}
+              onClick={() => enlarge(frames, i)}
+            >
+              <img
+                src={media(frames.length > 1 ? frame.thumb : frame.full)}
+                alt={frame.title}
+                loading="lazy"
+              />
+              <Maximize size={16} />
+            </button>
+          ))}
+        </div>
+        <figcaption aria-live="polite">{label} · {caption}</figcaption>
+      </figure>
+      <div>{children}</div>
+    </section>
+  )
+}
+
+function StarterBrief({ heading }) {
+  const [message, setMessage] = useState('')
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(starter)
+      setMessage('Copied')
+    } catch {
+      setMessage('Select the text above to copy it.')
+    }
+  }
+  return (
+    <div className="starter-brief">
+      <small>For your next project</small>
+      <h2 ref={heading} tabIndex={-1}>A brief you can reuse</h2>
+      <p>
+        This template puts the review steps we learned along the way into the opening request.
+        Replace the bracketed details with your own.
+      </p>
+      <div>
+        <p>{starter}</p>
+        <button className="watch" onClick={copy}><Copy size={15} /> Copy brief</button>
+        <span role="status">{message}</span>
+      </div>
+    </div>
+  )
+}
+
+export default function AIProcess({ archive, find, enlarge, read, explore }) {
+  const brief = useRef()
+  function jumpToBrief() {
+    brief.current.focus({ preventScroll: true })
+    brief.current.scrollIntoView({ block: 'start' })
+  }
+  const early = (title) => archive.history.find((item) => item.title === title)
+  const gold = archive.refs.map((s, i) => ({ ...s, title: 'Gold reference · ' + shots[i] }))
+  const frame = (r, i) => ({ ...find(r).shots[i], title: 'Round ' + pad(r) + ' · ' + shots[i] })
+  const extra = (r, title) => find(r).extras.find((s) => s.title === title)
+  const quest = (id) => explore(quests.find((q) => q.id === id))
+
+  return (
+    <article className="ai-process">
+      <small>Production log · 23–26 Dec 2026 · UTC</small>
+      <h1>AI Process</h1>
+      <div className="process-intro">
+        <p>
+          The first prompt asked for a neon city. The first film convinced its maker to start
+          again in Hong Kong. Each exchange opens with the filmmaker’s own words. Switch
+          between the images to see how the models responded.
+        </p>
+        <button className="origin" onClick={jumpToBrief}>
+          Jump to the reusable brief <ArrowDown size={16} />
+        </button>
+      </div>
+
+      <Exchange
+        number={1}
+        when="23 Dec · 01:03"
+        title="Six views before the first render"
+        quote="Your goal is to recreate the final render locally on this machine using blender, but change the script to be at night leaving an apartment out into a neon lit city."
+        views={[
+          ['Concept', early('Original concept'), 'Six images set the route from armchair to street.'],
+          ['First film', early('Initial POV'), 'Frames from the first complete minute in Blender.'],
+        ]}
+        enlarge={enlarge}
+      >
+        <p>
+          The starting point was a{' '}
+          <a href="https://github.com/RezAIT00/agent-demos/tree/main/prompts/backyard-pov">
+            backyard demo
+          </a>. The lead model turned it into a{' '}
+          <a href={repository + 'CONTRACT.md'}>production contract</a>. One eye-level camera
+          would make the entire 60-second walk at 30 frames a second. No hands or sleeves
+          could enter the frame.
+        </p>
+        <p>
+          The filmmaker wanted reference images worth 9/10. The lead model spotted steps
+          going the wrong way in GPT-6.3-Astra’s first set. Astra revised the steps and
+          matched the door and window from both sides. The lead model approved the new set,
+          noting the “shared chipped green wired-glass door” of number 408. The team then
+          built and rendered all 1,800 frames.
+        </p>
+        <Prompt label="The opening prompt" text={opening} />
+        <Prompt label="The six original shot descriptions sent to Astra" text={firstViews} />
+      </Exchange>
+
+      <Exchange
+        number={2}
+        when="23 Dec · 05:26"
+        title="The street gets an address"
+        quote="The street scene lacked authenticity. Can you just get Astra 6.3 on high to recreate a contact sheet for the street scene? We want to re-render it. We want it to look like downtown Hong Kong."
+        views={[
+          ['Hong Kong', early('Hong Kong concept'), 'The first Hong Kong reference sheet.'],
+          ['Pass 1', early('Hong Kong v1 · R1'), 'The first Blender attempt at the new street.'],
+          ['Pass 7', early('Hong Kong v1 · R7'), 'Look at the road surface and the density of signs.'],
+        ]}
+        enlarge={enlarge}
+      >
+        <p>
+          Four minutes later the filmmaker asked to see the sheet before another full render.
+          The lead model replied, “I will not start the full re-render until you review and approve
+          the contact sheet.”
+        </p>
+        <p>
+          Astra traded the anonymous pink and blue glow for projecting Chinese signs, steel
+          trusses and tiled tenements. The team began <em>hill climbing</em>. They rendered the
+          same six views, asked Astra what still looked wrong and revised the Blender scene.
+          Seven passes later, one more look at the pavement changed the brief again.
+        </p>
+        <a className="process-link" href={repository + 'docs/references/hk_v1/BLENDER_NOTES.md'}>
+          Read the first Hong Kong build notes <ArrowUpRight size={15} />
+        </a>
+      </Exchange>
+
+      <Exchange
+        number={3}
+        when="23 Dec · 22:07"
+        title="What does a busy street look like?"
+        quote="Also the footpath in the last contact sheet looks too smooth."
+        views={[
+          ['Pavement', gold[1], 'Grey blocks, tactile studs and a drain stamped 渠務署 DSD.'],
+          ['Hawkers', gold[4], 'Food carts and queues fill the formerly empty footpath.'],
+          ['Taxi', gold[3], 'The front wings carry the mirrors.'],
+        ]}
+        enlarge={enlarge}
+      >
+        <p>
+          The lead model proposed “rough, uneven, gritty grey Hong Kong concrete interlocking
+          street pavers” and named the signs of wear, down to gum and grease. The filmmaker
+          had also asked where the street vendors were. Astra’s new brief gave a hawker a
+          striped tarp, a queue of customers and a menu with prices.
+        </p>
+        <p>
+          Every view shared a photographic brief. Repeating the taxi and stall descriptions
+          kept them recognisable across angles. When a spare mirror appeared on the boot,
+          Astra edited that photograph locally, preserving the crowd and rain.
+        </p>
+        <a className="process-link" href={repository + 'docs/references/hk_v2/PROMPTS.md'}>
+          Read all six image prompts and both corrections <ArrowUpRight size={15} />
+        </a>
+      </Exchange>
+
+      <Exchange
+        number={4}
+        when="23 Dec · 23:11"
+        title="The night the references became Gold"
+        quote="Stop the render, you haven't done a good enough job recreating the reference images in the blender scene."
+        views={[
+          ['Gold sheet', gold.slice(0, 6), 'Open any of the six approved targets.'],
+          ['Neon 01', early('Neon v2 · R1'), 'First revision after the stop. Check the doorway and taxi.'],
+          ['Neon 12', early('Neon v2 · R12'), 'The final version of this Blender build.'],
+        ]}
+        enlarge={enlarge}
+      >
+        <p>
+          At 22:37 the filmmaker had approved the render with one change to the restaurant
+          name. Thirty-four minutes later, they stopped it, attached the busy Mong Kok sheet
+          again and wrote, “the attached contact sheet is the reference”. Gemini Neon was to
+          judge the match against a target of 9.5/10.
+        </p>
+        <p>
+          That decision gave “Gold” its meaning here. The six pictures stayed fixed while the
+          Blender scene changed. Neon scored the doorway 4.5/10. The first review read
+          “Camera too far back behind blurry brown jamb” and “missing hawker steam, rain
+          &amp; crowd”. The taxi was side-on when it should have been approaching the door.
+        </p>
+      </Exchange>
+
+      <Exchange
+        number={5}
+        when="24 Dec · 01:30"
+        title="One restaurant, one sign"
+        quote="Why is Jeney Lobster Seafood sign on both sides of the road, it doesn't make sense. The business would only be on one side of the road."
+        views={[
+          ['Reference', gold[2], 'The original restaurant lettering above the street.'],
+          ['Front', frame(19, 2), 'The green border frames the new name.'],
+          ['Reverse', extra(19, 'Seafood sign · rear casing'), 'The steel back blocks the lettering.'],
+        ]}
+        enlarge={enlarge}
+      >
+        <p>
+          The new name was a personal Easter egg. A literal match to the original picture
+          would have erased it. The team recorded the exception and made the sign a physical
+          object, upright on the far side of the street.
+        </p>
+        <p>
+          Rays cast from the camera checked that nothing covered the lettering. A reverse
+          view checked that the letters could never glow through the back. The next reviewer
+          could tell an intentional difference from a mistake.
+        </p>
+        <button className="process-link" onClick={() => quest('sign')}>
+          Follow the sign through the rounds <ArrowUpRight size={15} />
+        </button>
+      </Exchange>
+
+      <Exchange
+        number={6}
+        when="24 Dec · 12:12–22:35"
+        title="A second build tests the first"
+        quote="Have a subagent opus 5.6 on xhigh recreate the blender scene from scratch and compare the rankings with the judges to introduce a new point of comparison."
+        views={[
+          ['Neon 12', early('Neon v2 · R12'), 'The existing build after twelve revisions.'],
+          ['Opus 02', extra(2, 'Street contact sheet'), 'The independent build after two revisions.'],
+        ]}
+        enlarge={enlarge}
+      >
+        <p>
+          A concern about the wet street led to a second opinion from Astra. The filmmaker
+          then asked GPT-6.3-Astra, Claude Opus 5.6 and Gemini Neon to judge two things separately.
+          Did the picture look real? Could the underlying Blender scene hold up for the whole
+          walk? Each had a target of 9.5/10.
+        </p>
+        <p>
+          Opus got two rounds to challenge the existing build. All three judges preferred
+          its version. It scored 7.94 for the picture and 9.43 for the build, against Neon’s
+          7.39 and 9.25. That won Opus the job of building the next round. Both targets still
+          lay ahead.
+        </p>
+        <button className="process-link" onClick={() => read(2)}>
+          Open Round 02 <ArrowUpRight size={15} />
+        </button>
+      </Exchange>
+
+      <Exchange
+        number={7}
+        when="25 Dec · 03:49"
+        title="Design the room from the street"
+        quote="I've reviewed intermediate renders. In the inside scenes the house doesn't look very convincing."
+        views={[
+          ['Outside', gold[5], 'The entrance and lit window established from the street.'],
+          ['Inside', gold[9], 'The same door seen from the hall.'],
+          ['Room', gold[6], 'Plum wallpaper, timber panelling and a seated viewpoint.'],
+          ['Blender', frame(3, 6), 'Round 03 brought the apartment into the review.'],
+        ]}
+        enlarge={enlarge}
+      >
+        <p>
+          The filmmaker asked for patterned wallpaper and traditional timber finishes.
+          The lead model specified “traditional dark rosewood/teak timber finishes, fretwork
+          screens” and sent Astra two exterior pictures to guide the new interior views. The
+          green door, window blinds and lamp had to belong to the building already visible
+          from across the road. When the kitchen switched sides, an adjoining view guided
+          the correction.
+        </p>
+        <p>
+          Four new views brought the review to ten. Watching the walk also brought back the
+          blinks and seated knees from the original demo. A complaint about the sound led
+          to field recordings and a detective narrating his investigation.
+        </p>
+        <button className="process-link" onClick={() => quest('voice')}>
+          Hear the detective auditions <ArrowUpRight size={15} />
+        </button>
+      </Exchange>
+
+      <Exchange
+        number={8}
+        when="25–26 Dec · Rounds 04–08"
+        title="The judges take the test"
+        quote="Are you able to detect other surfaces that are overly smooth yourself? Or must I tell you these?"
+        views={[
+          ['Close-ups', extra(8, 'Surface details at 1:1'), 'Open at original size to inspect the surfaces.'],
+          ['Round 08', frame(8, 2), 'Look at the colour inside the red neon strokes.'],
+          ['Gold', gold[2], 'The target kept more crimson in the lettering.'],
+        ]}
+        enlarge={enlarge}
+      >
+        <p>
+          Pavers, a door and a tabletop looked too evenly polished. The team added close-ups
+          at original size and a check for missing texture across the scene. Then the filmmaker
+          asked whether giving the judges more reasoning time would change their verdict.
+        </p>
+        <p>
+          The team kept Round 08 fixed and repeated the reviews independently at higher
+          reasoning settings. The visual mean fell from 8.78 to 7.73 and the technical mean
+          from 9.64 to 8.78. Reviewers found washed-out red neon and lost detail in the dark
+          hall. The same pictures had exposed a weakness in the review itself.
+        </p>
+        <button className="process-link" onClick={() => quest('review')}>
+          See what the scores missed <ArrowUpRight size={15} />
+        </button>
+      </Exchange>
+      <StarterBrief heading={brief} />
+    </article>
+  )
+}
