@@ -1,0 +1,84 @@
+# Example project configuration for visual-hill-climb (v2.0 Dual-Lens)
+project: my-visual-recreation
+domain: blender                  # blender | character | video | ui | vfx | photo-grade | stylized
+framing: equivalent              # exact (Tier A) | warpable (Tier B) | equivalent (Tier C)
+
+pairs: fidelity/pairs.json       # Gold/Render pairs + shared photometric region atlas
+assets: fidelity/assets.json     # Hero assets, parts, interfaces, ratios, containment, patterns, real refs
+locks: fidelity/locks.json       # Typed & scoped creative invariants, tradeoffs, overrides
+directives: fidelity/directives.json  # Owner directives with preserve[] invariants
+ledger: fidelity/ledger.jsonl    # Append-only round, acceptance & human_escapes[] ledger
+
+inspection:
+  separate_form_lens: true       # Run telemetry-free Lens F in isolated context before/separate from Lens P
+  candidate_first_cold_look: true
+  require_form_attestation: true # Not seen is not passed (incomplete coverage marks shot provisional)
+  no_photometric_vouching: true  # Reject dE00/d_ev/micro citations on proportions/detail/integrity > 8.0
+  hero_internal_ratios: 3
+  verify_changed_interfaces: true
+  verify_preserved_properties: true
+  off_hero_views: 8              # Draft contact sheet covering non-hero angles, queues, closing beats
+
+asset_gate:
+  digest_cached: true            # Reuse prior sign-off when asset geometry_digest is unchanged
+  triggers:
+    - new_hero
+    - geometry_changed
+    - repeated_finding
+    - occluded_or_dark_interaction
+    - owner_feedback
+  views:
+    - turntable_shaded
+    - clay_raking
+    - interface_macros
+    - delivery_crop
+
+preview_gate:
+  enabled: true                  # Fresh blind Lens F review BEFORE full-round integration render
+  withhold_implementer_metrics: true
+  require_integrated_revalidation: true
+
+gate:
+  worst_shot: 9.0                # Primary acceptance gate (never gate on mean alone)
+  open_p0: 0
+  open_p1: 0
+  open_form_p0: 0
+  open_form_p1: 0
+  new_form_p1: 0
+  required_form_coverage_pct: 100
+  require_change_plan: true      # Fail-closed compare_rounds.py --plan plan.json
+  consecutive_passes: 2
+
+roles:
+  # Lean routine loop (6-8 total jobs; rotating emphasis, effort-matched XHigh)
+  form_judges:
+    - { provider: claudeAgent, model: claude-opus-5-6, options: { effort: xhigh } }
+    - { provider: codex, model: gpt-6.3-astra, options: { reasoningEffort: xhigh } }
+  photometry_judges:
+    - { provider: antigravity, model: gemini-4-neon, options: { thought_level: xhigh } }
+    - { provider: claudeAgent, model: claude-opus-5-6, options: { effort: xhigh } }
+  cross_reviewers:
+    - { provider: antigravity, model: gemini-4-neon, options: { thought_level: xhigh } }
+    - { provider: claudeAgent, model: claude-opus-5-6, options: { effort: xhigh } }
+  # Phase 5b Blind Order-Swapped A/B & Milestone / Gate Rounds (odd-numbered 3-family XHigh panel)
+  ab_comparators:
+    - { provider: antigravity, model: gemini-4-neon, options: { thought_level: xhigh } }
+    - { provider: claudeAgent, model: claude-opus-5-6, options: { effort: xhigh } }
+    - { provider: codex, model: gpt-6.3-astra, options: { reasoningEffort: xhigh } }
+  milestone_signoff:
+    - { provider: codex, model: gpt-6.3-astra, options: { reasoningEffort: xhigh } }
+    - { provider: claudeAgent, model: claude-opus-5-6, options: { effort: xhigh } }
+    - { provider: antigravity, model: gemini-4-neon, options: { thought_level: xhigh } }
+  implementers:
+    provider: claudeAgent
+    model: claude-opus-5-6
+    options: { effort: xhigh }
+    max_parallel: 4
+
+sharding:
+  shots_per_judge: 2
+  routine_unchanged_hero_rotation: 2
+  max_p2_per_shot: 5             # Soft budget for surface P2 noise only; P0, P1 & hero Form P2s are tracked
+  stream_cross_review: true
+
+holdout_frames: []               # E.g. [612, 987] — never shown to implementers during Phase 4

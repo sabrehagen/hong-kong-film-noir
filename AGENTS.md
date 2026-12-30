@@ -93,3 +93,12 @@ Every hill-climbing round PR (`Opus-R<N>`) and every PR that adds a binary, vide
 - **Release every added binary / media / render asset:** Whenever a round or PR produces or adds a non-git binary or media asset (full 60 s films, `--gate` 1,800-frame motion proof clips such as `film_motion.mp4` / `doorway_motion.mp4` / `lookdown_motion.mp4`, preview/motion test videos, rendered audio/voiceover packs, or large binary scene assets), create a GitHub Release attaching those assets during the PR merge flow or immediately post-PR.
 - **MUST be a full published release:** **NEVER** create releases as pre-releases or drafts (`draft: false`, `prerelease: false`, `make_latest: "true"` in the GitHub API; never pass `--prerelease` or `--draft` to `gh release create`, and pass `--latest`). Pre-releases are hidden from the repository's main Releases badge and `/releases/latest`.
 - **Post-publish verification & docs sync:** After creating the release, confirm via the GitHub Releases API that `draft == false`, `prerelease == false`, all asset download URLs are live, and the release is linked in both `README.md` (`## Watch it`) and `docs/HISTORY.md` (`## Video releases`).
+
+---
+
+## Repository Skills
+
+Shared project skills are version-controlled directly in this repository under **`.agents/skills/`** (and symlinked at **`.claude/skills/`** for Claude Code auto-discovery; `CLAUDE.md` imports this file via `@AGENTS.md`):
+
+- **`visual-hill-climb`:** [`.agents/skills/visual-hill-climb/SKILL.md`](.agents/skills/visual-hill-climb/SKILL.md) — Mandatory dual-lens (`Lens F` telemetry-free Form & Real-World Plausibility + `Lens P` Photometry) evaluation, digest-cached hero-asset and preview gates, adversarial cross-review, preservation-contracted implementation, and fail-closed regression scripts (`scripts/{fidelity_pack,validate_findings,compare_rounds,structure_probe,pattern_probe}.py`).
+- **Always load the repository copy:** When running or updating hill-climbing rounds, judges, cross-reviewers, and implementers should use the skill definitions and scripts in `.agents/skills/visual-hill-climb/` (and keep machine-local symlinks at `~/.agents/skills/visual-hill-climb` pointing to this repository copy once checked out on `main` or a branch descended from it).
