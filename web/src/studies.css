@@ -1,0 +1,116 @@
+.study-viewer {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(280px, 1fr);
+  align-items: center;
+  gap: clamp(26px, 4vw, 70px);
+  padding: 28px 0;
+  margin: 32px 0;
+  border-block: 1px solid var(--edge);
+}
+
+.study-image {
+  position: relative;
+  background: #090807;
+  cursor: zoom-in;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.study-image img {
+  object-fit: contain;
+  max-height: min(68vh, 740px);
+}
+
+.study-image svg {
+  position: absolute;
+  bottom: 12px;
+  right: 12px;
+  box-sizing: content-box;
+  padding: 10px;
+  background: #100f0ed9;
+  border-radius: 50%;
+}
+
+.study-viewer h2 {
+  font-size: clamp(29px, 2.7vw, 45px);
+  margin: 16px 0 10px;
+}
+
+.study-viewer p {
+  font-size: 16px;
+  max-width: 50ch;
+}
+
+.study-viewer a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  margin-top: 20px;
+  text-underline-offset: 4px;
+}
+
+.study-strip {
+  display: flex;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.study-strip button {
+  width: min(29%, 112px);
+  position: relative;
+  border-radius: 3px;
+}
+
+.study-strip button[aria-pressed='true'] {
+  outline: 2px solid var(--red);
+  outline-offset: 2px;
+}
+
+.study-strip img {
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  border-radius: inherit;
+}
+
+.study-strip span {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  padding: 1px 6px;
+  background: #100f0ee6;
+  font: 500 12px/1.6 var(--mono);
+}
+
+.quest-card .cover img {
+  height: 100%;
+  object-fit: cover;
+}
+
+.quest-card.motion .cover img,
+.study-strip img[src$='walk-plan-sm.webp'] {
+  object-position: center 88%;
+}
+
+.lightbox footer span {
+  text-align: center;
+  line-height: 1.25;
+}
+
+.lightbox footer button {
+  flex-shrink: 0;
+  min-width: 32px;
+  min-height: 40px;
+}
+
+@media (max-width: 780px) {
+  .study-viewer {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+    padding: 20px 0;
+  }
+
+  .study-image img {
+    max-height: 60vh;
+  }
+}

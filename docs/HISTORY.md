@@ -203,6 +203,8 @@ Human-eye review caught structural realism gaps that aggregate metrics masked:
 
 ## Video releases
 
+[The v0.13 side quest studies](https://github.com/sabrehagen/hong-kong-film-noir/releases/tag/v0.13-side-quest-studies) collect the walking plan, model comparisons, measurement overlays and review crops. The archive now shows the scored R20 and R21 stills in Compare. The R20 motion proof remains a separate, earlier cut. The R22 studies document work in progress.
+
 [The production archive](https://jacksondelahunt.com/hong-kong-film-noir/) uses the [v0.12 media snapshot](https://github.com/sabrehagen/hong-kong-film-noir/releases/tag/v0.12-production-archive). It contains ten generated references, 198 comparison frames across R0–R20, production studies, 83 recordings and nine motion proofs. The R20 images in this edition come from the 480p proof at `056b98e`.
 
 Full 60-second H.264 renders and motion-QA clips are available in [GitHub Releases](https://github.com/sabrehagen/hong-kong-film-noir/releases):

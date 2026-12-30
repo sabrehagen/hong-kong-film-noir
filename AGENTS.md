@@ -71,6 +71,21 @@ Always release the `llmctl` reservation as soon as rendering finishes (before CP
 
 ---
 
+## Save evidence for the website during production
+
+Every agent working on a visual or sound decision must preserve the useful evidence **before cleaning up scratch files or replacing an earlier attempt**. Pass the archivist stable copies of the best contact sheet or before/after, plus any intermediate image that explains the decision (a measurement overlay, route map, crop or rejected test). Record the source thread, position, version, what each panel or colour means and any publication limits. Keep private or unverified material out of public folders. See [how to select pictures](docs/WEBSITE.md#select-the-pictures).
+
+## Update the production website at the end of every round
+
+After judging and filmmaker feedback, **before closing each hill-climbing round**, use **GPT-6.3-Astra with extra high reasoning** (`gpt-6.3-astra`, `xhigh`) to follow the [website update guide](docs/WEBSITE.md). Run it alongside the glossary and taxonomy review, even when scores are unchanged. Use the same guide for an on-demand site refresh.
+
+- Read the [shared checkpoints](docs/glossary-sources.json) and [glossary procedure](docs/GLOSSARY.md#where-to-resume) before changing them. Include the [website catch-up and open work](docs/WEBSITE.md#where-to-resume), later replies and relevant separate threads. A glossary-only pass can leave stories outstanding.
+- Trace each human observation through the experiments, reviews and subsequent corrections. Update **Side quests**, round notes, comparisons and affected media or process pages. Keep unconfirmed studies distinct from archived renders.
+- For each new or revised quest, open the originating threads and their working and review threads. Inspect the pictures, choose the most informative ones, and **publish the selection with the story** using [the picture guide](docs/WEBSITE.md#select-the-pictures). Show the filmmaker’s decision even when it reverses an automated review. Document missing evidence and follow it up.
+- Test both the stories and their links. Include the update, source ranges, remaining work and test results in the round PR. Advance the shared position only through completed reviews. Preserve any gaps for the next pass.
+
+---
+
 ## Render Mode & `--gate` Execution Policy (Mandatory)
 
 - **Default to `--fast` for hill-climbing rounds:** Standard visual hill-climbing iterations (`Opus-R21+`) MUST run `opus_build/render/final.sh <round> --fast` (10 native 1080p hero stills + overlapped CPU metering + 24-slice 1,800-frame CPU geometry/collision audit).
