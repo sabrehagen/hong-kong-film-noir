@@ -87,6 +87,17 @@
         "add flown set piece",
         "add proxy neon board"
       ]
+    },
+    {
+      "id": "cinema_walking_motion_blur",
+      "description": "Physically accurate cinema walking motion blur under Cut 7 continuous camera kinematics and Cycles SHUTTER=0.36 (12ms at 30fps) on walking frames (i02 f0355 0.40m/s, i03 f0420 1.36m/s, i04 f0470 0.36m/s, Shot 01 f0540 0.80m/s, Shot 05 f1150 0.72m/s) is locked for natural motion realism. Zero deduction for physically accurate walking shutter blur or walking-blur-induced micro_texture/presharp_micro drops vs static Gold references; never slow Cut 7, add pauses, or shorten/disable shutter blur.",
+      "forbidden_keywords": [
+        "slow cut 7",
+        "add pause at f420",
+        "reduce shutter",
+        "disable motion blur",
+        "remove walking blur"
+      ]
     }
   ]
 }

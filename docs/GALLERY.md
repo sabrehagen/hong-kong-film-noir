@@ -44,21 +44,21 @@ Same camera framing across each hill-climbing round (`Opus-R0` → `Opus-R21`), 
 | :---: | :---: |
 | ![Opus-R21 Shot 03 Overhead Neon Canopy](rounds/opus-r21/f0906_dev.jpg) | ![Opus-R21 Shot 05 Street Corridor](rounds/opus-r21/f1150_dev.jpg) |
 
-| **Shot 01 · Doorway Reveal** (`9.17`, `+0.03`, Hero Driver Fold-In) | **Shot 04 · Street Panorama** (`9.15`, `+0.01`, **`3–0` Blind A/B Sweep**) |
+| **Shot 01 · Doorway Reveal** (`9.19`, `+0.05`, Hero Driver Fold-In) | **Shot 04 · Street Panorama** (`9.15`, `+0.01`, **`3–0` Blind A/B Sweep**) |
 | :---: | :---: |
 | ![Opus-R21 Shot 01 Doorway Reveal](rounds/opus-r21/f0540_dev.jpg) | ![Opus-R21 Shot 04 Street Panorama](rounds/opus-r21/f1060_dev.jpg) |
 
-| **Shot 02 · Pavement & Boots Look-Down** (`9.10`, `+0.04`, Reebok ZigTech Lugs) | **Shot 06 · Apartment #408 Lookback** (`9.03`, `+0.03`, Deeper Skirt + Architrave) |
+| **Shot 02 · Pavement & Boots Look-Down** (`9.10`, `+0.04`, Reebok ZigTech Lugs) | **i02 · Apartment #408 Kitchenette** (`9.09`, `−0.03`, Connected Plum Wallpaper) |
 | :---: | :---: |
-| ![Opus-R21 Shot 02 Pavement and Boots](rounds/opus-r21/f0744_dev.jpg) | ![Opus-R21 Shot 06 Apartment 408 Lookback](rounds/opus-r21/f1260_dev.jpg) |
+| ![Opus-R21 Shot 02 Pavement and Boots](rounds/opus-r21/f0744_dev.jpg) | ![Opus-R21 i02 Kitchenette](rounds/opus-r21/i02_kitchenette.jpg) |
 
-| **i02 · Apartment #408 Kitchenette** (`9.02`, `−0.10`, Calmer Connected Wallpaper) | **i01 · Apartment #408 Living Room** (`9.00`, `−0.01`, Cut 7 Splayed Knees) |
+| **Shot 06 · Apartment #408 Lookback** (`9.03`, `+0.03`, Deeper Skirt + Architrave) | **i04 · Apartment #408 Doorway Threshold** (`9.01`, `−0.07`, Real-Street Refraction) |
 | :---: | :---: |
-| ![Opus-R21 i02 Kitchenette](rounds/opus-r21/i02_kitchenette.jpg) | ![Opus-R21 i01 Living Room](rounds/opus-r21/i01_living.jpg) |
+| ![Opus-R21 Shot 06 Apartment 408 Lookback](rounds/opus-r21/f1260_dev.jpg) | ![Opus-R21 i04 Doorway Threshold](rounds/opus-r21/i04_threshold.jpg) |
 
-| **i04 · Apartment #408 Doorway Threshold** (`8.99`, `−0.09`, Grade Timing Dip) | **i03 · Apartment #408 Hallway** (`8.86`, `−0.16`, Cut 7 `1.36 m/s` Shutter Blur) |
+| **i01 · Apartment #408 Living Room** (`9.00`, `−0.01`, Cut 7 Splayed Knees) | **i03 · Apartment #408 Hallway** (`8.99`, `−0.03`, Cut 7 Cinema Walk — Lock #9) |
 | :---: | :---: |
-| ![Opus-R21 i04 Doorway Threshold](rounds/opus-r21/i04_threshold.jpg) | ![Opus-R21 i03 Hallway](rounds/opus-r21/i03_hallway.jpg) |
+| ![Opus-R21 i01 Living Room](rounds/opus-r21/i01_living.jpg) | ![Opus-R21 i03 Hallway](rounds/opus-r21/i03_hallway.jpg) |
 
 ### 1:1 100%-Zoom Surface Realism Crops (`Gold` Left vs. `Opus-R21` Right)
 ![Opus-R21 1:1 Surface Realism Crops](rounds/opus-r21/surface_crops_1to1.jpg)
