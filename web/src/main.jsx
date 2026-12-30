@@ -17,10 +17,11 @@ import '@fontsource-variable/newsreader'
 import './style.css'
 import Hero, { details } from './Hero'
 import Compare from './Compare'
+import Glossary from './Glossary'
 import { Gallery, Quest, Audio, FilmPlayer, Modal, Wave } from './Library'
 import { chapters, quests, shots, pad, media } from './story'
 
-const nav = ['Hero shots', 'Compare', 'Rounds', 'Side quests', 'Audio']
+const nav = ['Hero shots', 'Compare', 'Rounds', 'Side quests', 'Audio', 'Glossary']
 const query = new URLSearchParams(location.search)
 function App({ archive }) {
   const { rounds, audio, movies } = archive
@@ -43,6 +44,7 @@ function App({ archive }) {
   const [quest, setQuest] = useState(quests.find((q) => q.id === query.get('quest')))
   const [chapter, setChapter] = useState(query.has('round') ? +query.get('round') : undefined)
   const [group, setGroup] = useState(query.get('group'))
+  const [search, setSearch] = useState(query.get('q') ?? '')
   useEffect(() => {
     const params = new URLSearchParams()
     if (page === 'Compare') {
@@ -57,13 +59,14 @@ function App({ archive }) {
       if (quest) params.set('quest', quest.id)
       if (chapter != null) params.set('round', chapter)
       if (group) params.set('group', group)
+      if (page === 'Glossary' && search) params.set('q', search)
     }
     history.replaceState(
-      { page, hero, shot, pair, mode, chapter, quest: quest?.id, group },
+      { page, hero, shot, pair, mode, chapter, quest: quest?.id, group, search },
       '',
       location.pathname + (params.size ? '?' + params : ''),
     )
-  }, [page, hero, shot, pair, mode, chapter, quest, group])
+  }, [page, hero, shot, pair, mode, chapter, quest, group, search])
   useEffect(() => {
     function restore({ state }) {
       if (!state?.page) return
@@ -75,6 +78,7 @@ function App({ archive }) {
       setChapter(state.chapter)
       setQuest(quests.find((q) => q.id === state.quest))
       setGroup(state.group)
+      setSearch(state.search ?? '')
       open(null)
     }
     window.addEventListener('popstate', restore)
@@ -85,6 +89,7 @@ function App({ archive }) {
     setQuest(to === 'Side quests' ? detail : undefined)
     setChapter(to === 'Rounds' ? detail : undefined)
     setGroup(to === 'Audio' ? detail : undefined)
+    setSearch('')
     setPage(to)
     open(null)
     window.scrollTo(0, 0)
@@ -357,6 +362,12 @@ function App({ archive }) {
           />
         )}
         {page === 'Audio' && <Audio initialGroup={group} tracks={audio} wave={archive.wave} />}
+        {page === 'Glossary' && (
+          <Glossary
+            stills={find(19).shots}
+            {...{ group, setGroup, search, setSearch, enlarge }}
+          />
+        )}
       </main>
       {dialog && (
         <Modal close={() => open(null)}>

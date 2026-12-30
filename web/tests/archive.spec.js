@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { existsSync } from 'node:fs'
+import { glossary } from '../src/terms.js'
 
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 const choose = (page, name) => button(page, name).click()
@@ -133,4 +134,63 @@ test('mobile layouts keep navigation, active shots and rounds visible', async ({
     await choose(page, name)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
   }
+})
+
+test('glossary searches terms, alternate names and descriptions across sections', async ({ page }) => {
+  await page.goto('/')
+  await choose(page, 'Glossary')
+  await expect(page).toHaveURL(/page=Glossary/)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Glossary')
+  await expect(page.locator('h2')).toHaveText(glossary.map((s) => s.title))
+  const terms = glossary.flatMap((s) => s.terms.map(([term]) => term))
+  await expect(page.locator('dt')).toHaveText(terms)
+  expect(new Set(terms).size).toBe(terms.length)
+  const search = page.getByRole('searchbox')
+  const first = page.locator('dt').first()
+  for (const [query, term] of [
+    ['TWILL', 'Twill'],
+    ['diagonal weave', 'Twill'],
+    ['belt line', 'Beltline'],
+    ['plum branch', 'Bough'],
+    ['bergere', 'Bergère'],
+    ['raked mortar', 'Raked joint'],
+    ['wall light brass', 'Sconce'],
+    ['half-drop', 'Half-drop'],
+  ]) {
+    await search.fill(query)
+    await expect(first).toHaveText(term)
+  }
+  await choose(page, 'Wallpaper & pattern')
+  await expect(page.locator('h2')).toHaveText('Wallpaper & pattern')
+  await page.reload()
+  await expect(search).toHaveValue('half-drop')
+  await expect(button(page, 'Wallpaper & pattern')).toHaveAttribute('aria-pressed', 'true')
+  await choose(page, 'Enlarge Round 19 · Hallway')
+  await expect(page.locator('dialog img')).toHaveAttribute('alt', 'Round 19 · Hallway')
+  await page.keyboard.press('Escape')
+  await choose(page, 'Rounds')
+  await page.goBack()
+  await expect(search).toHaveValue('half-drop')
+  await expect(first).toHaveText('Half-drop')
+  await search.fill('twill')
+  await expect(page.getByText('No matching terms')).toBeVisible()
+  await choose(page, 'Show all terms')
+  await expect(search).toHaveValue('')
+  await expect(page.getByRole('heading', { name: 'Textiles & tailoring' })).toBeAttached()
+})
+
+test('mobile glossary keeps all six pages reachable and filters by section', async ({ page }) => {
+  await page.goto('/?page=Glossary')
+  const sections = page.getByLabel('Glossary section', { exact: true })
+  for (const width of [320, 375, 768]) {
+    await page.setViewportSize({ width, height: 812 })
+    await expect(button(page, 'Glossary')).toBeInViewport({ ratio: 1 })
+    await expect(sections).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+  }
+  await sections.selectOption('Timber & joinery')
+  await expect(page.locator('h2')).toHaveText('Timber & joinery')
+  await expect(page.locator('dt', { hasText: 'Wainscoting' })).toBeAttached()
+  await page.getByRole('searchbox').fill('arris')
+  await expect(page.locator('dt').first()).toHaveText('Arris')
 })
