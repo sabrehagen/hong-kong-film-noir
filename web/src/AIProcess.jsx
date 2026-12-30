@@ -84,7 +84,7 @@ function StarterBrief({ heading }) {
   )
 }
 
-export default function AIProcess({ archive, find, enlarge, read, explore }) {
+export default function AIProcess({ archive, find, enlarge, read, explore, sign }) {
   const brief = useRef()
   function jumpToBrief() {
     brief.current.focus({ preventScroll: true })
@@ -231,8 +231,10 @@ export default function AIProcess({ archive, find, enlarge, read, explore }) {
         quote="Why is Jeney Lobster Seafood sign on both sides of the road, it doesn't make sense. The business would only be on one side of the road."
         views={[
           ['Reference', gold[2], 'The original restaurant lettering above the street.'],
-          ['Front', frame(19, 2), 'The green border frames the new name.'],
-          ['Reverse', extra(19, 'Seafood sign · rear casing'), 'The steel back blocks the lettering.'],
+          ...(sign ? [
+            ['Front', sign.front, 'The green border frames the new name.'],
+            ['Reverse', sign.rear, 'The steel back blocks the lettering.'],
+          ] : []),
         ]}
         enlarge={enlarge}
       >

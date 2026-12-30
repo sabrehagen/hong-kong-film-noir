@@ -5,7 +5,7 @@ import {
 } from 'lucide-react'
 import { entries, normalise, sections, termCount } from './glossaryIndex'
 import { branchCount, distinctCount, pathsFor, relatedTerms, searchTree, subjects } from './taxonomy'
-import { media, shots } from './story'
+import { media } from './story'
 import './taxonomy.css'
 
 function Branch({ name, count, expanded, toggle, children }) {
@@ -102,7 +102,7 @@ function Tree({ tree, query, term, path, select }) {
 }
 
 export default function Taxonomy({
-  stills, enlarge, selected, group, search, filter, navigate, showExample, openGlossary,
+  images, enlarge, selected, group, search, filter, navigate, showExample, openGlossary,
 }) {
   const query = normalise(search)
   const tree = useMemo(() => searchTree(query), [query])
@@ -112,7 +112,6 @@ export default function Taxonomy({
   const activeGroup = group ?? (query ? first?.label : undefined)
   const path = paths?.find((b) => b.label === activeGroup) ?? paths?.[0]
   const section = sections.find((s) => s.title === path?.subject)
-  const images = stills.map((s, i) => ({ ...s, title: 'Round 19 · ' + shots[i] }))
   const input = useRef()
   const browser = useRef()
   const detail = useRef()

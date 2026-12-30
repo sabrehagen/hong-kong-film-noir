@@ -2,10 +2,10 @@ import React, { useRef } from 'react'
 import { ArrowUpRight, ChevronDown, Maximize, MessageSquareQuote, Network, Search } from 'lucide-react'
 import { glossary } from './terms'
 import { count, findTerms, normalise, termCount } from './glossaryIndex'
-import { shots, pad, media } from './story'
+import { pad, media } from './story'
 import './glossary.css'
 
-export default function Glossary({ stills, enlarge, group, setGroup, search, setSearch, showExample, exploreTerm }) {
+export default function Glossary({ images, enlarge, group, setGroup, search, setSearch, showExample, exploreTerm }) {
   const layout = useRef()
   const selected = glossary.find((section) => section.title === group)?.title
   const query = normalise(search)
@@ -13,7 +13,6 @@ export default function Glossary({ stills, enlarge, group, setGroup, search, set
   const results = matches.filter(({ title, terms }) => terms.length && (!selected || selected === title))
   if (query) results.sort((a, b) => b.terms[0].rank - a.terms[0].rank)
   const filters = [['All terms', count(matches)], ...matches.map((s) => [s.title, s.terms.length])]
-  const images = stills.map((s, i) => ({ ...s, title: 'Round 19 · ' + shots[i] }))
 
   function filter(title, value) {
     if (layout.current.getBoundingClientRect().top < 0) layout.current.scrollIntoView()

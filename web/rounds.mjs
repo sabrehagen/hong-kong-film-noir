@@ -1,12 +1,25 @@
 // The release snapshot ends with R20 proof frames. Both editions add the same
 // scored stills from tracked round folders and keep the earlier cut available.
-import { readFileSync } from 'node:fs'
-import { shots } from './src/story.js'
+import { existsSync, readFileSync } from 'node:fs'
+import sharp from 'sharp'
+import { chapters, pad, shots } from './src/story.js'
+import { isScored } from './src/roundAssets.js'
 
-export const latestRound = 21
+// Adding the journal entry publishes the archived round in both media builds.
+export const latestRound = chapters.at(-1).r
 export const frames = [540, 744, 906, 1060, 1150, 1260, 78, 355, 420, 470]
 const home = ['i01_living', 'i02_kitchenette', 'i03_hallway', 'i04_threshold']
 const frameName = (f) => 'f' + String(f).padStart(4, '0')
+
+export async function cropSheet(src, tile, target) {
+  const i = tile % 6
+  const cols = tile < 6 ? 3 : 2
+  await sharp(src)
+    .extract({ left: (i % cols) * 960, top: Math.floor(i / cols) * 540, width: 960, height: 540 })
+    .jpeg({ quality: 96 })
+    .toFile(target)
+}
+
 export async function readRound(r, source, photo) {
   const stats = source('metrics.json')
   if (!stats) throw new Error('Missing metrics for R' + r)
@@ -46,4 +59,23 @@ export function proofGallery(images) {
     ...img,
     title: 'R20 · 480p motion proof · ' + shots[i] + ' · 056b98e',
   }))
+}
+
+export function collectFigures(copy) {
+  const card = chapters.filter(isScored).reverse().flatMap(({ r }) =>
+    ['png', 'svg'].map((ext) => ['scorecard_r' + r + '-dark.' + ext, 'Per-shot scoring at Round ' + pad(r)]),
+  ).find(([name]) => existsSync('docs/diagrams/' + name))
+  if (!card) throw new Error('Missing archived scorecard')
+
+  return [
+    ['scores-dark.svg', 'Judge scores by round'],
+    ['judge_loop-dark.svg', 'The review cycle'],
+    card,
+    ['pipeline-dark.svg', 'From script to frame'],
+    ['rebuild_matrix-dark.svg', 'Which libraries change?'],
+    ['round_time-dark.svg', 'Where the time went'],
+  ].map(([name, title]) => {
+    copy('docs/diagrams/' + name, name)
+    return { title, full: name, thumb: name }
+  })
 }
