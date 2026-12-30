@@ -1,5 +1,9 @@
 # Hong Kong Film Noir — Repository Instructions (`AGENTS.md`)
 
+## Glossary updates
+
+When asked to expand the website glossary, follow [docs/GLOSSARY.md](docs/GLOSSARY.md). Resume from each source’s last reviewed position, revisit open leads and record the new starting points with the update.
+
 ## GPU Priority & Zero-Contention Policy (Mandatory)
 
 Rendering in this repository has **unconditional owner authorization** to use **both RTX 4090 GPUs (`0,1`) immediately** and evict any competing GPU workloads for the duration of the render.
