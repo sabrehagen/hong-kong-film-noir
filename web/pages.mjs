@@ -58,17 +58,21 @@ async function restore() {
       manifest.rounds.push(row)
     }
     manifest.figures = collectFigures((source, name) => copyFileSync(source, join(stage, name)))
-    manifest.studies = await collectStudies(photo)
+    manifest.studies = await collectStudies(photo, manifest)
     rmSync(output, { force: true, recursive: true })
     mkdirSync(output, { recursive: true })
     const publish = (name) => copyFileSync(join(stage, name), join(output, name))
     const images = [
-      ...Object.values(manifest.studies).flat(),
       ...manifest.refs,
       ...manifest.history,
       ...manifest.figures,
       ...manifest.rounds.flatMap((r) => [...r.shots, ...r.extras]),
     ]
+    // A study can reuse a frame or diagram already included in this build.
+    const known = new Set(images.map((s) => s.full))
+    for (const item of Object.values(manifest.studies).flat()) {
+      if (!known.has(item.full)) images.push(item)
+    }
     for (const { full, thumb } of images) {
       publish(full)
       if (thumb !== full)

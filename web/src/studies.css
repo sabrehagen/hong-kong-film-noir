@@ -10,6 +10,9 @@
 
 .study-image {
   position: relative;
+  aspect-ratio: 4 / 3;
+  width: 100%;
+  max-height: min(68vh, 740px);
   background: #090807;
   cursor: zoom-in;
   border-radius: 4px;
@@ -18,7 +21,7 @@
 
 .study-image img {
   object-fit: contain;
-  max-height: min(68vh, 740px);
+  height: 100%;
 }
 
 .study-image svg {
@@ -50,14 +53,58 @@
   text-underline-offset: 4px;
 }
 
-.study-strip {
+.study-controls {
   display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.study-controls small {
+  margin-right: auto;
+}
+
+.study-controls button {
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--edge);
+  border-radius: 50%;
+}
+
+.study-controls button:hover {
+  border-color: var(--red);
+  color: var(--red);
+}
+
+.study-archive {
+  margin-top: 36px;
+}
+
+.study-archive summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+
+.study-viewer audio {
+  margin-top: 20px;
+  width: 100%;
+  display: block;
+}
+
+.study-viewer .audio-note {
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.study-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
   margin-top: 24px;
 }
 
 .study-strip button {
-  width: min(29%, 112px);
+  width: 100%;
   position: relative;
   border-radius: 3px;
 }
@@ -80,6 +127,20 @@
   padding: 1px 6px;
   background: #100f0ee6;
   font: 500 12px/1.6 var(--mono);
+}
+
+.quick .study-count {
+  display: none;
+}
+
+.quest-grid .quest-card small {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+
+.study-count {
+  color: var(--muted);
+  letter-spacing: 0.04em;
 }
 
 .quest-card .cover img {
@@ -110,7 +171,15 @@
     padding: 20px 0;
   }
 
-  .study-image img {
-    max-height: 60vh;
+  .study-image {
+    max-height: 56vh;
+  }
+
+  .study-image:has(img[src$='walk-plan.png']) {
+    aspect-ratio: 3 / 4;
+  }
+
+  .study-strip {
+    gap: 8px;
   }
 }

@@ -160,7 +160,7 @@ if (present('audio/' + approved)) {
     return Math.round(2 + 32 * Math.sqrt(peak / 8388608))
   })
 }
-manifest.studies = await collectStudies(photo)
+manifest.studies = await collectStudies(photo, manifest)
 manifest.audio.sort((a, b) => Number(b.approved) - Number(a.approved))
 for (const name of files(out)) if (!used.has(name)) rmSync(out + name)
 writeFileSync(out + 'archive.json', JSON.stringify(manifest))
