@@ -12,7 +12,7 @@ import {
 import { spawnSync } from 'node:child_process'
 import { basename, extname } from 'node:path'
 import sharp from 'sharp'
-import { frames, latestRound, readRound, proofGallery } from './rounds.mjs'
+import { frames, latestRound, readRound, proofGallery, collectFigures, cropSheet } from './rounds.mjs'
 import { collectStudies } from './studies.mjs'
 
 const out = 'web/public/media/'
@@ -37,14 +37,7 @@ async function photo(src, id, tile) {
   const full = id + extname(src)
   const thumb = id + '-sm.webp'
   if (tile != null) {
-    if (needsUpdate(src, full)) {
-      const i = tile % 6,
-        cols = tile < 6 ? 3 : 2
-      await sharp(src)
-        .extract({ left: (i % cols) * 960, top: Math.floor(i / cols) * 540, width: 960, height: 540 })
-        .jpeg({ quality: 96 })
-        .toFile(out + full)
-    }
+    if (needsUpdate(src, full)) await cropSheet(src, tile, out + full)
   } else if (src !== out + full) copy(src, full)
   else used.add(full)
   if (needsUpdate(out + full, thumb))
@@ -127,18 +120,7 @@ for (const [dir, group] of [
     })
   }
 }
-manifest.figures = []
-for (const [name, title] of Object.entries({
-  'scores-dark': 'Scores through Round 19',
-  'judge_loop-dark': 'The review cycle',
-  'scorecard_r19-dark': 'Per-shot scoring at Round 19',
-  'pipeline-dark': 'From script to frame',
-  'rebuild_matrix-dark': 'Which libraries change?',
-  'round_time-dark': 'Where the time went',
-})) {
-  const file = copy('docs/diagrams/' + name + '.svg', name + '.svg')
-  if (file) manifest.figures.push({ full: file, thumb: file, title })
-}
+manifest.figures = collectFigures(copy)
 const approved = 'mix_noir_stern2_close_r17.wav'
 for (const [dir, group] of [
   ['', 'Mixes'],

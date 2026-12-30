@@ -5,7 +5,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync,
 import { tmpdir } from 'node:os'
 import { join, extname } from 'node:path'
 import sharp from 'sharp'
-import { latestRound, readRound, proofGallery } from './rounds.mjs'
+import { latestRound, readRound, proofGallery, collectFigures, cropSheet } from './rounds.mjs'
 import { collectStudies } from './studies.mjs'
 
 const sources = JSON.parse(readFileSync(new URL('pages-sources.json', import.meta.url)))
@@ -40,9 +40,10 @@ async function restore() {
 
     // Only publish files explicitly referenced in this edition's index.
     const manifest = JSON.parse(readFileSync(join(stage, 'archive.json')))
-    const photo = (src, id) => {
+    const photo = async (src, id, tile) => {
       const full = id + extname(src)
-      copyFileSync(src, join(stage, full))
+      if (tile != null) await cropSheet(src, tile, join(stage, full))
+      else copyFileSync(src, join(stage, full))
       return { full, thumb: id + '-sm.webp' }
     }
     const proof = manifest.rounds.find((row) => row.r === 20)
@@ -56,6 +57,7 @@ async function restore() {
       if (r === 20) row.extras.push(...proofGallery(proof.shots))
       manifest.rounds.push(row)
     }
+    manifest.figures = collectFigures((source, name) => copyFileSync(source, join(stage, name)))
     manifest.studies = await collectStudies(photo)
     rmSync(output, { force: true, recursive: true })
     mkdirSync(output, { recursive: true })

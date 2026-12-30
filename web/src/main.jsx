@@ -16,6 +16,7 @@ import '@fontsource-variable/dm-sans'
 import '@fontsource-variable/newsreader'
 import './style.css'
 import Hero, { details } from './Hero'
+import { currentAssets } from './roundAssets'
 import Compare from './Compare'
 import Glossary from './Glossary'
 import { entries } from './glossaryIndex'
@@ -30,7 +31,7 @@ const query = new URLSearchParams(location.search)
 function messageDialog(term) {
   return entries.has(term) ? { kind: 'message', term } : null
 }
-function App({ archive }) {
+function App({ archive, latest }) {
   const { rounds, audio, movies } = archive
   const find = (r) => rounds.find((item) => item.r === r)
   const [page, setPage] = useState(
@@ -177,6 +178,7 @@ function App({ archive }) {
         {page === 'Hero shots' && (
           <Hero
             {...{ archive, find, enlarge, evolve }}
+            latest={latest.stills[hero]}
             showProcess={() => go('AI Process')}
             active={hero}
             select={setHero}
@@ -380,10 +382,10 @@ function App({ archive }) {
           />
         )}
         {page === 'Audio' && <Audio initialGroup={group} tracks={audio} wave={archive.wave} />}
-        {page === 'AI Process' && <AIProcess {...{ archive, find, enlarge, read, explore }} />}
+        {page === 'AI Process' && <AIProcess {...{ archive, find, enlarge, read, explore }} sign={latest.sign} />}
         {page === 'Taxonomy' && (
           <Taxonomy
-            stills={find(19).shots}
+            images={latest.stills}
             selected={taxon}
             navigate={exploreTerm}
             filter={(value) => {
@@ -397,7 +399,7 @@ function App({ archive }) {
         )}
         {page === 'Glossary' && (
           <Glossary
-            stills={find(19).shots}
+            images={latest.stills}
             {...{ group, setGroup, search, setSearch, enlarge, showExample, exploreTerm }}
           />
         )}
@@ -421,5 +423,5 @@ function App({ archive }) {
 const root = createRoot(document.querySelector('#root'))
 fetch(media('archive.json'))
   .then((r) => r.json())
-  .then((archive) => root.render(<App archive={archive} />))
+  .then((archive) => root.render(<App archive={archive} latest={currentAssets(archive.rounds)} />))
   .catch(() => root.render(<p>Archive unavailable. Run npm run media and refresh this page.</p>))

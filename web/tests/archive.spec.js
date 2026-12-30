@@ -1,12 +1,15 @@
-import { chapters, quests, shots } from '../src/story.js'
+import { chapters, quests, shots, pad } from '../src/story.js'
+import { currentAssets } from '../src/roundAssets.js'
 import { test, expect } from '@playwright/test'
-import { existsSync } from 'node:fs'
+import { existsSync, readdirSync } from 'node:fs'
 import { glossary } from '../src/terms.js'
 import { glossaryMessages } from '../src/glossaryMessages.js'
 import { entries } from '../src/glossaryIndex.js'
 import { pathsFor, relatedTerms, subjects } from '../src/taxonomy.js'
 import { connections } from '../src/taxonomyData.js'
 
+const latest = chapters.findLast((c) => c.visual != null && c.technical != null)
+const roundLabel = 'Round ' + pad(latest.r)
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 const choose = (page, name) => button(page, name).click()
 
@@ -217,12 +220,80 @@ test('mobile layouts keep navigation, active shots and rounds visible', async ({
   await choose(page, 'Doorway Threshold')
   await expect(button(page, 'Doorway Threshold')).toBeInViewport()
   await choose(page, 'Explore evolution')
-  await page.getByLabel('Version B').selectOption('19')
-  await expect(button(page, 'Show Round 19')).toBeInViewport()
+  await page.getByLabel('Version B').selectOption(String(latest.r))
+  await expect(button(page, 'Show ' + roundLabel)).toBeInViewport()
   for (const name of ['Compare', 'Hero shots', 'Rounds', 'Side quests', 'Audio', 'Glossary', 'Taxonomy', 'AI Process']) {
     await choose(page, name)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
   }
+})
+
+test('current assets follow each shot and keep sign evidence from a single round', () => {
+  const scored = { visual: 9.1, technical: 9.6 }
+  const row = (r) => ({
+    r,
+    shots: shots.map((_, i) => ({ source: 'Production still', full: r + '-' + i, thumb: 'thumb' })),
+    extras: [{ title: 'Seafood sign · rear casing', full: 'rear-' + r }],
+  })
+  const next = row(3)
+  next.shots[1].source = 'Contact sheet crop'
+  next.shots[6].source = '480p motion proof'
+  next.extras = []
+  const { stills, sign } = currentAssets([next, row(2), row(4)], { 2: scored, 3: scored, 4: {} })
+  expect(stills[1].r).toBe(2)
+  expect(stills[6]).toMatchObject({ full: '2-6', title: 'Round 02 · Living Room' })
+  expect(stills[7]).toMatchObject({ full: '3-7', title: 'Round 03 · Kitchenette' })
+  expect(stills[2].r).toBe(3)
+  expect(sign.front.full).toBe('2-2')
+  expect(sign.rear.full).toBe('rear-2')
+})
+
+test('current illustrations, scores and links agree with the published round', async ({ page, request }) => {
+  const { rounds, figures } = await (await request.get('/media/archive.json')).json()
+  const archived = readdirSync('docs/rounds')
+    .filter((dir) => /^opus-r\d+$/.test(dir) && existsSync('docs/rounds/' + dir + '/metrics.json'))
+    .map((dir) => Number(dir.slice(6)))
+  expect(Math.max(...archived), 'Add every archived round to the journal').toBeLessThanOrEqual(chapters.at(-1).r)
+  const row = rounds.find(({ r }) => r === latest.r)
+  expect(row.shots).toHaveLength(shots.length)
+  expect(figures[2].full).toMatch(new RegExp('^scorecard_r' + latest.r + '-dark[.](png|svg)$'))
+  expect(figures[2].title).toContain(roundLabel)
+
+  await page.goto('/?page=Glossary')
+  const headings = page.locator('.term-heading')
+  await expect(headings).toHaveCount(glossary.length)
+  for (const [i, { shot }] of glossary.entries()) {
+    const header = headings.nth(i)
+    await expect(header.locator('img')).toHaveAttribute('src', './media/' + row.shots[shot].full)
+    await expect(header.locator('button')).toHaveText(roundLabel + ' · ' + shots[shot])
+  }
+  await headings.first().locator('button').click()
+  const viewer = page.locator('dialog img')
+  for (let n = 0; n < shots.length; n++) {
+    const i = (glossary[0].shot + n) % shots.length
+    await expect(viewer).toHaveAttribute('alt', roundLabel + ' · ' + shots[i])
+    await expect(viewer).toHaveAttribute('src', './media/' + row.shots[i].full)
+    await choose(page, 'Next image')
+  }
+  await choose(page, 'Close')
+  await choose(page, 'Explore Antimacassar in Taxonomy')
+  await expect(page.locator('.tax-image img')).toHaveAttribute('src', './media/' + row.shots[6].full)
+
+  await page.goto('/?hero=7')
+  const card = page.locator('.chapter').filter({ hasText: 'Revise and repeat' })
+  await expect(card.locator('img')).toHaveAttribute('src', './media/' + row.shots[6].thumb)
+  await expect(card).toContainText('visual realism ' + latest.visual.toFixed(2))
+  await expect(card).toContainText('technical quality ' + latest.technical.toFixed(2))
+  await card.click()
+  await expect(page.getByLabel('Version B')).toHaveValue(String(latest.r))
+
+  await choose(page, 'AI Process')
+  const sign = page.getByRole('region', { name: 'One restaurant, one sign' })
+  await choose(sign, 'Front')
+  await expect(sign.locator('img')).toHaveAttribute('src', './media/' + row.shots[2].full)
+  await choose(sign, 'Reverse')
+  const rear = row.extras.find((e) => e.title === 'Seafood sign · rear casing')
+  await expect(sign.locator('img')).toHaveAttribute('src', './media/' + rear.full)
 })
 
 test('glossary searches terms, alternate names and descriptions across sections', async ({ page }) => {
@@ -292,8 +363,8 @@ test('glossary searches terms, alternate names and descriptions across sections'
   await page.reload()
   await expect(search).toHaveValue('half-drop')
   await expect(button(page, 'Wallpaper & pattern')).toHaveAttribute('aria-pressed', 'true')
-  await choose(page, 'Enlarge Round 19 · Hallway')
-  await expect(page.locator('dialog img')).toHaveAttribute('alt', 'Round 19 · Hallway')
+  await choose(page, 'Enlarge ' + roundLabel + ' · Hallway')
+  await expect(page.locator('dialog img')).toHaveAttribute('alt', roundLabel + ' · Hallway')
   await page.keyboard.press('Escape')
   await choose(page, 'Rounds')
   await page.goBack()
@@ -426,8 +497,8 @@ test('mobile glossary keeps the navigation reachable and filters by section', as
   await page.reload()
   await expect(page.locator('dt').first()).toHaveText('Club chair')
   await expect(sections).toHaveValue('Seating & upholstery')
-  await choose(page, 'Enlarge Round 19 · Living Room')
-  await expect(page.locator('dialog img')).toHaveAttribute('alt', 'Round 19 · Living Room')
+  await choose(page, 'Enlarge ' + roundLabel + ' · Living Room')
+  await expect(page.locator('dialog img')).toHaveAttribute('alt', roundLabel + ' · Living Room')
   await page.keyboard.press('Escape')
   await sections.selectOption('Hong Kong street life')
   await page.getByRole('searchbox').fill('egg waffle')
@@ -506,8 +577,8 @@ test('taxonomy expands, collapses and switches paths for one shared headword', a
   await page.reload()
   await expect(page.locator('.tax-path')).toContainText('Paving & drainage')
   await expect(tree.locator('[aria-current]')).toHaveText('Herringbone')
-  await choose(page, 'Enlarge Round 19 · Pavement & Boots')
-  await expect(page.locator('dialog img')).toHaveAttribute('alt', 'Round 19 · Pavement & Boots')
+  await choose(page, 'Enlarge ' + roundLabel + ' · Pavement & Boots')
+  await expect(page.locator('dialog img')).toHaveAttribute('alt', roundLabel + ' · Pavement & Boots')
   await choose(page, 'Close')
   await choose(page, 'Expand all')
   await expect(tree.locator('.tax-branch[aria-expanded=false]')).toHaveCount(0)
