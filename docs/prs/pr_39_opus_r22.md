@@ -187,7 +187,7 @@ Scene totals: `3,342` objects, `2,411` static architecture objects with `0` flow
 - [x] Scorecard PNGs (`docs/diagrams/scorecard_r22-{dark,light}.png` + `.html`) generated, embedded above and near the top of `README.md`
 - [x] `24/24` photometric gates and `8/8` executable owner locks PASS; Locks #9 and #10 honoured by all three judges
 - [x] Contact sheets, front and rear sign views, spotlights, 1:1 crops and Optics A/B embedded
-- [ ] All embedded raw GitHub image URLs verified `HTTP 200` (after the archive commit is pushed)
+- [x] All embedded raw GitHub image URLs verified `HTTP 200` (all 13 URLs verified `200 OK` against `4e6c3f3`)
 - [x] No new non-git binary, video or audio release asset in this `--fast` round, so no new GitHub Release is due
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
