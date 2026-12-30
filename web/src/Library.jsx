@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import {
   ArrowUpRight,
@@ -13,15 +13,17 @@ import {
 } from 'lucide-react'
 import { shots, pad, media, releases } from './story'
 
-export function Modal({ close, children }) {
+export function Modal({ close, label, children }) {
   const ref = useRef()
-  useEffect(() => {
+  // Close before React detaches the dialog so the browser restores keyboard focus.
+  useLayoutEffect(() => {
     const dialog = ref.current
     dialog.showModal()
     return () => dialog.close()
   }, [])
   return (
     <dialog
+      aria-label={label}
       ref={ref}
       onCancel={close}
       onClick={(e) => {
