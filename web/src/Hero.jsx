@@ -67,7 +67,7 @@ export default function Hero({ archive, active, select, enlarge, blocked, evolve
           <div className="hero-caption">
             <small>
               <i />
-              Hero shot {pad(active + 1)} <b>/</b> {active < 6 ? 'Exterior' : 'Interior'}
+              Hero Shot {pad(active + 1)} <b>/</b> {active < 6 ? 'Exterior' : 'Interior'}
             </small>
             <h1>{shots[active]}</h1>
             <p>

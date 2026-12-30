@@ -21,7 +21,7 @@ The project is also an experiment in how far AI models can push a 3D scene when 
 
 [Open the interactive production archive](https://jacksondelahunt.com/hong-kong-film-noir/) to compare the ten hero references with successive renders, hear the voice auditions and watch the motion proofs. The [archive media release](https://github.com/sabrehagen/hong-kong-film-noir/releases/tag/v0.12-production-archive) and [local setup guide](web/README.md) let you run the same collection offline.
 
-[Explore the side quests](https://jacksondelahunt.com/hong-kong-film-noir/?page=Side+quests) or [download the study images](https://github.com/sabrehagen/hong-kong-film-noir/releases/tag/v0.13-side-quest-studies) to inspect the walking routes, boot measurements and modelling decisions up close.
+[Explore the Side Quests](https://jacksondelahunt.com/hong-kong-film-noir/?page=Side+Quests) or [download the illustrated studies](https://github.com/sabrehagen/hong-kong-film-noir/releases/tag/v0.14-side-quest-iterations) to follow the decisions behind the film.
 
 The videos are too large for the repository, so they are attached to [GitHub Releases](https://github.com/sabrehagen/hong-kong-film-noir/releases).
 

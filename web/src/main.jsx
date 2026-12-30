@@ -26,8 +26,10 @@ import { Gallery, Quest, Audio, FilmPlayer, Modal, Wave } from './Library'
 import { chapters, quests, shots, pad, media } from './story'
 
 const GlossaryMessage = lazy(() => import('./GlossaryMessage'))
-const nav = ['Hero shots', 'Compare', 'Rounds', 'Side quests', 'Audio', 'Glossary', 'Taxonomy', 'AI Process']
+const nav = ['Hero Shots', 'Compare', 'Rounds', 'Side Quests', 'Audio', 'Glossary', 'Taxonomy', 'AI Process']
 const query = new URLSearchParams(location.search)
+// Old shared links use "Side quests" and "Hero shots".
+const initialPage = nav.find((name) => name.toLowerCase() === query.get('page')?.toLowerCase())
 function messageDialog(term) {
   return entries.has(term) ? { kind: 'message', term } : null
 }
@@ -35,7 +37,7 @@ function App({ archive, latest }) {
   const { rounds, audio, movies } = archive
   const find = (r) => rounds.find((item) => item.r === r)
   const [page, setPage] = useState(
-    nav.find((n) => n === query.get('page')) ?? (query.has('shot') ? 'Compare' : 'Hero shots'),
+    initialPage ?? (query.has('shot') ? 'Compare' : 'Hero Shots'),
   )
   const [hero, setHero] = useState(shots[+query.get('hero') - 1] ? +query.get('hero') - 1 : 0)
   const [shot, setShot] = useState(shots[+query.get('shot') - 1] ? +query.get('shot') - 1 : 4)
@@ -63,7 +65,7 @@ function App({ archive, latest }) {
       params.set('a', pair[0])
       params.set('b', pair[1])
       params.set('view', mode)
-    } else if (page === 'Hero shots') {
+    } else if (page === 'Hero Shots') {
       if (hero) params.set('hero', hero + 1)
     } else {
       params.set('page', page)
@@ -100,7 +102,7 @@ function App({ archive, latest }) {
   }, [])
   function go(to, detail) {
     if (page !== to || quest || chapter != null || detail) history.pushState(history.state, '')
-    setQuest(to === 'Side quests' ? detail : undefined)
+    setQuest(to === 'Side Quests' ? detail : undefined)
     setChapter(to === 'Rounds' ? detail : undefined)
     setGroup(to === 'Audio' ? detail : to === 'Taxonomy' ? detail?.group : undefined)
     setSearch(to === 'Glossary' || to === 'Taxonomy' ? detail?.search ?? '' : '')
@@ -120,20 +122,21 @@ function App({ archive, latest }) {
     setMode('Wipe')
     go('Compare')
   }
-  function evolve(r, i = hero) {
-    setShot(i)
+  function evolve(r) {
+    setShot(hero)
     setPair([-1, r])
     setMode('Wipe')
     go('Compare')
   }
   const read = (r) => go('Rounds', r)
-  const explore = (q) => go('Side quests', q)
+  const explore = (q) => go('Side Quests', q)
   const watch = (movie) => open({ movie, kind: 'film' })
-  const enlarge = (items, index) => open({ items, index })
+  const enlarge = (items, index, onSelect) => open({ items, index, onSelect })
   const current = chapters[chapter]
   const row = find(chapter)
   const questCard = (q) => {
-    const still = archive.studies[q.id]?.[0] ??
+    const studies = archive.studies[q.id]
+    const still = studies?.[0] ??
       find(q.id === 'tests' ? 10 : q.rounds.find((r) => find(r)))?.shots[q.shot]
     return (
       <button className={'quest-card ' + q.id} key={q.id} onClick={() => explore(q)}>
@@ -141,7 +144,14 @@ function App({ archive, latest }) {
           {q.id === 'voice' ? <Wave peaks={archive.wave} /> : <img src={media(still.thumb)} alt="" />}
         </div>
         <span>
-          <small>{q.category}</small>
+          <small>
+            {q.category}
+            {studies?.length > 0 && (
+              <span className="study-count">
+                · {studies.length} {studies[0].recording ? 'recordings' : 'studies'}
+              </span>
+            )}
+          </small>
           <strong>{q.title}</strong>
         </span>
         <ChevronRight size={17} />
@@ -152,7 +162,7 @@ function App({ archive, latest }) {
     <>
       <header>
         <div className="wrap bar">
-          <button className="brand" onClick={() => go('Hero shots')}>
+          <button className="brand" onClick={() => go('Hero Shots')}>
             <img src="./seal.svg" alt="香港黑夜" />
             <span>
               Hong Kong Film Noir<small>Production Archive</small>
@@ -174,8 +184,8 @@ function App({ archive, latest }) {
           </button>
         </div>
       </header>
-      <main className={page === 'Hero shots' ? 'landing' : 'wrap'}>
-        {page === 'Hero shots' && (
+      <main className={page === 'Hero Shots' ? 'landing' : 'wrap'}>
+        {page === 'Hero Shots' && (
           <Hero
             {...{ archive, find, enlarge, evolve }}
             latest={latest.stills[hero]}
@@ -205,7 +215,7 @@ function App({ archive, latest }) {
                       key={i}
                       onClick={() => {
                         setHero(shot)
-                        go('Hero shots')
+                        go('Hero Shots')
                       }}
                     >
                       <span className="note-top">
@@ -231,7 +241,7 @@ function App({ archive, latest }) {
               })}
               <div className="section-head related">
                 <FolderOpen size={17} />
-                Side quests
+                Side Quests
                 <button className="link" onClick={() => explore()}>
                   View all <ArrowUpRight size={14} />
                 </button>
@@ -358,16 +368,16 @@ function App({ archive, latest }) {
                   ))}
               </>
             )}
-            <h2>Related side quests</h2>
+            <h2>Related Side Quests</h2>
             <div className="quick">
               {quests.filter((q) => q.rounds.includes(chapter)).map(questCard)}
             </div>
           </article>
         )}
-        {page === 'Side quests' && !quest && (
+        {page === 'Side Quests' && !quest && (
           <article>
             <small>Behind the scenes</small>
-            <h1>Side quests</h1>
+            <h1>Side Quests</h1>
             <p>
               Trace a single detail across rounds, from the shape of a wheel arch to the grain in a night
               exposure.
@@ -375,9 +385,9 @@ function App({ archive, latest }) {
             <div className="quest-grid">{quests.map(questCard)}</div>
           </article>
         )}
-        {page === 'Side quests' && quest && (
+        {page === 'Side Quests' && quest && (
           <Quest
-            {...{ quest, explore, archive, find, compare, evolve, read, enlarge, watch }}
+            {...{ quest, explore, archive, enlarge, watch }}
             audio={(category) => go('Audio', category)}
           />
         )}
@@ -413,7 +423,7 @@ function App({ archive, latest }) {
           ) : dialog.kind === 'film' ? (
             <FilmPlayer movie={dialog.movie} movies={movies} mix={audio.find((t) => t.approved)} />
           ) : (
-            <Gallery enlarged items={dialog.items} start={dialog.index} />
+            <Gallery enlarged items={dialog.items} start={dialog.index} onSelect={dialog.onSelect} />
           )}
         </Modal>
       )}

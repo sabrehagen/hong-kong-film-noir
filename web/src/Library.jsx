@@ -9,7 +9,6 @@ import {
   AudioLines,
   ZoomIn,
   ZoomOut,
-  Columns2,
 } from 'lucide-react'
 import { shots, pad, media, releases } from './story'
 import './studies.css'
@@ -40,11 +39,13 @@ export function Modal({ close, label, children }) {
     </dialog>
   )
 }
-export function Gallery({ items, title, enlarge, enlarged, start = 0 }) {
+export function Gallery({ items, title, enlarge, enlarged, start = 0, onSelect }) {
   const [index, set] = useState(start)
   const [native, zoom] = useState(false)
   function step(dir) {
-    set((index + dir + items.length) % items.length)
+    const next = (index + dir + items.length) % items.length
+    set(next)
+    onSelect?.(next)
     zoom(false)
   }
   useEffect(() => {
@@ -95,22 +96,33 @@ export function Gallery({ items, title, enlarge, enlarged, start = 0 }) {
 function StudyViewer({ items, enlarge }) {
   const [index, select] = useState(0)
   const item = items[index]
+  const step = (n) => select((index + n + items.length) % items.length)
   return (
     <figure className="study-viewer">
       <button
         className="study-image"
-        onClick={() => enlarge(items, index)}
+        onClick={() => enlarge(items, index, select)}
         aria-label={'Enlarge ' + item.title}
       >
         <img src={media(item.full)} alt={item.title} />
         <ZoomIn size={20} />
       </button>
       <figcaption>
-        <small>Production study · {pad(index + 1)} / {pad(items.length)}</small>
+        <div className="study-controls">
+          <small>{item.recording ? 'Recording' : 'Study'} · {pad(index + 1)} / {pad(items.length)}</small>
+          {items.length > 1 && (
+            <>
+              <button aria-label="Previous study" onClick={() => step(-1)}><ChevronLeft /></button>
+              <button aria-label="Next study" onClick={() => step(1)}><ChevronRight /></button>
+            </>
+          )}
+        </div>
         <div aria-live="polite">
           <h2>{item.title}</h2>
           <p>{item.caption}</p>
         </div>
+        {item.audio && <audio key={item.audio} aria-label={item.title} controls preload="metadata" src={media(item.audio)} />}
+        {item.recording && !item.audio && <p className="audio-note">Playback is available in the full archive.</p>}
         {items.length > 1 && (
           <div className="study-strip" role="group" aria-label="Choose a study">
             {items.map((s, i) => (
@@ -128,37 +140,35 @@ function StudyViewer({ items, enlarge }) {
           </div>
         )}
         <a href={media(item.full)} target="_blank" rel="noreferrer">
-          Open original <ArrowUpRight size={16} />
+          {item.recording ? 'Open waveform' : 'Open original'} <ArrowUpRight size={16} />
         </a>
       </figcaption>
     </figure>
   )
 }
 
-export function Quest({ quest, explore, archive, find, compare, evolve, read, enlarge, watch, audio }) {
-  const { id, rounds, shot, title, category, text, study } = quest
+export function Quest({ quest, explore, archive, enlarge, watch, audio }) {
+  const { id, title, category, text, study } = quest
   const images = archive.studies[id]
+  const featured = new Set(images?.map((s) => s.full))
   const match = {
     tests: /CPU|Colour|stride/,
-    sign: /rear casing/,
     cloth: /Surface/,
     optics: /Optics/,
-    motion: /stride/,
   }[id]
   const extras = match
     ? archive.rounds.flatMap((row) =>
         row.extras
-          .filter((e) => match.test(e.title))
+          .filter((e) => !featured.has(e.full) && match.test(e.title))
           .map((e) => ({ ...e, title: 'R' + pad(row.r) + ' · ' + e.title })),
       )
     : []
-  const views = rounds.filter((r) => find(r)?.shots[shot])
   return (
     <article>
       <div className="step">
         <button onClick={() => explore()}>
           <ChevronLeft />
-          All side quests
+          All Side Quests
         </button>
       </div>
       <small>{category}</small>
@@ -171,12 +181,6 @@ export function Quest({ quest, explore, archive, find, compare, evolve, read, en
           <p>{study.text}</p>
         </>
       )}
-      {images && views.length > 0 && (
-        <button className="primary" onClick={() => evolve(views.at(-1), shot)}>
-          <Columns2 size={16} />
-          Compare Round {pad(views.at(-1))} with the reference
-        </button>
-      )}
       {id === 'voice' && (
         <button className="primary" onClick={() => audio('ElevenLabs')}>
           <AudioLines />
@@ -188,12 +192,6 @@ export function Quest({ quest, explore, archive, find, compare, evolve, read, en
           <AudioLines />
           Hear the recordings
         </button>
-      )}
-      {id === 'review' && (
-        <Gallery title="Judging the renders" items={archive.figures.slice(0, 3)} enlarge={enlarge} />
-      )}
-      {id === 'build' && (
-        <Gallery title="Pipeline diagrams" items={archive.figures.slice(3)} enlarge={enlarge} />
       )}
       {id === 'motion' && (
         <div className="clips">
@@ -224,7 +222,7 @@ export function Quest({ quest, explore, archive, find, compare, evolve, read, en
             reflections and brought them back. In Round 10 they reduced the scene from 20,990 objects to
             2,327. The final Neon build became the benchmark for a fresh start in Opus Round 00.
           </p>
-          <Gallery title="Early studies and Neon builds" items={archive.history} enlarge={enlarge} />
+          <Gallery title="Other early studies and Neon builds" items={archive.history.filter((s) => !featured.has(s.full))} enlarge={enlarge} />
           <Gallery
             title="The ten references"
             items={archive.refs.map((s, i) => ({ ...s, title: shots[i] }))}
@@ -232,23 +230,12 @@ export function Quest({ quest, explore, archive, find, compare, evolve, read, en
           />
         </>
       )}
-      <Gallery title="Production studies" items={extras} enlarge={enlarge} />
-      <h2>{study ? 'Earlier renders' : 'Round by round'}</h2>
-      <div className="grid smallgrid">
-        {views.map((r) => (
-          <button key={r} onClick={() => compare(r, shot)}>
-            <img loading="lazy" src={media(find(r).shots[shot].thumb)} alt="" />
-            Round {pad(r)} · {shots[shot]} <Columns2 size={15} />
-          </button>
-        ))}
-      </div>
-      <div className="clips">
-        {rounds.map((r) => (
-          <button key={r} className="link" onClick={() => read(r)}>
-            R{pad(r)} notes <ArrowUpRight size={14} />
-          </button>
-        ))}
-      </div>
+      {extras.length > 0 && (
+        <details className="study-archive">
+          <summary>More production studies ({extras.length})</summary>
+          <Gallery title="From the archive" items={extras} enlarge={enlarge} />
+        </details>
+      )}
     </article>
   )
 }

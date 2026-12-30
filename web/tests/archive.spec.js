@@ -84,33 +84,42 @@ test('journal, side quests and production studies', async ({ page }) => {
   await expect(page.locator('h1')).toHaveText('Neon on wet asphalt')
   await page.getByText('Compare this shot').click()
   await expect(page.getByLabel('Version A')).toHaveValue('9')
-  await choose(page, 'Side quests')
+  await choose(page, 'Side Quests')
   await page.locator('.tests').click()
-  await page.getByText('R10 · Colour test', { exact: false }).click()
+  await choose(page, 'Enlarge R10 · Colour test')
   await expect(page.locator('dialog img')).toHaveJSProperty('complete', true)
   await page.keyboard.press('Escape')
   await expect(page.locator('dialog')).toHaveCount(0)
 })
-test('side quests separate Round 22 studies from earlier renders and open the matching reference', async ({
+test('Side Quests preserve old links, omit round navigation and show distinct study galleries', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 375, height: 812 })
-  await page.goto('/?page=Side+quests')
-  for (const { id, shot } of quests.filter((q) => q.study?.round === 22)) {
+  test.setTimeout(90000)
+  await page.setViewportSize({ width: 360, height: 810 })
+  await page.goto('/?page=Side+quests&quest=driver')
+  await expect(page.locator('h1')).toHaveText('The man behind the wheel')
+  await expect(button(page, 'Side Quests')).toHaveAttribute('aria-current', 'page')
+  await expect(button(page, 'Hero Shots')).toBeVisible()
+  await choose(page, 'All Side Quests')
+  await expect(page.locator('h1')).toHaveText('Side Quests')
+  for (const { id, title, study } of quests) {
     await page.locator('.quest-card.' + id).click()
-    await expect(page).toHaveURL(new RegExp('quest=' + id))
-    await page.reload()
-    await expect(page.getByRole('heading', { name: 'Round 22 study' })).toBeVisible()
-    await expect(page.getByText('R22 notes')).toHaveCount(0)
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
-    await choose(page, 'Compare Round 21 with the reference')
-    await expect(page.getByLabel('Select shot')).toHaveValue(String(shot))
-    await expect(page.getByLabel('Version A')).toHaveValue('-1')
-    await expect(page.getByLabel('Version B')).toHaveValue('21')
-    await page.goBack()
-    await choose(page, 'R21 notes')
-    await page.locator('.quest-card.' + id).click()
-    await choose(page, 'All side quests')
+    await expect(page.locator('h1')).toHaveText(title)
+    await expect(page.locator('article')).not.toContainText(/Round by round|Earlier renders|Compare Round \d+ with the reference|R\d+ notes/)
+    if (study) await expect(page.getByRole('heading', { name: 'Round ' + pad(study.round) + ' study' })).toBeVisible()
+    const strip = page.locator('.study-strip button')
+    await expect(strip.first()).toBeVisible()
+    const total = await strip.count()
+    expect(total, id).toBeLessThanOrEqual(8)
+    if (id === 'boots' || id === 'bonnet') expect(total).toBe(8)
+    const first = await page.locator('.study-image img').getAttribute('src')
+    await choose(page, 'Previous study')
+    await expect(strip.last()).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.locator('.study-image img')).not.toHaveAttribute('src', first)
+    await choose(page, 'Next study')
+    await expect(page.locator('.study-image img')).toHaveAttribute('src', first)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+    await choose(page, 'All Side Quests')
   }
   await choose(page, 'Rounds')
   await page.locator('.origin').click()
@@ -124,8 +133,9 @@ test('the route, shoe overlays and review decisions can be inspected at full siz
   await choose(page, 'Toggle original size')
   await expect(page.locator('dialog .native img')).toHaveJSProperty('naturalHeight', 1800)
   await page.keyboard.press('ArrowRight')
-  await expect(page.locator('dialog img')).toHaveAttribute('src', /cut7-seated.jpg$/)
+  await expect(page.locator('dialog img')).toHaveAttribute('src', /walk-first.jpg$/)
   await page.keyboard.press('Escape')
+  await expect(page.locator('.study-strip button').nth(1)).toHaveAttribute('aria-pressed', 'true')
   await choose(page, 'Turning towards the taxi')
   await expect(page.locator('figcaption a')).toHaveAttribute('href', /cut7-turn.jpg$/)
   await page.setViewportSize({ width: 320, height: 700 })
@@ -156,14 +166,17 @@ test('all archive links resolve to files and the ten shots stay aligned', async 
     if (r === 20 && process.env.ARCHIVE_PAGES === '1')
       expect(row.extras.filter((e) => e.title.includes('056b98e'))).toHaveLength(10)
   }
-  for (const id of [
-    'motion', 'boots', 'bonnet', 'armchair', 'wallpaper', 'driver', 'steam',
-    'blur', 'crowd', 'sign', 'taxi', 'home', 'road',
-  ]) {
-    expect(data.studies[id]?.length, id).toBeGreaterThan(0)
-    for (const item of data.studies[id]) {
+  expect(Object.keys(data.studies).sort()).toEqual(quests.map(q => q.id).sort())
+  const seen = new Set()
+  for (const [id, items] of Object.entries(data.studies)) {
+    expect(items.length, id).toBeGreaterThan(0)
+    expect(items.length, id).toBeLessThanOrEqual(8)
+    for (const item of items) {
       expect(item.title && item.caption, id).toBeTruthy()
-      expect(item.full).toMatch(/^study-[\w-]+\.(png|jpg)$/)
+      expect(seen.has(item.full), item.full).toBe(false)
+      seen.add(item.full)
+      if (item.recording && data.audio.length)
+        expect(data.audio.some(t => t.file === item.audio && t.title === item.recording)).toBeTruthy()
     }
   }
   expect(new Set(quests.map((q) => q.id)).size).toBe(quests.length)
@@ -178,6 +191,23 @@ test('all archive links resolve to files and the ten shots stay aligned', async 
   for (const { r, shots } of data.rounds) expect(shots).toHaveLength(r < 3 ? 6 : 10)
   for (const name of JSON.stringify(data).matchAll(/"(?:file|thumb|full)":"([^"]+)"/g))
     expect(existsSync('web/dist/media/' + name[1]), name[1]).toBe(true)
+})
+test('sound studies load the corresponding public take and stop when switching', async ({ page, request }) => {
+  const data = await (await request.get('/media/archive.json')).json()
+  for (const id of ['voice', 'field']) {
+    await page.goto('/?page=Side+Quests&quest=' + id)
+    const player = page.locator('.study-viewer audio')
+    if (data.audio.length) {
+      await expect(player).toHaveAttribute('src', './media/' + data.studies[id][0].audio)
+      await player.evaluate((a) => a.play())
+      await choose(page, 'Next study')
+      await expect(player).toHaveAttribute('src', './media/' + data.studies[id][1].audio)
+      await expect(player).toHaveJSProperty('paused', true)
+    } else {
+      await expect(page.locator('.audio-note')).toBeVisible()
+      await expect(player).toHaveCount(0)
+    }
+  }
 })
 test('watch with sound, switch clips, audition takes and field recordings', async ({
   page,
@@ -222,7 +252,7 @@ test('mobile layouts keep navigation, active shots and rounds visible', async ({
   await choose(page, 'Explore evolution')
   await page.getByLabel('Version B').selectOption(String(latest.r))
   await expect(button(page, 'Show ' + roundLabel)).toBeInViewport()
-  for (const name of ['Compare', 'Hero shots', 'Rounds', 'Side quests', 'Audio', 'Glossary', 'Taxonomy', 'AI Process']) {
+  for (const name of ['Compare', 'Hero Shots', 'Rounds', 'Side Quests', 'Audio', 'Glossary', 'Taxonomy', 'AI Process']) {
     await choose(page, name)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
   }
