@@ -11,7 +11,7 @@ export const frames = [540, 744, 906, 1060, 1150, 1260, 78, 355, 420, 470]
 const home = ['i01_living', 'i02_kitchenette', 'i03_hallway', 'i04_threshold']
 const frameName = (f) => 'f' + String(f).padStart(4, '0')
 
-export async function cropSheet(src, tile, target) {
+async function cropSheet(src, tile, target) {
   const i = tile % 6
   const cols = tile < 6 ? 3 : 2
   await sharp(src)
@@ -35,7 +35,7 @@ export async function readRound(r, source, photo) {
     const img = await photo(
       native || sheet,
       'r' + r + '-' + i + (native ? '' : '-tile'),
-      native ? null : i,
+      native ? null : (target) => cropSheet(sheet, i, target),
     )
     row.shots.push({ ...img, frame, source: native ? 'Production still' : 'Contact sheet crop' })
   }

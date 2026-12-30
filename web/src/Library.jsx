@@ -140,7 +140,7 @@ function StudyViewer({ items, enlarge }) {
           </div>
         )}
         <a href={media(item.full)} target="_blank" rel="noreferrer">
-          {item.recording ? 'Open waveform' : 'Open original'} <ArrowUpRight size={16} />
+          {item.recording ? 'Open waveform' : 'Open full size'} <ArrowUpRight size={16} />
         </a>
       </figcaption>
     </figure>
@@ -240,7 +240,7 @@ export function Quest({ quest, explore, archive, enlarge, watch, audio }) {
   )
 }
 
-export function Wave({ peaks }) {
+function Wave({ peaks }) {
   if (!peaks) return <AudioLines />
   return (
     <svg className="wave" viewBox="0 0 160 70" preserveAspectRatio="none" aria-hidden="true">

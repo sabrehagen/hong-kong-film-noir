@@ -22,7 +22,7 @@ import Glossary from './Glossary'
 import { entries } from './glossaryIndex'
 import Taxonomy from './Taxonomy'
 import AIProcess from './AIProcess'
-import { Gallery, Quest, Audio, FilmPlayer, Modal, Wave } from './Library'
+import { Gallery, Quest, Audio, FilmPlayer, Modal } from './Library'
 import { chapters, quests, shots, pad, media } from './story'
 
 const GlossaryMessage = lazy(() => import('./GlossaryMessage'))
@@ -136,21 +136,18 @@ function App({ archive, latest }) {
   const row = find(chapter)
   const questCard = (q) => {
     const studies = archive.studies[q.id]
-    const still = studies?.[0] ??
-      find(q.id === 'tests' ? 10 : q.rounds.find((r) => find(r)))?.shots[q.shot]
+    const still = studies.find((study) => study.cover) ?? studies.at(-1)
     return (
       <button className={'quest-card ' + q.id} key={q.id} onClick={() => explore(q)}>
         <div className="cover">
-          {q.id === 'voice' ? <Wave peaks={archive.wave} /> : <img src={media(still.thumb)} alt="" />}
+          <img src={media(still.thumb)} alt="" />
         </div>
         <span>
           <small>
             {q.category}
-            {studies?.length > 0 && (
-              <span className="study-count">
-                · {studies.length} {studies[0].recording ? 'recordings' : 'studies'}
-              </span>
-            )}
+            <span className="study-count">
+              · {studies.length} {still.recording ? 'recordings' : 'studies'}
+            </span>
           </small>
           <strong>{q.title}</strong>
         </span>

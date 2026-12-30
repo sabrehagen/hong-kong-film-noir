@@ -12,7 +12,7 @@ import {
 import { spawnSync } from 'node:child_process'
 import { basename, extname } from 'node:path'
 import sharp from 'sharp'
-import { frames, latestRound, readRound, proofGallery, collectFigures, cropSheet } from './rounds.mjs'
+import { frames, latestRound, readRound, proofGallery, collectFigures } from './rounds.mjs'
 import { collectStudies } from './studies.mjs'
 
 const out = 'web/public/media/'
@@ -33,11 +33,11 @@ function copy(src, name) {
     copyFileSync(src, out + name)
   return name
 }
-async function photo(src, id, tile) {
+async function photo(src, id, render) {
   const full = id + extname(src)
   const thumb = id + '-sm.webp'
-  if (tile != null) {
-    if (needsUpdate(src, full)) await cropSheet(src, tile, out + full)
+  if (render) {
+    if (needsUpdate(src, full)) await render(out + full)
   } else if (src !== out + full) copy(src, full)
   else used.add(full)
   if (needsUpdate(out + full, thumb))

@@ -282,14 +282,6 @@ export const quests = [
     'The taxi looked more convincing than the man driving it. His shirt had the smoothness of clay. A close-up exposed another problem. His fingers barely met the steering wheel. The team fitted the grip, put folds into his clothes and gave him individual strands of hair. When a reviewer noticed he sat too high, the filmmaker agreed. The team lowered him and checked the pose again through wet glass.',
   ],
   [
-    'steam',
-    'Art direction',
-    'The steam that stayed',
-    [1, 9, 12, 18, 20, 21],
-    4,
-    'Reviewers kept pointing out that steam hid the cook. Then a missing simulation file left the stall clear in a test. The filmmaker could see the cook better and liked the scene less. The drifting steam made the cart feel hot in the rain. From then on, the judges had an explicit instruction to leave the plume alone, even when it crossed the cook’s face.',
-  ],
-  [
     'blur',
     'Camera & judging',
     'When realism looks blurry',

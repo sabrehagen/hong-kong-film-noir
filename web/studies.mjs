@@ -1,7 +1,21 @@
 // Filenames beginning with @ reuse archive records. Sound studies identify
 // the existing public recording by its title, independent of the playback codec.
 import { basename, extname } from 'node:path'
+import { reviewPair } from './review-pairs.mjs'
 import { quests } from './src/story.js'
+
+// Use the last study unless a different view tells the story better at card size.
+// Revisit these choices when adding evidence. Keep gallery order independent.
+const covers = {
+  armchair: 'armchair.jpg', // The remodel shows the chair in the room before the pillow close-ups.
+  taxi: 'taxi-full.webp', // Both bumpers are visible on the assembled cab.
+  driver: 'driver-new.jpg', // The lowered driver is hard to see in the lighting grid.
+  road: 'road-revision.webp', // The wet road, before the sequence moves to the doorstep.
+  home: 'radio-and-scroll.jpg', // The furnished apartment, seen from inside.
+  motion: 'walk-plan.png', // Only the plan shows both routes.
+  tests: 'tests-interior.jpg', // The last lighting sheet before the stride test.
+  build: '@pipeline-dark.svg', // The steps in the build, before the timing charts.
+}
 
 export const selections = {
   bonnet: [
@@ -43,8 +57,8 @@ export const selections = {
   armchair: [
     ['chair-original.jpg', 'The first sitting room',
       'An early room study put a dark chair and a low table in a wide, sparsely furnished space. The tighter flat that followed left much less room for the seat.'],
-    ['chair-detail.webp', 'Where the chair met the table',
-      'Two early review crops. Follow the polished arm down to the front of the cushion. A change of upholstery alone would still leave the seat projecting towards the camera.'],
+    ['@r21-6.jpg', 'Where the chair met the table',
+      'In the Round 21 opening shot the wooden arm reaches the edge of the table. Follow the front of the seat towards the detective’s right knee. The cushion projects well past the table.'],
     ['armchair.jpg', 'Fitting the chair beside the table',
       'The lower row shows the reference, the old seat, the remodel and the plan. Follow the front edge of the chair. The strip of floor beside the table shows how much space the shallower frame gave back.'],
     ['chair-fabric.webp', 'A swatch under magnification',
@@ -103,20 +117,6 @@ export const selections = {
       'The edge beside the lamp shows how the paper darkens near wood. The weathering needs to follow the room even as the printed design repeats.'],
     ['plum-repeat.jpg', 'The half-drop repeat',
       'Round 22 print study. Follow a fork in a branch across to the next strip. It reappears half a repeat lower. The stains do not repeat with the flowers.'],
-  ],
-  steam: [
-    ['cart-early.webp', 'The stall before the vapour',
-      'The work light picks out the canopy, food boxes and menu. This early model study lets you see the structure that later disappears behind the plume.'],
-    ['steam-model.webp', 'One early wisp',
-      'An early texture used a soft patch of vapour. The team later switched to a volume that could change shape over time.'],
-    ['steam-reference.webp', 'Where the plume rises',
-      'The doorway comparison places the reference beside the build. The bright steam separates the dark coats from the cook behind the counter.'],
-    ['steam-queue.webp', 'Through the queue',
-      'Two street-level review crops show the same stall between umbrellas. Follow the plume as it crosses the lamp and the vendor.'],
-    ['steam.png', 'Behind the food cart',
-      'Two street crops from the Round 21 review. Follow the vapour across the apron and the bright trays. The cook is partly hidden in both frames.'],
-    ['steam-return.webp', 'The stall on the return walk',
-      'Seen from the far side, the bright food trays and white boxes carry the eye back to the stall. The cook fades into the rising vapour.'],
   ],
   crowd: [
     ['crowd-early.webp', 'Laying out the traffic',
@@ -356,13 +356,15 @@ export async function collectStudies(photo, archive) {
   const existing = [
     ...archive.history,
     ...archive.figures,
-    ...archive.rounds.flatMap((r) => r.extras),
+    ...archive.rounds.flatMap((r) => [...r.shots, ...r.extras]),
   ]
   const indexed = new Map(existing.map((image) => ['@' + image.full, image]))
   indexed.set('@scorecard', archive.figures[2])
   const studies = {}
   for (const [id, rows] of Object.entries(selections)) {
     if (!quests.some((q) => q.id === id)) throw new Error('Unknown side quest ' + id)
+    const cover = covers[id] ?? rows.at(-1)?.[0]
+    if (!rows.some(([file]) => file === cover)) throw new Error('Missing cover for ' + id)
     studies[id] = []
     for (const [file, title, caption, recording] of rows) {
       let image
@@ -371,11 +373,13 @@ export async function collectStudies(photo, archive) {
         if (!image) throw new Error('Missing archive image ' + file)
       } else {
         const src = file.startsWith('docs/') ? file : 'web/studies/' + file
-        image = await photo(src, 'study-' + id + '-' + basename(src, extname(src)))
+        const pair = await reviewPair(src)
+        const name = 'study-' + id + '-' + basename(src, extname(src))
+        image = await photo(src, pair ? name + '-joined' : name, pair)
       }
       const track = recording && archive.audio.find((t) => t.title === recording)
       if (recording && archive.audio.length && !track) throw new Error('Missing recording ' + recording)
-      studies[id].push({ ...image, title, caption, recording, audio: track?.file })
+      studies[id].push({ ...image, title, caption, recording, audio: track?.file, cover: file === cover })
     }
   }
   return studies
