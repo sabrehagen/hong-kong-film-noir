@@ -226,6 +226,7 @@ core/ work/ post/ render/   The earlier Neon-track build, kept for history
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): the full build graph, the reasoning behind it, and a line on every file
 - [docs/HISTORY.md](docs/HISTORY.md): how the references were made, every round's scores and timings, and all the video releases
 - [docs/GALLERY.md](docs/GALLERY.md): more animations, reference comparisons and 1:1 crops
+- [Reproduce the glossary](docs/GLOSSARY.md) from the original edition or follow the conversation review to add new terms.
 - [docs/reports/](docs/reports/): the calibration study, the human review, and the plan that shaped R12 onward
 - [Pull requests #1 to #38](https://github.com/sabrehagen/hong-kong-film-noir/pulls?q=is%3Apr): one per round, with its scorecard and screenshots
 
