@@ -90,13 +90,22 @@ Every hill-climbing round PR (`Opus-R<N>`) and every PR that adds a binary, vide
 
 - **Generate the latest theme-aware dashboard PNGs:** Produce `docs/diagrams/scorecard_r<N>-dark.png`, `docs/diagrams/scorecard_r<N>-light.png`, and `docs/diagrams/scorecard_r<N>.html` matching the R16–R18 dashboard layout (4 KPI cards, Calibrated 3-Family Panel Trajectory chart through `R<N>`, and Per-Shot 3-Family Panel Breakdown with progress bars).
 - **Always embed in the PR:** Every hill-climbing PR description MUST include the `<picture>` scorecard graphic near the top of the PR body alongside the full Visual Inspection Gallery (exterior & interior contact sheets, **front** views `f0906_dev.jpg` / `f0540_dev.jpg` and rear opacity proof `proof_seafood_rear.jpg` of `海鮮酒家 / JENEY LOBSTER SEAFOOD`, round-specific spotlights, 1:1 surface crops, and Optics A/B). Verify `HTTP 200` on every raw GitHub image URL before or immediately after opening the PR.
-- **Always update `README.md`:** In the same PR, update the `<picture>` scorecard block near the top of `README.md` to reference the latest `docs/diagrams/scorecard_r<N>-dark.png` and `docs/diagrams/scorecard_r<N>-light.png` (along with the hero still, latest round summary, judge table, and Watch It release table).
+- **Always update `README.md`:** In the same PR, update the `<picture>` scorecard block near the top of `README.md` to reference the latest `docs/diagrams/scorecard_r<N>-dark.png` and `docs/diagrams/scorecard_r<N>-light.png` (along with the hero still and its brief plain caption, round count, judge score table, and Watch It release table — strictly following the `README.md` Editorial & Tone Policy below).
 
 ### 2. Full Published GitHub Releases for Added Assets (Never Pre-Release or Draft)
 
 - **Release every added binary / media / render asset:** Whenever a round or PR produces or adds a non-git binary or media asset (full 60 s films, `--gate` 1,800-frame motion proof clips such as `film_motion.mp4` / `doorway_motion.mp4` / `lookdown_motion.mp4`, preview/motion test videos, rendered audio/voiceover packs, or large binary scene assets), create a GitHub Release attaching those assets during the PR merge flow or immediately post-PR.
 - **MUST be a full published release:** **NEVER** create releases as pre-releases or drafts (`draft: false`, `prerelease: false`, `make_latest: "true"` in the GitHub API; never pass `--prerelease` or `--draft` to `gh release create`, and pass `--latest`). Pre-releases are hidden from the repository's main Releases badge and `/releases/latest`.
 - **Post-publish verification & docs sync:** After creating the release, confirm via the GitHub Releases API that `draft == false`, `prerelease == false`, all asset download URLs are live, and the release is linked in both `README.md` (`## Watch it`) and `docs/HISTORY.md` (`## Video releases`).
+
+### 3. `README.md` Editorial & Tone Policy (Mandatory)
+
+`README.md` is a **high-level, conversational front page for general human readers** — NOT an engineering changelog or AI telemetry dump. Every agent (including round Archivists) editing `README.md` MUST obey these rules:
+
+- **Plain, brief, conversational prose:** Write short, natural sentences anyone can read effortlessly. Keep explanatory bullet points to a crisp bold lead-in followed by **one plain conversational sentence** (never multi-clause technical paragraphs).
+- **NEVER add verbose round summaries or inline jargon dumps to `README.md`:** Do **not** add `"As of Opus-R<N> (...)"` narrative paragraphs, and do **not** stuff commit SHAs, sample counts (`768 spp`), environment/worker flags (`BUILD_WORKERS=12`, `exposure_metered_on = CPU`), internal function/file names (`policy_digest()`, `presharp_micro.json`, `patches.py`), raw gate measurements (`road 540 = 16.28`, `door glass 90/76/...`), object/material tallies, or per-round changelogs into `README.md` prose, captions, or existing bullets.
+- **Keep existing explanatory sections clean across rounds:** When archiving a new round, update **only** the hero image (keeping its caption to one short plain line like `Frame 540 of 1,800 from the latest round (R<N>), looking out from the doorway of apartment 408.`), the `<picture>` scorecard graphic, the round count, the compact judge score table, and the Watch It release table (if a release was published). Never bolt round-specific metrics onto `"A few decisions shape everything else:"` or other overview bullets.
+- **Put detailed engineering metrics in the right files:** Full round summaries, commit SHAs, audit/gate tables, per-shot notes, and code-level changelogs belong in `docs/HISTORY.md`, `docs/ARCHITECTURE.md`, `docs/prs/`, and the GitHub PR description — never `README.md`.
 
 ---
 
