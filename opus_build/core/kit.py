@@ -66,13 +66,8 @@ def border_runs(P, run=4.5, gap=.017, start=.37):
 ART_K, TUBE_R = (.985, .97), .0118                          # artwork quad inside its tray, border tube radius (checks/audit.py measures with these)
 
 
-def channel_letters(g, name, z0, d, k=1.0, at=(0, 0), M_=None, slim=False):
-    """Red-flashed acrylic channel letters: every stroke is a shallow lit tray standing off the board, closed at the face,
-    with the bent tube run round its rim. Holes come from the nesting of the contours. `slim`: the 14 mm glass of
-    old, for the signs over the gutter, whose mirror images at f0744 sit close under the ceiling of their gate."""
-    s = spec(name)
-    tubes, uv_of = s["tubes"], lambda a: ((np.asarray(a, float) - np.array(at)) / k) / (s["w"], s["h"]) + .5      # the face reads its own sign's distance map
-    L = [np.array(t["p"], float) * k + np.array(at) for t in tubes]
+def shapes(L):
+    """What the closed outlines in L (n x 2 arrays) enclose, one at a time: (index of the outline, its loops: outline counter-clockwise, holes clockwise; their points in one row; triangles, counter-clockwise)."""
     def inside(p, q):
         x, y = q[:, 0], q[:, 1]
         x1, y1 = np.roll(x, -1), np.roll(y, -1)
@@ -80,28 +75,75 @@ def channel_letters(g, name, z0, d, k=1.0, at=(0, 0), M_=None, slim=False):
         return c.sum() % 2 == 1
     area = [float((q[:, 0] * np.roll(q[:, 1], -1) - np.roll(q[:, 0], -1) * q[:, 1]).sum()) / 2 for q in L]
     par = [[j for j in range(len(L)) if j != i and abs(area[j]) > abs(area[i]) and inside(q[0], L[j])] for i, q in enumerate(L)]
+    ccw = lambda a, s=1: [tuple(v) for v in (a if (a[:, 0] * np.roll(a[:, 1], -1) - np.roll(a[:, 0], -1) * a[:, 1]).sum() * s > 0 else a[::-1])]
     for i, q in enumerate(L):
         if len(par[i]) % 2:
             continue
-        holes = [L[j] for j in range(len(L)) if i in par[j] and len(par[j]) == len(par[i]) + 1]
-        ccw = lambda a, s=1: [tuple(v) for v in (a if (a[:, 0] * np.roll(a[:, 1], -1) - np.roll(a[:, 0], -1) * a[:, 1]).sum() * s > 0 else a[::-1])]
-        c = tubes[i]["c"]
-        loops = [ccw(q)] + [ccw(h, -1) for h in holes]
+        loops = [ccw(q)] + [ccw(L[j], -1) for j in range(len(L)) if i in par[j] and len(par[j]) == len(par[i]) + 1]
         pts = [p for l in loops for p in l]
-        tri = [t if (Vector(pts[t[1]]) - Vector(pts[t[0]])).cross(Vector(pts[t[2]]) - Vector(pts[t[0]])) > 0 else t[::-1] for t in tessellate_polygon([[Vector((*p, 0)) for p in l] for l in loops])]
+        yield i, loops, pts, [tuple(t if (Vector(pts[t[1]]) - Vector(pts[t[0]])).cross(Vector(pts[t[2]]) - Vector(pts[t[0]])) > 0 else t[::-1]) for t in tessellate_polygon([[Vector((*p, 0)) for p in l] for l in loops])]
+
+
+def returns(g, loops, z0, z1, mat, v0, v1, M_):
+    """The walls of a letter from z0 up to z1; v0 to v1 is how near the tube the shader takes them to be."""
+    for l in loops:
+        n = len(l)
+        g.add([(*p, z0) for p in l] + [(*p, z1) for p in l], [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], mat, [[(0, v0), (1, v0), (1, v1), (0, v1)]] * n, False, M_)
+
+
+def channel_letters(g, name, z0, d, k=1.0, at=(0, 0), M_=None, slim=False, lift=0.0):
+    """Red-flashed acrylic channel letters: every stroke is a shallow lit tray standing off the board, closed at the face,
+    with the bent tube run round its rim. Holes come from the nesting of the contours. `slim`: the 14 mm glass of
+    old, for the signs over the gutter, whose mirror images at f0744 sit close under the ceiling of their gate.
+    `lift`: the letters float, their backs that far off the board. Such a tray is wider than its tube (`tray` in signs.json): the ledge of red acrylic round the glass keeps its light, and its mirror image, off the wet
+    enamel below, so that what lies there is the shadow of the letter. letter_backs() closes it."""
+    s = spec(name)
+    tubes, uv_of = s["tubes"], lambda a: ((np.asarray(a, float) - np.array(at)) / k) / (s["w"], s["h"]) + .5      # the face reads its own sign's distance map
+    L = [np.array(t["p"], float) * k + np.array(at) for t in tubes]
+    mm = (M_ or Matrix()) @ T(0, 0, z0)
+    for i, loops, pts, tri in shapes(L):
         U = uv_of(pts)
-        mm = (M_ or Matrix()) @ T(0, 0, z0)
-        g.add([(*p, d) for p in pts], [tuple(t) for t in tri], M("letter_" + name), [[tuple(U[i]) for i in t] for t in tri], False, mm)
-        o = 0
-        for l in loops:                                       # returns
-            n = len(l)
-            fs = [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]
-            g.add([(*p, 0) for p in l] + [(*p, d) for p in l], fs, M(f"letter_{c}_side"), [[(0, 0), (1, 0), (1, d), (0, d)]] * n, False, mm)
+        g.add([(*p, d) for p in pts], tri, M("letter_" + name), [[tuple(U[i]) for i in t] for t in tri], False, mm)
+        if not lift:
+            returns(g, loops, 0, d, M(f"letter_{tubes[i]['c']}_side"), 0, d, mm)
+    if lift:
+        side = M(f"letter_{tubes[0]['c']}_side")
+        for _, loops, pts, tri in shapes([np.array(q, float) * k + np.array(at) for q in s["tray"]]):
+            g.add([(*p, d - .001) for p in pts], tri, side, [[(0, .05)] * 3] * len(tri), False, mm)      # the ledge, a millimetre behind the face
+            returns(g, loops, lift, d - .001, side, 0, .05, mm)
     for t, q in zip(tubes, L):
         rad = t["r"] * min(1, k * 1.05)
         rad, n = (max(.0042, rad * .82), 7) if slim else (max(.0060, rad * .94), 12)      # never under 12 mm of glass: less is thinner than a pixel at Shot 04. Twelve sides turn 30 degrees each, under the 35 at which mesh() cuts facets
         up = .0075 if slim else max(.0075, rad + .0006)       # its back clears the acrylic
         g.tube([(x, y, z0 + d + up) for x, y in q], rad, M("neon_" + t["c"]), n, closed=True, M=M_)
+
+
+def letter_backs(g, name, z0, lift, floor, k=1.0, at=(0, 0), step=.26):
+    """What closes floating letters behind and carries them: black sheet over the back of every tray, no light through it, and glass pegs on steel feet from the board (at z = floor) up to it, all of them under the
+    strokes. Apart from channel_letters() because its materials come after those of the border: the order of the slots on the hero sign is sealed (fidelity/lock_pins.json)."""
+    s = spec(name)
+    trays = [np.array(q, float) * k + np.array(at) for q in s["tray"]]
+    bk, post, foot = M("silicone"), M("glass_post"), M("alu")
+    for _, _, pts, tri in shapes(trays):
+        g.add([(*p, z0 + lift) for p in pts], [t[::-1] for t in tri], bk)
+    for _, loops, pts, tri in shapes([np.array(t["p"], float) * k + np.array(at) for t in s["tubes"]]):
+        P = np.array(pts)
+        rim = np.concatenate([np.stack([np.linspace(a, b, 5)[:-1] for a, b in zip(np.array(l), np.roll(l, -1, 0))]).reshape(-1, 2) for l in loops])
+        c = np.concatenate([[(P[list(t)] * w).sum(0) for w in np.array(((1, 1, 1), (3, 1, 1), (1, 3, 1), (1, 1, 3), (0, 1, 1), (1, 0, 1), (1, 1, 0)), float)[:, :, None] / np.array((3, 5, 5, 5, 2, 2, 2))[:, None, None]] for t in tri])      # places inside the strokes
+        room = np.linalg.norm(c[:, None] - rim[None], axis=-1).min(1)
+        c = c[room > min(.016, room.max() * .8)]
+        got = [c[np.argmax(c[:, 1])]]
+        while len(got) < 12:                                  # always the one farthest from those that are there
+            far = np.linalg.norm(c[:, None] - np.array(got)[None], axis=-1).min(1)
+            if far.max() < step * k and len(got) > 1:
+                break
+            got.append(c[np.argmax(far)])
+        for x, y in got:
+            g.cyl((x, y, floor), (x, y, z0 + lift), .0046, post, 6, caps=False)
+            g.lathe([(.013, .0), (.012, .005), (.006, .008)], foot, 8, T(x, y, floor - .001))
+
+
+FLOAT = {"seafood": (.056, .119)}                             # signs whose letters float: (back, face) over the enamel, in metres of the sign. The hero hangs at .87: 45 mm of air, then 55 of acrylic
 
 
 def sign(name, depth=.26, double=False, casing="steel_case", tubes=True, back=True, slim=False):
@@ -132,11 +174,12 @@ def sign(name, depth=.26, double=False, casing="steel_case", tubes=True, back=Tr
         for x in (-.22, .27):
             g.box((x * w, -.18 * h, zb - .09), (.34, .22, .11), M("metal_box"), bev=.01)
             g.tube([(x * w, -.18 * h - .1, zb - .09), (x * w + .05, -.45 * h, zb - .06), (x * w + .2, -.52 * h, zb - .02)], .009, M("cable"), 6)
+    lift, tray_d = FLOAT.get(name, (0, .050 if h > .8 else .030))
     if tubes and (s["tubes"] or s["border"]):
         for sd in ((1,) if not double else (1, -1)):
             Mx = Matrix() if sd > 0 else T(0, 0, -depth - .008) @ Ry(180)
             if s["tubes"]:
-                channel_letters(g, name, -.002, .050 if h > .8 else .030, M_=Mx, slim=slim)
+                channel_letters(g, name, -.002, tray_d, M_=Mx, slim=slim, lift=lift)
             b = s["border"]
             if b:
                 rt = b.get("r", TUBE_R)
@@ -159,14 +202,16 @@ def sign(name, depth=.26, double=False, casing="steel_case", tubes=True, back=Tr
                 pts += [(w * q_, -h / 2 + .055 + (h - .11) * i / ny) for q_ in ((-.25, 0, .25) if w > 2.5 else ()) for i in range(1, ny)]
                 for x, y in pts:
                     g.lathe([(.0085, .0), (.0072, .0035), (.0035, .0052), (.0001, .0056)], rv, 8, T(x, y, .003))
+        if lift:
+            letter_backs(g, name, -.002, lift, .002)
         if name in ("seafood", "gdragon", "mingwah"):
-            glasswork(g, s, w, h)
+            glasswork(g, s, w, h, lift or .050)
     return g
 
 
-def glasswork(g, s, w, h):
+def glasswork(g, s, w, h, up=.050):
     """What a glass bender leaves on a sign: silicone boots over the electrodes, high-tension jumpers looping from one letter to the
-    next, porcelain knobs that carry them, painted-out bends."""
+    next, porcelain knobs that carry them, painted-out bends. `up`: how far off the board the backs of the letters are; the boots reach from the enamel into them."""
     bk, wh, cb = M("silicone"), M("porcelain_knob"), M("ht_cable")
     r = np.random.default_rng(len(s["tubes"]))
     ends = []
@@ -178,7 +223,7 @@ def glasswork(g, s, w, h):
         a, b = q[i], q[(i + max(1, len(q) // 40)) % len(q)]
         d = (b - a) / max(np.linalg.norm(b - a), 1e-6)
         for e, sg in ((a, -1), (a + d * .030, 1)):
-            g.lathe([(.0062, .0), (.0105, .004), (.0112, .030), (.0085, .044), (.0040, .050)], bk, 12, T(e[0], e[1], .052) @ Rx(180))
+            g.lathe([(.0062, .0), (.0105, .004), (.0112, up - .020), (.0085, up - .006), (.0040, up)], bk, 12, T(e[0], e[1], up + .002) @ Rx(180))
         ends.append((a[0] + d[0] * .015, a[1] + d[1] * .015))
     ends.sort()
     for (x0, y0), (x1, y1) in zip(ends[:-1], ends[1:]):       # daisy chain
@@ -580,10 +625,12 @@ def shopfront(name, coll, Mw, w, h=2.75, depth=2.2, style="goods", seed=0, wall=
     g.obj(name, coll, Mw)
 
 
-def place(o_mesh, name, coll, loc, face, w=0):
+def facing(loc, face):
     """Matrix for a sign: plumb vertical, face direction given as heading (deg)."""
     a = math.radians(face)
     n = Vector((math.cos(a), math.sin(a), 0))
-    x = Vector((0, 0, 1)).cross(n)
-    m = frame(Vector(loc), x, Vector((0, 0, 1)), n)
-    return inst(o_mesh, name, coll, m)
+    return frame(Vector(loc), Vector((0, 0, 1)).cross(n), Vector((0, 0, 1)), n)
+
+
+def place(o_mesh, name, coll, loc, face, w=0):
+    return inst(o_mesh, name, coll, facing(loc, face))

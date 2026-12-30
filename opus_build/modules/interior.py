@@ -7,10 +7,10 @@ Frontage space (see modules/home.py): +X = interior left when facing the street,
 import math, random
 import numpy as np
 from mathutils import Vector
-from core import cloth, world as W
-from core.geo import ARRIS, TIMBER, Geo, T, Rx, Ry, Rz, S, frame, inst, relief
+from core import world as W
+from core.geo import ARRIS, TIMBER, Geo, T, Rx, Ry, Rz, S, frame, relief
 from core.mats import M
-from core.props import baked, prop
+from core.props import prop
 from modules.home import HM, HZ, TIP
 
 FL = T(0, 0, HZ)
@@ -560,76 +560,409 @@ def scalloped(Q, n=11, deep=.0105):
     return Q + out
 
 
-def easy_chair(g, coll, m):
-    """The scanned bergere, tapestry-covered, with a crochet antimacassar over its crest and a cushion. Front -Y."""
+def bend(P, R, step=.006, arc=14):
+    """A polyline in the (y, z) plane with every inner corner turned to its radius, walked in even steps: the centre line of a steamed and bent stave."""
+    P, out = [np.array(p, float) for p in P], []
+    out.append(P[0])
+    for a, b, c, r in zip(P, P[1:], P[2:], R):
+        u, v = (a - b) / np.linalg.norm(a - b), (c - b) / np.linalg.norm(c - b)
+        h = math.acos(float(u @ v)) / 2                       # half the angle between the two staves
+        o = b + (u + v) / np.linalg.norm(u + v) * r / math.sin(h)
+        p, q = b + u * r / math.tan(h) - o, b + v * r / math.tan(h) - o
+        w = math.acos(float(np.clip(p @ q / r ** 2, -1, 1)))
+        out += [o + (p * math.sin(w * (1 - t)) + q * math.sin(w * t)) / math.sin(w) for t in np.linspace(0, 1, arc)]
+    out = np.array([*out, P[-1]])
+    L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(out, axis=0), axis=1))]
+    t = np.linspace(0, L[-1], int(L[-1] / step) + 1)
+    return np.stack([np.interp(t, L, out[:, k]) for k in (0, 1)], 1), t / L[-1]
+
+
+def stave(g, mat, x, P, w, t, r=.0100, crown=.0010, lot=0.0):
+    """One bent member at `x`, its centre line P in the (y, z) plane, `w` wide across and `t` thick at every station: a rectangle with its arrises rounded over and its outer face a little crowned. The grain runs
+    with it round every bend: U is metres along the stave, V metres round it. What is rounded wears like the arris of any board (core/geo.py board), the broad faces keep their lacquer; a lacquer that is never rubbed through goes all the way round."""
+    n = len(P)
+    tn = np.gradient(P, axis=0); tn /= np.linalg.norm(tn, axis=1, keepdims=True)
+    out = np.stack([-tn[:, 1], tn[:, 0]], 1)                  # away from the seat
+    a = np.linspace(0, math.pi / 2, 5)
+    ring = []                                                 # (across: which side, how far into the rounding; out: the same)
+    for q, (sx, sn) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1))):
+        ring += [(sx, sn, *((math.cos(k), math.sin(k)) if q % 2 == 0 else (math.sin(k), math.cos(k)))) for k in a]
+        ring += [(sx * f, sn, 0, 1) for f in (.85, .5, 0, -.5, -.85)] if q % 2 == 0 else [(sx, sn * f, 1, 0) for f in (.7, 0, -.7)]      # stations across the faces: the crown needs them, and so does the wear
+    V, k = np.empty((n, len(ring), 3)), len(ring)
+    for j, (sx, sn, cx, cn) in enumerate(ring):
+        u = sx * (w / 2 - r) + math.copysign(1, sx) * r * cx if abs(sx) == 1 else sx * (w / 2 - r)
+        h = sn * (t / 2 - r) + math.copysign(1, sn) * r * cn + (crown * (1 - (2 * u / w) ** 2) if sn > 0 else 0)
+        V[:, j, 0], V[:, j, 1:] = x + u, P + out * np.broadcast_to(h, (n,))[:, None]
+    for i in (0, -1):                                         # sawn off level: it stands on the floor with its whole foot
+        V[i, :, 1:] -= V[i, :, 2:] / tn[i, 1] * tn[i]
+    L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))] + 3.1 * lot
+    c = np.r_[0, np.cumsum(np.linalg.norm(np.diff(V[n // 2], axis=0, append=V[n // 2][:1]), axis=1))] + 1.7 * lot
+    fs, uv = [], []
+    for i in range(n - 1):
+        for j in range(k):
+            q = (j + 1) % k
+            fs.append((i * k + j, (i + 1) * k + j, (i + 1) * k + q, i * k + q)); uv.append([(L[i], c[j]), (L[i + 1], c[j]), (L[i + 1], c[j + 1]), (L[i], c[j + 1])])
+    for e, i in ((1, 0), (-1, n - 1)):
+        f = [i * k + j for j in range(k)][::e]
+        fs.append(f); uv.append([(L[i] + V[i, j % k, 0], c[0] + float(V[i, j % k, 1])) for j in f])
+    at, k0 = len(g.uv), len(g.m)
+    g.add(V.reshape(-1, 3), fs, mat, uv, True)
+    g.uv[at:] = [q for f in uv for q in f]                    # geo.py would lay the board straight through the bends
+    flat = [abs(ring[j][0]) < .9 and abs(ring[(j + 1) % k][0]) < .9 or abs(ring[j][1]) < .8 and abs(ring[(j + 1) % k][1]) < .8 for j in range(k)]
+    worn = g.slot(M(f"{mat.name}_arris") if mat.name in ARRIS else mat)
+    g.m[k0:] = [m_ if i < (n - 1) * k and flat[i % k] else worn for i, m_ in enumerate(g.m[k0:])]
+
+
+def outline(w, l, r0, r1, bow=.0025, arc=10, sides=None):
+    """A tailor's pattern, seen flat: w wide, l long, the corners at -l/2 turned to r0 and those at +l/2 to r1, the sides eased out by `bow` as a filled cover eases them. Points anticlockwise, `arc` to a corner, a centimetre apart or less or as many as `sides` says to a side."""
+    turn = lambda q, sx, sy, r: [np.array((sx * (w / 2 - r) + r * math.cos(k), sy * (l / 2 - r) + r * math.sin(k))) for k in np.linspace(q * math.pi / 2, (q + 1) * math.pi / 2, arc)]
+    arcs, out = [turn(0, 1, 1, r1), turn(1, -1, 1, r1), turn(2, -1, -1, r0), turn(3, 1, -1, r0)], []
+    for i, (p, q) in enumerate(zip(arcs, arcs[1:] + arcs[:1])):
+        k = sides[i] if sides else max(2, int(np.linalg.norm(q[0] - p[-1]) / .009))
+        out += p + [p[-1] * (1 - t) + q[0] * t for t in np.linspace(0, 1, k + 1)[1:-1]]
+    P = np.array(out)
+    k = np.clip(1 - (2 * P / (w, l)) ** 2, 0, 1)
+    return P + np.stack([np.sign(P[:, 0]) * bow * k[:, 1] * (np.abs(P[:, 0]) > w / 2 - 1e-6), np.sign(P[:, 1]) * bow * k[:, 0] * (np.abs(P[:, 1]) > l / 2 - 1e-6)], 1)
+
+
+def welt(g, mat, path, r, closed=False, n=8, plain=False):
+    """Piping: a cord in its own strip of the cover, the weave at its true size. `plain`: the strip was cut where the silk is all straw-coloured, every facet a fresh piece of STRAW laid across the cord."""
+    at, m = len(g.uv), len(path)
+    g.tube(path, r, mat, n, closed=closed)
+    if plain:
+        (u, v), du, dv = *STRAW, 2 * math.pi * r / n
+        g.uv[at:at + 4 * m * n] = [(u + du * ((i + a) % 2), v + dv * ((q + b) % 2)) for i in range(m) for q in range(n) for a, b in ((0, 0), (0, 1), (1, 1), (1, 0))]
+    else:
+        g.uv[at:] = [(2 * math.pi * r * u, v) for u, v in g.uv[at:]]
+
+
+STRAW = (.12795, .14386), .0050                               # a petal in the brocade (assets/tex/home_fabric.png) and how far along the cloth it is one colour, metres
+
+
+def seam(rim):
+    """Which way is out at every point of a pattern, and how far round it lies."""
+    d = np.roll(rim, -1, 0) - np.roll(rim, 1, 0)
+    return np.stack([d[:, 1], -d[:, 0]], 1) / np.linalg.norm(d, axis=1, keepdims=True), np.r_[0, np.cumsum(np.linalg.norm(np.roll(rim, -1, 0) - rim, axis=1))]
+
+
+def squab(g, mat, rim, lo, hi, crown, under, belly, seed, bed=-9.0, cord=.0054):
+    """A boxed cushion: two panels cut to `rim`, a boxing strip between them (z from `lo` to `hi`), piped along both seams. The filling lifts the panels by `crown` and `under` and the
+    strip by `belly`; `bed` is the level the lower one lies flat on. The seams pull: small puckers run in from the cord, no two alike."""
+    from mathutils import noise
+    n, off = len(rim), Vector((seed * 3.7, seed * 1.9, seed * 5.3))
+    nz = lambda *p: noise.noise(Vector((*p, 0)[:3]) + off)
+    a, b = np.abs(rim).max(0)
+    nrm, L = seam(rim)
+    s = np.r_[1, .992, .980, .962, .940, .912, np.linspace(.87, .06, 19)]
+    for z, up, lift in ((hi, 1, crown), (lo, -1, under)):
+        P = np.empty((n, len(s), 3))
+        for i, j in np.ndindex(n, len(s)):
+            x, y = rim[i] * s[j]
+            full = max(0.0, (1 - abs(x / a) ** 3.2) * (1 - abs(y / b) ** 3.2)) ** .55
+            h = lift * (.42 * (1 - s[j] ** 9) + .58 * full * (1 - s[j] ** 22))
+            h += (.0030 * nz(x * 6, y * 6) + .0012 * nz(x * 17, y * 17, 3)) * (1 - s[j] ** 8)
+            h -= .0016 * (.5 + .9 * nz(L[i] * 34, 7)) * math.exp(-((s[j] - .955) / .030) ** 2)
+            P[i, j] = x, y, z + h if up > 0 else max(z - h, bed)
+        g.grid(P, mat, closed_u=True, uv=[[(p[0], p[1] * up) for p in P[i % n]] for i in range(n + 1)], flip=up < 0)
+        ring = [tuple(P[i, -1]) for i in range(n)][::up]
+        g.add(ring, [tuple(range(n))], mat, [[(p[0], p[1] * up) for p in ring]], True)
+    t = np.linspace(0, 1, 11)
+    box = np.empty((n, len(t), 3))
+    for i, j in np.ndindex(n, len(t)):
+        q = 4 * t[j] * (1 - t[j])
+        k = belly * q ** .7 + (.0011 * nz(L[i] * 30, 1, t[j] * 1.4) + .0016 * nz(L[i] * 8, 5, t[j])) * q
+        box[i, j] = *(rim[i] + nrm[i] * k), lo + (hi - lo) * t[j]
+    first = len(g.f)
+    g.grid(box, mat, closed_u=True, uv=[[(L[i], z) for z in lo + (hi - lo) * t] for i in range(n + 1)])
+    strip = slice(first, len(g.f))
+    for z in (lo, hi):
+        welt(g, mat, np.c_[rim + nrm * cord * .45, np.full(n, z)], cord, True)
+    return strip
+
+
+def seat_squab(g, mat, w, l, r, lo, hi, roll, crown, under, seed, cord=.0028):
+    """The cushion one sits on, `w` by `l`, corners of radius `r`: at `hi` a fine corded seam, from which the upper panel turns over in a fillet `roll` high and goes on rising a little to the middle (`crown`); under the cord the front
+    swells, and turns in again to a second seam out of sight on the deck, `lo`, on which it lies flat. Stitching draws the cover in on either side of the cord. `under(y)`: how high the seat may come where the back stands on it."""
+    from mathutils import noise
+    ring = lambda e: outline(w - 2 * e, l - 2 * e, r + .6 * e, r + .6 * e, arc=13, sides=(100, 90, 100, 90))      # the pattern `e` further in, its corners rounder as the filling takes over
+    rim = ring(0)
+    n, off = len(rim), Vector((seed * 3.7, seed * 1.9, seed * 5.3))
+    nz = lambda *p: noise.noise(Vector((*p, 0)[:3]) + off)
+    a, b = np.abs(rim).max(0)
+    nrm, L = seam(rim)
+    e, s = np.array((0, .0010, .0019, .0027, .0035, .0045, .0058, .0075, .0096, .0122, .0153, .0190, .0232, .0280, .0330)), np.linspace(.97, .06, 21)
+    P = np.empty((n, len(e) + len(s), 3)); uv = P[..., :2].copy()
+    P[..., :2] = np.concatenate([np.stack([ring(d) for d in e], 1), ring(e[-1])[:, None] * s[:, None]], 1)
+    for i in range(n):
+        full = roll * (1 + .06 * nz(L[i] * 5, 2))
+        for j, (x, y, _) in enumerate(P[i]):
+            d = e[min(j, len(e) - 1)]
+            u = min(1, max(0, (d - .0026) / .0290))
+            h = full * (1 - (1 - u) ** 2) ** .5 - .0014 * math.exp(-((d - .0027) / .0010) ** 2)
+            h += u * u * (crown * max(0, 1 - abs(x / a) ** 2.6) * max(0, 1 - abs(y / b) ** 2.6) + .0026 * nz(x * 6, y * 6) + .0010 * nz(x * 17, y * 17, 3) - .0050 * math.exp(-(x / .17) ** 2 - ((y + .04) / .13) ** 2))
+            h -= .0008 * (.5 + .9 * nz(L[i] * 34, 7)) * math.exp(-((d - .0085) / .0045) ** 2)
+            z = hi + h
+            P[i, j, 2] = -math.log(math.exp(-700 * (z - .4)) + math.exp(-700 * (under(y) - .4))) / 700 + .4      # pressed, not cut off
+        uv[i] = P[i, :, :2]
+        for j in range(len(e) - 2, -1, -1):                   # measured over the fillet: the pattern goes round it unstretched
+            q = P[i, j] - P[i, j + 1]
+            uv[i, j] = uv[i, j + 1] + q[:2] / np.linalg.norm(q[:2]) * np.linalg.norm(q)
+    g.grid(P, mat, closed_u=True, uv=[*uv.tolist(), uv[0].tolist()])
+    g.add(P[:, -1], [tuple(range(n))], mat, [uv[:, -1].tolist()], True)
+    side = sp([(-.0060, lo + .0035), (-.0020, lo + .0045), (.0025, lo + .0070), (.0057, lo + .0120), (.0076, lo + .0210), (.0085, lo + .0380), (.0088, lo + .0640), (.0080, hi - .0320), (.0054, hi - .0130), (.0010, hi - .0042), (0, hi)], 4)
+    t, way = (side[:, 1] - lo) / (hi - lo), np.r_[0, np.cumsum(np.linalg.norm(np.diff(side, axis=0), axis=1))]
+    box = np.empty((n, len(side), 3))
+    for i, j in np.ndindex(n, len(side)):
+        k = side[j, 0] + (.0012 * nz(L[i] * 30, 1, t[j] * 1.4) + .0018 * nz(L[i] * 8, 5, t[j])) * 4 * t[j] * (1 - t[j]) - .0008 * (.5 + .9 * nz(L[i] * 34, 11)) * math.exp(-((hi - .0095 - side[j, 1]) / .0045) ** 2)
+        box[i, j] = *(rim[i] + nrm[i] * k), side[j, 1]
+    first = len(g.f)
+    g.grid(box, mat, closed_u=True, uv=[[(l, v) for v in way] for l in L])
+    strip = slice(first, len(g.f))
+    e = np.array((0, .0020, .0045, .0070, .0100, .0140))
+    P = np.concatenate([np.stack([ring(.0060 + d) for d in e], 1), ring(.0200)[:, None] * s[:, None]], 1)
+    P = np.dstack([P, np.broadcast_to(np.r_[lo + .0035 * np.clip(1 - e / .0100, 0, 1) ** 2, np.full(len(s), lo)], P.shape[:2])])
+    g.grid(P, mat, closed_u=True, uv=[[(p[0], -p[1]) for p in P[i % n]] for i in range(n + 1)], flip=True)
+    g.add(P[::-1, -1], [tuple(range(n))], mat, [[(p[0], -p[1]) for p in P[::-1, -1]]], True)
+    slack = np.array([(.0012 + .0006 * nz(q * 8, 21), hi + .0008 + .0007 * nz(q * 7, 23)) for q in L[:n]])      # sewn by hand and eye: the cord wanders by half its own thickness at most
+    welt(g, mat, np.c_[rim + nrm * slack[:, :1], slack[:, 1]], cord, True, 14, True); welt(g, mat, np.c_[ring(.0060), np.full(n, lo + .0035)], .0026, True, 14, True)
+    return strip
+
+
+def marked(o, strip=None, g=None):
+    """Says on the mesh itself that this is the easy chair, for the shaders it shares with other furniture: `chair_tint` is 1 at every point of it (0 on anything else that wears them), and on the cushions `chair_boxing` is 1 on the
+    faces of the strip between the panels."""
+    me = o.data
+    me.attributes.new("chair_tint", "FLOAT", "POINT").data.foreach_set("value", np.ones(len(me.vertices), np.float32))
+    if strip is not None:
+        assert len(me.polygons) == len(g.f), "faces were lost on the way: the strip is no longer where it was"
+        k = np.zeros(len(me.polygons), np.float32); k[strip] = 1
+        me.attributes.new("chair_boxing", "FLOAT", "FACE").data.foreach_set("value", k)
+    return o
+
+
+def antimacassar(tree, w=.436, tuck=.100, drop=.158, fan=.046, n=6, a=97, k=46, b=62):
+    """A crocheted cloth laid over the crest of a chair back (`tree`, front -Y): caught behind it, stretched over whatever stands proud there, hanging down the front in soft flutes that open towards the hem. Two panels
+    side by side, and along the foot a border of `n` rounded fans joined on at row k, a rosette in each. Worked out, not simulated: the same cloth on every machine. Returns points[a][b], k, UVs above and below the join."""
+    ray, m, hang = lambda o, d: tree.ray_cast(Vector(o), Vector(d))[0], 121, np.linspace(-tuck, drop + fan + .012, 121)
+    P, x = np.empty((a, m, 3)), np.linspace(-1, 1, a)
+    for i, u in enumerate(x):
+        x_ = u * w / 2
+        zc = max(h.z for y in np.linspace(.10, .30, 41) if (h := ray((x_, y, 2), (0, 0, -1))) is not None)
+        prof = [ray((x_, 1, z), (0, -1, 0)) for z in np.linspace(zc - tuck, zc - .002, 40)]
+        prof += [ray((x_, y, 2), (0, 0, -1)) for y in np.linspace(.30, .10, 41)] + [ray((x_, -1, z), (0, 1, 0)) for z in np.linspace(zc - .002, zc - drop - fan - .05, 90)]
+        prof = [(h.y, h.z) for h in prof if h is not None and h.z > zc - drop - fan - .06]
+        c, hull = (max(p[0] for p in prof if p[1] < zc - tuck + .01) - .045, zc - tuck - .01), []      # taut: it bridges the hollows. Their upper hull, walked from behind over the crest to the front
+        for p in sorted(set(prof), key=lambda p: math.atan2(p[1] - c[1], p[0] - c[0]) % (2 * math.pi)):
+            while len(hull) > 1 and (hull[-1][0] - hull[-2][0]) * (p[1] - hull[-2][1]) - (hull[-1][1] - hull[-2][1]) * (p[0] - hull[-2][0]) <= 0:
+                hull.pop()
+            hull.append(p)
+        H = np.array(hull)
+        L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(H, axis=0), axis=1))]
+        P[i] = np.c_[np.full(m, x_), np.stack([np.interp(L[int(np.argmax(H[:, 1]))] + hang, L, H[:, q]) for q in (0, 1)], 1)]
+    for _ in range(8):                                        # thread is stiffer than a polygon
+        P[1:-1, 1:-1] = .5 * P[1:-1, 1:-1] + .125 * (P[:-2, 1:-1] + P[2:, 1:-1] + P[1:-1, :-2] + P[1:-1, 2:])
+    N = np.cross(np.gradient(P, axis=1), np.gradient(P, axis=0)); N /= np.linalg.norm(N, axis=2, keepdims=True)
+    N *= -np.sign(N[..., 1].mean())
+    f, x = np.clip((hang - .03) / (drop + fan - .03), 0, 1)[None] ** 1.3, x[:, None]
+    P += (N * (.0025 + f * (.0115 * (.5 + .5 * np.sin(13.5 * x + 1.1 * np.sin(3.1 * x + .6) + .5 * f)) ** 1.6 + .0022 * (.5 + .5 * np.sin(31 * x + 2 * f))))[..., None])
+    P[..., 0] += .0035 * f * np.sin(9 * x) - .006 * f         # nobody has straightened it lately
+    t = x[:, 0] / 2 + .5
+    q = n * t + .16 * np.sin(5.1 * t + .7)                    # which fan, and how far across it: the measure scalloped() draws the hem out by
+    deep, r = .44 + .56 * (1 - np.abs(2 * (q % 1) - 1) ** 2.3) ** .62, np.linspace(0, 1, b - k)
+    q = .5 - np.abs(q / n % 1 - .5)                           # the photograph has three rosettes side by side: there and back again
+    S_ = np.concatenate([np.tile(np.linspace(-tuck, drop, k + 1), (a, 1)), drop + fan * r[None, 1:] * deep[:, None]], 1)
+    Q = np.stack([np.stack([np.interp(S_[i], hang, P[i, :, c]) for c in range(3)], -1) for i in range(a)])
+    over = [[(.012 + .953 * (1 - abs(2 * u - 1)), .965 - .68 * abs(s) / drop) for s in S_[i, :k + 1]] for i, u in enumerate(t)]
+    return Q, k, over, [[(.045 + 1.85 * q[i], .752 + .222 * v * deep[i]) for v in r] for i in range(a)]
+
+
+WALES = (.59387, .49841), (.79309, .49060), (.51282, .97180), (.97131, .01672)      # where the cloth of the scanned cushions (cc_throw_pillows_01) lies near flat and is all one terracotta, from the light tips of the pile down to the ground it stands on
+
+
+def stuffed(w, h, litres, seed, solid, sink, toe, gap, a=69, b=53, rounds=900):
+    """Two panels of cloth, `w` by `h`, sewn face to face, stuffed and set down: springs along, across and on the bias that hardly give when pulled but gather when pushed, a seam drawn in by its cord, `litres` of filling that lies in
+    lumps and sinks, and `solid(points)` -> (nearest points, normals) to lean on, no nearer than `gap` (cloth, seam), the whole of it sinking in by `sink`, its lower seam drawn out along the seat by `toe`. In its own frame, Y up it and Z out of its face. Returns the two sheets (a, b, 3) with a common rim."""
+    from mathutils import noise
+    off = Vector((seed * 3.7, seed * 1.9, seed * 5.3))
+    nz = lambda f, k: np.array([[noise.noise(Vector((u * f * w / h, v * f, k)) + off) for v in np.linspace(-1, 1, b)] for u in np.linspace(-1, 1, a)])
+    u, v = np.meshgrid(np.linspace(-1, 1, a), np.linspace(-1, 1, b), indexing="ij")
+    k = 1 - .026 * (u * v) ** 16
+    flat = np.stack([u * w / 2 * k, v * h / 2 * k, np.zeros_like(u)], -1)
+    rim = np.ones((a, b), bool); rim[1:-1, 1:-1] = False
+    F = np.arange(a * b).reshape(a, b); B = F.copy(); B[~rim] = a * b + np.arange((~rim).sum())
+    dome = .045 * ((1 - np.abs(u) ** 2.3) * (1 - np.abs(v) ** 2.3)) ** .56
+    X = np.concatenate([(flat + np.dstack([0 * u, 0 * u, dome + .002 * nz(3, 1) * ~rim])).reshape(-1, 3), (flat - np.dstack([0 * u, 0 * u, dome + .002 * nz(3, 2) * ~rim]))[~rim]])
+    links = []
+    for G in (F, B):                                          # every group of springs touches a point once
+        for di, dj, pull, push in ((1, 0, 1, .30), (0, 1, 1, .30), (1, 1, .5, .12), (1, -1, .5, .12), (2, 0, 0, .16), (0, 2, 0, .16), (4, 0, 0, .05), (0, 4, 0, .05)):
+            i, j = np.meshgrid(np.arange(a - di), np.arange(max(0, -dj), b - max(0, dj)), indexing="ij"); i, j = i.ravel(), j.ravel()
+            for odd in (0, 1):
+                q = ((i // di if di else j // dj) % 2) == odd
+                p0, p1 = G[i[q], j[q]], G[i[q] + di, j[q] + dj]
+                links.append((p0, p1, np.linalg.norm(flat[i[q], j[q]] - flat[i[q] + di, j[q] + dj], axis=1), pull, push))
+    loop = np.r_[F[:-1, 0], F[-1, :-1], F[:0:-1, -1], F[0, :0:-1]]; m = len(loop); Lf = flat.reshape(-1, 3)[loop]
+    for d, pull, push in ((1, 1, .9), (2, .1, .6), (4, .1, .5), (9, 0, .35)):      # the cord: shorter than the cloth it is sewn to, and loth to bend
+        for c in range(2 * d + 1):
+            s = np.arange(c, m - d, 2 * d + 1)
+            links.append((loop[s], loop[s + d], np.linalg.norm(Lf[s] - Lf[s + d], axis=1) * .970, pull, push))
+        s = np.arange(m - d, m)
+        links += [(loop[[q]], loop[[(q + d) % m]], np.linalg.norm(Lf[[q]] - Lf[[(q + d) % m]], axis=1) * .970, pull, push) for q in s]
+    quads = np.concatenate([np.stack([F[:-1, :-1], F[1:, :-1], F[1:, 1:], F[:-1, 1:]], -1).reshape(-1, 4), np.stack([B[:-1, :-1], B[:-1, 1:], B[1:, 1:], B[1:, :-1]], -1).reshape(-1, 4)])
+    tri = np.concatenate([quads[:, :3], quads[:, [0, 2, 3]]])
+    fill = np.concatenate([(1 + 1.1 * nz(2.6, 5) + 1.3 * nz(6.5, 7)).ravel(), (1 + 1.1 * nz(2.6, 6) + 1.3 * nz(6.5, 8))[~rim]]).clip(.1) * (1 - .35 * X[:, 1] / (h / 2))      # kapok: it balls, and it goes to the bottom
+    keep = np.full(len(X), gap[0]); keep[F[rim]] = gap[1]
+    X0, was, V0 = X.copy(), X.copy(), litres / 1000
+    c0, at = X0.mean(0), None
+    for r in range(rounds):
+        settle = r > rounds - 50
+        X, was = X + (X - was) * (.5 if settle else .93), X.copy()
+        p, q, o = X[tri[:, 0]], X[tri[:, 1]], X[tri[:, 2]]
+        area = np.cross(q - p, o - p) / 6
+        n = np.stack([np.bincount(tri.ravel("F"), np.tile(area[:, c], 3), len(X)) for c in range(3)], -1)
+        push = V0 - (p * area).sum()
+        X = X + n * (fill * .30 * push / max(1e-12, (n * n * fill[:, None]).sum()))[:, None]
+        for i, j, L, pull, push in links:
+            d = X[j] - X[i]; l = np.linalg.norm(d, axis=1)
+            d *= (.5 * np.where(l > L, pull, push) * (l - L) / np.maximum(l, 1e-9))[:, None]
+            X[i] += d; X[j] -= d
+        if not settle:                                        # it stays where it was put
+            c = X.mean(0); U, _, Vt = np.linalg.svd((X0 - c0).T @ (X - c)); R = U @ np.diag((1, 1, np.linalg.det(U @ Vt))) @ Vt
+            c1 = c0 + sink * min(1, max(0, r / rounds * 2 - .6)); X, was = (X - c) @ R.T + c1, (was - c) @ R.T + c1
+        if r > rounds // 5:
+            if at is None or r % 6 == 0 or settle:
+                at, up = solid(X)
+            s = ((X - at) * up).sum(1); X += up * np.maximum(0, keep - s)[:, None]
+    E = X[loop]; d = np.roll(E, -1, 0) - np.roll(E, 1, 0); d[:, 2] = 0; d /= np.linalg.norm(d, axis=1, keepdims=True); out = np.stack([d[:, 1], -d[:, 0], 0 * d[:, 0]], 1)
+    over = np.array([((X - e) @ o_)[np.abs((X - e) @ d_) < .015].max() for e, d_, o_ in zip(E, d, out)]).clip(0, .012) + .0015      # last, the seam is pulled out between finger and thumb until its piping stands clear of the stuffing all the way round
+    for _ in range(10):
+        over = .5 * over + .25 * (np.roll(over, 1) + np.roll(over, -1))
+    i, j = np.meshgrid(np.arange(a), np.arange(b), indexing="ij"); hop = np.minimum(np.minimum(i, a - 1 - i), np.minimum(j, b - 1 - j)); near = np.linalg.norm(flat.reshape(-1, 1, 3) - Lf[None], axis=2).argmin(1)
+    D = np.interp(hop.ravel(), range(7), (1, .85, .60, .35, .16, .05, 0))[:, None] * (over[:, None] * out)[near]
+    D += (np.interp(j.ravel(), (0, 1, 2, 4, 6, 8, 11), (1, .97, .90, .62, .33, .12, 0)) * (1 - .45 * u.ravel() ** 6))[:, None] * toe
+    X[:a * b] += D; X[a * b:] += D[~rim.ravel()]
+    for _ in range(6):
+        at, up = solid(X); s = ((X - at) * up).sum(1); X += up * np.maximum(0, keep - s)[:, None]
+    return X[F], X[B]
+
+
+def corduroy(g, mat, w, h, litres, seed, solid, sink, toe, pitch=.0079, deep=.0018, cord=.0024):
+    """A throw cushion in jumbo cord, soft and much leant on, cut `w` by `h` and piped all round. The ribs go up it (Y) and are really there, each a round of pile about `deep` high with a narrow furrow either side: they follow the cloth
+    over every dent, no two quite of a width, trodden down in the hollows and standing on the crowns."""
+    from mathutils import noise
+    off = Vector((seed * 3.7, seed * 1.9, seed * 5.3))
+    nz = lambda *p: noise.noise(Vector((*p, 0)[:3]) + off)
+    a, b = 69, 53
+    sheets = stuffed(w, h, litres, seed, solid, sink, toe, (deep + .0011, cord * 2 + .0009), a=a, b=b)
+
+    def spline(n, t):
+        """Catmull-Rom weights: `n` points a unit apart, read at `t`."""
+        W, i = np.zeros((len(t), n + 2)), np.clip(t.astype(int), 0, n - 2); f = t - i
+        for d, c in enumerate((-f + 2 * f ** 2 - f ** 3, 2 - 5 * f ** 2 + 3 * f ** 3, f + 4 * f ** 2 - 3 * f ** 3, f ** 3 - f ** 2)):
+            W[np.arange(len(t)), i + d] = c / 2
+        W[:, 1] += 2 * W[:, 0]; W[:, 2] -= W[:, 0]; W[:, n] += 2 * W[:, n + 1]; W[:, n - 1] -= W[:, n + 1]
+        return W[:, 1:n + 1]
+
+    ribs = 2 * round(w / pitch / 2)
+    edge = np.arange(ribs + 1) + np.r_[0, [.22 * nz(i * 1.7, 31) for i in range(1, ribs)], 0]      # where one rib ends and the next begins
+    across = np.array((0, .09, .21, .34, .50, .66, .79, .91))
+    s = np.r_[(np.arange(ribs)[:, None] + across).ravel(), ribs]
+    U = np.interp(s, np.arange(ribs + 1), edge) / ribs
+    y = np.linspace(-1, 1, 97); V = (1 + np.sign(y) * (1 - (1 - np.abs(y)) ** 1.35)) / 2
+    Wu, Wv = spline(a, U * (a - 1)), spline(b, V * (b - 1))
+    pile = np.sin(np.pi * (s % 1)) ** 1.15
+    tall = np.array([1 + .30 * nz(i * 2.3, 47) for i in range(ribs + 1)])[np.minimum(s.astype(int), ribs)]
+    hem = np.minimum(np.minimum(U, 1 - U)[:, None] * w, np.minimum(V, 1 - V)[None] * h)
+    hem = np.clip(hem / .009, 0, 1); hem = hem * hem * (3 - 2 * hem)
+    for up, X in zip((1, -1), sheets):
+        n = np.cross(np.gradient(X, axis=0), np.gradient(X, axis=1)); n *= up / np.maximum(np.linalg.norm(n, axis=-1, keepdims=True), 1e-12)
+        E = np.pad(X, ((1, 1), (1, 1), (0, 0)), "reflect", reflect_type="odd"); bow = -((E[2:, 1:-1] + E[:-2, 1:-1] + E[1:-1, 2:] + E[1:-1, :-2] - 4 * X) * n).sum(-1) / .005 ** 2      # crown or hollow, 1/m
+        soft = np.clip(.98 + .30 * np.tanh(bow / 45) + .22 * np.array([[nz(i * .13, j * .13, 60 + up) for j in range(b)] for i in range(a)]), .35, 1.2)
+        stray, lump = (np.array([[nz(i * q, j * q * .8, z + up) for j in range(b)] for i in range(a)]) for q, z in ((.150, 71), (.17, 81)))      # wales wander on worn cloth, and what is under it is not smooth
+        P, soft, stray, lump = np.einsum("ik,klc,jl->ijc", Wu, X, Wv), Wu @ soft @ Wv.T, Wu @ stray @ Wv.T, Wu @ lump @ Wv.T
+        t = np.einsum("ik,klc,jl->ijc", Wu, np.gradient(X, w / (a - 1), axis=0), Wv)
+        P += t * (.0026 * stray * hem)[..., None]
+        n = np.cross(np.gradient(P, axis=0), np.gradient(P, axis=1)); n *= up / np.maximum(np.linalg.norm(n, axis=-1, keepdims=True), 1e-12)
+        P += n * ((deep * (pile * tall)[:, None] * soft - .0045 * np.clip(.15 + lump, 0, 1)) * hem)[..., None]
+        if up > 0:                                            # the filling has gone to the bottom: the face stands fullest just above the lower cord and rolls over it
+            q = np.clip(V / .28, 0, 1)
+            sag = .006 * (1 - (2 * U[:, None] - 1) ** 6) * (12.207 * q * (1 - q) ** 4)[None]
+            P[..., 2] += sag; P[..., 1] -= .40 * sag
+        at, m = len(g.uv), len(V) - 1
+        g.grid(P, mat, flip=up < 0)
+        for i in range(len(U) - 1):
+            nap = WALES[int(np.searchsorted((-1.78, -1.40, -.62), -pile[i] - pile[i + 1]))]
+            g.uv[at + 4 * i * m:at + 4 * (i + 1) * m] = [(nap[0] + .0006 * (x - .5), nap[1] + .0006 * (z - .5)) for x, z in ((0, 0), (1, 0), (1, 1), (0, 1))][::up] * m
+    X = sheets[0]; p, q = np.linspace(0, 1, 86)[:-1], np.linspace(0, 1, 66)[:-1]
+    Wp, Wq = spline(a, p * (a - 1)), spline(b, q * (b - 1)); Wr, Ws = spline(a, (1 - p) * (a - 1)), spline(b, (1 - q) * (b - 1))
+    path = np.concatenate([Wp @ X[:, 0], Wq @ X[-1], Wr @ X[:, -1], Ws @ X[0]])
+    for _ in range(3):
+        path = .5 * path + .25 * (np.roll(path, 1, 0) + np.roll(path, -1, 0))
+    d = np.roll(path, -1, 0) - np.roll(path, 1, 0)
+    out = np.stack([d[:, 1], -d[:, 0], 0 * d[:, 0]], 1); path += out / np.linalg.norm(out, axis=1, keepdims=True) * cord * .9
+    at = len(g.uv)
+    g.tube(path, cord, mat, 14, closed=True)
+    cu, cv = WALES[0]
+    g.uv[at:] = [(cu + .0006 * (x % 1 - .5), cv + .0006 * (z % 1 - .5)) for x, z in g.uv[at:]]
+
+
+PILLOW = T(0, .0256, .5446) @ Rz(3) @ Rx(61)      # where the cushion has been set: upright on the seat, against the back
+
+
+def easy_chair(coll, m):
+    """The chair by the window: a compact show-wood easy chair of about 1960, as the joiners of Wan Chai made them for small flats. Two bent rosewood loops, each one stave from the front foot over the arm and down the back leg; between
+    them a stuffed seat squab, corded round its edge, and a raked back in the same tapestry, a crocheted cloth over the crest, a cushion. Front -Y, 0.69 wide, 0.52 deep, 0.85 high."""
     from mathutils.bvhtree import BVHTree
-    from core.props import _load
-    parts, dim = _load("ArmChair_01")
-    k = 1.02 / dim[2]
-    prop("ArmChair_01", "INT_bergere", coll, HM @ FL @ m, h=1.02)
-    V, F = [], []
-    for me, q in parts:
-        b0 = len(V)
-        V += [S(k) @ q @ v.co for v in me.vertices]; F += [tuple(b0 + i for i in p.vertices) for p in me.polygons]
-    tree = BVHTree.FromPolygons(V, F)
-    P, uv = [], []                                            # lace draped on the real crest: behind, over, down the front
-    for i in range(41):
-        x = (-1 + i / 20) * .235
-        prof = [(y, tree.ray_cast(Vector((x, y, 2)), Vector((0, 0, -1)))[0]) for y in np.linspace(.12, .36, 25)]
-        prof = [(y, h.z) for y, h in prof if h is not None]
-        zc, yc = max((z, y) for y, z in prof)
-        path = []
-        for z in np.linspace(zc - .022, zc - .012, 5):      # a hand of it tucked behind the crest: the chair stands against the wall
-            h = tree.ray_cast(Vector((x, 1, z)), Vector((0, -1, 0)))[0]
-            path.append((h.y + .007 if h else yc + .05, z))
-        path.append((yc, zc + .007))
-        for z in np.linspace(zc - .012, zc - .34 - .02 * math.cos(x * 40), 20):
-            h = tree.ray_cast(Vector((x, -1, z)), Vector((0, 1, 0)))[0]
-            path.append(((h.y if h else yc) - .007, z))
-        for j in range(1, len(path)):                         # cloth bridges the hollows instead of following them
-            if j > 6:
-                path[j] = (min(path[j][0], path[j - 1][0] + .004), path[j][1])
-        P.append([(x, y - .003 * math.sin(x * 55) * (n / 26), z) for n, (y, z) in enumerate(path)]); uv.append([(i / 40, 1 - n / 25) for n in range(len(path))])      # heading behind the crest, scalloped hem down the front
-    P = np.array(P, float)                                    # then let go: it sinks into the buttoned back, hangs free under the crest and puckers along its hem
-    n0, n1 = P.shape[:2]
-    Q = np.stack([np.stack([np.interp(np.linspace(0, n0 - 1, 81), range(n0), P[:, j, q]) for q in range(3)], -1) for j in range(n1)], 1)
-    Q = np.stack([np.stack([np.interp(np.linspace(0, n1 - 1, 76), range(n1), Q[i, :, q]) for q in range(3)], -1) for i in range(81)])
-    pins = np.full(Q.shape[:2], .050); pins[:, 8:22] = .30; pins[:, 60:] = .012     # it is caught on the crest by its own tack stitches
-    lo_, hi_ = Q.reshape(-1, 3).min(0) - .06, Q.reshape(-1, 3).max(0) + .06
-    near = [f_ for f_ in F if all(((np.array(V[i]) > lo_) & (np.array(V[i]) < hi_)).all() for i in f_)]
-    ids = sorted({i for f_ in near for i in f_}); at_ = {v: i for i, v in enumerate(ids)}
-    Q = cloth.settle(Q, pins, [(np.array([V[i] for i in ids]), [tuple(at_[i] for i in f_) for f_ in near])], .12, 40, False, .004, True)
-    Mr = np.array(m); back = Q @ Mr[:3, :3].T + Mr[:3, 3]
-    back[..., 1] = np.maximum(back[..., 1], .3345)            # the window casing is right behind it
-    Q = (back - Mr[:3, 3]) @ Mr[:3, :3]
-    Q = scalloped(Q)
-    Q = unpierced(clear_of(Q, tree, .0026, 12), tree)         # the solver leaves a thread or two in the carving: lifted out, and no higher than that takes
-    lace_uv = [[(i / 80, 1 - j / 75) for j in range(76)] for i in range(81)]
-    g.grid(Q, M("lacework"), M=m, uv=lace_uv)
+    f, c, at = M("rosewood"), M("fabric"), HM @ FL @ m
+    g = Geo()
+    P, t = bend([(-.202, 0), (-.225, .536), (.196, .503), (.243, 0)], (.074, .072))
+    way = lambda *k: np.convolve(np.pad(np.interp(t, [q for q, _ in k], [v for _, v in k]), 12, "edge"), np.ones(25) / 25, "valid")
+    P[:, 1] -= .0045 * np.sin(np.pi * np.clip((P[:, 0] + .19) / .32, 0, 1)) ** 2 * (P[:, 1] > .45)      # the arm dips a little under the hand
+    foot = np.clip(np.minimum(t, 1 - t) * len(t) / 1.5, 0, 1)
+    wide = way((0, .035), (.28, .052), (.37, .060), (.48, .060), (.62, .048), (.70, .040), (1, .033)) - .005 * (1 - foot)
+    thick = way((0, .029), (.30, .046), (.39, .046), (.50, .038), (.62, .031), (.70, .033), (1, .027)) - .005 * (1 - foot)
+    for i, sx in enumerate((-1, 1)):
+        stave(g, M("rosewood_mould"), sx * .3140, P, wide, thick, lot=i + 1)
+        g.box((sx * .3140, .011, .234), (.024, .424, .046), f, bev=.005, seg=3)      # seat rail, let into both legs
+    g.box((0, -.208, .2337), (.604, .036, .0594), f, bev=.005, seg=3); g.box((0, .208, .232), (.604, .022, .050), f, bev=.005, seg=3)
+    g.box((0, .002, .2525), (.536, .404, .022), f, bev=.002)      # the deck the squab lies on, let into both cross rails and just inside the piping
+    rake, base = 13.0, (0, .1455, .4765)                      # the back: its own plane, X across, Y up the back, Z out of its front
+    bk = T(*base) @ Rx(90 - rake)
+    g.box((0, .000, -.0505), (.524, .034, .028), f, bk, bev=.005, seg=3); g.box((0, .000, -.0540), (.604, .031, .018), f, bk, bev=.004, seg=3)      # the bar it leans on, shouldered down to pass behind the piping on its way into the arms
+    for sx in (-1, 1):
+        g.box((sx * .205, .142, -.0470), (.034, .315, .021), f, bk, bev=.004, seg=3)
+    marked(g.obj("INT_easychair_frame", coll, at))
+    g = Geo(); g.M = T(0, .0035, 0)
+    strip = seat_squab(g, c, .542, .469, .020, .26355, .4142, .0135, .0110, lambda y: .4260 + .2305 * max(0, .1612 - y), 3)
+    marked(g.obj("INT_easychair_seat", coll, at), strip, g); seat = g
+    g = Geo(); g.M = bk @ T(0, .164, 0)
+    strip = squab(g, c, outline(.546, .392, .024, .076), -.0370, .0290, .0230, .0010, .0065, 8, bed=-.0362)
+    marked(g.obj("INT_easychair_back", coll, at), strip, g); back = g
+    V = np.concatenate(g.v)
+    tree = BVHTree.FromPolygons(V.tolist(), [tuple(q) for q in g.f])
+    Q, k, over, under = antimacassar(tree, w=.400, drop=.142)
+    Q, lace, g = unpierced(clear_of(scalloped(Q, 6, .0090), tree, .0022, 12), tree), M("lacework"), Geo()
+    a, b = Q.shape[:2]
     off = np.array([[np.array(tree.find_nearest(Vector(p))[1]) for p in row] for row in Q])      # away from the chair
-    rim = np.minimum(np.minimum(np.arange(81), 80 - np.arange(81))[:, None], (75 - np.arange(76))[None]).clip(0, 5) / 5
-    g.grid(Q + off * (.0008 + .0007 * (1 - rim))[..., None], M("lacework"), M=m, uv=lace_uv)      # crochet cotton is a millimetre thick, and thicker where the edging was worked: a second face to every thread
-    edge = np.concatenate([Q[0, 8:], Q[1:, -1], Q[-1, -2:7:-1]]) + .0016 * np.concatenate([off[0, 8:], off[1:, -1], off[-1, -2:7:-1]])
-    t_ = np.linspace(0, len(edge) - 1, 3 * len(edge))
-    cord = np.stack([np.interp(t_, range(len(edge)), edge[:, q]) for q in range(3)], -1)
+    hem = np.minimum(np.minimum(np.arange(a), a - 1 - np.arange(a))[:, None], (b - 1 - np.arange(b))[None]).clip(0, 5) / 5
+    for sheet in (Q, Q + off * (.0008 + .0007 * (1 - hem))[..., None]):      # crochet cotton is a millimetre thick, and thicker where the edging was worked: a second face to every thread
+        g.grid(sheet[:, :k + 1], lace, uv=over); g.grid(sheet[:, k:], lace, uv=under)
     n_ = len(g.uv)
-    g.tube(cord, .0011 + .0005 * np.abs(np.sin(t_ * 1.9)), M("lacework"), 6, M=m)      # and the picot round it, loop by loop
+    for path, r_, lift in ((np.concatenate([Q[0, 8:], Q[1:, -1], Q[-1, -2:7:-1]]), .0011, .0016), (Q[1:-1, k], .0007, .0012)):      # the picot round it, loop by loop, and the row of chain stitch the border hangs from
+        o_ = np.concatenate([off[0, 8:], off[1:, -1], off[-1, -2:7:-1]]) if lift > .0014 else off[1:-1, k]
+        t_ = np.linspace(0, len(path) - 1, 3 * len(path))
+        cord = np.stack([np.interp(t_, range(len(path)), (path + lift * o_)[:, q]) for q in range(3)], -1)
+        g.tube(cord, r_ * (1 + .45 * np.abs(np.sin(t_ * 1.9))), lace, 6)
     g.uv[n_:] = [LACE_SOLID] * (len(g.uv) - n_)
-    me = baked("throw_pillows_01", "INT_cushion", only=("pillow02",), mat=M("cushion"))      # a real cushion, scanned with its dents and pulled corners, in his needlecord
-    co = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get("co", co); co = co.reshape(-1, 3)
-    co -= co.mean(0)
-    _, _, ax = np.linalg.svd(co[::7] - co[::7].mean(0), full_matrices=False)      # its own plane: the thin way is up
-    if np.linalg.det(ax) < 0:
-        ax[2] *= -1
-    co = co @ ax.T
-    a_ = math.radians(0)                                      # square to its edges: turn until the outline is tightest
-    a_ = min(np.radians(np.arange(0, 90, 1.0)), key=lambda t: np.ptp(co[:, 0] * math.cos(t) - co[:, 1] * math.sin(t)))
-    co = co @ np.array(((math.cos(a_), math.sin(a_), 0), (-math.sin(a_), math.cos(a_), 0), (0, 0, 1)))
-    co *= .37 / np.ptp(co[:, 0])
-    me.vertices.foreach_set("co", co.astype(np.float32).ravel())
-    li = np.empty(len(me.loops), np.int32); me.loops.foreach_get("vertex_index", li)
-    me.uv_layers.active.uv.foreach_set("vector", co[li, :2].astype(np.float32).ravel()); me.update()
-    inst(me, "INT_cushion", coll, HM @ FL @ m @ T(.105, .050, .600) @ Rz(16) @ Rx(66))
+    g.obj("INT_easychair_lace", coll, at)
+    v_ = [np.concatenate(q.v) for q in (seat, back)]; inv = PILLOW.inverted()
+    tree = BVHTree.FromPolygons([tuple(inv @ Vector(p)) for p in np.concatenate(v_)], [tuple(q) for q in seat.f] + [tuple(i + len(v_[0]) for i in q) for q in back.f])
+
+    def solid(P):
+        near = [tree.find_nearest(Vector(p))[:2] for p in P]
+        return np.array([p for p, _ in near]), np.array([n for _, n in near])
+
+    g = Geo(); corduroy(g, M("cc_throw_pillows_01_0"), .345, .262, 4.5, 4, solid, *(np.array(inv.to_3x3() @ Vector(q)) for q in ((0, .014, -.006), (0, -.016, 0))))
+    g.obj("INT_cushion", coll, at @ PILLOW)
 
 
 def bent_chair(g, m):
@@ -859,7 +1192,7 @@ def window_room(coll):
         table_lamp(g, x + .02, y, h, "shade_silk" if x > 3 else "shade_silk_win")      # the one by the armchair; the one in the window, which the street sees
     sweet = [(.0001, 0)] + [tuple(q) for part in ([(.043, 0), (.0475, .0035), (.0545, .012), (.0580, .022), (.0578, .032), (.0560, .0395)], [(.0565, .0410), (.0560, .0430), (.0500, .0470), (.0400, .0510), (.0290, .0541), (.0180, .0562), (.0095, .0573)], [(.0078, .0582), (.0078, .0598), (.0098, .0630), (.0102, .0660), (.0084, .0688), (.0045, .0700), (.0002, .0702)]) for q in sp(part, 6)]
     g.lathe(sweet, M("porcelain_c"), 96, T(3.74, .62, .56))      # sweet bowl: belly, lid and knob each turned in one smooth curve, so the edge of the lamp's shadow runs round it unbroken
-    easy_chair(g, coll, T(2.80, .715, 0) @ Rz(194))
+    easy_chair(coll, T(3.100, .6145, 0) @ Rz(180.5))
     prop("chinese_stool", "INT_plant_stool", coll, HM @ FL @ T(4.84, .56, 0) @ Rz(6), h=.34)
     pot(g, 4.84, .56, .34, .150, .23); palm(g, 4.84, .56, .53)
     for i, (dx, dy, a, k) in enumerate(((.07, .02, 20, .30), (-.06, .06, 170, .27), (.0, -.07, 280, .24))):

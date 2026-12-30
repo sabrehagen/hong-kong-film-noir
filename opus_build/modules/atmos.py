@@ -3,11 +3,12 @@ Cycles volumes; nothing is faked in post)."""
 import json, math, random
 import bpy
 import numpy as np
-from core import drive, fluid, world as W
+from core import drive, fluid, kit, water, world as W
 from core.geo import Geo, Rx, Ry, Rz, S, T, key, fcurves
 from mathutils import Matrix, Vector
 from core.mats import M
 from core.nt import NT
+from modules import canopy
 from modules.vehicles import drive_root
 
 SLANT = (.0262, -.0112)                                       # wind: dx, dy per metre fallen; a degree and a half off plumb
@@ -457,6 +458,58 @@ def home_m():
     return frame(Vector((0, 0, 0)), Vector((-W.U[0], -W.U[1], 0)), Vector((-W.V[0], -W.V[1], 0)), Vector((0, 0, 1)))
 
 
+def drips(q, reach=.030):
+    """Where water gathers before it falls from the outlines in q (n x 2, y up): places lower than everything within `reach` along the edge, with the letter over them and air under. A list of (x, y)."""
+    def inside(x, y):
+        n = 0
+        for a in q:
+            b = np.roll(a, -1, 0)
+            n += int(((a[:, 1] > y) != (b[:, 1] > y)).__and__(x < (b[:, 0] - a[:, 0]) * (y - a[:, 1]) / np.where(b[:, 1] == a[:, 1], 1e-9, b[:, 1] - a[:, 1]) + a[:, 0]).sum())
+        return n % 2 == 1
+    out = []
+    for a in q:
+        m = max(1, int(reach / max(1e-6, np.linalg.norm(np.diff(a, axis=0), axis=1).mean())))
+        for i in np.where(a[:, 1] <= np.min([np.roll(a[:, 1], j) for j in range(-m, m + 1)], 0) + 1e-9)[0]:
+            x, y = a[i]
+            if inside(x, y + .006) and not inside(x, y - .006):
+                out.append((float(x), float(y)))
+    return out
+
+
+def on_signs(coll, seed=23):
+    """Rain on the two floating signs of Shot 03 (modules/canopy.py). RAIN_NEON_DRIPS: the drops that hang from the lowest bends of 海鮮酒家 and 押, swollen and not yet let go. RAIN_GOURD: what stands and runs on the enamel of the gourd, under
+    and beside its letter, as RAIN_SEAFOOD does on the hero's: whatever shadow the letter throws, it throws it on wet paint."""
+    r, g = np.random.default_rng(seed), Geo()
+    p, G = canopy.solve(906, 760, 268, 1, 11.9), canopy.GOURD
+    hero = kit.facing(canopy.SEAFOOD["loc"], canopy.SEAFOOD["face"]) @ S(canopy.SEAFOOD["k"])
+    pawn = kit.facing((p[0], p[1], p[2] - G["drop"]), G["face"])
+    for m, k, name, at, z0, z1, share in ((hero, canopy.SEAFOOD["k"], "seafood", (0, 0, 1), *kit.FLOAT["seafood"], .47), (pawn, 1.0, "ngaap", (0, -.03 * G["k"], .96 * G["k"]), *G["proud"], .80)):
+        for x, y in drips([np.array(q) * at[2] + at[:2] for q in kit.spec(name)["tray"]]):
+            if r.random() > share:
+                continue
+            for i in range(1 + (r.random() < .22)):           # here and there a second one beside it, smaller
+                w = r.uniform(.0031, .0040) * (1 - .25 * i) / k
+                h = w * r.uniform(2.6, 3.0)                   # neck, belly, foot: 6 to 12 mm in all
+                z = z0 + .004 + (z1 - z0 - .010) * r.random() ** 3.5      # most of them on the lower lip of the back, the last edge the water comes to and the lowest seen from the street: they hang before the shadow, not before red acrylic
+                g.lathe([(w * .34, -.0012 / k), (w * .42, h * .16), (w * .74, h * .42), (w * .98, h * .66), (w * .92, h * .80), (w * .58, h * .94), (.0001, h)], M("rain_bead"), 10,
+                        m @ T(x + r.uniform(-.004, .004) + i * r.choice((-1, 1)) * .013, y + .0008, z) @ Rx(90))
+    o = g.obj("RAIN_NEON_DRIPS", coll, crease=180); o.visible_shadow = False
+    # --- standing on the gourd: the law of the hero sign, cut to the outline
+    P = np.array(canopy.gourd_line(G["k"])) * 1.0
+    (x0, y0), (x1, y1) = P.min(0), P.max(0)
+    v, f, n = water.rain_mesh(x1 - x0, y1 - y0, "enamel", 31, 0)
+    v = v + ((x0 + x1) / 2, (y0 + y1) / 2, .0065 - water.SURF["enamel"]["z"])
+    Q = np.roll(P, -1, 0)
+    cut = ((P[:, 1] > v[:, 1, None]) != (Q[:, 1] > v[:, 1, None])) & (v[:, 0, None] < (Q[:, 0] - P[:, 0]) * (v[:, 1, None] - P[:, 1]) / np.where(Q[:, 1] == P[:, 1], 1e-9, Q[:, 1] - P[:, 1]) + P[:, 0])
+    ok = cut.sum(1) % 2 == 1
+    drops = len(v) - 25 * n["drops"]                          # a run is cut where the board ends; a drop is there or it is not
+    ok[drops:] = np.repeat(ok[drops:].reshape(-1, 25).all(1), 25)
+    f = [q for q in f if all(ok[i] for i in q)]
+    keep = np.unique(np.concatenate([np.array(q) for q in f])); new = np.full(len(v), -1); new[keep] = np.arange(len(keep))
+    g = Geo(); g.add(v[keep], [tuple(int(new[i]) for i in q) for q in f], M("rain_bead"), None, True)
+    o = g.obj("RAIN_GOURD", coll, pawn, crease=180); o.visible_shadow = False
+
+
 def build(coll):
     streaks("RAIN_near", coll, 39150, ((-7.5, 9), (-.5, 9.5)), 1, .00039, .00070)
     streaks("RAIN_mid", coll, 124000, ((-13, 24), (3, 13.6)), 2, .00078, .00133)
@@ -467,6 +520,7 @@ def build(coll):
     streaks("RAIN_alley", coll, 9000, ((-2.8, .25), (13.7, 31)), 7, .0011, .0019)      # it rains between the houses too: depth for the slot of sky the look-up reads
     streaks("RAIN_veil", coll, 20000, ((-2.4, 2.4), (.9, 3.2)), 8, .0008, .0013)      # a thin veil through that curtain: one looks out of the hall through rain, not past it
     sky_rain(coll)
+    on_signs(coll)
     splashes(coll)
     steam(coll)
     cx, cy = W.CART_N                                         # thin residual vapour round the simulated plumes

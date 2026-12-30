@@ -240,8 +240,8 @@ def plan():
         if f + 1 >= Q["sit"][0] + 2:
             return seat_foot(side, "back")
         lat, stag, toe = LATERAL * side, 0.0, (-4 if side > 0 else 6)
-        if k0 - 14 <= f <= k1:                                # relaxed uneven stance at the kerb, toes well out, as in Gold Shot 02 (the last of the boot itself curves a few degrees in)
-            lat, stag, toe = (.115, .045, -14) if side > 0 else (-.135, -.045, 12)
+        if k0 - 14 <= f <= k1:                                # relaxed uneven stance at the kerb, feet as far apart as in Gold Shot 02 and toes a little out (the last of the boot itself curves a few degrees in)
+            lat, stag, toe = (.150, .045, -12.0) if side > 0 else (-.188, -.045, 10.5)
         h, toe = hs[f], math.radians(toe)
         return bx[f] + math.sin(h) * lat + math.cos(h) * stag, by[f] - math.cos(h) * lat + math.sin(h) * stag, h + toe
 

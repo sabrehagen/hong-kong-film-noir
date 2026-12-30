@@ -9,7 +9,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 from core import paths, water, world as W
 from core.geo import Geo, T, Rz, S, frame
-from core.kit import Parts, cable, channel_letters, place, regas, sign, spec, truss
+from core.kit import Parts, cable, channel_letters, facing, letter_backs, place, regas, sign, spec, truss
 from core.mats import M
 
 SEAFOOD = dict(loc=(2.25, 12.20, 4.36), face=-113.0, k=.87)
@@ -35,8 +35,15 @@ def ring(r, n=48):
     return [(r * math.cos(a), r * math.sin(a)) for a in np.linspace(0, 2 * math.pi, n, endpoint=False)]
 
 
-def ngaap_tubes(g, x, y, k, slim=False):
-    channel_letters(g, "ngaap", -.002, .040, k, (x, y), slim=slim)
+GOURD = dict(k=.86, drop=1.68, face=-96, proud=(.043, .093))      # the one under the coin of Shot 03: size, how far its middle hangs below that of the coin, heading, back and face of its floating letter
+
+
+def ngaap_tubes(g, x, y, k, slim=False, proud=(0, .040)):
+    """押. `proud`: (back, face) of the letter over the board; with a back above 0 it floats, as on the hero sign (core/kit.py)."""
+    lift, d = proud
+    channel_letters(g, "ngaap", -.002, d, k, (x, y), slim=slim, lift=lift)
+    if lift:
+        letter_backs(g, "ngaap", -.002, lift, .006, k, (x, y))
 
 
 COIN_Y, HOLE, FIELD = -.34, .102, .362                       # cash coin on the big one: middle, half its square hole, radius of its lettered field
@@ -130,20 +137,24 @@ def inset(P, d, flat=9):
     return [tuple(q) for q in P + n / np.linalg.norm(n, axis=1, keepdims=True) * d]
 
 
-def gourd(k=1.0, tube_mat="neon_green_gourd", slim=False, glass=1.0):
-    """押 inside the pawnbroker's gourd: green double border on a dark board. `tube_mat`: regas() (core/kit.py) knows both greens. `slim`: see channel_letters.
-    `glass`: thickness of the green tubes over the 23 mm they are everywhere else; their backs keep the same distance from the board."""
-    g = Geo()
+def gourd_line(k):
+    """Outline of the gourd, counter-clockwise."""
     out = [(0, .86), (.12, .825), (.172, .72), (.138, .605), (.108, .545), (.155, .500), (.29, .488), (.43, .515), (.56, .505), (.66, .425), (.700, .30), (.665, .165), (.585, .075), (.555, -.04), (.585, -.18), (.57, -.35), (.48, -.53), (.31, -.67), (.14, -.735), (0, -.75)]      # stopper, two round shoulders, a waist, the belly
     P = smooth([(x * k, y * k) for x, y in out] + [(-x * k, y * k) for x, y in out[::-1][1:-1]], 6)
     A = sum(P[i][0] * P[(i + 1) % len(P)][1] - P[(i + 1) % len(P)][0] * P[i][1] for i in range(len(P)))
-    P = P if A > 0 else P[::-1]
+    return P if A > 0 else P[::-1]
+
+
+def gourd(k=1.0, tube_mat="neon_green_gourd", slim=False, glass=1.0, proud=(0, .040)):
+    """押 inside the pawnbroker's gourd: green double border on a dark board. `tube_mat`: regas() (core/kit.py) knows both greens. `slim`: see channel_letters; `proud`: see ngaap_tubes.
+    `glass`: thickness of the green tubes over the 23 mm they are everywhere else; their backs keep the same distance from the board."""
+    g, P = Geo(), gourd_line(k)
     big = [(x * 1.07, y * 1.06) for x, y in P]
     g.prism(big, .16, M("steel_case"), T(0, 0, -.16))
     g.prism([(x * 1.03, y * 1.03) for x, y in P], .006, M("board_paint"))
     for q in (P, inset(P, .048 * k)):                         # .92 of the outline: one glass inside the other
         g.tube([(x, y, .055 - .0115 * (1 - glass)) for x, y in q], .0115 * glass, M(tube_mat), 10, closed=True)
-    ngaap_tubes(g, 0, -.03 * k, .96 * k, slim)
+    ngaap_tubes(g, 0, -.03 * k, .96 * k, slim, proud)
     return g
 
 
@@ -237,6 +248,22 @@ def crosses(a, b, pad=10, sag=0.0):
     return False
 
 
+def shades(a, b, sag):
+    """Does a cable from a to b, close by, draw its own shadow over the letters of the hero sign? There shall be no line there but theirs."""
+    from core.rig import LIGHTS
+    lamp = Vector(next(l[2] for l in LIGHTS if l[0] == "sign_key"))
+    m, k = facing(SEAFOOD["loc"], SEAFOOD["face"]).inverted(), SEAFOOD["k"]
+    o = m @ lamp
+    for t in np.linspace(0, 1, 160):
+        p = m @ Vector([p_ + (q - p_) * t - (sag * 4 * t * (1 - t) if i == 2 else 0) for i, (p_, q) in enumerate(zip(a, b))])
+        if 0 < p.z < 1.5:
+            f = o.z / (o.z - p.z)
+            x, y = o.x + (p.x - o.x) * f, o.y + (p.y - o.y) * f
+            if abs(x) < 2.16 * k and -.42 * k < y < .78 * k:
+                return True
+    return False
+
+
 def solve(frame_no, px, py, axis, v):
     return W.unproject(frame_no, px, py, axis, v)[0]
 
@@ -260,8 +287,8 @@ def build(coll):
     hang(coll, "ice_l", me("ice_l", .28), (-4.45, 12.5, 6.68), -68, YF, 1.75, 1.0)      # above the Shot 01/04 frame line
     p = solve(906, 760, 268, 1, 11.9)
     lettered(hang(coll, "pawn_coin", coin().mesh("pawn_coin", 35), p, -92, YF, 1.5, 1.5), 1.4, 1.4)
-    q = (p[0], p[1], p[2] - 1.68)
-    lettered(place(gourd(.86, glass=.84).mesh("pawn_gourd", 35), "SIGN_pawn_gourd", coll, q, -96), 1.2, 1.3)      # a finer stroke than the other two gourds: beside the coin the full tube bled into one fat green band
+    q = (p[0], p[1], p[2] - GOURD["drop"])
+    lettered(place(gourd(GOURD["k"], glass=.84, proud=GOURD["proud"]).mesh("pawn_gourd", 35), "SIGN_pawn_gourd", coll, q, GOURD["face"]), 1.2, 1.3)      # a finer stroke than the other two gourds: beside the coin the full tube bled into one fat green band
     g = Geo()
     for sx in (-.3, .3):
         g.cyl((p[0] + sx, p[1] + .1, p[2] - .6), (p[0] + sx, p[1] + .1, p[2] - 1.3), .012, M("steel_dark"), 6)
@@ -351,7 +378,7 @@ def build(coll):
         a = (x, YF - r.uniform(.1, 1.8), z)
         b = (x + r.uniform(-5, 5), YF - r.uniform(.1, 1.8), z + r.uniform(-1.4, 1.4))
         sag, thick = r.uniform(.1, .8), r.choice((.007, .010, .014))
-        if not crosses(a, b, sag=sag):                       # none of them slices across a sign
+        if not crosses(a, b, sag=sag) and not shades(a, b, sag):      # none of them slices across a sign, nor through the light that lies on the hero's
             cable(g, a, b, sag, thick)
     for i in range(16):                                      # across the road
         x, z = r.uniform(-7, 40), r.uniform(8.0, 13)
