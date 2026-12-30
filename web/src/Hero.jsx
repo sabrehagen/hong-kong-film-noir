@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react'
 import { ArrowLeft, ArrowRight, Maximize, Columns2, Aperture } from 'lucide-react'
-import { shots, pad, media } from './story'
+import { chapters, shots, pad, media } from './story'
 
 export function Strip({ images, active, select }) {
   const ref = useRef()
@@ -39,7 +39,7 @@ export const details = [
   'Watch the diffused red and green light through the pebbled, wired glass at the end of the hall.',
   'Compare the light from the wet street with the narrow band of warm light inside the doorway.',
 ]
-export default function Hero({ archive, active, select, enlarge, blocked, evolve, find }) {
+export default function Hero({ archive, active, select, enlarge, blocked, evolve, find, latest, showProcess }) {
   const step = (d) => select((active + d + 10) % 10)
   useEffect(() => {
     function key(e) {
@@ -51,6 +51,7 @@ export default function Hero({ archive, active, select, enlarge, blocked, evolve
     return () => window.removeEventListener('keydown', key)
   })
   const first = active < 6 ? 0 : 3
+  const { visual, technical } = chapters[latest.r]
   const refs = archive.refs.map((s, i) => ({ ...s, title: shots[i] + ' · Generated reference' }))
   return (
     <>
@@ -66,7 +67,7 @@ export default function Hero({ archive, active, select, enlarge, blocked, evolve
           <div className="hero-caption">
             <small>
               <i />
-              Hero shot {pad(active + 1)} <b>/</b> {active < 6 ? 'Exterior' : 'Interior'}
+              Hero Shot {pad(active + 1)} <b>/</b> {active < 6 ? 'Exterior' : 'Interior'}
             </small>
             <h1>{shots[active]}</h1>
             <p>
@@ -113,6 +114,9 @@ export default function Hero({ archive, active, select, enlarge, blocked, evolve
           what still looked artificial. Those observations became the brief for the next round. The aim
           was photographic realism, even when the framing changed.
         </p>
+        <button className="origin" onClick={showProcess}>
+          Read the original prompts <ArrowRight size={16} />
+        </button>
         <div className="grid">
           {[
             [first, 'Build the shot', details[active]],
@@ -122,9 +126,9 @@ export default function Hero({ archive, active, select, enlarge, blocked, evolve
               'Reviewers checked the Blender render against the reference at full size. In Round 08, stricter judges rescored the same images from 8.78 to 7.73. The work hadn’t changed, but the standard had.',
             ],
             [
-              19,
+              latest.r,
               'Revise and repeat',
-              'The builder changed the models, materials and lighting, then rendered again. By Round 19 the panel rated visual realism 9.04 and technical quality 9.57 out of 10. Both had a target of 9.50.',
+              `The builder changed the models, materials and lighting, then rendered again. In Round ${pad(latest.r)} the panel rated visual realism ${visual.toFixed(2)} and technical quality ${technical.toFixed(2)} out of 10. Both had a target of 9.50.`,
             ],
           ].map(([r, title, body]) => (
             <button key={r} onClick={() => evolve(r)} className="chapter">

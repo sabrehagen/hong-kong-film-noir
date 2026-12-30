@@ -140,9 +140,10 @@ nav {
   display: flex;
   align-items: stretch;
   height: 100%;
-  gap: clamp(20px, 2.6vw, 50px);
+  gap: clamp(18px, 2.1vw, 44px);
 }
 nav button {
+  white-space: nowrap;
   font-weight: 550;
   font-size: 15px;
   color: #b7b1a9;
@@ -516,7 +517,7 @@ article > h2 {
   gap: clamp(26px, 2.8vw, 60px);
   padding: 34px 0 64px;
 }
-aside {
+.workspace > aside {
   border-left: 1px solid var(--edge);
   padding-left: clamp(22px, 2.25vw, 45px);
 }
@@ -636,12 +637,6 @@ article .quick {
   font-size: 12px;
   color: var(--red);
   margin-bottom: 9px;
-}
-.voice .cover {
-  display: grid;
-  place-items: center;
-  color: var(--red);
-  background: linear-gradient(45deg, #291916, #49241d);
 }
 .wave {
   height: 72%;
@@ -1042,6 +1037,14 @@ article > .watch {
     linear-gradient(90deg, #100d0bba, #0c0a0773 41%, transparent 70%),
     linear-gradient(0deg, #0b0908e6, transparent 42%);
 }
+@media (max-width: 1280px) {
+  nav {
+    gap: 18px;
+  }
+  nav button {
+    font-size: 14px;
+  }
+}
 @media (max-width: 1160px) {
   .workspace {
     grid-template-columns: minmax(0, 1fr) 286px;
@@ -1088,6 +1091,14 @@ article > .watch {
     mask-image: none;
   }
 }
+@media (max-width: 1110px) {
+  nav {
+    gap: 14px;
+  }
+  nav button {
+    font-size: 13px;
+  }
+}
 @media (max-width: 990px) {
   :root {
     --gutter: 25px;
@@ -1095,12 +1106,6 @@ article > .watch {
   }
   .bar .watch {
     padding: 8px 10px;
-    font-size: 13px;
-  }
-  nav {
-    gap: 17px;
-  }
-  nav button {
     font-size: 13px;
   }
   .brand {
@@ -1139,7 +1144,7 @@ article > .watch {
     display: block;
     padding-top: 24px;
   }
-  aside {
+  .workspace > aside {
     border-left: 0;
     padding: 24px 0 0;
     display: grid;
@@ -1168,11 +1173,7 @@ article > .watch {
     display: none;
   }
 }
-@media (max-width: 760px) {
-  :root {
-    --gutter: 19px;
-    --bar: 64px;
-  }
+@media (max-width: 1050px) {
   .bar {
     height: auto;
     flex-wrap: wrap;
@@ -1186,7 +1187,13 @@ article > .watch {
     gap: 4px;
   }
   nav button {
-    font-size: clamp(11px, 3.35vw, 14px);
+    font-size: clamp(12px, 2.5vw, 14px);
+  }
+}
+@media (max-width: 760px) {
+  :root {
+    --gutter: 19px;
+    --bar: 64px;
   }
   .brand {
     font-size: 23px;
@@ -1339,7 +1346,7 @@ article > .watch {
     font-size: 10px;
     margin: 13px 0;
   }
-  aside {
+  .workspace > aside {
     display: block;
   }
   .expanded {
@@ -1429,12 +1436,35 @@ article > .watch {
     gap: 4px;
   }
 }
-@media (max-width: 360px) {
+@media (max-width: 610px) {
+  nav {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0;
+    height: auto;
+    padding-top: 6px;
+  }
+  nav button {
+    flex-basis: 25%;
+    height: 38px;
+    font-size: clamp(12px, 3.4vw, 14px);
+  }
+}
+@media (max-width: 365px) {
   :root {
     --gutter: 12px;
   }
   .brand {
     font-size: 20px;
+  }
+  .brand img {
+    width: 34px;
+  }
+  .brand small {
+    letter-spacing: 0.2em;
+  }
+  .bar .watch {
+    padding-inline: 7px;
   }
   .bar .watch,
   .actions button {

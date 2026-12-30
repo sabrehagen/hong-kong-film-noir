@@ -220,7 +220,6 @@ export default function Compare({
                   {valid.map((n) => (
                     <option key={n} value={n}>
                       Round {pad(n)}
-                      {n === 20 ? ' · 480p proof' : ''}
                     </option>
                   ))}
                 </select>

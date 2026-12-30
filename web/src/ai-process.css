@@ -1,0 +1,225 @@
+.ai-process {
+  max-width: 1440px;
+  margin-inline: auto;
+}
+.process-intro,
+.exchange {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: clamp(36px, 5vw, 90px);
+}
+.process-intro {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  margin-bottom: 38px;
+}
+.exchange,
+.starter-brief {
+  border-top: 1px solid var(--edge);
+  padding-block: clamp(36px, 4vw, 65px);
+}
+.exchange {
+  align-items: start;
+  row-gap: 0;
+  grid-template-rows: auto 1fr;
+}
+.exchange small b {
+  color: var(--paper);
+  font-weight: inherit;
+  border-right: 1px solid #635a54;
+  padding-right: 12px;
+  margin-right: 2px;
+}
+.ai-process h2 {
+  font-size: clamp(31px, 3vw, 48px);
+  text-wrap: balance;
+  margin: 15px 0 20px;
+}
+.exchange blockquote {
+  color: var(--paper);
+  margin: 0 0 20px;
+  padding: 1px 0 1px 18px;
+  border-left: 2px solid var(--teal);
+  font: italic 420 clamp(21px, 1.55vw, 25px)/1.35 var(--serif);
+}
+.exchange p {
+  font-size: 16px;
+}
+.exchange p + p {
+  margin-top: 13px;
+}
+.exchange p a {
+  display: inline;
+  color: var(--paper);
+}
+.process-link,
+.exchange summary {
+  color: var(--teal);
+  font-size: 14px;
+  font-weight: 550;
+}
+.process-link {
+  margin-top: 18px;
+}
+.exchange a:hover,
+.process-link:hover,
+.exchange summary:hover {
+  color: white;
+}
+.exchange details {
+  margin-top: 20px;
+  border-block: 1px solid var(--edge);
+}
+.exchange details + details {
+  margin: 0;
+  border-top: 0;
+}
+.exchange summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  padding: 12px 0;
+  list-style: none;
+}
+.exchange summary::-webkit-details-marker {
+  display: none;
+}
+.exchange details[open] svg {
+  transform: rotate(180deg);
+}
+.exchange details p,
+.starter-brief > div p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--paper);
+  font-size: 15px;
+}
+.exchange details p {
+  padding: 0 0 22px;
+}
+.exchange figure {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  margin: 0;
+  position: sticky;
+  top: 24px;
+}
+.process-views {
+  display: flex;
+  gap: clamp(14px, 1.6vw, 28px);
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--edge);
+  margin-bottom: 16px;
+}
+.process-views button {
+  color: var(--muted);
+  padding: 7px 0 12px;
+  font-weight: 550;
+  font-size: 14px;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+.process-views button:hover,
+.process-views button[aria-pressed='true'] {
+  color: var(--paper);
+  border-color: var(--red);
+}
+.process-sheet,
+.process-still {
+  display: grid;
+  border-radius: 4px;
+  background: #080706;
+}
+.process-sheet {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+}
+.exchange figure button:has(img) {
+  position: relative;
+  display: block;
+  border-radius: 4px;
+  overflow: hidden;
+  cursor: zoom-in;
+}
+.exchange figure img {
+  aspect-ratio: auto 16/9;
+  max-height: 62vh;
+  object-fit: contain;
+}
+.exchange figure button svg {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  background: #100f0ee0;
+  color: white;
+  box-sizing: content-box;
+  padding: 9px;
+  border-radius: 4px;
+}
+.exchange figure button:hover svg {
+  background: var(--red);
+}
+.exchange figcaption {
+  margin-top: 14px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.starter-brief {
+  max-width: 860px;
+  margin-inline: auto;
+  padding-bottom: 0;
+}
+.starter-brief h2 {
+  scroll-margin-top: 68px;
+}
+.starter-brief > div {
+  background: #1b1917;
+  margin-top: 22px;
+  padding: clamp(20px, 3vw, 42px);
+  border: 1px solid var(--edge);
+  border-radius: 5px;
+}
+.starter-brief button {
+  margin-top: 24px;
+}
+.starter-brief span {
+  margin-left: 14px;
+  color: var(--teal);
+}
+@media (max-width: 920px) {
+  .process-intro,
+  .exchange {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+  .process-intro button {
+    justify-self: start;
+  }
+  .exchange blockquote {
+    margin-bottom: 0;
+  }
+  .exchange figure {
+    grid-area: auto;
+    position: static;
+  }
+  .exchange p {
+    font-size: 15px;
+  }
+}
+@media (max-width: 500px) {
+  .ai-process small {
+    font-size: 10px;
+    letter-spacing: 0.08em;
+  }
+  .process-views {
+    gap: 12px;
+  }
+  .process-views button {
+    font-size: 13px;
+  }
+  .process-sheet button svg {
+    display: none;
+  }
+}

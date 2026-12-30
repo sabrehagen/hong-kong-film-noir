@@ -77,8 +77,6 @@
     "early-7.jpg": "docs/rounds/neon-v2/r4_contact_sheet.jpg",
     "early-8.jpg": "docs/rounds/neon-v2/r5_astra_contact_sheet.jpg",
     "early-9.jpg": "docs/rounds/neon-v2/r8_contact_sheet.jpg",
-    "judge_loop-dark.svg": "docs/diagrams/judge_loop-dark.svg",
-    "pipeline-dark.svg": "docs/diagrams/pipeline-dark.svg",
     "r0-contact_sheet.jpg": "docs/rounds/opus-r0/contact_sheet.jpg",
     "r0-proof_seafood_rear.jpg": "docs/rounds/opus-r0/proof_seafood_rear.jpg",
     "r1-contact_sheet.jpg": "docs/rounds/opus-r1/contact_sheet.jpg",
@@ -228,7 +226,6 @@
     "r9-interior_contact_sheet.jpg": "docs/rounds/opus-r9/interior_contact_sheet.jpg",
     "r9-proof_seafood_rear.jpg": "docs/rounds/opus-r9/proof_seafood_rear.jpg",
     "r9-surface_crops_1to1.jpg": "docs/rounds/opus-r9/surface_crops_1to1.jpg",
-    "rebuild_matrix-dark.svg": "docs/diagrams/rebuild_matrix-dark.svg",
     "ref-0.png": "docs/references/hk_v2/01_hk_v2_doorway_reveal.png",
     "ref-1.png": "docs/references/hk_v2/02_hk_v2_pavement_shoes.png",
     "ref-2.png": "docs/references/hk_v2/03_hk_v2_overhead_canopy.png",
@@ -238,9 +235,6 @@
     "ref-6.png": "docs/references/hk_interior_v1/01_interior_living_seated.png",
     "ref-7.png": "docs/references/hk_interior_v1/02_interior_living_kitchenette.png",
     "ref-8.png": "docs/references/hk_interior_v1/03_interior_hallway_to_door.png",
-    "ref-9.png": "docs/references/hk_interior_v1/04_interior_doorway_threshold.png",
-    "round_time-dark.svg": "docs/diagrams/round_time-dark.svg",
-    "scorecard_r19-dark.svg": "docs/diagrams/scorecard_r19-dark.svg",
-    "scores-dark.svg": "docs/diagrams/scores-dark.svg"
+    "ref-9.png": "docs/references/hk_interior_v1/04_interior_doorway_threshold.png"
   }
 }

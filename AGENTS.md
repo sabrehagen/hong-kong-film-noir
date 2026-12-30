@@ -1,5 +1,13 @@
 # Hong Kong Film Noir — Repository Instructions (`AGENTS.md`)
 
+## Glossary review at the end of every hill-climbing round
+
+After judging and feedback, **before finishing each hill-climbing round**, run the [glossary review](docs/GLOSSARY.md) with **GPT-6.3-Astra at extra high reasoning** (`gpt-6.3-astra`, `xhigh`). Do this for every round, including rounds with no score improvement, without waiting for a separate glossary request.
+
+- Inventory **all project threads and descendants** with `t3_thread_list` (`includeSubagents: true`, active and archived, all pages). Include forks, nested and read-only subagents, earlier attempts and parallel work. Use the [collector](scripts/glossary-review.mjs) and [per-thread ledger](docs/glossary-sources.json) to read every new message, including design briefs and reviews. Start new and retry sources at `-1`. Reread all histories from `-1` when the method changes or a missed category surfaces. Check scene comments and docstrings too. Repeat discovery before finishing.
+- Review compound descriptions and open leads. Add verified terms, aliases and examples to the website. Classify each term in the [taxonomy](web/src/taxonomyData.js) and check its related terms. Prefer the earliest message that shows the term’s meaning in context. Preserve a clearer existing example over a routine status update.
+- Test the changes and include them with the updated ledger in the round PR. Report coverage and gaps even when no terms were added. Only advance through messages actually reviewed. If a source is unavailable, record the gap for the next pass and keep its last confirmed position.
+
 ## GPU Priority & Zero-Contention Policy (Mandatory)
 
 Rendering in this repository has **unconditional owner authorization** to use **both RTX 4090 GPUs (`0,1`) immediately** and evict any competing GPU workloads for the duration of the render.
@@ -64,6 +72,23 @@ Always release the `llmctl` reservation as soon as rendering finishes (before CP
 
 ---
 
+## Save evidence for the website during production
+
+Every agent working on a visual or sound decision must preserve the useful evidence **before cleaning up scratch files or replacing an earlier attempt**. Save each materially different iteration under a distinct name, including measurements, overlays, reference comparisons, intermediate and rejected attempts, and the final check. Pass the originals to the archivist before files are reused. Record the source thread, position, version, what each panel or colour means and any publication limits. For Side Quest A/B comparisons, place the panels edge to edge without a divider. Use the caption to identify A on the left and B on the right, or the top and bottom for a stacked pair. Keep private or unverified material out of public folders. See [how to select pictures](docs/WEBSITE.md#select-the-pictures).
+
+## Update the production website at the end of every round
+
+After judging and filmmaker feedback, **before closing each hill-climbing round**, use **GPT-6.3-Astra with extra high reasoning** (`gpt-6.3-astra`, `xhigh`) to follow the [website update guide](docs/WEBSITE.md). Run it alongside the glossary and taxonomy review, even when scores are unchanged. Use the same guide for an on-demand site refresh.
+
+- Read the [shared checkpoints](docs/glossary-sources.json) and [glossary procedure](docs/GLOSSARY.md#where-to-resume) before changing them. Include the [website catch-up and open work](docs/WEBSITE.md#where-to-resume), later replies and relevant separate threads. A glossary-only pass can leave stories outstanding.
+- Trace each human observation through the experiments, reviews and subsequent corrections. Update **Side Quests**, round notes, comparisons and affected media or process pages. Keep unconfirmed studies distinct from archived renders.
+- For each new or revised quest, open the originating threads and their working and review threads. Collect the majority of distinct, relevant, publishable iterations, up to eight featured studies per quest. Check image content for repeats across threads, including renamed, resized and re-encoded versions. Keep subtle but meaningful changes and explain what changed. **Publish the sequence with the story** using [the picture guide](docs/WEBSITE.md#select-the-pictures). Show the filmmaker’s decision even when it reverses an automated review. Document missing evidence and follow it up.
+- Choose the **Side Quest cover** separately from the gallery order. Prefer the latest relevant image in the thread. If an earlier view makes the decision clearer at thumbnail size, choose it and record why. Revisit the choice on each update and respect the filmmaker’s editorial removals.
+- Refresh **current illustrations** with the latest scored hill-climb result for each matching shot. Archive the stills, metrics, rear sign proof and scorecard, then add the verified scores to the round journal. Check Glossary and Taxonomy headers, full-size views, the final Hero milestone, both sides of the restaurant sign and the judging diagrams in local and Pages builds. Keep historical examples, dated tests and reference images tied to their own versions. See [how the site chooses current images](docs/WEBSITE.md#refresh-current-images).
+- Test both the stories and their links. Include the update, source ranges, remaining work and test results in the round PR. Advance the shared position only through completed reviews. Preserve any gaps for the next pass.
+
+---
+
 ## Render Mode & `--gate` Execution Policy (Mandatory)
 
 - **Default to `--fast` for hill-climbing rounds:** Standard visual hill-climbing iterations (`Opus-R21+`) MUST run `opus_build/render/final.sh <round> --fast` (10 native 1080p hero stills + overlapped CPU metering + 24-slice 1,800-frame CPU geometry/collision audit).
@@ -83,10 +108,34 @@ Every hill-climbing round PR (`Opus-R<N>`) and every PR that adds a binary, vide
 
 - **Generate the latest theme-aware dashboard PNGs:** Produce `docs/diagrams/scorecard_r<N>-dark.png`, `docs/diagrams/scorecard_r<N>-light.png`, and `docs/diagrams/scorecard_r<N>.html` matching the R16–R18 dashboard layout (4 KPI cards, Calibrated 3-Family Panel Trajectory chart through `R<N>`, and Per-Shot 3-Family Panel Breakdown with progress bars).
 - **Always embed in the PR:** Every hill-climbing PR description MUST include the `<picture>` scorecard graphic near the top of the PR body alongside the full Visual Inspection Gallery (exterior & interior contact sheets, **front** views `f0906_dev.jpg` / `f0540_dev.jpg` and rear opacity proof `proof_seafood_rear.jpg` of `海鮮酒家 / JENEY LOBSTER SEAFOOD`, round-specific spotlights, 1:1 surface crops, and Optics A/B). Verify `HTTP 200` on every raw GitHub image URL before or immediately after opening the PR.
-- **Always update `README.md`:** In the same PR, update the `<picture>` scorecard block near the top of `README.md` to reference the latest `docs/diagrams/scorecard_r<N>-dark.png` and `docs/diagrams/scorecard_r<N>-light.png` (along with the hero still, latest round summary, judge table, and Watch It release table).
+- **Always update `README.md`:** In the same PR, update the `<picture>` scorecard block near the top of `README.md` to reference the latest `docs/diagrams/scorecard_r<N>-dark.png` and `docs/diagrams/scorecard_r<N>-light.png` (along with the hero still and its brief plain caption, round count, judge score table, and Watch It release table — strictly following the `README.md` Editorial & Tone Policy below).
 
 ### 2. Full Published GitHub Releases for Added Assets (Never Pre-Release or Draft)
 
 - **Release every added binary / media / render asset:** Whenever a round or PR produces or adds a non-git binary or media asset (full 60 s films, `--gate` 1,800-frame motion proof clips such as `film_motion.mp4` / `doorway_motion.mp4` / `lookdown_motion.mp4`, preview/motion test videos, rendered audio/voiceover packs, or large binary scene assets), create a GitHub Release attaching those assets during the PR merge flow or immediately post-PR.
 - **MUST be a full published release:** **NEVER** create releases as pre-releases or drafts (`draft: false`, `prerelease: false`, `make_latest: "true"` in the GitHub API; never pass `--prerelease` or `--draft` to `gh release create`, and pass `--latest`). Pre-releases are hidden from the repository's main Releases badge and `/releases/latest`.
 - **Post-publish verification & docs sync:** After creating the release, confirm via the GitHub Releases API that `draft == false`, `prerelease == false`, all asset download URLs are live, and the release is linked in both `README.md` (`## Watch it`) and `docs/HISTORY.md` (`## Video releases`).
+
+### 3. `README.md` Editorial & Tone Policy (Mandatory)
+
+`README.md` is a **high-level, conversational front page for general human readers** — NOT an engineering changelog or AI telemetry dump. Every agent (including round Archivists) editing `README.md` MUST obey these rules:
+
+- **Plain, brief, conversational prose:** Write short, natural sentences anyone can read effortlessly. Keep explanatory bullet points to a crisp bold lead-in followed by **one plain conversational sentence** (never multi-clause technical paragraphs).
+- **NEVER add verbose round summaries or inline jargon dumps to `README.md`:** Do **not** add `"As of Opus-R<N> (...)"` narrative paragraphs, and do **not** stuff commit SHAs, sample counts (`768 spp`), environment/worker flags (`BUILD_WORKERS=12`, `exposure_metered_on = CPU`), internal function/file names (`policy_digest()`, `presharp_micro.json`, `patches.py`), raw gate measurements (`road 540 = 16.28`, `door glass 90/76/...`), object/material tallies, or per-round changelogs into `README.md` prose, captions, or existing bullets.
+- **Keep existing explanatory sections clean across rounds:** When archiving a new round, update **only** the hero image (keeping its caption to one short plain line like `Frame 540 of 1,800 from the latest round (R<N>), looking out from the doorway of apartment 408.`), the `<picture>` scorecard graphic, the round count, the compact judge score table, and the Watch It release table (if a release was published). Never bolt round-specific metrics onto `"A few decisions shape everything else:"` or other overview bullets.
+- **Put detailed engineering metrics in the right files:** Full round summaries, commit SHAs, audit/gate tables, per-shot notes, and code-level changelogs belong in `docs/HISTORY.md`, `docs/ARCHITECTURE.md`, `docs/prs/`, and the GitHub PR description — never `README.md`.
+
+### 4. Round Archivist & PR Body Authorship (Mandatory)
+
+- **Write every PR body with `GPT-6.3-Astra` on `high`:** When archiving a hill-climbing round (`Opus-R<N>`) or preparing a round pull request, the round Archivist/coordinator MUST delegate drafting the PR body (both the GitHub PR description and its archived copy in `docs/prs/`) — as well as any human-facing `README.md` prose edits — to a **`GPT-6.3-Astra` subagent on `high` reasoning effort** (`providerInstanceId: "codex"`, `model: "gpt-6.3-astra"`, `options: {"reasoningEffort": "high"}`).
+- **Brief Astra High with tone + required assets:** Supply the verified round scores, visual gallery image URLs, and concise bullet facts, and instruct Astra High to write clear, conversational, human-readable prose (no bloated AI jargon walls) while embedding the mandatory `<picture>` scorecard graphic, full Visual Inspection Gallery (all raw GitHub URLs verified `HTTP 200`), judge/Blind A-B summary table, and verification highlights.
+
+---
+
+## Repository Skills
+
+Shared project skills are version-controlled directly in this repository under **`.agents/skills/`** (and symlinked at **`.claude/skills/`** for Claude Code auto-discovery; `CLAUDE.md` imports this file via `@AGENTS.md`):
+
+- **`visual-project-kickoff`:** [`.agents/skills/visual-project-kickoff/SKILL.md`](.agents/skills/visual-project-kickoff/SKILL.md) — Structured 4-round kickoff interview, deterministic project scaffolder (`scripts/init_project.py` generating `CONTRACT.md`, `core/world.py`, `fidelity/locks.{md,json}`, `fidelity/{fidelity.yaml,pairs.json,ledger.jsonl}`, and `docs/references/GOLD_BRIEF.md`), and Step 2 `GPT-6.3-Astra` Gold Reference handoff straight into `visual-hill-climb`.
+- **`visual-hill-climb`:** [`.agents/skills/visual-hill-climb/SKILL.md`](.agents/skills/visual-hill-climb/SKILL.md) — Mandatory dual-lens (`Lens F` telemetry-free Form & Real-World Plausibility + `Lens P` Photometry) evaluation, digest-cached hero-asset and preview gates, adversarial cross-review, preservation-contracted implementation, and fail-closed regression scripts (`scripts/{fidelity_pack,validate_findings,compare_rounds,structure_probe,pattern_probe}.py`).
+- **Always load the repository copy:** When running or updating hill-climbing rounds, judges, cross-reviewers, and implementers should use the skill definitions and scripts in `.agents/skills/` (and keep machine-local symlinks under `~/.agents/skills/` pointing to this repository copy once checked out on `main` or a branch descended from it).

@@ -2,9 +2,9 @@
 
 A 60-second first-person film of a rainy night in Mong Kok, built entirely from Python scripts and rendered in Blender Cycles. There is no camera footage, no AI video model, and nothing was edited by hand in the Blender interface.
 
-<img src="docs/rounds/opus-r22/f0540_dev.jpg" alt="A wet Mong Kok street at night seen from the permanent doorway of apartment 408: a red Crown Comfort taxi with a raised bonnet, chrome grille, fender mirrors and a seated driver, a red and emerald-green neon seafood restaurant sign, lit dispensary shelves, hawker stalls and people in wet translucent rain capes" width="880">
+<img src="docs/rounds/opus-r22/f0540_dev.jpg" alt="A wet Mong Kok street at night seen from the permanent doorway of apartment 408: a red taxi with wheel-arch wrap-around bumpers and a photorealistic seated driver gripping the steering wheel, a red and emerald-green neon seafood restaurant sign, lit dispensary shelves, hawker stalls and people in wet translucent rain capes" width="880">
 
-<sub>Frame 540 of 1,800 from the latest round (Opus-R22, <code>1bca7ce</code>, Blender 5.3.1 — audit clean: 102/102 checks, 24/24 gates, 8/8 executable owner locks, 0 flown set pieces / 2,411 static architecture objects, <code>--fast</code> owner-directed; last 1,800-frame motion proof @ R20 <code>056b98e</code>, 0 P0s across all 3 labs), looking out from the permanent single-door entrance of apartment 408.</sub>
+<sub>Frame 540 of 1,800 from the latest round (R22), looking out from the doorway of apartment 408.</sub>
 
 A private detective gets up from his armchair in an old Kowloon flat, walks down the hall and opens the door onto a wet neon street full of red taxis, hawker stalls and umbrellas. He looks down at his boots, up at the signs, and goes back inside. It is one unbroken shot through his eyes.
 
@@ -12,14 +12,16 @@ The project is also an experiment in how far AI models can push a 3D scene when 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/scorecard_r22-dark.png">
-  <img src="docs/diagrams/scorecard_r22-light.png" alt="Opus-R22 calibrated 3-family XHigh judge scorecard: 9.16 visual (+0.06 vs R21, new all-time high; Exterior 9.20, Interior #408 9.12, all 10 shots improved and at or above 9.04), 9.66 technical (+0.07, PASS, all three judges individually at or above 9.50), 29 wins, 0 ties and 1 loss (96.7%) in the blind A/B against R21, 102/102 automated audit checks, 24/24 photometric gates, 8/8 executable owner locks, 0 P0s across all 3 labs, R8 to R22 trajectory, and per-shot breakdown across all 10 shots" width="840">
+  <img src="docs/diagrams/scorecard_r22-light.png" alt="Opus-R22 calibrated 3-family XHigh judge scorecard: 9.16 visual (+0.06, all 10 shots improved; Exterior 9.20, Interior #408 9.12), 9.66 technical (+0.07, all 3 judges PASS >= 9.50), 29-0-1 blind A/B sweep over R21, 102/102 audit checks, 8/8 executable owner locks, R8 to R22 trajectory and per-shot breakdown" width="840">
 </picture>
 
-**Jump to:** [Watch it](#watch-it) · [What it is](#what-it-is) · [How it got better](#how-it-got-better) · [How it works](#how-it-works) · [How a round is judged](#how-a-round-is-judged) · [Run it yourself](#run-it-yourself) · [More detail](#more-detail)
+**Jump to:** [Watch it](#watch-it) · [What it is](#what-it-is) · [How it got better](#how-it-got-better) · [How it works](#how-it-works) · [How a round is judged](#how-a-round-is-judged) · [Run it yourself](#run-it-yourself) · [Start your own project](#start-your-own-project) · [More detail](#more-detail)
 
 ## Watch it
 
 [Open the interactive production archive](https://jacksondelahunt.com/hong-kong-film-noir/) to compare the ten hero references with successive renders, hear the voice auditions and watch the motion proofs. The [archive media release](https://github.com/sabrehagen/hong-kong-film-noir/releases/tag/v0.12-production-archive) and [local setup guide](web/README.md) let you run the same collection offline.
+
+[Explore the Side Quests](https://jacksondelahunt.com/hong-kong-film-noir/?page=Side+Quests) or [download the illustrated studies](https://github.com/sabrehagen/hong-kong-film-noir/releases/tag/v0.14-side-quest-iterations) to follow the decisions behind the film.
 
 The videos are too large for the repository, so they are attached to [GitHub Releases](https://github.com/sabrehagen/hong-kong-film-noir/releases).
 
@@ -64,7 +66,7 @@ And the street corridor and hawker stalls shot from R0 to R22:
 
 <img src="docs/diagrams/evolution_05_street_corridor.gif" alt="Animation stepping through the street corridor and hawker stalls shot from round R0 to round R22" width="880">
 
-| `Opus-R22` Exterior Contact Sheet (6 Hero Shots — New `9.20` High) | `Opus-R22` Apartment `#408` Interior Contact Sheet (4 Hero Shots — New `9.12` High) |
+| `Opus-R22` Exterior Contact Sheet (6 Hero Shots — `9.20` High) | `Opus-R22` Apartment `#408` Interior Contact Sheet (4 Hero Shots — `9.12` High) |
 | :---: | :---: |
 | <img src="docs/rounds/opus-r22/contact_sheet.jpg" alt="Opus-R22 exterior contact sheet showing six 1080p Mong Kok shots" width="430"> | <img src="docs/rounds/opus-r22/interior_contact_sheet.jpg" alt="Opus-R22 interior contact sheet showing four 1080p Apartment 408 shots" width="430"> |
 
@@ -74,25 +76,19 @@ Every round is scored out of 10 on two things: how real the frames look, and how
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/scores-dark.svg">
-  <img src="docs/diagrams/scores-light.svg" alt="Line chart of visual and technical scores by round. Both rise until R8, drop when the same build is re-scored by stricter judges, then climb to 9.16 visual and 9.66 technical at R22, both new highs for the stricter panel. The release gate is 9.50." width="880">
+  <img src="docs/diagrams/scores-light.svg" alt="Line chart of visual and technical scores by round. Both rise until R8, drop when the same build is re-scored by stricter judges, then climb to 9.16 visual (9.20 exterior, 9.12 interior) and 9.66 technical at R22. The release gate is 9.50." width="880">
 </picture>
 
 The drop in the middle is not a worse build. After R8 the same commit was scored again by the same three model families running at their highest reasoning setting, and they were much harder on it. See [the judging section](#how-a-round-is-judged). The dip at R4 has a similar cause: that round introduced a stricter rubric that caps a shot's score by how it holds up at 100% zoom.
 
-As of **Opus-R22** (`1bca7ce`, Blender `5.3.1 6dba84d904e6`, `--fast` owner-directed), **Combined Visual is `9.16`** (`9.164`, `+0.06` vs R21 `9.10`, a new all-time high; Exterior `9.20`, Interior `#408` `9.12`) and **Axis B Technical is `9.66`** (`+0.07`, PASS), with all three judges individually at or above `9.50` on the technical axis for the first time. All ten shots improved and all ten are at or above `9.04`. The living room (`i01`) made the largest jump, `+0.17` to `9.17`, and **Shot 03 reached `9.31`**, including the first `9.50` any judge on this panel has given a shot. In a blind, order-swapped comparison against R21, the new round won **29 of 30 votes** (`29–0–1` win–tie–loss) and took every shot.
-
-The visible changes are the owner's own notes from looking at the frames: a properly shaped Crown Comfort front end with fender mirrors on rubber boots, a compact 1960s bentwood armchair with a corduroy pillow, larger trail boots in a wider stance, and red channel letters that stand off a dark wet board and cast separate shadows. Underneath, eight of the ten owner locks are now executable checks, every EXR carries the hash of the settings it was rendered from, and the soundtrack's built-in fallback is bit-identical to the exported timeline.
-
-Visual is still under the `9.50` bar, so the round is a HOLD and the 1,800-frame `--gate` proof was not run. The top target for R23 is agreed by all three judges and the owner: the Shot 02 trousers need crisper folds and weave to read as canvas.
-
-| Blind Judge (All at XHigh) | Visual (`Δ` vs R21) | Technical (`Δ` vs R21) | Strict VHC v2.0 · Findings |
+| Blind Judge (All XHigh in R22) | Visual (`Δ` vs R21) | Technical (`Δ` vs R21) | Strict VHC v2.0 · Findings |
 | :--- | :---: | :---: | :---: |
 | **Judge #1 (`GPT-6.3-Astra XHigh`)** | **9.34** (`9.335`, `+0.07`) | **9.55** (`+0.09`, PASS) | `8.62` · `0 P0 / 6 P1 / 13 P2` |
-| **Judge #2 (`Claude Opus 5.6 XHigh`)** | **8.83** (`8.833`, `+0.05`) | **9.52** (`+0.05`, PASS) | `8.68` · `0 P0 / 10 P1 / 22 P2` |
+| **Judge #2 (`Claude Opus 5.6 XHigh`)** | **8.83** (`8.833`, `+0.05`) | **9.52** (`+0.05`, PASS) | `8.68` · `0 P0 / 10 P1 / 24 P2` |
 | **Judge #3 (`Gemini Neon XHigh`)** | **9.33** (`9.325`, `+0.08`) | **9.90** (`+0.07`, PASS) | `9.22` · `0 P0 / 5 P1 / 25 P2` |
 | **3-Family Panel Mean** | **9.16 (`+0.06`; Ext `9.20`, Int `9.12`)** | **9.66 (`+0.07`, PASS)** | **`8.84` · `0/0/0 P0` · 10 Locks** |
 
-<sub><strong>Per-shot 3-judge means (R22 — 10/10 shots improved, 10/10 ≥ 9.04):</strong> Shot 03 (Overhead Neon Canopy) 9.31 (+0.05, all-time high shot) · Shot 01 (Doorway Reveal) 9.25 (+0.06) · Shot 05 (Street Corridor &amp; Hawker Stalls) 9.23 (+0.03) · Shot 04 (Street Panorama) 9.22 (+0.07) · i01 (Apartment #408 Living Room) 9.17 (+0.17) · i02 (Apartment #408 Kitchenette) 9.14 (+0.05) · Shot 02 (Pavement &amp; Boots Look-Down) 9.12 (+0.02) · i04 (Apartment #408 Doorway Threshold) 9.12 (+0.11) · Shot 06 (Apartment #408 Lookback) 9.05 (+0.02) · i03 (Apartment #408 Hallway) 9.04 (+0.05). <strong>Reading the deltas:</strong> Judge #1 scored R21 at <code>high</code> and R22 at <code>XHigh</code>, so its change is not a pure like-for-like. Strict VHC v2.0 is a new rubric version and is not comparable with R21's 8.07.</sub>
+<sub><strong>Per-shot 3-judge means (R22 — all 10 shots improved, all 10 ≥ 9.04, 29–0–1 blind A/B vs R21):</strong> Shot 03 (Overhead Neon Canopy) 9.31 (+0.05, first 9.50 judge score) · Shot 01 (Doorway Reveal) 9.25 (+0.06) · Shot 05 (Street Corridor &amp; Hawker Stalls) 9.23 (+0.03) · Shot 04 (Street Panorama) 9.22 (+0.07) · i01 (Apartment #408 Living Room) 9.17 (+0.17) · i02 (Apartment #408 Kitchenette) 9.14 (+0.05) · Shot 02 (Pavement &amp; Boots Look-Down) 9.12 (+0.02) · i04 (Apartment #408 Doorway Threshold) 9.12 (+0.11) · Shot 06 (Apartment #408 Lookback) 9.05 (+0.02) · i03 (Apartment #408 Hallway) 9.04 (+0.05).</sub>
 
 ## How it works
 
@@ -105,11 +101,10 @@ One command, [`opus_build/render/final.sh`](opus_build/render/final.sh), runs th
 
 A few decisions shape everything else:
 
-- **The scene is split into libraries.** Materials (`389/400` in the scene) live in one `.blend` file and each part of the street (the permanent static `#408` flat with `0` flown set pieces across `2,411` static architecture objects, the road, the far shops, the taxis, the people, the rain) lives in its own. Twelve headless Blender workers (`BUILD_WORKERS=12`) build them concurrently, and the master scene just links them together (`6.17 s`).
-- **Metering and audit run alongside the GPU render.** While the GPUs render ten hero stills (`768 spp` indoors / `256 spp` exteriors, using a hybrid tiled `.tx` texture cache with `policy_digest()` provenance across every still) and the sign-rear proof, the CPUs run overlapped exposure metering (`exposure_metered_on = CPU`, 1s early-abort watch + `render/shoot.py` hashed in `manifest.metering()` + trap cleanup) and 102 checks (including hardened Lock #8 `flown()` verification across all `2,411` static architecture objects, driver hair/wheel-grip provenance, and `patches.py` `cos > 0.06` grazing relief coverage) with a 24-slice (`AUDIT_WORKERS=24`) collision sweep across all 1,800 frames: no flown set pieces, no faked ambient occlusion, no overlapping faces, no stray `.tx` copies of whole-read scans, no cars or pedestrians passing through each other, no hands in view.
-- **The owner's decisions are executable.** Of the ten locked decisions in [`fidelity/locks.md`](fidelity/locks.md), eight are measured again from the finished scene, the files and the pixels by [`checks/lock_verify.py`](opus_build/checks/lock_verify.py) (`8/8` PASS in R22). The other two, walking motion blur and hawker steam, are instructions to the judges.
-- **Pictures are checked with numbers too.** 24 pinned photometric gates compare measured values in the renders, such as how red the neon is (owner-approved crimson g/r ceiling `[0.27, 0.36]`, measured `0.322` across `33,461` px), how much the wet road reflects (`road 540 = 16.17`), and real-street frosted door-glass refraction (`door glass 91/75/26.3/85`, `hall glass 115/69/19.04`), against the reference images, alongside `presharp_micro.json` honest pre-sharpen texture telemetry and `4:4:4` chroma-full JPEGs.
-- **Everything is traceable.** Each library, frame and scorecard is stamped with a hash of the code and assets that produced it, so a stale file can't be reused by accident. Since R22 the hash is also written inside every EXR (`hkFrameSHA256`).
+- **Built in separate pieces.** Each part of the world — the flat, the road, the shops, the taxis, the people and the rain — is built on its own and linked together into one scene in a few seconds.
+- **Checked while it renders.** While the GPUs render the frames, the CPUs check the whole 60-second film for mistakes like overlapping faces, colliding cars or pedestrians, and stray hands creeping into view.
+- **Measured against the references.** Automated checks compare measured details in the render — like how bright the neon glows or how much the wet road reflects — directly against the reference photos.
+- **Everything is traceable.** Every file, frame and scorecard is stamped with the code and assets that built it, so nothing stale can slip in by accident.
 
 Every file is described in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -131,12 +126,22 @@ One model builds and other models judge, because a model marking its own work is
   <img src="docs/diagrams/judge_loop-light.svg" alt="Loop diagram: round spec, builder, automated checks, three blind judges, release gate. A failed check returns to the builder. A score under 9.50 turns the judges' findings into the next spec. A pass leads to a full render and a release." width="880">
 </picture>
 
-The builder is Claude Opus 5.6. The judges are GPT-6.3-Astra, Claude Opus 5.6 and Gemini Neon — all running at `XHigh` in R22. Each judge works read-only and is kept away from the others' scores for the round. Starting in R17 (expanded in R18–R22 to full `6/6` cross-family adversarial cross-review), the panel runs under the `visual-hill-climb` harness (`fidelity/`): deterministic Region Atlas telemetry, uniform-`mtime` order-swapped blind A/B comparisons against the previous round, 10 mandatory project locks, and adversarial cross-review to reject false positives and verify safe fixes. They inspect all ten full-resolution stills, 1:1 crops beside the references, the measured numbers and the source code, and score two axes:
+The builder is Claude Opus 5.6. The judges are GPT-6.3-Astra, Claude Opus 5.6 and Gemini Neon — all running at their highest reasoning setting (`XHigh`). Each judge works read-only and never sees the others' scores. The panel scores two axes using all ten full-resolution stills, 1:1 crops beside the references, measurements and source code.
 
 - **Visual:** would this pass for a photograph when you zoom in to 100%?
 - **Technical:** is the Blender scene built honestly, with no shortcuts that would fall apart in motion?
 
 A round can be released only when both averages reach 9.50 and a full 1,800-frame render then passes the motion checks.
+
+### What the judges look for
+
+The [`visual-hill-climb` skill](.agents/skills/visual-hill-climb/SKILL.md) guides each review.
+
+- The judges check shape and fit separately from lighting and colour.
+- A photo of a real taxi beats concept art for judging how the bumper fits.
+- The builder checks models on their own and in quick previews before a full render.
+- Judges look for problems independently, then check each other's findings.
+- In a blind A/B test, they pick the more convincing render without knowing which came first.
 
 ### Cheaper judges were too kind
 
@@ -162,7 +167,7 @@ Rendering was a small part of a round for most of the project. Most of the time 
   <img src="docs/diagrams/round_time-light.svg" alt="Bar showing the share of time in a typical round: builder reasoning and edits 63%, test and audit reruns 20%, blind judge panel 13%, GPU rendering 4%" width="880">
 </picture>
 
-That split is from rounds R5 to R10. Since R12 the stills are rendered with more samples (`768 spp` indoors / `256 spp` exteriors) and heavier geometry; with overlapped CPU metering (hardened with a 1s early-abort watch in R19), a 12-worker build pool and a 24-slice audit sweep (`92.3 s` in R22), GPU rendering stays tightly overlapped with CPU verification. A warm-cache R22 `--fast` run took **`18m 53s`** end to end and held the GPUs for **`11m 46s`**, against `19m 52s` and about `14m 28s` for R21, even with the new 58-second owner-lock check added.
+That split is from rounds R5 to R10. Since R12 the stills are rendered with more samples (`768 spp` indoors / `256 spp` exteriors) and heavier geometry; with overlapped CPU metering (hardened with a 1s early-abort watch in R19), a 12-worker build pool and a 24-slice audit sweep (`121.6 s` sweep & `5.80 s` assemble in R21; `24m 43s` full `--fast` benchmark at R18), GPU rendering stays tightly overlapped with CPU verification.
 
 ## Run it yourself
 
@@ -205,6 +210,18 @@ python3 audio/build_noir_audio.py \
 
 The approved voiceover is the ElevenLabs "Stern 2" read. Local-only `audio/voice_reference/` (gitignored) holds the target voice, how to match it for new dialogue, and the mix command. Without those options the builder's default voice is Qwen3-TTS running locally (`NOIR_AUDIO_CACHE` / `QWEN_PY` / `QWEN_VO_DIR` env overrides; pass `--vo-engine kokoro` for the lighter fallback voice). The 36 street recordings are downloaded on demand by `scripts/fetch_assets.py` from their public-domain sources in [`audio/cc0_library/SOURCES_LICENSE.json`](audio/cc0_library/SOURCES_LICENSE.json).
 
+## Start your own project
+
+Open a new thread in your project folder and give the [`visual-project-kickoff` skill](.agents/skills/visual-project-kickoff/SKILL.md) this prompt.
+
+```text
+Use the visual-project-kickoff skill to kick off a new Blender POV project for <your 1–2 sentence idea>.
+```
+
+In four short rounds of questions, you choose the look, the shots and the rules. The skill writes the project contract and scene layout files from your answers.
+
+GPT-6.3-Astra generates a contact sheet of reference images and pauses once for you to approve and lock it. The [`visual-hill-climb` skill](.agents/skills/visual-hill-climb/SKILL.md) then takes over to build and judge the scene round by round.
+
 ## Repository layout
 
 ```text
@@ -213,9 +230,12 @@ opus_build/       The current build
   modules/        One builder per part of the scene: the flat, the road, shops, taxis, people, rain
   render/         final.sh and the build, assemble and render stages
   post/           Colour grading
-  checks/         The audit, the collision sweep, owner locks, photometric gates, crops, motion and delivery checks
+  checks/         The audit, the collision sweep, photometric gates, crops, motion checks
 audio/            Soundtrack builder and the list of sound sources
-fidelity/         visual-hill-climb locks, 10-shot Region Atlas (pairs.json) and round ledger
+.agents/skills/
+  visual-project-kickoff/   How to start a new project
+  visual-hill-climb/        How the judges review each round
+fidelity/         Project locks, 10-shot Region Atlas (pairs.json) and round ledger
 docs/
   rounds/         Stills, contact sheets and metrics for each round
   references/     The reference images the build is judged against
@@ -231,8 +251,9 @@ core/ work/ post/ render/   The earlier Neon-track build, kept for history
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): the full build graph, the reasoning behind it, and a line on every file
 - [docs/HISTORY.md](docs/HISTORY.md): how the references were made, every round's scores and timings, and all the video releases
 - [docs/GALLERY.md](docs/GALLERY.md): more animations, reference comparisons and 1:1 crops
+- [Expand the glossary](docs/GLOSSARY.md) with new vocabulary from production discussions, reviews and later rounds.
 - [docs/reports/](docs/reports/): the calibration study, the human review, and the plan that shaped R12 onward
-- [Pull requests #1 to #39](https://github.com/sabrehagen/hong-kong-film-noir/pulls?q=is%3Apr): one per round, with its scorecard and screenshots
+- [Pull requests #1 to #58](https://github.com/sabrehagen/hong-kong-film-noir/pulls?q=is%3Apr): one per round, with its scorecard and screenshots
 
 Each new round is archived the same way, with [`scripts/create_round_pr.sh`](scripts/create_round_pr.sh). The figures on this page are drawn by [`scripts/generate_diagrams.py`](scripts/generate_diagrams.py) and the animations by [`scripts/generate_progression_gif.py`](scripts/generate_progression_gif.py).
 

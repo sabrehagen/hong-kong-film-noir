@@ -1,10 +1,12 @@
 // Rebuild the published edition without access to the production machine.
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, extname } from 'node:path'
 import sharp from 'sharp'
+import { latestRound, readRound, proofGallery, collectFigures } from './rounds.mjs'
+import { collectStudies } from './studies.mjs'
 
 const sources = JSON.parse(readFileSync(new URL('pages-sources.json', import.meta.url)))
 const release = 'v0.12-production-archive'
@@ -38,6 +40,25 @@ async function restore() {
 
     // Only publish files explicitly referenced in this edition's index.
     const manifest = JSON.parse(readFileSync(join(stage, 'archive.json')))
+    const photo = async (src, id, render) => {
+      const full = id + extname(src)
+      if (render) await render(join(stage, full))
+      else copyFileSync(src, join(stage, full))
+      return { full, thumb: id + '-sm.webp' }
+    }
+    const proof = manifest.rounds.find((row) => row.r === 20)
+    manifest.rounds = manifest.rounds.filter((row) => row.r < 20)
+    for (let r = 20; r <= latestRound; r++) {
+      const source = (name) => {
+        const file = 'docs/rounds/opus-r' + r + '/' + name
+        return existsSync(file) ? file : undefined
+      }
+      const row = await readRound(r, source, photo)
+      if (r === 20) row.extras.push(...proofGallery(proof.shots))
+      manifest.rounds.push(row)
+    }
+    manifest.figures = collectFigures((source, name) => copyFileSync(source, join(stage, name)))
+    manifest.studies = await collectStudies(photo, manifest)
     rmSync(output, { force: true, recursive: true })
     mkdirSync(output, { recursive: true })
     const publish = (name) => copyFileSync(join(stage, name), join(output, name))
@@ -47,13 +68,18 @@ async function restore() {
       ...manifest.figures,
       ...manifest.rounds.flatMap((r) => [...r.shots, ...r.extras]),
     ]
+    // A study can reuse a frame or diagram already included in this build.
+    const known = new Set(images.map((s) => s.full))
+    for (const item of Object.values(manifest.studies).flat()) {
+      if (!known.has(item.full)) images.push(item)
+    }
     for (const { full, thumb } of images) {
       publish(full)
       if (thumb !== full)
         await sharp(join(stage, full)).resize(460).webp({ quality: 83 }).toFile(join(output, thumb))
     }
     for (const { file } of [...manifest.movies, ...manifest.audio]) publish(file)
-    publish('archive.json')
+    writeFileSync(join(output, 'archive.json'), JSON.stringify(manifest))
     console.log(
       'Restored',
       images.length,
