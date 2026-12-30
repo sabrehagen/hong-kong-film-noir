@@ -1,0 +1,119 @@
+{
+  "schema_version": "2.0",
+  "assets": [
+    {
+      "id": "hero_prop_a",
+      "role": "hero",
+      "real_world_identity": "Example manufactured hero object (null if purely fictional)",
+      "geometry_digest": "sha256:replace_with_mesh_or_source_digest",
+      "references": [
+        {
+          "id": "real_front34",
+          "path": "references/real/hero_prop_front34.jpg",
+          "kind": "construction_reference",
+          "view": "front_3q",
+          "authoritative_for": ["F1", "F2", "F3", "F4"]
+        },
+        {
+          "id": "gold_shot01",
+          "path": "references/01_gold.png",
+          "kind": "creative_gold",
+          "view": "front_3q",
+          "authoritative_for": ["composition", "lighting", "colour"]
+        }
+      ],
+      "shots": {
+        "shot01": {
+          "gold_box": [0.22, 0.35, 0.78, 0.85],
+          "render_box": [0.24, 0.36, 0.79, 0.86]
+        }
+      },
+      "parts": [
+        {
+          "id": "upper_shell",
+          "required": true,
+          "checks": ["F1", "F2"],
+          "expected_curvature": "convex",
+          "sibling_parts": ["rear_shell"],
+          "views": ["shot01", "asset_sheet:clay_raking"]
+        },
+        {
+          "id": "side_trim",
+          "required": true,
+          "checks": ["F3"],
+          "starts_at": "front_pillar_slope",
+          "ends_at": "rear_frame_edge",
+          "must_be_flush": true,
+          "interface_boxes": {
+            "shot01": [0.42, 0.48, 0.56, 0.58]
+          }
+        },
+        {
+          "id": "external_mount",
+          "required": true,
+          "checks": ["F1", "F4"],
+          "mounted_to": "fixed_body_panel",
+          "must_not_cross": ["access_panel_seam"],
+          "interface_boxes": {
+            "shot01": [0.34, 0.45, 0.44, 0.55]
+          }
+        }
+      ],
+      "ratios": [
+        {
+          "name": "front_overhang_to_base",
+          "shot": "shot01",
+          "base_label": "wheelbase_or_primary_span",
+          "gold_pts": {
+            "num": [[0.24, 0.72], [0.36, 0.72]],
+            "den": [[0.36, 0.72], [0.68, 0.72]]
+          },
+          "render_pts": {
+            "num": [[0.26, 0.73], [0.38, 0.73]],
+            "den": [[0.38, 0.73], [0.70, 0.73]]
+          },
+          "tol": 0.03
+        }
+      ],
+      "containment": [
+        {
+          "id": "front_label_plate",
+          "shot": "shot01",
+          "frame_box": [0.46, 0.58, 0.56, 0.63],
+          "content_box": [0.47, 0.59, 0.55, 0.62],
+          "min_margin_frac": 0.05,
+          "max_center_offset_frac": 0.08
+        }
+      ]
+    },
+    {
+      "id": "patterned_wall_surface",
+      "role": "secondary",
+      "real_world_identity": "Repeating interior wall finish",
+      "geometry_digest": "sha256:replace_with_texture_digest",
+      "shots": {
+        "shot02": {
+          "gold_box": [0.10, 0.18, 0.42, 0.62],
+          "render_box": [0.12, 0.20, 0.44, 0.64]
+        }
+      },
+      "parts": [
+        {
+          "id": "wall_pattern_and_corner_trim",
+          "required": true,
+          "checks": ["F8", "F11"],
+          "views": ["shot02", "swatch:patterned_wall"]
+        }
+      ],
+      "patterns": [
+        {
+          "id": "wall_print",
+          "pattern_type": "staggered_periodic",
+          "swatch": "textures/wall_curr.png",
+          "prev_swatch": "textures/wall_prev.png",
+          "preserve": ["motif_diameter", "stroke_width", "connectivity", "repeat_period"]
+        }
+      ]
+    }
+  ]
+}
