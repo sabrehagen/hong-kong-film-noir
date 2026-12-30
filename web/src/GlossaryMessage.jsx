@@ -11,8 +11,12 @@ for (const message of glossaryMessages) {
   }
 }
 
-// For these terms the scene code names a detail the conversation only describes.
+const roles = { user: 'User', assistant: 'Assistant', brief: 'Design brief', measurement: 'Test result' }
+
+// These construction details are easier to see in the scene code.
 const projectNotes = {
+  Fillet: 'modules/taxi.py#L283-L305',
+  'Cement fillet': 'modules/home.py#L172-L183',
   Bead: 'modules/interior.py#L650',
   'Glazing bead': 'modules/home.py#L450',
   'B-pillar': 'modules/taxi.py#L357',
@@ -38,10 +42,10 @@ export default function GlossaryMessage({ term }) {
   const others = message.excerpts.filter((item) => item !== excerpt)
   return (
     <div className="glossary-message">
-      <small>Production conversation</small>
+      <small>{message.source ?? 'Production conversation'}</small>
       <h2>{term}</h2>
       <p className="message-byline">
-        {message.role === 'user' ? 'User' : 'Assistant'} ·{' '}
+        {roles[message.role]} ·{' '}
         <time dateTime={message.date}>{date.format(new Date(message.date))}</time>
         {' · '}<span>Message #{message.position}</span>
       </p>
