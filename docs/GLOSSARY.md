@@ -7,7 +7,7 @@ Start with the [current entries](../web/src/terms.js). Each new build, critique,
 Use **GPT-6.3-Astra with extra high reasoning** (model `gpt-6.3-astra`, reasoning effort `xhigh`) for extraction, checking examples and updating the glossary. Run the review after the judges and filmmaker have contributed their feedback and before closing the round. The [repository instructions](../AGENTS.md) make this part of every round.
 
 1. Start at the last confirmed position below. Process every new user and assistant message, including corrections, comparisons, image descriptions and wrap-up notes. Review new discussions separately and revisit open leads.
-2. Check each phrase against [the entries](../web/src/terms.js) and [the message excerpts](../web/src/glossaryMessages.js). Search earlier messages when a newly recognised term may have appeared before. Keep the earliest useful example even when a newer message repeats the word.
+2. Check each phrase against [the entries](../web/src/terms.js), [the message excerpts](../web/src/glossaryMessages.js) and [the taxonomy](../web/src/taxonomyData.js). Search earlier messages when a newly recognised term may have appeared before. Keep the earliest useful example even when a newer message repeats the word.
 3. Test the update and recheck for late arrivals. In the round PR record the old and new positions per source, terms and examples added or improved, tests and remaining leads. If there are no additions, still record the range covered and advance through the last reviewed message. If there are no new messages, keep the existing number.
 
 ## Request an update
@@ -93,6 +93,15 @@ In [glossaryMessages.js](../web/src/glossaryMessages.js), group excerpts by sour
 
 For example, the records for the chair description include `"Club chair": "club armchair"` and `"Show wood": "show-wood"` in the same passage. Check the [chair message](https://jacksondelahunt.com/hong-kong-film-noir/?page=Glossary&q=club+chair&example=Club+chair) to see the difference between a glossary headword and the highlighted words.
 
+## Classify each term and connect it to others
+
+The [Taxonomy page](https://jacksondelahunt.com/hong-kong-film-noir/?page=Taxonomy) uses the same entries, messages and stills as the glossary. In [taxonomyData.js](../web/src/taxonomyData.js), edit names and relationships only.
+
+1. Put each headword in at least one group under its original glossary section in `classifications`. Use the exact spelling, including accents and Chinese characters. Keep group labels unique because URLs use them to reopen a branch. The first group under the original section is the default path.
+2. Cross-list a term in other relevant groups. For example, **Herringbone** belongs under **Flooring**, **Weave structures** and **Paving patterns & blocks**. Explain each use in the single definition. If a name changes, update its message and every classification and connection.
+3. In `connections`, link the first name in a row to each following name. Links work in both directions. Choose connections that explain how something is made, what it does or where it appears. The page fills short lists from the selected group.
+4. Test the words readers actually encounter. In message 1014, “true indigo denim & draped cuffs” connects a dye, a fabric, the way it hangs and a garment component. The [Denim page](https://jacksondelahunt.com/hong-kong-film-noir/?page=Taxonomy&term=Denim) also connects the fibre **Cotton** and the weave **Twill**. Compare the [CottonWorks denim](https://cottonworks.com/encyclopedia-item/denim/) and [herringbone](https://cottonworks.com/encyclopedia-item/herringbone/) entries. Search for `draped` and `cuffs` as well as the headwords.
+
 ## Check the update and leave a starting point
 
 Run this in Bash at the repository root before and after editing. Compare the two outputs and review `git diff origin/main -- web/src/terms.js` on the update branch. Check for lost entries or aliases, including cases where an addition and a deletion cancel out in the count.
@@ -120,8 +129,9 @@ console.log(glossary.length, 'sections,', seen.size, 'distinct terms')
 NODE
 ```
 
-- Add representative new searches to the [glossary tests](../web/tests/archive.spec.js). In a fresh checkout, run `npm ci` and `npx playwright install chromium`, then `ARCHIVE_DOCS_ONLY=1 npm test -- --grep glossary`. Use `npm test` for the complete archive suite.
-- Open **View message** and check the wording, highlight, author role, date and position against the conversation. Follow the copied link in a fresh tab, then close the message and confirm the original search and section remain. Verify that unrelated material never appears in the published file.
+- Add representative new searches to the [glossary and taxonomy tests](../web/tests/archive.spec.js). In a fresh checkout, run `npm ci` and `npx playwright install chromium`, then `ARCHIVE_DOCS_ONLY=1 npm test -- --grep 'glossary|taxonomy'`. Use `npm test` for the complete archive suite.
+- Open the headword from Glossary, inspect the active branch in Taxonomy and follow a related term. For a cross-listed term, switch branches and confirm its definition and message stay the same.
+- Open **View message** and check the wording, highlight, author role, date and position against the conversation. Reload the page, then close the message and confirm the original search and section remain. Verify that unrelated material never appears in the published file.
 - Try a complete phrase such as `1960s HK bentwood show-wood club chair`, then search for each component on its own. Check the first result, including alternate forms such as `club armchair`. On desktop and mobile check that the section and search survive a reload, the still enlarges correctly and clearing an empty result restores all sections. Retest familiar searches such as `diagonal weave`, `belt line` and `plum branch`.
 - Recheck each source for messages that arrived during editing. Record the last fully reviewed position for each thread in **Where to resume** in the same PR as the update. If a message needs further research, record it in **Open leads** before advancing past it. Leave the checkpoint at the last complete message if a read fails.
 - In the PR, summarise source ranges, new headwords by section, alias and definition changes, before and after counts, outstanding leads and test results. After website changes merge, check the [Pages workflow](../.github/workflows/pages.yml) and try the new searches on the [live glossary](https://jacksondelahunt.com/hong-kong-film-noir/?page=Glossary).

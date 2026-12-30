@@ -153,6 +153,17 @@
   font: 480 clamp(23px, 1.75vw, 28px)/1.18 var(--serif);
   letter-spacing: -0.02em;
 }
+.term-taxonomy {
+  font: inherit;
+  letter-spacing: inherit;
+}
+.term-taxonomy svg {
+  color: var(--dim);
+}
+.term-taxonomy:hover,
+.term-taxonomy:hover svg {
+  color: var(--teal);
+}
 .glossary dd {
   line-height: 1.6;
   margin: 6px 0 0;
@@ -196,12 +207,12 @@
   color: var(--teal);
 }
 .term-message,
-.glossary-message :is(button, a, summary) {
+.glossary-message :is(a, summary) {
   color: var(--teal);
   font-weight: 550;
 }
 .term-message:hover,
-.glossary-message :is(button, a, summary):hover {
+.glossary-message :is(a, summary):hover {
   color: white;
 }
 .glossary-message summary {
@@ -222,26 +233,8 @@
 .glossary-message details p + p {
   margin-top: 14px;
 }
-.message-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 13px;
-  color: var(--muted);
-  border-top: 1px solid var(--edge);
-  padding-top: 16px;
-  margin-top: 18px;
-}
-.message-actions button {
-  min-height: 32px;
-}
-.message-actions [role='status'] {
-  flex-basis: 100%;
-}
-.message-actions [role='status']:empty {
-  display: none;
+.glossary-message blockquote:last-child {
+  margin-bottom: 0;
 }
 .glossary-results a {
   color: var(--teal);
@@ -295,10 +288,6 @@
   }
   .glossary-message small {
     letter-spacing: 0.08em;
-  }
-  .message-actions {
-    margin-top: 10px;
-    padding-top: 10px;
   }
   .glossary > small {
     font-size: 10px;

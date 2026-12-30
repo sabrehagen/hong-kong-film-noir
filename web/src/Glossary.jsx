@@ -1,53 +1,11 @@
 import React, { useRef } from 'react'
-import { ArrowUpRight, ChevronDown, Maximize, MessageSquareQuote, Search } from 'lucide-react'
+import { ArrowUpRight, ChevronDown, Maximize, MessageSquareQuote, Network, Search } from 'lucide-react'
 import { glossary } from './terms'
+import { count, findTerms, normalise, termCount } from './glossaryIndex'
 import { shots, pad, media } from './story'
 import './glossary.css'
 
-const normalise = (text) =>
-  text
-    .normalize('NFD')
-    .toLowerCase()
-    .replace(/\p{M}/gu, '')
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim()
-const count = (sections) => sections.reduce((sum, section) => sum + section.terms.length, 0)
-const termCount = (n) => n + (n === 1 ? ' term' : ' terms')
-
-const sections = glossary.map((section, index) => ({
-  ...section,
-  index,
-  terms: section.terms.map(([term, definition, aliases = '']) => ({
-    term,
-    definition,
-    name: normalise(term),
-    keywords: normalise([term, aliases, section.title].join(' ')),
-    description: normalise(definition),
-  })),
-}))
-
-function findTerms(query) {
-  if (!query) return sections
-  // A menu item like 魚蛋 can occur inside a longer name without a space.
-  const words = query.split(' ').map((word) => /^\p{Script=Han}+$/u.test(word) ? word : ' ' + word)
-  const matches = (text) => words.every((word) => (' ' + text).includes(word))
-  // Keep entries grouped, but put headwords ahead of incidental mentions in a definition.
-  const rank = ({ name, keywords, description }) => {
-    if (name === query) return 3
-    if (matches(name)) return 2
-    if (matches(keywords)) return 1
-    return matches(keywords + ' ' + description) ? 0 : -1
-  }
-  return sections.map((section) => ({
-    ...section,
-    terms: section.terms
-      .map((entry) => ({ ...entry, rank: rank(entry) }))
-      .filter((entry) => entry.rank >= 0)
-      .sort((a, b) => b.rank - a.rank),
-  }))
-}
-
-export default function Glossary({ stills, enlarge, group, setGroup, search, setSearch, showExample }) {
+export default function Glossary({ stills, enlarge, group, setGroup, search, setSearch, showExample, exploreTerm }) {
   const layout = useRef()
   const selected = glossary.find((section) => section.title === group)?.title
   const query = normalise(search)
@@ -69,7 +27,7 @@ export default function Glossary({ stills, enlarge, group, setGroup, search, set
       <h1>Glossary</h1>
       <p>
         Explore the materials and techniques behind the film, from the plum wallpaper in 408 to
-        the neon signs above Mong Kok. Open a message to see how a term came up during production.
+        the neon signs above Mong Kok. Select a term to see where it fits in the taxonomy.
       </p>
       <div className="glossary-layout" ref={layout}>
         <div className="glossary-tools">
@@ -144,7 +102,15 @@ export default function Glossary({ stills, enlarge, group, setGroup, search, set
               <dl>
                 {terms.map(({ term, definition }) => (
                   <div key={term}>
-                    <dt>{term}</dt>
+                    <dt>
+                      <button
+                        className="term-taxonomy"
+                        aria-label={'Explore ' + term + ' in Taxonomy'}
+                        onClick={() => exploreTerm(term)}
+                      >
+                        {term} <Network size={15} />
+                      </button>
+                    </dt>
                     <dd>
                       {definition}
                       <button

@@ -2,6 +2,9 @@ import { test, expect } from '@playwright/test'
 import { existsSync } from 'node:fs'
 import { glossary } from '../src/terms.js'
 import { glossaryMessages } from '../src/glossaryMessages.js'
+import { entries } from '../src/glossaryIndex.js'
+import { pathsFor, relatedTerms, subjects } from '../src/taxonomy.js'
+import { connections } from '../src/taxonomyData.js'
 
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 const choose = (page, name) => button(page, name).click()
@@ -131,7 +134,7 @@ test('mobile layouts keep navigation, active shots and rounds visible', async ({
   await choose(page, 'Explore evolution')
   await page.getByLabel('Version B').selectOption('19')
   await expect(button(page, 'Show Round 19')).toBeInViewport()
-  for (const name of ['Compare', 'Hero shots', 'Rounds', 'Side quests', 'Audio']) {
+  for (const name of ['Compare', 'Hero shots', 'Rounds', 'Side quests', 'Audio', 'Glossary', 'Taxonomy', 'AI Process']) {
     await choose(page, name)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
   }
@@ -151,6 +154,9 @@ test('glossary searches terms, alternate names and descriptions across sections'
   for (const [query, term] of [
     ['TWILL', 'Twill'],
     ['diagonal weave', 'Twill'],
+    ['draped', 'Drape'],
+    ['cuffs', 'Cuff'],
+    ['true indigo denim & draped cuffs', 'Denim'],
     ['belt line', 'Beltline'],
     ['plum branch', 'Bough'],
     ['bergere', 'Bergère'],
@@ -224,8 +230,7 @@ test('glossary has one reviewed message excerpt for every term', () => {
   expect(sourced.sort()).toEqual(glossary.flatMap((s) => s.terms.map(([term]) => term)).sort())
 })
 
-test('glossary opens a useful passage, links to it and preserves the filters', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+test('glossary opens a useful passage, links to it and preserves the filters', async ({ page }) => {
   await page.goto('/?page=Glossary&q=grille&group=Taxi+bodywork')
   const trigger = button(page, 'View message for Grille')
   await trigger.click()
@@ -235,9 +240,9 @@ test('glossary opens a useful passage, links to it and preserves the filters', a
   await expect(dialog).toContainText('Message #4184')
   await dialog.locator('summary').click()
   await expect(dialog.locator('details[open]')).toContainText('crochet antimacassar')
-  await choose(page, 'Copy link')
-  await expect(dialog.getByRole('status')).toHaveText('Link copied')
-  const url = await page.evaluate(() => navigator.clipboard.readText())
+  await expect(dialog.getByRole('button', { name: 'Copy link' })).toHaveCount(0)
+  await expect(dialog).not.toContainText('Formatting simplified')
+  const url = page.url()
   expect(new URL(url).searchParams.get('example')).toBe('Grille')
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
@@ -301,6 +306,112 @@ test('mobile glossary keeps the navigation reachable and filters by section', as
   await sections.selectOption('Hong Kong street life')
   await page.getByRole('searchbox').fill('egg waffle')
   await expect(page.locator('dt').first()).toHaveText('Egg waffle 雞蛋仔')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+})
+
+test('taxonomy covers every entry and only links to real, distinct terms', () => {
+  const labels = new Set()
+  expect(subjects.map((s) => s.subject).sort()).toEqual(glossary.map((s) => s.title).sort())
+  for (const { branches } of subjects) {
+    for (const { label, terms } of branches) {
+      expect(labels.has(label), label).toBe(false)
+      labels.add(label)
+      expect(terms.length).toBeGreaterThan(0)
+      expect(new Set(terms).size).toBe(terms.length)
+      expect(terms.every((name) => entries.has(name))).toBe(true)
+    }
+  }
+  for (const [term, entry] of entries) {
+    const primary = pathsFor(term)[0]
+    expect(primary?.subject, term).toBe(entry.section)
+    const related = relatedTerms(term, primary)
+    expect(related.length, term).toBeGreaterThan(0)
+    expect(related.every((r) => r.term !== term && r.branch.terms.includes(r.term)), term).toBe(true)
+  }
+  for (const [term, ...links] of connections) {
+    expect(links.every((name) => relatedTerms(name, pathsFor(name)[0]).some((r) => r.term === term)), term).toBe(true)
+  }
+})
+
+test('taxonomy follows the denim example from the glossary, including its message and history', async ({ page }) => {
+  await page.goto('/?page=Glossary&q=denim')
+  await choose(page, 'Explore Denim in Taxonomy')
+  const title = page.locator('#tax-name')
+  await expect(title).toHaveText('Denim')
+  await expect(page.locator('.tax-path')).toContainText('Fabrics')
+  await expect(page.locator('.tax-entry > p')).toHaveText(entries.get('Denim').definition)
+  for (const name of ['Cotton', 'Twill', 'Indigo', 'Drape', 'Cuff']) {
+    await expect(page.getByRole('link', { name: new RegExp('^' + name + ' ') })).toBeVisible()
+  }
+  await choose(page, 'View message')
+  await expect(page.locator('dialog blockquote')).toHaveText('true indigo denim & draped cuffs')
+  await page.reload()
+  await expect(page.locator('dialog mark')).toHaveText('denim')
+  await expect(page.getByRole('dialog')).not.toContainText('Formatting simplified')
+  await choose(page, 'Close')
+  await page.getByRole('link', { name: /^Drape / }).click()
+  await expect(title).toHaveText('Drape')
+  await expect(page.locator('.tax-path')).toContainText('Fabric behaviour')
+  await choose(page, 'View message')
+  await expect(page.locator('dialog mark')).toHaveText('draped')
+  await page.keyboard.press('Escape')
+  await page.goBack()
+  await expect(title).toHaveText('Denim')
+  await page.goForward()
+  await expect(title).toHaveText('Drape')
+  await choose(page, 'Open in Glossary')
+  await expect(page.getByRole('searchbox')).toHaveValue('Drape')
+  await expect(page.locator('dt').first()).toHaveText('Drape')
+})
+
+test('taxonomy expands, collapses and switches paths for one shared headword', async ({ page }) => {
+  await page.goto('/?page=Taxonomy')
+  const tree = page.locator('.tax-tree')
+  await choose(page, 'Collapse all')
+  await expect(tree.locator('.tax-leaf')).toHaveCount(0)
+  await choose(tree, 'Textiles & tailoring')
+  await choose(tree, 'Weave structures')
+  await choose(tree, 'Herringbone')
+  await expect(page.locator('#tax-name')).toHaveText('Herringbone')
+  await expect(page.locator('.tax-path')).toContainText('Weave structures')
+  await page.locator('.tax-also button').filter({ hasText: 'Flooring' }).click()
+  await expect(page.locator('.tax-path')).toContainText('Timber & joinery')
+  await page.locator('.tax-also button').filter({ hasText: 'Paving patterns' }).click()
+  await page.reload()
+  await expect(page.locator('.tax-path')).toContainText('Paving & drainage')
+  await expect(tree.locator('[aria-current]')).toHaveText('Herringbone')
+  await choose(page, 'Enlarge Round 19 · Pavement & Boots')
+  await expect(page.locator('dialog img')).toHaveAttribute('alt', 'Round 19 · Pavement & Boots')
+  await choose(page, 'Close')
+  await choose(page, 'Expand all')
+  await expect(tree.locator('.tax-branch[aria-expanded=false]')).toHaveCount(0)
+  await expect(tree.locator('[aria-current]')).toHaveCount(1)
+})
+
+test('mobile taxonomy filters by group and alias and handles empty searches', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 756 })
+  await page.goto('/')
+  await choose(page, 'Taxonomy')
+  const search = page.getByRole('searchbox')
+  const tree = page.locator('.tax-tree')
+  await search.fill('Weave structures')
+  await expect(button(tree, 'Herringbone')).toBeVisible()
+  await search.fill('cuffs')
+  await expect(page.locator('#tax-name')).toHaveText('Cuff')
+  await search.fill('draped')
+  await expect(page.locator('#tax-name')).toHaveText('Drape')
+  await search.fill('no such garment')
+  await expect(page.getByText('No matching terms')).toBeVisible()
+  await choose(page, 'Browse all subjects')
+  await search.fill('魚蛋')
+  await choose(tree, 'Curry fish balls 咖喱魚蛋')
+  await expect(page.locator('#tax-name')).toBeInViewport()
+  await expect(page.locator('.tax-tree [aria-current]')).toHaveCount(1)
+  await choose(page, 'Back to the tree')
+  await expect(search).toBeInViewport()
+  await page.reload()
+  await expect(search).toHaveValue('魚蛋')
+  await expect(page.locator('#tax-name')).toHaveText('Curry fish balls 咖喱魚蛋')
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
 })
 
