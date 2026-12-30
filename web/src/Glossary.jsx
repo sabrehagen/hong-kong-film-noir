@@ -1,5 +1,5 @@
 import React, { useRef } from 'react'
-import { ArrowUpRight, ChevronDown, Maximize, Search } from 'lucide-react'
+import { ArrowUpRight, ChevronDown, Maximize, MessageSquareQuote, Search } from 'lucide-react'
 import { glossary } from './terms'
 import { shots, pad, media } from './story'
 import './glossary.css'
@@ -28,8 +28,9 @@ const sections = glossary.map((section, index) => ({
 
 function findTerms(query) {
   if (!query) return sections
-  const words = query.split(' ')
-  const matches = (text) => words.every((word) => (' ' + text).includes(' ' + word))
+  // A menu item like 魚蛋 can occur inside a longer name without a space.
+  const words = query.split(' ').map((word) => /^\p{Script=Han}+$/u.test(word) ? word : ' ' + word)
+  const matches = (text) => words.every((word) => (' ' + text).includes(word))
   // Keep entries grouped, but put headwords ahead of incidental mentions in a definition.
   const rank = ({ name, keywords, description }) => {
     if (name === query) return 3
@@ -46,7 +47,7 @@ function findTerms(query) {
   }))
 }
 
-export default function Glossary({ stills, enlarge, group, setGroup, search, setSearch }) {
+export default function Glossary({ stills, enlarge, group, setGroup, search, setSearch, showExample }) {
   const layout = useRef()
   const selected = glossary.find((section) => section.title === group)?.title
   const query = normalise(search)
@@ -68,7 +69,7 @@ export default function Glossary({ stills, enlarge, group, setGroup, search, set
       <h1>Glossary</h1>
       <p>
         Explore the materials and techniques behind the film, from the plum wallpaper in 408 to
-        the neon signs above Mong Kok.
+        the neon signs above Mong Kok. Open a message to see how a term came up during production.
       </p>
       <div className="glossary-layout" ref={layout}>
         <div className="glossary-tools">
@@ -144,7 +145,17 @@ export default function Glossary({ stills, enlarge, group, setGroup, search, set
                 {terms.map(({ term, definition }) => (
                   <div key={term}>
                     <dt>{term}</dt>
-                    <dd>{definition}</dd>
+                    <dd>
+                      {definition}
+                      <button
+                        className="term-message"
+                        aria-label={'View message for ' + term}
+                        aria-haspopup="dialog"
+                        onClick={() => showExample(term)}
+                      >
+                        <MessageSquareQuote size={15} /> View message
+                      </button>
+                    </dd>
                   </div>
                 ))}
               </dl>

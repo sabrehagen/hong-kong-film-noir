@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { existsSync } from 'node:fs'
 import { glossary } from '../src/terms.js'
+import { glossaryMessages } from '../src/glossaryMessages.js'
 
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 const choose = (page, name) => button(page, name).click()
@@ -160,6 +161,9 @@ test('glossary searches terms, alternate names and descriptions across sections'
     ['bentwood', 'Bentwood'],
     ['show-wood', 'Show wood'],
     ['box-edge damask cushions with welt piping', 'Box-edge cushion'],
+    ['crest rail', 'Backrest crest'],
+    ['washed cotton', 'Washed cotton'],
+    ['seat-deck', 'Seat deck'],
     ['damask', 'Damask'],
     ['welt piping', 'Welt piping'],
     ['chrome grille header', 'Grille header'],
@@ -197,6 +201,78 @@ test('glossary searches terms, alternate names and descriptions across sections'
   await choose(page, 'Show all terms')
   await expect(search).toHaveValue('')
   await expect(page.getByRole('heading', { name: 'Textiles & tailoring' })).toBeAttached()
+})
+
+test('glossary has one reviewed message excerpt for every term', () => {
+  const positions = new Set()
+  const sourced = []
+  for (const { position, role, date, excerpts } of glossaryMessages) {
+    expect(Number.isInteger(position) && position >= 0 && !positions.has(position)).toBe(true)
+    positions.add(position)
+    expect(['user', 'assistant']).toContain(role)
+    expect(new Date(date).toISOString().slice(0, 10)).toBe(date)
+    expect(excerpts.length).toBeGreaterThan(0)
+    for (const { text, terms } of excerpts) {
+      expect(text).not.toMatch(/(?:https?:|t3-(?:thread|context):|file:|\/home\/|\/tmp\/|github_token)/i)
+      expect(Object.keys(terms).length).toBeGreaterThan(0)
+      for (const [term, phrase] of Object.entries(terms)) {
+        if (phrase !== null) expect(phrase.length > 0 && text.includes(phrase), term).toBe(true)
+        sourced.push(term)
+      }
+    }
+  }
+  expect(sourced.sort()).toEqual(glossary.flatMap((s) => s.terms.map(([term]) => term)).sort())
+})
+
+test('glossary opens a useful passage, links to it and preserves the filters', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.goto('/?page=Glossary&q=grille&group=Taxi+bodywork')
+  const trigger = button(page, 'View message for Grille')
+  await trigger.click()
+  const dialog = page.getByRole('dialog', { name: 'Message for Grille' })
+  await expect(dialog.locator('blockquote')).toContainText('crisp chrome grille slats')
+  await expect(dialog.locator('mark')).toHaveText('grille')
+  await expect(dialog).toContainText('Message #4184')
+  await dialog.locator('summary').click()
+  await expect(dialog.locator('details[open]')).toContainText('crochet antimacassar')
+  await choose(page, 'Copy link')
+  await expect(dialog.getByRole('status')).toHaveText('Link copied')
+  const url = await page.evaluate(() => navigator.clipboard.readText())
+  expect(new URL(url).searchParams.get('example')).toBe('Grille')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(page).not.toHaveURL(/example=/)
+  await expect(trigger).toBeFocused()
+  await page.goto(url)
+  await page.reload()
+  await expect(dialog.locator('mark')).toHaveText('grille')
+  await choose(page, 'Close')
+  await expect(page.getByRole('searchbox')).toHaveValue('grille')
+  await expect(button(page, 'Taxi bodywork')).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('glossary distinguishes related context and keeps quoted variants on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 680 })
+  await page.goto('/?page=Glossary&q=club+chair&example=Club+chair')
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.locator('mark')).toHaveText('club armchair')
+  await expect(dialog.locator('blockquote')).toContainText('1960s HK bentwood show-wood')
+  await expect(dialog).toContainText('Message #9079')
+  expect(await dialog.evaluate((d) => d.scrollWidth <= d.clientWidth)).toBe(true)
+  await choose(page, 'Close')
+  await page.getByRole('searchbox').fill('vignette')
+  await choose(page, 'View message for Vignette')
+  await expect(dialog).toContainText('without naming it directly')
+  await expect(dialog.locator('mark')).toHaveCount(0)
+  await expect(dialog.getByRole('link')).toHaveAttribute('href', /grade\.py#L243/)
+  await choose(page, 'Close')
+  await page.getByRole('searchbox').fill('魚蛋')
+  await choose(page, 'View message for Curry fish balls 咖喱魚蛋')
+  await expect(dialog.locator('mark')).toHaveText('咖喱魚蛋')
+  expect(await dialog.evaluate((d) => d.scrollWidth <= d.clientWidth)).toBe(true)
+  await page.goto('/?page=Glossary&example=missing')
+  await expect(page.locator('h1')).toHaveText('Glossary')
+  await expect(dialog).toHaveCount(0)
 })
 
 test('mobile glossary keeps the navigation reachable and filters by section', async ({ page }) => {

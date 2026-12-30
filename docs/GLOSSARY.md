@@ -2,11 +2,19 @@
 
 Start with the [current entries](../web/src/terms.js). Each new build, critique, research thread or sound session can introduce vocabulary for the [public glossary](https://jacksondelahunt.com/hong-kong-film-noir/?page=Glossary). Add terms and sections as the project grows.
 
+## At the end of every hill-climbing round
+
+Use **GPT-6.3-Astra with extra high reasoning** (model `gpt-6.3-astra`, reasoning effort `xhigh`) for extraction, checking examples and updating the glossary. Run the review after the judges and filmmaker have contributed their feedback and before closing the round. The [repository instructions](../AGENTS.md) make this part of every round.
+
+1. Start at the last confirmed position below. Process every new user and assistant message, including corrections, comparisons, image descriptions and wrap-up notes. Review new discussions separately and revisit open leads.
+2. Check each phrase against [the entries](../web/src/terms.js) and [the message excerpts](../web/src/glossaryMessages.js). Search earlier messages when a newly recognised term may have appeared before. Keep the earliest useful example even when a newer message repeats the word.
+3. Test the update and recheck for late arrivals. In the round PR record the old and new positions per source, terms and examples added or improved, tests and remaining leads. If there are no additions, still record the range covered and advance through the last reviewed message. If there are no new messages, keep the existing number.
+
 ## Request an update
 
 Give a maintainer or coding agent this instruction, adding links to any new conversations or rounds.
 
-> Follow `docs/GLOSSARY.md` to expand the website glossary. Include new sources and revisit open leads. Read both the filmmaker’s feedback and the technical replies. Break each compound description into its parts, including the object type, period and place. Check earlier messages for related vocabulary. Add verified concepts, search aliases and sections where needed. Preserve existing work. Test the changes, record where to resume and report additions, corrections and unresolved candidates.
+> Follow `docs/GLOSSARY.md` with GPT-6.3-Astra at extra high reasoning. Include new sources and revisit open leads. Read both the filmmaker’s feedback and the technical replies. Break each compound description into its parts, including the object type, period and place. Check earlier messages for related vocabulary. Add verified concepts, search aliases and sections where needed. Include the earliest clear message excerpt for each term. Test the changes, record where to resume and report additions, corrections and unresolved candidates.
 
 ## Where to resume
 
@@ -16,7 +24,7 @@ The production conversation is [Recreate Neon City Blender Render](t3-thread://v
 {
   "threadId": "03a92a53-ae3a-40c6-88e1-7a5ab706e979",
   "view": "messages",
-  "afterPosition": 9090,
+  "afterPosition": 9119,
   "limit": 100,
   "maxCharsPerItem": 20000
 }
@@ -60,6 +68,17 @@ Before writing, make a working list with one row per concept. Record the source 
 4. **Verify the term and the example separately.** Check the trade meaning with a specialist source, such as the reading links in [terms.js](../web/src/terms.js). Check the project detail against the relevant scene code, reference or still. Label a proposal or an earlier study accurately. Keep private transcripts, machine paths and job labels out of the site.
 5. **Write for a viewer.** Explain the term in plain language and give a concrete place to look or listen. For *twill*, point out the diagonal ribs bending around the trouser knees. Add a section when a group of related terms becomes easier to browse together. Keep existing section names stable where possible because filtered URLs use them.
 
+## Choose a message readers can learn from
+
+Read matches in chronological order. Choose the first passage that identifies the right object and gives a useful detail about its appearance, function, construction, problem or proposed change. Skip task assignments, lists with no distinguishing detail, scores alone and bare confirmations. A single clear sentence can be enough.
+
+- **Grille** first appears in a list of taxi features. The [example from message 4184](https://jacksondelahunt.com/hong-kong-film-noir/?page=Glossary&q=grille&example=Grille) says “crisp chrome grille slats”. It identifies both the material and the structure.
+- **Grain** needs a timber example in the joinery section. An earlier mention of film grain belongs to a different sense.
+- **Club chair** appears as “club armchair”. Preserve the original wording. A single passage can show how several terms fit together. Highlight the appropriate words for each entry, including local spellings and Chinese text.
+- **Glazing bead** names a detail identified in the door code. If the conversation describes the subject without naming the detail, mark it as related context and link the specific project note where available. Never put a new phrase in a speaker’s mouth. If no relevant passage exists, keep an open lead instead of manufacturing a quotation.
+
+For a main-thread position `p`, use `t3_thread_read` with `afterPosition: p - 1` and `limit: 1` to verify the original message and confirm its position. For a lead in another discussion, use that thread’s own history and identify the source separately. Use only relevant public excerpts. Omit private paths, attachment links, credentials, internal instructions and unrelated conversation. Keep the speaker’s words, simplify markup and whitespace, and use `[…]` for internal omissions.
+
 ## Edit the website
 
 Work from the latest version of the exported `glossary` array in [web/src/terms.js](../web/src/terms.js). Alphabetise terms within each section. Each entry has a headword, a definition and optional space-separated aliases.
@@ -69,6 +88,10 @@ Work from the latest version of the exported `glossary` array in [web/src/terms.
 ```
 
 A section contains `title`, `terms`, `shot`, `position` and optionally `reading: [label, url]`. Choose a relevant [Round 19 still](rounds/opus-r19) using the zero-based `shot` index in [story.js](../web/src/story.js). The vertical crop is `position`, for example `'30%'`. The [Glossary page](../web/src/Glossary.jsx) builds the navigation, counts and search results directly from the data.
+
+In [glossaryMessages.js](../web/src/glossaryMessages.js), group excerpts by source message. Store its numeric thread position, UTC date, role (`user` or `assistant`) and excerpts. Reuse an existing passage where possible. In each excerpt, `terms` maps the exact headword to a literal span of `text` to highlight. Use `null` for related context only. Keep one primary example per term. Update its mapping when renaming a headword. The public site serves these excerpts directly, so readers need no T3 account.
+
+For example, the records for the chair description include `"Club chair": "club armchair"` and `"Show wood": "show-wood"` in the same passage. Check the [chair message](https://jacksondelahunt.com/hong-kong-film-noir/?page=Glossary&q=club+chair&example=Club+chair) to see the difference between a glossary headword and the highlighted words.
 
 ## Check the update and leave a starting point
 
@@ -98,9 +121,16 @@ NODE
 ```
 
 - Add representative new searches to the [glossary tests](../web/tests/archive.spec.js). In a fresh checkout, run `npm ci` and `npx playwright install chromium`, then `ARCHIVE_DOCS_ONLY=1 npm test -- --grep glossary`. Use `npm test` for the complete archive suite.
+- Open **View message** and check the wording, highlight, author role, date and position against the conversation. Follow the copied link in a fresh tab, then close the message and confirm the original search and section remain. Verify that unrelated material never appears in the published file.
 - Try a complete phrase such as `1960s HK bentwood show-wood club chair`, then search for each component on its own. Check the first result, including alternate forms such as `club armchair`. On desktop and mobile check that the section and search survive a reload, the still enlarges correctly and clearing an empty result restores all sections. Retest familiar searches such as `diagonal weave`, `belt line` and `plum branch`.
 - Recheck each source for messages that arrived during editing. Record the last fully reviewed position for each thread in **Where to resume** in the same PR as the update. If a message needs further research, record it in **Open leads** before advancing past it. Leave the checkpoint at the last complete message if a read fails.
 - In the PR, summarise source ranges, new headwords by section, alias and definition changes, before and after counts, outstanding leads and test results. After website changes merge, check the [Pages workflow](../.github/workflows/pages.yml) and try the new searches on the [live glossary](https://jacksondelahunt.com/hong-kong-film-noir/?page=Glossary).
+
+### Message examples and follow-up on 30 December 2026
+
+The first example review covered positions 0–9090. The next three messages (9100, 9107 and 9113) added **Washed cotton**, **Backrest crest** and **Seat deck**, bringing the glossary to 594 headwords. They also supplied a clearer passage for **Upholstery** and another search phrase for **Toe bumper**. Check the trade meanings against [CottonWorks on garment finishing](https://cottonworks.com/learning-hub/finishing/garment-finishing/), [the Philadelphia Museum of Art on a crest rail](https://www.philamuseum.org/objects/66500) and [the upholstery glossary on seat decks](https://www.oneforvictory.com/knowledge).
+
+Message 9119 revisited **Cuff**, **Twill**, **Toe bumper**, **Toe-out** and **Outsole**. Their existing examples already show those details in context, so that review advanced the checkpoint without adding another entry.
 
 ### Full review on 30 December 2026
 

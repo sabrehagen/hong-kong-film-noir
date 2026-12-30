@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { lazy, Suspense, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   Columns2,
@@ -18,12 +18,19 @@ import './style.css'
 import Hero, { details } from './Hero'
 import Compare from './Compare'
 import Glossary from './Glossary'
+import { glossary } from './terms'
 import AIProcess from './AIProcess'
 import { Gallery, Quest, Audio, FilmPlayer, Modal, Wave } from './Library'
 import { chapters, quests, shots, pad, media } from './story'
 
+const GlossaryMessage = lazy(() => import('./GlossaryMessage'))
 const nav = ['Hero shots', 'Compare', 'Rounds', 'Side quests', 'Audio', 'Glossary', 'AI Process']
 const query = new URLSearchParams(location.search)
+function messageDialog(term) {
+  return term && glossary.some((section) => section.terms.some(([name]) => name === term))
+    ? { kind: 'message', term }
+    : null
+}
 function App({ archive }) {
   const { rounds, audio, movies } = archive
   const find = (r) => rounds.find((item) => item.r === r)
@@ -41,7 +48,10 @@ function App({ archive }) {
   const [mode, setMode] = useState(
     ['Single', 'Split'].includes(query.get('view')) ? query.get('view') : 'Wipe',
   )
-  const [dialog, open] = useState(null)
+  const [dialog, open] = useState(() =>
+    page === 'Glossary' ? messageDialog(query.get('example')) : null,
+  )
+  const example = dialog?.kind === 'message' ? dialog.term : undefined
   const [quest, setQuest] = useState(quests.find((q) => q.id === query.get('quest')))
   const [chapter, setChapter] = useState(query.has('round') ? +query.get('round') : undefined)
   const [group, setGroup] = useState(query.get('group'))
@@ -61,13 +71,14 @@ function App({ archive }) {
       if (chapter != null) params.set('round', chapter)
       if (group) params.set('group', group)
       if (page === 'Glossary' && search) params.set('q', search)
+      if (page === 'Glossary' && example) params.set('example', example)
     }
     history.replaceState(
-      { page, hero, shot, pair, mode, chapter, quest: quest?.id, group, search },
+      { page, hero, shot, pair, mode, chapter, quest: quest?.id, group, search, example },
       '',
       location.pathname + (params.size ? '?' + params : ''),
     )
-  }, [page, hero, shot, pair, mode, chapter, quest, group, search])
+  }, [page, hero, shot, pair, mode, chapter, quest, group, search, example])
   useEffect(() => {
     function restore({ state }) {
       if (!state?.page) return
@@ -80,7 +91,7 @@ function App({ archive }) {
       setQuest(quests.find((q) => q.id === state.quest))
       setGroup(state.group)
       setSearch(state.search ?? '')
-      open(null)
+      open(messageDialog(state.example))
     }
     window.addEventListener('popstate', restore)
     return () => window.removeEventListener('popstate', restore)
@@ -368,13 +379,18 @@ function App({ archive }) {
         {page === 'Glossary' && (
           <Glossary
             stills={find(19).shots}
+            showExample={(term) => open(messageDialog(term))}
             {...{ group, setGroup, search, setSearch, enlarge }}
           />
         )}
       </main>
       {dialog && (
-        <Modal close={() => open(null)}>
-          {dialog.kind === 'film' ? (
+        <Modal close={() => open(null)} label={example && 'Message for ' + example}>
+          {example ? (
+            <Suspense fallback={<p className="glossary-message">Loading message…</p>}>
+              <GlossaryMessage term={example} />
+            </Suspense>
+          ) : dialog.kind === 'film' ? (
             <FilmPlayer movie={dialog.movie} movies={movies} mix={audio.find((t) => t.approved)} />
           ) : (
             <Gallery enlarged items={dialog.items} start={dialog.index} />
