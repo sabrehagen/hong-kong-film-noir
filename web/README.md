@@ -22,7 +22,7 @@ Open the local URL printed by Vite. Use **Explore evolution** on any of the ten 
 - Open **Glossary** to browse by subject or search for a word, an alternate spelling or a detail you remember. Try `belt line`, `plum branch` or `diagonal weave`. Select the image control in a section to inspect the latest scored still for that view at full size. The URL preserves the search and section.
 - Choose **View message** beneath a definition for a passage from the production conversation, a design brief or a review. Try [fillet](https://jacksondelahunt.com/hong-kong-film-noir/?page=Glossary&q=fillet) to compare the bumper, masonry and upholstery examples. The URL preserves the open example, search and section. [Grille](https://jacksondelahunt.com/hong-kong-film-noir/?page=Glossary&q=grille&example=Grille) shows how this works. The site loads the [reviewed excerpts](src/glossaryMessages.js) when a message is opened.
 - Open **Taxonomy** or select any glossary headword to explore its classification. Expand subjects and groups, search by name or description, follow related terms and switch between the different uses of [Herringbone](https://jacksondelahunt.com/hong-kong-film-noir/?page=Taxonomy&term=Herringbone). The [classification data](src/taxonomyData.js) references the original entries by name.
-- Open **AI Process** to follow eight exchanges between the filmmaker and the models. Expand the opening prompts, switch between references and Blender attempts, or jump to a reusable project brief.
+- Open **AI Process** to follow nine exchanges between the filmmaker and the models. Expand the opening prompts, switch between references and Blender attempts, or jump to a reusable project brief.
 
 ## Sources and output
 

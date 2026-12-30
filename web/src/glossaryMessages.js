@@ -588,6 +588,10 @@ export const glossaryMessages = [
     role: "assistant",
     excerpts: [
       {
+        text: "dark cargo pants + chunky black waterproof trail shoes",
+        terms: { "Trail boot": "trail shoes" },
+      },
+      {
         text: "pedestrians + cooking steam + hawker practical lights",
         terms: { "Practical": "practical" },
       },
@@ -1483,6 +1487,10 @@ export const glossaryMessages = [
     role: "assistant",
     excerpts: [
       {
+        text: "a single frame sweep with NumPy AABB pre-culling + rigid transforms",
+        terms: { "Axis-aligned bounding box": "AABB" },
+      },
+      {
         text: "the dark backing panel behind JENEY LOBSTER SEAFOOD (sign board / steel case)",
         terms: { "Backing panel": "backing panel" },
       },
@@ -1501,6 +1509,10 @@ export const glossaryMessages = [
     date: "2026-12-25",
     role: "assistant",
     excerpts: [
+      {
+        text: "Flat-Surface Micro-Texture Measurement (5×5 high-pass on non-edge patches, Opus-R4 vs Gold)",
+        terms: { "High-pass filter": "high-pass" },
+      },
       {
         text: "tile white (kitchen mosaic backsplash) — uniform sheen, zero scanned roughness breakup.",
         terms: { "Backsplash": "backsplash" },
@@ -2786,6 +2798,17 @@ export const glossaryMessages = [
     ],
   },
   {
+    position: 9011,
+    date: "2026-12-30",
+    role: "user",
+    excerpts: [
+      {
+        text: "compared to the gold reference the feet in our image are too close together? it's unnatural. we want to match the gold image spacing",
+        terms: { "Stance width": "feet in our image are too close together" },
+      },
+    ],
+  },
+  {
     position: 9023,
     date: "2026-12-30",
     role: "assistant",
@@ -2947,6 +2970,64 @@ export const glossaryMessages = [
     ],
   },
   {
+    position: 9246,
+    date: "2026-12-30",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "subtle bottom sag against the seat, gathered corner puckers, and softer 1.6–1.8 mm corduroy wales that bend naturally across the folds.",
+        terms: { "Wale": "wales" },
+      },
+    ],
+  },
+  {
+    position: 9354,
+    date: "2026-12-30",
+    role: "user",
+    excerpts: [
+      {
+        text: "the stem of the mirror is quite in shadow but the stem is actually the chromed silver and the rubber boot is only around the the base",
+        terms: { "Rubber boot": "rubber boot" },
+      },
+    ],
+  },
+  {
+    source: "Armchair fitting",
+    position: 210,
+    date: "2026-12-30",
+    role: "user",
+    excerpts: [
+      {
+        text: "the gold reference cushion is more like a vertical corduroy whereas yours the vertical lines look like they're part of the surface, not actually a texture",
+        terms: { "Corduroy": "corduroy" },
+      },
+    ],
+  },
+  {
+    source: "Armchair fitting",
+    position: 216,
+    date: "2026-12-30",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "The scanned pillow has fake creases, so I'm modelling a proper knife-edge cushion with raised corduroy ribs.",
+        terms: { "Knife-edge cushion": "knife-edge cushion", "Pile": null },
+      },
+    ],
+  },
+  {
+    source: "Armchair fitting",
+    position: 448,
+    date: "2026-12-30",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "a small built-in cloth simulation of two sewn panels, stuffed and settled against the real seat and back. The creases, puckered seams and drawn corners come from that.",
+        terms: { "Seam puckering": "puckered seams" },
+      },
+    ],
+  },
+  {
     source: "Armchair review",
     position: 27,
     date: "2026-12-30",
@@ -3064,6 +3145,18 @@ export const glossaryMessages = [
       {
         text: "The footprint sweep also reduces root motion to planar translation and yaw.",
         terms: { "Root motion": "root motion" },
+      },
+    ],
+  },
+  {
+    source: "Denim finish study",
+    position: 0,
+    date: "2026-12-23",
+    role: "brief",
+    excerpts: [
+      {
+        text: "diagonal denim twill weave contrast & visible lighter-indigo vertical slub / topstitch seam & folded cuff roping",
+        terms: { "Slub": "slub" },
       },
     ],
   },
@@ -3612,6 +3705,30 @@ export const glossaryMessages = [
       {
         text: "Optimize sub-pixel neon curve tessellation […] on distant/minor signs while keeping hero signs",
         terms: { "Tessellation": "tessellation", "Subpixel": "sub-pixel" },
+      },
+    ],
+  },
+  {
+    source: "Neon shadow review",
+    position: 64,
+    date: "2026-12-30",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "Provide an opaque-backed red acrylic ledge immediately behind the glass. It must intercept downward/backward emission that currently reaches the board as a distinct red reflected line.",
+        terms: { "Letter back": "opaque-backed" },
+      },
+    ],
+  },
+  {
+    source: "Neon shadow review",
+    position: 79,
+    date: "2026-12-30",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "red luminous character bodies, separated dark cast shadows, and bright individual water beads interrupting those shadows",
+        terms: { "Cast shadow": "cast shadows" },
       },
     ],
   },
@@ -4255,11 +4372,27 @@ export const glossaryMessages = [
     ],
   },
   {
+    source: "Taxi front proportions",
+    position: 390,
+    date: "2026-12-30",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "Both references show the foot bar at roughly twice the slat thickness",
+        terms: { "Grille foot bar": "foot bar" },
+      },
+    ],
+  },
+  {
     source: "Taxi interior",
     position: 0,
     date: "2026-12-24",
     role: "brief",
     excerpts: [
+      {
+        text: "dark-grey/cool wet droplets hugging the rear of the tire contact patch & low road surface",
+        terms: { "Contact patch": "contact patch" },
+      },
       {
         text: "dark charcoal headrests, rear parcel shelf, steering wheel, dashboard hood, driver silhouette",
         terms: { "Parcel shelf": "parcel shelf", "Dashboard hood": "dashboard hood" },
@@ -4287,6 +4420,22 @@ export const glossaryMessages = [
       {
         text: "screen-space texel density […] for a background hydrant",
         terms: { "Texel density": "texel density" },
+      },
+    ],
+  },
+  {
+    source: "Trail boot redesign",
+    position: 112,
+    date: "2026-12-30",
+    role: "brief",
+    excerpts: [
+      {
+        text: "curved stitched toe-vamp leather/synthetic rand overlay framing a slightly recessed textured matte ballistic-mesh vamp",
+        terms: { "Rand": "rand" },
+      },
+      {
+        text: "the small horizontal central lace-keeper webbing tab / loop right at the bottom of the lacing throat",
+        terms: { "Throat": "lacing throat" },
       },
     ],
   },
@@ -4335,11 +4484,39 @@ export const glossaryMessages = [
     ],
   },
   {
+    source: "Trouser fabric study",
+    position: 0,
+    date: "2026-12-30",
+    role: "brief",
+    excerpts: [
+      {
+        text: "subtle vertical warp streaks + horizontal weft flecks at 2–5 mm scale",
+        terms: { "Warp": "warp" },
+      },
+    ],
+  },
+  {
+    source: "Trouser fabric study",
+    position: 182,
+    date: "2026-12-30",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "It is one solid dye with a tight plain weave. The denim ribs, marbling and chalky crests are gone.",
+        terms: { "Plain weave": "plain weave" },
+      },
+    ],
+  },
+  {
     source: "Umbrella design",
     position: 0,
     date: "2026-12-23",
     role: "brief",
     excerpts: [
+      {
+        text: "warm 2500K–2700K high-CRI practical POINT/AREA lights directly under the awnings",
+        terms: { "Colour rendering index": "CRI" },
+      },
       {
         text: "wet black nylon umbrellas tilted naturally at varied angles",
         terms: { "Nylon": "nylon" },
@@ -4352,6 +4529,10 @@ export const glossaryMessages = [
     date: "2026-12-27",
     role: "assistant",
     excerpts: [
+      {
+        text: "Sharp 4K twill weave, undyed weft flecks, wet soaked cuffs, and scuffed wet leather boots.",
+        terms: { "Weft": "weft" },
+      },
       {
         text: "widen wheel track slightly […] to close the tucked arch gap",
         terms: { "Wheel track": "wheel track" },

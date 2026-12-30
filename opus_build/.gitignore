@@ -14,3 +14,7 @@ stills/
 assets/cc0_r12/
 assets/vdb_steam/
 *.tmp
+.gen_*/
+.gen_*
+.tx_store/
+.tx_store

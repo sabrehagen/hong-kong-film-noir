@@ -14,9 +14,10 @@ from mathutils.bvhtree import BVHTree
 from core import heads
 from core.geo import Geo, T, Rx, Ry, Rz, S, frame
 from core.mats import M, printed
+from core.nt import NT
 
 AX_F, AX_R, WR, WH, HALF = 1.40, -1.385, .326, .320, .760      # axles, free radius of a tyre, height of its hub under load (the foot of it flattens on the road), hub from the centre line
-XF, XR = 2.26, -2.41
+XF, XR = 2.26, -2.41                                          # everything ahead of the front wheels is measured back from XF: the corner with its lamps keeps its shape wherever the nose stands, the bonnet stretches to meet it
 R_ARCH = .374
 ip = np.interp
 
@@ -81,10 +82,10 @@ def rim_curve(path, closed=False, levels=2):
 def _outline():
     y = np.linspace(0, .70, 40)
     P = [(XF - .095 * (q / .70) ** 2.5, q) for q in y]
-    a, c, b = np.array(P[-1]), np.array((2.125, .826)), np.array((1.99, .838))
+    a, c, b = np.array(P[-1]), np.array((XF - .1434, .8427)), np.array((XF - .26, .8444))      # it leaves the nose and meets the wing in their own directions: no kink at either end
     P += [tuple((1 - t) ** 2 * a + 2 * t * (1 - t) * c + t * t * b) for t in np.linspace(0, 1, 24)[1:]]
-    for x in np.linspace(1.96, -2.14, 180):
-        w = .848 - .010 * max(0, (x - 1.0) / 1.0) ** 2 - .016 * max(0, (-1.2 - x) / .94) ** 2
+    for x in [q for q in np.linspace(1.96, -2.14, 180) if q < b[0] - .02]:
+        w = .848 - .0043 * max(0, (x - 1.0) / 1.0) ** 2 - .016 * max(0, (-1.2 - x) / .94) ** 2
         P.append((x, w + .011 * (math.exp(-((x - AX_F) / .36) ** 2) + math.exp(-((x - AX_R) / .36) ** 2))))
     a, c, b = np.array(P[-1]), np.array((-2.285, .822)), np.array((XR + .058, .72))
     P += [tuple((1 - t) ** 2 * a + 2 * t * (1 - t) * c + t * t * b) for t in np.linspace(0, 1, 20)[1:]]
@@ -116,7 +117,7 @@ def s_of_y(y, tail=False):
     return float(ip(y, OP[:i, 1], OS[:i]) if not tail else ip(-y, -OP[i:, 1], OS[i:]))
 
 
-_flank = slice(np.argmax(OP[:, 0] < 1.98), np.argmax(OP[:, 0] < -2.13))
+_flank = slice(np.argmax(OP[:, 0] < XF - .10), np.argmax(OP[:, 0] < -2.13))
 
 
 def s_of_x(x):
@@ -127,11 +128,68 @@ ZT = np.polyfit([-2.30, -1.9, -1.4, -.8, 0, .8, 1.3, 1.7, 2.0, 2.2], [1.008, 1.0
 
 
 def zt(x):
-    """Shoulder height: one unbroken line from boot to lamps, dead straight along the doors, dropping over the bonnet."""
-    return float(np.polyval(ZT, x)) - .55 * max(0, x - 2.02) ** 2 - .9 * max(0, -2.24 - x) ** 1.6
+    """Shoulder height: one unbroken line from boot to lamps, dead straight along the doors, falling over the bonnet, more and more steeply from the front axle on."""
+    return float(np.polyval(ZT, x)) - .0884 * max(0, x - 1.35) ** 3.276
 
 
 INSET = [(.140, .006), (.078, -.001), (.036, -.013), (.012, -.042)]              # shoulder roll: (inward, down)
+FRONT = [(.120, 0), (.048, 0), (.013, -.0010), (.0040, None)]        # and over the lamps: (inward, under the fall of the bonnet)
+YS, LIP, LEDGE = .708, .862, .8765                                          # half width of the boot lid between its shoulders; height of the front edge of the skin, behind the lamps; and of the bonnet, over their bezels
+GAP, BACK, BEV = .0035, .0345, .036                           # width of a shut line; how far behind the nose the raised middle of the bonnet ends, where the header of the grille lies in its cut-out; width of the step beside it
+STAND = .6365                                                  # height of the seat in the top of the front bumper on which the grille stands, a thumb's breadth lower than the lamps
+nose = lambda y: float(ip(abs(y), OP[:60, 1], OP[:60, 0]))      # how far forward the car reaches at half width y
+sm = lambda t: (lambda q: q * q * (3 - 2 * q))(min(1.0, max(0.0, t)))
+
+
+def seam(x):
+    """Half width of the bonnet at x: its shut line runs along the wing a hand inside the flank, and straight on to the joint between the headlamp and the indicator."""
+    return at(s_of_x(min(x, AX_F)))[0][1] - .118
+
+
+def ridge(x):
+    """Half width of the raised middle of the bonnet at x: from the feet of the windscreen pillars its two edges run in, dead straight, to the outer corners of the grille."""
+    q = max(0, XF - .085 - x)
+    return .392 + .1793 * q * q / (q + .06)
+
+
+def foot(y):
+    """Where the bonnet ends in front of the screen."""
+    return .905 - .030 * (y / .70) ** 2
+
+
+def along(x, y):
+    """How far down its fall a point of the bonnet lies: at the screen that is x, at the nose it is the distance from the front edge, which runs round with the lamps."""
+    return x + sm((x - .95) / (XF - 1.12)) * (XF - nose(y))
+
+
+_sx = np.linspace(.60, XF - .12, 440)
+SHOULDER = np.array([along(x, seam(x)) for x in _sx]), np.array([zt(x) + .0035 for x in _sx])      # height of the wing beside the shut line, by that measure
+SPINE = np.polyfit([.7833, .90, 1.3669, 1.7171, 1.9506, 2.0673, 2.2255], [1.0515, 1.0505, 1.0400, 1.0120, .9790, .9580, .9120], 4)      # and of the middle of the car
+RISE = lambda u: .0150 * sm((u - .90) / .44)                  # the middle stands this much over the sides, from a hand in front of the screen to the grille
+
+
+def shoulder(u):
+    return float(ip(u, *SHOULDER)) if u < SHOULDER[0][-1] else float(SHOULDER[1][-1] + (u - SHOULDER[0][-1]) * (SHOULDER[1][-1] - SHOULDER[1][-9]) / (SHOULDER[0][-1] - SHOULDER[0][-9]))
+
+
+def bonnet(x, y, rise=0.0):
+    """The bonnet at (x, y). Its two sides are one arch from wing to wing. On it stands the raised middle, its own crown a little proud of that arch, with a crisp edge down either side and a bevel a hand's breadth wide that eases out
+    onto the sides. Every line along it falls more and more steeply towards the nose; nowhere does it rise again on the way out or on the way forward."""
+    u, w = along(x, y), min(1, abs(y) / seam(x))
+    z = shoulder(u) + (float(np.polyval(SPINE, u)) - shoulder(u) - RISE(u)) * (1 - w * w)
+    if rise:
+        t, a, b = min(1, max(0, (abs(y) - ridge(x)) / BEV)), .15, .42      # a tight bend at the top, a straight fall, an easy bend at the foot
+        k = 1 / (1 - a / 2 - b / 2)
+        z += rise * RISE(u) * (1 - k * (t * t / 2 / a if t < a else t - a / 2 if t < 1 - b else 1 - a / 2 - b / 2 - (1 - t) ** 2 / 2 / b))
+    return z
+
+
+def boot(x, y):
+    """The same behind the rear screen: a plain lid, one arch from shoulder to shoulder with its crown on the centre line, that settles steadily towards the tail and there turns over into the panel above the lamps."""
+    arch = .030 - .030 * max(0, -1.55 - x) ** 2               # 30 mm at the foot of the screen, 14 where the roll begins
+    return zt(x) + INSET[0][1] + arch * (1 - (y / YS) ** 2)
+
+
 SIDE = [(.905, .0098), (.886, .0052), (.872, -.0060), (.860, -.0074), (.846, .0032), (.80, .0024), (.72, -.001), (.64, .0), (.58, .0), (.50, .001), (.425, .0035), (.392, .0040), (.378, .0100), (.350, .0130), (.300, .022), (.262, .045), (.240, .11)]      # a pressed crease under the shoulder and another over the sill: each a line of light over a line of shade. The door is widest a hand above the arches and leans in from there to the glass: 3 to 4 mm that a straight-edge would miss and a street lamp does not
 
 
@@ -152,9 +210,9 @@ def lamp_holes(v, f):
     vs = [bm.verts.new(p) for p in v]
     for q in f:
         bm.faces.new([vs[i] for i in q])
-    for nose, y0, y1, z0, z1 in ((True, .0, .372, .684, .866), (True, .404, .734, .676, .858), (False, .304, .820, .678, .880)):
+    for nose, y0, y1, z0, z1 in ((True, .0, .384, STAND - .006, .866), (True, .404, .737, .669, .858), (False, .304, .820, .678, .880)):
         for sg in (1, -1):
-            end = lambda p, m: (p.x > 1.9 if nose else p.x < -2.2) and y0 - m < sg * p.y < y1 + m and z0 - m < p.z < z1 + m
+            end = lambda p, m: (p.x > XF - .36 if nose else p.x < -2.2) and y0 - m < sg * p.y < y1 + m and z0 - m < p.z < z1 + m
             for co, no in (((0, sg * y0, 0), (0, 1, 0)), ((0, sg * y1, 0), (0, 1, 0)), ((0, 0, z0), (0, 0, 1)), ((0, 0, z1), (0, 0, 1))):
                 fs = [q for q in bm.faces if end(q.calc_center_median(), .08)]
                 bmesh.ops.bisect_plane(bm, geom=list({e for q in fs for e in (*q.verts, *q.edges)}) + fs, plane_co=co, plane_no=no, dist=1e-5)
@@ -166,6 +224,117 @@ def lamp_holes(v, f):
 
 
 GAPS = ((.800, .0, .285, .940), (-.262, .0, .285, .940), (-1.157, .030, .66, .940))      # shut lines of the doors: x at z .70, lean, from and to height
+
+
+def lid_hole(v, f):
+    """Take the bonnet out of the finished skin, along its shut line."""
+    import bmesh
+    bm = bmesh.new()
+    vs = [bm.verts.new(p) for p in v]
+    for q in f:
+        bm.faces.new([vs[i] for i in q])
+    e = GAP / 2 + .0012
+    side = lambda x: seam(x) + e
+    corner = foot(seam(.88)) - e
+    path = [(foot(y) - e, y) for y in np.linspace(0, side(corner), 15)] + [(x, side(x)) for x in np.linspace(corner, 1.42, 24)[1:]] + [(XF - .32, side(XF - .32)), (XF + .03, side(XF + .03))]
+    def cut(fs, co, no):
+        bmesh.ops.bisect_plane(bm, geom=list({e for q in fs for e in (*q.verts, *q.edges)}) + fs, plane_co=co, plane_no=no, dist=1e-6)
+    for sg in (1, -1):
+        for a, b in zip(path, path[1:]):
+            a, b = np.array(a), np.array(b); t = b - a; l = np.linalg.norm(t); t /= l
+            near = lambda c: c.z > .80 and -.03 < (c.x - a[0]) * t[0] + (sg * c.y - a[1]) * t[1] < l + .03 and abs((sg * c.y - a[1]) * t[0] - (c.x - a[0]) * t[1]) < .06
+            cut([q for q in bm.faces if near(q.calc_center_median())], (a[0], sg * a[1], 0), (-t[1], sg * t[0], 0))
+    cut([q for q in bm.faces if (lambda c: c.x > XF - .37 and abs(c.y) < .80 and .80 < c.z < .90)(q.calc_center_median())], (0, 0, LIP - .004), (0, 0, 1))
+    gone = lambda c: c.z > LIP - .004 and c.x > foot(min(abs(c.y), .75)) - e and abs(c.y) < side(c.x)
+    bmesh.ops.delete(bm, geom=[q for q in bm.faces if gone(q.calc_center_median())], context="FACES")
+    bm.verts.index_update()
+    out = np.array([p.co for p in bm.verts]), [tuple(p.index for p in q.verts) for q in bm.faces]
+    bm.free()
+    return out
+
+
+def lid(g, wing):
+    """The bonnet itself: a pressing of its own, its edges turned down all round, lying flush in the wings (`wing`: their skin before the opening was cut). In front of its raised middle it is cut out for the header of the grille;
+    on either side of that it runs on over the headlamps and rolls down onto their bezels. Returns its vertices and faces."""
+    r = .0018                                                 # radius of the turned edge
+    e, K0 = GAP / 2 + r, .392 + .0030 + r                     # and where the turn begins: beside the wing, and beside the header
+    # columns: across the middle, down the step, over the side. Each keeps its place between ridge and shut line all the way from the screen to the nose
+    A = np.r_[np.linspace(0, .80, 9), .90, .96, 1.0]
+    B = np.r_[0.0, .0015, np.linspace(K0 - .392, BEV, 15)[0:], BEV + .012]
+    C = np.r_[np.linspace(0, 1, 9)[1:-1], .965, .985, .994, 1.0]
+    def col(j, x):
+        yr = ridge(x)
+        if j < len(A):
+            return A[j] * yr
+        j -= len(A)
+        if j < len(B) - 1:
+            return yr + B[j + 1]
+        y0, y1 = yr + B[-1], seam(x) - e
+        return y0 + (y1 - y0) * C[j - len(B) + 1]
+    n, K = len(A) + len(B) - 1 + len(C), len(A) + 1           # column K is the edge of the cut-out
+    kiss = lambda x: wing.ray_cast(Vector((x, seam(x) + e, 2)), Vector((0, 0, -1)))[0]
+    xs = np.linspace(.86, XF - .17, 90)
+    off = np.array([kiss(x).z - bonnet(x, seam(x)) for x in xs])
+    for _ in range(12):
+        off[1:-1] = (off[:-2] + 2 * off[1:-1] + off[2:]) / 4
+    def z_at(x, y):
+        w = max(0, (abs(y) - ridge(x) - BEV) / (seam(x) - ridge(x) - BEV))
+        return bonnet(x, y, 1) + float(ip(x, xs, off)) * w * w
+    front = lambda y: nose(y) - .004 - .007 * sm((y - .60) / .14)      # the lip over the lamps, drawn back a little to meet the wing
+    T = np.r_[0, .0015, .006, .02, np.linspace(.05, .93, 52), .955, .975, .988, .9955, 1]
+    roll, over = .013, np.r_[np.linspace(0, 1, 6)[1:], 1 + np.sin(np.radians(np.linspace(0, 78, 9)[1:]))]      # up to where the lip begins to roll, and round it
+    P = np.zeros((len(T) + len(over), n, 3))
+    for j in range(n):
+        y0 = col(j, .89); x0 = foot(y0) + e
+        yn = col(j, XF - .07); x1 = nose(yn) - BACK
+        for i, t in enumerate(T):
+            x = x0 + (x1 - x0) * t; y = col(j, x)
+            P[i, j] = x, y, z_at(x, y)
+        x2 = front(yn) - roll; drop = (z_at(x2 + roll, col(j, x2 + roll)) - LEDGE) / (1 - math.cos(math.radians(78)))      # every column of it, those of the step too, comes down to one level over the lamp
+        for i, t in enumerate(over):
+            q = max(0, t - 1); x = x1 + (x2 - x1) * min(1, t) + roll * q; y = col(j, x)
+            P[len(T) + i, j] = x, y, z_at(x, y) - drop * (1 - math.sqrt(1 - q * q))
+    a = len(P)
+    full = np.concatenate([P[:, :0:-1] * (1, -1, 1), P], 1)   # both halves: the middle column is number n - 1
+    N = 2 * n - 1; idx = lambda i, j: i * N + j
+    f = [(idx(i, j), idx(i + 1, j), idx(i + 1, j + 1), idx(i, j + 1)) for i in range(a - 1) for j in range(N - 1) if i < len(T) - 1 or max(abs(j - n + 1), abs(j - n + 2)) > K]
+    v, last = full.reshape(-1, 3), len(T) - 1
+    L, R = n - 1 - K, n - 1 + K                               # the two walls of the cut-out
+    loop = [idx(0, j) for j in range(N)] + [idx(i, N - 1) for i in range(1, a)] + [idx(a - 1, j) for j in range(N - 2, R - 1, -1)] + [idx(i, R) for i in range(a - 2, last - 1, -1)]
+    loop += [idx(last, j) for j in range(R - 1, L - 1, -1)] + [idx(i, L) for i in range(last + 1, a)] + [idx(a - 1, j) for j in range(L - 1, -1, -1)] + [idx(i, 0) for i in range(a - 2, 0, -1)]
+    q = v[loop][:, :2]; d0, d1 = q - np.roll(q, 1, 0), np.roll(q, -1, 0) - q
+    n0, n1 = (np.stack([-d[:, 1], d[:, 0]], 1) / np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-9) for d in (d0, d1))
+    m = n0 + n1; m /= np.maximum((m * n0).sum(1, keepdims=True), .5)
+    m *= -np.sign((q[:, 0] * np.roll(q[:, 1], -1) - np.roll(q[:, 0], -1) * q[:, 1]).sum())      # outwards
+    used = np.zeros(len(v), bool); used[[i for k in f for i in k]] = True
+    cut = np.isin(loop, [idx(i, j) for j in (L, R) for i in range(last, a)] + [idx(last, j) for j in range(L, R + 1)])      # the edges of the cut-out: their hem goes down to the level of the lamps, solid paint behind the header and past both its ends
+    mid = np.isin(loop, [idx(last, j) for j in range(L + 1, R)]) * [sm((ridge(XF) + K0 - .392 - abs(y)) / .020) for y in q[:, 1]]      # the one over the header is a full round lip, not the edge of a sheet; it tightens towards its two corners
+    ro, rz, low = r + .0014 * mid, r + .0032 * mid, np.where(q[:, 0] > XF - .17, LEDGE - .0022, 0)
+    vs, fs, prev = [v], list(f), loop
+    for t in (*np.radians((15, 30, 45, 60, 75, 90)), None):
+        o, h = (ro, np.where(cut, 1, .010)) if t is None else (ro * math.sin(t), rz * (1 - math.cos(t)))
+        base = sum(map(len, vs)); vs.append(np.c_[q + m * o[:, None], np.maximum(v[loop][:, 2] - h, low)]); new = list(range(base, base + len(loop)))
+        fs += [(prev[k], new[k], new[(k + 1) % len(loop)], prev[(k + 1) % len(loop)]) for k in range(len(loop))]; prev = new
+    v = np.concatenate(vs)
+    nz = lambda k: np.cross(v[k[1]] - v[k[0]], v[k[3]] - v[k[0]])[2]
+    fs = [k if up else k[::-1] for k, up in zip(fs, [nz(k) > 0 for k in f] + [None] * (len(fs) - len(f)))] if nz(f[0]) < 0 else fs
+    at_ = {i: k for k, i in enumerate(sorted({i for k in fs for i in k}))}
+    v, fs = v[sorted(at_)], [tuple(at_[i] for i in k) for k in fs]
+    g.add(v, fs, M("taxi_red"), None, True)
+    # the wing turns down beside it too, and down in the gap lies black rubber
+    E, xw = GAP / 2 + .0012, XF - .23
+    for sg in (1, -1):
+        W_ = [(x, sg * (seam(x) + E), wing.ray_cast(Vector((x, sg * (seam(x) + E + 1e-4), 2)), Vector((0, 0, -1)))[0].z) for x in np.linspace(foot(.735) - E, xw, 66)]
+        for t in np.radians(np.linspace(0, 88, 16))[1:]:      # and round the corner over the lamps
+            h = wing.ray_cast(Vector((xw, sg * (seam(xw) + E + 1e-4), LIP - .004)) + Vector((math.sin(t), 0, math.cos(t))) * .5, Vector((-math.sin(t), 0, -math.cos(t))))[0]
+            W_.append((h.x, sg * (seam(xw) + E), h.z))
+        W_ = np.array(W_); c = np.array((xw, 0, LIP - .004)); inw = np.where((W_[:, 0] > xw + 1e-4)[:, None], (c - W_) * (1, 0, 1), (0, 0, -1.0)); inw /= np.linalg.norm(inw, axis=1, keepdims=True)
+        g.grid([[p + k * h - (0, sg * o, 0) for o, h in ((0, 0), (.0008, .0004), (.0012, .0012), (.0012, .010))] for p, k in zip(W_, inw)], M("taxi_red"), flip=sg > 0)
+        g.tube([p + k * .0062 - (0, sg * (E), 0) for p, k in zip(W_, inw)], .0032, M("trim_black"), 6)
+    Y = np.linspace(-seam(.88), seam(.88), 41)
+    g.tube([(foot(y), y, bonnet(foot(y), y) - .0062) for y in Y], .0032, M("trim_black"), 6)
+    g.grid([[(foot(y) - E + o, y, bonnet(foot(y) - E, y) - h) for o, h in ((0, 0), (.0008, .0004), (.0012, .0012), (.0012, .010))] for y in Y], M("taxi_red"))
+    return v, fs
 
 
 def shut_lines(v, f):
@@ -198,21 +367,25 @@ def shut_lines(v, f):
 
 
 def tub(g):
-    ss = np.r_[np.linspace(0, .66, 8), np.linspace(.74, 1.12, 7)]
-    x0, x1 = 1.90, -2.10
-    ss = np.r_[ss, [s_of_x(x) for x in np.linspace(x0, x1, 88)], S_END - np.linspace(.98, .72, 5), S_END - np.linspace(.62, 0, 7)]
+    x0, x1 = XF - .262, -2.10                                 # the wings and doors begin where the corner of the nose ends
+    ss = np.r_[np.linspace(0, .66, 8), np.linspace(.74, s_of_x(x0), 5)[:-1], [s_of_x(x) for x in np.linspace(x0, x1, 90)], S_END - np.linspace(.98, .72, 5), S_END - np.linspace(.62, 0, 7)]
     rows = []
     for s in ss:
         p, n = at(s)
         z0 = zt(p[0])
         q = p - n * INSET[0][0]
-        crown = lambda f: .030 * (1 - f * f) * min(1, abs(q[1]) / .5 + .15)
-        f0 = float(ip(p[0], (.80, 2.02), (.76, .57)))         # two creases stamped down the bonnet, from the foot of the screen in towards the grille: the field between them stands 8 mm proud
-        lift = .008 * min(1, max(0, (2.085 - p[0]) / .10)) * min(1, max(0, (p[0] - .80) / .06))
-        half = [(q[0], q[1] * f, z0 + INSET[0][1] + crown(f) + lift * k) for f, k in ((0, 1), (.30, 1), (f0 - .07, 1), (f0 - .013, 1), (f0 + .013, -.12), (f0 + .075, 0))]
-        half += [(*(p - n * d), z0 + h) for d, h in INSET]
-        for z, d in SIDE:
-            half.append((*(p - n * d), min(z, z0 - .060) if z > .89 else z))
+        top = lambda f: (bonnet if p[0] > .78 else boot)(q[0], q[1] * f)
+        half = [(q[0], q[1] * f, top(f)) for f in (0, .22, .44, .62, .78, .90)]
+        lip = z0 + INSET[-1][1] if p[0] < XF - .36 else max(z0 + INSET[-1][1], LIP)
+        zq = top(1)
+        w = sm((p[0] - XF + .35) / .16)                           # the roll: the same curve all round, deeper at the tail than along the wings. Towards the lamps it draws together into a crisp edge, and the top of the wing runs on out to it in the fall of the bonnet
+        for (d, h), (d1, h1) in zip(INSET, FRONT):
+            o = p - n * (d + (d1 - d) * w)
+            z = zq + (lip - zq) * (INSET[0][1] - h) / (INSET[0][1] - INSET[-1][1])
+            half.append((*o, z + ((bonnet(o[0], abs(o[1])) + h1 if h1 is not None else LIP) - z) * w if w else z))
+        for i, (z, d) in enumerate(SIDE):
+            d = d + (.0045 - d) * w if i < 5 else d           # the crease under the shoulder runs out before the indicator
+            half.append((*(p - n * d), min(z, lip - .018 - .006 * i) if p[0] > 1 or not i else z))      # over the nose always downwards from the lip
         half = [(x, max(y, 0), z) for x, y, z in half]
         rows.append([(x, -y, z) for x, y, z in half[::-1][:-1]] + half)
     P = np.array(rows)
@@ -238,8 +411,11 @@ def tub(g):
     c = (P[:-1, :-1] + P[1:, 1:]) / 2                         # open deck under the cabin
     mask &= ~((c[..., 0] > -1.66) & (c[..., 0] < .82) & (np.abs(c[..., 1]) < .70) & (c[..., 2] > .97))
     v, f = shut_lines(*lamp_holes(*subd(P, mask, 2)))
+    wing = BVHTree.FromPolygons(v.tolist(), f)
+    v, f = lid_hole(v, f)
     g.add(v, [q[::-1] for q in f], M("taxi_red"), None, True)
-    skin = BVHTree.FromPolygons(v.tolist(), f)
+    v2, f2 = lid(g, wing)
+    skin = BVHTree.FromPolygons(v.tolist() + v2.tolist(), f + [tuple(len(v) + i for i in q) for q in f2])
     bk = M("trim_black")
     for ax in (AX_F, AX_R):                                   # rolled lips and dark wells
         for sg in (1, -1):
@@ -248,7 +424,7 @@ def tub(g):
                 x, z = ax + R_ARCH * math.cos(math.radians(a)), WR + R_ARCH * math.sin(math.radians(a))
                 pts.append((x, sg * (side_y(x, max(z, .245)) + .0015), z))
             g.tube(pts, .0080, M("taxi_red"), 8)
-            g.lathe([(R_ARCH - .010, 0), (R_ARCH - .010, .34), (.0001, .34)], bk, 36, T(ax, sg * .828, WR) @ Rx(90 * sg))
+            g.lathe([(R_ARCH - .010, 0), (R_ARCH - .010, .34), (.0001, .34)], bk, 36, T(ax, sg * .828, WR) @ Rx(90 * sg), True, *((-13, 193) if sg > 0 else (167, 373)))      # open underneath: a well, not a drum
     g.box((0, 0, .275), (4.0, 1.42, .06), bk)
     for sg in (1, -1):                                        # chassis rails and the exhaust: daylight under the sills is a hand high, no more
         g.box((-.02, sg * .640, .195), (1.98, .07, .125), bk, bev=.008)
@@ -280,6 +456,9 @@ def slab(g, y0, y1, z0, z1, off, dep, mat, tail=False, n=None, edge=.006, mm=Non
         g.add(q, [tuple(range(6)) if fl else tuple(range(5, -1, -1))], mat)
 
 
+smooth_ = sm                                                  # `sm` is a number inside bumper()
+
+
 def bumper(g, tail):
     """Bumper wrapped round the corner and along the flank to the wheel well, terminating concentrically with the wheel arch in a softly rounded molded edge."""
     bk, red, well = M("bumper"), M("taxi_red"), M("throat")
@@ -307,7 +486,9 @@ def bumper(g, tail):
         s = s_of_x(x)
         return (S_END - s) if tail else s
 
-    mid_st = [("mid", float(s), 0.0, False) for s in np.linspace(-s_corner, s_corner, 45)]
+    seat = lambda y: 0 if tail else 1 - smooth_((abs(y) - .4015) / .015)      # in front its top is let in over the width of the grille, which stands down in there; the lip before it runs straight on
+    ends_ = [] if tail else [s_of_y(y) * k for y in (.3940, .4015, .4065, .4115, .4165, .4240) for k in (1, -1)]
+    mid_st = [("mid", float(s), 0.0, False) for s in sorted([*np.linspace(-s_corner, s_corner, 45), *ends_])]
     cap_st = lambda sg: [("side", sg, float(t), False) for t in np.linspace(0, 1, 9)[1:]] + [("cap", sg, float(ph), False) for ph in end_phi] + [("cap", sg, math.pi / 2, True)]
     st = cap_st(-1)[::-1] + mid_st + cap_st(1)
     for prof, m in ((top, bk), (low, red)):
@@ -316,7 +497,7 @@ def bumper(g, tail):
         for kind, a1, a2, tk in st:
             row = []
             for j, (o, z) in enumerate(prof):
-                ds_stop = d_stop_of_z(z, is_top)
+                ds_stop, z0 = d_stop_of_z(z, is_top), z
                 ds_cap0 = max(s_corner + .02, ds_stop - L_cap)
                 if kind == "mid":
                     sg, d_arc, t_side, k_end = (1.0 if a1 >= 0 else -1.0), abs(a1), 0.0, 1.0
@@ -340,6 +521,8 @@ def bumper(g, tail):
                 else:
                     o_flank = o_skin + (o_raw - o_skin) * flank_scale
                     o_ = o_tuck + (o_flank - o_tuck) * k_end
+                if is_top and j < 2 and kind == "mid":
+                    z = z0 + (STAND - .0005 - z0) * seat(p[1])
                 row.append((*(p + n * o_), z))
             P.append(row)
         v, f = subd(P, None, 2)
@@ -359,7 +542,7 @@ XK0 = np.array([None, .660, -.275, -.350, -1.045, -1.068, -1.335, None], object)
 XK1 = np.array([None, .155, -.312, -.382, -1.030, -1.050, -1.205, None], object)
 
 
-def cabin(g):
+def cabin(g, skin):
     sil, bk, ch, gl = M("taxi_silver"), M("trim_black"), M("chrome"), M("car_glass")
     nf, nc, ns = 7, 3, 28
     side = np.unique(np.r_[np.linspace(0, 1, ns + 1), SK].round(4))
@@ -408,8 +591,8 @@ def cabin(g):
     ring = np.concatenate([half, half[-2:0:-1] * (1, -1, 1)])
     N = len(ring)
     is_glass = np.zeros((N, len(vs) - 1), bool)
-    for a, b in WIN:
-        is_glass[a:b, v0:v1] = True
+    for a, b in WIN:                                          # the lights in the doors and the back screen run on down behind what they stand on: no corner of theirs shows
+        is_glass[a:b, (v0 if a == 0 else 1):v1] = True
     for i in range(n - 1):
         is_glass[(N - 1 - i) % N] = is_glass[i]
     top = ring[:, -1]                                         # crowned roof inside the cant rail
@@ -425,6 +608,7 @@ def cabin(g):
     mk[:, :len(vs) - 1] = ~is_glass
     v, f = subd(P, mk, 2, closed_u=True)
     g.add(v, f, sil, None, True)
+    pillars = BVHTree.FromPolygons(v.tolist(), f)
     ctr = np.array((-.5, 0, 0))
     G = P[:, :len(vs)].copy()
     d = G - ctr
@@ -435,23 +619,60 @@ def cabin(g):
         fs = [q for q in f if (np.mean([v[i][0] for i in q]) < -1.365) == back]
         ids = sorted({i for q in fs for i in q}); at_ = {i: n_ for n_, i in enumerate(ids)}
         g.add(np.asarray(v)[ids], [tuple(at_[i] for i in q) for q in fs], m, None, True)
+
+    def on_lid(c):
+        """Where the outside of column c (a fraction runs between two of them) comes down on the skin of the car."""
+        i = min(int(c), n - 2); lo, hi = 0.0, .30
+        at_ = lambda v: (lambda q: np.array(q[i]) * (1 - c + i) + np.array(q[i + 1]) * (c - i))(outline(v))
+        for _ in range(24):
+            v = (lo + hi) / 2; q = at_(v); h = skin.ray_cast(Vector((q[0], q[1] + .002, 2)), Vector((0, 0, -1)))[0]
+            lo, hi = (lo, v) if h is None or q[2] > h.z + .003 else (v, hi)
+        return at_(hi)
     for a, b in WIN:                                          # rubber, then a thin bright trim round every light
-        full = a == 0 or b == n - 1
-        if full:
-            cols = list(range(-b, b + 1)) if a == 0 else list(range(a, N - a + 1))
-            loops = [[P[c % N, v0] for c in cols] + [P[cols[-1] % N, j] for j in range(v0 + 1, v1 + 1)] + [P[c % N, v1] for c in cols[-2::-1]] + [P[cols[0] % N, j] for j in range(v1 - 1, v0, -1)]]
-        else:
-            lp = [P[c, v0] for c in range(a, b + 1)] + [P[b, j] for j in range(v0 + 1, v1 + 1)] + [P[c, v1] for c in range(b - 1, a - 1, -1)] + [P[a, j] for j in range(v1 - 1, v0, -1)]
-            loops = [lp, [p * (1, -1, 1) for p in lp]]
-        for lp in loops:
-            q = rim_curve(lp, True, 2)
-            o = q - ctr
-            o[:, 2] = 0
-            o /= np.linalg.norm(o, axis=1, keepdims=True)
-            g.tube(q - o * .001, .0085, bk, 6, closed=True); g.tube(q + o * .0065, .0040, ch, 6, closed=True)
+        if a == 0 or b == n - 1:                              # a screen stands on the bonnet or on the boot: its rubber lies along the line where the glass meets the lid, and the bright trim comes down to it on either side
+            c1, c2 = (b, 0) if a == 0 else (a, n - 1)         # from its corner to the middle of the car
+            low = [on_lid(c) for c in np.linspace(c1, c2, 4 * abs(c2 - c1) + 1)]
+            arch = [P[c1, v0 + 1] * t + low[0] * (1 - t) for t in (.12, .4)] + [P[c1, j] for j in range(v0 + 1, v1 + 1)] + [P[c, v1] for c in (range(b - 1, -1, -1) if a == 0 else range(a + 1, n))]
+            arch += [p * (1, -1, 1) for p in arch[-2::-1]]
+            loops = [(arch + [p * (1, -1, 1) for p in low[:-1]] + low[:0:-1] + [low[0]], [low[0]] + arch + [low[0] * (1, -1, 1)])]
+        else:                                                 # the lights in the doors: the frame goes up, over and down again, and both its feet end in the belt
+            lp = [P[b, j] for j in range(v0, v1 + 1)] + [P[c, v1] for c in range(b - 1, a - 1, -1)] + [P[a, j] for j in range(v1 - 1, v0 - 1, -1)]
+            loops = [(None, lp), (None, [p * (1, -1, 1) for p in lp])]
+        for shut, open_ in loops:
+            for path, off, r, m in ((shut or open_, -.001, .0085, bk), (open_, .0065, .0040, ch)):
+                q = rim_curve(path, path is shut, 2)
+                o = q - ctr
+                o[:, 2] = 0
+                o /= np.linalg.norm(o, axis=1, keepdims=True)
+                g.tube(q + o * off, r, m, 10, closed=path is shut)
+    # the belt: from the front edge of the front light to the rear edge of the quarter light, and no further. A bright strip that sits down on the shoulder of the doors, and over it the rubber that wipes the glass; frames and bars stand in it.
+    # Its two ends are cut along the pillars: the outer edge of the frame that comes down there runs on through rubber and bright strip to the paint in one straight line, and there they sink into the skin of the pillar
+    row, zb = half[c0:c0 + ns + 1, v0][::-1], half[c0, v0, 2]      # the wall at the foot of the glass, from the back forwards
+    post = lambda k, z: XK0[k] + (XK1[k] - XK0[k]) * (z - Z0) / (ZR - Z0)      # the edge of a light at height z, and on below its foot
+    rubber = ((-.0105, -.016), (-.0105, .0065), (-.0088, .0090), (-.0045, .0102), (.0050, .0090), (.0096, .0070), (.0115, .0035), (.0115, None))
+    bright = [(.0098 + .0055 * math.cos(t), -.0060 + .0055 * math.sin(t)) for t in np.radians(np.linspace(110, 0, 8))] + [(.0153, None), (.0090, None)]
+    ends = np.array((0, .0003, .0011, .0025, .0045, .0070, .0100))
+    runs = [(0, d) for d in ends] + [(t, None) for t in np.linspace(0, 1, 70)] + [(1, d) for d in ends[::-1]]      # rings: so far from the rear end, a share of the way between, so far from the front end
+    for m, prof, da, db in ((bk, rubber, .0092, .0120), (M("chrome_satin"), bright, .0080, .0106)):      # half round, so that it finds a lamp to shine by from wherever one looks; its ends go back into the rubber
+        for sg in (1, -1):
+            Q = []
+            for t, d in runs:
+                e, ring = 1.0 if d is None else math.sqrt(1 - (1 - d / .0100) ** 2), []
+                for o, h in prof:
+                    z = zb + (-.012 if h is None else h * (.4 + .6 * e) if h > 0 else h)
+                    for _ in range(3 if h is None else 1):    # the foot of it stands where the shoulder is, and the shoulder falls towards the nose
+                        xa, xb = post(6, z) - da, post(1, z) + db
+                        x = xa + .016 + (xb - xa - .032) * t if d is None else xb - d if t else xa + d
+                        y = float(ip(x, row[:, 0], row[:, 1]))
+                        if h is None:
+                            z = skin.ray_cast(Vector((x, sg * (y + .0153 * e), 2)), Vector((0, 0, -1)))[0].z - .0015
+                    if e < 1:                                 # at the very end it lies in the face of the pillar, at whatever height
+                        w = pillars.ray_cast(Vector((x, sg * 1.2, z)), Vector((0, -sg, 0)))[0]
+                        y += (1 - e) * ((sg * w.y if w and abs(sg * w.y - y) < .03 else y) - .0004 - y)
+                    ring.append((x, sg * (y + (o * e if o > 0 else o)), z))
+                Q.append(ring)
+            g.grid(Q, m, closed_v=True, flip=sg > 0)
     for sg in (1, -1):
-        rail = [tuple(p * (1, sg, 1) + np.array((0, sg * .008, .030))) for p in half[c0 - 1:c0 + ns + 2, 1]]
-        g.tube(rail, .0060, ch, 6)                            # waist moulding
         drip = [tuple(p * (1, sg, 1) + np.array((0, sg * .006, .004))) for p in half[2:n - nf + 1, -1]]
         g.tube(drip, .0070, sil, 6)
         lip = [tuple(p * (1, sg, 1) + np.array((0, sg * .0125, -.0010))) for p in half[c0 - 1:n - nf - nc + 2, -1]]
@@ -480,6 +701,67 @@ def badge(g, m, k=1.0, mt="car_chrome"):
     ch = M(mt)
     for a, b, dz in ((.046, .031, 0), (.017, .031, 0), (.041, .012, .013)):
         g.tube([(a * k * math.cos(t), b * k * math.sin(t) + dz * k, 0) for t in np.linspace(0, 2 * math.pi, 30, endpoint=False)], .0038 * k, ch, 8, closed=True, M=m)
+
+
+def loft(g, rings, spans, M=None):
+    """A solid skin through closed rings of one count, first and last of them closed. `spans`: (ring from, ring to, material), in order; its outside is found by its volume."""
+    R = np.asarray(rings, float); k, n = R.shape[:2]
+    c = R.reshape(-1, 3).mean(0)
+    vol = sum(np.einsum("ij,ij->i", R[i] - c, np.cross(np.roll(R[i], -1, 0) - c, np.roll(R[i + 1], -1, 0) - c) + np.cross(np.roll(R[i + 1], -1, 0) - c, R[i + 1] - c)).sum() for i in range(k - 1))
+    s = 1 if vol > 0 else -1
+    for a, b, m in spans:
+        f = [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j)[::s] for i in range(b - a) for j in range(n)]
+        g.add(R[a:b + 1].reshape(-1, 3), f, m, None, True, M)
+    g.add(R[0], [tuple(range(n))[::-s]], spans[0][2], None, False, M); g.add(R[-1], [tuple(range(n))[::s]], spans[-1][2], None, False, M)
+
+
+SHELL = "chrome_dull"
+
+
+def fender_mirror(g, skin, sg):
+    """A mirror on the wing itself, a thumb's breadth outboard of the bonnet's shut line: a black rubber boot round the foot and no higher, a flat stalk leaning back and out of it, stout at the root and drawn in towards the neck, and a boxy shell, wider than it is tall, square at the back with
+    every edge turned, a flat rim round the glass. Stalk and shell were chrome once and have gone dull in the rain."""
+    sh, bk = M(SHELL), M("trim_black")
+    q, n = skin.ray_cast(Vector((1.70, sg * .7920, 2)), Vector((0, 0, -1)))[:2]
+    n = n if n.z > 0 else -n
+    e1 = Vector((1, 0, -n.x / n.z)).normalized(); e2 = n.cross(e1).normalized(); q = np.array(q); n, e1, e2 = np.array(n), np.array(e1), np.array(e2)
+    th = np.linspace(0, 2 * math.pi, 40, endpoint=False)
+    oval = lambda a, b, k=2.6: np.stack([a * np.sign(np.cos(th)) * np.abs(np.cos(th)) ** (2 / k), b * np.sign(np.sin(th)) * np.abs(np.sin(th)) ** (2 / k)], 1)
+    rings = []      # the boot: a flange that follows the wing whichever way that falls, a groove, and a collar that tapers up round the foot of the stalk and closes on it with a soft lip
+    for a, b, h, w in ((.0600, .0300, -.0040, 0), (.0600, .0300, .0028, 0), (.0596, .0296, .0043, 0), (.0586, .0286, .0052, 0), (.0558, .0274, .0055, 0), (.0548, .0268, .0062, .1), (.0542, .0265, .0080, .25), (.0528, .0261, .0112, .55),
+                       (.0510, .0256, .0150, .85), (.0500, .0253, .0172, 1), (.0488, .0246, .0187, 1), (.0468, .0231, .0193, 1), (.0438, .0207, .0189, 1), (.0400, .0185, .0171, 1)):
+        O = oval(a, b) @ np.stack([e1, e2])
+        rings.append([(1 - w) * np.array((x, y, skin.ray_cast(Vector((x, y, 2)), Vector((0, 0, -1)))[0].z + h)) + w * (q + n * h + o) for (x, y, _), o in zip(q + O, O)])
+    loft(g, rings, [(0, len(rings) - 1, bk)])
+    # the shell stands in its own axes: across (outboard), up, and out of the glass (backwards, turned a little in towards the driver)
+    t = math.radians(14 if sg > 0 else 9)
+    Z_ = np.array((-math.cos(t), -sg * math.sin(t), -.05)); Z_ /= np.linalg.norm(Z_); X_ = np.array((-math.sin(t), sg * math.cos(t), 0)); Y_ = np.cross(Z_, X_); Y_ *= np.sign(Y_[2])
+    c = q + (-.134, sg * .0260, .1445)                       # no further out than this: cabs pass each other with a hand's breadth between them, and the mirrors of both are in it
+    top = c + X_ * .001 - Y_ * .052 - Z_ * .0315
+    root, neck = np.array((.0445, .0208)), np.array((.0250, .0232))      # half the stalk along the car and across it, where it leaves the rubber and where it goes into the shell
+    rings = [q + n * h + oval(*root, 3.0) @ np.stack([e1, e2]) for h in (.0100, .0152)]
+    p0, ex, ey = q + n * .0152, np.array((1.0, 0, 0)), np.array((0, sg * 1.0, 0)) * np.sign(e2[1] * sg)
+    for u in np.linspace(0, 1, 21)[1:]:
+        w = min(1, u * 2.5)
+        fx, fy = e1 * (1 - w) + ex * w, e2 * (1 - w) + ey * w
+        rings.append(p0 + (top - p0) * u + oval(*(neck + (root - neck) * (1 - u) ** 1.3), 3.0) @ np.stack([fx, fy]))
+    rings.append(rings[-1] + Y_ * .020)                       # and on up inside the shell
+    loft(g, rings, [(0, len(rings) - 1, sh)])
+    def rr(hw, hh, r):
+        A = np.radians(np.linspace(0, 90, 11)); C = [(hw - r + r * math.cos(a), hh - r + r * math.sin(a)) for a in A]
+        half = C + [(x, hh) for x in np.linspace(hw - r, r - hw, 8)[1:-1]] + [(-x, y) for x, y in C[::-1]] + [(-hw, y) for y in np.linspace(hh - r, 0, 4)[1:]]
+        return np.concatenate([half, -np.array(half)])
+    HW, HH, RC_, D, RB = .0905, .064, .031, .0660, .0280      # half its width and height, the radius of its corners; its depth, and the radius of the edge round its back
+    prof = [(D, None, k) for k in (.10, .30, .50, .70, .86, .97)]      # the back: all but flat
+    prof += [(D - RB + RB * math.sin(f), .0030 + RB * (1 - math.cos(f)), None) for f in np.radians((84, 72, 59, 45, 30, 15))] + [(.0400, .0029, None), (.0290, .0013, None), (.0160, .0003, None), (.0040, 0, None), (.0014, .0003, None), (.0003, .0012, None), (0, .0024, None), (0, .0062, None), (.0005, .0068, None), (.0034, .0070, None), (.0034, .0086, None), (.0030, .0088, None)]
+    rings = []
+    for d, i, k in prof:
+        w = i if k is None else .0030 + .86 * RB
+        P = rr(HW - w, HH - w, RC_ - .42 * w) * (k or 1)
+        u = (d / D) ** 2; P = P * np.stack([np.ones(len(P)), np.where(P[:, 1] < 0, 1 - .19 * u, 1 - .05 * u)], 1)      # a little chin: underneath it draws up towards the back
+        d = d - .0065 * ((P[:, 0] / HW) ** 2 + (P[:, 1] / HH) ** 2) * sm((d - .040) / .024)      # a little crowned, one easy curve over the whole of it
+        rings.append(c + P[:, :1] * X_ + P[:, 1:] * Y_ - np.outer(d, Z_))
+    m = len(rings); loft(g, rings, [(0, m - 3, sh), (m - 3, m - 2, bk), (m - 2, m - 1, M("mirror"))])
 
 
 def seats_badge(where):
@@ -526,10 +808,11 @@ def roof_box():
 def body():
     g = Geo()
     red, bk, ch = M("taxi_red"), M("trim_black"), M("chrome")
-    skin = tub(g); cabin(g); bumper(g, False); bumper(g, True)
+    skin = tub(g); cabin(g, skin); bumper(g, False); bumper(g, True)
     cc = M("car_chrome")
     flank = lambda x, z, sg: sg * skin.ray_cast(Vector((x, sg * 1.3, z)), Vector((0, -sg, 0)))[0].y      # where the pressed skin of that side really is
     down = lambda x, y, o=.0006: (x, y, skin.ray_cast(Vector((x, y, 2)), Vector((0, 0, -1)))[0].z + o)      # on the skin itself
+    aft = lambda y, z, o=.0006: (skin.ray_cast(Vector((-3, y, z)), Vector((1, 0, 0)))[0].x - o, y, z)      # and on the tail
 
     def line(pts, r=.0026, m=bk, deep=.0034):                # black rubber down in the bottom of every gap
         for sg in (1, -1):
@@ -565,37 +848,58 @@ def body():
             y = side_y(xh, .845)
             g.box((xh, sg * (y - .001), .845), (.168, .010, .056), bk, bev=.004)
             g.tube([(xh - .070, sg * (y + .006), .850), (xh - .058, sg * (y + .022), .852), (xh + .058, sg * (y + .022), .852), (xh + .070, sg * (y + .006), .850)], .0120, ch, 10)
-    for sg in (1, -1):                                        # bonnet and boot lid gaps on the shoulder, side repeaters
-        g.tube([down(x, sg * (at(s_of_x(x))[0][1] - .118)) for x in np.linspace(.99, 1.93, 18)] + [down(x, sg * y) for x, y in ((2.02, .708), (2.085, .682), (2.140, .640), (2.172, .580), (2.192, .500), (2.202, .400), (2.210, .270), (2.214, .140), (2.215, 0))], .0028, bk, 5)      # the bonnet shuts right behind the grille's header
-        g.tube([(x, sg * (at(s_of_x(x))[0][1] - .100), zt(x) + .0025) for x in np.linspace(-1.86, -2.10, 7)] + [(-2.26, sg * .62, zt(-2.26) + .002), (-2.300, sg * .56, zt(-2.30) - .010)], .0028, bk, 5)
-        x = 1.02
-        g.box((x + .74, sg * (side_y(1.76, .745) + .003), .745), (.062, .010, .030), M("repeater_amber"), bev=.004)
+    for sg in (1, -1):                                        # boot lid gap on the shoulder, side repeaters
+        lid = [(x, at(s_of_x(x))[0][1] - .118, 0) for x in np.linspace(-1.80, -2.10, 7)] + [(-2.18, .704, 0), (-2.25, .676, 0), (-2.30, .655, 0), (-2.345, .650, 0)]
+        g.tube([down(x, sg * y, -.0014) for x, y, _ in rim_curve(lid)] + [aft(sg * .650, z, -.0014) for z in np.linspace(.955, .886, 7)], .0028, bk, 5)      # the boot shuts from the corner of the screen along the shoulder, over the edge and down to the lamps
+        g.box((1.66, sg * (side_y(1.66, .745) + .003), .745), (.062, .010, .030), M("repeater_amber"), bev=.004)
     # --- nose: grille between flush rectangular lamps that turn the corner into the indicators
     tr = M("throat")
-    slab(g, -.374, .374, .680, .868, -.058, .01, tr, n=26, edge=.001, slope=-.05)      # deep behind the blades: the radiator, unlit
-    for z0, z1 in ((.679, .685), (.865, .871)):
-        slab(g, -.376, .376, z0, z1, .002, .062, tr, n=26, edge=.001, slope=-.05)
+    slab(g, -.384, .384, STAND - .012, .880, -.055, .01, tr, n=26, edge=.001, slope=-.05)      # deep behind the blades: the radiator, unlit
+    slab(g, -.386, .386, STAND + .004, STAND + .013, .002, .062, tr, n=26, edge=.001, slope=-.05)
     for sg in (1, -1):
-        slab(g, sg * .368, sg * .376, .680, .870, .002, .062, tr, n=2, edge=.001, slope=-.05); slab(g, sg * .180, sg * .184, .684, .866, -.004, .012, tr, n=2, edge=.001, slope=-.05)
-    for i in range(9):                                        # nine slender mirror blades
-        z = .7010 + i * .0184
-        slab(g, -.370, .370, z, z + .0068, .0175, .012, cc, n=26, edge=.0012, slope=-.05)
-    slab(g, -.392, .392, .869, .891, .026, .050, cc, n=28, edge=.006, slope=-.05); slab(g, -.392, .392, .664, .680, .026, .050, cc, n=28, edge=.005, slope=-.05)      # and a bold bright frame round them
-    for sg in (1, -1):
-        slab(g, sg * .372, sg * .392, .666, .889, .026, .050, cc, n=3, edge=.005, slope=-.05)
-    nm_ = frame(Vector((XF + .024, 0, .776)), Vector((0, 1, 0)), Vector((0, 0, 1)), Vector((1, 0, 0)))
+        slab(g, sg * .377, sg * .384, STAND + .008, .868, .004, .062, tr, n=2, edge=.001, slope=-.05); slab(g, sg * .180, sg * .184, STAND + .010, .866, -.002, .012, tr, n=2, edge=.001, slope=-.05)
+        slab(g, sg * .3775, sg * .4040, STAND - .006, .868, .006, .040, tr, n=3, edge=.001)      # a dark joint between the grille and the lamp
+        slab(g, sg * .400, sg * .738, .852, .8765, -.018, .030, tr, n=20, edge=.001)      # and nothing to be seen through the gap over the lamp
+        slab(g, sg * .400, sg * .8325, STAND - .004, .6640, .0120, .040, bk, n=22, edge=.002)      # black rubber from the lamps down to the bumper: no paint between them
+    for i in range(10):                                       # ten slender mirror blades, as far from each other as from the frame
+        z = STAND + .03015 + i * .01935
+        slab(g, -.381, .381, z, z + .0062, .0175, .012, cc, n=26, edge=.0012, slope=-.05)
+    on = lambda y, z, o: (*((lambda p, n: (p + n * o) * (1, 1 if y >= 0 else -1))(*at(max(s_of_y(abs(y)), 1e-9)))), z)      # a point `o` proud of the nose
+    zf = STAND + .0090                                         # a bright frame down the sides and along the foot, turned in one piece round the corners: slim at the sides, below a heavy bar that stands on the bumper, so high that the gap over it looks no wider than those between the blades (it stands proud of them, and its top is dark)
+    path = [(-.3855, z) for z in np.linspace(.866, zf + .022, 9)] + [(-.3635 + .022 * math.cos(t), zf + .022 + .022 * math.sin(t)) for t in np.radians(np.linspace(180, 270, 9))[1:]]
+    path = np.array(path + [(y, zf) for y in np.linspace(-.3635, 0, 16)[1:]]); path = np.concatenate([path, path[-2::-1] * (-1, 1)])
+    tn = np.gradient(path, axis=0); tn /= np.linalg.norm(tn, axis=1, keepdims=True)
+    g.grid([[on(y - tz * -k * (1 + .54 * ty * ty), z + ty * -k * (1 + .54 * ty * ty), o) for k, o in ((-.0065, -.020), (-.0065, .0205), (-.0054, .0232), (-.0028, .0245), (.0028, .0245), (.0054, .0232), (.0065, .0205), (.0065, -.020))] for (y, z), (ty, tz) in zip(path, tn)], cc, flip=True)
+    # the header: a heavy bright bar in the cut-out of the bonnet. The painted edge of the raised middle stands a finger's breadth proud of it; behind its crown the bar turns down in front of that edge, in front it rolls over into an upright face.
+    # Its two ends stand where the two edges of the rise come down
+    zh, rear = bonnet(nose(0) - BACK, 0, 1), -.0295
+    top_ = rim_curve([(o, zh - d, 0) for o, d in ((-.0290, .0140), (-.0160, .0105), (.0000, .0100), (.0140, .0135), (.0235, .0215), (.0268, .0330))] + [(.0262, .8625, 0)])[:, :2]
+    prof = np.array([(rear, .8640), (rear, zh - .0155), *top_, (.0235, .8606), (.0150, .8602), (-.0285, .8602)])
+    ends, rc = np.radians(np.linspace(0, 90, 8)), .0075
+    core = np.stack([np.clip(prof[:, 0], rear + .001, .0268 - rc), np.clip(prof[:, 1], .8640, None)], 1)
+    core[:, 1] = np.minimum(core[:, 1], ip(core[:, 0], top_[:, 0], top_[:, 1]) - rc * .8)
+    H_ = [(-(.392 - rc + rc * math.sin(t)), math.cos(t)) for t in ends[::-1]] + [(y, 1.0) for y in np.linspace(-.392 + rc, .392 - rc, 47)[1:-1]] + [(.392 - rc + rc * math.sin(t), math.cos(t)) for t in ends]
+    flush = lambda y, z: z + (bonnet(nose(y) - BACK, y, 1) - zh) * max(0, (z - .8625) / (zh - .8625))
+    G_ = [[on(y, flush(y, z), o) for o, z in core + (prof - core) * c_] for y, c_ in H_]
+    g.grid(G_, cc, closed_v=True, flip=True)
+    for q_, fl in ((G_[0], False), (G_[-1], True)):
+        g.add(q_, [tuple(range(len(prof)))[::-1 if fl else 1]], cc)
+    slab(g, -.388, .388, .866, zh - .010, -.0345, .010, tr, n=26, edge=.001)      # dark behind it
+    nm_ = frame(Vector((XF + .024, 0, .770)), Vector((0, 1, 0)), Vector((0, 0, 1)), Vector((1, 0, 0)))
     g.lathe([(.0001, .0), (.066, .0), (.070, -.006)], tr, 40, nm_ @ S(1, .70, 1))
     badge(g, nm_ @ T(0, 0, .005), 1.48)
     for sg in (1, -1):
-        slab(g, sg * .392, sg * .812, .662, .673, .030, .06, cc, n=22, edge=.003, slope=-.05); slab(g, sg * .392, sg * .812, .861, .872, .020, .06, cc, n=22, edge=.003, slope=-.05)      # bezel: four sides, open middle
-        slab(g, sg * .390, sg * .402, .662, .872, .030, .06, cc, n=3, edge=.002, slope=-.05); slab(g, sg * .736, sg * .744, .662, .872, .030, .06, cc, n=3, edge=.002, slope=-.05)
-        slab(g, sg * .398, sg * .738, .670, .864, -.046, .02, M("trim_black"), n=18, edge=.004, slope=-.05)      # back of the housing
-        q0, q1 = at(s_of_y(.568) * sg)                        # one broad halogen reflector filling the whole opening
-        Lm = frame(Vector((*(q0 - q1 * .038), .767)), Vector((-q1[1], q1[0], 0)), Vector((0, 0, 1)), Vector((*q1, 0)))
-        bowl(g, Lm, .172, .092, .046, "head_bowl", 5.5)
+        for y0, y1, o0, o1, n in ((.399, .742, .030, .020, 22), (.740, .833, .0150, .0125, 12)):      # bezel: four sides, open middle; slimmer where it runs on round the indicator
+            slab(g, sg * y0, sg * y1, .662, .673, o0, .06, cc, n=n, edge=.003, slope=-.05); slab(g, sg * y0, sg * y1, .861, .872, o1, .06, cc, n=n, edge=.003, slope=-.05)
+        slab(g, sg * .399, sg * .407, .6625, .8714, .0296, .06, cc, n=3, edge=.002, slope=-.05); slab(g, sg * .736, sg * .744, .6625, .8714, .0296, .06, cc, n=3, edge=.002, slope=-.05)
+        slab(g, sg * .402, sg * .738, .670, .864, -.060, .02, M("trim_black"), n=18, edge=.004, slope=-.05)      # back of the housing
+        q0, q1 = at(s_of_y(.571) * sg)                        # one broad halogen reflector filling the whole opening
+        Lm = frame(Vector((*(q0 - q1 * .050), .767)), Vector((-q1[1], q1[0], 0)), Vector((0, 0, 1)), Vector((*q1, 0)))
+        bowl(g, Lm, .1665, .092, .046, "head_bowl", 5.5)
         g.lathe([(.0001, .034), (.0060, .030), (.0070, .012), (.0055, .0), (.0001, -.002)], M("head_bulb"), 14, Lm @ T(sg * .030, 0, 0)); g.lathe([(.016, .002), (.013, .010), (.0085, .012)], M("chrome"), 16, Lm @ T(sg * .030, 0, 0))
-        slab(g, sg * .400, sg * .738, .672, .862, .020, .003, M("lamp_glass"), n=34, edge=.002, slope=-.05)
+        slab(g, sg * .404, sg * .738, .672, .862, .020, .003, M("lamp_glass"), n=34, edge=.002, slope=-.05)
         slab(g, sg * .742, sg * .8375, .668, .868, -.012, .02, bk, n=12, edge=.004, slope=-.05)
+        slab(g, sg * .742, sg * .7490, .668, .866, .0090, .020, bk, n=2, edge=.001, slope=-.05)      # the joint beside it
         slab(g, sg * .748, sg * .8360, .676, .860, .010, .014, M("amber_lens"), n=12, edge=.004, slope=-.05)      # clear corner lens, an amber bulb behind its flutes
         p_, n_ = at(s_of_y(.795) * sg)
         g.lathe([(.0001, .030), (.012, .026), (.017, .012), (.014, -.006), (.0001, -.012)], M("amber_bulb"), 16, frame(Vector((*(p_ - n_ * .030), .768)), Vector((-n_[1], n_[0], 0)), Vector((0, 0, 1)), Vector((*n_, 0))))
@@ -627,25 +931,16 @@ def body():
     P_ = [back_(y, .660, .012) for y in np.linspace(-.272, .272, 13)] + [back_(.280, z, .012) for z in (.670, .778, .886)] + [back_(y, .896, .012) for y in np.linspace(.272, -.272, 13)] + [back_(-.280, z, .012) for z in (.886, .778, .670)]
     g.tube(P_, .0088, ch, 9, closed=True)                     # rolled chrome surround of the plate recess
     B = frame(Vector((XR, 0, 0)), Vector((0, -1, 0)), Vector((0, 0, 1)), Vector((-1, 0, 0)))
-    badge(g, B @ T(0, .940, .006), 1.20, "chrome_satin")
-    for s, c, w, h, z, o in (("taxi_toyota", -.555, .24, .046, .934, .048), ("taxi_crown", .50, .34, .040, .930, .046), ("taxi_yxs", .60, .17, .046, .652, .036)):
-        x = lambda q: .058 * (abs(q) / .72) ** 2.5
-        n = 6
-        g.grid([[(c - w / 2 + w * i / n, z + dz, .004 - x(c - w / 2 + w * i / n)) for dz in (-h / 2, h / 2)] for i in range(n + 1)], printed(s)[0], M=B, uv=printed(s, [[(i / n, 0), (i / n, 1)] for i in range(n + 1)])[1])
+    badge(g, B @ T(0, .949, XR - aft(.003, .949)[0] + .002) @ Rx(-math.degrees(math.atan2(aft(.003, .986)[0] - aft(.003, .912)[0], .074))), 1.20, "chrome_satin")      # leaning with the panel (felt for 3 mm beside the centre line: a ray straight down a seam can slip through)
+    for s, c, w, h, z, o in (("taxi_toyota", -.555, .24, .046, .934, .048), ("taxi_crown", .478, .34, .040, .930, .046), ("taxi_yxs", .60, .17, .046, .652, .036)):
+        n, m_ = 12, 4                                         # laid on the panel, whatever its curve
+        g.grid([[aft(-(c - w / 2 + w * i / n), z - h / 2 + h * j / m_, .0024) for j in range(m_ + 1)] for i in range(n + 1)], printed(s)[0], uv=printed(s, [[(i / n, j / m_) for j in range(m_ + 1)] for i in range(n + 1)])[1])
     g.cyl((XR + .02, .50, .235), (XR + .4, .50, .25), .024, M("steel_dark"), 12)
     for sg in (1, -1):                                        # mudflaps
         for ax in (AX_F, AX_R):
             g.box((ax - .345, sg * .765, .20), (.010, .150, .20), bk, bev=.003)
-    # fender mirrors: round chrome bullet shells, each on a slender bent stalk that ends inside its shell, well ahead of the glass
     for sg in (1, -1):
-        bx, by, k_ = 1.62, sg * .715, 1.10
-        bz = zt(bx) - .004
-        g.lathe([(.030, 0), (.027, .009), (.012, .017)], cc, 24, T(bx, by, bz))
-        g.tube(rim_curve([(bx, by, bz), (bx + .014, by + sg * .018, bz + .036), (bx + .018, by + sg * .038, bz + .072), (bx + .012, by + sg * .046, bz + .100)]), .0110, cc, 14)
-        m = T(bx - .010, by + sg * .047, bz + .148) @ Rz(sg * -8) @ Ry(90) @ S(k_) @ S(.92, 1.55, 1)
-        dome = rim_curve([(.063, 0, 0), (.061, .022, 0), (.050, .052, 0), (.028, .072, 0), (.0001, .078, 0)])[:, :2]
-        g.lathe([(.0565, -.0030), (.058, -.006), *dome], cc, 40, m)      # from the lip round the glass forward to the crown
-        g.lathe([(.0001, -.0035), (.0565, -.0035)], M("mirror"), 40, m)
+        fender_mirror(g, skin, sg)
     # decals conformed to the doors
     for sg in (1, -1):
         def dec(s, xc, zc, w, h):
@@ -656,7 +951,45 @@ def body():
         dec("taxi_door", -.700, .735, .33, .335)
         dec("taxi_fare", .310, .715, .460, .275)
     interior(g)
-    return soften(g.mesh("taxi_crown_body", 38))
+    door_glass_beads()
+    return door_glass(soften(g.mesh("taxi_crown_body", 38)))
+
+
+def door_glass(me):
+    """Mark the upright panes of the doors and quarter lights (face attribute `door_glass`): the one glass on the car one looks through at the driver from the pavement."""
+    n = len(me.polygons)
+    mi, nr = np.empty(n, np.int32), np.empty(n * 3, np.float32)
+    me.polygons.foreach_get("material_index", mi); me.polygons.foreach_get("normal", nr)
+    pane = np.array([m.name == "car_glass" for m in me.materials])[mi] & (np.abs(nr.reshape(-1, 3)[:, 1]) > .70)
+    me.attributes.new("door_glass", "FLOAT", "FACE").data.foreach_set("value", pane.astype(np.float32))
+    return me
+
+
+SPARSE, FINE = .65, .80                                       # of the drops on the door glass, the share that stays; and their size
+
+
+def door_glass_beads():
+    """Rain on the door glass a third sparser and a fifth finer: at full strength it hung a grey veil before the man at the wheel (f1060). The drops themselves are scattered by modules/vehicles.py bead_nodes(); it uses the
+    group made here if there is one. Points are passed over, never taken out, so every bead on the roof, the bonnet and the windscreen keeps its number, and with it its place and its size."""
+    from modules.vehicles import bead_nodes                   # it imports this module
+    if "GN_CoachBeads" in bpy.data.node_groups:
+        return
+    ng = bead_nodes()
+    k, done = NT(ng), set()
+    for nd in [q for q in ng.nodes if q.bl_idname == "GeometryNodeInstanceOnPoints"]:
+        src = nd.inputs["Points"].links[0].from_node
+        seed = src.inputs["Seed"].default_value if src.bl_idname == "GeometryNodeDistributePointsOnFaces" else None
+        if seed not in (11, 5):                               # 11 the standing drops, 5 the runs; the fat ones (29) never sit on glass
+            continue
+        pane = k.n("GeometryNodeInputNamedAttribute", {"Name": "door_glass"}, data_type="FLOAT").outputs["Attribute"]
+        rnd = k.n("FunctionNodeRandomValue", {"Min": 0.0, "Max": 1.0, "ID": k.n("GeometryNodeInputIndex").outputs[0], "Seed": 40 + seed}, data_type="FLOAT").outputs[0]
+        k.set(nd.inputs["Selection"], k.m("LESS_THAN", k.mul(pane, rnd), SPARSE))
+        if seed == 11:
+            size = nd.inputs["Scale"].links[0].from_socket
+            k.set(nd.inputs["Scale"], k.n("ShaderNodeVectorMath", {0: size, "Scale": k.lerp(pane, 1.0, FINE)}, operation="SCALE").outputs[0])
+        done.add(seed)
+    if done != {11, 5}:
+        raise RuntimeError(f"GN_CoachBeads is built another way now (modules/vehicles.py): thinned {sorted(done)}, not the drops and the runs")
 
 
 def soften(me):
@@ -1591,7 +1924,8 @@ def interior(g):
             y, b = y0 + dy, .796 + (.622 - .796) * v_ ** 1.16
             P.append((.845 + (.205 - .845) * v_ ** 1.06 + (.085 - .015 * v_) * (1 - (y / b) ** 2) + .014, y, Z0 + (ZR - Z0) * v_ + .006))
         g.tube(P, .0052, bk, 6)
-    g.tube([(-1.75, .62, 1.04), (-1.98, .64, 1.72)], .0022, M("chrome"), 5)
+    g.lathe([(.013, 0), (.011, .009), (.005, .015), (.0001, .016)], bk, 12, T(-1.98, .768, 1.000))      # rear-quarter radio aerial base outside the rear screen and boot lid gap
+    g.tube([(-1.98, .768, 1.005), (-2.18, .785, 1.68)], .0022, M("chrome"), 5)
 
 
 def wheel():

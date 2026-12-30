@@ -1,6 +1,6 @@
 # Project history
 
-The complete record behind the [README](../README.md): how the reference images were made, how rounds are judged, every round's scores and timings, and the video releases. Rounds are archived as pull requests #1 to #38; the bodies are in [`prs/`](prs/).
+The complete record behind the [README](../README.md): how the reference images were made, how rounds are judged, every round's scores and timings, and the video releases. Rounds are archived as pull requests #1 to #39; the bodies are in [`prs/`](prs/).
 
 ## Gold Reference Generation (`GPT-6.3-Astra`)
 
@@ -18,7 +18,7 @@ Before writing scene geometry, we generated and iteratively critiqued photoreali
 ### Dedicated Builder vs. Strictly Blind 3-Family Panel
 - **Single Dedicated Builder:** `Claude Opus 5.6 (xhigh)` owns all Blender scene engineering inside `opus_build/`, receiving unified, evidence-backed specifications synthesized after each judging cycle.
 - **Three Independent Model-Family Judges:** Every round is audited in parallel by three separate model families — strictly read-only, strictly blind to sibling judges, inspecting all 10 full-resolution `1920×1080` renders, native-grid 1:1 surface crops (`surface_crops_1to1.jpg`), `proof_seafood_rear.jpg`, metrics/photometrics, and source code:
-  1. **Judge #1:** `GPT-6.3-Astra` (`high` in R8–R18 & R20–R21; `XHigh` in R19)
+  1. **Judge #1:** `GPT-6.3-Astra` (`high` in R8–R18 & R20–R21; `XHigh` in R19 & R22)
   2. **Judge #2:** `Claude Opus 5.6 (XHigh)`
   3. **Judge #3:** `Gemini Neon (XHigh)`
 - **Dual-Axis `≥ 9.50 / 10` Release Gate:** Both **Axis A (DSLR-at-100%-Zoom Photographic Fidelity)** and **Axis B (Technical Blender Architecture & Provenance)** must clear `≥ 9.50 / 10`, followed by a clean `--gate` 1,800-frame motion verification pass.
@@ -95,6 +95,28 @@ Human-eye review caught structural realism gaps that aggregate metrics masked:
 | **`Opus-R19` (5.3.1)** | Dec 29 `07:36–12:06` | `~4.5 h` static `#408` rebuild + effort-matched XHigh eval | `--fast` / `135.3 s` (`8.17 s` assemble) | **Effort-Matched 3-Family XHigh + Blind A/B + 5-Way Cross-Review** | **`9.07`** / **`8.99`** / **`9.04`** (`+0.04`) | **`9.57` PASS\*** (`+0.10`) | **Static `#408` Milestone (`0 HALL_*`, `3/3 PASS` Lock #8), `9.57` Tech PASS\*, Unanimous `0/0/0` P0s, `22–7–1` (`75.0%`) blind A/B (`75.0%` strict), `99/99` checks & `24/24` pinned gates (`2be896b`):** eliminated ALL 4 flown set-piece rigs (`HALL_partition`, `HALL_street_neon`, `HALL_porch_*`/`HALL_steps_right`/`HALL_crates`, `HALL_guardrail`), deleted `render/bounce.py` + 4 flown-set audits; permanent single-door `#408` with real Hong Kong street refracting through frosted wired door glass (`visible_transmission=False` on alley lamps, `0` dispersion, `0` proxy lorry, `0 / 758,160` shut-door light-leak rays); `380/400` mats (`-10`, 6 proxy mats deleted), `62` lights; hardened overlapped CPU metering (`exposure_metered_on = CPU`, 1s abort watch, `shoot.py` in `manifest.metering()`, trap cleanup); strict VHC mean `8.28` (`+0.60`); `--gate` 1,800f motion proof still pending since R4 | [PR #35](https://github.com/sabrehagen/hong-kong-film-noir/pull/35) |
 | **`Opus-R20` (5.3.1)** | Dec 29–30 | `--fast` + `--gate` 1,800f proof + 6/6 cross-review | `--fast` (`128.5 s` / `10.41 s` assemble) + `--gate` (`056b98e`) | **Calibrated 3-Family (`hi/xhi/XHi`) + Blind A/B + 6/6 Cross-Review** | **`9.13`** / **`9.05`** / **`9.10`** (`+0.06`, **10/10 ≥ 9.00**) | **`9.60` PASS** (`+0.03`) | **First `10/10 ≥ 9.00` Round (`0/0/0` P0s, `8/8` locks PASS), `9.60` Tech PASS, 1,800f Motion Proof (`056b98e`: `322/322` blinks via `INTER_CUBIC` warp, `1.583%` max flicker `< 1.8%`, `4/4` beats ok), `19–9–2` (`66.7%`) blind A/B (`7/10` shots, three `3–0` sweeps: `shot02`, `shot03`, `i04`), `99/99` checks & `24/24` gates (`b662b6d`):** hardened Lock #8 `flown()` check across all `2,406` static architecture objects (`1,800` frames); `patches.py` `cos > 0.06` grazing guard; unshadowed gooseneck & nook bulbs + MIS; split `DOOR_glass` (`visible_shadow=False`) + `i04` `+0.12`; removed duplicate `408`; smoothed `12`-sided `door_green` moulding; lifted trouser `twill` (`hgt > .44`); calmed eastern road/water confetti & opened near-stall footway; re-aimed `facade_far` (`z=7.0`, `560 W`) + sky/doorway rain; wheel-arch wrap-around taxi bumpers & reclined driver (`9b30914`); `380/400` mats, `3,438` objects, `62` lights (`6` diffuse-only) | [PR #36](https://github.com/sabrehagen/hong-kong-film-noir/pull/36) |
 | **`Opus-R21` (5.3.1)** | Dec 30 | Driver lookdev loop + `--fast` + 3-family blind A/B | `--fast` (`121.6 s` / `5.80 s` assemble; owner-directed) | **Calibrated 3-Family (`hi/xhi/XHi`) + Lock #9 + Driver Lookdev** | **`9.15`** (`+0.03`, **HIGH**) / `9.02` (`-0.03`) / **`9.10`** (`+0.00`) | **`9.59` PASS** (`-0.01`) | **New All-Time Exterior High (`9.15`, `6/6` exterior shots improved; Shot 03 `9.26` all-time high; Shot 01 `9.19`; Shot 04 `3–0` A/B sweep; `9/10` shots `≥ 9.00`), Unanimous `3/3` Hero Taxi Driver Lookdev Sign-Off (`9.43`, `0.8 W` cabin, ten-and-two wheel grip, `7.4 mm` rooted Hair Curves) folded into `modules/taxi.py`, `99/99` checks & `24/24` gates (`d089e55`, `0/0/0` P0s, `9/9` locks PASS incl. Lock #9 cinema walking motion blur, `387/400` mats, `2,408` static obs):** Cut 7 continuous walking kinematics + splayed seated knees; Reebok ZigTech chunky-lug boots (`Shot 02` `+0.04` to `9.10`); `TX3` double-pass speed law & clumped alley crowds; `f1150_hot = 32.2% / 16` vs Gold `31.1% / 16` (`Shot 05` `+0.05` to `9.20`); deeper gooseneck skirt + stepped architrave + `THRESH` puddles (`Shot 06` `+0.03` to `9.03`); connected plum-bough wallpaper + `trim_edge` corner grime; interior (`9.02`) reflects `i04` grade timing (`9.01`) and calmer wallpaper ground/seams (`i02` `9.09`, `i03` `8.99`); Tech `9.59` (`−0.01`) from 45-vs-70 footstep fallback mismatch in `audio/build_noir_audio.py` | [PR #37](https://github.com/sabrehagen/hong-kong-film-noir/pull/37), [PR #38](https://github.com/sabrehagen/hong-kong-film-noir/pull/38) |
+| **`Opus-R22` (5.3.1)** | Dec 30–31 | Wave 0–2 hardening + owner visual polish + `--fast` + 3-family blind A/B + 6/6 cross-review | `--fast` **`1,133 s`** (`18m 53s`) / `92.3 s` (`6.17 s` assemble; GPU lease `706 s`; owner-directed) | **Effort-Matched 3-Family XHigh (VHC v2.0) + Blind A/B + 6/6 Cross-Review** | **`9.20`** (`+0.04`, **HIGH**) / **`9.12`** (`+0.10`, **HIGH**) / **`9.16`** (`+0.06`, **10/10 ≥ 9.04**) | **`9.66` PASS** (`+0.07`) | **New visual high (`9.16`, `10/10` shots improved), all three judges `≥ 9.50` Technical for the first time, `29–0–1` win–tie–loss (`96.7%`) blind A/B vs R21, `102/102` checks & `24/24` gates (`1bca7ce`, `0/0/0` P0s, `8/8` executable owner locks of `10`, `389/400` mats, `2,411` static obs):** Crown Comfort bonnet, lip, grille foot bar & rubber-booted fender mirrors (Shot 01 `9.25`, Shot 04 `9.22`); compact 1960s bentwood armchair, corduroy pillow & repeating wallpaper (`i01` `+0.17` to `9.17`); trail boots & wider stance (Shot 02 `9.12`); shielded `海鮮酒家` channels with separated shadows on a dark oxblood board (Shot 03 `9.31`, all-time high shot); `hkFrameSHA256` in every EXR, `12.6×` relief probe, CPU-only optics A/B, bit-identical 70-footfall audio fallback & `28/28` delivery self-tests; Shot 02 canvas crispness leads the R23 queue | [PR #58](https://github.com/sabrehagen/hong-kong-film-noir/pull/58) |
+
+### `Opus-R22` (`1bca7ce`, Blender 5.3.1) — New Visual High (`9.16`, `10/10` Up), First `3/3` Technical `≥ 9.50` (`9.66`), `29–0–1` Blind A/B & Executable Owner Locks
+
+`Opus-R22` (`--fast` owner-directed; `102/102 AUDIT CLEAN`, `24/24` photometric gates, `8/8` executable owner locks, `0/0/0` P0s, `2,411` static architecture objects / `0` flown rigs, `3,342` objects, `389/400` materials, `64` lights / `6` diffuse-only) improved every one of the ten shots. It is still a **HOLD**: Visual is under `9.50`, so by policy the 1,800-frame `--gate` proof was not run (last pass: R20 `056b98e`).
+
+- **Calibrated 3-Family Panel (`R21 Lock #9 → R22`, all three judges at XHigh, unanimous `0` P0s):**
+  - **Judge #1 (`GPT-6.3-Astra XHigh`):** Visual `9.270` → **`9.335`** (`+0.065`; Ext `9.355` / Int `9.305`) · Technical `9.46` → **`9.55`** (`+0.09`, PASS) · Strict VHC v2.0 `8.62` · `0 P0 / 6 P1 / 13 P2`
+  - **Judge #2 (`Claude Opus 5.6 XHigh`):** Visual `8.787` → **`8.833`** (`+0.046`; Ext `8.892` / Int `8.745`) · Technical `9.47` → **`9.52`** (`+0.05`, PASS) · Strict VHC v2.0 `8.68` · `0 P0 / 10 P1 / 22 P2` (plus two set-level P2s)
+  - **Judge #3 (`Gemini Neon XHigh`):** Visual `9.245` → **`9.325`** (`+0.080`; Ext `9.342` / Int `9.300`) · Technical `9.83` → **`9.90`** (`+0.07`, PASS) · Strict VHC v2.0 `9.22` · `0 P0 / 5 P1 / 25 P2`
+  - **3-Family Panel Mean:** Visual **`9.16`** (`9.164`, `+0.06`; Exterior `9.196`, Interior `9.117`) · Axis B Technical **`9.66`** (`9.657`, `+0.07`).
+- **Per-Shot 3-Judge Means:** Shot 03 `9.31` (`+0.05`, all-time high; Neon `9.50`) · Shot 01 `9.25` (`+0.06`) · Shot 05 `9.23` (`+0.03`) · Shot 04 `9.22` (`+0.07`) · i01 `9.17` (`+0.17`) · i02 `9.14` (`+0.05`) · Shot 02 `9.12` (`+0.02`) · i04 `9.12` (`+0.11`) · Shot 06 `9.05` (`+0.02`) · i03 `9.04` (`+0.05`).
+- **Order-Swapped Blind A/B (`R22` vs `R21`, 30 votes, win–tie–loss):** **`29–0–1` (`96.7%`)**: Astra `10–0–0`, Opus `10–0–0`, Neon `9–0–1` (only Shot 05, slight). Reference agreement `28–2–0`, physical plausibility `28–1–1`. R22 swept nine shots `3–0` and won Shot 05 `2–1`.
+- **Phase 2 Cross-Reviews (`6/6` XHigh):** all `83` findings audited by the two other families (`166` verdicts: `67` confirmed, `87` modified, `9` needs test, `3` rejected), plus `25` cold-look omissions.
+- **What to read with care:**
+  - Judge #1 scored R21 at `high` and R22 at `XHigh`, so its change is not a pure like-for-like. VHC v2.0 is a new rubric version, not comparable with R21's strict mean of `8.07`.
+  - The Opus voter's harness showed it recent commit subjects. Astra and Neon alone, with no repository context, voted `19–0–1` (`95.0%`).
+  - `0` undeclared blast tiles, but the plan declared all ten shots as global changes, so that count could not fail. Both image comparisons carry a FAIL verdict: `compare_local` on Shot 03's board (further from Gold because the owner asked for a dark board) and `compare_rounds` on Shot 01's sign, Shot 02's trousers and boots, Shot 03's board and i04's sign.
+- **Owner notes closed:** taxi bonnet and boot-lid shape, beltline joints at the pillars, fender-mirror mounts, grille lower bar, `FOR HIRE` card bounds, `i01` armchair size and centred pillow, Shot 02 boot size, spacing and toe-out, and Shot 03 shadow direction and board brightness. Canvas softness is only partly closed.
+- **Engineering (Waves 0–2):** executable owner locks (`checks/lock_verify.py`) and repo-local round comparison (`checks/compare_local.py`); EXR frame keys (`core/pass_schema.py`); `12.6×` faster relief probe, `7.4×` faster `core/art.py`, CPU-only optics A/B after the GPUs are released; 70-footfall audio fallback bit-identical to the timeline mix; delivery proof (`checks/delivery.py`, `28/28` self-tests).
+- **Timing (same dual-4090 host):** cold `--fast` `1,192 s → 1,171 s`, warm `1,133 s`; GPU lease `~868 s → 706 s` (`−18.7%`), while adding a `58 s` owner-lock check.
+- **`Opus-R23` (`--fast`) queue:** (1) Shot 02 canvas: crisp creases, cuff rings and pocket edges, weave restored in relief; (2) wet footway returns in Shots 05 and 06; (3) i03 lower door moulding; (4) Shot 06 mosaic brightness; (5) queue capes and repeated patrons; (6) i04 door glass; (7) `i01` table rail and damask brightness; (8) checks: move the trouser measuring box off the paving, declare real tile areas, record waivers, and free material slots (`396/396` in the library).
 
 ### `Opus-R21` (`d089e55`, Blender 5.3.1) — New All-Time Exterior High (`9.15`, `6/6` Up), Hero Driver Lookdev Fold-In (`9.43`, `3/3` Sign-Off), Cut 7 & Lock #9
 
@@ -227,16 +249,16 @@ Full 60-second H.264 renders and motion-QA clips are available in [GitHub Releas
 
 ---
 
-## Ongoing Pull Request Workflow (`Opus-R22+`)
+## Ongoing Pull Request Workflow (`Opus-R23+`)
 
-Every future hill-climbing round (`Opus-R22`, `Opus-R23`, ...) follows a standardized, auditable PR workflow using [`scripts/create_round_pr.sh`](../scripts/create_round_pr.sh) (which enforces `AGENTS.md` PNG scorecard embedding in both the PR body and `README.md`):
+Every future hill-climbing round (`Opus-R23`, `Opus-R24`, ...) follows a standardized, auditable PR workflow using [`scripts/create_round_pr.sh`](../scripts/create_round_pr.sh) (which enforces `AGENTS.md` PNG scorecard embedding in both the PR body and `README.md`):
 
 ```bash
-# Example: archive, open, and auto-merge Opus-R22 once its 3 blind judges finish
+# Example: archive, open, and auto-merge Opus-R23 once its 3 blind judges finish
 ./scripts/create_round_pr.sh \
-  --round opus-r22 \
-  --title "Stage 32: Opus-R22 on Blender 5.3.1 — ..." \
-  --body-file docs/prs/pr_38_opus_r22.md \
+  --round opus-r23 \
+  --title "Stage 33: Opus-R23 on Blender 5.3.1 — ..." \
+  --body-file docs/prs/pr_40_opus_r23.md \
   --auto-merge
 ```
 

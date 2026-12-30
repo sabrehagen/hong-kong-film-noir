@@ -1,5 +1,5 @@
 """Road, kerbs, EcoPaver pavements (Geometry Nodes instancing), drain, paint."""
-import contextlib, math, random
+import math, random
 import bpy
 import numpy as np
 from mathutils import Vector
@@ -8,60 +8,32 @@ from core.geo import Geo, T, Rz, Rx, micro, relief
 from core.mats import M
 from core.nt import NT
 
-GRATE = (-1.56, 4.20, -1.04, 4.53)         # x0,y0,x1,y1
+GRATE = W.GRATE
 
 
 road_z = lambda x, y: float(W.road_z(x, y))
-path_z = lambda x, y: float(W.path_z(x, y))
 
 
-# The street as it is drawn is a few millimetres rougher than the one things stand on (core/world.py). Each row is a warped oval: middle, half axes, height in metres, turn in degrees
-RELAID = ((3.56, 5.45, .36, .12, -.017, 5), (2.98, 5.26, .22, .09, -.015, -10), (3.02, 5.49, .30, .14, -.026, 8), (2.30, 5.36, .20, .10, -.014, -6), (1.97, 5.24, .26, .11, -.013, 9), (2.88, 5.06, .24, .09, -.013, 12),
-          (3.98, 5.50, .32, .11, -.015, -8), (4.47, 5.62, .46, .17, -.026, 7), (4.86, 5.41, .32, .13, -.021, -10), (5.62, 5.68, .46, .16, -.018, 6), (6.45, 5.72, .62, .17, -.016, 5), (7.55, 5.42, .60, .15, -.015, -7),
-          (8.60, 6.42, .66, .21, -.022, 8), (9.90, 6.56, 1.05, .34, -.027, -5), (11.10, 6.74, .55, .24, -.019, 4), (11.55, 5.52, .85, .19, -.016, 5), (12.70, 6.72, .95, .24, -.018, -5),      # hollows: trenches under the near lane filled by hand, each holding its own shallow sheet of rain
-          (3.50, 5.00, .060, .30, .024, 24), (3.93, 5.17, .085, .24, .026, -31), (4.34, 4.98, .055, .25, .024, 9), (4.80, 5.12, .110, .22, .022, -38), (4.10, 5.17, .44, .045, .018, 8), (2.56, 5.24, .080, .40, .026, -22), (3.22, 5.30, .060, .34, .026, 15), (2.72, 4.86, .50, .055, .016, 7), (9.75, 5.98, .070, .32, .022, 12), (10.75, 6.02, .075, .32, .024, -10), (14.75, 6.46, .080, .34, .020, 8))      # ribs: tarmac that did not sink with the rest, cutting one long pool into many
+# In front of #408 the bricks lie a few millimetres rougher than the footway his boots were planned on (core/world.py path_z): drawn so, but nobody walks by it. Rows as in W.RELAID
 COURT = ((-1.42, 1.34, .46, .20, -.0085, 14), (-.70, 2.60, .52, .21, -.0085, -10), (.02, 2.34, .40, .17, -.0080, 22), (.40, 1.82, .42, .16, -.0085, -24), (-.34, 3.02, .36, .13, -.0080, 8), (.66, 2.74, .46, .17, -.0085, 12),
          (-1.22, 2.06, .34, .16, -.0080, -28), (.92, 1.62, .30, .14, -.0075, 30), (-2.10, 2.62, .50, .20, -.0070, -8))      # the same in front of #408: bricks that have settled where everybody turns in from the street. The lamp over the number, the stall and the signs across the road find themselves in them
 THRESH = ((.10, 3.32, .25, .070, -.0080, -5), (.64, 3.40, .19, .13, -.0085, 10))      # two more on the way in from the kerb, for Shot 06 alone: they end 2 cm short of the bottom of the frame Shot 02 has of his boots, or to the right of it
+EASED = .55, .70, (3.44, 3.38)                                # and those two worn shallow: share of the depth left, how wide the slope has run (1 is as cut), and the strip (y) over which they get so. What Shot 02 has in its frame lies beyond it as it lay
 
 
-def ovals(rows, x, y):
-    """Summed height of such ovals. Their outlines wander: no two shores are alike and none is a curve one could draw."""
-    x, y = np.asarray(x, float), np.asarray(y, float)
-    z = np.zeros(np.broadcast(x, y).shape)
-    for a, b, u, v, h, turn in rows:
-        c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn))
-        k = min(1.0, min(u, v) / .10)                         # a narrow one wanders less
-        p = x - a + k * (.060 * np.sin(8.3 * y + 3 * a) + .035 * np.sin(23 * y - 9 * x + a))
-        q = y - b + k * (.036 * np.sin(6.1 * x + 5 * b) + .020 * np.sin(17 * x + 11 * y + b))
-        z = z + h * np.exp(-(((c * p + s * q) / u) ** 2 + ((c * q - s * p) / v) ** 2) ** 1.5)
-    return z
+def dent(row, x, y):
+    """0 outside a hollow of COURT or THRESH, 1 in the middle of it as it was cut, EASED[0] where it has been trodden out into a damp dish."""
+    i = np.maximum(W.ovals((row,), x, y) / row[4], 0)
+    k = W._fade(EASED[2][0] - np.asarray(y, float), 0, EASED[2][0] - EASED[2][1]) if row in THRESH else 0.0
+    return i + (EASED[0] * i ** EASED[1] - i) * k
 
 
-@contextlib.contextmanager
-def relaid():
-    """While it lasts, core/world.py answers for the street as drawn: its own flood fills the hollows of RELAID to their own brims and runs round the ribs. Nothing within reach of the look-down at
-    his boots, of Shot 01 or of Shot 04 is touched (all of it lies east of x = 1.5), and what rolls or walks still stands on the plain one."""
-    keep = W.road_z, W.path_z, W._pool
-    xs, ys, g, lv = W.pool()
-    old = np.maximum(lv - g, 0)
+def paved_z(x, y):
+    """The footway as it is drawn: core/world.py's, with the hollows of COURT and THRESH in it. The look-down at his boots knows nothing of the first."""
+    return W.path_z(x, y) + W.ovals(COURT, x, y) * W._fade(W.STANCE[1] - .42 - np.asarray(y, float), .0, .25) + sum(r[4] * dent(r, x, y) for r in THRESH)
 
-    def stood(x, y):
-        """Depth of the water that used to stand here: a rib comes up to its old surface and a few grains over it, never as a sill across the road."""
-        i, j = np.clip((x - xs[0]) / .05, 0, len(xs) - 1.001), np.clip((y - ys[0]) / (ys[1] - ys[0]), 0, len(ys) - 1.001)
-        a, b = i.astype(int), j.astype(int); i, j = i - a, j - b
-        return (old[a, b] * (1 - j) + old[a, b + 1] * j) * (1 - i) + (old[a + 1, b] * (1 - j) + old[a + 1, b + 1] * j) * i
 
-    def road(x, y):
-        x, y = np.asarray(x, float), np.asarray(y, float)
-        return keep[0](x, y) + np.minimum(ovals(RELAID, x, y), stood(x, y) + .0030) * W._fade(x, 1.55, 1.75)
-    W.road_z = road
-    W.path_z = lambda x, y: keep[1](x, y) + ovals(COURT, x, y) * W._fade(W.STANCE[1] - .42 - np.asarray(y, float), .0, .25) + ovals(THRESH, x, y)
-    W._pool = {}
-    try:
-        yield
-    finally:
-        W.road_z, W.path_z, W._pool = keep
+path_z = lambda x, y: float(paved_z(x, y))
 
 
 _scan = {}
@@ -215,8 +187,8 @@ def court_water(coll):
         R = max(u, v) * 1.5
         xs, ys = np.arange(a - R, a + R, step), np.arange(b - R, b + R, step)
         X, Y = np.meshgrid(xs, ys, indexing="ij")
-        inside = ovals((row,), X, Y) / h      # 1 in the middle, 0 outside
-        z = W.path_z(X, Y)
+        inside = dent(row, X, Y)
+        z = paved_z(X, Y)
         brim = z[(inside > .10) & (inside < .16)]
         film(f"ROAD_water_court_{i}", coll, xs, ys, z - .0022, np.full(z.shape, np.percentile(brim, 12) + .0012), inside > .05)
 
@@ -242,19 +214,10 @@ def drain_apron(coll):
 
 
 def build(coll):
-    with relaid():
-        lay(coll)
-
-
-def lay(coll):
     r = random.Random(5)
-    # road sheet: finer near the hero area, finest where the ribs of RELAID stand
-    xs = np.unique(np.concatenate([np.arange(W.X0, -8, .8), np.arange(-8, 16, .06), np.arange(2.2, 5.3, .03), np.arange(16, W.X1 + 1, .8)]))
-    ys = np.linspace(W.KERB_N, W.KERB_F, 100)
-    xs = np.unique(np.r_[xs[np.abs(xs - GRATE[0]) > .05], GRATE[0], GRATE[2]]); xs = np.unique(np.round(xs, 4))
-    ys = np.unique(np.round(np.r_[ys[np.abs(ys - GRATE[3]) > .05], GRATE[3]], 4))
-    X_, Y_ = np.meshgrid(xs, ys, indexing="ij")
-    P = np.stack([X_, Y_, W.road_z(X_, Y_)], -1)
+    # road sheet, exactly the one the tyres roll on
+    xs, ys, zs = W.sheet()
+    P = np.stack([*np.meshgrid(xs, ys, indexing="ij"), zs], -1)
     hole = [[not (GRATE[0] - 1e-3 < xs[i] and xs[i + 1] < GRATE[2] + 1e-3 and ys[j + 1] < GRATE[3] + 1e-3) for j in range(len(ys) - 1)] for i in range(len(xs) - 1)]
     g = Geo()
     g.grid(P, M("asphalt"), mask=hole)
@@ -302,7 +265,7 @@ def lay(coll):
         lim = np.array([[near_limit(x) - .10 < y or y > 10 for y in ys_] for x in xs_])
         c_ = lim[:-1, :-1] & lim[1:, 1:] & ~((np.abs((X_[:-1, :-1] + X_[1:, 1:]) / 2 - W.STANCE[0]) > 99))
         full = look_down(X_, Y_)                               # swept in tight round his boots: no slot yawns there and no silt climbs over a brick
-        g.grid(np.stack([X_, Y_, W.path_z(X_, Y_) - .0068 + np.clip(.0040 * n_, -.0050, .0036) * (1 - full) + np.clip(.0020 * n_, -.0018, .0009) * full], -1), M("joint_silt"), mask=c_)
+        g.grid(np.stack([X_, Y_, paved_z(X_, Y_) - .0068 + np.clip(.0040 * n_, -.0050, .0036) * (1 - full) + np.clip(.0020 * n_, -.0018, .0009) * full], -1), M("joint_silt"), mask=c_)
     g.obj("PAVE_joints", coll, crease=None)
     court_water(coll)
     # pavers
@@ -374,15 +337,8 @@ def lay(coll):
     ci = M("cast_iron_wet")                                   # rain stands on this one; every other casting keeps cast_iron
     x0, y0, x1, y1 = GRATE
     zt = -.098
-    g.box(((x0 + x1) / 2, y0 + .014, zt - .02), (x1 - x0, .028, .04), ci, bev=.004)
-    g.box(((x0 + x1) / 2, y1 - .014, zt - .02), (x1 - x0, .028, .04), ci, bev=.004)
-    g.box((x0 + .014, (y0 + y1) / 2, zt - .02), (.028, y1 - y0, .04), ci, bev=.004)
-    g.box((x1 - .014, (y0 + y1) / 2, zt - .02), (.028, y1 - y0, .04), ci, bev=.004)
-    n = 9
-    for i in range(n):
-        xx = x0 + .028 + (i + .5) * (x1 - x0 - .056) / n
-        g.box((xx + .001, y0 + .205, zt - .022), (.024, .19, .034), ci, T(xx, y0 + .2, 0) @ Rz(-4) @ T(-xx, -y0 - .2, 0), bev=.005)
-    g.box(((x0 + x1) / 2, y0 + .076, zt - .018), (x1 - x0 - .05, .076, .036), ci, bev=.005)
+    for c, q, bev, pin in W.IRON:
+        g.box(c, q, ci, pin and T(*pin, 0) @ Rz(-4) @ T(-pin[0], -pin[1], 0), bev=bev)
     g.box(((x0 + x1) / 2, (y0 + y1) / 2, -.42), (x1 - x0, y1 - y0, .02), M("pit"))
     for c, s in ((((x0 + x1) / 2, y1 + .01, -.29), (x1 - x0 + .04, .02, .30)), (((x0 + x1) / 2, y0 - .01, -.29), (x1 - x0 + .04, .02, .30)), ((x0 - .01, (y0 + y1) / 2, -.29), (.02, y1 - y0, .30)), ((x1 + .01, (y0 + y1) / 2, -.29), (.02, y1 - y0, .30))):
         g.box(c, s, M("pit"))
@@ -393,31 +349,21 @@ def lay(coll):
     drain_apron(coll)
     # road paint and covers
     g = Geo()
-    lw, ly = M("lane_white"), M("lane_yellow")
-
-    def strip(xa, xb, y, w, m):
-        n = max(1, int((xb - xa) / .16))
-        for i in range(n):
-            a, b = xa + (xb - xa) * i / n, xa + (xb - xa) * (i + 1) / n
-            z = lambda x, yy: road_z(x, yy) + .0038      # just clear of the tallest displaced stones: the shader wears it through
-            g.quad((a, y - w / 2, z(a, y - w / 2)), (b, y - w / 2, z(b, y - w / 2)), (b, y + w / 2, z(b, y + w / 2)), (a, y + w / 2, z(a, y + w / 2)), m)
-    x = -30
-    while x < 88:
-        if not 2.2 < x < 8.5:                             # worn away where the cabs cut across
-            strip(x, x + 1.5, W.LANE_Y + .42, .10, lw)
-        x += 2.6
-    strip(1.2, 80, 4.56, .09, ly); strip(-30, -2.4, 4.56, .09, ly)
-    strip(-30, 80, 10.36, .09, ly)
+    for row in W.PAINT:
+        (x, z), y, w = W.stripe(row), row[2], row[3]
+        for (a, b), (za, zb) in zip(zip(x, x[1:]), zip(z, z[1:])):
+            g.quad((a, y - w / 2, za[0]), (b, y - w / 2, zb[0]), (b, y + w / 2, zb[1]), (a, y + w / 2, za[1]), M(row[4]))
     g.obj("ROAD_paint", coll)
     g, ci = Geo(), M("cast_iron")
-    for cx, cy, rr in ((-3.4, 5.5, .33), (1.4, 5.75, .30), (6.4, 7.9, .33), (12, 5.6, .33)):
+    pitch, *lug, high = W.LUG
+    for cx, cy, rr in W.COVERS:
         z = road_z(cx, cy) + .003
-        g.lathe([(rr, -.02), (rr, .004), (rr - .02, .006), (rr - .024, -.001), (rr - .034, -.001), (rr - .038, .005), (.0001, .005)], ci, 40, T(cx, cy, z))
+        g.lathe(W.RIM(rr), ci, 40, T(cx, cy, z))
         for i in range(-6, 7):
             for j in range(-6, 7):
-                px, py = i * .045, j * .045
+                px, py = i * pitch, j * pitch
                 if px * px + py * py < (rr - .06) ** 2:
-                    g.box((cx + px, cy + py, z + .006), (.028, .012, .005), ci, T(cx + px, cy + py, 0) @ Rz(45 if (i + j) % 2 else -45) @ T(-cx - px, -cy - py, 0))
+                    g.box((cx + px, cy + py, z + high - .0025), (*lug, .005), ci, T(cx + px, cy + py, 0) @ Rz(45 if (i + j) % 2 else -45) @ T(-cx - px, -cy - py, 0))
     g.obj("ROAD_covers", coll, crease=30)
     # leaves, stubs, wrappers around the Shot 02 kerb
     lf = Geo()

@@ -5,7 +5,7 @@ far side. The #408 frontage is a 10 degree chamfered corner: `door(u, v, z)`
 maps frontage coordinates (u along the wall, v out of the wall) to world.
 Traffic keeps left: +X traffic uses the far lane, -X traffic the near lane.
 """
-import math
+import functools, heapq, itertools, math
 
 import numpy as np
 
@@ -87,22 +87,48 @@ def sag(x, y):
     return (sw + rut) * _fade(np.minimum(y - KERB_N, KERB_F - y), .06, .75) + dip * _fade(np.minimum(y - KERB_N, KERB_F - y), .0, .30)
 
 
-def road_z(x, y):
+def bed_z(x, y):
+    """The carriageway as the last resurfacing left it and the traffic has pressed it since."""
     t = np.clip((np.asarray(y, float) - KERB_N) / (KERB_F - KERB_N), 0, 1)
     return ROAD_Z + .055 * np.sin(np.pi * t) - sag(x, y)
 
 
-_pool = {}
+# And as gangs with shovels have patched it. Each row is a warped oval: middle, half axes, height in metres, turn in degrees
+RELAID = ((3.56, 5.45, .36, .12, -.017, 5), (2.98, 5.26, .22, .09, -.015, -10), (3.02, 5.49, .30, .14, -.026, 8), (2.30, 5.36, .20, .10, -.014, -6), (1.97, 5.24, .26, .11, -.013, 9), (2.88, 5.06, .24, .09, -.013, 12),
+          (3.98, 5.50, .32, .11, -.015, -8), (4.47, 5.62, .46, .17, -.026, 7), (4.86, 5.41, .32, .13, -.021, -10), (5.62, 5.68, .46, .16, -.018, 6), (6.45, 5.72, .62, .17, -.016, 5), (7.55, 5.42, .60, .15, -.015, -7),
+          (8.60, 6.42, .66, .21, -.022, 8), (9.90, 6.56, 1.05, .34, -.027, -5), (11.10, 6.74, .55, .24, -.019, 4), (11.55, 5.52, .85, .19, -.016, 5), (12.70, 6.72, .95, .24, -.018, -5),      # hollows: trenches under the near lane filled by hand, each holding its own shallow sheet of rain
+          (3.50, 5.00, .060, .30, .024, 24), (3.93, 5.17, .085, .24, .026, -31), (4.34, 4.98, .055, .25, .024, 9), (4.80, 5.12, .110, .22, .022, -38), (4.10, 5.17, .44, .045, .018, 8), (2.56, 5.24, .080, .40, .026, -22), (3.22, 5.30, .060, .34, .026, 15), (2.72, 4.86, .50, .055, .016, 7), (9.75, 5.98, .070, .32, .022, 12), (10.75, 6.02, .075, .32, .024, -10), (14.75, 6.46, .080, .34, .020, 8))      # ribs: tarmac that did not sink with the rest, cutting one long pool into many
 
 
-def pool():
-    """Standing water on the carriageway: every hollow of road_z filled to its own spill level, both gutters running full.
-    A priority flood from the edges of a 5 cm grid. Returns x, y, ground, level; dry where level < ground."""
-    if not _pool:
-        import heapq
+def ovals(rows, x, y):
+    """Summed height of such ovals. Their outlines wander: no two shores are alike and none is a curve one could draw."""
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    z = np.zeros(np.broadcast(x, y).shape)
+    for a, b, u, v, h, turn in rows:
+        c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+        k = min(1.0, min(u, v) / .10)                         # a narrow one wanders less
+        p = x - a + k * (.060 * np.sin(8.3 * y + 3 * a) + .035 * np.sin(23 * y - 9 * x + a))
+        q = y - b + k * (.036 * np.sin(6.1 * x + 5 * b) + .020 * np.sin(17 * x + 11 * y + b))
+        z = z + h * np.exp(-(((c * p + s * q) / u) ** 2 + ((c * q - s * p) / v) ** 2) ** 1.5)
+    return z
+
+
+SHORE = .20                                                   # m of ground beside every pool that capillarity keeps soaked
+
+
+class SurfaceField:
+    """A carriageway and the rain that stands on it. Height goes in, everything else follows from it on first use and is read-only: there is nothing here to patch, and a second road is a second field."""
+
+    def __init__(self, z):
+        self.z = z
+
+    @functools.cached_property
+    def pool(self):
+        """Standing water: every hollow filled to its own spill level, both gutters running full.
+        A priority flood from the edges of a 5 cm grid. x, y, ground, level; dry where level < ground."""
         xs, ys = np.arange(-16, 34.001, .05), np.linspace(KERB_N, KERB_F, 127)
         X, Y = np.meshgrid(xs, ys, indexing="ij")
-        g = road_z(X, Y)
+        g = self.z(X, Y)
         n, m = g.shape
         lv, G, seen, q = np.full(g.shape, np.inf), g.tolist(), np.zeros(g.shape, bool), []
         edge = [(i, j) for i in range(n) for j in (0, m - 1)] + [(i, j) for i in (0, n - 1) for j in range(1, m - 1)]
@@ -126,37 +152,67 @@ def pool():
                     if 0 <= a < n and 0 <= b < m and not wet[a, b] and G[a][b] < lv[i, j]:
                         wet[a, b] = True; lv[a, b] = min(lv[i, j], G[a][b] + skin); nxt.append((a, b))
             front = nxt
-        _pool.update(x=xs, y=ys, ground=g, level=lv)
-    return _pool["x"], _pool["y"], _pool["ground"], _pool["level"]
+        return _sealed(xs, ys, g, lv)
 
+    def cell(self, x, y):
+        """Indices of the nearest point of that grid, and whether (x, y) is on it at all."""
+        xs, ys = self.pool[:2]
+        return (np.clip(np.round((x - xs[0]) / .05).astype(int), 0, len(xs) - 1), np.clip(np.round((y - ys[0]) / (ys[1] - ys[0])).astype(int), 0, len(ys) - 1),
+                (x > xs[0]) & (x < xs[-1]) & (y > ys[0]) & (y < ys[-1]))
 
-def depth(x, y):
-    """Metres of standing water at (x, y), 0 on the crown and off the grid."""
-    xs, ys, g, lv = pool()
-    x, y = np.asarray(x, float), np.asarray(y, float)
-    i = np.clip(np.round((x - xs[0]) / .05).astype(int), 0, len(xs) - 1); j = np.clip(np.round((y - ys[0]) / (ys[1] - ys[0])).astype(int), 0, len(ys) - 1)
-    return np.where((x > xs[0]) & (x < xs[-1]) & (y > ys[0]) & (y < ys[-1]), np.maximum((lv - g)[i, j], 0), 0.0)
+    def depth(self, x, y):
+        """Metres of standing water at (x, y), 0 on the crown and off the grid."""
+        g, lv = self.pool[2:]
+        i, j, on = self.cell(np.asarray(x, float), np.asarray(y, float))
+        return np.where(on, np.maximum((lv - g)[i, j], 0), 0.0)
 
-
-SHORE = .20                                                   # m of ground beside every pool that capillarity keeps soaked
-
-
-def shore(x, y):
-    """1 in the water and at its edge, falling to 0 over SHORE metres of ground beside it."""
-    if "shore" not in _pool:
-        xs, ys, g, lv = pool()
-        near = np.where(lv > g, 0.0, np.inf)                  # chamfer distance to the nearest wet cell, metres
+    @functools.cached_property
+    def near(self):
+        xs, ys, g, lv = self.pool
+        d = np.where(lv > g, 0.0, np.inf)                     # chamfer distance to the nearest wet cell, metres
         a, b = .05, ys[1] - ys[0]
         for _ in range(int(SHORE / .04) + 2):
-            for q, d in (((slice(1, None), slice(None)), a), ((slice(None), slice(1, None)), b)):
+            for q, w in (((slice(1, None), slice(None)), a), ((slice(None), slice(1, None)), b)):
                 o = tuple(slice(None, -1) if s == slice(1, None) else s for s in q)
-                near[q] = np.minimum(near[q], near[o] + d); near[o] = np.minimum(near[o], near[q] + d)
-        _pool["shore"] = 1 - _fade(near, 0, SHORE)
-    xs, ys, S = _pool["x"], _pool["y"], _pool["shore"]
+                d[q] = np.minimum(d[q], d[o] + w); d[o] = np.minimum(d[o], d[q] + w)
+        return _sealed(1 - _fade(d, 0, SHORE))[0]
+
+    def shore(self, x, y):
+        """1 in the water and at its edge, falling to 0 over SHORE metres of ground beside it."""
+        (xs, ys), S = self.pool[:2], self.near
+        x, y = np.asarray(x, float), np.asarray(y, float)
+        u, v = np.clip((x - xs[0]) / .05, 0, len(xs) - 1.001), np.clip((y - ys[0]) / (ys[1] - ys[0]), 0, len(ys) - 1.001)
+        i, j = u.astype(int), v.astype(int); u, v = u - i, v - j
+        return np.where((x > xs[0]) & (x < xs[-1]), (S[i, j] * (1 - v) + S[i, j + 1] * v) * (1 - u) + (S[i + 1, j] * (1 - v) + S[i + 1, j + 1] * v) * u, 0.0)
+
+
+def _sealed(*arrays):
+    for a in arrays:
+        a.flags.writeable = False
+    return arrays
+
+
+BED = SurfaceField(bed_z)                                     # the road before the patches: only what the patches themselves are measured by
+
+
+def road_z(x, y):
+    """The carriageway as it lies there and is drawn. A hollow goes as deep as it was dug; a rib comes up to where the water used to stand and a few grains over it, never as a sill across the road.
+    Nothing west of x = 1.55 was touched: not the look-down at his boots, nor what Shots 01 and 04 see."""
     x, y = np.asarray(x, float), np.asarray(y, float)
-    u, v = np.clip((x - xs[0]) / .05, 0, len(xs) - 1.001), np.clip((y - ys[0]) / (ys[1] - ys[0]), 0, len(ys) - 1.001)
-    i, j = u.astype(int), v.astype(int); u, v = u - i, v - j
-    return np.where((x > xs[0]) & (x < xs[-1]), (S[i, j] * (1 - v) + S[i, j + 1] * v) * (1 - u) + (S[i + 1, j] * (1 - v) + S[i + 1, j + 1] * v) * u, 0.0)
+    xs, ys, g, lv = BED.pool
+    i, j = np.clip((x - xs[0]) / .05, 0, len(xs) - 1.001), np.clip((y - ys[0]) / (ys[1] - ys[0]), 0, len(ys) - 1.001)
+    a, b = i.astype(int), j.astype(int); i, j = i - a, j - b
+    old = lambda p, q: np.maximum(lv[p, q] - g[p, q], 0)
+    stood = (old(a, b) * (1 - j) + old(a, b + 1) * j) * (1 - i) + (old(a + 1, b) * (1 - j) + old(a + 1, b + 1) * j) * i
+    return bed_z(x, y) + np.minimum(ovals(RELAID, x, y), stood + .0030) * _fade(x, 1.55, 1.75)
+
+
+ROAD = SurfaceField(road_z)
+depth, shore = ROAD.depth, ROAD.shore
+
+
+def pool():
+    return ROAD.pool
 
 
 def path_z(x, y):
@@ -175,7 +231,122 @@ def path_z(x, y):
 def ground(x, y):
     """Height of the street surface at (x, y): the only place it is defined. Steps and floors belong to core/gait.py."""
     y = np.asarray(y, float)
-    return np.where((y > KERB_N) & (y < KERB_F), road_z(x, y), path_z(x, y))
+    on = (y > KERB_N) & (y < KERB_F)
+    return np.where(on, road_z(x, y) if on.any() else 0.0, path_z(x, y))
+
+
+# --- what a tyre meets ----------------------------------------------------------------------------------------------------------
+# The road is one thing and what has been laid in and on it another: modules/ground.py and modules/distance.py build all of this from the very numbers given here
+GRATE = (-1.56, 4.20, -1.04, 4.53)                            # the drain in the near gutter, x0, y0, x1, y1 of its casting: the asphalt stops at it
+_zt = -.098                                                   # top of the iron
+IRON = [(((GRATE[0] + GRATE[2]) / 2, GRATE[1] + .014, _zt - .02), (GRATE[2] - GRATE[0], .028, .04), .004, None), (((GRATE[0] + GRATE[2]) / 2, GRATE[3] - .014, _zt - .02), (GRATE[2] - GRATE[0], .028, .04), .004, None),
+        ((GRATE[0] + .014, (GRATE[1] + GRATE[3]) / 2, _zt - .02), (.028, GRATE[3] - GRATE[1], .04), .004, None), ((GRATE[2] - .014, (GRATE[1] + GRATE[3]) / 2, _zt - .02), (.028, GRATE[3] - GRATE[1], .04), .004, None)] \
+    + [((q + .001, GRATE[1] + .205, _zt - .022), (.024, .19, .034), .005, (q, GRATE[1] + .2)) for i in range(9) for q in (GRATE[0] + .028 + (i + .5) * (GRATE[2] - GRATE[0] - .056) / 9,)] \
+    + [(((GRATE[0] + GRATE[2]) / 2, GRATE[1] + .076, _zt - .018), (GRATE[2] - GRATE[0] - .05, .076, .036), .005, None)]      # frame, nine bars turned -4 degrees about a point, name plate: middle, size, chamfer, that point
+COVERS = ((-3.4, 5.5, .33), (1.4, 5.75, .30), (6.4, 7.9, .33), (12, 5.6, .33))      # manholes: middle, radius
+RIM = lambda r: [(r, -.02), (r, .004), (r - .02, .006), (r - .024, -.001), (r - .034, -.001), (r - .038, .005), (.0001, .005)]      # their section, over a point 3 mm above the road in the middle
+LUG = (.045, .028, .012, .0085)                               # the pattern on them: pitch, length, breadth, top; every second one turned the other way, 45 degrees
+PAINT = [(x, x + 1.5, LANE_Y + .42, .10, "lane_white") for x in itertools.accumulate([2.6] * 45, initial=-30) if not 2.2 < x < 8.5] \
+    + [(1.2, 80, 4.56, .09, "lane_yellow"), (-30, -2.4, 4.56, .09, "lane_yellow"), (-30, 80, 10.36, .09, "lane_yellow")]      # stripes: from x to x, middle, width, colour; the dashes are worn away where the cabs cut across
+BEYOND = ((X1 - .5, 345.0), (-165.0, X0 + .5))                # past both ends of the block the road runs on as one plain slab, half a metre and more over the end of the laid sheet
+SLAB, SLAB_PAINT = ROAD_Z + .02, ((4.56, 10.36), .045, ROAD_Z + .026)      # its height; its stripes: middles, half width, height
+
+
+@functools.cache
+def sheet():
+    """The asphalt as it is laid: grid lines and heights of its corners, finer near the hero area, finest where the ribs of RELAID stand."""
+    xs = np.unique(np.concatenate([np.arange(X0, -8, .8), np.arange(-8, 16, .06), np.arange(2.2, 5.3, .03), np.arange(16, X1 + 1, .8)]))
+    ys = np.linspace(KERB_N, KERB_F, 100)
+    xs = np.unique(np.r_[xs[np.abs(xs - GRATE[0]) > .05], GRATE[0], GRATE[2]]); xs = np.unique(np.round(xs, 4))
+    ys = np.unique(np.round(np.r_[ys[np.abs(ys - GRATE[3]) > .05], GRATE[3]], 4))
+    return _sealed(xs, ys, road_z(*np.meshgrid(xs, ys, indexing="ij")))
+
+
+@functools.cache
+def stripe(row):
+    """One of PAINT as laid: where its quads meet, and the height of both edges there."""
+    xa, xb, y, w = row[:4]
+    n = max(1, int((xb - xa) / .16))
+    x = np.array([xa + (xb - xa) * i / n for i in range(n + 1)])
+    return _sealed(x, road_z(x[:, None], np.array([y - w / 2, y + w / 2])) + .0038)      # just clear of the tallest displaced stones: the shader wears it through
+
+
+def _quads(xs, ys, Z, x, y):
+    """Height of a grid of quads at (x, y), each split from its first corner to its third, as Blender splits them."""
+    i, j = np.clip(np.searchsorted(xs, x, "right") - 1, 0, len(xs) - 2), np.clip(np.searchsorted(ys, y, "right") - 1, 0, len(ys) - 2)
+    u, v = (x - xs[i]) / (xs[i + 1] - xs[i]), (y - ys[j]) / (ys[j + 1] - ys[j])
+    a, c = Z[i, j], Z[i + 1, j + 1]
+    return np.where(u >= v, a + u * (Z[i + 1, j] - a) + v * (c - Z[i + 1, j]), a + v * (Z[i, j + 1] - a) + u * (c - Z[i, j + 1]))
+
+
+def _layers(x, y):
+    """(asphalt, highest solid thing) at flat arrays of points in the carriageway. -inf: nothing."""
+    xs, ys, Z = sheet()
+    iron = (x >= GRATE[0]) & (x <= GRATE[2]) & (y <= GRATE[3])
+    road, laid = np.full(len(x), -np.inf), (x >= xs[0]) & (x <= xs[-1]) & ~iron
+    if laid.any():
+        road[laid] = _quads(xs, ys, Z, x[laid], y[laid])
+    top, x0, x1 = road.copy(), x.min(), x.max()
+
+    def lay(m, z):
+        top[m] = np.maximum(top[m], z)
+    for a, b in BEYOND:
+        m = (x >= a) & (x <= b)
+        if m.any():
+            road[m] = np.maximum(road[m], SLAB); lay(m, np.where((np.abs(y[m, None] - SLAB_PAINT[0]) <= SLAB_PAINT[1]).any(1), SLAB_PAINT[2], SLAB))
+    for q in {r[2:4] for r in PAINT}:
+        on = np.nonzero(np.abs(y - q[0]) <= q[1] / 2)[0]
+        for r in PAINT if len(on) else ():
+            if r[2:4] == q and r[0] <= x1 and r[1] >= x0 and len(m := on[(x[on] >= r[0]) & (x[on] <= r[1])]):
+                lay(m, _quads(stripe(r)[0], np.array([q[0] - q[1] / 2, q[0] + q[1] / 2]), stripe(r)[1], x[m], y[m]))
+    for cx, cy, r in COVERS:
+        m = np.nonzero(np.hypot(x - cx, y - cy) <= r)[0] if cx - r <= x1 and cx + r >= x0 else ()
+        if len(m):
+            p, q, z = x[m] - cx, y[m] - cy, float(road_z(cx, cy)) + .003
+            a = np.arctan2(q, p) % (math.pi / 20) - math.pi / 40
+            f = np.hypot(p, q) * np.cos(a) / math.cos(math.pi / 40)      # forty flats, not a circle
+            sec = np.array(RIM(r)[:0:-1])
+            h = np.where(f <= r, np.interp(f, *sec.T), -np.inf)
+            i, j = np.round(p / LUG[0]), np.round(q / LUG[0])
+            s = np.where((i + j) % 2, 1, -1) * math.sqrt(.5); u, v = p - i * LUG[0], q - j * LUG[0]
+            lug = (np.abs(u * math.sqrt(.5) + v * s) <= LUG[1] / 2) & (np.abs(v * math.sqrt(.5) - u * s) <= LUG[2] / 2) & (np.maximum(np.abs(i), np.abs(j)) <= 6) & ((i * LUG[0]) ** 2 + (j * LUG[0]) ** 2 < (r - .06) ** 2)
+            lay(m, z + np.where(lug, LUG[3], h))
+    m = np.nonzero(iron)[0]
+    if len(m):
+        for c, size, bev, pin in IRON:
+            p, q = x[m] - c[0], y[m] - c[1]
+            if pin:                                           # turned -4 degrees about that point
+                e, s = math.cos(math.radians(4)), math.sin(math.radians(4))
+                u, v = x[m] - pin[0], y[m] - pin[1]
+                p, q = e * u - s * v + pin[0] - c[0], s * u + e * v + pin[1] - c[1]
+            d = np.minimum(size[0] / 2 - np.abs(p), size[1] / 2 - np.abs(q))
+            lay(m, np.where(d >= 0, c[2] + size[2] / 2 - np.maximum(bev - d, 0), -np.inf))
+        for i in range(12):                                   # the dimples cast along its road side
+            d = np.hypot(x[m] - (GRATE[0] + .035 + i * .041), y[m] - (GRATE[3] - .014))
+            lay(m, np.where(d <= .006, _zt + np.interp(d, (0, .004, .006), (.0025, .002, 0)), -np.inf))
+    return road, top
+
+
+def support_z(x, y):
+    """Top of the highest solid thing at (x, y) of the street as built: the laid asphalt, its paint, the four manhole covers with their pattern, the iron of the drain, the plain slab beyond both ends.
+    -inf over an open slot of the drain: there is nothing there to stand on."""
+    x, y = np.broadcast_arrays(np.asarray(x, float), np.asarray(y, float))
+    out, on = np.empty(x.shape), (y >= KERB_N) & (y <= KERB_F)
+    if on.any():
+        out[on] = _layers(x[on], y[on])[1]
+    if not on.all():
+        out[~on] = path_z(x[~on], y[~on])
+    return out
+
+
+def water_depth(x, y):
+    """Metres of water over the highest solid thing at (x, y). Paint and iron stand in the pool they lie in, and out of it by as much as they are thick; over the drain there is none, least of all over a slot."""
+    x, y = np.broadcast_arrays(np.asarray(x, float), np.asarray(y, float))
+    out, on = np.array(ROAD.depth(x, y)), (y > KERB_N) & (y < KERB_F)
+    if on.any():
+        (road, top), (i, j, _), (g, lv) = _layers(x[on], y[on]), ROAD.cell(x[on], y[on]), ROAD.pool[2:]
+        out[on] = np.where(np.isneginf(road), 0.0, np.where((top > road) & (out[on] > 0), np.maximum(lv[i, j] - top, 0), out[on]))
+    return out
 
 
 def door(u, v, z=0.0):

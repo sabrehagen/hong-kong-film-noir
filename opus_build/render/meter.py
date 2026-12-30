@@ -14,11 +14,12 @@ from render.assemble import open_master, settings
 from render.shoot import device
 
 STEP, SIGMA = 12, 5.0
+SPP, PCT = 12, 12                                             # samples, and percent of the full picture
 CONSTRICT, DILATE = .32, 1.05                                # iris time constants, seconds
 
 def measure(frames):
     s, _ = open_master()
-    settings(s, 12, 12)
+    settings(s, SPP, PCT)
     s.render.use_motion_blur = False
     device()
     texcache.use(s)
@@ -36,7 +37,8 @@ if __name__ == "__main__":
     a = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     fr = sorted({*range(1, W.FRAMES + 1, STEP), W.FRAMES, *W.SHOTS, *W.INTERIOR})
     part = lambda i, n: f"{paths.PUBLISH}/.meter.part{i}of{n}.json"
-    key = dict(scene=manifest.scene(), code=manifest.metering(), texcache=texcache.policy_digest(),
+    key = dict(scene=manifest.scene(), master=manifest.sha(f"{paths.PUBLISH}/master.blend"), blender=manifest.blender(), code=manifest.metering(), texcache=texcache.policy_digest(),
+               grid=dict(step=STEP, metered=len(fr), first=fr[0], last=fr[-1], spp=SPP, size=[W.RES[1] * PCT // 100, W.RES[0] * PCT // 100], motion_blur=False),      # which frames were read, and how coarsely
                device="CPU" if os.environ.get("HK_DEVICE") == "CPU" else "GPU")      # the choice device() makes: shares off two kinds of device never mix, and the curve says which one read it. meter.sh takes a curve off either as up to date
     if a and a[0] == "part":                                  # part I N: one interleaved share of the samples
         i, n = map(int, a[1:])

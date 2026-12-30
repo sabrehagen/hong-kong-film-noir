@@ -4,12 +4,14 @@ A wide PVC bell is pinned at the collar and dropped over a posed collider
 (shoulders, torso, hips, legs; never exported). Standing figures settle once;
 walkers are simulated over three strides and sampled at each gait phase, so the
 hem really swings with the legs. Results are plain vertex grids, cached by the
-hash of this file, the mesh kernel, the Blender version and the parameters.
+hash of the solver's own functions, the mesh kernel, the Blender version and the
+parameters. Under HK_SIM_READONLY=1 (every render) they are only read, and must be
+the bytes pinned in fidelity/simulation_baseline.json: nothing is solved or pruned.
 """
 import ast, hashlib, json, math, os
 import bpy
 import numpy as np
-from . import paths
+from . import paths, vendor
 from .geo import Geo, T, Rx, Ry, Rz, S
 
 NU, NV = 116, 46
@@ -176,6 +178,8 @@ def settle(P, pins, solids, stiff=.6, frames=46, crown=True, slack=.045, thin=Fa
         h.update(np.round(np.asarray(a, float), 5).tobytes())
     f = f"{CACHE}/hood_{h.hexdigest()[:20]}.npz"
     USED.add(f)
+    if vendor.read_only():
+        vendor.sealed([f])
     if not os.path.exists(f):
         a = _settle(P, pins, solids, stiff, frames, int(crown), slack, thin)
         if not np.isfinite(a).all() or np.abs(a - P).max() > .35:
@@ -203,6 +207,8 @@ def drape(poses, hem=.42, lean=0.0, turn=0.0, drop=0.0, pack=False, stiff=.55, p
     h = hashlib.sha256(key.encode() + (bpy.app.version_string.encode() + bpy.app.build_hash) + recipe()).hexdigest()[:20]
     f = f"{CACHE}/{h}.npz"
     USED.add(f)
+    if vendor.read_only():
+        vendor.sealed([f])
     if os.path.exists(f):
         z = np.load(f)
         return [z[k] for k in sorted(z.files)]
@@ -222,6 +228,8 @@ def drape(poses, hem=.42, lean=0.0, turn=0.0, drop=0.0, pack=False, stiff=.55, p
 
 def prune():
     """Drop simulations no figure uses any more, so the hashed cache is exactly what the crowd wears."""
-    for n in os.listdir(CACHE):
-        if n.endswith(".npz") and f"{CACHE}/{n}" not in USED:
-            os.remove(f"{CACHE}/{n}")
+    old = [n for n in os.listdir(CACHE) if n.endswith(".npz") and f"{CACHE}/{n}" not in USED]
+    if old and vendor.read_only():
+        raise RuntimeError(f"HK_SIM_READONLY=1: no figure wears {old[:4]} any more, and nothing is thrown away on a render. Run render/final.sh --cpu and pin a new baseline")
+    for n in old:
+        os.remove(f"{CACHE}/{n}")

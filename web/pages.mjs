@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join, extname } from 'node:path'
 import sharp from 'sharp'
 import { latestRound, readRound, proofGallery, collectFigures } from './rounds.mjs'
-import { collectStudies } from './studies.mjs'
+import { collectStudies, makeStudyCovers } from './studies.mjs'
 
 const sources = JSON.parse(readFileSync(new URL('pages-sources.json', import.meta.url)))
 const release = 'v0.12-production-archive'
@@ -40,8 +40,8 @@ async function restore() {
 
     // Only publish files explicitly referenced in this edition's index.
     const manifest = JSON.parse(readFileSync(join(stage, 'archive.json')))
-    const photo = async (src, id, render) => {
-      const full = id + extname(src)
+    const photo = async (src, id, render, extension = extname(src)) => {
+      const full = id + extension
       if (render) await render(join(stage, full))
       else copyFileSync(src, join(stage, full))
       return { full, thumb: id + '-sm.webp' }
@@ -78,6 +78,7 @@ async function restore() {
       if (thumb !== full)
         await sharp(join(stage, full)).resize(460).webp({ quality: 83 }).toFile(join(output, thumb))
     }
+    await makeStudyCovers(output, manifest.studies)
     for (const { file } of [...manifest.movies, ...manifest.audio]) publish(file)
     writeFileSync(join(output, 'archive.json'), JSON.stringify(manifest))
     console.log(

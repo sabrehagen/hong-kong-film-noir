@@ -67,7 +67,8 @@ Always release the `llmctl` reservation as soon as rendering finishes (before CP
 - **Build & render entry point:** `opus_build/render/final.sh <round> [--cpu | --fast | --gate]` (never edit `.blend` files by hand; default to `--fast` per the `--gate` policy below).
 - **Mandatory rules & locks:** Follow `CONTRACT.md` (first-person `EYE` camera only, zero POV hands/sleeves/handles, plumb unobstructed `海鮮酒家 / JENEY LOBSTER SEAFOOD` sign) and all 8 owner locks in `fidelity/locks.md`.
 - **Git identity:** Never override git author or committer identity with `-c user.email`, `--author`, or environment variables; always commit with the identity configured in git config.
-- **Shell alias trap (`command cmp` — NEVER bare `cmp`):** In this host's shell environment, bare `cmp` is aliased to `git commit` + `git push`. **NEVER** invoke bare `cmp` to compare files — always use **`command cmp`** (or `/usr/bin/cmp`, `sha256sum`, or Python) to bypass the shell alias.
+- **Use `bash`, NEVER interactive `zsh` (Mandatory):** Always run shell commands and scripts under **`bash`** (e.g., `bash -c '...'` or `#!/usr/bin/env bash`), **NEVER** interactive `zsh`, so agents never trigger personal `zsh` shell aliases.
+- **Shell alias trap (`command cmp` — NEVER bare `cmp`):** In this host's `zsh` shell environment, bare `cmp` is aliased to `git commit` + `git push`. Even inside `bash`, **NEVER** invoke bare `cmp` to compare files — always use **`command cmp`** (or `/usr/bin/cmp`, `sha256sum`, or Python).
 
 ---
 

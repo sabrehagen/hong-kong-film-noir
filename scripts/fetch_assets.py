@@ -6,17 +6,20 @@ Usage:
     python3 scripts/fetch_assets.py --check      # offline SHA-256 check of all locked assets + tools
     python3 scripts/fetch_assets.py --skip-audio # skip audio/cc0_library/
     python3 scripts/fetch_assets.py --skip-r12   # skip opus_build/core/fetch.py
+    python3 scripts/fetch_assets.py --enrich-lock  # pin length & SHA-256 of archives the lock knows only by their contents
 
 Reads:
   - assets/bootstrap.lock.json  (Poly Haven models/textures/HDRI, AmbientCG packs, audio/cc0_library/)
   - opus_build/core/fetch.py    (267 SHA-256 locked R12+ CC0 textures, models, MakeHuman & museum art)
 
-Stdlib only. Archives are unpacked member by member with path traversal checks and SHA-256
-verification against the lock file; nothing downloaded is ever executed.
+Stdlib only. Every download is checked against the length and SHA-256 in the lock before it gets its name or is opened.
+An archive with a path out of itself, a link or two members for one file is refused whole; of the others only the locked
+files are unpacked, to a private folder, and installed once each of them has its locked SHA-256. Nothing downloaded is ever
+executed, and nothing but --enrich-lock writes the lock.
 """
 import argparse
 import concurrent.futures as cf
-import hashlib
+import contextlib
 import json
 import os
 import shutil
@@ -24,91 +27,97 @@ import subprocess
 import sys
 import tempfile
 import time
-import urllib.request
 import zipfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 LOCK = REPO / "assets" / "bootstrap.lock.json"
-UA = {"User-Agent": "hk-noir-bootstrap/1.0"}
+sys.path.insert(0, str(REPO / "opus_build"))
+from core import fetch, vendor  # noqa: E402  the same rules for both locks, the same Blender for every script
 
 
-def sha256(path: Path) -> str:
-    with open(path, "rb") as f:
-        return hashlib.file_digest(f, "sha256").hexdigest()
-
-
-def download(url: str, dst: Path, retries: int = 3) -> None:
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    tmp = dst.with_name(f"{dst.name}.{os.getpid()}.tmp")
-    last_err = None
+@contextlib.contextmanager
+def download(url: str, dst: Path, spec: dict | None = None, retries: int = 3):
+    """core/fetch.py download(), tried again when the network (not the content) is at fault."""
     for attempt in range(1, retries + 1):
+        got = fetch.download(url, str(dst), spec)
         try:
-            req = urllib.request.Request(url, headers=UA)
-            with urllib.request.urlopen(req, timeout=180) as resp, open(tmp, "wb") as out:
-                while chunk := resp.read(1 << 20):
-                    out.write(chunk)
-            os.replace(tmp, dst)
-            return
-        except Exception as err:
-            last_err = err
-            if tmp.exists():
-                tmp.unlink(missing_ok=True)
-            if attempt < retries:
-                time.sleep(2 * attempt)
-    raise RuntimeError(f"Failed downloading {url}: {last_err}")
+            tmp = got.__enter__()
+            break
+        except OSError as err:
+            if attempt == retries:
+                raise RuntimeError(f"Failed downloading {url}: {err}") from err
+            time.sleep(2 * attempt)
+    try:
+        yield tmp
+    finally:
+        got.__exit__(None, None, None)
 
 
 def fetch_direct(root: Path, rel: str, spec: dict) -> tuple[str, str]:
     dst = root / rel
-    if dst.exists() and dst.stat().st_size == spec["bytes"] and sha256(dst) == spec["sha256"]:
+    if fetch.is_locked(dst, spec):
         return ("ok", rel)
-    download(spec["url"], dst)
-    got = sha256(dst)
-    if got != spec["sha256"]:
-        dst.unlink(missing_ok=True)
-        raise RuntimeError(f"SHA-256 mismatch for {rel}: got {got}, expected {spec['sha256']}")
+    with download(spec["url"], dst, spec) as tmp:
+        os.replace(tmp, dst)
     return ("fetched", rel)
+
+
+def unpack_wanted(archive: str, wanted: dict[str, dict], into: str) -> None:
+    """The locked files of an archive, by base name, each with its locked length and SHA-256."""
+    with zipfile.ZipFile(archive) as zf:
+        for info, base in fetch.safe(zf, lambda n: os.path.basename(n) if os.path.basename(n) in wanted else None):
+            with zf.open(info) as src, open(os.path.join(into, base), "xb") as dst:
+                shutil.copyfileobj(src, dst)
+    bad = [fn for fn, m in wanted.items() if not fetch.is_locked(os.path.join(into, fn), m)]
+    if bad:
+        raise RuntimeError(f"{archive}: missing or not the locked files: {bad}")
 
 
 def fetch_zip_pack(root: Path, rel_dir: str, spec: dict) -> tuple[str, str]:
     out_dir = root / rel_dir
     wanted: dict[str, dict] = spec["files"]
-    if all((out_dir / fn).exists() and (out_dir / fn).stat().st_size == m["bytes"] and sha256(out_dir / fn) == m["sha256"] for fn, m in wanted.items()):
+    if all(fetch.is_locked(out_dir / fn, m) for fn, m in wanted.items()):
         return ("ok", rel_dir)
+    if not {"bytes", "sha256"} <= set(spec):
+        raise RuntimeError(f"{rel_dir}: its archive has no length and SHA-256 in {LOCK.name}, so it is not opened (--enrich-lock pins them)")
     out_dir.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="hk_zip_") as td:
-        zpath = Path(td) / "pack.zip"
-        download(spec["url"], zpath)
-        extracted = set()
-        with zipfile.ZipFile(zpath) as zf:
-            for info in zf.infolist():
-                if info.is_dir():
-                    continue
-                norm = os.path.normpath(info.filename)
-                if norm.startswith(("/", "..")):
-                    continue
-                base = os.path.basename(norm)
-                if base not in wanted:
-                    continue
-                dst = out_dir / base
-                tmp = dst.with_name(f"{base}.{os.getpid()}.tmp")
-                with zf.open(info) as src, open(tmp, "wb") as dst_f:
-                    shutil.copyfileobj(src, dst_f)
-                os.replace(tmp, dst)
-                extracted.add(base)
-        missing = sorted(set(wanted) - extracted)
-        if missing:
-            raise RuntimeError(f"Archive {spec['url']} missing expected files: {missing}")
-    for fn, m in wanted.items():
-        got = sha256(out_dir / fn)
-        if got != m["sha256"]:
-            raise RuntimeError(f"SHA-256 mismatch for {rel_dir}/{fn}: got {got}, expected {m['sha256']}")
+    with download(spec["url"], out_dir / "pack.zip", spec) as archive, tempfile.TemporaryDirectory(prefix=".unpack.", dir=out_dir) as td:
+        unpack_wanted(archive, wanted, td)
+        for fn in wanted:
+            os.replace(os.path.join(td, fn), out_dir / fn)
     return ("fetched", rel_dir)
 
 
+def enrich_lock(root: Path, workers: int) -> None:
+    """Pin the archives themselves. Each is fetched to a temporary folder and opened there; it counts only if every file the lock names in it
+    has its locked SHA-256, in the archive and where it is installed. All of them or none: installed files are read, never written."""
+    lock = json.loads(LOCK.read_text())
+    todo = {k: v for k, v in lock["zips"].items() if not {"bytes", "sha256"} <= set(v)}
+
+    def pin(item):
+        rel_dir, spec = item
+        bad = [fn for fn, m in spec["files"].items() if not fetch.is_locked(root / rel_dir / fn, m)]
+        if bad:
+            raise RuntimeError(f"{rel_dir}: installed files are not the locked ones: {bad}")
+        with tempfile.TemporaryDirectory(prefix="hk_zip_") as td, download(spec["url"], Path(td) / "pack.zip") as archive:
+            os.mkdir(f"{td}/files")
+            unpack_wanted(archive, spec["files"], f"{td}/files")
+            return rel_dir, {"bytes": os.path.getsize(archive), "sha256": fetch.sha(archive)}
+
+    with cf.ThreadPoolExecutor(workers) as ex:
+        for rel_dir, outer in ex.map(pin, sorted(todo.items())):
+            lock["zips"][rel_dir].update(outer)
+            print(f"[bootstrap] {rel_dir}: archive {outer['bytes']} bytes, {outer['sha256']}", flush=True)
+    if todo:
+        tmp = LOCK.with_name(f"{LOCK.name}.{os.getpid()}.tmp")
+        tmp.write_text(json.dumps(lock, indent=1, sort_keys=True))
+        os.replace(tmp, LOCK)
+    print(f"[bootstrap] {len(todo)} archives pinned, {len(lock['zips']) - len(todo)} were already")
+
+
 def check_locked(root: Path, lock: dict, skip_audio: bool) -> list[str]:
-    bad: list[str] = []
+    bad = [f"archive without length and SHA-256 in the lock: {d}" for d, spec in lock["zips"].items() if not {"bytes", "sha256"} <= set(spec)]
     checks = []
     for rel, spec in lock["files"].items():
         if skip_audio and rel.startswith("audio/"):
@@ -123,7 +132,7 @@ def check_locked(root: Path, lock: dict, skip_audio: bool) -> list[str]:
         rel, p, want_bytes, want_sha = item
         if not p.exists():
             return f"missing: {rel}"
-        if p.stat().st_size != want_bytes or sha256(p) != want_sha:
+        if not fetch.is_locked(p, {"bytes": want_bytes, "sha256": want_sha}):
             return f"mismatch: {rel}"
         return None
 
@@ -135,14 +144,10 @@ def check_locked(root: Path, lock: dict, skip_audio: bool) -> list[str]:
 
 
 def check_tools(root: Path) -> None:
-    bl = os.environ.get("BLENDER_BIN") or next(
-        (p for p in (str(root / "tools/blender/blender"), "/home/erika/.t3/projects/x-demo-recreation/tools/blender/blender", shutil.which("blender")) if p and os.path.isfile(p)),
-        None,
-    )
-    if bl:
-        print(f"[tools] blender: {bl}")
-    else:
-        print("[tools] WARNING: Blender 5.3.1 not found on PATH or tools/blender/blender (install Blender 5.3.1 and set BLENDER_BIN)")
+    try:
+        print(f"[tools] blender: {vendor.blender()}")
+    except RuntimeError as err:
+        print(f"[tools] WARNING: {err}")
     mpfb_local = root / "opus_build" / "assets" / "mpfb" / "base.obj"
     mpfb_ext = next((p for p in (Path.home() / f".config/blender/{v}/extensions/user_default/mpfb/data" for v in ("5.3", "5.2")) if p.is_dir()), None)
     if mpfb_local.exists():
@@ -160,10 +165,14 @@ def main() -> None:
     ap.add_argument("--skip-audio", action="store_true", help="Skip audio/cc0_library/")
     ap.add_argument("--skip-r12", action="store_true", help="Skip opus_build/core/fetch.py")
     ap.add_argument("--workers", type=int, default=8, help="Concurrent download workers")
+    ap.add_argument("--enrich-lock", action="store_true", help="Pin length & SHA-256 of archives that have none, after checking what is in them")
     ap.add_argument("--only", nargs="*", help="Only fetch/check keys starting with these prefixes (for testing)")
     args = ap.parse_args()
 
-    lock = json.load(open(LOCK))
+    if args.enrich_lock:
+        enrich_lock(args.root, args.workers)
+        return
+    lock = json.loads(LOCK.read_text())
     if args.only:
         prefixes = tuple(args.only)
         lock = {

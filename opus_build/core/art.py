@@ -3,7 +3,7 @@
 Writes assets/tex/*.png and assets/tex/signs.json. Deterministic: every sign
 seeds its own weathering from its id.
 """
-import json, os, sys, zlib
+import concurrent.futures as cf, json, os, sys, zlib
 import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
@@ -16,11 +16,34 @@ MISSING = {"brush": set("喱錶咖雞")}
 SS = 2
 
 
-def put(im, path):
+_pool, _jobs = None, {}                                       # open only while this file paints (see the end); _jobs is {path: its encoder}
+
+
+def encode(im, path):
     """Write artwork atomically: an interrupted run can never leave half a PNG."""
     tmp = f"{path}.{os.getpid()}.tmp"
-    im.save(tmp, format="PNG", optimize=True)
-    os.replace(tmp, path)
+    try:
+        im.save(tmp, format="PNG", optimize=True)
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+
+
+def put(im, path):
+    """Save a picture. zlib is nine tenths of this stage and runs outside the interpreter lock, so while the pool is open the encoding goes to a thread, with a
+    copy of the picture as it is now: same encoder, same settings, same bytes. Without a pool (core/art_home.py) the file is there when put() returns."""
+    if _pool is None:
+        return encode(im, path)
+    landed(path)                                              # the same name twice: the later picture wins, as it would in a row
+    _jobs[path] = _pool.submit(encode, im.copy(), path)
+
+
+def landed(*names):
+    """Wait until these pictures (all of them, if none is named) are on disk; an encoder that failed raises here."""
+    for p in names or list(_jobs):
+        if p in _jobs:
+            _jobs[p].result()
 
 
 def noise(h, w, cells, rng, octaves=4, ay=1.0):
@@ -121,6 +144,43 @@ def rx_badge(img, c, s, white=True):
     return np.asarray(im).astype(np.float32)
 
 
+TRAY = {"seafood": .018, "ngaap": .017}                     # signs whose letters float: how far the red acrylic tray reaches past the tube, in metres of the artwork (modules/canopy.py hangs them at .87 and .83 of that: 16 and 14 mm)
+
+
+def tray(mm, p2, s, reach, slot=.008, least=.0015, up=4):
+    """Outline of the tray behind a line of floating letters: the lit area `mm` grown by `reach`. Where two strokes face each other across less than twice that, each stops short of the middle
+    and a slot of `slot` stays open between them: no counter closes and no two strokes grow together. It only measures the finished mask: no dice are thrown and nothing is painted."""
+    hi = (cv2.resize(mm, None, fx=up, fy=up, interpolation=cv2.INTER_CUBIC) > 118).astype(np.uint8)
+    ppm = p2 * up
+    d, lab = cv2.distanceTransformWithLabels(1 - hi, cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
+    yy, xx = np.nonzero(hi)
+    at = np.zeros((lab.max() + 1, 2), np.float32)
+    at[lab[yy, xx]] = np.stack([xx, yy], 1)                   # the lit pixel each dark one is nearest to
+    foot, mid = at[lab], np.zeros(hi.shape, bool)
+    for ax in (0, 1):                                         # the middle line: neighbours whose nearest strokes lie on opposite sides of them
+        a, b = np.moveaxis(foot, ax, 0), np.moveaxis(d, ax, 0)
+        far = np.linalg.norm(a[1:] - a[:-1], axis=-1) > 1.65 * b[1:] + 1      # 2 between parallel strokes, 1.4 in the crook of a right angle: that one may fill
+        np.moveaxis(mid, ax, 0)[1:] |= far & (b[1:] > .002 * ppm) & (b[1:] < 1.5 * reach * ppm)
+    keep = cv2.distanceTransform(1 - mid.astype(np.uint8), cv2.DIST_L2, 5) if mid.any() else np.full(hi.shape, 1e9)
+    out = ((d < least * ppm) | ((d < reach * ppm) & (keep > slot / 2 * ppm))).astype(np.uint8)
+    out = (cv2.GaussianBlur(out * 255, (0, 0), .0012 * ppm) > 127).astype(np.uint8) | hi
+    _, lab, stat, _ = cv2.connectedComponentsWithStats(1 - out, connectivity=4)
+    out |= (stat[:, cv2.CC_STAT_AREA] < (.012 * ppm) ** 2)[lab].astype(np.uint8)      # a slot cut short is no hole: anything under a thumbnail is filled
+    got, w = [], 4 * up + 1
+    for c in cv2.findContours(out, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE)[0]:
+        c = c[:, 0].astype(np.float64)
+        if len(c) < 24 * up:
+            continue
+        pad = np.vstack([c[-w:], c, c[:w]])
+        c = np.stack([np.convolve(pad[:, i], np.ones(w) / w, "same")[w:-w] for i in (0, 1)], 1)
+        c = (c + .5) / up - .5                                # back to the pixels the tubes were traced on
+        seg = np.r_[0, np.cumsum(np.linalg.norm(np.diff(np.vstack([c, c[:1]]), axis=0), axis=1))]
+        t, cc = np.linspace(0, seg[-1], max(12, int(seg[-1] / p2 / .010)), endpoint=False), np.vstack([c, c[:1]])
+        q = np.stack([np.interp(t, seg, cc[:, i]) for i in (0, 1)], 1)
+        got.append(np.round(np.stack([q[:, 0] / p2 - s["w"] / 2, s["h"] / 2 - q[:, 1] / p2], 1), 4).tolist())
+    return got
+
+
 def make(name, s):
     rng = np.random.default_rng(zlib.crc32(name.encode()))
     ppm = min(1800 / s["w"], 760.0) if s["w"] > 0.6 else 900 / s["w"]
@@ -129,7 +189,7 @@ def make(name, s):
     img = np.empty((H, W, 3), np.float32)
     img[:] = BASES[base]
     lit = base in ("ivory", "ivory_worn", "ivory_cool", "white", "paper", "green_lit", "maroon")
-    contours = []
+    contours, trays = [], []
     strokes = np.zeros((H, W), np.float32)
     alpha = np.zeros((H, W), np.float32) if base == "clear" else np.ones((H, W), np.float32)
     if base == "seats":
@@ -185,6 +245,8 @@ def make(name, s):
                 pts = np.stack([np.interp(t, seg, cc[:, i]) for i in (0, 1)], 1)
                 pts = np.stack([pts[:, 0] / p2 - s["w"] / 2, s["h"] / 2 - pts[:, 1] / p2], 1)
                 contours.append(dict(c=r["neon"], r=0.0085 if r["h"] > .4 else 0.0045, p=np.round(pts, 4).tolist()))
+            if name in TRAY:
+                trays += tray(mm, p2, s, TRAY[name])
     if "cross" in s:
         x, y, z = s["cross"]
         cx, cy, q = W / 2 + x * ppm, H / 2 - y * ppm, z * ppm / 3
@@ -227,7 +289,7 @@ def make(name, s):
     if base.startswith("board"):
         out[..., 3] = np.round(strokes * 255).astype(np.uint8)
     put(Image.fromarray(out if base in ("clear", "seats") or base.startswith("board") else out[..., :3]), f"{TEX}/sign_{name}.png")
-    return dict(w=s["w"], h=s["h"], lit=lit, border=s.get("border"), tubes=contours)
+    return dict(w=s["w"], h=s["h"], lit=lit, border=s.get("border"), tubes=contours, **(dict(tray=trays) if trays else {}))
 
 
 def face():
@@ -332,17 +394,30 @@ def extras():
     put(Image.fromarray(np.clip(im, 0, 255).astype(np.uint8)), f"{TEX}/curtain.png")
 
 
-if __name__ == "__main__":
-    os.makedirs(TEX, exist_ok=True)
-    meta = {k: make(k, v) for k, v in SIGNS.items()}
-    extras()
+def main():
     from core.signs_data import CARDS, CARD_SHEET, card
+    os.makedirs(TEX, exist_ok=True)
+    names = [n for q in CARDS for n in q]
+    meta = {n: make(n, SIGNS[n]) for n in names}              # every sign seeds itself from its name, so the order is free: the cards go first, because their sheet takes one encoder 11 s, as long as all the rest takes sixteen
     sheet = Image.new("RGBA", CARD_SHEET, (0, 0, 0, 0))
-    for n in (n for q in CARDS for n in q):
+    landed(*(f"{TEX}/sign_{n}.png" for n in names))           # the sheet is pasted from the finished files
+    for n in names:
         u0, v0, u1, v1 = card(n)
         x0, y0, x1, y1 = round(u0 * CARD_SHEET[0]), round((1 - v1) * CARD_SHEET[1]), round(u1 * CARD_SHEET[0]), round((1 - v0) * CARD_SHEET[1])
         sheet.paste(Image.open(f"{TEX}/sign_{n}.png").convert("RGBA").resize((x1 - x0, y1 - y0), Image.LANCZOS), (x0, y0))
     put(sheet, f"{TEX}/sign_cards.png")
+    meta.update({k: make(k, v) for k, v in SIGNS.items() if k not in meta})
+    extras()
+    landed()                                                  # signs.json goes last: it never describes a picture that is not there
+    meta = {k: meta[k] for k in SIGNS}
     json.dump(meta, open(f"{TEX}/signs.json.tmp", "w"), separators=(",", ":"))
     os.replace(f"{TEX}/signs.json.tmp", f"{TEX}/signs.json")
     print("signs", len(meta), "tubes", sum(len(m["tubes"]) for m in meta.values()))
+
+
+if __name__ == "__main__":
+    _pool = cf.ThreadPoolExecutor(min(16, os.cpu_count() or 8))
+    try:
+        main()
+    finally:                                                  # a sign that cannot be painted stops the rest of the queue
+        _pool.shutdown(cancel_futures=True)

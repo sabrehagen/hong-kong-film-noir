@@ -58,6 +58,14 @@ __pycache__/
 *.tmp
 .slots/
 
+# Generation staging directories & private .tx stores (never tracked; the slashless forms also cover symlinks)
+.gen_*/
+.gen_*
+.tx_store/
+.tx_store
+opus_build/.gen_*/
+opus_build/.tx_store/
+
 # Intermediate visual-hill-climb evidence packs & round diffs
 fidelity/rounds/
 

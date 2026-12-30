@@ -2,14 +2,15 @@
 
 No operator is called: with cache type REPLAY the solver writes its cache while the scene is stepped frame by frame. What is kept is one
 small .vdb a frame, density only, trimmed of its invisible haze, in assets/vdb_steam/sim/<name>_<hash>/. The hash covers the recipe, the Blender
-build and the parameters, so a changed recipe re-bakes and an unchanged one never does.
+build and the parameters, so a changed recipe re-bakes and an unchanged one never does. Under HK_SIM_READONLY=1 (every render) nothing bakes at all:
+the sequences are the ones pinned in fidelity/simulation_baseline.json, byte for byte, or the stage stops.
 
   CUDA_VISIBLE_DEVICES= blender -b --factory-startup -P core/fluid.py -- [name ...]
 """
 import ast, hashlib, json, math, os, shutil, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import numpy as np
-from core import paths
+from core import paths, vendor
 
 OUT = paths.ROOT + "/assets/vdb_steam/sim"
 FPS = 30
@@ -38,7 +39,10 @@ def folder(name):
 
 
 def ready(name):
+    """Is it there? bake() asks this before it touches anything, so raising here is what keeps a pinned cache from being baked again or cleared out (bake() itself is hashed, see key(): not a token of it may change)."""
     d = folder(name)
+    if vendor.read_only():
+        vendor.sealed(folder=d)
     return os.path.exists(f"{d}/meta.json") and len([f for f in os.listdir(d) if f.endswith(".vdb")]) == SIMS[name]["keep"]
 
 

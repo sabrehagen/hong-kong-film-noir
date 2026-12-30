@@ -136,10 +136,15 @@ test('Side Quest cards show the selected cover without changing the gallery orde
   for (const [id, items] of Object.entries(studies)) {
     const covers = items.filter((item) => item.cover)
     expect(covers, id).toHaveLength(1)
-    await expect(page.locator('.quest-card.' + id + ' img')).toHaveAttribute('src', './media/' + covers[0].thumb)
+    const card = page.locator('.quest-card.' + id + ' img')
+    await expect(card).toHaveAttribute('src', './media/' + (covers[0].coverThumb ?? covers[0].thumb))
+    await card.evaluate((image) => image.decode())
   }
   for (const id of ['boots', 'bonnet', 'voice']) expect(studies[id].at(-1).cover).toBe(true)
   expect(studies.motion.find((item) => item.cover).full).toMatch(/walk-plan\.png$/)
+  expect(studies.wallpaper.find((item) => item.cover).full).toMatch(/plum-repeat.jpg$/)
+  for (const id of ['boots', 'bonnet', 'armchair', 'shadow', 'cloth'])
+    expect(studies[id].at(-1).coverThumb).toMatch(/-cover.webp$/)
   await page.locator('.quest-card.boots').click()
   await expect(page.locator('.study-image img')).toHaveAttribute('src', './media/' + studies.boots[0].full)
 })
@@ -158,7 +163,7 @@ test('the route, shoe overlays and review decisions can be inspected at full siz
   await expect(page.locator('figcaption a')).toHaveAttribute('href', /cut7-turn.jpg$/)
   await page.setViewportSize({ width: 320, height: 700 })
   await page.goto('/?page=Side+quests&quest=boots')
-  await expect(page.locator('.study-image img')).toHaveAttribute('src', /boot-measurements.png$/)
+  await expect(page.locator('.study-image img')).toHaveAttribute('src', /boot-measurements-joined.png$/)
   await choose(page, 'The missing waist')
   await expect(page.locator('.study-image img')).toHaveAttribute('src', /boot-outline.png$/)
   await choose(page, 'A wider stance')
@@ -195,7 +200,7 @@ test('all archive links resolve to files and the ten shots stay aligned', async 
   expect(data.refs).toHaveLength(10)
   const ids = data.rounds.map((r) => r.r)
   expect(ids).toEqual([...new Set(ids)].sort((a, b) => a - b))
-  for (const r of [20, 21]) {
+  for (const r of [20, 21, 22]) {
     const row = data.rounds.find((row) => row.r === r)
     expect(row.shots.every((s) => s.source === 'Production still')).toBeTruthy()
     expect(row.shots.map((s) => s.frame)).toEqual([540, 744, 906, 1060, 1150, 1260, 78, 355, 420, 470])
@@ -342,6 +347,12 @@ test('current illustrations, scores and links agree with the published round', a
   await choose(page, 'Close')
   await choose(page, 'Explore Antimacassar in Taxonomy')
   await expect(page.locator('.tax-image img')).toHaveAttribute('src', './media/' + row.shots[6].full)
+  await choose(page, 'Enlarge ' + roundLabel + ' · Living Room')
+  await expect(viewer).toHaveAttribute('src', './media/' + row.shots[6].full)
+  await choose(page, 'Next image')
+  await expect(viewer).toHaveAttribute('alt', roundLabel + ' · Kitchenette')
+  await expect(viewer).toHaveAttribute('src', './media/' + row.shots[7].full)
+  await choose(page, 'Close')
 
   await page.goto('/?hero=7')
   const card = page.locator('.chapter').filter({ hasText: 'Revise and repeat' })
@@ -380,6 +391,24 @@ test('glossary searches terms, alternate names and descriptions across sections'
     ['corded seam', 'Welt piping'],
     ['drop shadow', 'Drop shadow'],
     ['needlecord', 'Needlecord'],
+    ['vertical corduroy', 'Corduroy'],
+    ['knife edge cushion', 'Knife-edge cushion'],
+    ['wales', 'Wale'],
+    ['puckered seams', 'Seam puckering'],
+    ['cotton duck', 'Canvas'],
+    ['plain weave', 'Plain weave'],
+    ['weft yarn', 'Weft'],
+    ['trail shoes', 'Trail boot'],
+    ['lacing throat', 'Throat'],
+    ['rubber rand', 'Rand'],
+    ['grille foot bar', 'Grille foot bar'],
+    ['black rubber surround', 'Rubber boot'],
+    ['tapering wing mirror stem', 'Mirror stalk'],
+    ['cast shadow', 'Cast shadow'],
+    ['rear shielding', 'Letter back'],
+    ['AABB', 'Axis-aligned bounding box'],
+    ['high pass filter', 'High-pass filter'],
+    ['stance width', 'Stance width'],
     ['eyestay', 'Eyestay'],
     ['running bond', 'Stretcher bond'],
     ['渠務署', 'Drainage Services Department 渠務署'],
@@ -685,7 +714,7 @@ test('AI Process connects the opening prompts, reference sheets and review round
   await choose(page, 'Read the original prompts')
   await expect(page).toHaveURL(/page=AI\+Process/)
   await expect(page.locator('h1')).toHaveText('AI Process')
-  await expect(page.locator('.exchange blockquote')).toHaveCount(8)
+  await expect(page.locator('.exchange blockquote')).toHaveCount(9)
   await page.getByText('The opening prompt', { exact: true }).click()
   await expect(page.locator('details[open]')).toContainText('until the input reference images are a 9/10')
   await page.locator('summary').last().click()
@@ -716,7 +745,7 @@ test('AI Process works on a phone, including every image and the reusable brief'
   await expect(button(page, 'AI Process')).toBeInViewport({ ratio: 1 })
   await choose(page, 'AI Process')
   await page.reload()
-  await expect(page.locator('.exchange figure')).toHaveCount(8)
+  await expect(page.locator('.exchange figure')).toHaveCount(9)
   for (const figure of await page.locator('.exchange figure').all()) {
     for (const view of await figure.locator('.process-views button').all()) {
       await view.click()
@@ -734,4 +763,141 @@ test('AI Process works on a phone, including every image and the reusable brief'
   await expect(heading).toBeInViewport({ ratio: 1 })
   await choose(page, 'Copy brief')
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('wait for approval')
+})
+
+test('Round 22 joins the original comparison panels without gutters or lost pixels', async () => {
+  for (const [id, width, heights] of [
+    ['taxi_front', 720, [575]], ['shot02_boots', 720, [454]],
+    ['shot03_neon', 620, [312, 338]], ['i01_armchair', 640, [520, 220]],
+  ]) {
+    const original = 'docs/rounds/opus-r22/spotlight_' + id + '.jpg'
+    const joined = 'web/dist/media/r22-' + id + '.webp'
+    const { data, info } = await sharp(joined).removeAlpha().raw().toBuffer({ resolveWithObject: true })
+    expect(info.width).toBe(3 * width)
+    let top = 0
+    for (const [row, height] of heights.entries()) {
+      for (let col = 0; col < 3; col++) {
+        const panel = await sharp(original).extract({
+          left: 16 + col * (width + 10), top: 112 + top + row * 10, width, height,
+        }).raw().toBuffer()
+        const seen = await sharp(data, { raw: info })
+          .extract({ left: col * width, top, width, height }).raw().toBuffer()
+        expect(seen.equals(panel), id).toBe(true)
+      }
+      top += height
+    }
+    expect(info.height).toBe(top)
+  }
+})
+
+test('Round 22 opens the sealed comparisons and preserves the earlier motion proof', async ({ page, request }) => {
+  const data = await (await request.get('/media/archive.json')).json()
+  const round = data.rounds.find((row) => row.r === 22)
+  expect(chapters[22]).toMatchObject({ visual: 9.16, technical: 9.66, day: 31, shot: 2 })
+  const names = [
+    'f0540_dev', 'f0744_dev', 'f0906_dev', 'f1060_dev', 'f1150_dev', 'f1260_dev',
+    'i01_living', 'i02_kitchenette', 'i03_hallway', 'i04_threshold',
+  ]
+  const archived = (file) => readFileSync('docs/rounds/opus-r22/' + file)
+  const staged = (file) => readFileSync('web/dist/media/' + file)
+  for (const [i, shot] of round.shots.entries()) {
+    expect(staged(shot.full).equals(archived(names[i] + '.jpg')), names[i]).toBe(true)
+  }
+  const rear = round.extras.find((item) => item.title === 'Seafood sign · rear casing')
+  expect(staged(rear.full).equals(archived('proof_seafood_rear.jpg'))).toBe(true)
+  if (latest.r === 22) {
+    const scorecard = data.figures[2].full
+    expect(staged(scorecard).equals(readFileSync('docs/diagrams/scorecard_r22-dark.png'))).toBe(true)
+    expect(data.studies.review.at(-1).full).toBe(scorecard)
+    expect(data.movies.some((movie) => movie.r === 22)).toBe(false)
+  }
+  await page.goto('/?page=Rounds&round=22')
+  await expect(page.locator('h1')).toHaveText('A shadow behind the neon')
+  for (const phrase of ['9.16', '9.66', '1bca7ce', '29–0–1', '102/102', '8/8'])
+    await expect(page.locator('.feature')).toContainText(phrase)
+  const comparisons = round.extras.filter((item) => item.title.includes('from left to right'))
+  expect(comparisons).toHaveLength(4)
+  for (const item of comparisons) {
+    await choose(page, item.title)
+    await expect(page.locator('dialog img')).toHaveAttribute('src', './media/' + item.full)
+    await page.locator('dialog img').evaluate((image) => image.decode())
+    await choose(page, 'Close')
+  }
+  await choose(page, 'Neon Canopy')
+  await expect(page.getByLabel('Version A')).toHaveValue('21')
+  await expect(page.getByLabel('Version B')).toHaveValue('22')
+  await expect(page.locator('.side1.layer img')).toHaveAttribute('src', './media/r22-2.jpg')
+  await page.locator('.quick .quest-card.shadow').click()
+  await expect(page.locator('h1')).toHaveText('Rain in the shadow of a letter')
+})
+
+test('Round 22 study sequences preserve the decisions, captions, links and full-size originals', async ({ page, request }) => {
+  test.setTimeout(90000)
+  const { studies } = await (await request.get('/media/archive.json')).json()
+  for (const [id, phrase] of Object.entries({
+    bonnet: 'length back', armchair: 'centred the pillow', boots: 'approved the boots',
+    wallpaper: 'half a block', taxi: 'boot lid', sign: '押', shadow: 'oxblood enamel',
+    home: 'raised the scroll', cloth: 'Round 23', review: 'paving between the legs', optics: 'dark gaps',
+  })) {
+    const quest = quests.find((q) => q.id === id)
+    expect(quest.rounds).toContain(22)
+    expect(quest.study?.round).not.toBe(22)
+    await page.goto('/?page=Side+quests&quest=' + id)
+    if (id === 'armchair') {
+      await page.setViewportSize({ width: 360, height: 740 })
+      await page.reload()
+    }
+    await expect(page.locator('article > p').first()).toContainText(phrase)
+    for (const study of studies[id]) {
+      await choose(page.locator('.study-strip'), study.title)
+      await expect(page.locator('figcaption p').first()).toHaveText(study.caption)
+      await expect(page.locator('figcaption a')).toHaveAttribute('href', './media/' + study.full)
+      await page.locator('.study-image img').evaluate((img) => img.decode())
+    }
+    const last = studies[id].at(-1)
+    await choose(page, 'Enlarge ' + last.title)
+    await choose(page, 'Toggle original size')
+    await expect(page.locator('dialog img')).toHaveAttribute('src', './media/' + last.full)
+    await choose(page, 'Close')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  }
+})
+
+test('Round 22 glossary and taxonomy distinguish a rib, a seam and a shadow', async ({ page }) => {
+  await page.goto('/?page=Glossary&q=corduroy')
+  await choose(page, 'View message for Corduroy')
+  await page.reload()
+  await expect(page.locator('dialog small')).toHaveText('Armchair fitting')
+  await expect(page.locator('.message-byline')).toHaveText('User · 30 Dec 2026 · Message #210')
+  await expect(page.locator('dialog mark')).toHaveText('corduroy')
+  await choose(page, 'Close')
+  await choose(page, 'Explore Corduroy in Taxonomy')
+  await expect(page.locator('.tax-path')).toContainText('Fabrics')
+  await page.locator('.tax-also button').filter({ hasText: 'Cushions & coverings' }).click()
+  await expect(page.locator('.tax-entry > p')).toHaveText(entries.get('Corduroy').definition)
+  await choose(page, 'View message')
+  await expect(page.locator('dialog mark')).toHaveText('corduroy')
+  await choose(page, 'Close')
+  await page.getByRole('link', { name: /^Knife-edge cushion / }).click()
+  await expect(page.locator('#tax-name')).toHaveText('Knife-edge cushion')
+  await choose(page, 'View message')
+  await expect(page.locator('dialog mark')).toHaveText('knife-edge cushion')
+  await page.goto('/?page=Taxonomy&term=Letter+back')
+  await page.getByRole('link', { name: /^Cast shadow / }).click()
+  await choose(page, 'View message')
+  await expect(page.locator('dialog small')).toHaveText('Neon shadow review')
+  await expect(page.locator('dialog mark')).toHaveText('cast shadows')
+  await expect(page.locator('dialog blockquote')).toContainText('water beads')
+})
+
+test('the neon review links the light test to the finished frame and Side Quest', async ({ page }) => {
+  await page.goto('/?page=AI+Process')
+  const entry = page.getByRole('region', { name: 'Where the red belongs' })
+  await expect(entry.locator('blockquote')).toContainText('i liked the darker sign from before')
+  await choose(entry, 'Light test')
+  await expect(entry.locator('img')).toHaveAttribute('src', /neon-key.webp$/)
+  await choose(entry, 'Round 22')
+  await expect(entry.locator('img')).toHaveAttribute('src', /r22-2.jpg$/)
+  await choose(entry, 'Inspect the shadow tests')
+  await expect(page).toHaveURL(/quest=shadow/)
 })

@@ -8,7 +8,7 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 from mathutils.geometry import tessellate_polygon
-from core.patches import DICED
+from core.pass_schema import DICED
 
 
 def T(x=0, y=0, z=0):

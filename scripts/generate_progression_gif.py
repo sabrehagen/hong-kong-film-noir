@@ -4,11 +4,11 @@
 Every GIF holds the exact same scene and camera angle steady while stepping chronologically
 through each hill-climbing round (0.70 s per frame, 1.4 s start / 2.8 s hold on the latest round):
 
-  1. docs/diagrams/evolution_01_doorway_reveal.gif   (Shot 01: Doorway Reveal, Opus-R0 -> R21)
-  2. docs/diagrams/evolution_03_overhead_canopy.gif  (Shot 03: Overhead Neon Canopy, Opus-R0 -> R21)
-  3. docs/diagrams/evolution_05_street_corridor.gif  (Shot 05: Street Corridor & Hawker Stalls, Opus-R0 -> R21)
-  4. docs/diagrams/evolution_02_pavement_boots.gif   (Shot 02: Pavement & Boots Look-Down, Opus-R0 -> R21)
-  5. docs/diagrams/evolution_i01_living_room.gif     (i01: Apartment #408 Living Room, Opus-R4 -> R21)
+  1. docs/diagrams/evolution_01_doorway_reveal.gif   (Shot 01: Doorway Reveal, Opus-R0 -> R22)
+  2. docs/diagrams/evolution_03_overhead_canopy.gif  (Shot 03: Overhead Neon Canopy, Opus-R0 -> R22)
+  3. docs/diagrams/evolution_05_street_corridor.gif  (Shot 05: Street Corridor & Hawker Stalls, Opus-R0 -> R22)
+  4. docs/diagrams/evolution_02_pavement_boots.gif   (Shot 02: Pavement & Boots Look-Down, Opus-R0 -> R22)
+  5. docs/diagrams/evolution_i01_living_room.gif     (i01: Apartment #408 Living Room, Opus-R4 -> R22)
 
 100% self-contained: reads directly from the archived contact sheets and native hero stills
 under docs/rounds/, using ffmpeg per-frame 256-color palettes to keep every GIF crisp and
@@ -60,7 +60,8 @@ OPUS_ROUNDS = [
     ("opus-r18", "Opus-R18", "Blender 5.3.1", "0 P0s · spall closed · wet ribbons · 390/400", "768 spp · satin brass · 1.15 mm wire", "Blind 9.00 · Tech 9.47", "Int 8.95 · Tech 9.47", EMERALD),
     ("opus-r19", "Opus-R19", "Blender 5.3.1", "Static #408 · 0 HALL_* · 0 P0s · 380 mats", "Static #408 · real-street glass · 0 P0s", "Blind 9.04 · Tech 9.57", "Int 8.99 · Tech 9.57", EMERALD),
     ("opus-r20", "Opus-R20", "Blender 5.3.1", "10/10 ≥ 9.00 · 1,800f motion · wrap bumpers", "10/10 ≥ 9.00 · i04 +0.12 · smooth door glass", "Blind 9.10 · Tech 9.60", "Int 9.05 · Tech 9.60", EMERALD),
-    ("opus-r21", "Opus-R21 (Latest)", "Blender 5.3.1", "Ext 9.15 high · Driver 9.43 · Cut 7 · ZigTech · TX3x2", "Cut 7 splayed knees · connected paper + grime · 99/99", "Blind 9.10 · Tech 9.59", "Int 9.02 · Tech 9.59", EMERALD),
+    ("opus-r21", "Opus-R21", "Blender 5.3.1", "Ext 9.15 high · Driver 9.43 · Cut 7 · ZigTech · TX3x2", "Cut 7 splayed knees · connected paper + grime · 99/99", "Blind 9.10 · Tech 9.59", "Int 9.02 · Tech 9.59", EMERALD),
+    ("opus-r22", "Opus-R22 (Latest)", "Blender 5.3.1", "Crown nose · trail boots · neon shadows · 102/102", "Bentwood chair · corduroy pillow · 102/102", "Blind 9.16 · Tech 9.66", "Int 9.12 · Tech 9.66", EMERALD),
 ]
 
 
@@ -170,6 +171,10 @@ def encode_gif(frames_meta: list[tuple[Path, float]], out_path: Path) -> None:
         (256, "bayer:bayer_scale=5"),
         (192, "bayer:bayer_scale=5"),
         (160, "bayer:bayer_scale=5"),
+        (144, "bayer:bayer_scale=5"),
+        (128, "bayer:bayer_scale=5"),
+        (112, "bayer:bayer_scale=5"),
+        (96, "bayer:bayer_scale=5"),
     ]
     with tempfile.TemporaryDirectory() as td:
         concat = Path(td) / "frames.txt"
@@ -201,6 +206,7 @@ def encode_gif(frames_meta: list[tuple[Path, float]], out_path: Path) -> None:
             subprocess.run(cmd, check=True)
             if out_path.stat().st_size <= MAX_GIF_BYTES:
                 return
+        raise RuntimeError(f"{out_path.name}: no preset stays under {MAX_GIF_BYTES} bytes ({out_path.stat().st_size})")
 
 
 def build_scene_gif(

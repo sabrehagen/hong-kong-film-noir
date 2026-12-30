@@ -1275,6 +1275,7 @@
  },
  "zips": {
   "assets/cc0_ambientcg/Asphalt031": {
+   "bytes": 30862125,
    "files": {
     "Asphalt031_2K-JPG_Color.jpg": {
      "bytes": 3451112,
@@ -1286,9 +1287,11 @@
     }
    },
    "licence": "CC0-1.0",
+   "sha256": "f2a02ea9ea1fd97d2a6d27f46ebac069a5851e3ae7c73fa991abf563b97786c7",
    "url": "https://ambientcg.com/get?file=Asphalt031_2K-JPG.zip"
   },
   "assets/cc0_ambientcg/Asphalt033": {
+   "bytes": 35886238,
    "files": {
     "Asphalt033_2K-JPG_Color.jpg": {
      "bytes": 5431586,
@@ -1300,9 +1303,11 @@
     }
    },
    "licence": "CC0-1.0",
+   "sha256": "ad7193b7635b1c7e20c1b70e3d55d0cf68166dd98c7b4c43850d13ffa1ac1b42",
    "url": "https://ambientcg.com/get?file=Asphalt033_2K-JPG.zip"
   },
   "assets/cc0_ambientcg/Concrete034": {
+   "bytes": 10598720,
    "files": {
     "Concrete034_2K-JPG_Color.jpg": {
      "bytes": 1156573,
@@ -1318,9 +1323,11 @@
     }
    },
    "licence": "CC0-1.0",
+   "sha256": "fafd7cd3aee2b703abbb12b7810ef565ab76ac7ea3b1ea9a73b088e423e670b3",
    "url": "https://ambientcg.com/get?file=Concrete034_2K-JPG.zip"
   },
   "assets/cc0_ambientcg/Rust009": {
+   "bytes": 27817665,
    "files": {
     "Rust009_2K-JPG_Color.jpg": {
      "bytes": 5524161,
@@ -1332,9 +1339,11 @@
     }
    },
    "licence": "CC0-1.0",
+   "sha256": "fd275279dab70e8e8b1acd11d695cc3217e797b4e3007a7ad25a8b9e34c0640c",
    "url": "https://ambientcg.com/get?file=Rust009_2K-JPG.zip"
   },
   "assets/cc0_grime_v2/ambientcg/Concrete049": {
+   "bytes": 36432631,
    "files": {
     "Concrete049_2K-JPG_Color.jpg": {
      "bytes": 7546038,
@@ -1346,9 +1355,11 @@
     }
    },
    "licence": "CC0-1.0",
+   "sha256": "ecffb635133e48f16edf5c5eb173fb8cd18524bef9390e8491e0d11142363422",
    "url": "https://ambientcg.com/get?file=Concrete049_2K-JPG.zip"
   },
   "assets/cc0_grime_v2/ambientcg/Fabric083": {
+   "bytes": 64389145,
    "files": {
     "Fabric083_4K-JPG_Color.jpg": {
      "bytes": 17599529,
@@ -1360,9 +1371,11 @@
     }
    },
    "licence": "CC0-1.0",
+   "sha256": "a73889f3396c56a7f52c050dd8c9e3c3a19810fb156e268ffd0af0455fddac07",
    "url": "https://ambientcg.com/get?file=Fabric083_4K-JPG.zip"
   },
   "assets/cc0_grime_v2/ambientcg/Leaking012A": {
+   "bytes": 3989931,
    "files": {
     "Leaking012A_2K-JPG_Displacement.jpg": {
      "bytes": 222100,
@@ -1374,9 +1387,11 @@
     }
    },
    "licence": "CC0-1.0",
+   "sha256": "22ebc7b1c60b97045c4c0fe1c77a9120e7ba35d3b97cd3c1bf9d967d4cac4e6e",
    "url": "https://ambientcg.com/get?file=Leaking012A_2K-JPG.zip"
   },
   "assets/cc0_grime_v2/ambientcg/Leaking013A": {
+   "bytes": 2094088,
    "files": {
     "Leaking013A_2K-JPG_Displacement.jpg": {
      "bytes": 21140,
@@ -1384,9 +1399,11 @@
     }
    },
    "licence": "CC0-1.0",
+   "sha256": "2554727bb37cdadcc97c0df54d5cb08ff7316696f6fba8a0268e1c187f7ad504",
    "url": "https://ambientcg.com/get?file=Leaking013A_2K-JPG.zip"
   },
   "assets/cc0_grime_v2/ambientcg/Leaking019C": {
+   "bytes": 3869791,
    "files": {
     "Leaking019C_2K-JPG_Roughness.jpg": {
      "bytes": 401053,
@@ -1394,9 +1411,11 @@
     }
    },
    "licence": "CC0-1.0",
+   "sha256": "99e9f422f9d1dc2bc4f49e6b71ba2121b50386a40c12edd87f3f0ea13ce7c929",
    "url": "https://ambientcg.com/get?file=Leaking019C_2K-JPG.zip"
   },
   "assets/cc0_grime_v2/ambientcg/Metal063": {
+   "bytes": 18357564,
    "files": {
     "Metal063_2K-JPG_Color.jpg": {
      "bytes": 5193905,
@@ -1412,9 +1431,11 @@
     }
    },
    "licence": "CC0-1.0",
+   "sha256": "4c4a995457002ff5288c337254893d3bd42bdd13cecba3e3dadf84e71ebae4a6",
    "url": "https://ambientcg.com/get?file=Metal063_2K-JPG.zip"
   },
   "assets/cc0_grime_v2/ambientcg/Metal064": {
+   "bytes": 24034978,
    "files": {
     "Metal064_2K-JPG_Roughness.jpg": {
      "bytes": 3384788,
@@ -1422,9 +1443,11 @@
     }
    },
    "licence": "CC0-1.0",
+   "sha256": "f15fdf4fc0e2c99f0c0f009b3e017928f7a9707d533419f967a8654a8c38ed57",
    "url": "https://ambientcg.com/get?file=Metal064_2K-JPG.zip"
   },
   "assets/cc0_grime_v2/ambientcg/Plaster007": {
+   "bytes": 27851755,
    "files": {
     "Plaster007_2K-JPG_Color.jpg": {
      "bytes": 4573950,
@@ -1436,9 +1459,11 @@
     }
    },
    "licence": "CC0-1.0",
+   "sha256": "3dab115cfc492ca0ca0e2ec989a9dd1ccb3681b76c3eb3d0ac069192998a231c",
    "url": "https://ambientcg.com/get?file=Plaster007_2K-JPG.zip"
   },
   "assets/cc0_grime_v2/ambientcg/SurfaceImperfections003": {
+   "bytes": 18857904,
    "files": {
     "SurfaceImperfections003_2K-JPG_Color.jpg": {
      "bytes": 2096618,
@@ -1450,9 +1475,11 @@
     }
    },
    "licence": "CC0-1.0",
+   "sha256": "11675d43dcc2ae0c2c886ae1c67ae5bd29fa704ab81a45cfb8918133745835c0",
    "url": "https://ambientcg.com/get?file=SurfaceImperfections003_2K-JPG.zip"
   },
   "assets/cc0_grime_v2/ambientcg/SurfaceImperfections013": {
+   "bytes": 23067138,
    "files": {
     "SurfaceImperfections013_2K-JPG_Color.jpg": {
      "bytes": 3828150,
@@ -1464,9 +1491,11 @@
     }
    },
    "licence": "CC0-1.0",
+   "sha256": "eb4b9d3e7a325c6c3039157ba27ba6001b10c51016eaebbc712be5c0844499c1",
    "url": "https://ambientcg.com/get?file=SurfaceImperfections013_2K-JPG.zip"
   },
   "assets/cc0_grime_v2/ambientcg/Wood098": {
+   "bytes": 16844071,
    "files": {
     "Wood098_2K-JPG_Color.jpg": {
      "bytes": 3826010,
@@ -1478,6 +1507,7 @@
     }
    },
    "licence": "CC0-1.0",
+   "sha256": "8b035b4607929f4d0b66750b296071756591ad239ab5c8b8d66840396fbb4a9e",
    "url": "https://ambientcg.com/get?file=Wood098_2K-JPG.zip"
   }
  }

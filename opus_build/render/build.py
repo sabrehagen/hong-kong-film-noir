@@ -1,11 +1,13 @@
 """Stage 1 (Blender): build one or more modules into Zstd .blend libraries.
 
   blender -b --factory-startup -P render/build.py -- <module>|materials|all
+
+A library is published only if everything it was made from is, byte for byte, what it was when the build began.
 """
 import importlib, os, subprocess, sys, tempfile, time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import bpy
-from core import mats, paths, manifest
+from core import manifest, mats, paths                        # manifest first: it notes when this process began to read sources
 
 MODULES = ["ground", "home", "interior", "farside", "nearside", "distance", "canopy", "vehicles", "stalls", "people", "body", "atmos"]
 
@@ -25,25 +27,31 @@ def build(name):
     wipe()
     final = f"{paths.PUBLISH}/{'lib_materials' if name == 'materials' else 'mod_' + name}.blend"
     tmp = final.replace(".blend", f".{os.getpid()}.tmp.blend")
+    if os.path.dirname(os.path.realpath(paths.PUBLISH)) != os.path.realpath(paths.ROOT):
+        raise RuntimeError(f"{paths.PUBLISH}: libraries say //../assets/... and mean it: they are built in a folder directly under {paths.ROOT}")
     with manifest.lock(name):
-        if name == "materials":
-            mats.build_all()
-            blocks = set(bpy.data.materials)
-        else:
-            mats.link_library(f"{paths.PUBLISH}/lib_materials.blend")
-            coll = bpy.data.collections.new(name.upper())
-            importlib.import_module("modules." + name).build(coll)
-            blocks = {coll}
-        bpy.data.libraries.write(tmp, blocks, path_remap="RELATIVE_ALL", fake_user=True, compress=True)
-        os.replace(tmp, final)
-        extra = {}
-        if name == "materials":
-            extra["inputs"] = sorted({os.path.relpath(bpy.path.abspath(i.filepath), paths.ROOT) for i in bpy.data.images if "cc0_r12" in i.filepath and i.users})
-            manifest.update("materials", dict(manifest.load().get("materials", {}), inputs=extra["inputs"]))
-            count = len(blocks & set(bpy.data.materials))
-            if count > 396:                                   # the audit draws the line at 400
-                raise RuntimeError(f"{count} materials: prune core/mats.py SPARE before adding more")
-        manifest.record(name, final, time.time() - t, **extra)
+        try:
+            before, extra = manifest.looked(name, fresh=True), {}
+            if name == "materials":
+                mats.build_all()
+                blocks = set(bpy.data.materials)
+            else:
+                mats.link_library(f"{paths.PUBLISH}/lib_materials.blend")
+                coll = bpy.data.collections.new(name.upper())
+                importlib.import_module("modules." + name).build(coll)
+                blocks = {coll}
+            bpy.data.libraries.write(tmp, blocks, path_remap="RELATIVE_ALL", fake_user=True, compress=True)
+            if name == "materials":
+                extra["inputs"] = sorted({os.path.relpath(bpy.path.abspath(i.filepath), paths.ROOT) for i in bpy.data.images if "cc0_r12" in i.filepath and i.users})
+                count = len(blocks & set(bpy.data.materials))
+                if count > 396:                               # the audit draws the line at 400
+                    raise RuntimeError(f"{count} materials: prune core/mats.py SPARE before adding more")
+            seen = manifest.settled(name, before, extra.get("inputs"))
+            manifest.install(tmp, final)
+        finally:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+        manifest.record(name, final, time.time() - t, seen, **extra)
     print(f"[build] {name}: {os.path.getsize(final) / 1e6:.2f} MB in {time.time() - t:.1f}s", flush=True)
 
 

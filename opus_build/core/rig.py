@@ -4,7 +4,7 @@ import bpy
 import numpy as np
 from . import drive, gait, world as W
 from .geo import fcurves
-from mathutils import Matrix, Vector
+from mathutils import Matrix, Quaternion, Vector
 
 D = W.door
 H = lambda x, y, z: W.home(x, y, W.HALL_Z + z)               # inside #408, height above the floor
@@ -43,6 +43,10 @@ LIGHTS = [
     ("balcony", "AREA", (-1.05, 1.62, 5.30), (-.75, 3.7, 0), 64, (1, .88, .70), (1.5, .26), dict(spread=125)),
     ("kerb_bulb", "POINT", (-.28, 1.69, 4.77), None, 105, (1, .84, .62), .060, {}),      # pin-sharp: every standing drop on the kerb mirrors it
     ("pawn_spot", "SPOT", COIN(-.414, -.60, -1.038), COIN(.126, 0, .032), 140, (1, .84, .52), .06, dict(cone=66)),      # clip-on spot under the gilt coin, a little left of its middle: both flanks of the disc come out alike (2 % apart)
+    # two narrow tungsten floods on the roof of #408's row, high on the left of the look-up, each on one floating sign: they rake its wet enamel, and what one sees beside every red stroke is the shadow it throws there, down to the
+    # right as in Gold Shot 03. Nothing stands between them and the letters; the fog does not catch them
+    ("sign_key", "SPOT", (-10.1, 2.4, 13.8), (3.00, 12.20, 4.47), 40000, (1, .42, .16), .30, dict(cone=14.5, blend=.70, oval=(.36, 14), fog=False)),      # amber, so that it warms the red acrylic no further towards orange, and aimed past the middle: the near letters stand half in its edge, or they would throw it back at whoever looks up
+    ("pawn_key", "SPOT", (-8.5, 4.0, 12.5), (-.24, 11.90, 6.64), 5200, TUNG, .30, dict(cone=4.4, blend=.35, fog=False)),
     # neon transformers' worth of light: one soft source in front of each hero tube sign
     ("neon_seafood", "AREA", (1.98, 11.62, 4.36), (.6, 8.2, 0), 46, (1, .045, .030), (3.6, .9), dict(spread=165, diffuse_only=True)),
     ("neon_mingwah", "AREA", D(.38, .42, 3.10), D(.36, .0, 3.16), 2.0, (1, .012, .008), (.80, .24), dict(spread=128)),      # what the sign throws back on the wet tiles behind its bracket, wide enough to die away down the wall instead of stopping at a line. It hangs behind the board, square to the wall and clear of the slanting case, and over the lintel: nothing of it reaches the cheek of the porch or the doorway
@@ -56,7 +60,7 @@ LIGHTS = [
     ("kitchen_strip", "AREA", H(W.REAR[0] + .270, 4.43, 1.643), H(W.REAR[0] + .235, 4.43, 0), 40, (1, .60, .24), (.05, 1.18), dict(spread=165)),
     ("living_sconce", "POINT", H(4.80, 3.345, 1.585), None, 34, (1, .56, .215), .035, {}),
     ("lamp_window", "POINT", H(1.90, .56, 1.34), None, 135, (1, .56, .215), .06, {}),
-    ("lamp_chair", "POINT", H(3.88, .52, 1.12), None, 38, (1, .56, .215), .06, {}),
+    ("lamp_chair", "POINT", H(3.88, .52, 1.12), None, 30, (1, .56, .215), .06, {}),
     ("living_bowl", "POINT", H(3.25, 1.95, 2.40), None, 110, (1, .60, .25), .10, {}),
     ("nook_pendant", "POINT", H(6.57, 3.08, 1.585), None, 13, (1, .56, .215), .035, dict(glass="INT_nook_bulb")),      # the bulb inside its fluted amber globe: unshadowed & diffuse-invisible so direct/MIS light washes cleanly without noise or blowout
     ("nook_spot", "SPOT", H(6.57, 3.08, 1.37), H(6.57, 3.08, 0), 14, (1, .56, .215), .035, dict(cone=125, blend=1.0)),      # and what falls out of the open mouth of the globe, straight down on the table: a hand below the bulb, over the blossom
@@ -133,6 +137,9 @@ def lights(scene):
         o.location = loc
         if aim is not None:
             o.rotation_euler = (Vector(aim) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
+        if "oval" in ex:                                      # a beam flattened to the line of letters it is meant for and turned with it (degrees), so that nothing of it reaches the sign above
+            o.rotation_euler = (o.rotation_euler.to_quaternion() @ Quaternion((0, 0, 1), math.radians(ex["oval"][1]))).to_euler()
+            o.scale = (1, ex["oval"][0], 1)
         o.visible_camera = False
         if ex.get("diffuse_only"):
             o.visible_glossy = False

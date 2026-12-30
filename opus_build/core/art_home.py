@@ -47,26 +47,39 @@ def blossom(d, x, y, r, a, rng, col, dark):
     d.ellipse([x - r * .09, y - r * .09, x + r * .09, y + r * .09], fill=(150, 150, 84), outline=dark)
 
 
-PAPER = (2.12, 2.65)                                         # one repeat of the wallpaper, metres (core/mats.py lays it out with this)
+PAPER = (2.12, 2.65)                                         # the sheet, metres (core/mats.py lays it out with this): four drops wide, three repeats of the block high
+DROPS, REPEATS = 4, 3                                         # one printed block: .53 m, the width of a drop, by .88 m
+BOUGH = .42                                                   # where across the block the old bough stands: in i01 one climbs to either side of the scroll, and the one between them behind it
 
 
-def wallpaper():
-    """Old plum trees climbing the wall, brushed by hand on tea-stained cream: three knuckled boughs that wander up the whole height of the paper and run on into themselves
-    in the next length, so that there is no end to them. From their elbows long limbs arch out into the open, twigs from the limbs, and on the twigs large single blossoms,
-    buds and leaves. Nothing on the sheet floats: every stroke starts on another one. Between the boughs three quarters and more of it is calm bare paper. One repeat is
-    wider and taller than any stretch of wall seen at once."""
+def wallpaper(seed=9):
+    """Block-printed plum blossom on tea-stained cream, as it came off the roll: one block, a drop wide and .88 m high, printed over and over up the paper, and every other drop hung half a repeat lower (a half drop), so
+    that the eye finds the same bough again and again up the wall and across it. On the block stands one knuckled old bough, as heavy as it always was, that leaves at the head just where it comes in at the foot; from its
+    elbows a long limb arches out to either side, twigs from the limbs, and on the twigs large single blossoms, buds and leaves. Nothing floats: every stroke starts on another one, and what passes the edge of a drop goes
+    on in the next. Three quarters of the sheet is calm bare paper. Only the print repeats: the paper under it, and forty years of rubbing, damp and tea-coloured runs over it, are those of the whole sheet."""
     W, H = 2800, 3500
-    rng = np.random.default_rng(77)
-    base = np.array((226, 203, 164), np.float32) * (.86 + .17 * noise(H, W, 5, rng, 6)[..., None])
+    TW, TH = W // DROPS, H / REPEATS
+    age, rng = np.random.default_rng(77), np.random.default_rng(seed)      # what happened to the sheet; what was cut into the block
+    base = np.array((226, 203, 164), np.float32) * (.86 + .17 * noise(H, W, 5, age, 6)[..., None])
     im = Image.fromarray(np.clip(base, 0, 255).astype(np.uint8)); d = ImageDraw.Draw(im)
-    wrap = [(ox, oy) for ox in (-W, 0, W) for oy in (-H, 0, H)]
+    prints = [(i * TW, round((j + i % 2 / 2) * TH)) for i in range(-1, DROPS + 1) for j in range(-2, REPEATS + 1)]      # where the block comes down: whole pixels, so that one print is the other to the last grain
     flowers, buds, leaves, drawn = [], [], [], []
-    SIZE = dict(twig=((24, 36), (32, 50)), tip=((28, 42), (36, 54)), elbow=((30, 44), (40, 60)))      # radius of a blossom when it is set, and when it is open
+    SIZE = dict(twig=((24, 34), (34, 45)), tip=((27, 38), (38, 49)), elbow=((30, 42), (42, 52)))      # radius of a blossom when it is set, and when it is open
     STALK = (26, 38), (30, 44)                                # the same for its stalk: only those on the side of a twig have one
-    apart = lambda x, y: ((x + W / 2) % W - W / 2, (y + H / 2) % H - H / 2)      # the short way round on the endless sheet
+
+    def apart(x, y):
+        """The short way round, from any print of the block to the nearest other one."""
+        i = np.round(x / TW)
+        y = y - i * TH / 2
+        return x - i * TW, y - np.round(y / TH) * TH
+
+    def on(P, r=0):
+        """The prints of a stroke that show on the sheet."""
+        (x0, y0), (x1, y1) = np.min(P, 0) - r, np.max(P, 0) + r
+        return [(ox, oy) for ox, oy in prints if x1 + ox > 0 and x0 + ox < W and y1 + oy > 0 and y0 + oy < H]
 
     def brush(P, w0, w1, dark, light, endless=False):
-        """One loaded stroke: a rough dark edge, the paler belly of the wood on its lit side, a dry streak here and there. `endless`: it leaves the head of the sheet as wide as it came in at the foot."""
+        """One loaded stroke: a rough dark edge, the paler belly of the wood on its lit side, a dry streak here and there. `endless`: it leaves the head of the block as wide as it came in at the foot."""
         P = np.array(P); n = len(P)
         nx = np.gradient(P, axis=0); nx = np.stack([-nx[:, 1], nx[:, 0]], 1); nx /= np.maximum(np.linalg.norm(nx, axis=1, keepdims=True), 1e-6)
         knobs = rng.normal(0, 1, len(np.arange(0, n + 6, 5)))
@@ -74,10 +87,9 @@ def wallpaper():
             w = (w0 + (w1 - w0) * (.5 - .5 * np.cos(np.linspace(0, 2 * math.pi, n)))) * (1 + .18 * np.interp(np.linspace(0, 1, n), np.linspace(0, 1, len(knobs)), np.append(knobs[:-1], knobs[0])))
         else:
             w = (w0 + (w1 - w0) * np.linspace(0, 1, n) ** .8) * (1 + .16 * np.interp(np.arange(n), np.arange(0, n + 6, 5), knobs))
-        for ox, oy in wrap:
-            q = P + (ox, oy)
-            if q[:, 0].max() < -40 or q[:, 0].min() > W + 40 or q[:, 1].max() < -40 or q[:, 1].min() > H + 40:
-                continue
+        bark = [(i, P[i] + nx[i] * w[i] * rng.uniform(-.4, .4), rng.uniform(.4, 1.1)) for i in range(2, n - 2, 3) if rng.random() < .5] if w0 > 6.2 else []      # short dry marks across the grain; twigs are smooth
+        for o in on(P, 40):
+            q = P + o
             for i in range(n - 1):
                 r_ = w[i] / 2
                 d.line([*q[i], *q[i + 1]], fill=dark, width=max(2, round(w[i]))); d.ellipse([q[i][0] - r_, q[i][1] - r_, q[i][0] + r_, q[i][1] + r_], fill=dark)
@@ -85,20 +97,16 @@ def wallpaper():
                 for i in range(n - 1):
                     a, b = q[i] - nx[i] * w[i] * .16, q[i + 1] - nx[i + 1] * w[i + 1] * .16
                     d.line([*a, *b], fill=light, width=max(1, round(w[i] * .42)))
-            if w0 > 6.2:                                      # twigs are smooth
-                for i in range(2, n - 2, 3):
-                    if rng.random() < .5:                     # bark: short dry marks across the grain
-                        a = q[i] + nx[i] * w[i] * rng.uniform(-.4, .4)
-                        d.line([*a, *(a + (q[i + 1] - q[i]) * rng.uniform(.4, 1.1))], fill=dark, width=1)
+            for i, a, k in bark:
+                d.line([*(a + o), *(a + o + (q[i + 1] - q[i]) * k)], fill=dark, width=1)
 
     def leaf(x, y, a, L):
         leaves.append((x, y, a, L))
 
     def clear(P):
-        """How far a stroke keeps from all the wood drawn before it, on the endless sheet; the stretch where it springs from its bough does not count."""
+        """How far a stroke keeps from all the wood drawn before it, in every print; the stretch where it springs from its bough does not count."""
         d = np.asarray(P)[14:, None] - np.concatenate(drawn)[None, ::3]
-        d -= np.round(d / (W, H)) * (W, H)
-        return float(np.hypot(d[..., 0], d[..., 1]).min()) if len(d) else 0.0
+        return float(np.hypot(*apart(d[..., 0], d[..., 1])).min()) if len(d) else 0.0
 
     def bloom(x, y, a, kind):
         """A flower, if there is room for one, otherwise a bud. The room is measured as it is set, half open: how large the flowers are never decides where the wood goes. spread() opens them."""
@@ -106,7 +114,7 @@ def wallpaper():
         t = rng.random(); s = rng.random() if kind == "twig" else None
         (r, R), (l, L) = (lerp(q, t) for q in SIZE[kind]), ((lerp(q, s) for q in STALK) if s is not None else (0, 0))
         u, v = x + math.cos(a) * l, y + math.sin(a) * l
-        if all(math.hypot(*apart(u - q[0], v - q[1])) > (r + q[2]) * 1.04 for q in flowers):
+        if all(math.hypot(*apart(u - q[0], v - q[1])) > (r + q[2]) * 1.22 for q in flowers):
             if l:
                 brush([(x + (u - x) * t, y + (v - y) * t) for t in np.linspace(0, 1, 5)], 3.8, 2.8, (96, 70, 52), (138, 106, 80))
             flowers.append((u, v, r, x + math.cos(a) * L, y + math.sin(a) * L, R))
@@ -120,10 +128,10 @@ def wallpaper():
         gap = lambda: (lambda d: (d, np.hypot(d[..., 0], d[..., 1]) + 1e3 * own))(np.stack(apart(*np.moveaxis(P[:, None] - P[None], -1, 0)), -1))
         for _ in range(200):
             d, D = gap()
-            P += (d / D[..., None] * np.maximum((R[:, None] + R) * 1.04 - D, 0)[..., None]).sum(1) * .3
+            P += (d / D[..., None] * np.maximum((R[:, None] + R) * 1.10 - D, 0)[..., None]).sum(1) * .3
             m = P - P0
             P = P0 + m * np.minimum(1, .72 * R / np.maximum(np.hypot(*m.T), 1e-6))[:, None]      # the end of the stalk stays under the petals
-        R *= np.minimum(1, (gap()[1] / ((R[:, None] + R) * 1.01)).min(1))
+        R *= np.minimum(1, (gap()[1] / ((R[:, None] + R) * 1.04)).min(1))
         flowers[:] = [(*p, r) for p, r in zip(P.tolist(), R.tolist())]
 
     def path(x, y, a, L, side, home):
@@ -145,13 +153,13 @@ def wallpaper():
     def grow(x, y, a, L, w, side, depth, room):
         """A limb (depth 1) or a twig (0) out of the wood at (x, y): of a dozen ways it could go the one that keeps furthest from everything else, or none if all of them crowd."""
         home = -math.pi / 2 + side * (.42 if depth else .20)
-        P, knots = max((path(x, y, a + rng.normal(0, .16), L * rng.uniform(.72, 1.08), rng.choice((-1, 1)), home) for _ in range(12)), key=lambda q: clear(q[0]) + .10 * len(q[0]))
+        P, knots = max((path(x, y, a + rng.normal(0, .16), L * rng.uniform(.80, 1.08), rng.choice((-1, 1)), home) for _ in range(12)), key=lambda q: clear(q[0]) + .10 * len(q[0]))
         if clear(P) < room:
             return False
         drawn.append(np.array(P))
         for q, (u, v, b, s_) in enumerate(knots[:-1]):
             if depth and q and rng.random() < .56:
-                grow(u, v, b + s_ * rng.uniform(.55, .95), rng.uniform(110, 230) * (1.12 - .5 * q / len(knots)), w * .50, s_, 0, 58)
+                grow(u, v, b + s_ * rng.uniform(.55, .95), rng.uniform(110, 210) * (1.12 - .5 * q / len(knots)), w * .50, s_, 0, 58)
             elif rng.random() < .42:
                 bloom(u, v, b + s_ * rng.uniform(.8, 1.3), "twig")
             elif rng.random() < .5:
@@ -163,35 +171,30 @@ def wallpaper():
         bloom(u, v, b, "tip")
         return True
 
-    def climb(x0, sway, turns, w):
-        """An old bough from the foot of the sheet to its head, arriving over the very spot where it started: hard elbows, long uneasy reaches between them, all of it hung on one slow sway."""
-        n = 2 * int(rng.integers(7, 10))                      # elbows go left and right by turns: an even number of them, or the last would not meet the first
-        ys = (np.arange(n) + rng.uniform(-.28, .28, n)) / n
-        at = lambda t: x0 + sway * math.sin(2 * math.pi * (t + turns)) + sway * .42 * math.sin(2 * math.pi * (2 * t + 1.7 * turns))
-        xs = np.array([at(t) + (-1) ** i * rng.uniform(16, 44) for i, t in enumerate(ys)])
-        t = np.linspace(ys[0], ys[0] + 1, 300)
-        x = np.interp(t, np.append(ys, ys[0] + 1), np.append(xs, xs[0])) + 3.2 * np.interp(np.linspace(0, 1, 300), np.linspace(0, 1, 60), (lambda q: np.append(q, q[0]))(rng.normal(0, 1, 59)))
+    def climb(x0, sway, turns, n):
+        """The old bough from the foot of the block to its head, arriving over the very spot where it started: n hard elbows (left and right by turns, so an even number of them), long uneasy reaches between them, all of
+        it hung on one slow sway."""
+        ys = (np.arange(n) + rng.uniform(-.20, .20, n)) / n
+        at = lambda t: x0 + sway * math.sin(2 * math.pi * (t + turns)) + sway * .30 * math.sin(2 * math.pi * (2 * t + 1.7 * turns))
+        xs = np.array([at(t) + (-1) ** i * rng.uniform(18, 40) for i, t in enumerate(ys)])
+        t = np.linspace(ys[0], ys[0] + 1, 121)
+        x = np.interp(t, np.append(ys, ys[0] + 1), np.append(xs, xs[0])) + 2.6 * np.interp(np.linspace(0, 1, 121), np.linspace(0, 1, 25), (lambda q: np.append(q, q[0]))(rng.normal(0, 1, 24)))
         x = np.convolve(np.concatenate([x[-5:-1], x, x[1:5]]), np.array((1, 2, 3, 4, 5, 4, 3, 2, 1)) / 25, "valid")      # an elbow is hard, but it is wood and not wire
-        P = np.stack([x, H * (1 - t)], -1)
+        P = np.stack([x, TH * (1 - t)], -1)
         drawn.append(P)
-        return P, [(t_, (-1) ** i) for i, t_ in enumerate(ys)], w
+        return P, [(t_, (-1) ** i) for i, t_ in enumerate(ys)]
 
-    trunks = [climb(*q) for q in ((420, 215, .08, 20), (1370, 190, .55, 17.5), (2290, 205, .31, 19))]
-    for k in range(20):                                       # elbow by elbow round all of them, so that each limb finds its own piece of open paper
-        for i, (P, E, w) in enumerate(trunks):
-            if k >= len(E):
-                continue
-            t, side = E[k]
-            x, y = P[int(np.argmin(np.abs(P[:, 1] - H * (1 - t))))]      # on the wood itself, at the outside of the bend
-            if (2 * k + i) % 5 < 2:
-                grow(x, y, -math.pi / 2 + side * rng.uniform(.62, 1.0), rng.uniform(440, 760), w * .58, side, 1, 84) or grow(x, y, -math.pi / 2 + side * .8, 240, w * .42, side, 0, 60)
-            elif rng.random() < .48:
-                grow(x, y, -math.pi / 2 + side * rng.uniform(.6, 1.0), rng.uniform(120, 220), w * .34, side, 0, 60)
-            elif rng.random() < .5:
-                bloom(x, y, -math.pi / 2 + side * 1.1, "elbow")
+    bough, elbows = climb(BOUGH * TW, 74, .08, 6)
+    for (t, side), kind in zip(elbows, ("limb", "limb", "twig", "elbow", "twig", "twig")):      # a long limb to either side, low on the block; over them short twigs, and one blossom straight on the old wood
+        x, y = bough[int(np.argmin(np.abs(bough[:, 1] - TH * (1 - t))))]      # on the wood itself, at the outside of the bend
+        if kind == "limb":
+            grow(x, y, -math.pi / 2 + side * rng.uniform(.70, 1.0), rng.uniform(400, 520), 11.0, side, 1, 84)
+        elif kind == "twig":
+            grow(x, y, -math.pi / 2 + side * rng.uniform(.6, 1.0), rng.uniform(130, 220), 6.6, side, 0, 60)
+        else:
+            bloom(x, y, -math.pi / 2 + side * 1.1, "elbow")
     spread()
-    for P, _, w in trunks:
-        brush(P, w, w * .72, (78, 56, 42), (128, 98, 74), True)
+    brush(bough, 20, 15.5, (78, 56, 42), (128, 98, 74), True)
     for x, y, a, L in leaves:
         c = ((104, 106, 66), (88, 94, 58), (128, 118, 72), (122, 96, 62))[rng.integers(4)]
         bow = rng.uniform(-.22, .22)
@@ -201,31 +204,28 @@ def wallpaper():
         P = rimp(1, np.linspace(0, 1, 13)) + rimp(-1, np.linspace(1, 0, 13))
         half = rimp(1, np.linspace(0, 1, 13)) + [ax(t) for t in np.linspace(1, 0, 7)]
         pale = tuple(int(v * .62 + p * .38) for v, p in zip(c, (226, 203, 164)))
-        for ox, oy in wrap:
-            if not (-90 < x + ox < W + 90 and -90 < y + oy < H + 90):
-                continue
+        for ox, oy in on(P, 4):
             o = lambda Q: [(p + ox, q + oy) for p, q in Q]
             d.polygon(o(P), fill=c); d.polygon(o(half), fill=pale); d.line(o(P + P[:1]), fill=(66, 60, 40), width=2); d.line(o([ax(t) for t in np.linspace(0, .95, 6)]), fill=(70, 64, 42), width=2)
     for x, y, q, a in buds:
         ca, sa = math.cos(a), math.sin(a)
         E = lambda k0, k1, off=0.0: [(x + ca * (q * 1.25 * k0 * math.cos(t) + off) - sa * q * .82 * k1 * math.sin(t), y + sa * (q * 1.25 * k0 * math.cos(t) + off) + ca * q * .82 * k1 * math.sin(t)) for t in np.linspace(0, 6.28, 18)]
-        for ox, oy in wrap:
+        for ox, oy in on([(x, y)], 30):
             o = lambda Q: [(p + ox, q_ + oy) for p, q_ in Q]
             d.polygon(o(E(1, 1)), fill=(172, 78, 70), outline=(92, 42, 36)); d.polygon(o(E(.55, .5, q * .35)), fill=(214, 138, 122)); d.polygon(o(E(.42, .75, -q * .85)), fill=(96, 74, 50))
     for x, y, q in flowers:
         a, col = rng.uniform(0, 6.28), [(198, 118, 104), (212, 146, 129), (185, 101, 89), (217, 164, 143)][rng.integers(4)]
-        for ox, oy in wrap:
-            if -90 < x + ox < W + 90 and -90 < y + oy < H + 90:
-                blossom(d, x + ox, y + oy, q, a, np.random.default_rng(int(x * 7 + y) % (1 << 31)), col, (104, 54, 46))
+        for ox, oy in on([(x, y)], 90):
+            blossom(d, x + ox, y + oy, q, a, np.random.default_rng(int(x * 7 + y) % (1 << 31)), col, (104, 54, 46))
     a = cv2.GaussianBlur(np.asarray(im).astype(np.float32), (0, 0), .9)
-    grain = noise(H, W, 260, rng, 3)[..., None]              # pigment settling into the tooth of the paper
+    grain = noise(H, W, 260, age, 3)[..., None]              # pigment settling into the tooth of the paper
     ink = np.clip(np.abs(a - base).sum(-1, keepdims=True) / 150, 0, 1)
     a = a * (1 - ink * .30 * (grain - .35)) + base * np.clip(ink * .30 * (grain - .35), -.3, .3)
-    worn = smooth(.52, .74, noise(H, W, 22, rng, 6))[..., None]              # where the print has rubbed thin
+    worn = smooth(.52, .74, noise(H, W, 22, age, 6))[..., None]              # where the print has rubbed thin
     a = a * (1 - .34 * worn) + base * .34 * worn
-    st = smooth(.48, .80, noise(H, W, 4, rng, 6) * .55 + noise(H, W, 34, rng, 5, .05) * .45)[..., None]      # tea-coloured damp, drawn down by gravity
+    st = smooth(.48, .80, noise(H, W, 4, age, 6) * .55 + noise(H, W, 34, age, 5, .05) * .45)[..., None]      # tea-coloured damp, drawn down by gravity
     a = a * (1 - .34 * st) + np.array((166, 120, 70), np.float32) * .34 * st
-    for sx in range(0, W, W // 4):                                           # butt seams: a lit lip and a hair of shadow
+    for sx in range(0, W, TW):                                               # butt seams: a lit lip and a hair of shadow
         dx = (np.arange(W) - sx + W // 2) % W - W // 2
         a = a * (1 - .28 * np.exp(-((dx - 1) / 1.6) ** 2) + .10 * np.exp(-((dx + 4) / 3.0) ** 2) - .06 * np.exp(-np.abs(dx) / 26.0))[None, :, None]
     save(a, "wallpaper")

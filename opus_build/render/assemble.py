@@ -4,6 +4,7 @@ import os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import bpy
 from core import manifest, paths, rig, world as W
+from core.pass_schema import DICED, DICED_INDEX
 from render.build import MODULES
 
 MASTER = f"{paths.PUBLISH}/master.blend"
@@ -47,6 +48,15 @@ def quality(frame, spp=RENDER["samples"]):
     return spp, RENDER["adaptive_threshold"]
 
 
+def numbered(s, whole=True):
+    """Every sheet of relief wears the object index its pixels will be asked for (core/pass_schema.py), and nothing else wears one. Looks, and touches nothing: a library built under another numbering stops here, not after an
+    hour of rendering."""
+    got = {o.name: o.pass_index for o in s.objects if o.pass_index or o.name in DICED}
+    odd = {n: i for n, i in got.items() if DICED_INDEX.get(n) != i} | {n: None for n in DICED if whole and n not in got}
+    if odd:
+        raise RuntimeError(f"object indices of the linked libraries do not follow core/pass_schema.py: {odd}")
+
+
 def assemble(only=None, light=True):
     """Link module collections into the current (emptied) file."""
     t = time.time()
@@ -62,6 +72,7 @@ def assemble(only=None, light=True):
         with bpy.data.libraries.load(p, link=True) as (src, dst):
             dst.collections = [m.upper()]
         s.collection.children.link(dst.collections[0])
+    numbered(s, whole=not only)
     rig.world(s)
     rig.camera(s)
     if light:

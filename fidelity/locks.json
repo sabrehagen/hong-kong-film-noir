@@ -98,6 +98,18 @@
         "disable motion blur",
         "remove walking blur"
       ]
+    },
+    {
+      "id": "hawker_steam_atmosphere",
+      "description": "Atmospheric Mantaflow OpenVDB hawker stall steam plumes drifting across the food carts, cooks, and vendors in Shot 01, Shot 04, and Shot 05 are owner-approved as-is for street atmosphere. Zero deduction for steam partially veiling the cook/vendor; never remove, thin, or shrink the hawker steam plumes.",
+      "forbidden_keywords": [
+        "remove hawker steam",
+        "reduce hawker steam",
+        "thin hawker steam",
+        "shrink steam plume",
+        "clear steam from cook",
+        "clear steam from vendor"
+      ]
     }
   ]
 }

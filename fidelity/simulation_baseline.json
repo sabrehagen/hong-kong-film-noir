@@ -1,0 +1,4032 @@
+{
+ "baseline_commit": "898fabad63521c937760c603626afe458bddc4e8",
+ "build": {
+  "blender": "5.3.1 6dba84d904e6",
+  "blender_binary_sha256": "f2def588f8a4e0e1c3f01216ea705779ea4a033d96714e6e9b6e1d86f8651998",
+  "python": "3.13.13"
+ },
+ "files": [
+  {
+   "active": true,
+   "arrays": [
+    {
+     "dtype": "<f4",
+     "finite": true,
+     "name": "g00",
+     "sha256": "397b25b33accdbf46c86806ab5e67e1f85fd042fa4991fa0ce8fc105b0013b85",
+     "shape": [
+      264,
+      128,
+      3
+     ]
+    }
+   ],
+   "bytes": 368930,
+   "consumers": [
+    {
+     "call": "core.cloth.drape",
+     "call_path": [
+      "modules/people.py:drapes",
+      "modules/people.py:figure",
+      "modules/people.py:build"
+     ],
+     "calls": 1,
+     "full_input_sha256": "989facf9ba9562b7721c3a4390cb4ac842346e67e77c37a42fce8fad1217f456",
+     "loaded_output_sha256": "397b25b33accdbf46c86806ab5e67e1f85fd042fa4991fa0ce8fc105b0013b85",
+     "module": "modules/people.py",
+     "object": "person_clear_pack",
+     "options": {
+      "drop": "-0.018",
+      "grid": [
+       264,
+       128
+      ],
+      "hem": "0.2",
+      "lean": "0.68",
+      "pack": true,
+      "per": 5,
+      "stiff": "0.5",
+      "turn": "6.0"
+     }
+    }
+   ],
+   "legacy_key": "07a45177ad064b4059f3",
+   "path": "assets/cloth/07a45177ad064b4059f3.npz",
+   "role": "active-cloth-poncho",
+   "sha256": "98885445879110f5aaf4bebbad821c5f8266e4861cd2355cc4808922ff072bfb"
+  },
+  {
+   "active": true,
+   "arrays": [
+    {
+     "dtype": "<f4",
+     "finite": true,
+     "name": "g00",
+     "sha256": "52a409ff5fa653e6df68165690ca8a8d540fe9755d5851f14be00971a0e32b2e",
+     "shape": [
+      116,
+      46,
+      3
+     ]
+    },
+    {
+     "dtype": "<f4",
+     "finite": true,
+     "name": "g01",
+     "sha256": "68e4091d13eee2a896b5c6615485d429edfe1bd0753ea2616ff6a40ccaacf62c",
+     "shape": [
+      116,
+      46,
+      3
+     ]
+    },
+    {
+     "dtype": "<f4",
+     "finite": true,
+     "name": "g02",
+     "sha256": "1f1205438962c1d36661d11523d9e4b162af7c5ae2dd6f751b07addd6c9ebe50",
+     "shape": [
+      116,
+      46,
+      3
+     ]
+    },
+    {
+     "dtype": "<f4",
+     "finite": true,
+     "name": "g03",
+     "sha256": "2c553b21ee9cf290059d334291704e33cdbbfd62c1a59b40f03d4c85295d0efd",
+     "shape": [
+      116,
+      46,
+      3
+     ]
+    },
+    {
+     "dtype": "<f4",
+     "finite": true,
+     "name": "g04",
+     "sha256": "5521d4783f4fd5ba6b60c737c3f818a437b902509ef9c88d5dc63ecd5131c7a5",
+     "shape": [
+      116,
+      46,
+      3
+     ]
+    },
+    {
+     "dtype": "<f4",
+     "finite": true,
+     "name": "g05",
+     "sha256": "d3e861ea78e7913e40f261ac5dbd55da07c19b9270a6e67fb2bcbc7b75f74613",
+     "shape": [
+      116,
+      46,
+      3
+     ]
+    }
+   ],
+   "bytes": 351458,
+   "consumers": [
+    {
+     "call": "core.cloth.drape",
+     "call_path": [
+      "modules/people.py:drapes",
+      "modules/people.py:walker",
+      "modules/people.py:build"
+     ],
+     "calls": 1,
+     "full_input_sha256": "3fc4d32617ff47150fb575daf7589bf7bb7006992314c6fe2233c986c3483121",
+     "loaded_output_sha256": "dc886c9684de34449c87c1d0a335544de483b6a628389a9ef7135ed696d3cadc",
+     "module": "modules/people.py",
+     "object": "person_walk_olive",
+     "options": {
+      "drop": "-0.008179456701216413",
+      "grid": [
+       116,
+       46
+      ],
+      "hem": "0.47",
+      "lean": "0.5567680709513013",
+      "pack": false,
+      "per": 5,
+      "stiff": "0.6376186321810611",
+      "turn": "-0.394837953697186"
+     }
+    }
+   ],
+   "legacy_key": "087664950c17b01b8258",
+   "path": "assets/cloth/087664950c17b01b8258.npz",
+   "role": "active-cloth-poncho",
+   "sha256": "677d59ffa9177d76b725c5e7c182a7144de6257af7eebc6c55d77d3cf21eee9d"
+  },
+  {
+   "active": true,
+   "arrays": [
+    {
+     "dtype": "<f4",
+     "finite": true,
+     "name": "g00",
+     "sha256": "85256c9604b3916217a22338dda44a871e5b4696d4a84c3101abd946ed38730c",
+     "shape": [
+      264,
+      128,
+      3
+     ]
+    }
+   ],
+   "bytes": 368665,
+   "consumers": [
+    {
+     "call": "core.cloth.drape",
+     "call_path": [
+      "modules/people.py:drapes",
+      "modules/people.py:figure",
+      "modules/people.py:build"
+     ],
+     "calls": 1,
+     "full_input_sha256": "25e8551c1ab8a6715d65f403a3fd0eddac0c589487350853a513f2491652921b",
+     "loaded_output_sha256": "85256c9604b3916217a22338dda44a871e5b4696d4a84c3101abd946ed38730c",
+     "module": "modules/people.py",
+     "object": "person_dark_pack",
+     "options": {
+      "drop": "0.02",
+      "grid": [
+       264,
+       128
+      ],
+      "hem": "0.31",
+      "lean": "-0.8",
+      "pack": true,
+      "per": 5,
+      "stiff": "0.48",
+      "turn": "-7.0"
+     }
+    }
+   ],
+   "legacy_key": "3158ac489e6ed6551fd9",
+   "path": "assets/cloth/3158ac489e6ed6551fd9.npz",
+   "role": "active-cloth-poncho",
+   "sha256": "97d7fd7c942e111b52a5e95065e7bd683f56382a1a7c29d38d438ae7341bf6c0"
+  },
+  {
+   "active": true,
+   "arrays": [
+    {
+     "dtype": "<f4",
+     "finite": true,
+     "name": "g00",
+     "sha256": "fcd5bbd1810cb8012ce6a671e75d0f16f025932e0490f40f234d4c3fde085292",
+     "shape": [
+      176,
+      76,
+      3
+     ]
+    }
+   ],
+   "bytes": 145997,
+   "consumers": [
+    {
+     "call": "core.cloth.drape",
+     "call_path": [
+      "modules/people.py:drapes",
+      "modules/people.py:figure",
+      "modules/people.py:build"
+     ],
+     "calls": 1,
+     "full_input_sha256": "f6b32b90306f59fcfa72ed5e32387d8c4f2e5b9f54198c44784b2b66df67c81c",
+     "loaded_output_sha256": "fcd5bbd1810cb8012ce6a671e75d0f16f025932e0490f40f234d4c3fde085292",
+     "module": "modules/people.py",
+     "object": "person_clear",
+     "options": {
+      "drop": "-0.021150324300723795",
+      "grid": [
+       176,
+       76
+      ],
+      "hem": "0.22",
+      "lean": "-0.8233817155513616",
+      "pack": false,
+      "per": 5,
+      "stiff": "0.6327693766107483",
+      "turn": "1.614356107229769"
+     }
+    }
+   ],
+   "legacy_key": "54ff614e8b9c224eefa8",
+   "path": "assets/cloth/54ff614e8b9c224eefa8.npz",
+   "role": "active-cloth-poncho",
+   "sha256": "8ad8ea1e05b5ba1364d22b752728a38308c7b9aedcee466c9b8ba8b2d8854b7a"
+  },
+  {
+   "active": true,
+   "arrays": [
+    {
+     "dtype": "<f4",
+     "finite": true,
+     "name": "g00",
+     "sha256": "75cd7bc39649b97c1d73327ff9c7697a8fd367a1b363aead5b4eb2a0bad2eeb3",
+     "shape": [
+      116,
+      46,
+      3
+     ]
+    },
+    {
+     "dtype": "<f4",
+     "finite": true,
+     "name": "g01",
+     "sha256": "b689b43023e65a07447a423f0cc7673cf679c6fa2190c745a51cd1f8608c5cb6",
+     "shape": [
+      116,
+      46,
+      3
+     ]
+    },
+    {
+     "dtype": "<f4",
+     "finite": true,
+     "name": "g02",
+     "sha256": "bb090958cc184abd686b43967faebe98fc50b05fac0ef61d2a3fd68392acb5c7",
+     "shape": [
+      116,
+      46,
+      3
+     ]
+    },
+    {
+     "dtype": "<f4",
+     "finite": true,
+     "name": "g03",
+     "sha256": "cf49383b01171213b18d5bcec3f3ae719c280a3a2471f799a169d615038ccf3b",
+     "shape": [
+      116,
+      46,
+      3
+     ]
+    },
+    {
+     "dtype": "<f4",
+     "finite": true,
+     "name": "g04",
+     "sha256": "d007e3cd274c4d9f185e33896decf72f57d3db223acfaff09e43e920317e09bc",
+     "shape": [
+      116,
+      46,
+      3
+     ]
+    },
+    {
+     "dtype": "<f4",
+     "finite": true,
+     "name": "g05",
+     "sha256": "36140f692f5a8aa365be7904e641ccc64573159f21997c04f165146cc75af8cd",
+     "shape": [
+      116,
+      46,
+      3
+     ]
+    }
+   ],
+   "bytes": 350586,
+   "consumers": [
+    {
+     "call": "core.cloth.drape",
+     "call_path": [
+      "modules/people.py:drapes",
+      "modules/people.py:walker",
+      "modules/people.py:build"
+     ],
+     "calls": 1,
+     "full_input_sha256": "89e53c717b15e0a9d453644749a8695516b162cbe42240e2446f9a79c4669d9b",
+     "loaded_output_sha256": "351fe0074d4994170979307e1bc47db912f52749eb1c77903fc3c4c8a10e74eb",
+     "module": "modules/people.py",
+     "object": "person_walk_navy",
+     "options": {
+      "drop": "-0.021124405113526108",
+      "grid": [
+       116,
+       46
+      ],
+      "hem": "0.5",
+      "lean": "-0.6261366908820746",
+      "pack": false,
+      "per": 5,
+      "stiff": "0.5789843350519273",
+      "turn": "-5.03103684547826"
+     }
+    }
+   ],
+   "legacy_key": "a346d3cc66ed8e46b31b",
+   "path": "assets/cloth/a346d3cc66ed8e46b31b.npz",
+   "role": "active-cloth-poncho",
+   "sha256": "79784dbcf8034362ef7290545ed7eb497e0006da6ff8be8c1fbb336ea5625719"
+  },
+  {
+   "active": true,
+   "arrays": [
+    {
+     "dtype": "<f4",
+     "finite": true,
+     "name": "g00",
+     "sha256": "ec81a8500be210b2125c596a878bb78cdab7e96f56b8d9ae871d9e13a87f3715",
+     "shape": [
+      116,
+      46,
+      3
+     ]
+    },
+    {
+     "dtype": "<f4",
+     "finite": true,
+     "name": "g01",
+     "sha256": "3b1ace8ed7d8b905178f301a53c879e3beb41cce92e11f99158e7eb1a64d2a87",
+     "shape": [
+      116,
+      46,
+      3
+     ]
+    },
+    {
+     "dtype": "<f4",
+     "finite": true,
+     "name": "g02",
+     "sha256": "1b65f96c292dde25f527b02f4a79f79e53ca28eedea58e81863568b7102b5da2",
+     "shape": [
+      116,
+      46,
+      3
+     ]
+    },
+    {
+     "dtype": "<f4",
+     "finite": true,
+     "name": "g03",
+     "sha256": "7634a2c15e9362043107cffef77874798ac9e5fc3667d73216aceb48864fba7c",
+     "shape": [
+      116,
+      46,
+      3
+     ]
+    },
+    {
+     "dtype": "<f4",
+     "finite": true,
+     "name": "g04",
+     "sha256": "e8d863803295456cffa70ce29dff50905f38a6ecc5c3efe0ac11ce4a107c2eba",
+     "shape": [
+      116,
+      46,
+      3
+     ]
+    },
+    {
+     "dtype": "<f4",
+     "finite": true,
+     "name": "g05",
+     "sha256": "a8005d75962e48302cd84a3540ac6fe442289686047038c61661317bbef26578",
+     "shape": [
+      116,
+      46,
+      3
+     ]
+    }
+   ],
+   "bytes": 350945,
+   "consumers": [
+    {
+     "call": "core.cloth.drape",
+     "call_path": [
+      "modules/people.py:drapes",
+      "modules/people.py:walker",
+      "modules/people.py:build"
+     ],
+     "calls": 1,
+     "full_input_sha256": "24a7839f2bcfeb796162a63b69d69ce39bf00c5f6ac5d6368617c82886a127f8",
+     "loaded_output_sha256": "dc6598a31cfa1a03b72e0e3340160d1b6d2ea8e7d2ae37d83a7146193d58b752",
+     "module": "modules/people.py",
+     "object": "person_walk_black",
+     "options": {
+      "drop": "0.008214384472716045",
+      "grid": [
+       116,
+       46
+      ],
+      "hem": "0.5",
+      "lean": "0.49847075730118073",
+      "pack": true,
+      "per": 5,
+      "stiff": "0.6473328167958246",
+      "turn": "-8.708027338870608"
+     }
+    }
+   ],
+   "legacy_key": "c3f5631deb0624131879",
+   "path": "assets/cloth/c3f5631deb0624131879.npz",
+   "role": "active-cloth-poncho",
+   "sha256": "ab6d6effac5b46d0a88950b30ef01c81401fae63c2dfc038943529845f822c2c"
+  },
+  {
+   "active": true,
+   "arrays": [
+    {
+     "dtype": "<f4",
+     "finite": true,
+     "name": "g00",
+     "sha256": "71b5fb5e4bdb2df653c49d8f3f4d2788209da6ef2ef27d949e0fa852a69b0d24",
+     "shape": [
+      264,
+      128,
+      3
+     ]
+    }
+   ],
+   "bytes": 368765,
+   "consumers": [
+    {
+     "call": "core.cloth.drape",
+     "call_path": [
+      "modules/people.py:drapes",
+      "modules/people.py:figure",
+      "modules/people.py:build"
+     ],
+     "calls": 1,
+     "full_input_sha256": "027dbd7732e8d2a19e359562e6aaf31512b200e512ef63ac7e1232b27e1b4039",
+     "loaded_output_sha256": "71b5fb5e4bdb2df653c49d8f3f4d2788209da6ef2ef27d949e0fa852a69b0d24",
+     "module": "modules/people.py",
+     "object": "person_olive_pack",
+     "options": {
+      "drop": "0.022",
+      "grid": [
+       264,
+       128
+      ],
+      "hem": "0.3",
+      "lean": "0.72",
+      "pack": true,
+      "per": 5,
+      "stiff": "0.55",
+      "turn": "-5.0"
+     }
+    }
+   ],
+   "legacy_key": "cd4bd2627514f947a423",
+   "path": "assets/cloth/cd4bd2627514f947a423.npz",
+   "role": "active-cloth-poncho",
+   "sha256": "7951682c44279fac49772e005c75f5bfbeebb7f9d59b7333a8b3cf04a7c75544"
+  },
+  {
+   "active": true,
+   "arrays": [
+    {
+     "dtype": "<f4",
+     "finite": true,
+     "name": "g00",
+     "sha256": "153ba36b74136bfea49899e8828d2c453ac6b127016da286d3dee7db05df3876",
+     "shape": [
+      264,
+      128,
+      3
+     ]
+    }
+   ],
+   "bytes": 369156,
+   "consumers": [
+    {
+     "call": "core.cloth.drape",
+     "call_path": [
+      "modules/people.py:drapes",
+      "modules/people.py:figure",
+      "modules/people.py:build"
+     ],
+     "calls": 1,
+     "full_input_sha256": "e52ccc18cc6ba7c94ac902ade85a538cb8820cbdb3f01b0600d5effc2bb59b35",
+     "loaded_output_sha256": "153ba36b74136bfea49899e8828d2c453ac6b127016da286d3dee7db05df3876",
+     "module": "modules/people.py",
+     "object": "person_olive",
+     "options": {
+      "drop": "0.026",
+      "grid": [
+       264,
+       128
+      ],
+      "hem": "0.26",
+      "lean": "0.55",
+      "pack": false,
+      "per": 5,
+      "stiff": "0.62",
+      "turn": "8.0"
+     }
+    }
+   ],
+   "legacy_key": "cd5751afaf9742b9fc49",
+   "path": "assets/cloth/cd5751afaf9742b9fc49.npz",
+   "role": "active-cloth-poncho",
+   "sha256": "9ed26b2cd03d71878ba8938245ae21e5a3f1ff8d49fab5b00ac8d98c041d306a"
+  },
+  {
+   "active": true,
+   "arrays": [
+    {
+     "dtype": "<f4",
+     "finite": true,
+     "name": "g00",
+     "sha256": "b72351642e1d6940d27d4e4b7ccdb30670883b633f0cd34ea17f492c56fa6991",
+     "shape": [
+      116,
+      46,
+      3
+     ]
+    },
+    {
+     "dtype": "<f4",
+     "finite": true,
+     "name": "g01",
+     "sha256": "df83b0c2632376a27200bbb7cb812468f1dc0af2deb66ba7af92868bd7584634",
+     "shape": [
+      116,
+      46,
+      3
+     ]
+    },
+    {
+     "dtype": "<f4",
+     "finite": true,
+     "name": "g02",
+     "sha256": "e6f1605687983dc3390d162416919977186570c3c1dbd01d20b169a62104cbe6",
+     "shape": [
+      116,
+      46,
+      3
+     ]
+    },
+    {
+     "dtype": "<f4",
+     "finite": true,
+     "name": "g03",
+     "sha256": "f2ce94fda6dc675599de139d549fd3e3179ef6739ea5c59af562e1522fee5f3f",
+     "shape": [
+      116,
+      46,
+      3
+     ]
+    },
+    {
+     "dtype": "<f4",
+     "finite": true,
+     "name": "g04",
+     "sha256": "bfdaa01ad58615c8a4e91ab673cd92599d45e668403727ef3b6618139333f8dc",
+     "shape": [
+      116,
+      46,
+      3
+     ]
+    },
+    {
+     "dtype": "<f4",
+     "finite": true,
+     "name": "g05",
+     "sha256": "c9de9dc623f30a9cbfe5ff064f88915ddf4ecf9e3d80056b2c93678dcedc1fe1",
+     "shape": [
+      116,
+      46,
+      3
+     ]
+    }
+   ],
+   "bytes": 350245,
+   "consumers": [
+    {
+     "call": "core.cloth.drape",
+     "call_path": [
+      "modules/people.py:drapes",
+      "modules/people.py:walker",
+      "modules/people.py:build"
+     ],
+     "calls": 1,
+     "full_input_sha256": "b79b3de7c1b32698d65cd6af322fb3d83dd5bbdffc27f671d5353cfe5c79c1a9",
+     "loaded_output_sha256": "21071299ec19aeef21c285bef8e56309120ef851fe0a4bda394d3e800e330b99",
+     "module": "modules/people.py",
+     "object": "person_walk_clear",
+     "options": {
+      "drop": "-0.015407931667977838",
+      "grid": [
+       116,
+       46
+      ],
+      "hem": "0.48",
+      "lean": "-0.6863082576933216",
+      "pack": false,
+      "per": 5,
+      "stiff": "0.40673912942301826",
+      "turn": "5.896751052069369"
+     }
+    }
+   ],
+   "legacy_key": "ce4cb590744a31cee89e",
+   "path": "assets/cloth/ce4cb590744a31cee89e.npz",
+   "role": "active-cloth-poncho",
+   "sha256": "0e3788658c44c9301c1aa2aab00d1057d13d9a9c18c8af569dae0a7f1a3df8f2"
+  },
+  {
+   "active": true,
+   "arrays": [
+    {
+     "dtype": "<f4",
+     "finite": true,
+     "name": "g00",
+     "sha256": "9f26f8d299a3925d05e35fd251222b76137259af31bba4f4d5606ff5e6be7f2b",
+     "shape": [
+      264,
+      128,
+      3
+     ]
+    }
+   ],
+   "bytes": 368668,
+   "consumers": [
+    {
+     "call": "core.cloth.drape",
+     "call_path": [
+      "modules/people.py:drapes",
+      "modules/people.py:figure",
+      "modules/people.py:build"
+     ],
+     "calls": 1,
+     "full_input_sha256": "ba3ed52a71c6994c3b3681b54acc578e0d79188b0bdf81597c4c8d76be37e659",
+     "loaded_output_sha256": "9f26f8d299a3925d05e35fd251222b76137259af31bba4f4d5606ff5e6be7f2b",
+     "module": "modules/people.py",
+     "object": "person_black_pack",
+     "options": {
+      "drop": "0.018",
+      "grid": [
+       264,
+       128
+      ],
+      "hem": "0.35",
+      "lean": "-0.62",
+      "pack": true,
+      "per": 5,
+      "stiff": "0.42",
+      "turn": "6.0"
+     }
+    }
+   ],
+   "legacy_key": "f6b329e4fdbd1469d749",
+   "path": "assets/cloth/f6b329e4fdbd1469d749.npz",
+   "role": "active-cloth-poncho",
+   "sha256": "9b44cfa5f207181e02516dd8f9eef4c44693167261078c5eb9f11537ca7d8a53"
+  },
+  {
+   "active": true,
+   "arrays": [
+    {
+     "dtype": "<f4",
+     "finite": true,
+     "name": "g",
+     "sha256": "af9672dcc389910d3fce3e86aa4f52b23b9281f736aedc28fef14f80e6a1cc7e",
+     "shape": [
+      81,
+      51,
+      3
+     ]
+    }
+   ],
+   "bytes": 44624,
+   "consumers": [
+    {
+     "call": "core.cloth.settle",
+     "call_path": [
+      "modules/people.py:hood",
+      "modules/people.py:coat",
+      "modules/people.py:build"
+     ],
+     "calls": 1,
+     "full_input_sha256": "570591fb0572824778cd35a3837d1b97386d1e99923af5a09858266e27f23102",
+     "loaded_output_sha256": "af9672dcc389910d3fce3e86aa4f52b23b9281f736aedc28fef14f80e6a1cc7e",
+     "module": "modules/people.py",
+     "object": "person_navy",
+     "options": {
+      "crown": true,
+      "frames": 46,
+      "slack": 0.045,
+      "stiff": 0.5,
+      "thin": false
+     }
+    }
+   ],
+   "legacy_key": "1d0220b5e0e7e50a2da4",
+   "path": "assets/cloth/hood_1d0220b5e0e7e50a2da4.npz",
+   "role": "active-cloth-hood",
+   "sha256": "c11ce67ecd90dabda8d11afbb58633d5b60d2ffae5901b52e6ec43a6d3db2523"
+  },
+  {
+   "active": true,
+   "arrays": [
+    {
+     "dtype": "<f4",
+     "finite": true,
+     "name": "g",
+     "sha256": "d64873c0db55d4fa798480d50bda82f61e237d46850b05f7953607e037f29f9b",
+     "shape": [
+      81,
+      51,
+      3
+     ]
+    }
+   ],
+   "bytes": 44557,
+   "consumers": [
+    {
+     "call": "core.cloth.settle",
+     "call_path": [
+      "modules/people.py:hood",
+      "modules/people.py:figure",
+      "modules/people.py:walker",
+      "modules/people.py:build"
+     ],
+     "calls": 6,
+     "full_input_sha256": "8ddd1173e457fff82864dbb0465620c3b325b594d2f81179f91c552fdb9d2ee7",
+     "loaded_output_sha256": "d64873c0db55d4fa798480d50bda82f61e237d46850b05f7953607e037f29f9b",
+     "module": "modules/people.py",
+     "object": "person_walk_clear",
+     "options": {
+      "crown": true,
+      "frames": 46,
+      "slack": 0.045,
+      "stiff": 0.5,
+      "thin": false
+     }
+    }
+   ],
+   "legacy_key": "2010722d28f9a28212bf",
+   "path": "assets/cloth/hood_2010722d28f9a28212bf.npz",
+   "role": "active-cloth-hood",
+   "sha256": "de1f69d0efaa63b5cf905686fbac03ce8802955ba662e18f2e2f575f4aa119d7"
+  },
+  {
+   "active": true,
+   "arrays": [
+    {
+     "dtype": "<f4",
+     "finite": true,
+     "name": "g",
+     "sha256": "bb10c11e2a033c8f91c07701e4a55b4cbf53e927d99e00d2a645c66f611e9021",
+     "shape": [
+      81,
+      51,
+      3
+     ]
+    }
+   ],
+   "bytes": 44526,
+   "consumers": [
+    {
+     "call": "core.cloth.settle",
+     "call_path": [
+      "modules/people.py:hood",
+      "modules/people.py:figure",
+      "modules/people.py:build"
+     ],
+     "calls": 1,
+     "full_input_sha256": "7b93fb73ea30177e9e780695a4a3d505fa84e285629611eb66492fbfd345d2ad",
+     "loaded_output_sha256": "bb10c11e2a033c8f91c07701e4a55b4cbf53e927d99e00d2a645c66f611e9021",
+     "module": "modules/people.py",
+     "object": "person_olive_pack",
+     "options": {
+      "crown": true,
+      "frames": 46,
+      "slack": 0.045,
+      "stiff": 0.5,
+      "thin": false
+     }
+    }
+   ],
+   "legacy_key": "4c10e5870c66ec8b93b8",
+   "path": "assets/cloth/hood_4c10e5870c66ec8b93b8.npz",
+   "role": "active-cloth-hood",
+   "sha256": "df4d7ea1413a5ccc63de3dae3f6ef55ba11dc322d77a6161c37eee190c700d9a"
+  },
+  {
+   "active": true,
+   "arrays": [
+    {
+     "dtype": "<f4",
+     "finite": true,
+     "name": "g",
+     "sha256": "bf30b2957342a9a184dffe146e2583fe55babcd694d3dfcdec0393eef5e921ec",
+     "shape": [
+      81,
+      51,
+      3
+     ]
+    }
+   ],
+   "bytes": 44522,
+   "consumers": [
+    {
+     "call": "core.cloth.settle",
+     "call_path": [
+      "modules/people.py:hood",
+      "modules/people.py:figure",
+      "modules/people.py:build"
+     ],
+     "calls": 1,
+     "full_input_sha256": "8f0b8007af754faa029430af6beefed04d8f6087bb5101fcfeab1ff33cad5f12",
+     "loaded_output_sha256": "bf30b2957342a9a184dffe146e2583fe55babcd694d3dfcdec0393eef5e921ec",
+     "module": "modules/people.py",
+     "object": "person_black_pack",
+     "options": {
+      "crown": true,
+      "frames": 46,
+      "slack": 0.045,
+      "stiff": 0.5,
+      "thin": false
+     }
+    }
+   ],
+   "legacy_key": "74a8236cfc1bd7b87a59",
+   "path": "assets/cloth/hood_74a8236cfc1bd7b87a59.npz",
+   "role": "active-cloth-hood",
+   "sha256": "4be3713be0b862ad6128cac8b4f2fba3d1100cb752ec2e61ce6da3c062d46f08"
+  },
+  {
+   "active": true,
+   "arrays": [
+    {
+     "dtype": "<f4",
+     "finite": true,
+     "name": "g",
+     "sha256": "a03a9d5088e1a3a61cc42472c5fd74003a016b82010e5ded7b503647aa260828",
+     "shape": [
+      81,
+      51,
+      3
+     ]
+    }
+   ],
+   "bytes": 44631,
+   "consumers": [
+    {
+     "call": "core.cloth.settle",
+     "call_path": [
+      "modules/people.py:hood",
+      "modules/people.py:figure",
+      "modules/people.py:walker",
+      "modules/people.py:build"
+     ],
+     "calls": 6,
+     "full_input_sha256": "374a124158a235cab9d57311a864520d2ee527e500f0a1fb577391020b7e377b",
+     "loaded_output_sha256": "a03a9d5088e1a3a61cc42472c5fd74003a016b82010e5ded7b503647aa260828",
+     "module": "modules/people.py",
+     "object": "person_walk_navy",
+     "options": {
+      "crown": true,
+      "frames": 46,
+      "slack": 0.045,
+      "stiff": 0.5,
+      "thin": false
+     }
+    }
+   ],
+   "legacy_key": "96a593a6bf01c228c25a",
+   "path": "assets/cloth/hood_96a593a6bf01c228c25a.npz",
+   "role": "active-cloth-hood",
+   "sha256": "ef4c2e2a0f56feeef3f6f8110be60ce45325bf02265cc6b5c4aa8172e4ac5627"
+  },
+  {
+   "active": true,
+   "arrays": [
+    {
+     "dtype": "<f4",
+     "finite": true,
+     "name": "g",
+     "sha256": "994541fd91ca690ad172c89ae38a9e09c4411343d4d9a7daf615f79d455893a1",
+     "shape": [
+      81,
+      51,
+      3
+     ]
+    }
+   ],
+   "bytes": 44503,
+   "consumers": [
+    {
+     "call": "core.cloth.settle",
+     "call_path": [
+      "modules/people.py:hood",
+      "modules/people.py:figure",
+      "modules/people.py:build"
+     ],
+     "calls": 1,
+     "full_input_sha256": "cbbc1334c2f1fab25dde3990065206aba5cfd19d09be4130ccc7d2ee480bf051",
+     "loaded_output_sha256": "994541fd91ca690ad172c89ae38a9e09c4411343d4d9a7daf615f79d455893a1",
+     "module": "modules/people.py",
+     "object": "person_clear",
+     "options": {
+      "crown": true,
+      "frames": 46,
+      "slack": 0.045,
+      "stiff": 0.5,
+      "thin": false
+     }
+    }
+   ],
+   "legacy_key": "c1bf22090569871c9ecc",
+   "path": "assets/cloth/hood_c1bf22090569871c9ecc.npz",
+   "role": "active-cloth-hood",
+   "sha256": "174e6c31ac29c5963a9405e4497ccaee1325a55c35ca3c3be5e2c80336350df0"
+  },
+  {
+   "active": true,
+   "arrays": [
+    {
+     "dtype": "<f4",
+     "finite": true,
+     "name": "g",
+     "sha256": "a1acd6bd82cb3c2ebbcec7fa37fe079285182ccf991a23e19d35d95a90e10861",
+     "shape": [
+      81,
+      51,
+      3
+     ]
+    }
+   ],
+   "bytes": 44448,
+   "consumers": [
+    {
+     "call": "core.cloth.settle",
+     "call_path": [
+      "modules/people.py:hood",
+      "modules/people.py:figure",
+      "modules/people.py:walker",
+      "modules/people.py:build"
+     ],
+     "calls": 6,
+     "full_input_sha256": "b2e39e34ac6b2b6d4cde35c618bfe74b56f71a0c48fa8c522f1a93a78590aaa2",
+     "loaded_output_sha256": "a1acd6bd82cb3c2ebbcec7fa37fe079285182ccf991a23e19d35d95a90e10861",
+     "module": "modules/people.py",
+     "object": "person_walk_olive",
+     "options": {
+      "crown": true,
+      "frames": 46,
+      "slack": 0.045,
+      "stiff": 0.5,
+      "thin": false
+     }
+    }
+   ],
+   "legacy_key": "c2c29d7dbf9511c99951",
+   "path": "assets/cloth/hood_c2c29d7dbf9511c99951.npz",
+   "role": "active-cloth-hood",
+   "sha256": "0374b62eb13f300085d804738f6431c42c58a79d60c6383d9c5e8a804a2cfea8"
+  },
+  {
+   "active": true,
+   "arrays": [
+    {
+     "dtype": "<f4",
+     "finite": true,
+     "name": "g",
+     "sha256": "ca3001f3a868427ee47cfd594b7fc93c2583bde41990f689962077e2b0868a25",
+     "shape": [
+      81,
+      76,
+      3
+     ]
+    }
+   ],
+   "bytes": 66130,
+   "consumers": [
+    {
+     "call": "core.cloth.settle",
+     "call_path": [
+      "modules/interior.py:easy_chair",
+      "modules/interior.py:window_room",
+      "modules/interior.py:build"
+     ],
+     "calls": 1,
+     "full_input_sha256": "61f8bcdf0a4a8cabae9db5441ad19d255103579633542446c8dc9f66688c05be",
+     "loaded_output_sha256": "ca3001f3a868427ee47cfd594b7fc93c2583bde41990f689962077e2b0868a25",
+     "module": "modules/interior.py",
+     "object": "INT_bergere antimacassar (lace)",
+     "options": {
+      "crown": false,
+      "frames": 40,
+      "slack": 0.004,
+      "stiff": 0.12,
+      "thin": true
+     }
+    }
+   ],
+   "legacy_key": "fa858869eb2eb9fbc4b8",
+   "path": "assets/cloth/hood_fa858869eb2eb9fbc4b8.npz",
+   "role": "active-cloth-lace-antimacassar",
+   "sha256": "74483483d53e908e46eae9e34563caa23d0d964a8222dc13fbb0b5177250d040"
+  },
+  {
+   "active": true,
+   "bytes": 831248,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0001.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "96b1d246a248c87137efea82c962ac75ef7aaf803cf3c23b9e71773aaf0fadf8"
+  },
+  {
+   "active": true,
+   "bytes": 843874,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0002.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "12099afc6dd0317cffddfb8b8f5c50a558a052e779bb1513be1ec372502245e9"
+  },
+  {
+   "active": true,
+   "bytes": 856778,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0003.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "554356974326436303acea7b4cbcebd6da094aa98bab6729559c0d1363549ab9"
+  },
+  {
+   "active": true,
+   "bytes": 871849,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0004.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "5a78315ffb7740a2f866b896f360c98c95dfeb43fe40d9a82293e7eba9af3271"
+  },
+  {
+   "active": true,
+   "bytes": 884621,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0005.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "3aa51875c22cdb839805a10a70669a82d96827b5e7a69a92e46f4cb0d8457508"
+  },
+  {
+   "active": true,
+   "bytes": 897935,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0006.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "fcb1372f2f87d4d6bcd2058f38710b630c8e229c766ee3a8b57b90f0d743910e"
+  },
+  {
+   "active": true,
+   "bytes": 910908,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0007.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "980b03c62e25849a5f60d0e55c9423e5aff944068f0b1b6a993a4c628972c206"
+  },
+  {
+   "active": true,
+   "bytes": 925272,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0008.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "d7a9e8e6f48a5671e047b2df2b1d728beb071a5697804b02f6d4e9423f63c5ac"
+  },
+  {
+   "active": true,
+   "bytes": 940773,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0009.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "bccbd2d3fdfd7dbf43dbabe0ba5186c4064636ef0c35c517445b40a711e8d481"
+  },
+  {
+   "active": true,
+   "bytes": 954209,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0010.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "fc55863fd25c8f14c16cea45699a553595224f4f78caa45f34cb03f5340d8c29"
+  },
+  {
+   "active": true,
+   "bytes": 967961,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0011.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "60eadc2c593a574c18cc1f3ab3682d17365b9cc75267a46aedeed6e3195a34bc"
+  },
+  {
+   "active": true,
+   "bytes": 980494,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0012.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "6001b9b5c3c1ffc33ca43e466b03ad70de0a664856fe87e34672dd31c2e449b6"
+  },
+  {
+   "active": true,
+   "bytes": 993218,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0013.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "a8c9a4197ea4126c62c4a7ee75026b0dc2f434650ddc380bb85e70367e5a6d7a"
+  },
+  {
+   "active": true,
+   "bytes": 1006797,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0014.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "f7fa5f3f785f50efd95010bd207c806d8b8635758e069f3cfe01883b3d2b0394"
+  },
+  {
+   "active": true,
+   "bytes": 1019641,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0015.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "6afe3b8e15e43d6af12360aa6a3e8e5ecfd2fb4dea7aea3bae97fad7589cdadc"
+  },
+  {
+   "active": true,
+   "bytes": 1031076,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0016.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "7760655e4c0b80e60a1faed45d4b13521e38fa47c3e5ac43f8e54d3a748074d3"
+  },
+  {
+   "active": true,
+   "bytes": 1041201,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0017.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "f16849c646d7e3947125f963af5e201c2b7c08910f82872bb6ac9cedba2d75cb"
+  },
+  {
+   "active": true,
+   "bytes": 1047901,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0018.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "b24b0b36b427747e75305a5cf8be54a37ddff53561c5e66e4a106c0024fdcb28"
+  },
+  {
+   "active": true,
+   "bytes": 1058804,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0019.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "bb13646717591e72b34e1c3320f904f9f56e3aefff23b8fe7a1201b1a745f956"
+  },
+  {
+   "active": true,
+   "bytes": 1067789,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0020.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "5293cb617d73d10a04cf811c3fef4a0b9232ee2ecc21fbee77cb137a685549a8"
+  },
+  {
+   "active": true,
+   "bytes": 1077592,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0021.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "55b211673049841e74bc39bba542f662bc59d33c2d232374a4b8e7b45b4e2923"
+  },
+  {
+   "active": true,
+   "bytes": 1085277,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0022.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "a2eda3bed4c9e19c96c47121f662b38f1f0eb76b39bbb35911d924f800dc85ff"
+  },
+  {
+   "active": true,
+   "bytes": 1092413,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0023.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "91828ceddccffba892c28da67ab8d39f6887a745d66bd992e139c48f3ee018a3"
+  },
+  {
+   "active": true,
+   "bytes": 1102498,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0024.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "17d85e1bfe2f6be572535894c811d80a01f42ea421fa28aa40e03bea1687436a"
+  },
+  {
+   "active": true,
+   "bytes": 1111574,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0025.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "3d900959dd328c906c29f1a3e01c8a8f763b780f1a1e8913796fc109659249cb"
+  },
+  {
+   "active": true,
+   "bytes": 1120026,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0026.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "365287b5061a539fa246aace51e8512ec0f94e69535945841284abb7fc768ae3"
+  },
+  {
+   "active": true,
+   "bytes": 1130389,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0027.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "580578577857a33db3a68991e31831ea8f57fbd53c37439f1c15322a8ea766d1"
+  },
+  {
+   "active": true,
+   "bytes": 1137096,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0028.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "7d76e42a5b56c63389289ef55fb2ca92bac48b30542355f5af6efc7b9f3c9055"
+  },
+  {
+   "active": true,
+   "bytes": 1146552,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0029.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "dbc931c093e412fc953f9c232669f760c90bffa752a2e77898a6f83783e4c033"
+  },
+  {
+   "active": true,
+   "bytes": 1156941,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0030.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "12f1966b03d0b61cfdd09a370201cad88942ac65fbcc3a16b46054b81d4af38c"
+  },
+  {
+   "active": true,
+   "bytes": 1164380,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0031.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "79e4d2e496ccf52310a8442b8f722f7a21436749ad1183f3f80530c981531953"
+  },
+  {
+   "active": true,
+   "bytes": 1172334,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0032.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "673173576c764357432e08e12d3bb4a9adc609c109ca35a0230a055d9af4a113"
+  },
+  {
+   "active": true,
+   "bytes": 1180085,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0033.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "d6fea28e19e860e9e3605ee1d6dd9c6cebbfded59e7e21666cb29f1bdcac0ff9"
+  },
+  {
+   "active": true,
+   "bytes": 1189454,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0034.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "282e9bb602e9850e5fe88e15e46ed0b7523162d2307bfe39cf4f2930e6ba04f2"
+  },
+  {
+   "active": true,
+   "bytes": 1199417,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0035.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "d73b4741f18724b4fe572bf52f06797635c6a1f8b653b915e3f594406b9fc49c"
+  },
+  {
+   "active": true,
+   "bytes": 1214696,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0036.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "7bd618ed88fe46dc9d1a5d1ea44ef9049c4fe2535cb269c72e23766b5e92bdb9"
+  },
+  {
+   "active": true,
+   "bytes": 1227327,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0037.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "c50bacf676afe25d1e35b241a21cb0a36ce13232c705a7ca44ef8325227bd683"
+  },
+  {
+   "active": true,
+   "bytes": 1237965,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0038.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "4f1f5cdca712114ce0f66b4b7ca6589cc298533a1de5eb9a250bab5d7576820a"
+  },
+  {
+   "active": true,
+   "bytes": 1249611,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0039.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "445ac5094dc4c6d6482b01b0a199684fbc68fe6150f0e9180ed817ced6bdb861"
+  },
+  {
+   "active": true,
+   "bytes": 1257800,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0040.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "9d07bda69c88f274afa9a9dc44a6401be4ade71e4469aeee4bd4e7a9aadd7f77"
+  },
+  {
+   "active": true,
+   "bytes": 1265311,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0041.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "3b4d13490a367041f8b9d6c839e0e9e95976627a60b46ca0fa7ef26f1e13207b"
+  },
+  {
+   "active": true,
+   "bytes": 1268628,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0042.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "8d3a540d12a8f46f8e5359c765b8ef63a2accf1b5d32b1e329a3142695ec9707"
+  },
+  {
+   "active": true,
+   "bytes": 1274037,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0043.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "269ead60ebb898bf639240166ed22e1c91cd80f679fd7aa4e801d16aa8876698"
+  },
+  {
+   "active": true,
+   "bytes": 1280929,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0044.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "d46bf9398e2698b87b8e07b58a4b4bd5a3110b5ca3b0ccca572a165d848cca0f"
+  },
+  {
+   "active": true,
+   "bytes": 1286671,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0045.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "e795f53b3e383d3842309e1f87a24867b7540cc9c76dd35dd5a4cbe28cf7f070"
+  },
+  {
+   "active": true,
+   "bytes": 1291488,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0046.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "77b0235a4ec5296b81d56fee505567e60a4e3ca337031700b33932606b86ce9a"
+  },
+  {
+   "active": true,
+   "bytes": 1295420,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0047.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "c226491fe9414f1526e17df976b908734e28129e4d625853d791231fb5e22f78"
+  },
+  {
+   "active": true,
+   "bytes": 1298681,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0048.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "3dce4fcaab84ef4daf75ecbd112b3724683e8e67877e5cd1f8deb70c123e243b"
+  },
+  {
+   "active": true,
+   "bytes": 1304196,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0049.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "f9b32718ea0eaa442ddaabd8c1eb3f908b39ec1d21dba13ef57fd9f538ebd041"
+  },
+  {
+   "active": true,
+   "bytes": 1307322,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0050.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "e42961e9514ae75ece51a8d7ec79d8678b0aff1833f22a08bad0d077b9c27f04"
+  },
+  {
+   "active": true,
+   "bytes": 1306076,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0051.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "b46b28baaa23ea69138eb5fb3f9abfd4a7f47dfde9804ac947cb7740a33834c5"
+  },
+  {
+   "active": true,
+   "bytes": 1306850,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0052.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "62b317c869ed54353a2b673c8038a97e42860d84f5df80ebbb7af9f604323e2f"
+  },
+  {
+   "active": true,
+   "bytes": 1308996,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0053.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "b6b3ddc4db4b68b71d4db6fb01027472e41cb0f27d1bed2d0e5d7aa08f530946"
+  },
+  {
+   "active": true,
+   "bytes": 1312099,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0054.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "49a549c57df959826f9b07e76d589c37cb250b28c64f874485709ebff1f46b6d"
+  },
+  {
+   "active": true,
+   "bytes": 1313863,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0055.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "0d252ab4b3042560982b8fd49c3a4a2504d60714a19322efc8bac86a530b2b60"
+  },
+  {
+   "active": true,
+   "bytes": 1316635,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0056.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "1a81de11aa7b4ce9b1965ce112d5d1266a68d87265b2655d636331a1299bea30"
+  },
+  {
+   "active": true,
+   "bytes": 1319574,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0057.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "9b3bf9b8f9244f54f43639de4f23d2a3ac9c8107870b8bcddf696088b5979b79"
+  },
+  {
+   "active": true,
+   "bytes": 1325421,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0058.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "51eb95aea25956ecb3e27dd416148f98fea517fe376096a04ed9fede169aecca"
+  },
+  {
+   "active": true,
+   "bytes": 1331964,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0059.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "ad76301ad34eaa5f4dafc5dfb786011ad6b8990cdedd66ca2ca9bd6613604418"
+  },
+  {
+   "active": true,
+   "bytes": 1336900,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0060.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "da6f703f479b6932100edccc5173946b00b1719eb3dda45d56371ca36b4894d9"
+  },
+  {
+   "active": true,
+   "bytes": 1338670,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0061.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "b460ce1bbc88ab7a56788baa622364291c0764dd0ebc72337c42e039b5d687cb"
+  },
+  {
+   "active": true,
+   "bytes": 1345499,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0062.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "454e2bf62b5d669374447a8b0d08550bacfc32c4dbf4ad9547cf058f8a2d1a62"
+  },
+  {
+   "active": true,
+   "bytes": 1348610,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0063.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "df5e0349c9d71838935de6ea42e05c58bdbfefc16513fcce10aed83761b084c9"
+  },
+  {
+   "active": true,
+   "bytes": 1352184,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0064.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "2557bf34ab79142991c21e1d54e83e75aedf6201c340eef1097fed4b29e949a4"
+  },
+  {
+   "active": true,
+   "bytes": 1355080,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0065.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "bd68b42d929472326263e8ee533b711abfe02c5511d34079d84036de9f8a4c08"
+  },
+  {
+   "active": true,
+   "bytes": 1353500,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0066.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "03c98f6c432c8d5396beef8c8e18ecea3ab86e87bf24d3ba0a5b7eb53d1abee3"
+  },
+  {
+   "active": true,
+   "bytes": 1350684,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0067.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "2b293caa9f7f2e061facc4a778ea7935e1e537b4d6fc7c1e6b83b7dba0c33486"
+  },
+  {
+   "active": true,
+   "bytes": 1345700,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0068.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "2149c377d61af9579ae71455ca9a7cea0527fca28182e4daabc3dab76031cb43"
+  },
+  {
+   "active": true,
+   "bytes": 1345320,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0069.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "69495cef34a3d8cd7e72a80f4a69f2065bb3682965b614f50ad7f7a39abdff21"
+  },
+  {
+   "active": true,
+   "bytes": 1349086,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0070.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "bf4ff477500c89f4b104c21ed70e37f99d49bbc8a830cbc0fea10c84c65b3a75"
+  },
+  {
+   "active": true,
+   "bytes": 1353781,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0071.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "835d44ba108ceb08ff6a9f708431861b71037bcf80705460565fbec55e0fbb76"
+  },
+  {
+   "active": true,
+   "bytes": 1359966,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0072.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "db1ed878a78d1996791c03333465e21824be0a93299687951a337c532477945a"
+  },
+  {
+   "active": true,
+   "bytes": 1366133,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0073.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "bfb74ef0231c3ed6d23ec1971a17805c14c740e0e336868dd8760f9e99a492ae"
+  },
+  {
+   "active": true,
+   "bytes": 1372018,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0074.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "aa349171a06acf7975969b6548b164a9c7eebe88b84ee609cb03c9db6857869e"
+  },
+  {
+   "active": true,
+   "bytes": 1380019,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0075.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "37253a55cfe902fee0172e43e2bad8e6e6312190d263892d66541cfb843665d5"
+  },
+  {
+   "active": true,
+   "bytes": 1387623,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0076.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "656c9b981bd8049dcc66a3fa63deabba04878426f39cd5214ec416e965f40776"
+  },
+  {
+   "active": true,
+   "bytes": 1393434,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0077.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "be3c447d391cd519fcdd7ffbe7bb3212835f05d373e45e3f3484cb9af01805cb"
+  },
+  {
+   "active": true,
+   "bytes": 1397721,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0078.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "aedb351e0a931b3a3d1c959b3056549e20d40b471f64db7866d7a1022a113567"
+  },
+  {
+   "active": true,
+   "bytes": 1404072,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0079.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "a6064e09e739b119d0ab98b8dac6175bcc8022934d32e2b2b78196d35b6eff1f"
+  },
+  {
+   "active": true,
+   "bytes": 1411191,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0080.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "904f00cd85efbb29132a85f89f2d86236543b7ab304d8423968569a4cb9950da"
+  },
+  {
+   "active": true,
+   "bytes": 1417234,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0081.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "dd48833f1a3c24011f809ce86ceec9aec15983627b3cfbd84fb10d39b2202cc6"
+  },
+  {
+   "active": true,
+   "bytes": 1421074,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0082.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "ca265b27626915b59a778ca97914542b125939de931f2c1d9b6d26af033ebee1"
+  },
+  {
+   "active": true,
+   "bytes": 1422955,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0083.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "5dddb4958bd80397a4d7225258052dc995e79fb4f63cd467448e85349fec976e"
+  },
+  {
+   "active": true,
+   "bytes": 1426077,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0084.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "009a910348ebaae5650ed7789dcf05550887a80f23a83796046b5eb7e4c62143"
+  },
+  {
+   "active": true,
+   "bytes": 1427957,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0085.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "31bf251825daea12a3195d3821c9f779e2f23f837b455eb94497b324002cf2d5"
+  },
+  {
+   "active": true,
+   "bytes": 1427764,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0086.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "64d425bba64c525980db48e484a8cec38583cf97f371ed71e4828ab8f9794b8f"
+  },
+  {
+   "active": true,
+   "bytes": 1427562,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0087.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "a46103d0718ccbe951c5f01a29c5dd8b919ccefac38bab976a1eeb8957e30790"
+  },
+  {
+   "active": true,
+   "bytes": 1428800,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0088.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "ae5b026d47f080991e3a26511ec6311332fafac1f53de564c092976b5f7ae360"
+  },
+  {
+   "active": true,
+   "bytes": 1427432,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0089.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "0969b6f40ebe64cbc72ca3b0132d310d6de7362ba1fd3e22536b47c7b16dde17"
+  },
+  {
+   "active": true,
+   "bytes": 1428170,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0090.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "20bd3abc815b6c5ae6d2243177456e0492d4440f1a6e4d39e30b854a152f71af"
+  },
+  {
+   "active": true,
+   "bytes": 1427694,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0091.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "908d658242dc924649e8647c12dc3f826a4436ae9d40da261945597da1a3bcd5"
+  },
+  {
+   "active": true,
+   "bytes": 1421950,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0092.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "37360f6acbc7c27d2d0d701628edeadaaa39349cd74f15a3cdcadd4855e0b651"
+  },
+  {
+   "active": true,
+   "bytes": 1419375,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0093.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "e335fec4730032186d4cb056bd63b8eedde30e640adbe34e615edfe1b4f304fd"
+  },
+  {
+   "active": true,
+   "bytes": 1418244,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0094.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "c981f3d14d6cc77954288651c882a43adcc9a535e38fd7771c18af2832ce8a31"
+  },
+  {
+   "active": true,
+   "bytes": 1420565,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0095.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "a0cf37984e68684bfc1e20c4b2720699069423f97de9052d3bbd60ea4fb94401"
+  },
+  {
+   "active": true,
+   "bytes": 1420747,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0096.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "22385246fb2f1869cda913c3f9dd80e8e8e9b2f45e9f8f0848a666233ff7eccb"
+  },
+  {
+   "active": true,
+   "bytes": 1405067,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0097.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "09d2faefd6a7292706130784cc67854460cfd40081b0e0e7befa5d2757bf77f8"
+  },
+  {
+   "active": true,
+   "bytes": 1391092,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0098.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "677f65a72b867ad5e867a6b4fbde233d20e9a142f2b99aee32e9d913fde15565"
+  },
+  {
+   "active": true,
+   "bytes": 1377368,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0099.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "8b10d616463911dca0ee5de56288fcdf3110c34252131fb2e27912d33f8cfa7f"
+  },
+  {
+   "active": true,
+   "bytes": 1360424,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0100.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "a93ae7a1d40273b5e400eddf04a84a3672e9dbb05403e682c2c82ab414ebbb44"
+  },
+  {
+   "active": true,
+   "bytes": 1337450,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0101.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "f379df3b319e0f5cdf3cde81132f57ec252f76cf1ac653dff0ab7f1f8ec5fb70"
+  },
+  {
+   "active": true,
+   "bytes": 1316863,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0102.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "abdbca1369321a493b9ed4ee173fe6b109eaffd4f5fa0baf8d448071b7bff5bc"
+  },
+  {
+   "active": true,
+   "bytes": 1295474,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0103.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "904a10304297820f55da02dbce1329eb9ee255ed2734c23560a339e4c4efd6f4"
+  },
+  {
+   "active": true,
+   "bytes": 1278157,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0104.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "7f0999239c01e258747496c4055a3e2d72e456b633126f3126a897c09381787b"
+  },
+  {
+   "active": true,
+   "bytes": 1261895,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0105.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "57b39eef1551f94e55d230c6abfba0b422086be52f9dc52223c6922b6523ac94"
+  },
+  {
+   "active": true,
+   "bytes": 1245808,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0106.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "f73b28900a14f1d9da549d526b8cc1c475ac6dc3ffdd142655f47e38f7fb0137"
+  },
+  {
+   "active": true,
+   "bytes": 1221836,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0107.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "9565a0eda25f896cf4398de2b5eb00ae1b41665762cab2f716c5d80e380f6326"
+  },
+  {
+   "active": true,
+   "bytes": 1198017,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0108.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "672fc019510fc110f947b696e5ed7e2eb734863ff957bf0b68f42892b53a7674"
+  },
+  {
+   "active": true,
+   "bytes": 1173394,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0109.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "ad9d4ed5574d294c10294e47d3ea9329efa6b7c45ad9907bfac209e3c2200ff6"
+  },
+  {
+   "active": true,
+   "bytes": 1144180,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0110.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "b378b69b4c8656373b81585329ffe933ac72ec338d55fdb642810904a2e3520c"
+  },
+  {
+   "active": true,
+   "bytes": 1113322,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0111.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "1049d7eed0c72b96a726d250b16539aa90b022245102ef77f742ed9e71c0e36d"
+  },
+  {
+   "active": true,
+   "bytes": 1077573,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0112.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "8f828e51cfd5e9ee792d7c513cd25edf40f0603fd4a3e45c988d8d0960171103"
+  },
+  {
+   "active": true,
+   "bytes": 1038273,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0113.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "dfa3097b9799449e45306fc48fa09c381f3f1454b5d01361fe2d1cd1cc42b4b0"
+  },
+  {
+   "active": true,
+   "bytes": 996660,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0114.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "457be0eb3d7218f2eb9d6170ae8bf46867a803bdeb23e1018c177750446b9f60"
+  },
+  {
+   "active": true,
+   "bytes": 954767,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0115.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "724ccf0051203701c96b573e2042c8ee207db58d138dc1e0968ca95cb60acdf4"
+  },
+  {
+   "active": true,
+   "bytes": 918560,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0116.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "a3e71493a6441b577a0c0efd178a34de4176e3b1d5adf7e93c20d75713581dee"
+  },
+  {
+   "active": true,
+   "bytes": 888146,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0117.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "d79faebcd12931913341e3e47ea2f2936ec7cff4e49cc82300a4db3d04b669c0"
+  },
+  {
+   "active": true,
+   "bytes": 872121,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0118.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "aef93be678f32a66a6dd1d9d65d3b4bab3010b75fb0eb555097347fc4ad4afcb"
+  },
+  {
+   "active": true,
+   "bytes": 852266,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0119.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "8e5f950073bd5957703ab0addb673ba17c16732fdfc3d2ce14d0dcb1b7fa38df"
+  },
+  {
+   "active": true,
+   "bytes": 835352,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/exhaust_0120.vdb",
+   "role": "active-fluid-exhaust-grid",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "ff53292eed7daa21d3e62ed3530f60022fff86796bb6ae3bab6a21998d23e46a"
+  },
+  {
+   "active": true,
+   "bytes": 138,
+   "path": "assets/vdb_steam/sim/exhaust_5f290d8b147f/meta.json",
+   "role": "active-fluid-exhaust-metadata",
+   "sequence": "exhaust_5f290d8b147f",
+   "sha256": "0b7cda88ee2eca685184cada0325ae4d16afab838449bf8cacbe0129719dc937"
+  },
+  {
+   "active": false,
+   "bytes": 135,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/meta.json",
+   "role": "inactive-preserved-fluid-wake-metadata",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "d2091584b717fe02b12a9f87fee92e0d93f2fe356c6acca72af0545f9f36beb5"
+  },
+  {
+   "active": false,
+   "bytes": 128691,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0001.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "a45ed371e5da73b3a6d0d792e66aeb1a9d1977317d9ace8ca3ddfc9704d29d57"
+  },
+  {
+   "active": false,
+   "bytes": 132961,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0002.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "e4b4124999be2a8b46290f422f4a5d03ca7a59267e3c7a5b8637940649d75477"
+  },
+  {
+   "active": false,
+   "bytes": 135942,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0003.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "aa51530c5451cd4b11cf45765bd1b1e91102410472105da0e73af9e5cdf03c41"
+  },
+  {
+   "active": false,
+   "bytes": 139790,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0004.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "1a8790139a48d43f5662a05615129ffe862648530b7e1e0c51e9149ddd751c5c"
+  },
+  {
+   "active": false,
+   "bytes": 142986,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0005.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "56ef79b7b35edb89b1fbbb5f2071a9541bda6a659800d502132efb7bb8a8ce57"
+  },
+  {
+   "active": false,
+   "bytes": 145495,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0006.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "ee4bdf21192f4b9704a670fd1a4b24f4d85252a9722eb68fa826dc4146e7b01d"
+  },
+  {
+   "active": false,
+   "bytes": 148988,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0007.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "7feb46349b1aa9a7b534a9afb055afb8ee91e33c3a90aa0776242d93a8dd9cc1"
+  },
+  {
+   "active": false,
+   "bytes": 151459,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0008.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "203cbc38178c279568234ed6b765fbe5aae187f8bca9c93be1111979c1b556ef"
+  },
+  {
+   "active": false,
+   "bytes": 154964,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0009.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "5a3d5543ad0f5e95c19df13de3098c549e5c3c9e4333aeba3ff3cba0d407b8af"
+  },
+  {
+   "active": false,
+   "bytes": 157523,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0010.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "e32ef9221fe0107a17d0acb9c4f67b46c3dad49116f95251205ee027b5f474fe"
+  },
+  {
+   "active": false,
+   "bytes": 159949,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0011.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "8dd77fa39f38c572d6c05a2a20bd3efc7bab136264c159307263f7ccfc25c12d"
+  },
+  {
+   "active": false,
+   "bytes": 162438,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0012.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "10fd3bb6d9389fceedbce05ce6ac93c56b41d90c37a48a2e6f814e174dc7c7eb"
+  },
+  {
+   "active": false,
+   "bytes": 164826,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0013.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "0bc1a6937b2fffa24acd5d92cb5412a47bb6c0f9cac927e2be8cc6c8ff4bad7c"
+  },
+  {
+   "active": false,
+   "bytes": 167380,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0014.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "9c854d5c6873a3b5a1a74e48deda31c2bbd340532d7fa016fed4cc3415acaab7"
+  },
+  {
+   "active": false,
+   "bytes": 169859,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0015.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "f774e8df41911b1bd7411b5e592a7b09de92abbbcdcb3dcbc1fdc3c13d09be47"
+  },
+  {
+   "active": false,
+   "bytes": 172622,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0016.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "7e3bed5183d5773a68564b9ae38e4560035019b7d5a2bbf889ae5ab868235dac"
+  },
+  {
+   "active": false,
+   "bytes": 175145,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0017.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "4f0334d51558119f9b5509a22e0900051c931d8745214434c1be20d0961d1fd3"
+  },
+  {
+   "active": false,
+   "bytes": 177191,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0018.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "a57e795e9cfdd79ac8443a48635ef9b99fd1929dc2829ce1dec835bcef0d226b"
+  },
+  {
+   "active": false,
+   "bytes": 179152,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0019.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "a8e1b6c599240e7e4b143236b171016802c6919cbe6ca11b8c372ec74e313f3d"
+  },
+  {
+   "active": false,
+   "bytes": 181991,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0020.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "b8ace0c5864361b9a7de25cfe61e7f0f0a667dea6b1a7adfd727e518d6ebb59e"
+  },
+  {
+   "active": false,
+   "bytes": 183592,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0021.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "305461a7f755691a765dcdf4154dbb54f327a6066f1ade640eaa0ec3df7687a1"
+  },
+  {
+   "active": false,
+   "bytes": 184875,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0022.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "e7a64d573e44bd5e6b6fd9fcd785145014d41da40850b38626715b75725a2c2d"
+  },
+  {
+   "active": false,
+   "bytes": 186039,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0023.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "edb1f239a7c667d5977be569346296037c14e1b3ba9f3e282f27f7d51ef320ea"
+  },
+  {
+   "active": false,
+   "bytes": 187440,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0024.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "0324e4ed2d0d1697b49447970d0a608db21b874d1cdd66de3ccddcd3b59b5adb"
+  },
+  {
+   "active": false,
+   "bytes": 189134,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0025.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "1ab1cb9ed295c445d10cca01ed80d87642a51ef2377167617a461a6013897ff4"
+  },
+  {
+   "active": false,
+   "bytes": 189901,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0026.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "59e6c1067fa301af4d203721fe50d9b51acb5fdd84fabbdd7dc3e003db9a22ba"
+  },
+  {
+   "active": false,
+   "bytes": 190631,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0027.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "4aacef08f6e17c29dcd6ffa024628941291d6147401373f3fe3f3e24170a137e"
+  },
+  {
+   "active": false,
+   "bytes": 190449,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0028.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "5fe24124e0316edf53e66dfd625f8fe7e98b21419444e1a7842e99f95447022b"
+  },
+  {
+   "active": false,
+   "bytes": 190823,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0029.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "9b2ad988c6b1c49bb152c7aa037dd6377bf62747d3859556c363248342da76c6"
+  },
+  {
+   "active": false,
+   "bytes": 191161,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0030.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "35444337df208d2835f9d7d1c3100ff2fe76644ce6f52e075338b5b9fb6a7d6c"
+  },
+  {
+   "active": false,
+   "bytes": 191414,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0031.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "cd4c59ef47cbe5d1946167b09462f3dabc1e45630b361a61cd3742cba35f4016"
+  },
+  {
+   "active": false,
+   "bytes": 191177,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0032.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "7cc3ef18a900145a846d552f54d8464051aee2739391e354aace5cd86766e89a"
+  },
+  {
+   "active": false,
+   "bytes": 190073,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0033.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "653a0a71e63adf907236add2a815b6a8c9ed35253067ea82ae96c56318761632"
+  },
+  {
+   "active": false,
+   "bytes": 189512,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0034.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "f71594960ddcaba73cce5d3eb4523275289f4251e884fbf1ddc78dcd3c77dd40"
+  },
+  {
+   "active": false,
+   "bytes": 188760,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0035.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "a2cc1b0a990188ef4d61f9bd368f140003b781bf2260dea39cd3fe0546b46bab"
+  },
+  {
+   "active": false,
+   "bytes": 186616,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0036.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "92437d3c31dd43844085f6dad0c1ec115762fc02f706bc5b1250268707939f36"
+  },
+  {
+   "active": false,
+   "bytes": 185315,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0037.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "d7f5267f7625c9431270b86abaa4e490a33adac2603588cab5dba779d080b45d"
+  },
+  {
+   "active": false,
+   "bytes": 183701,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0038.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "2177ad65a7e6890b1846d1ddd23fb40c9e1049d188ceedeec5fe8cd0f1324e03"
+  },
+  {
+   "active": false,
+   "bytes": 181875,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0039.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "7765bdfd43bdb2685ddec0ddb7a4a1d3eca4b451775c4be03779a36880a854cf"
+  },
+  {
+   "active": false,
+   "bytes": 181688,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0040.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "383bf241f810e4a0aeeca857f069f3277f7e2f23d97a4f555c7a2d0b972cc7d9"
+  },
+  {
+   "active": false,
+   "bytes": 179828,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0041.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "128d658ce03ab5fda3195e3b2fcc22911b588c7898343b169cef0001fbe76255"
+  },
+  {
+   "active": false,
+   "bytes": 177626,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0042.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "468b382d74af32e3d26b2e4221362f5fb115f8b1c0599223c596185e9c55ed0d"
+  },
+  {
+   "active": false,
+   "bytes": 176892,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0043.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "9e8af644340b4a7e2771d70afcfc9c0b98df820c277ae8f72f27d581405bef67"
+  },
+  {
+   "active": false,
+   "bytes": 175301,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0044.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "805cd8a51e0739b797e340f76933765698fcaacaad46d4ef634dca958495d055"
+  },
+  {
+   "active": false,
+   "bytes": 173515,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0045.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "c6e6edab16eb3b3ae98450454bc4937562a0111b26271941242bed0f0ec52974"
+  },
+  {
+   "active": false,
+   "bytes": 174008,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0046.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "63ab6e45499548ea35c72e4a82f8176e0b33a146c025c275810110c79b361bbd"
+  },
+  {
+   "active": false,
+   "bytes": 174992,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0047.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "619709a3e42df406999281ced3a581992bedf361e5d54743cb6ede8d0af6480f"
+  },
+  {
+   "active": false,
+   "bytes": 176343,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0048.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "d355e5c64aeeccb2666c93513dad36cb6f990611e99c4e6cf57bacc3b0654fb8"
+  },
+  {
+   "active": false,
+   "bytes": 177570,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0049.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "42917fae7d719dd8e55e9787e71fad9c8ffeba35e55fc577449f97f055cb7e5c"
+  },
+  {
+   "active": false,
+   "bytes": 179786,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0050.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "65671988fce38c55fae332e505b90437cb6056150117c86784355f4b3750b732"
+  },
+  {
+   "active": false,
+   "bytes": 180896,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0051.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "07d5d013120d23c0a41f549926773e796ac280119cc12d0ccb31261981e2c728"
+  },
+  {
+   "active": false,
+   "bytes": 182662,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0052.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "71bfed98f16c6fb6cc886a6d12063b5fee0a4410a93ca22fe927f51d3dc2d7f3"
+  },
+  {
+   "active": false,
+   "bytes": 183956,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0053.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "d02266e716f4d048206dfe80fdd502b13b1d03bd108453cfdb4216a3beeff18c"
+  },
+  {
+   "active": false,
+   "bytes": 184774,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0054.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "f33d80155c0d2c27c2b3d91bad481140e711802be9cbef6a4ccc727b5920b016"
+  },
+  {
+   "active": false,
+   "bytes": 184821,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0055.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "6d90a82a5273588e05b9c8c181cff59ea861b95bd4b45000bef506ebed4f1653"
+  },
+  {
+   "active": false,
+   "bytes": 185227,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0056.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "0d55f7283d119646da593c66a96c8a4508a77bb2482f0607e7d1bb824a3ae153"
+  },
+  {
+   "active": false,
+   "bytes": 185726,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0057.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "d6afb7e97747e8b00f515e5b0597efdcb1dce5f663845bf2becbd39cfbd2119a"
+  },
+  {
+   "active": false,
+   "bytes": 187279,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0058.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "5b74e94f1f1a159fe8fc6ea4cef08de6013301b989088cae53a4a96a99765e21"
+  },
+  {
+   "active": false,
+   "bytes": 188791,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0059.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "1f779748221f3d9183cbbed3d38f223e1483f634967b70c3e0f6fe76a228cb95"
+  },
+  {
+   "active": false,
+   "bytes": 188690,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0060.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "28888d2f10bda019b04b8708b7e109bbb9484672fd4173708c1170ab4097c2de"
+  },
+  {
+   "active": false,
+   "bytes": 189383,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0061.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "c5517ee15bec97636f18295729e4a57e05ccb91c8a81a0df986d8c756d4a5831"
+  },
+  {
+   "active": false,
+   "bytes": 190362,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0062.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "3bfacd1d135ce195482376b20d02dd7c9991cf5506bd87f3ae1f2199647efd42"
+  },
+  {
+   "active": false,
+   "bytes": 190583,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0063.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "3e38f7cf96ac6816699c35ee5b2537fb9fe577bd4faf26844ffe6bd8ca4fb101"
+  },
+  {
+   "active": false,
+   "bytes": 191123,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0064.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "13f2ae74fde5164e9055555c5ed00abbd76572044f6e690efee91d9cbdb69ecd"
+  },
+  {
+   "active": false,
+   "bytes": 192224,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0065.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "5d3e98d753dde08ae8a0bbb887ac33fab23640c1c3a781cd1035cdcf7bd1b18d"
+  },
+  {
+   "active": false,
+   "bytes": 193159,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0066.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "ea2fcc59c2ce7e42376f34c9da329bb3ddef395f88d6a4ddee3dacd849f1b63c"
+  },
+  {
+   "active": false,
+   "bytes": 192994,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0067.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "aee6a3383086e08462a63bd7c830d69e085dba4d656dcfd6e9f00c8d5073f3ee"
+  },
+  {
+   "active": false,
+   "bytes": 193491,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0068.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "5c88d1d5384151d1c78f8c15b9b9eccac95143de66891f71bf740fcfa86bddb5"
+  },
+  {
+   "active": false,
+   "bytes": 192538,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0069.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "3539276066a3040133e08500a11406eeeaea9acff3880c782b4c9d1e5bbbdda7"
+  },
+  {
+   "active": false,
+   "bytes": 192148,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0070.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "00853a81bc55d5c53114e782cdabf7b69d1377814cc0f39bdb38706a24bfcacf"
+  },
+  {
+   "active": false,
+   "bytes": 190673,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0071.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "59f5025d8e3f503875dee838f1aca2edf259666e0f6782c8a12f3596cd2c585f"
+  },
+  {
+   "active": false,
+   "bytes": 189794,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0072.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "de0784b83f8526b64a3099e2a5335c48335ae58389b07ee32f69c9e4bc9dcd55"
+  },
+  {
+   "active": false,
+   "bytes": 187468,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0073.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "7fdcddf2f6f9d2962b35db3f112f2865cb5788c68b7b1dc6e8871bc67f31887d"
+  },
+  {
+   "active": false,
+   "bytes": 185225,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0074.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "ee815d55370460bdeb074e827fad23e1a7e4117633af8e8f1b182b73d8ca7359"
+  },
+  {
+   "active": false,
+   "bytes": 183906,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0075.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "f1287b10f42248a697da50840e45ac3f6cbbeb6c2f01c76dfe76ed7064043d7b"
+  },
+  {
+   "active": false,
+   "bytes": 180993,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0076.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "8b922f3d62c347ccb134ff2faa13dc4b8d16c0815e8b25cc49b9b412a91665c6"
+  },
+  {
+   "active": false,
+   "bytes": 177389,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0077.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "3b8886763dd1d91a48626493dab0e6977803e622628384224828bf729305e13d"
+  },
+  {
+   "active": false,
+   "bytes": 171819,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0078.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "80c4ce8dcb7e260e0faafed8309382d168a87f015a1bcb880011c3cc29d5b44e"
+  },
+  {
+   "active": false,
+   "bytes": 165742,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0079.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "a495d401419e1f963e8befed8273869f5ba3c171ab747bcba712fd6fb503cc75"
+  },
+  {
+   "active": false,
+   "bytes": 158842,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0080.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "f5b0da703b2ec707466f20c0b65d5a9060bf7d2fabd808400d6c9c0bb34be786"
+  },
+  {
+   "active": false,
+   "bytes": 150194,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0081.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "04a43dc95719accedd4bed8ee0f4c87bed6b4b9f3a278bbc4571eff0b5be4d6e"
+  },
+  {
+   "active": false,
+   "bytes": 143581,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0082.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "7b982adfa85ba8561b478847917e59524a9bc6da275d3724c0ae969c8d62a5b0"
+  },
+  {
+   "active": false,
+   "bytes": 135026,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0083.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "d0b8a809de3706685a774f665d7fdf3180395fc1f82789ae92ce5e9c48fe31a9"
+  },
+  {
+   "active": false,
+   "bytes": 129884,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0084.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "cb7744f923d007d24a8f4887eb28f481bca08e437c30207deaee24af3b6bebee"
+  },
+  {
+   "active": false,
+   "bytes": 127301,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0085.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "4df6f5846461273e843d7b2766eb5e4edf0ca1277ea0f4a29d5d709894f6ab47"
+  },
+  {
+   "active": false,
+   "bytes": 125288,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0086.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "d08e288ca16130261e70b6dfdabd5b17ef22160f7f824213242c8a2ba61173a2"
+  },
+  {
+   "active": false,
+   "bytes": 125909,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0087.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "2113e73463530806e0752e723d068e22710c320ecba865a87657369d162700b2"
+  },
+  {
+   "active": false,
+   "bytes": 126261,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0088.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "26d386411d68d822414cf415ca9a13c66167c3ae618cfda9b5ce87766662d67e"
+  },
+  {
+   "active": false,
+   "bytes": 125707,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0089.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "e189de3fce83182737873a9a87592566a969fae0baf9f6480764b07bcc4fe983"
+  },
+  {
+   "active": false,
+   "bytes": 126512,
+   "path": "assets/vdb_steam/sim/wake_c969b6185eed/wake_0090.vdb",
+   "role": "inactive-preserved-fluid-wake-grid",
+   "sequence": "wake_c969b6185eed",
+   "sha256": "6e29b52129bb924d3a390dc4a7e33ced57791956e0d6cbba18c64f1b268f22dd"
+  },
+  {
+   "active": true,
+   "bytes": 135,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/meta.json",
+   "role": "active-fluid-wok-metadata",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "49a2312f26d0635e8bb3981ea43f20ecb150791b559958acc75165ea9e7aa50d"
+  },
+  {
+   "active": true,
+   "bytes": 7209489,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0001.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "9cc25f16ce3d6744155cde89bbf778177b160b226418c57842d0c41469db5a0b"
+  },
+  {
+   "active": true,
+   "bytes": 7238035,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0002.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "c8e03304039eacaa0398cee15d2b0a3ecc4b14d4c58a468d22209a209b199c42"
+  },
+  {
+   "active": true,
+   "bytes": 7276599,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0003.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "66b24860e8082a7162ccd424983f88b7284cf15c5f2e7546e82f946e673dec58"
+  },
+  {
+   "active": true,
+   "bytes": 7325322,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0004.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "97af642e1d0c7c060b83135cc40893ec69d3c107af40eda695fdeb8346d37ece"
+  },
+  {
+   "active": true,
+   "bytes": 7388607,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0005.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "10dd65e8172ac5597e88e5ab5e3bb112d71ef95d07384eb2ae6402318647b03f"
+  },
+  {
+   "active": true,
+   "bytes": 7425042,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0006.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "cc13227dbb77c558515955ee6d408ef1b9e68fcec83bc37d28324c3298e541be"
+  },
+  {
+   "active": true,
+   "bytes": 7446178,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0007.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "57cc3e17aca775460ad2d259070eb3af05b71c48cca1583edf43ed35474cca3d"
+  },
+  {
+   "active": true,
+   "bytes": 7471531,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0008.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "d74cde286bba1b311dbe7cc71c276c3e0ee13cea560e3ed875952603fefb130e"
+  },
+  {
+   "active": true,
+   "bytes": 7515477,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0009.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "a57f46fa4ebe8396fabf74fc9df93b05a38cdd84edb38b2b9afc69bb82e0c16d"
+  },
+  {
+   "active": true,
+   "bytes": 7569123,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0010.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "d07408fc4f0220880ebf4ed9680dff2eab35ac68091b798d14f0fbc3b02ecfcc"
+  },
+  {
+   "active": true,
+   "bytes": 7601661,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0011.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "f8b2b45ab40fdfe4bae3ed6dc329b16fc7aea090e2c82b737ea810d0b5adf2c4"
+  },
+  {
+   "active": true,
+   "bytes": 7620649,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0012.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "1f58596623f5d8a66996b890d089c3801cffe3c29faea2d9b3a24a5b7d65a2f0"
+  },
+  {
+   "active": true,
+   "bytes": 7639102,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0013.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "ad55761854d0b905126494c53b6753cb921c4199a5936508fa972b839fdffaa8"
+  },
+  {
+   "active": true,
+   "bytes": 7668081,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0014.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "e71a09890716138b5e2bb81fbce5f5ed419720f9455654355c35f2ffd0adf76b"
+  },
+  {
+   "active": true,
+   "bytes": 7703561,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0015.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "552a9871d80d2c30a3200d2a5f71eef4bf4b5c7cc28123d9e58e59011adcaaa1"
+  },
+  {
+   "active": true,
+   "bytes": 7717041,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0016.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "30114c5a6d83cb8a83edb77d8402cc9456fa87eac6d7aff50dab0574d7efb0d4"
+  },
+  {
+   "active": true,
+   "bytes": 7716469,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0017.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "34911b86c58d76d170dd8104956e51374748855c48bdda55de6e03afc8730d36"
+  },
+  {
+   "active": true,
+   "bytes": 7710302,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0018.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "0553cb79bdd7a0967c7ab419e19d4c38702c34c9e27232afb604774e8d53a3ce"
+  },
+  {
+   "active": true,
+   "bytes": 7711922,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0019.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "556a633f1fc52fcfd67304f82c9dd31cc5dfc3997cd5310ed09a96506142fed7"
+  },
+  {
+   "active": true,
+   "bytes": 7723347,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0020.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "1e345ca28da9bc2cb6a10a75da40e9ed1eae7ddb43fbad9b1fe15778b8391a01"
+  },
+  {
+   "active": true,
+   "bytes": 7703512,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0021.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "b4c9fb67566f662dd00546278c877fbab61a7e9abe4f97d81af07a86f3c9d31b"
+  },
+  {
+   "active": true,
+   "bytes": 7677196,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0022.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "155aa88aa0d61e62e18c6f9c0ee5060df73fac6d7540f27ed41cd3d5141107b1"
+  },
+  {
+   "active": true,
+   "bytes": 7652239,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0023.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "4a2dd916bee4c70d491b80f033e2ba253f1980dd89629ef264b09bb4e133737b"
+  },
+  {
+   "active": true,
+   "bytes": 7650406,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0024.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "deb88762ba2eb697eef8a0909675d3d19dc3f6622ffaa6c2a183aa6d26f19665"
+  },
+  {
+   "active": true,
+   "bytes": 7657146,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0025.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "d13b5291c5565e3671313b5e18f0747429847689a2dd598b66a065b26cbdaeef"
+  },
+  {
+   "active": true,
+   "bytes": 7646678,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0026.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "4dcd59397bfa84df50bb3c2e5ce7cecdbb03e7ccb7405908dcd28ca313ec74c3"
+  },
+  {
+   "active": true,
+   "bytes": 7623877,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0027.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "7ad0a5e3c10a8865392e8045957044fe7bec6061bb8818738c7281b505ff4396"
+  },
+  {
+   "active": true,
+   "bytes": 7608777,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0028.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "c7aca591283118018bcc20275116259fa950faf98c6b6e695add47fa55076c64"
+  },
+  {
+   "active": true,
+   "bytes": 7604030,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0029.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "4deb2516b1376e21b4e06733b60bf0612861917ff6229195221e48d51373b605"
+  },
+  {
+   "active": true,
+   "bytes": 7599732,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0030.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "ce6c08853c9609257ac99a55362b69a806880f0b077f43089f8ed48e6de8f0e0"
+  },
+  {
+   "active": true,
+   "bytes": 7582703,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0031.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "76dd0683878610bf36677a93ce3d26f1e893c7f42a05491b5a7019c534a5e0f5"
+  },
+  {
+   "active": true,
+   "bytes": 7563138,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0032.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "5099c2a49168d3646d4b662687ad3529c1cc94dfdb74e314b117685dbe308774"
+  },
+  {
+   "active": true,
+   "bytes": 7550604,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0033.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "a7a4bd38546339073a9c150a970c07a2a29093b3b384a27cd3a2859860a30907"
+  },
+  {
+   "active": true,
+   "bytes": 7548077,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0034.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "2383ccb5b77a136686511f5f8587137bc6718cfd70c9743cfa740f074724e6d3"
+  },
+  {
+   "active": true,
+   "bytes": 7545691,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0035.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "6a881b979163e7ba8d6c4940c13934cd769c29b58004c9ad748ec06003806496"
+  },
+  {
+   "active": true,
+   "bytes": 7527160,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0036.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "61a1360f991d56c06671ed6905b255573468f4f6f9970f2ced57ecf1923c494b"
+  },
+  {
+   "active": true,
+   "bytes": 7499001,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0037.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "ee804092584b892eeef0e9ed6449eabb7559f4595291d1756e2276b5de53493b"
+  },
+  {
+   "active": true,
+   "bytes": 7474994,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0038.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "6a1a6c972956c746300c1adc6a044dd473b8406b4ecf06041b4e905a75fc1b95"
+  },
+  {
+   "active": true,
+   "bytes": 7473283,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0039.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "4de92262be3f6edee637b73fbb1c4a69a4a826cfc2ef4dbd84a67ecd7e1ecf98"
+  },
+  {
+   "active": true,
+   "bytes": 7465815,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0040.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "05fc49e7c5ec935c059d095f7bc6007932456827561d5fbfb6f9dbceab51efcb"
+  },
+  {
+   "active": true,
+   "bytes": 7439226,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0041.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "f72e7b413b474cff8edc34937e2a08d79613380f22e4339e49e148015fe972b7"
+  },
+  {
+   "active": true,
+   "bytes": 7418407,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0042.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "a1e04e42ca39113541867d740218c7eef862451551d443592e48e41577a4348b"
+  },
+  {
+   "active": true,
+   "bytes": 7403061,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0043.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "1543b8491bd5f4eabd353c66bda7204951789fc4f13874b6014562b1d1a15462"
+  },
+  {
+   "active": true,
+   "bytes": 7406811,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0044.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "e8cc9e362b38d4b3ff187df1d315d40d4d856b59ce03c48e6dd27a971088961b"
+  },
+  {
+   "active": true,
+   "bytes": 7415494,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0045.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "9ca3b90013e35094babae2aa90180ef73bbf0b0277660eedbe4baf83c36ff928"
+  },
+  {
+   "active": true,
+   "bytes": 7404995,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0046.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "c723e340d77b676b42fca577b12e4631b9148794c819e22bc04a95ba87b101dd"
+  },
+  {
+   "active": true,
+   "bytes": 7398962,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0047.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "ff68a8a0c967787f942e85465a48c2e8a9c51f5ef54308e19f6182c4bc28dd17"
+  },
+  {
+   "active": true,
+   "bytes": 7400428,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0048.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "5b89ab50446479556b9e4b813ef0d22332aba2007655dc50542a9976d2aa8523"
+  },
+  {
+   "active": true,
+   "bytes": 7410457,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0049.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "ed0a954e17e15e62cd74ed3afc0b3232439bab354aee36f64aa0e502193d2443"
+  },
+  {
+   "active": true,
+   "bytes": 7419938,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0050.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "5a54686bf81d1351b8505853f4bbc03beda47ba61304bd340847c1ebd5dba8e7"
+  },
+  {
+   "active": true,
+   "bytes": 7409780,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0051.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "42c376527435b0ab7f41c273713ddfa67e98131f07825b9dede12890b5b1da6f"
+  },
+  {
+   "active": true,
+   "bytes": 7398934,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0052.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "8ab91386f5cbc5ac9a4e611e610832aec09b7d9162bc8445914e70d34d89b49d"
+  },
+  {
+   "active": true,
+   "bytes": 7390707,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0053.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "aa0a6d5462f90888547ccf2177dd5e2b622ea464bc15b4e4655731099e1126cb"
+  },
+  {
+   "active": true,
+   "bytes": 7400724,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0054.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "5e32e94e4f8d7a4e0a663cece42a08b9ea164c9c45ed0d56eddf2b53ec496f75"
+  },
+  {
+   "active": true,
+   "bytes": 7407054,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0055.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "d64641f268ba15f7c8af5a5f4e3ca0b8aa32205d6e3412c02d9dfe87c0fba45c"
+  },
+  {
+   "active": true,
+   "bytes": 7394566,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0056.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "d2843dd89acd4f0c8e79f362c55cde6e781267019ce498fce66a68af67179e97"
+  },
+  {
+   "active": true,
+   "bytes": 7375539,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0057.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "272e5ed15ce21366390086debb8f05805814271fc950adc797cf428ea12db245"
+  },
+  {
+   "active": true,
+   "bytes": 7364749,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0058.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "f5a49d42b10cd683d3aeea999845de82822183134530cba7e64d4207f0eb47f2"
+  },
+  {
+   "active": true,
+   "bytes": 7375677,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0059.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "82f9a7c4c1c366a2dd76d97756eb93eb5aca9786ea75bfac59b6f57a6256091b"
+  },
+  {
+   "active": true,
+   "bytes": 7382210,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0060.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "c9b61950c3bf015cd8c8297f9797f02d5f094f06f3c7ec7363ac84d638126105"
+  },
+  {
+   "active": true,
+   "bytes": 7370749,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0061.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "22c76dffba8c0828518b33c2986f32820628f903faf2ffa343a2df9dbec2555c"
+  },
+  {
+   "active": true,
+   "bytes": 7358586,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0062.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "d8963480a5be2b026cec984efb828e08e8fafe45d7a2742aec862cd70b487a01"
+  },
+  {
+   "active": true,
+   "bytes": 7349024,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0063.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "13445d7e8f6c4adb491d27d3767017b39c32ec2360b8a276ee21e980300292ea"
+  },
+  {
+   "active": true,
+   "bytes": 7361656,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0064.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "c4f9cf6f87fcaaaeebc1eeb9ea862d7e0705abb9562de961c12c8537335455b2"
+  },
+  {
+   "active": true,
+   "bytes": 7383299,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0065.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "7ef9b37838df6de3ec4aee459c3dfcc432376fa48b09bec9d9a202f2707e6817"
+  },
+  {
+   "active": true,
+   "bytes": 7388056,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0066.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "92dda232ba6097307dab53bceb8a756e6f1ee8f41393422cb2322bf0e18a2a39"
+  },
+  {
+   "active": true,
+   "bytes": 7375389,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0067.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "c30142d71d888dd966db78035e86e215e25e37e60c29e38e7e93c7812e3d8ac4"
+  },
+  {
+   "active": true,
+   "bytes": 7374268,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0068.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "949c7e6ba8b84b8bf1e2517fb4ee1768a595f46727159e32915800ecbd14bee1"
+  },
+  {
+   "active": true,
+   "bytes": 7398124,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0069.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "dc813574bf3d205acfb7cf3547ddd6deb233076f778fc31bc73bf138c3bd4f20"
+  },
+  {
+   "active": true,
+   "bytes": 7429785,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0070.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "32b1729fd4eaa71c027d971afc1c582983c0492b835b707c5017e627ce07f596"
+  },
+  {
+   "active": true,
+   "bytes": 7449040,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0071.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "511669474f7b43b2885020f302c005033dc2f183e241b8f8abb037b4f7abebb3"
+  },
+  {
+   "active": true,
+   "bytes": 7465340,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0072.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "9d9bdc623998f4d9d6d013d7db2c7c3b262907967bcbe975a2a292ee8748dd0b"
+  },
+  {
+   "active": true,
+   "bytes": 7490428,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0073.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "fe2a72f1327c7d4a1e84af9ad678ea7a5852d12fe89fe8f1c3b016965b51b153"
+  },
+  {
+   "active": true,
+   "bytes": 7529432,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0074.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "69caed164ffc02a965004f035674d5dfb47df2428755fae545197abad338f7af"
+  },
+  {
+   "active": true,
+   "bytes": 7578626,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0075.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "1ffe3619ac875960ca96a6a56b7fd780ebc3f8d80874a61ebe67d43854641149"
+  },
+  {
+   "active": true,
+   "bytes": 7601764,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0076.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "8abd9d64750360bae3085e58d8fb0a3dd9f1a76e8f61d793dd2d1c9446e3a184"
+  },
+  {
+   "active": true,
+   "bytes": 7612826,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0077.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "4fc709577f298e0fd067d087f67b0f6f544341a91406f72534c439a7db290d90"
+  },
+  {
+   "active": true,
+   "bytes": 7632665,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0078.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "950f6461aadaa895d8d0f1ea1082e0600c77adfbd854c1115f27ae7c0634615d"
+  },
+  {
+   "active": true,
+   "bytes": 7669797,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0079.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "d3bec28da3c0509f9c4bd7a690f79e9ad061a5ea434624986e81674631eb68f7"
+  },
+  {
+   "active": true,
+   "bytes": 7718945,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0080.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "c674cd0e8327de61ff66b15a9c53ce909a9366ba70c1a6caeed49884b469ec53"
+  },
+  {
+   "active": true,
+   "bytes": 7737670,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0081.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "d0d57a1e9147033f95b0c7d46b50c2cf6f231930856b866cbb5f72a4399d73cb"
+  },
+  {
+   "active": true,
+   "bytes": 7751849,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0082.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "61ed79765510f0aa6bb4022a934dbb0ff2391007014802182d54b1f2796c605a"
+  },
+  {
+   "active": true,
+   "bytes": 7762354,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0083.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "87f02c6a88099365a75de4f37eede19d93ecd16c0330ae197bc635a453284951"
+  },
+  {
+   "active": true,
+   "bytes": 7791918,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0084.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "dfb087d762d0a0434b9ca97089d691c46829d9f1625333e331edaac129671f40"
+  },
+  {
+   "active": true,
+   "bytes": 7822143,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0085.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "d2aa134517826dfc2216f3e724e4626ee07f7cd0042331fa76ef8a6cb559fcd6"
+  },
+  {
+   "active": true,
+   "bytes": 7826233,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0086.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "5f6a8c2d96c2d8b3949d4941c4f211a66c66d510b4a9a748e67667032c80e29f"
+  },
+  {
+   "active": true,
+   "bytes": 7818403,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0087.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "f8fc4905aed429abd395833cdf473cd4caa05d9bddd35cd83b2ef1f9eebfeb01"
+  },
+  {
+   "active": true,
+   "bytes": 7812940,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0088.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "8d01dfe9c52374ccffece6e848adbe0efa93442917a003eb7f8ae77c92f37e7e"
+  },
+  {
+   "active": true,
+   "bytes": 7815485,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0089.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "b8659da9db7bbf6e19e2b56b68f016553887eb69d1fa23f84e7653691a0c0208"
+  },
+  {
+   "active": true,
+   "bytes": 7838834,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0090.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "62bc3be07bd30f7ed2614da0bc39faa76e1ae9ea4ed3c54d5875d15f78ef22f4"
+  },
+  {
+   "active": true,
+   "bytes": 7837772,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0091.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "949f90ec3c4b23018fcb68d94b47a2ba859e2b6e66320687262cbcfc559ceaa6"
+  },
+  {
+   "active": true,
+   "bytes": 7838039,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0092.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "1adbd51ef8602513dba8452549523f02a599f554413b296957d21c94886a94a2"
+  },
+  {
+   "active": true,
+   "bytes": 7840721,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0093.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "ff1f90253840754b74e1c6fecd0fbd80c58812ceacc61cff971dd529cc7b34f4"
+  },
+  {
+   "active": true,
+   "bytes": 7867368,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0094.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "89a4f4617d648d137ac8641253c4c241f138e3194d4cefe7c512e1c723371a74"
+  },
+  {
+   "active": true,
+   "bytes": 7903297,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0095.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "97e86d05b61876290598e883d23e0a14e34e330a66bd237d3caebec22a9a39f1"
+  },
+  {
+   "active": true,
+   "bytes": 7915446,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0096.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "35c408c83104135dd687a537c9de8e11c20c2ce23353deaf43d0f8f3841424f3"
+  },
+  {
+   "active": true,
+   "bytes": 7970136,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0097.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "b02c6994a971402800ddf7bc132e309c69145690c7cbe21fb328beabdf105582"
+  },
+  {
+   "active": true,
+   "bytes": 8017556,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0098.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "79178d40d8e9ed676a12f5fb2521d3d7ffc00c21305bf68a93a70f6beaedc859"
+  },
+  {
+   "active": true,
+   "bytes": 8073695,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0099.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "4eaaa89f146adaa1e17bdfbc36675ff1a336350d06bb8aff6c09ea69beb7f410"
+  },
+  {
+   "active": true,
+   "bytes": 8115097,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0100.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "f58233732b8a827b6d7642e92ec74e03b3e859888a29baf41d0b09daba6bd62d"
+  },
+  {
+   "active": true,
+   "bytes": 8117409,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0101.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "346c4c7e129dd1e5ee3de26a28413b4e88fa0111a6509a077b7bb6bf7926ff41"
+  },
+  {
+   "active": true,
+   "bytes": 8098316,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0102.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "81879a4bea9155812f71c8b2bf9ccf9b7c965da4af5dd4bc871e934f4ca52ad7"
+  },
+  {
+   "active": true,
+   "bytes": 8079810,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0103.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "73db287a75f357c74d361f9b2a2444f94c14110854d0e7944ab43a8b736fcf82"
+  },
+  {
+   "active": true,
+   "bytes": 8082248,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0104.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "af98dc979e508cb3056df8ef0864630b2749095f08d4dda688f5de41a172e6bb"
+  },
+  {
+   "active": true,
+   "bytes": 8069515,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0105.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "7ec9cfe31e572819aa773d41275545042d7481640110b3f156daa1a3370d36d5"
+  },
+  {
+   "active": true,
+   "bytes": 8029184,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0106.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "1a88bc3d12a3252263b34668c12fcacd252dfb2a0904f7ec24358295949de181"
+  },
+  {
+   "active": true,
+   "bytes": 7991535,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0107.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "99d257869dd6394eb54bee2037e1068fd219b78f59a4055be4a5384ade73d8f7"
+  },
+  {
+   "active": true,
+   "bytes": 7960035,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0108.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "cfcc056b6a97d5de82a925a7deed193b9c46d7ef5c23e153d725f6a2db2419dd"
+  },
+  {
+   "active": true,
+   "bytes": 7942203,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0109.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "29dd2afd92b6e73a942f2817df51ac549a6a01c6a7e7c43ae3a2a38b8aaf513b"
+  },
+  {
+   "active": true,
+   "bytes": 7897694,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0110.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "bf9780ed962c313402dbae4dab3aac1cf36fa8c945827f9ce111039b6b7d5663"
+  },
+  {
+   "active": true,
+   "bytes": 7840777,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0111.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "adda3dda16fc6955792b37add5553731212d30246989dcdd8666a2993a65d83c"
+  },
+  {
+   "active": true,
+   "bytes": 7785975,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0112.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "6aca86572d4d50fd7cec8d144401c8b5bc2958da5645085452c7c1c0387fcaa8"
+  },
+  {
+   "active": true,
+   "bytes": 7746142,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0113.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "c419d7fbccacd57654e494c80240fb78eb1c7765280b55becf9dd490bf19d1ad"
+  },
+  {
+   "active": true,
+   "bytes": 7717071,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0114.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "818766b96e9f3dd7ea82a0b4f1bf4585c9ed35bc2f8446bfd539d3834cff8413"
+  },
+  {
+   "active": true,
+   "bytes": 7669114,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0115.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "827b7d652dad62efa4e594efa007d6efe6157e8b12504712074a0e16a257ff16"
+  },
+  {
+   "active": true,
+   "bytes": 7598838,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0116.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "2fe7347d1335a94eafedf26ceaed4fc176ffc5f3387ccd9df8b7bb726f668661"
+  },
+  {
+   "active": true,
+   "bytes": 7508838,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0117.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "ebaf633f8f3849a2f398a74a536f2e1473c1e3ec8f4bab1a89d5b34ecfc47409"
+  },
+  {
+   "active": true,
+   "bytes": 7435874,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0118.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "e4e4774f6c48c2540222ba87ad217c8f755515791c91db114b57ae44fc7f705c"
+  },
+  {
+   "active": true,
+   "bytes": 7371844,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0119.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "f9a9d5c494ff1497a0de8aae04c90fb74c4bdf840727ef38947cc11430f8d3d2"
+  },
+  {
+   "active": true,
+   "bytes": 7299959,
+   "path": "assets/vdb_steam/sim/wok_be64ecc02624/wok_0120.vdb",
+   "role": "active-fluid-wok-grid",
+   "sequence": "wok_be64ecc02624",
+   "sha256": "58f7844b9397cf0b0d79815c2a13e0a75ea387693df26d461f00fd49f9ce8c60"
+  }
+ ],
+ "fluid_sequences": {
+  "exhaust_5f290d8b147f": {
+   "active": true,
+   "active_voxels_max": 536403,
+   "active_voxels_min": 311211,
+   "bytes": 146084931,
+   "consumer": "modules/atmos.py via core/fluid.folder()",
+   "grid_names": [
+    "density"
+   ],
+   "grids": 120,
+   "legacy_key": "5f290d8b147f",
+   "meta": {
+    "frames": 120,
+    "name": "exhaust",
+    "origin": [
+     -1.2,
+     -0.65,
+     -0.05
+    ],
+    "peak": 0.4438,
+    "size": [
+     2.4,
+     1.3,
+     1.1
+    ],
+    "voxel": 0.006818181818181818
+   },
+   "name": "exhaust",
+   "recipe": {
+    "buoy": 1.3,
+    "dissolve": 38,
+    "keep": 120,
+    "lean": [
+     -0.5,
+     0.2
+    ],
+    "noise": [
+     2,
+     1.2
+    ],
+    "pots": [
+     [
+      0.98,
+      0,
+      0.2,
+      0.034,
+      0.05,
+      [
+       -1.5,
+       0,
+       -0.1
+      ],
+      1.2,
+      1.1
+     ]
+    ],
+    "pulse": 9,
+    "res": 176,
+    "roof": null,
+    "size": [
+     2.4,
+     1.3,
+     1.1
+    ],
+    "vort": 0.1,
+    "warm": 60
+   },
+   "value_types": [
+    "float"
+   ],
+   "voxel": [
+    0.006818182
+   ]
+  },
+  "wake_c969b6185eed": {
+   "active": false,
+   "active_voxels_max": 66521,
+   "active_voxels_min": 41610,
+   "bytes": 15547865,
+   "consumer": null,
+   "grid_names": [
+    "density"
+   ],
+   "grids": 90,
+   "legacy_key": "c969b6185eed",
+   "meta": {
+    "frames": 90,
+    "name": "wake",
+    "origin": [
+     -1.4,
+     -0.65,
+     -0.05
+    ],
+    "peak": 0.5147,
+    "size": [
+     2.8,
+     1.3,
+     0.75
+    ],
+    "voxel": 0.015909090909090907
+   },
+   "name": "wake",
+   "recipe": null,
+   "value_types": [
+    "float"
+   ],
+   "voxel": [
+    0.015909091
+   ]
+  },
+  "wok_be64ecc02624": {
+   "active": true,
+   "active_voxels_max": 3318736,
+   "active_voxels_min": 2893858,
+   "bytes": 913486587,
+   "consumer": "modules/atmos.py via core/fluid.folder()",
+   "grid_names": [
+    "density"
+   ],
+   "grids": 120,
+   "legacy_key": "be64ecc02624",
+   "meta": {
+    "frames": 120,
+    "name": "wok",
+    "origin": [
+     -1.3,
+     -0.85,
+     -0.05
+    ],
+    "peak": 0.6067,
+    "size": [
+     2.6,
+     1.7,
+     1.5
+    ],
+    "voxel": 0.0067708333333333336
+   },
+   "name": "wok",
+   "recipe": {
+    "buoy": 2.7,
+    "dissolve": 26,
+    "keep": 120,
+    "lean": [
+     -0.58,
+     0.4
+    ],
+    "noise": [
+     2,
+     1.2
+    ],
+    "pots": [
+     [
+      0.06,
+      -0.2,
+      0.02,
+      0.075,
+      0.03,
+      [
+       0.1,
+       0.05,
+       0.72
+      ],
+      1.0,
+      2.3
+     ],
+     [
+      0.2,
+      -0.1,
+      0.02,
+      0.06,
+      0.03,
+      [
+       -0.08,
+       0.1,
+       0.6
+      ],
+      0.75,
+      2.1
+     ],
+     [
+      -0.3,
+      -0.17,
+      0.02,
+      0.07,
+      0.03,
+      [
+       -0.12,
+       0.06,
+       0.64
+      ],
+      0.85,
+      2.1
+     ],
+     [
+      -0.42,
+      -0.04,
+      0.02,
+      0.05,
+      0.03,
+      [
+       -0.05,
+       0.12,
+       0.52
+      ],
+      0.6,
+      1.9
+     ],
+     [
+      0.66,
+      -0.02,
+      0.02,
+      0.06,
+      0.03,
+      [
+       -0.1,
+       0.14,
+       0.5
+      ],
+      0.55,
+      1.8
+     ]
+    ],
+    "res": 192,
+    "roof": 1.3,
+    "size": [
+     2.6,
+     1.7,
+     1.5
+    ],
+    "vort": 0.16,
+    "warm": 70
+   },
+   "value_types": [
+    "float"
+   ],
+   "voxel": [
+    0.006770833
+   ]
+  }
+ },
+ "full_input_digest_rule": "sha256 of canonical JSON {kind, blender, solver ast digests, options} then for each ordered array LF name SP dtype SP shape LF and its unrounded C-order bytes",
+ "legacy_keys": {
+  "cloth_recipe_sha256": "373e5cafb9f20a4265db25411f21a9d2a6e8444a57a9ebd3ea4eda7c23f1ed95",
+  "cloth_solver_ast_sha256": {
+   "_bell": "e0ef13bd6451f121642764c66050d33ba65c6ab8b795d2ace4ad1da54dd3c2d2",
+   "_settle": "d887f96b02c6e1eda9e33f01dd50298df68660a5309f256592a00a7571005514",
+   "_simulate": "de9498d7612168e3501d027feb277e3de98eed20c3bc52f90838dd69963ada5b",
+   "collider": "6f38554edd84d5f7c3573224d820256f5e1f89a88cf05b0f676cdd63d5a98873"
+  },
+  "fluid": {
+   "exhaust": "5f290d8b147f",
+   "wok": "be64ecc02624"
+  },
+  "note": "ast.dump() keys are only valid under the Python bundled with the pinned Blender; host Python 3.12 gives other digests",
+  "sources": {
+   "core/cloth.py": "45aada32753b66d70f3c8c7fc71abc90bccc85acb322f4e0a19ae03c85de1677",
+   "core/fluid.py": "7189cde3b32bac62c4f90eabd52ddfb49be667a829c542ea4ef54dc7d1caaa7c",
+   "core/geo.py": "7a6b36a5aa36c6c93c82300b7b39ffeff851f8f21654ddbd857a1e5c56a3a5b4",
+   "modules/atmos.py": "f7613dab916b1ec170511918a8558f84f0aba1e1f38e82e9c70c87b5795349ca",
+   "modules/interior.py": "f5c9d80216b4a0a7f7c8ba9f49540fc906aed24294d9a2a3c176d1e6bd8a560b",
+   "modules/people.py": "07665e30d2211f2b494c528a8c5a6eb0a34c7a85d1c737296bf52aa1811d695c",
+   "modules/taxi.py": "1e9b59f58d5fc9df45fdd53a6e9d69e50071c334549f68b769a4b850c71c3896",
+   "modules/vehicles.py": "42feb57a7a64fd6e6a6449ead3a52d4d529277ef2e85cb7780b22c9c85327650"
+  }
+ },
+ "manifest_digest_rule": "sha256 of UTF-8 rows path<TAB>decimal bytes<TAB>lowercase sha256<LF>, sorted by path",
+ "manifests": {
+  "active": {
+   "bytes": 1063342874,
+   "files": 260,
+   "sha256": "449ea6ad58f960eb5aa0f22102befd31388233f8213e2f367a4aca3be13bc94b"
+  },
+  "all": {
+   "bytes": 1078890739,
+   "files": 351,
+   "sha256": "42369c51cbd5fa734bb8ec68cd4455f3690bc4458cffc6e885f86a5e6426e018"
+  },
+  "cloth": {
+   "bytes": 3771356,
+   "files": 18,
+   "sha256": "3b85d386bc73a9cccdb5e73189cec4f652f6bf3777765d045f26bc7ba1c75ec0"
+  },
+  "fluid_active": {
+   "bytes": 1059571518,
+   "files": 242,
+   "sha256": "ffc92be383489cdc74ddd5c2650e5fbcb48fea40397d0126e07104b1f79d36d9"
+  },
+  "fluid_inactive": {
+   "bytes": 15547865,
+   "files": 91,
+   "sha256": "d7c47ab5dad974e356eb29bca7dbe0c5443e2a98256da0290ef0862d30b3ae36"
+  }
+ },
+ "notes": [
+  "R21's hero taxi driver garments (modules/taxi.py drape()) are solved in numpy at build time and leave no .npz: the vehicles build makes zero core/cloth.py calls",
+  "wake_c969b6185eed is hashed by core/vendor.py files() and core/manifest.py but bound by no plume: preserve it, never play it"
+ ],
+ "root": "opus_build",
+ "round": "opus-r21",
+ "schema": "hk-simulation-baseline/1"
+}
