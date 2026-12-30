@@ -107,7 +107,7 @@ export default function Taxonomy({
   const query = normalise(search)
   const tree = useMemo(() => searchTree(query), [query])
   const first = tree[0]?.branches[0]
-  const term = selected || (query ? first?.terms[0] : 'Denim')
+  const term = selected || (query ? first?.terms[0] : 'Antimacassar')
   const paths = pathsFor(term)
   const activeGroup = group ?? (query ? first?.label : undefined)
   const path = paths?.find((b) => b.label === activeGroup) ?? paths?.[0]

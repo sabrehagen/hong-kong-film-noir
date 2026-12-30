@@ -564,6 +564,9 @@ test('taxonomy follows the denim example from the glossary, including its messag
 test('taxonomy expands, collapses and switches paths for one shared headword', async ({ page }) => {
   await page.goto('/?page=Taxonomy')
   const tree = page.locator('.tax-tree')
+  await expect(page.locator('#tax-name')).toHaveText('Antimacassar')
+  await expect(page.locator('.tax-path')).toContainText('Decorative textiles')
+  await expect(tree.locator('[aria-current]')).toHaveText('Antimacassar')
   await choose(page, 'Collapse all')
   await expect(tree.locator('.tax-leaf')).toHaveCount(0)
   await choose(tree, 'Textiles & tailoring')
@@ -600,6 +603,7 @@ test('mobile taxonomy filters by group and alias and handles empty searches', as
   await search.fill('no such garment')
   await expect(page.getByText('No matching terms')).toBeVisible()
   await choose(page, 'Browse all subjects')
+  await expect(page.locator('#tax-name')).toHaveText('Antimacassar')
   await search.fill('魚蛋')
   await choose(tree, 'Curry fish balls 咖喱魚蛋')
   await expect(page.locator('#tax-name')).toBeInViewport()
