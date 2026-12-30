@@ -1,7 +1,8 @@
 import { chapters, quests, shots, pad } from '../src/story.js'
 import { currentAssets } from '../src/roundAssets.js'
 import { test, expect } from '@playwright/test'
-import { existsSync, readdirSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import sharp from 'sharp'
 import { glossary } from '../src/terms.js'
 import { glossaryMessages } from '../src/glossaryMessages.js'
 import { entries } from '../src/glossaryIndex.js'
@@ -125,6 +126,23 @@ test('Side Quests preserve old links, omit round navigation and show distinct st
   await page.locator('.origin').click()
   await expect(page.locator('h1')).toHaveText('Before the first round')
 })
+test('Side Quest cards show the selected cover without changing the gallery order', async ({ page, request }) => {
+  const { studies } = await (await request.get('/media/archive.json')).json()
+  await page.goto('/?page=Side+Quests&quest=steam')
+  await expect(page.locator('h1')).toHaveText('Side Quests')
+  await expect(page).not.toHaveURL(/quest=steam/)
+  await expect(page.locator('.quest-card')).toHaveCount(quests.length)
+  await expect(page.locator('.quest-card.steam')).toHaveCount(0)
+  for (const [id, items] of Object.entries(studies)) {
+    const covers = items.filter((item) => item.cover)
+    expect(covers, id).toHaveLength(1)
+    await expect(page.locator('.quest-card.' + id + ' img')).toHaveAttribute('src', './media/' + covers[0].thumb)
+  }
+  for (const id of ['boots', 'bonnet', 'voice']) expect(studies[id].at(-1).cover).toBe(true)
+  expect(studies.motion.find((item) => item.cover).full).toMatch(/walk-plan\.png$/)
+  await page.locator('.quest-card.boots').click()
+  await expect(page.locator('.study-image img')).toHaveAttribute('src', './media/' + studies.boots[0].full)
+})
 test('the route, shoe overlays and review decisions can be inspected at full size', async ({ page }) => {
   await page.goto('/?page=Side+quests&quest=motion')
   await expect(page.locator('.study-image img')).toHaveAttribute('src', /walk-plan.png$/)
@@ -147,11 +165,29 @@ test('the route, shoe overlays and review decisions can be inspected at full siz
   await choose(page, 'Enlarge A wider stance')
   await expect(page.locator('dialog img')).toHaveAttribute('src', /boot-remodel.jpg$/)
   await page.keyboard.press('Escape')
-  for (const [id, decision] of [['steam', 'leave the plume alone'], ['blur', 'reconsider the same frames']]) {
-    await page.goto('/?page=Side+quests&quest=' + id)
-    await expect(page.locator('article > p').first()).toContainText(decision)
-    await expect(page.locator('.study-image')).toBeVisible()
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+  await page.goto('/?page=Side+quests&quest=blur')
+  await expect(page.locator('article > p').first()).toContainText('reconsider the same frames')
+  await expect(page.locator('.study-image')).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+})
+test('review pairs keep every pixel on both sides of the join', async () => {
+  for (const [id, source, stacked] of [['crowd', 'alley.png', false], ['road', 'forecourt.webp', true]]) {
+    const original = 'web/studies/' + source
+    const name = 'web/dist/media/study-' + id + '-' + source.split('.')[0] + '-joined'
+    const full = name + '.' + source.split('.')[1]
+    const { width, height } = await sharp(original).metadata()
+    const w = stacked ? width : (width - 8) / 2
+    const h = stacked ? (height - 8) / 2 : height
+    expect(await sharp(full).metadata()).toMatchObject({ width: stacked ? w : 2 * w, height: stacked ? 2 * h : h })
+    for (const side of [0, 1]) {
+      const panel = (file, gap) => sharp(file).extract({
+        width: w, height: h,
+        left: stacked ? 0 : side * (w + gap), top: stacked ? side * (h + gap) : 0,
+      }).ensureAlpha().raw().toBuffer()
+      expect((await panel(full, 0)).equals(await panel(original, 8))).toBe(true)
+    }
+    const thumb = await sharp(full).resize(460).webp({ quality: 83 }).toBuffer()
+    expect(thumb.equals(readFileSync(name + '-sm.webp'))).toBe(true)
   }
 })
 test('all archive links resolve to files and the ten shots stay aligned', async ({ request }) => {
@@ -184,8 +220,6 @@ test('all archive links resolve to files and the ten shots stay aligned', async 
     expect(shots[shot], id).toBeTruthy()
     expect(rounds, id).toEqual([...new Set(rounds)].sort((a, b) => a - b))
     for (const r of rounds) expect(chapters[r]?.r, id).toBe(r)
-    const cover = data.rounds.find((row) => rounds.includes(row.r))
-    expect(cover?.shots[shot]?.thumb, id).toBeTruthy()
     if (study) expect(study.round, id).toBeGreaterThan(rounds.at(-1))
   }
   for (const { r, shots } of data.rounds) expect(shots).toHaveLength(r < 3 ? 6 : 10)

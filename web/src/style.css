@@ -638,12 +638,6 @@ article .quick {
   color: var(--red);
   margin-bottom: 9px;
 }
-.voice .cover {
-  display: grid;
-  place-items: center;
-  color: var(--red);
-  background: linear-gradient(45deg, #291916, #49241d);
-}
 .wave {
   height: 72%;
   width: 90%;

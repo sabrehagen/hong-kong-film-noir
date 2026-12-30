@@ -148,7 +148,7 @@
   object-fit: cover;
 }
 
-.quest-card.motion .cover img,
+.quest-card .cover img[src$='walk-plan-sm.webp'],
 .study-strip img[src$='walk-plan-sm.webp'] {
   object-position: center 88%;
 }
