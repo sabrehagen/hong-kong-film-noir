@@ -140,7 +140,7 @@ function App({ archive, latest }) {
     return (
       <button className={'quest-card ' + q.id} key={q.id} onClick={() => explore(q)}>
         <div className="cover">
-          <img src={media(still.thumb)} alt="" />
+          <img src={media(still.coverThumb ?? still.thumb)} alt="" />
         </div>
         <span>
           <small>
@@ -323,6 +323,14 @@ function App({ archive, latest }) {
                     Visual {current.visual.toFixed(2)} / 10　 Technical {current.technical.toFixed(2)} /
                     10
                   </p>
+                )}
+                {current.checks && (
+                  <div className="stats">
+                    <span>Sealed at {current.checks.revision}</span>
+                    <span>Blind A/B {current.checks.blind} (wins, ties, losses)</span>
+                    <span>Audit {current.checks.audit}</span>
+                    <span>Executable owner locks {current.checks.locks}</span>
+                  </div>
                 )}
                 {row?.stats && (
                   <div className="stats">

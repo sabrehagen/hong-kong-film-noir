@@ -1,4 +1,34 @@
 import sharp from 'sharp'
+import { basename } from 'node:path'
+
+// Several earlier studies use dark dividers rather than the marked R21 strip.
+// These are measured panels, not a colour test that could cut into the shadows.
+const cushions = [[[16, 1160], [1192, 1160]], [[60, 680], [800, 680]]]
+const layouts = {
+  'seat-edge.jpg': cushions,
+  'chair-pillows.jpg': cushions,
+  'boot-measurements.png': [[[0, 760], [772, 760]], [[0, 542]]],
+  'texture-study.webp': [[[0, 1260], [1280, 1050]], [[0, 770]]],
+}
+
+// Each axis lists [start, length] in the archived image. Pack the selected
+// rectangles edge to edge at their decoded size, including measurement marks.
+export async function joinPanels(src, target, columns, rows) {
+  const parts = []
+  let top = 0
+  for (const [y, height] of rows) {
+    let left = 0
+    for (const [x, width] of columns) {
+      const input = await sharp(src).extract({ left: x, top: y, width, height }).removeAlpha().raw().toBuffer()
+      parts.push({ input, raw: { width, height, channels: 3 }, left, top })
+      left += width
+    }
+    top += height
+  }
+  const width = columns.reduce((sum, [, w]) => sum + w, 0)
+  const sheet = sharp({ create: { width, height: top, channels: 3, background: 'black' } }).composite(parts)
+  return (target.endsWith('.png') ? sheet.png() : sheet.webp({ lossless: true })).toFile(target)
+}
 
 // The R21 blind reviews use an opaque #ff00ff gutter between equal panels.
 // Match only that entire band. Keep neon, annotations and all panel pixels.
@@ -17,6 +47,8 @@ function hasGutter(data, across, along, step, stride) {
 }
 
 export async function reviewPair(src) {
+  const layout = layouts[basename(src)]
+  if (layout) return (target) => joinPanels(src, target, ...layout)
   if (!/\.(png|webp)$/.test(src)) return
   const { data, info } = await sharp(src).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
   const { width, height } = info

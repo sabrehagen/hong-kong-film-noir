@@ -13,7 +13,7 @@ import { spawnSync } from 'node:child_process'
 import { basename, extname } from 'node:path'
 import sharp from 'sharp'
 import { frames, latestRound, readRound, proofGallery, collectFigures } from './rounds.mjs'
-import { collectStudies } from './studies.mjs'
+import { collectStudies, makeStudyCovers } from './studies.mjs'
 
 const out = 'web/public/media/'
 const stills = 'opus_build/stills'
@@ -33,8 +33,8 @@ function copy(src, name) {
     copyFileSync(src, out + name)
   return name
 }
-async function photo(src, id, render) {
-  const full = id + extname(src)
+async function photo(src, id, render, extension = extname(src)) {
+  const full = id + extension
   const thumb = id + '-sm.webp'
   if (render) {
     if (needsUpdate(src, full)) await render(out + full)
@@ -161,6 +161,7 @@ if (present('audio/' + approved)) {
   })
 }
 manifest.studies = await collectStudies(photo, manifest)
+for (const name of await makeStudyCovers(out, manifest.studies)) used.add(name)
 manifest.audio.sort((a, b) => Number(b.approved) - Number(a.approved))
 for (const name of files(out)) if (!used.has(name)) rmSync(out + name)
 writeFileSync(out + 'archive.json', JSON.stringify(manifest))

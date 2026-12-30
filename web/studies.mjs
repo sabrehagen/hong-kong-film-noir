@@ -1,40 +1,62 @@
 // Filenames beginning with @ reuse archive records. Sound studies identify
 // the existing public recording by its title, independent of the playback codec.
-import { basename, extname } from 'node:path'
+import { basename, extname, join } from 'node:path'
+import sharp from 'sharp'
 import { reviewPair } from './review-pairs.mjs'
 import { quests } from './src/story.js'
 
 // Use the last study unless a different view tells the story better at card size.
 // Revisit these choices when adding evidence. Keep gallery order independent.
 const covers = {
-  armchair: 'armchair.jpg', // The remodel shows the chair in the room before the pillow close-ups.
-  taxi: 'taxi-full.webp', // Both bumpers are visible on the assembled cab.
+  wallpaper: 'plum-repeat.jpg', // The final comparison only shows a narrow strip under the chair.
   driver: 'driver-new.jpg', // The lowered driver is hard to see in the lighting grid.
   road: 'road-revision.webp', // The wet road, before the sequence moves to the doorstep.
-  home: 'radio-and-scroll.jpg', // The furnished apartment, seen from inside.
   motion: 'walk-plan.png', // Only the plan shows both routes.
   tests: 'tests-interior.jpg', // The last lighting sheet before the stride test.
   build: '@pipeline-dark.svg', // The steps in the build, before the timing charts.
+}
+
+// A centre crop of these sheets would advertise the previous round or a rejected test.
+// Use the right-hand panel on the cards. The study strip still shows the entire sheet.
+const coverPanels = {
+  'r22-taxi_front.webp': [1440, 0, 720, 575],
+  'r22-shot02_boots.webp': [1440, 0, 720, 454],
+  'r22-shot03_neon.webp': [1240, 312, 620, 338],
+  'study-armchair-chair-finish.webp': [1440, 0, 720, 600],
+  'study-cloth-canvas-folds.webp': [1860, 630, 930, 630],
+}
+
+export async function makeStudyCovers(dir, studies) {
+  const files = []
+  for (const item of Object.values(studies).flat()) {
+    if (!item.cover || !coverPanels[item.full]) continue
+    const [left, top, width, height] = coverPanels[item.full]
+    item.coverThumb = basename(item.full, '.webp') + '-cover.webp'
+    await sharp(join(dir, item.full)).extract({ left, top, width, height })
+      .resize(460).webp({ quality: 83 }).toFile(join(dir, item.coverThumb))
+    files.push(item.coverThumb)
+  }
+  return files
 }
 
 export const selections = {
   bonnet: [
     ['bonnet-inspection.jpg', 'The dip above the grille',
       'A studio inspection of the first model. In the lower pair the paint and reflections are gone. The hollow is still there, so changing the lighting would never have fixed it.'],
-    ['nose-at-doorway.webp', 'A headlamp as a ruler',
-      'The doorway review puts the reference on the left and Round 21 on the right. Follow the painted edge above the lamp to the corner of the grille.'],
     ['bonnet-reshaped.jpg', 'Taking out the hollow',
       'The first repair filled the dip. The bottom row shows the same part without its paint. With the line straightened out, the filmmaker could see how far the nose projected.'],
-    ['nose-alignment.jpg', 'A longer nose in the rain',
-      'The three-quarter view makes it easy to compare the distance from the windscreen to the front bumper. The model on the right stretches farther forward than the reference.'],
     ['long-profile.jpg', 'Counting squares along the wing',
       'The grid gives both side views the same ruler. Compare the space ahead of the front wheel, then the position of the mirror in relation to that wheel.'],
     ['nose-trim.jpg', 'Nineteen centimetres shorter',
       'The front axle stayed in place. The side view shows the shorter overhang. The smaller panels check the new join between the window trim and the sloping pillar.'],
-    ['grille-reference.jpg', 'Which edge sits higher?',
-      'In this detail from the vehicle photograph, the raised centre of the bonnet ends just above the chrome bar. The photograph also shows the broad backs of the mirrors.'],
     ['bonnet-and-mirrors.jpg', 'Where the bonnet opens',
       'The model and vehicle reference are at the top. Below them, the raised centre ends above the chrome. A strip of red wing now separates each mirror foot from the moving panel.'],
+    ['grille-fit.webp', 'Restoring the length',
+      'The painted taxi on the left and the same model without paint on the right. With the 19 cm restored, follow the bottom bar of the grille below the lamps. It sits in a recess in the bumper. The team thickened it again when the last gap looked wider than the others.'],
+    ['mirror-taper.webp', 'Where the rubber ends',
+      'Top row, from left to right, the reference, the thin stalk and the tapered stalk. The rubber ends at the foot. Below, the test grille and two FOR HIRE cards, reference then revision. Look at the margin beside the F.'],
+    ['@r22-taxi_front.webp', 'Back in the rain',
+      'Reference on the left, Round 21 in the middle and Round 22 on the right. Follow the red lip above the grille and the dull silver stem above the black rubber foot. The near mirror still catches a darker reflection than the reference.'],
   ],
   boots: [
     ['boot-measurements.png', 'Measuring against the paving',
@@ -47,16 +69,14 @@ export const selections = {
       'The first outline is the old model. The other four come from scanned shoes. The measurements show where each one narrows behind the ball of the foot.'],
     ['boot-outline.png', 'The missing waist',
       'The old sole on the left narrows all the way to the heel. The proposed sole on the right draws in at the arch, then widens again at the heel.'],
-    ['boot-scale.jpg', 'The first size test',
-      'The model on the right is longer and wider. At this size the trousers still dominate the picture, so the filmmaker asked for a check against the width of the cuffs.'],
     ['boot-ratio.jpg', 'Checking the fit under the cuffs',
       'The reference, the enlarged boots and a wider version. Look at the toe on each side of the trouser leg, then at the strip of paving between the feet.'],
     ['boot-remodel.jpg', 'A wider stance',
       'Read across from the reference to the first Round 22 version and the revised boots. Follow the gap between the feet, then the shape of the toe caps under the laces.'],
+    ['@r22-shot02_boots.webp', 'At the kerb in Round 22',
+      'Reference on the left, Round 21 in the middle and Round 22 on the right. Compare the space between the heels and the width of the toes. The filmmaker kept this stance. The softer canvas folds above the boots still need work.'],
   ],
   armchair: [
-    ['chair-original.jpg', 'The first sitting room',
-      'An early room study put a dark chair and a low table in a wide, sparsely furnished space. The tighter flat that followed left much less room for the seat.'],
     ['@r21-6.jpg', 'Where the chair met the table',
       'In the Round 21 opening shot the wooden arm reaches the edge of the table. Follow the front of the seat towards the detective’s right knee. The cushion projects well past the table.'],
     ['armchair.jpg', 'Fitting the chair beside the table',
@@ -65,14 +85,18 @@ export const selections = {
       'The upholstery study isolates the small floral pattern. The print has to stay legible as it turns over the front edge of the seat.'],
     ['seat-edge.jpg', 'The cord was too thick',
       'The left pair shows the reference. The first attempt at piping on the right was more than twice as thick. The lower right is an inspection view with the knee out of the way, outside the film.'],
+    ['chair-piping.webp', 'A finer cord on a fuller seat',
+      'Reference on the left, the new seat on the right. The inspection camera looks past the detective’s knee. The filling now rounds into a finer cord and the deeper side panel shows more of the pattern.'],
     ['chair-pillows.jpg', 'The ribs on the orange pillow',
       'The reference on the left has fine vertical ribs. The test on the right changes the folds and the way the cloth catches light along each ridge. This is an intermediate fitting.'],
+    ['pillow-centred.webp', 'Where the ribs bend',
+      'Reference details on the left, inspection views on the right. The simulated cloth creases around the filling. A 4.8 mm cord traces the seam. At bottom right the pillow sits midway between the arms, directly under the lace.'],
+    ['chair-finish.webp', 'Where a hand wears the lacquer',
+      'From left to right, the reference, the chair before the colour change and the last lighting test. The seat turns golden. Below, look for small knocks breaking up the bright reflection along the darker arm.'],
   ],
   taxi: [
     ['taxi-early.webp', 'A cab before the street',
       'An early studio build isolates the taxi and its roof box. Look at the empty space around the wheels before the kerb, rain and traffic arrive.'],
-    ['taxi-inspection.webp', 'Looking at the cab from every angle',
-      'Round 14. The street views line up the nose, wheel arches and tail of the model with the intended silhouette.'],
     ['taxi-bumper-first.webp', 'The extra strip',
       'At the end of the black bumper, a second narrow piece sticks out towards the front wheel. This small join started a separate inspection of both ends of the car.'],
     ['taxi-bumper-short.webp', 'A clean end, still too short',
@@ -85,6 +109,8 @@ export const selections = {
       'The assembled model viewed from the rear. Both bumper ends now follow the wheel arches, with the silver roof and illuminated taxi box in place.'],
     ['taxi-trim.jpg', 'The boot lid and window trim',
       'The unpainted view shows the curve of the boot lid. In the window close-ups, follow the bright strip to the end of the glass. It stops before the rear pillar.'],
+    ['@r22-3.jpg', 'The cab in profile',
+      'The Round 22 panorama shows the full length of the car. Look from the bright strip below the side windows to the sloping pillar at the back, then down to the ends of the bumpers.'],
   ],
   driver: [
     ['driver-audit.webp', 'The driver behind rain on glass',
@@ -117,6 +143,8 @@ export const selections = {
       'The edge beside the lamp shows how the paper darkens near wood. The weathering needs to follow the room even as the printed design repeats.'],
     ['plum-repeat.jpg', 'The half-drop repeat',
       'Round 22 print study. Follow a fork in a branch across to the next strip. It reappears half a repeat lower. The stains do not repeat with the flowers.'],
+    ['@r22-i01_armchair.webp', 'The pattern behind the chair',
+      'Reference, Round 21 and Round 22 from left to right. The top row shows the change in the armchair. Below it, compare the branches either side of the hanging scroll. The flowers now travel across the wall in shorter repeats.'],
   ],
   crowd: [
     ['crowd-early.webp', 'Laying out the traffic',
@@ -177,16 +205,26 @@ export const selections = {
       'The reference pairs the coin with a green gourd below. The size and shape of the opening determine where the red character can sit.'],
     ['pawn-letter.jpg', 'Centring the pawn character',
       'The outline tests move 押 inside the green border. Compare the gaps above and below the character as it moves up.'],
+    ['@r22-proof_seafood_rear.jpg', 'Behind the letters in Round 22',
+      'Follow the braces across the steel casing. The taller letters on the street side still leave the reverse opaque.'],
+    ['@r22-2.jpg', 'Two signs overhead',
+      'The Round 22 view from the pavement. Find 押 beneath the coin, then look across at 海鮮酒家. The English name still fits between the red characters and the lower green border.'],
+  ],
+  shadow: [
     ['neon-shadows.jpg', 'What makes the letters stand out?',
-      'From left to right, the reference, the original Round 22 frame and a rejected lighting study. Look just beneath the red strokes. Dark metal behind the bright faces gives the letters depth against the panel.'],
+      'From left to right, the reference, an early Round 22 preview and a rejected lighting study. Look just beneath the red strokes. Dark metal behind the bright faces gives the letters depth against the panel.'],
     ['neon-offset.jpg', 'Where the shadow falls',
       'The enlarged reference at the top shows the dark shape on the sign behind the letters. The trial below darkened the metal edges. The filmmaker wanted more distance between each glowing stroke and its shadow.'],
     ['sign-order.webp', 'Testing two layers of shadow',
-      'A simulation of the light, still under review. The top row shows the reference, the middle predicts the rejected test, and the bottom predicts a red body followed by a darker shadow on the board.'],
+      'A prediction made before the second lighting test. The top row shows the reference, the middle predicts the rejected test, and the bottom predicts a red body followed by a darker shadow on the board.'],
+    ['neon-key.webp', 'Switching on the light',
+      'Left to right, the original board, the raised letters with the new light off, then with it on. Compare 酒家 above and 押 below. The opaque backs shield the board from the tubes. The angled light casts a separate shadow.'],
+    ['neon-board.webp', 'How much red belongs on the board?',
+      'Left to right, Round 21, the test the filmmaker found too red and the final lighting preview. Look at the spaces between the strokes of 酒家 and 海鮮, then at the pawnshop emblem below. A little red glow stays close to the letters.'],
+    ['@r22-shot03_neon.webp', 'Water over the shadow',
+      'Reference on the left, Round 21 in the middle and Round 22 on the right. Follow the lower strokes of 家 in the enlargement. Water catches light across the dark shadow. Drops hang from low bends in the letters. A still cannot tell us whether they bounce.'],
   ],
   home: [
-    ['early-kitchen.jpg', 'An earlier flat',
-      'The first kitchen study used pale cupboards and a broad tiled wall. The later brief called for darker timber and a more intimate room.'],
     ['table.webp', 'The table from the chair',
       'Look at the book, teapot and the strip of rug on the right. These familiar objects help the viewer judge how far the table is from the seated detective.'],
     ['scrolls.webp', 'The view through the screen',
@@ -201,6 +239,8 @@ export const selections = {
       'The crates, handrail and steps need room on the pavement as well as clearance for the detective. The reference and the model show the same corner from the street.'],
     ['door-arch.webp', 'Looking back at number 408',
       'The return view tests the entrance from outside. Follow the handrail up to the green door and the lamp above it.'],
+    ['@r22-6.jpg', 'Sitting down in 408',
+      'Round 22, frame 78. Check the space above the radio, then follow the rug beneath the table. The nearer arm of the chair now clears the table without moving it.'],
   ],
   cloth: [
     ['boot-stitching.webp', 'Before the pavement',
@@ -216,7 +256,9 @@ export const selections = {
     ['denim-folds.webp', 'Where the cuffs break',
       'Look at the shadow inside each fold. The two versions of the lower legs show how the fabric sits on top of the boots.'],
     ['texture-study.webp', 'A closer look at the weave',
-      'An intermediate trouser material study compares the dark cloth up close. The fine grain has to survive on the lit ridges without filling the deepest folds with noise.'],
+      'Reference on the left, intermediate trouser material on the right. The fine grain has to survive on the lit ridges without filling the deepest folds with noise.'],
+    ['canvas-folds.webp', 'The grain in the canvas',
+      'Reference on the left, the earlier trouser test in the middle and the charcoal canvas preview on the right. The enlargements show the left thigh, right shin and right pocket from top to bottom. The ridges have softened, but so have the worn edges and fine grain.'],
   ],
   motion: [
     ['walk-plan.png', 'Two ways through the street',
@@ -263,6 +305,8 @@ export const selections = {
       'The lower strip in Round 19 shows light seen through the new permanent entrance. The glass scatters the glow differently from a bare tube.'],
     ['@r21-ab_optics_glare_grain.jpg', 'The walk in motion',
       'The Round 21 lower strip shows how the moving doorway affects the lights beyond it. Look for the difference between a soft halo and a streak in the direction of travel.'],
+    ['@r22-ab_optics_glare_grain.jpg', 'Glow on the raised lettering',
+      'Round 22. Start at the reference on the left and follow the red characters across the second row. Compare the dark space below the strokes as the glow and grain change. The board and letter geometry stay fixed across the render treatments.'],
   ],
   review: [
     ['@judge_loop-dark.svg', 'Who gets a vote?',
@@ -375,7 +419,8 @@ export async function collectStudies(photo, archive) {
         const src = file.startsWith('docs/') ? file : 'web/studies/' + file
         const pair = await reviewPair(src)
         const name = 'study-' + id + '-' + basename(src, extname(src))
-        image = await photo(src, pair ? name + '-joined' : name, pair)
+        const lossless = pair && src.endsWith('.jpg') ? '.webp' : undefined
+        image = await photo(src, pair ? name + '-joined' : name, pair, lossless)
       }
       const track = recording && archive.audio.find((t) => t.title === recording)
       if (recording && archive.audio.length && !track) throw new Error('Missing recording ' + recording)

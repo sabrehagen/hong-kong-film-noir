@@ -98,7 +98,7 @@ export default function AIProcess({ archive, find, enlarge, read, explore, sign 
 
   return (
     <article className="ai-process">
-      <small>Production log · 23–26 Dec 2026 · UTC</small>
+      <small>Production log · 23–30 Dec 2026 · UTC</small>
       <h1>AI Process</h1>
       <div className="process-intro">
         <p>
@@ -337,6 +337,32 @@ export default function AIProcess({ archive, find, enlarge, read, explore, sign 
         </p>
         <button className="process-link" onClick={() => quest('review')}>
           See what the scores missed <ArrowUpRight size={15} />
+        </button>
+      </Exchange>
+      <Exchange
+        number={9}
+        when="30 Dec · 15:28–16:34"
+        title="Where the red belongs"
+        quote="can you compare the neon sign to round twenty one's version? now it looks like it has a whole lot of red in the sign back behind the characters, and I don't like that. i liked the darker sign from before"
+        views={[
+          ['Round 21', frame(21, 2), 'Look at the dark gaps between the characters.'],
+          ['Light test', archive.studies.shadow.find((s) => s.full.endsWith('neon-key.webp')), 'Original board, then the raised letters with the new light off and on, from left to right.'],
+          ['Round 22', frame(22, 2), 'The shadow falls across the wet board below the red strokes.'],
+        ]}
+        enlarge={enlarge}
+      >
+        <p>
+          A reviewer approved a dark strip along the edge of each character. The filmmaker
+          saw the layers in reverse. In the reference the letter itself was red and the
+          dark shape fell on the board behind it.
+        </p>
+        <p>
+          Raising the letters and lighting them from above gave them a real shadow.
+          It also left too much red on the sign. Once the team darkened the enamel,
+          the filmmaker asked for “the littlest bit of red glow” back on the characters.
+        </p>
+        <button className="process-link" onClick={() => quest('shadow')}>
+          Inspect the shadow tests <ArrowUpRight size={15} />
         </button>
       </Exchange>
       <StarterBrief heading={brief} />

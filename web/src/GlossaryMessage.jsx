@@ -22,7 +22,14 @@ const projectNotes = {
   'B-pillar': 'modules/taxi.py#L357',
   Vignette: 'post/grade.py#L243-L246',
 }
-const build = 'https://github.com/sabrehagen/hong-kong-film-noir/blob/52b70a1/opus_build/'
+const round22Notes = {
+  Pile: 'modules/interior.py#L848-L893',
+  'Knife-edge cushion': 'modules/interior.py#L783-L804',
+  'Letter back': 'core/kit.py#L121-L132',
+  'Rubber boot': 'modules/taxi.py#L721-L741',
+  'Grille foot bar': 'modules/taxi.py#L864-L871',
+}
+const build = 'https://github.com/sabrehagen/hong-kong-film-noir/blob/'
 const date = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' })
 
 function Passage({ text, phrase }) {
@@ -40,6 +47,8 @@ function Passage({ text, phrase }) {
 export default function GlossaryMessage({ term }) {
   const { message, excerpt, phrase } = sources.get(term)
   const others = message.excerpts.filter((item) => item !== excerpt)
+  const note = round22Notes[term] ?? projectNotes[term]
+  const revision = round22Notes[term] ? '1bca7ce' : '52b70a1'
   return (
     <div className="glossary-message">
       <small>{message.source ?? 'Production conversation'}</small>
@@ -51,8 +60,8 @@ export default function GlossaryMessage({ term }) {
       </p>
       {!phrase && <p>This excerpt gives context for the term without naming it directly.</p>}
       <blockquote><Passage text={excerpt.text} phrase={phrase} /></blockquote>
-      {projectNotes[term] && (
-        <a href={build + projectNotes[term]}>See the detail in the scene code <ArrowUpRight size={14} /></a>
+      {note && (
+        <a href={build + revision + '/opus_build/' + note}>See the detail in the scene code <ArrowUpRight size={14} /></a>
       )}
       {others.length > 0 && (
         <details>

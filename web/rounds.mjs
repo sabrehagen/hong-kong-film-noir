@@ -4,12 +4,33 @@ import { existsSync, readFileSync } from 'node:fs'
 import sharp from 'sharp'
 import { chapters, pad, shots } from './src/story.js'
 import { isScored } from './src/roundAssets.js'
+import { joinPanels } from './review-pairs.mjs'
 
 // Adding the journal entry publishes the archived round in both media builds.
 export const latestRound = chapters.at(-1).r
 export const frames = [540, 744, 906, 1060, 1150, 1260, 78, 355, 420, 470]
 const home = ['i01_living', 'i02_kitchenette', 'i03_hallway', 'i04_threshold']
 const frameName = (f) => 'f' + String(f).padStart(4, '0')
+
+// The archived R22 plates share a 112 px header, 16 px margins and 10 px gutters.
+// Keep each original panel at full resolution. Both editions reuse these views.
+const spotlights = [
+  ['taxi_front', 'Taxi nose', 720, [575]],
+  ['shot02_boots', 'Boots and trousers', 720, [454]],
+  ['shot03_neon', 'Neon lettering', 620, [312, 338]],
+  ['i01_armchair', 'Armchair and wallpaper', 640, [520, 220]],
+]
+
+async function joinSpotlight(src, target, width, heights) {
+  const columns = [0, 1, 2].map((col) => [16 + col * (width + 10), width])
+  let y = 112
+  const rows = heights.map((height) => {
+    const top = y
+    y += height + 10
+    return [top, height]
+  })
+  return joinPanels(src, target, columns, rows)
+}
 
 async function cropSheet(src, tile, target) {
   const i = tile % 6
@@ -50,6 +71,14 @@ export async function readRound(r, source, photo) {
   })) {
     const src = source(name + '.jpg')
     if (src) row.extras.push({ title, ...(await photo(src, 'r' + r + '-' + name)) })
+  }
+  if (r === 22) {
+    for (const [name, subject, width, heights] of spotlights) {
+      const src = source('spotlight_' + name + '.jpg')
+      const title = subject + ' · Reference, Round 21, Round 22 from left to right'
+      const image = await photo(src, 'r22-' + name, (target) => joinSpotlight(src, target, width, heights), '.webp')
+      row.extras.push({ title, ...image })
+    }
   }
   return row
 }
