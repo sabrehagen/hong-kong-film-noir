@@ -6,7 +6,7 @@ Start with the [current entries](../web/src/terms.js). Each new build, critique,
 
 Give a maintainer or coding agent this instruction, adding links to any new conversations or rounds.
 
-> Follow `docs/GLOSSARY.md` to expand the website glossary. Resume from the recorded review positions, include the new sources I supplied and revisit open leads. Find specialist terms in both the filmmaking feedback and the technical replies. Check them against the project and reliable trade references. Add verified concepts, useful search aliases and new sections where needed. Preserve existing work. Test the changes, record where to resume for each source and report additions, corrections and unresolved candidates.
+> Follow `docs/GLOSSARY.md` to expand the website glossary. Include new sources and revisit open leads. Read both the filmmaker’s feedback and the technical replies. Break each compound description into its parts, including the object type, period and place. Check earlier messages for related vocabulary. Add verified concepts, search aliases and sections where needed. Preserve existing work. Test the changes, record where to resume and report additions, corrections and unresolved candidates.
 
 ## Where to resume
 
@@ -16,26 +16,41 @@ The production conversation is [Recreate Neon City Blender Render](t3-thread://v
 {
   "threadId": "03a92a53-ae3a-40c6-88e1-7a5ab706e979",
   "view": "messages",
-  "afterPosition": 9023,
+  "afterPosition": 9090,
   "limit": 100,
   "maxCharsPerItem": 20000
 }
 ```
 
-- Read forward using each response’s `nextPosition` as the next `afterPosition`. For a clipped message, request the same `itemId` and pass `nextTextOffset` as `textOffset` until complete. Positions can skip numbers. Continue until `hasMore` is false.
+- **Choose the scope.** For routine additions, resume from the saved position. When the extraction method changes or a missed category comes to light, rerun it from `afterPosition: -1` across the earlier messages too. Keep the saved position in place until the review is complete.
+- Read forward using each response’s `nextPosition` as the next `afterPosition`. For a clipped message, request the same `itemId` and pass `nextTextOffset` as `textOffset` until complete. Positions can skip numbers. Continue until `hasMore` is false. Count each user or assistant message once by source and position.
 - For each new thread, start at `-1` and keep a separate checkpoint under this heading. Positions belong to a single thread. Include relevant design, modelling, judging and audio discussions even when the main conversation only summarises them.
 - Check new [round notes](HISTORY.md), [reports](reports/), [reference briefs](references/), [scene modules](../opus_build/modules) and [artwork and materials](../opus_build/core). With no thread access, review the available project files and record the rounds or commits covered. Leave unread thread positions unchanged.
 - Return to older material when a new subject emerges. For example, the boot review revealed enough vocabulary to create **Footwear**. In a case like this, look back through clothing and pavement discussions for related terms.
 
-### Open leads for the next pass
+### Open leads
 
-These examples come from messages after the saved position. Check their meaning before publishing. Remove resolved leads and keep uncertain ones with enough context to revisit.
+All previously listed chair and taxi leads have been reviewed. Add unresolved terms here with their source position, the detail to verify and the most likely existing entry.
 
-| Position | Candidate | What to check |
-| ---: | --- | --- |
-| 9035–9051 | Power dome, grille header | Compare the raised bonnet and chrome trim with **Bonnet**, **Grille** and **Character line**. Decide which parts need a separate definition. |
-| 9079 | Show wood, box-edge cushion, damask, welt piping | Check the chair brief against the upholstery and timber details. Consider whether a reader would search for the fabric, the seam or the frame. |
-| 9079 | Bentwood, antimacassar | Both already have entries. Check whether the new chair study adds a useful example or search phrase. |
+## Unpack the whole description
+
+Read each passage twice. First collect complete descriptions, including captions, lists, signs, rejected designs and comparisons with earlier builds. Then read each description from the object back through its modifiers. Keep multiword trade terms together. A match for one word does not cover the whole phrase.
+
+For example, the chair description at position 9079 yields several different questions.
+
+| Part of the brief | What a reader might ask | How to cover it |
+| --- | --- | --- |
+| Club armchair | What kind of seat is it? | Explain **Club chair** and make both forms searchable. |
+| 1960s HK | Which period and place guide the design? | Explain the setting in **1960s Hong Kong interiors**. Distinguish the film’s interpretation from a historical attribution. |
+| Bentwood | How did the arms get their curves? | Revisit the existing **Bentwood** entry for the new use. |
+| Show-wood | Which part of the frame stays visible? | Define **Show wood** independently of the bending technique. |
+| Box-edge damask cushions with welt piping | How is the cushion shaped, patterned and finished? | Split the construction, fabric and seam trim into three entries. |
+
+Check each part against the right source. The [club chair definition](https://www.dictionary.com/browse/club-chair?q=club+chair) describes the conventional form. The brief adapts it to a smaller space. Compare [show wood](https://vitrinelinguistique.oqlf.gouv.qc.ca/fiche-gdt/fiche/2097098/a-bois-apparent), [damask](https://vitrinelinguistique.oqlf.gouv.qc.ca/fiche-gdt/fiche/8395273/damas) and [boxed cushion construction](https://www.woodcraft.com/blogs/cabinetry-furniture-making/making-box-cushions) with the separate frame, fabric and trim decisions. The [1962 Choi Hung Estate furniture plan](https://www.mplus.org.hk/en/collection/objects/furniture-layout-plan-six-and-four-person-flats-choi-hung-estate-19581964-clear-water-bay-road-wong-tai-sin-hong-kong-ca71-2-1-3-12/) gives period context. It does not identify the chair in the film.
+
+Use the same questions across trades. Look for the type of object or shot, period and region, named parts, material, construction, pattern, finish, wear, movement and the technique used to depict or record it. Read neighbouring sentences for contrasts. Keep rare terms even if they occur only once.
+
+Before writing, make a working list with one row per concept. Record the source position, original phrase, candidate, evidence and decision (new entry, existing entry, alias, correction, open question or omission with reason). Check both the phrase and its parts across the whole source, including hyphenated and spaced variants, local names, Chinese characters and abbreviations. Review the remaining unmatched words in context for details the first read missed.
 
 ## Decide what belongs
 
@@ -83,9 +98,23 @@ NODE
 ```
 
 - Add representative new searches to the [glossary tests](../web/tests/archive.spec.js). In a fresh checkout, run `npm ci` and `npx playwright install chromium`, then `ARCHIVE_DOCS_ONLY=1 npm test -- --grep glossary`. Use `npm test` for the complete archive suite.
-- Try a new headword and an alias on desktop and mobile. Check that the right entry appears first, the section and search survive a reload, the still enlarges correctly and clearing an empty result restores all sections. Retest familiar searches such as `diagonal weave`, `belt line` and `plum branch`.
+- Try a complete phrase such as `1960s HK bentwood show-wood club chair`, then search for each component on its own. Check the first result, including alternate forms such as `club armchair`. On desktop and mobile check that the section and search survive a reload, the still enlarges correctly and clearing an empty result restores all sections. Retest familiar searches such as `diagonal weave`, `belt line` and `plum branch`.
 - Recheck each source for messages that arrived during editing. Record the last fully reviewed position for each thread in **Where to resume** in the same PR as the update. If a message needs further research, record it in **Open leads** before advancing past it. Leave the checkpoint at the last complete message if a read fails.
 - In the PR, summarise source ranges, new headwords by section, alias and definition changes, before and after counts, outstanding leads and test results. After website changes merge, check the [Pages workflow](../.github/workflows/pages.yml) and try the new searches on the [live glossary](https://jacksondelahunt.com/hong-kong-film-noir/?page=Glossary).
+
+### Full review on 30 December 2026
+
+The review covered 857 messages from position 0 through 9090, including the 848 messages in the first edition. It added 212 headwords and expanded search aliases on 37 existing entries. **Seating & upholstery** and **Hong Kong street life** brought the total to 591 terms in 19 sections.
+
+| Positions | Examples recovered from compound descriptions |
+| --- | --- |
+| 504, 1118 | Café and roast-meat signs, menu items, taxi markings and interlocking paving. Compare the [street briefs](references/hk_v2/PROMPTS.md) with [Hong Kong’s local foods](https://www.hkengage.gov.hk/index.php/en/essentials/living/hong-kong-must-try-foods). |
+| 849, 1778, 1966 | Lime mortar, mortar beds, terracotta and umbrella ribs. The brick, its surface and the joints around it have separate names. |
+| 3616, 4525 | Octagonal tiles, the room divider, plum blossom and diamond-wire glass. The square-key pattern is also searchable under **Meander**. |
+| 4659, 4975 | Heel strike, counter-rotation, motion retargeting, close miking and baritone. A description of a performance can include both voice quality and recording technique. |
+| 5647, 5661, 6304 | Tube pitch, phosphor, mottling and chroma subsampling. The sign itself and the way an image reproduces it call for different explanations. |
+| 7783, 9023 | [Shirt construction](https://www.seamwork.com/sewing-tutorials/topstitching), woven shirting, sleeve compression folds, cross-lacing and mesh uppers. |
+| 9035–9090 | The chair example above and the taxi’s power dome, grille header, stamped lip, mirror stalk, rake and gasket. The final fit check also supplied **Proud** and **Daylight gap**. |
 
 <details>
 <summary>Historical reference and recovery of the first edition</summary>

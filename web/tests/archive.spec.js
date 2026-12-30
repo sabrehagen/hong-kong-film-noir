@@ -153,6 +153,26 @@ test('glossary searches terms, alternate names and descriptions across sections'
     ['belt line', 'Beltline'],
     ['plum branch', 'Bough'],
     ['bergere', 'Bergère'],
+    ['1960s HK bentwood show-wood club chair', 'Club chair'],
+    ['1960s Hong Kong bentwood show wood club armchair', 'Club chair'],
+    ['1960s HK', '1960s Hong Kong interiors'],
+    ['club armchair', 'Club chair'],
+    ['bentwood', 'Bentwood'],
+    ['show-wood', 'Show wood'],
+    ['box-edge damask cushions with welt piping', 'Box-edge cushion'],
+    ['damask', 'Damask'],
+    ['welt piping', 'Welt piping'],
+    ['chrome grille header', 'Grille header'],
+    ['power-dome', 'Power dome'],
+    ['proud', 'Proud'],
+    ['stamped lip', 'Stamped lip'],
+    ['mirror base seal', 'Gasket'],
+    ['woven stripe shirting', 'Shirting'],
+    ['interlocking pavers', 'Interlocking paving'],
+    ['lime mortar', 'Lime mortar'],
+    ['咖喱魚蛋', 'Curry fish balls 咖喱魚蛋'],
+    ['close-mic baritone', 'Baritone'],
+    ['chroma subsampling', 'Chroma subsampling'],
     ['raked mortar', 'Raked joint'],
     ['wall light brass', 'Sconce'],
     ['half-drop', 'Half-drop'],
@@ -193,6 +213,19 @@ test('mobile glossary keeps the navigation reachable and filters by section', as
   await expect(page.locator('dt', { hasText: 'Wainscoting' })).toBeAttached()
   await page.getByRole('searchbox').fill('arris')
   await expect(page.locator('dt').first()).toHaveText('Arris')
+  await page.setViewportSize({ width: 320, height: 812 })
+  await sections.selectOption('Seating & upholstery')
+  await page.getByRole('searchbox').fill('1960s HK bentwood show-wood club chair')
+  await page.reload()
+  await expect(page.locator('dt').first()).toHaveText('Club chair')
+  await expect(sections).toHaveValue('Seating & upholstery')
+  await choose(page, 'Enlarge Round 19 · Living Room')
+  await expect(page.locator('dialog img')).toHaveAttribute('alt', 'Round 19 · Living Room')
+  await page.keyboard.press('Escape')
+  await sections.selectOption('Hong Kong street life')
+  await page.getByRole('searchbox').fill('egg waffle')
+  await expect(page.locator('dt').first()).toHaveText('Egg waffle 雞蛋仔')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
 })
 
 test('AI Process connects the opening prompts, reference sheets and review rounds', async ({ page }) => {
