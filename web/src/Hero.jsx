@@ -39,7 +39,7 @@ export const details = [
   'Watch the diffused red and green light through the pebbled, wired glass at the end of the hall.',
   'Compare the light from the wet street with the narrow band of warm light inside the doorway.',
 ]
-export default function Hero({ archive, active, select, enlarge, blocked, evolve, find }) {
+export default function Hero({ archive, active, select, enlarge, blocked, evolve, find, showProcess }) {
   const step = (d) => select((active + d + 10) % 10)
   useEffect(() => {
     function key(e) {
@@ -113,6 +113,9 @@ export default function Hero({ archive, active, select, enlarge, blocked, evolve
           what still looked artificial. Those observations became the brief for the next round. The aim
           was photographic realism, even when the framing changed.
         </p>
+        <button className="origin" onClick={showProcess}>
+          Read the original prompts <ArrowRight size={16} />
+        </button>
         <div className="grid">
           {[
             [first, 'Build the shot', details[active]],
