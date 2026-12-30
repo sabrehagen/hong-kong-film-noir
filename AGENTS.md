@@ -107,6 +107,11 @@ Every hill-climbing round PR (`Opus-R<N>`) and every PR that adds a binary, vide
 - **Keep existing explanatory sections clean across rounds:** When archiving a new round, update **only** the hero image (keeping its caption to one short plain line like `Frame 540 of 1,800 from the latest round (R<N>), looking out from the doorway of apartment 408.`), the `<picture>` scorecard graphic, the round count, the compact judge score table, and the Watch It release table (if a release was published). Never bolt round-specific metrics onto `"A few decisions shape everything else:"` or other overview bullets.
 - **Put detailed engineering metrics in the right files:** Full round summaries, commit SHAs, audit/gate tables, per-shot notes, and code-level changelogs belong in `docs/HISTORY.md`, `docs/ARCHITECTURE.md`, `docs/prs/`, and the GitHub PR description — never `README.md`.
 
+### 4. Round Archivist & PR Body Authorship (Mandatory)
+
+- **Write every PR body with `GPT-6.3-Astra` on `high`:** When archiving a hill-climbing round (`Opus-R<N>`) or preparing a round pull request, the round Archivist/coordinator MUST delegate drafting the PR body (both the GitHub PR description and its archived copy in `docs/prs/`) — as well as any human-facing `README.md` prose edits — to a **`GPT-6.3-Astra` subagent on `high` reasoning effort** (`providerInstanceId: "codex"`, `model: "gpt-6.3-astra"`, `options: {"reasoningEffort": "high"}`).
+- **Brief Astra High with tone + required assets:** Supply the verified round scores, visual gallery image URLs, and concise bullet facts, and instruct Astra High to write clear, conversational, human-readable prose (no bloated AI jargon walls) while embedding the mandatory `<picture>` scorecard graphic, full Visual Inspection Gallery (all raw GitHub URLs verified `HTTP 200`), judge/Blind A-B summary table, and verification highlights.
+
 ---
 
 ## Repository Skills
