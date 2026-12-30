@@ -10,10 +10,37 @@ D  native "Film Grain" (35 mm Portra 400), which brings its own halation, in pla
 
 Writes .ab_sheet.png (Gold, A, R, B, C, D for Shots 01, 03, 05 and i03; checks/report.py letters it as ab_optics_glare_grain.jpg) and ab_optics.json. Only the result of a comparison
 is used: the film itself is graded by post/grade.py.
+
+Processors only. The compositor and the one-sample renders that drive it need no card, so none is held and no lease either: before it does anything the script starts its Blender
+again (same process, same arguments) with the cards hidden from CUDA and every graphics loader pointed at Mesa's software driver, and at the end it proves that it holds no device.
 """
 import glob, json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import bpy
+
+# the EGL line is the one that counts: with the GLX and LIBGL ones alone a forced graphics context still opens on the NVIDIA card (measured, Blender 5.3.1)
+SOFTWARE = dict(CUDA_VISIBLE_DEVICES="", __EGL_VENDOR_LIBRARY_FILENAMES="/usr/share/glvnd/egl_vendor.d/50_mesa.json", VK_DRIVER_FILES="/usr/share/vulkan/icd.d/lvp_icd.json",
+                __GLX_VENDOR_LIBRARY_NAME="mesa", LIBGL_ALWAYS_SOFTWARE="1", GALLIUM_DRIVER="llvmpipe")
+
+
+def cards():
+    """NVIDIA device files this process has open."""
+    out = set()
+    for f in os.listdir("/proc/self/fd"):
+        try:
+            out.add(os.readlink(f"/proc/self/fd/{f}"))
+        except OSError:                                       # the handle listdir() itself was using
+            pass
+    return sorted(p for p in out if p.startswith("/dev/nvidia"))
+
+
+if any(os.environ.get(k) != v for k, v in SOFTWARE.items()):  # loaders read these once, when they are first used: a fresh image of the program is the only certain way
+    try:
+        os.rmdir(bpy.app.tempdir)                             # an exec skips Blender's own tidying up
+    except OSError:
+        pass
+    sys.stdout.flush()
+    os.execve(bpy.app.binary_path, [bpy.app.binary_path, *sys.argv[1:]], {**{k: v for k, v in os.environ.items() if k != "OCIO"}, **SOFTWARE})      # OCIO: Blender has set it to its own config by now
 import numpy as np
 import OpenImageIO as oiio
 from core.paths import GOLD
@@ -27,7 +54,7 @@ s = bpy.context.scene
 s.render.engine = "CYCLES"
 s.cycles.device, s.cycles.samples = "CPU", 1
 s.camera = bpy.data.objects.new("c", bpy.data.cameras.new("c")); s.collection.objects.link(s.camera)
-s.render.compositor_device = "CPU"                            # Blender still opens a graphics context for it: run this with a card that has room
+s.render.compositor_device = "CPU"
 s.view_settings.view_transform = "Raw"
 s.render.image_settings.file_format, s.render.image_settings.color_depth = "OPEN_EXR", "32"
 lib = f"{bpy.utils.resource_path('LOCAL')}/datafiles/assets/nodes/compositing_nodes_essentials.blend"
@@ -125,7 +152,10 @@ for a, line in enumerate(tiles):
             q = oiio.ImageBufAlgo.resize(q, roi=oiio.ROI(0, W_, 0, H_))
         y0, x0 = BAR + a * (H_ + 6), b * (W_ + 6)
         sheet[y0:y0 + H_, x0:x0 + W_] = np.clip(q.get_pixels(oiio.FLOAT)[:H_, :W_, :3], 0, 1)
+if cards():
+    raise RuntimeError(f"this comparison is to run on the processors alone, but it holds {cards()}")
 G.write(f"{OUT}/.ab_sheet.png", sheet)
 with open(f"{OUT}/ab_optics.json", "w") as h:
     json.dump(dict(frames=rows, exterior_p10=ext, distance_to_gold=err, crimson_ok=ok, closest=best, fog_glow_energy=round(UNIT, 4)), h, indent=1)
 print("[ab] exterior p10", ext, "\n[ab] distance to Gold (texture + halo)", err, "\n[ab] closest:", best)
+print("[ab] on the processors alone: no NVIDIA device open")

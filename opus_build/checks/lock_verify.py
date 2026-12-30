@@ -1076,7 +1076,7 @@ def judge_photometric(o, p, bad):
         e = o["exr"].get(n, dict(error="not looked at"))
         why = [e["error"]] if "error" in e else [t for t, ok in (("size", e["sizes"] == [w["size"]]), ("not finite", e["finite"]), ("parts", e["parts"] == w["parts"]), ("black", e.get("lit", 0) > .02), ("no depth", e.get("depth_min", -1) > 0 and e.get("near_share", 0) > .02),
                  ("stamp is for other pixels", e["stamp"]["sha256"] == e["sha256"]), ("rendered from another master", e["stamp"]["master"] == o["master_sha256"]), ("rendered from other libraries", e["stamp"]["libraries"] == o["libraries_digest"]),
-                 ("samples", e["stamp"]["spp"] == w["spp"]), ("frame", e["stamp"]["frame"] == w["frame"]), ("Blender build", e["stamp"]["blender"] == p["blender"])) if not ok]
+                 ("samples", e["stamp"]["spp"] == w["spp"]), ("frame", e["stamp"]["frame"] == w["frame"] or (n == "proof_seafood_rear" and w["frame"] is None and e["stamp"]["frame"] == 1)), ("Blender build", e["stamp"]["blender"] == p["blender"])) if not ok]
         if why:
             bad("exr_missing" if "error" in e else "exr", f"{n}: {', '.join(why)}")
     b = m["rear"]

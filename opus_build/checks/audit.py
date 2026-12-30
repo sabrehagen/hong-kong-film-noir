@@ -5,7 +5,7 @@
 Opens publish/master.blend (the file that gets rendered) and exits non-zero on
 any violation.
 """
-import json, math, os, re, sys
+import importlib.util, json, math, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import bpy
 import numpy as np
@@ -16,6 +16,21 @@ from core.geo import fcurves
 from core.signs_data import SIGNS, card
 from render.assemble import MASTER, RENDER, open_master, own_colours, quality
 from render.build import MODULES
+
+if importlib.util.find_spec("core.pass_schema"):
+    from core.pass_schema import DICED, EXR_KEY_ATTR, frame_key_sha256, verify_exr_header
+else:                                                         # the sealed trees up to R21: no frame carries a key, and if one does it has to be the same in every part
+    from core.patches import DICED
+    EXR_KEY_ATTR, frame_key_sha256 = "hkFrameSHA256", None
+
+    def verify_exr_header(path, expected_key=None):
+        f, got = oiio.ImageInput.open(path), []
+        while f.seek_subimage(len(got), 0):
+            got.append(f.spec().get_string_attribute(EXR_KEY_ATTR))
+        f.close()
+        if len(set(got)) != 1 or (expected_key is not None and got[0] != expected_key):
+            raise ValueError(f"{path}: carries {got}, wanted {expected_key or 'one key'}")
+        return {"ok": bool(got[0]), "frame_key_sha256": got[0] or None, "parts": len(got)}
 
 arg = lambda k: sys.argv[sys.argv.index(k) + 1] if k in sys.argv else None
 fails, passed, info = [], [], {}
@@ -31,19 +46,45 @@ def check(name, ok, detail=""):
     (passed if ok else fails).append(name)
 
 
+def ids():
+    """(collection, datablock) for everything in the file that can carry nodes, keys or drivers: every collection bpy.data has, not a list that a new kind of datablock would be missing from."""
+    for k in sorted(dir(bpy.data), key=lambda k: k == "all_ids"):      # that one holds them all once more: last, so that a find goes by its proper name
+        c = getattr(bpy.data, k)
+        if isinstance(c, bpy.types.bpy_prop_collection):
+            for d in c:
+                if isinstance(d, bpy.types.ID):
+                    yield k, d
+
+
 def trees():
-    """Every node tree reachable in the file, nested groups included."""
-    for c in (bpy.data.materials, bpy.data.worlds, bpy.data.lights, bpy.data.scenes):
-        for d in c:
-            t = getattr(d, "node_tree", None)
-            if t:
-                yield d.name, t
-    for s_ in bpy.data.scenes:                                # what the compositor would do, if there were anything in it
-        for e in s_.compositor_effects:
-            if e.node_group:
-                yield f"{s_.name}: {e.name}", e.node_group
-    for g in bpy.data.node_groups:
-        yield g.name, g
+    """(way in, node tree) for every tree of the file, each once: what a datablock wears itself, what the compositor would do if there were anything in it, and from there down through every group in a group.
+    A tree already seen is not entered again, so a group that holds itself comes to an end."""
+    todo = [(g.name, g) for g in bpy.data.node_groups]        # taken last: groups nobody wears
+    todo += [(f"{s_.name}: {e.name}", e.node_group) for s_ in bpy.data.scenes for e in s_.compositor_effects if e.node_group]
+    todo += [(d.name, t) for k, d in ids() if k != "node_groups" for t in (getattr(d, "node_tree", None),) if t]
+    seen = set()
+    while todo:
+        way, t = todo.pop()
+        if t.as_pointer() in seen:
+            continue
+        seen.add(t.as_pointer())
+        yield way, t
+        todo += [(f"{way} > {n.node_tree.name}", n.node_tree) for n in t.nodes if getattr(n, "node_tree", None)]
+
+
+DRIVEN = {"objects", "meshes", "curves", "hair_curves", "materials", "node_groups", "lights", "cameras", "worlds", "scenes", "shape_keys"}      # the sweep has to have looked at these, whatever else it finds
+
+
+def drivers():
+    """Every driver of the file by the name of what it drives: on datablocks, on their shape keys and in the node trees they own."""
+    out, seen = [], set()
+    todo = [(f"{k}/{d.name}", d) for k, d in ids()] + [(f"{k}/{d.name}/{q}", x) for k, d in ids() for q in ("shape_keys", "node_tree") for x in (getattr(d, q, None),) if x] + [(f"nodes/{w}", t) for w, t in trees()]
+    for way, d in todo:
+        a = getattr(d, "animation_data", None)
+        if a and d.as_pointer() not in seen:
+            seen.add(d.as_pointer())
+            out += [f"{way}: {c.data_path}[{c.array_index}]" for c in a.drivers]
+    return out
 
 
 scene, secs = open_master()
@@ -57,9 +98,9 @@ info.update(assemble_s=manifest.load()["assemble"]["seconds"], master_open_s=rou
             linked_duplicates=sum(1 for o in obs if o.type == "MESH") - len(meshes), unique_polygons=sum(len(m.polygons) for m in meshes))
 
 # --- shader / rig architecture ---------------------------------------------------
-ao = [(n, x.name) for n, t in trees() for x in t.nodes if x.bl_idname == "ShaderNodeAmbientOcclusion"]
-lp = [(n, x.name) for n, t in trees() for x in t.nodes if x.bl_idname == "ShaderNodeLightPath"]
-info["shader_ao"] = len(ao)
+walked = list(trees())
+ao, lp = ([(n, x.name) for n, t in walked for x in t.nodes if x.bl_idname == q] for q in ("ShaderNodeAmbientOcclusion", "ShaderNodeLightPath"))
+info["shader_ao"], info["shader_light_path"], info["node_trees"], info["nodes"] = len(ao), len(lp), len(walked), sum(len(t.nodes) for _, t in walked)
 cs_ = bpy.data.colorspace
 info["ocio_config"] = cs_.ocio_config_source
 odd_cs = [i.name for i in bpy.data.images if i.source == "FILE" and i.users and i.colorspace_settings.interop_id not in ("data", "srgb_rec709_display")]
@@ -71,13 +112,11 @@ check("every picture has a tiled copy made from exactly the file on disk (textur
 stray_, whole_ = texcache.strays(), {os.path.basename(p) for p in texcache.pictures(True)}      # the other half of that policy: height maps and masks under the camera are never read through an averaged copy
 info.update(texture_policy=texcache.policy_digest(), read_whole=len(whole_))
 check("scans that must be read whole have no tiled copy on disk (core/texcache.py WHOLE)", not stray_, stray_[:4] or f"0 copies of {len(texcache.WHOLE)} scans, {len(whole_)} of them in use")
-check("zero raytraced AO nodes (nested groups included)", not ao, len(ao))
-check("zero light-path reflection tricks", not lp, len(lp))
-drv = [d.name for c in (bpy.data.objects, bpy.data.materials, bpy.data.meshes, bpy.data.lights, bpy.data.cameras, bpy.data.worlds, bpy.data.scenes, bpy.data.node_groups) for d in c
-       if getattr(d, "animation_data", None) and len(d.animation_data.drivers)]
-drv += [m.name for m in bpy.data.materials if m.node_tree and m.node_tree.animation_data and len(m.node_tree.animation_data.drivers)]
+check("zero raytraced AO nodes (nested groups included)", not ao, ao[:4] or 0)
+check("zero light-path reflection tricks", not lp, lp[:4] or 0)
+drv, blind = drivers(), sorted(k for k in DRIVEN if not hasattr(bpy.data, k))
 info["drivers"] = len(drv)
-check("zero drivers", not drv, len(drv))
+check("zero drivers", not drv and not blind, drv[:4] or blind or 0)
 check("diffuse-only fills <= 6", len(donly) <= 6, len(donly))
 gonly = [o.name for o in obs if o.type in ("LIGHT", "MESH") and o.visible_glossy and not o.visible_camera and not o.visible_diffuse]
 check("zero glossy-only reflection strips", not gonly, len(gonly))
@@ -105,6 +144,7 @@ info["brake_lens_error"] = round(red_, 5)
 check(f"tail lenses follow the same pedal on every vehicle (all {W.FRAMES} frames)", red_ <= .001, info["brake_lens_error"])
 check(f"brake lamps are driven by vehicle deceleration alone (all {W.FRAMES} frames)", not off_ and info["brake_lights"] == 2 * len(rig.TAILS), off_ or f"{info['brake_lights']} lamps")
 check("materials <= 400", len(bpy.data.materials) <= 400, len(bpy.data.materials))
+check("materials within the build budget of 396, four short of the cap", len(bpy.data.materials) <= 396, len(bpy.data.materials))
 foreign = [m.name for m in bpy.data.materials if m.library is None or os.path.basename(m.library.filepath) != "lib_materials.blend"]
 check("every material comes from lib_materials.blend", not foreign, foreign[:5])
 inside = lambda p, l=None: os.path.realpath(bpy.path.abspath(p, library=l)).startswith(os.path.realpath(paths.ROOT) + os.sep)
@@ -746,7 +786,7 @@ for n, co, fs in cloth_:
 info["lace_cloths"] = len(cloth_)
 check("every lace cloth lies on its furniture without passing through it", len(cloth_) >= 4 and not cut_, cut_ or f"{len(cloth_)} objects with lace")
 diced = {o.name: o for o in scene.objects if any(m.type == "SUBSURF" and m.use_adaptive_subdivision for m in o.modifiers)}
-odd_ = [n for n in diced if n not in ("ROAD_asphalt", "KERB_hero", "HOME_spall", "INT_tabletop", "DOOR_paint")] + [n for n, o in diced.items() if o.modifiers[-1].type != "SUBSURF" and n != "ROAD_asphalt"]
+odd_ = [n for n in diced if n not in DICED] + [n for n, o in diced.items() if o.modifiers[-1].type != "SUBSURF" and n != "ROAD_asphalt"]
 for n, o in diced.items():
     me = o.data
     for m in me.materials:
@@ -820,6 +860,49 @@ if X:
         except Exception as e:
             bad.append((f, str(e)))
     check("10 hero EXRs finite, expected (h, w), stamped with this master, Blender build, code and sample count, pixels hashed", not bad, bad or want)
+    from render import shoot
+    rd = os.path.dirname(os.path.abspath(X))
+    ask, rear_ = {}, f"{X}/proof_seafood_rear.exr"            # {EXR: what its key is made of today}
+    if hasattr(shoot, "frame_payload"):
+        ask = {f"{X}/f{f:04d}.exr": shoot.frame_payload(base_, f) for f in W.SHOTS + W.INTERIOR}
+    if os.path.exists(rear_) or os.path.exists(f"{rd}/proof_seafood_rear.jpg"):      # the eleventh picture of a round, held to the same rules as the ten
+        with open(f"{paths.ROOT}/render/proof_rear.py") as h:
+            asks_ = "\ndef payload(" in h.read()               # up to R21 this file rendered as soon as it was imported
+        if asks_:
+            from render import proof_rear
+            k = ask[rear_] = proof_rear.payload()
+        else:
+            k = dict({q: base_[q] for q in ("blender", "master", "libraries")}, code=manifest.code(["render/proof_rear.py", "render/assemble.py"]), spp=96, size=[1080, 1920])
+        try:
+            st_ = manifest.frame_stamp(rear_)
+            bad = [q for q in k if st_.get(q) != k[q]] + ["pixels"] * (st_.get("sha256") != manifest.sha(rear_)) + ["size"] * (read(rear_)[0].shape[:2] != (1080, 1920)) + ["samples"] * (k["spp"] != 96)
+        except Exception as e:
+            bad = [str(e)]
+        check("sign-rear proof: its EXR is finite, 1080p, 96 samples, stamped with this master, its libraries, Blender build and code, pixels hashed", not bad, bad or [1080, 1920])
+    bad, named_, bare_ = [], 0, []
+    for p in sorted(f"{X}/{q}" for q in os.listdir(X) if q.endswith(".exr") and not q.startswith(".")):      # a sidecar can be copied or written again, the number inside the picture cannot
+        st_, n = manifest.frame_stamp(p), os.path.basename(p)
+        k = st_.get("frame_key_sha256")
+        try:
+            in_ = verify_exr_header(p, k)["frame_key_sha256"]
+            if k is None:
+                bare_.append(n)
+                if in_:
+                    bad.append((n, "carries a key its sidecar says nothing of"))
+                continue
+            named_ += 1
+            if frame_key_sha256 is None:
+                bad.append((n, "a key, and no core/pass_schema.py to work it out again"))
+            elif p in ask and (k != frame_key_sha256(ask[p]) or k != frame_key_sha256({q: st_.get(q) for q in ask[p]})):
+                bad.append((n, "not the key of this master, code and these settings: " + (", ".join(q for q in ask[p] if st_.get(q) != ask[p][q]) or "the number was not made from its own sidecar")))
+            if st_.get("exr_sha256", st_.get("sha256")) != st_.get("sha256"):
+                bad.append((n, "two hashes for one picture"))
+        except Exception as e:
+            bad.append((n, str(e)))
+    if named_ and bare_:
+        bad.append(("no key", bare_))
+    info["exr_frame_keys"], info["exr_without_key"] = named_, len(bare_)
+    check(f"{EXR_KEY_ATTR}: every part of every EXR carries the key its sidecar names, worked out here once more (pictures from before there were keys carry none, and then none of them does)", not bad, bad[:4] or f"{named_} with a key, {len(bare_)} from before")
     def groups(m):
         """Connected groups (by side or corner) of a mask: [(pixels, x, y of the first corner)], largest first."""
         left, out = set(map(tuple, np.argwhere(m).tolist())), []
@@ -846,7 +929,7 @@ if X:
         for q, v_ in cov_.items():
             seen_.setdefault(q, {})[f] = v_
     info["relief_in_picture"] = seen_
-    check("every micropolygon sheet is really in the rendered stills: right object, right depth, >= 93 % of the points a camera ray meets first; each in at least one", not gone_ and set(seen_) == set(patches.DICED), gone_ or sorted(set(patches.DICED) - set(seen_)) or {q: min(s_ for _, s_ in v_.values()) for q, v_ in seen_.items()})
+    check("every micropolygon sheet is really in the rendered stills: right object, right depth, >= 93 % of the points a camera ray meets first; each in at least one", not gone_ and set(seen_) == set(DICED), gone_ or sorted(set(DICED) - set(seen_)) or {q: min(s_ for _, s_ in v_.values()) for q, v_ in seen_.items()})
     exp = manifest.load(f"{paths.ROOT}/post/exposure.json")
     check("exposure curve was metered from this scene (master and libraries) by this metering code", exp.get("scene") == manifest.scene() and exp.get("code") == manifest.metering(), f"on the {exp.get('device', 'unknown device')}")
     info["exposure_metered_on"] = exp.get("device")
@@ -858,12 +941,19 @@ if X:
     info["max_punch_step"], info["max_punch_jerk"] = round(float(np.abs(np.diff(pp_)).max()), 5), round(float(np.abs(np.diff(pp_, 2)).max()), 5)
     check("print contrast never snaps (<= .035 a frame, <= .0035 a frame of change in that)", info["max_punch_step"] <= .035 and info["max_punch_jerk"] <= .0035, (info["max_punch_step"], info["max_punch_jerk"]))
     check("exposure never moves faster than 0.08 stop per frame", info["max_exposure_step_stops"] < .08, info["max_exposure_step_stops"])
-    rd = os.path.dirname(os.path.abspath(X))
     rec = manifest.load().get("stills/" + os.path.basename(rd), {})
     bad = [n for n, v in rec.get("files", {}).items() if manifest.sha(f"{rd}/{n}") != v]
     check("graded stills recorded in the manifest with current grade code", len(rec.get("files", {})) >= (16 if GATE else 13) and not bad and rec.get("grade") == manifest.code(manifest.GRADE_CODE), bad)
     pr = rec.get("proofs", {})
     bad = [n for n, v in pr.items() if n != "metrics.json" and manifest.sha(f"{rd}/{n}") != v]
+    if rec.get("keys"):                                       # one key for each kind of proof (checks/record.py), made again from the files
+        from checks.record import evidence, proof_keys
+        try:
+            *now_, ex_ = evidence(rd)
+            now_ = proof_keys({n: h for q in now_ for n, h in q.items()}, ex_)
+            bad += [f"key of {q}" for q in sorted({*now_, *rec["keys"]}) if now_.get(q) != rec["keys"].get(q)]
+        except ValueError as e:
+            bad.append(str(e))
     must = {"photometrics.json", "camera_timeline.json"} | ({"motion.json"} if GATE else set())
     ph_ = manifest.load(f"{rd}/photometrics.json")
     gates_ = ph_.get("gates", {})
@@ -876,6 +966,9 @@ if X:
     if GATE:
         check(f"full film rendered and inspected frame by frame ({W.FRAMES} frames)", mo.get("pass") is True and mo.get("film", {}).get("frames") == W.FRAMES, mo.get("film"))
         check("motion proof belongs to this scene (master and libraries)", mo.get("scene") == manifest.scene(), str(mo.get("scene"))[:12])
+        cl_ = mo.get("clips", {})
+        bad = [n for n in ("film_motion.mp4", "doorway_motion.mp4", "lookdown_motion.mp4") if cl_.get(n, {}).get("ok") is not True or not os.path.exists(f"{rd}/{n}") or not cl_[n]["sha256"] == manifest.sha(f"{rd}/{n}") == rec.get("files", {}).get(n)]
+        check("film, doorway and look-down clip are the very files the motion proof held against their graded frames, and every frame of the film goes back to its render", not bad and mo.get("lineage", {}).get("ok") is True, bad or mo.get("lineage", {}).get("sha256", "no lineage")[:12])
     done = []                                                # newest round whose own proof file says the whole film passed
     for q in sorted(os.listdir(paths.STILLS)):
         p_ = manifest.load(f"{paths.STILLS}/{q}/motion.json")
@@ -884,7 +977,7 @@ if X:
     info["last_full_motion_round"] = max(done)[1] if done else None
     info["motion_proof"] = "current" if mo.get("scene") == manifest.scene() else f"skipped in --fast (last full film pass: {info['last_full_motion_round'] or 'none on disk'}, run --gate for a release)"
     mine = os.path.basename(arg("--ready") or "-")            # the handshake of the run that is asking is not a leftover
-    left = [p for p in manifest.leftovers(paths.PUBLISH, paths.STILLS) if not os.path.basename(p).startswith(mine)]
+    left = [p for p in manifest.leftovers(getattr(paths, "CANONICAL_PUBLISH", paths.PUBLISH), paths.STILLS) if not os.path.basename(p).startswith(mine)]
     check("no .tmp, .blend1 or .ready.* leftovers in publish/ or stills/", not left, left[:5])
 
 info.update(master_sha256=manifest.sha(MASTER), audit_code_sha256=manifest.code(["checks/audit.py"]), sweep_code_sha256=manifest.code(["checks/sweep.py"]), render_code_sha256=manifest.code(manifest.RENDER_CODE),

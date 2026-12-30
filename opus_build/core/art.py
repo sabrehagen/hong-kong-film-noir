@@ -3,7 +3,7 @@
 Writes assets/tex/*.png and assets/tex/signs.json. Deterministic: every sign
 seeds its own weathering from its id.
 """
-import json, os, sys, zlib
+import concurrent.futures as cf, json, os, sys, zlib
 import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
@@ -16,11 +16,34 @@ MISSING = {"brush": set("喱錶咖雞")}
 SS = 2
 
 
-def put(im, path):
+_pool, _jobs = None, {}                                       # open only while this file paints (see the end); _jobs is {path: its encoder}
+
+
+def encode(im, path):
     """Write artwork atomically: an interrupted run can never leave half a PNG."""
     tmp = f"{path}.{os.getpid()}.tmp"
-    im.save(tmp, format="PNG", optimize=True)
-    os.replace(tmp, path)
+    try:
+        im.save(tmp, format="PNG", optimize=True)
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+
+
+def put(im, path):
+    """Save a picture. zlib is nine tenths of this stage and runs outside the interpreter lock, so while the pool is open the encoding goes to a thread, with a
+    copy of the picture as it is now: same encoder, same settings, same bytes. Without a pool (core/art_home.py) the file is there when put() returns."""
+    if _pool is None:
+        return encode(im, path)
+    landed(path)                                              # the same name twice: the later picture wins, as it would in a row
+    _jobs[path] = _pool.submit(encode, im.copy(), path)
+
+
+def landed(*names):
+    """Wait until these pictures (all of them, if none is named) are on disk; an encoder that failed raises here."""
+    for p in names or list(_jobs):
+        if p in _jobs:
+            _jobs[p].result()
 
 
 def noise(h, w, cells, rng, octaves=4, ay=1.0):
@@ -332,17 +355,30 @@ def extras():
     put(Image.fromarray(np.clip(im, 0, 255).astype(np.uint8)), f"{TEX}/curtain.png")
 
 
-if __name__ == "__main__":
-    os.makedirs(TEX, exist_ok=True)
-    meta = {k: make(k, v) for k, v in SIGNS.items()}
-    extras()
+def main():
     from core.signs_data import CARDS, CARD_SHEET, card
+    os.makedirs(TEX, exist_ok=True)
+    names = [n for q in CARDS for n in q]
+    meta = {n: make(n, SIGNS[n]) for n in names}              # every sign seeds itself from its name, so the order is free: the cards go first, because their sheet takes one encoder 11 s, as long as all the rest takes sixteen
     sheet = Image.new("RGBA", CARD_SHEET, (0, 0, 0, 0))
-    for n in (n for q in CARDS for n in q):
+    landed(*(f"{TEX}/sign_{n}.png" for n in names))           # the sheet is pasted from the finished files
+    for n in names:
         u0, v0, u1, v1 = card(n)
         x0, y0, x1, y1 = round(u0 * CARD_SHEET[0]), round((1 - v1) * CARD_SHEET[1]), round(u1 * CARD_SHEET[0]), round((1 - v0) * CARD_SHEET[1])
         sheet.paste(Image.open(f"{TEX}/sign_{n}.png").convert("RGBA").resize((x1 - x0, y1 - y0), Image.LANCZOS), (x0, y0))
     put(sheet, f"{TEX}/sign_cards.png")
+    meta.update({k: make(k, v) for k, v in SIGNS.items() if k not in meta})
+    extras()
+    landed()                                                  # signs.json goes last: it never describes a picture that is not there
+    meta = {k: meta[k] for k in SIGNS}
     json.dump(meta, open(f"{TEX}/signs.json.tmp", "w"), separators=(",", ":"))
     os.replace(f"{TEX}/signs.json.tmp", f"{TEX}/signs.json")
     print("signs", len(meta), "tubes", sum(len(m["tubes"]) for m in meta.values()))
+
+
+if __name__ == "__main__":
+    _pool = cf.ThreadPoolExecutor(min(16, os.cpu_count() or 8))
+    try:
+        main()
+    finally:                                                  # a sign that cannot be painted stops the rest of the queue
+        _pool.shutdown(cancel_futures=True)
