@@ -16,6 +16,7 @@ Open the local URL printed by Vite. Use **Explore evolution** on any of the ten 
 - Press Play to advance through the available rounds. Each comparison has its own URL. Interior coverage starts at Round 03.
 - Open either production note for the round journal, camera views, tests and related side quests. The early Hong Kong and Neon contact sheets are in **Before the first round**.
 - The screening room pairs the silent full-length proofs with the approved Stern 2 stereo mix in the browser. The shorter studies stay silent. The **Audio** tab includes alternate mixes, auditions and field recordings.
+- Open **Glossary** to browse by subject or search for a word, an alternate spelling or a detail you remember. Try `belt line`, `plum branch` or `diagonal weave`. Select the image control in a section to inspect the Round 19 still at full size. The URL preserves the search and section.
 
 ## Sources and output
 
@@ -25,6 +26,7 @@ The [media indexer](media.mjs) stages files under `web/public/media` when you ru
 - Local production files in `opus_build/stills` add native frames, the Round 15 diagnostic pass, CPU previews and motion tests. FFmpeg on PATH extracts matching Round 20 frames from the 480p proof at commit `056b98e`. The later taxi revisions are outside this proof.
 - Local files in `audio` add the finished mixes, audition exports and field recordings. The reference voice and raw audition subdirectories are excluded.
 - The [round text](src/story.js) draws on the [history](../docs/HISTORY.md), [production reports](../docs/prs), render metrics and local production notes. Rounds 15 and 20 have no final panel scores. The Round 08 numbers use the calibrated review.
+- The [glossary](src/terms.js) covers production vocabulary from early studies through the Round 22 revisions. The Round 19 stills illustrate the locations and subjects. Some terms describe earlier tests or later refinements. Entries contain a term, a definition and optional search aliases.
 
 `npm run build` creates a static site in `web/dist`. Use `npm run preview` to serve it. The full local output contains production audio and video. For a smaller build limited to the checked-in documentation media, run `ARCHIVE_DOCS_ONLY=1 npm run build`. Run `npm run media` again to restore the local media index.
 
