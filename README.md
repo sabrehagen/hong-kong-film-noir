@@ -2,17 +2,17 @@
 
 A 60-second first-person film of a rainy night in Mong Kok, built entirely from Python scripts and rendered in Blender Cycles. There is no camera footage, no AI video model, and nothing was edited by hand in the Blender interface.
 
-<img src="docs/rounds/opus-r21/f0540_dev.jpg" alt="A wet Mong Kok street at night seen from the permanent doorway of apartment 408: a red taxi with wheel-arch wrap-around bumpers and a photorealistic seated driver gripping the steering wheel, a red and emerald-green neon seafood restaurant sign, lit dispensary shelves, hawker stalls and people in wet translucent rain capes" width="880">
+<img src="docs/rounds/opus-r22/f0540_dev.jpg" alt="A wet Mong Kok street at night seen from the permanent doorway of apartment 408: a red Crown Comfort taxi with a raised bonnet, chrome grille, fender mirrors and a seated driver, a red and emerald-green neon seafood restaurant sign, lit dispensary shelves, hawker stalls and people in wet translucent rain capes" width="880">
 
-<sub>Frame 540 of 1,800 from the latest round (Opus-R21, <code>d089e55</code>, Blender 5.3.1 — audit clean: 99/99 checks, 24/24 gates, 0 flown set pieces / 2,408 static architecture objects, <code>--fast</code> owner-directed; last 1,800-frame motion proof @ R20 <code>056b98e</code>, 0 P0s across all 3 labs), looking out from the permanent single-door entrance of apartment 408.</sub>
+<sub>Frame 540 of 1,800 from the latest round (Opus-R22, <code>1bca7ce</code>, Blender 5.3.1 — audit clean: 102/102 checks, 24/24 gates, 8/8 executable owner locks, 0 flown set pieces / 2,411 static architecture objects, <code>--fast</code> owner-directed; last 1,800-frame motion proof @ R20 <code>056b98e</code>, 0 P0s across all 3 labs), looking out from the permanent single-door entrance of apartment 408.</sub>
 
 A private detective gets up from his armchair in an old Kowloon flat, walks down the hall and opens the door onto a wet neon street full of red taxis, hawker stalls and umbrellas. He looks down at his boots, up at the signs, and goes back inside. It is one unbroken shot through his eyes.
 
-The project is also an experiment in how far AI models can push a 3D scene when they work in a loop. One model writes the code, three others judge the renders, and what they find becomes the brief for the next round. The current codebase has been through 22 rounds so far, R0 to R21.
+The project is also an experiment in how far AI models can push a 3D scene when they work in a loop. One model writes the code, three others judge the renders, and what they find becomes the brief for the next round. The current codebase has been through 23 rounds so far, R0 to R22.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/scorecard_r21-dark.png">
-  <img src="docs/diagrams/scorecard_r21-light.png" alt="Opus-R21 calibrated 3-family judge scorecard: 9.10 visual (+0.00 vs R20; new all-time Exterior high of 9.15 with all 6/6 exterior shots improved and Shot 03 at 9.26 all-time high; Interior #408 9.02 with 9/10 shots >= 9.00), 9.59 technical (−0.01, PASS >= 9.50), unanimous 3/3 Hero Taxi Driver lookdev sign-off at 9.43 folded in, 99/99 automated audit checks (2,408 static architecture objects, 0 flown set pieces, 0 P0s across all 3 labs, 9/9 locks PASS), 24/24 photometric gates, 387/400 materials, R8 to R21 trajectory, and per-shot breakdown across all 10 shots" width="840">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/scorecard_r22-dark.png">
+  <img src="docs/diagrams/scorecard_r22-light.png" alt="Opus-R22 calibrated 3-family XHigh judge scorecard: 9.16 visual (+0.06 vs R21, new all-time high; Exterior 9.20, Interior #408 9.12, all 10 shots improved and at or above 9.04), 9.66 technical (+0.07, PASS, all three judges individually at or above 9.50), 29 wins, 0 ties and 1 loss (96.7%) in the blind A/B against R21, 102/102 automated audit checks, 24/24 photometric gates, 8/8 executable owner locks, 0 P0s across all 3 labs, R8 to R22 trajectory, and per-shot breakdown across all 10 shots" width="840">
 </picture>
 
 **Jump to:** [Watch it](#watch-it) · [What it is](#what-it-is) · [How it got better](#how-it-got-better) · [How it works](#how-it-works) · [How a round is judged](#how-a-round-is-judged) · [Run it yourself](#run-it-yourself) · [More detail](#more-detail)
@@ -39,8 +39,8 @@ The latest full 1,800-frame Cycles motion proof ([`v0.11-opus-r20-motion-gate`](
 
 - **The film:** 60 seconds, 1,800 frames at 30 fps, 1920×1080, with a stereo street soundscape and a detective voiceover.
 - **The renderer:** Blender 5.3.1 Cycles on two RTX 4090s. Rounds before R11 used Blender 5.2.6 LTS.
-- **The code:** 54 Python files and 4 shell scripts, about 18,500 lines, all in [`opus_build/`](opus_build/). The soundtrack builder is one more file in [`audio/`](audio/).
-- **The scene at R21:** 3,335 objects (`2,408` static architecture objects, `0` flown set pieces), 387 materials, 62 lights (`6` diffuse-only), 129 pedestrians, 47 vehicles and 35 umbrellas.
+- **The code:** 58 Python files and 4 shell scripts, about 24,400 lines, all in [`opus_build/`](opus_build/). The soundtrack builder is one more file in [`audio/`](audio/).
+- **The scene at R22:** 3,342 objects (`2,411` static architecture objects, `0` flown set pieces), 389 materials, 64 lights (`6` diffuse-only), 129 pedestrians, 47 vehicles and 35 umbrellas.
 - **The assets:** CC0 scans and models from Poly Haven, ambientCG, MakeHuman and the Cleveland Museum of Art, downloaded by a script and pinned by checksum.
 
 The idea comes from the [`backyard-pov`](https://github.com/RezAIT00/agent-demos/tree/main/prompts/backyard-pov) prompt in RezAIT00's agent-demos, which walks a man through his own house and garden. This is the same single-take idea moved to Hong Kong at night.
@@ -56,17 +56,17 @@ Every round has to keep four things true. The original team contract is in [CONT
 
 ## How it got better
 
-Each round is rendered from the same camera positions, so the rounds can be stacked into a flipbook. This is the doorway shot from R0 to R21:
+Each round is rendered from the same camera positions, so the rounds can be stacked into a flipbook. This is the doorway shot from R0 to R22:
 
-<img src="docs/diagrams/evolution_01_doorway_reveal.gif" alt="Animation stepping through the doorway shot from round R0 to round R21" width="880">
+<img src="docs/diagrams/evolution_01_doorway_reveal.gif" alt="Animation stepping through the doorway shot from round R0 to round R22" width="880">
 
-And the street corridor and hawker stalls shot from R0 to R21:
+And the street corridor and hawker stalls shot from R0 to R22:
 
-<img src="docs/diagrams/evolution_05_street_corridor.gif" alt="Animation stepping through the street corridor and hawker stalls shot from round R0 to round R21" width="880">
+<img src="docs/diagrams/evolution_05_street_corridor.gif" alt="Animation stepping through the street corridor and hawker stalls shot from round R0 to round R22" width="880">
 
-| `Opus-R21` Exterior Contact Sheet (6 Hero Shots — New `9.15` High) | `Opus-R21` Apartment `#408` Interior Contact Sheet (4 Hero Shots) |
+| `Opus-R22` Exterior Contact Sheet (6 Hero Shots — New `9.20` High) | `Opus-R22` Apartment `#408` Interior Contact Sheet (4 Hero Shots — New `9.12` High) |
 | :---: | :---: |
-| <img src="docs/rounds/opus-r21/contact_sheet.jpg" alt="Opus-R21 exterior contact sheet showing six 1080p Mong Kok shots" width="430"> | <img src="docs/rounds/opus-r21/interior_contact_sheet.jpg" alt="Opus-R21 interior contact sheet showing four 1080p Apartment 408 shots" width="430"> |
+| <img src="docs/rounds/opus-r22/contact_sheet.jpg" alt="Opus-R22 exterior contact sheet showing six 1080p Mong Kok shots" width="430"> | <img src="docs/rounds/opus-r22/interior_contact_sheet.jpg" alt="Opus-R22 interior contact sheet showing four 1080p Apartment 408 shots" width="430"> |
 
 More animations, reference-against-build comparisons and 1:1 crops are in the [gallery](docs/GALLERY.md).
 
@@ -74,21 +74,25 @@ Every round is scored out of 10 on two things: how real the frames look, and how
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/scores-dark.svg">
-  <img src="docs/diagrams/scores-light.svg" alt="Line chart of visual and technical scores by round. Both rise until R8, drop when the same build is re-scored by stricter judges, then climb to 9.10 visual (new 9.15 exterior high) and 9.59 technical at R21. The release gate is 9.50." width="880">
+  <img src="docs/diagrams/scores-light.svg" alt="Line chart of visual and technical scores by round. Both rise until R8, drop when the same build is re-scored by stricter judges, then climb to 9.16 visual and 9.66 technical at R22, both new highs for the stricter panel. The release gate is 9.50." width="880">
 </picture>
 
 The drop in the middle is not a worse build. After R8 the same commit was scored again by the same three model families running at their highest reasoning setting, and they were much harder on it. See [the judging section](#how-a-round-is-judged). The dip at R4 has a similar cause: that round introduced a stricter rubric that caps a shot's score by how it holds up at 100% zoom.
 
-As of **Opus-R21** (`d089e55`, Blender `5.3.1 6dba84d904e6`, `--fast` owner-directed, **`AUDIT CLEAN: 99/99 checks, 24/24 photometric gates`**, **`0` flown set pieces / `2,408` static architecture objects** verified across `1,800` frames, **`387/400` materials**, **`3,335` objects**, **`62` lights / `6` diffuse-only**, **`exposure_metered_on = CPU`**, **`0` undeclared blast tiles**, **`driver_hands_on_wheel = 2`**), **all 6 of 6 exterior shots improved to a new all-time Exterior mean high of `9.15`** (`+0.03` vs R20 `9.12`) — led by **Shot 03 at `9.26` (`+0.05`, new all-time high shot)**, **Shot 05 at `9.20` (`+0.05`, `f1150_hot = 32.2% / 16` vs Gold `31.1% / 16`)**, **Shot 01 at `9.19` (`+0.05`)**, and a **unanimous `3–0` blind A/B sweep on Shot 04 (`9.15`)** — while **Combined Visual held at `9.10`** (`9.101`, `+0.00` vs R20 `9.10`, `9/10` shots `≥ 9.00`, HOLD — `--fast` for R22) and **Axis B Technical cleared the `≥ 9.50` bar at `9.59`** (`−0.01` vs R20 `9.60`, with the sole remaining dip from a 45-vs-70 footstep fallback mismatch in `audio/build_noir_audio.py`). Prior to fold-in, the dedicated **Hero Taxi Driver Lookdev Pass 2** earned a unanimous **3-for-3 `SIGN-OFF FOR OPUS-R21 FOLD-IN` at `9.43 / 10`** (`0.8 W` cabin: Astra `9.56`, Opus `9.10`, Neon `9.64`; `0 P0 / 0 P1`) with ten-and-two steering-wheel grip, rooted native Hair Curves (`7.4 mm`), and realistic cloth/skin shading, joined by Cut 7 continuous walking kinematics + relaxed splayed seated POV knees, Reebok ZigTech hourglass-last chunky-lug boots (`Shot 02` `+0.04` to `9.10`), `TX3` double-pass traffic & clumped alley crowds, deeper gooseneck skirt + stepped architrave + `THRESH` puddles (`Shot 06` `+0.03` to `9.03`), and connected hand-brushed plum-bough wallpaper with `trim_edge` corner grime. **Interior `#408` scored `9.02`** (`−0.03` vs R20 `9.05`, with `i02` `9.09`, `i04` `9.01`, `i01` `9.00`, and `i03` `8.99`), isolating the remaining non-motion R22 interior recovery targets (`i04` grade timing, calmer wallpaper ground/seams, and `i03` axial door & `foyer_tile` sharpness) while preserving Cut 7's locked cinema motion blur (Lock #9) and the 6/6 exterior breakthrough.
+As of **Opus-R22** (`1bca7ce`, Blender `5.3.1 6dba84d904e6`, `--fast` owner-directed), **Combined Visual is `9.16`** (`9.164`, `+0.06` vs R21 `9.10`, a new all-time high; Exterior `9.20`, Interior `#408` `9.12`) and **Axis B Technical is `9.66`** (`+0.07`, PASS), with all three judges individually at or above `9.50` on the technical axis for the first time. All ten shots improved and all ten are at or above `9.04`. The living room (`i01`) made the largest jump, `+0.17` to `9.17`, and **Shot 03 reached `9.31`**, including the first `9.50` any judge on this panel has given a shot. In a blind, order-swapped comparison against R21, the new round won **29 of 30 votes** (`29–0–1` win–tie–loss) and took every shot.
 
-| Blind Judge (Calibrated Top Tier) | Visual (`Δ` vs R20) | Technical (`Δ` vs R20) | Strict VHC · Findings |
+The visible changes are the owner's own notes from looking at the frames: a properly shaped Crown Comfort front end with fender mirrors on rubber boots, a compact 1960s bentwood armchair with a corduroy pillow, larger trail boots in a wider stance, and red channel letters that stand off a dark wet board and cast separate shadows. Underneath, eight of the ten owner locks are now executable checks, every EXR carries the hash of the settings it was rendered from, and the soundtrack's built-in fallback is bit-identical to the exported timeline.
+
+Visual is still under the `9.50` bar, so the round is a HOLD and the 1,800-frame `--gate` proof was not run. The top target for R23 is agreed by all three judges and the owner: the Shot 02 trousers need crisper folds and weave to read as canvas.
+
+| Blind Judge (All at XHigh) | Visual (`Δ` vs R21) | Technical (`Δ` vs R21) | Strict VHC v2.0 · Findings |
 | :--- | :---: | :---: | :---: |
-| **Judge #1 (`GPT-6.3-Astra high`)** | **9.27** (`9.270`, `+0.04`) | **9.46** (`−0.03`) | `7.83` · `0 P0 / 18 P1 / 11 P2` |
-| **Judge #2 (`Claude Opus 5.6 XHigh`)** | **8.79** (`8.787`, `+0.01`) | **9.47** (`−0.01`) | `8.02` · `0 P0 / 18 P1 / 27 P2` |
-| **Judge #3 (`Gemini Neon XHigh`)** | **9.25** (`9.245`, `−0.03`) | **9.83** (`−0.01`) | `8.36` · `0 P0 / 24 P1 / 22 P2` |
-| **3-Family Panel Mean** | **9.10 (`+0.00`; Ext `9.15`↑)** | **9.59 (`−0.01`, PASS)** | **`8.07` · `0/0/0 P0` · 9/9 Locks** |
+| **Judge #1 (`GPT-6.3-Astra XHigh`)** | **9.34** (`9.335`, `+0.07`) | **9.55** (`+0.09`, PASS) | `8.62` · `0 P0 / 6 P1 / 13 P2` |
+| **Judge #2 (`Claude Opus 5.6 XHigh`)** | **8.83** (`8.833`, `+0.05`) | **9.52** (`+0.05`, PASS) | `8.68` · `0 P0 / 10 P1 / 22 P2` |
+| **Judge #3 (`Gemini Neon XHigh`)** | **9.33** (`9.325`, `+0.08`) | **9.90** (`+0.07`, PASS) | `9.22` · `0 P0 / 5 P1 / 25 P2` |
+| **3-Family Panel Mean** | **9.16 (`+0.06`; Ext `9.20`, Int `9.12`)** | **9.66 (`+0.07`, PASS)** | **`8.84` · `0/0/0 P0` · 10 Locks** |
 
-<sub><strong>Per-shot 3-judge means (R21 — 6/6 exterior shots improved to new 9.15 high, 9/10 shots ≥ 9.00):</strong> Shot 03 (Overhead Neon Canopy) 9.26 (+0.05, new all-time high shot) · Shot 05 (Street Corridor &amp; Hawker Stalls) 9.20 (+0.05) · Shot 01 (Doorway Reveal) 9.19 (+0.05) · Shot 04 (Street Panorama) 9.15 (+0.01, 3–0 A/B sweep) · Shot 02 (Pavement &amp; Boots Look-Down) 9.10 (+0.04) · i02 (Apartment #408 Kitchenette) 9.09 (−0.03) · Shot 06 (Apartment #408 Lookback) 9.03 (+0.03) · i04 (Apartment #408 Doorway Threshold) 9.01 (−0.07) · i01 (Apartment #408 Living Room) 9.00 (−0.01) · i03 (Apartment #408 Hallway) 8.99 (−0.03). <strong>Hero Taxi Driver Lookdev Pass 2 (pre-fold-in):</strong> unanimous 3/3 sign-off at 9.43 (Astra 9.56, Opus 9.10, Neon 9.64; 0 P0 / 0 P1).</sub>
+<sub><strong>Per-shot 3-judge means (R22 — 10/10 shots improved, 10/10 ≥ 9.04):</strong> Shot 03 (Overhead Neon Canopy) 9.31 (+0.05, all-time high shot) · Shot 01 (Doorway Reveal) 9.25 (+0.06) · Shot 05 (Street Corridor &amp; Hawker Stalls) 9.23 (+0.03) · Shot 04 (Street Panorama) 9.22 (+0.07) · i01 (Apartment #408 Living Room) 9.17 (+0.17) · i02 (Apartment #408 Kitchenette) 9.14 (+0.05) · Shot 02 (Pavement &amp; Boots Look-Down) 9.12 (+0.02) · i04 (Apartment #408 Doorway Threshold) 9.12 (+0.11) · Shot 06 (Apartment #408 Lookback) 9.05 (+0.02) · i03 (Apartment #408 Hallway) 9.04 (+0.05). <strong>Reading the deltas:</strong> Judge #1 scored R21 at <code>high</code> and R22 at <code>XHigh</code>, so its change is not a pure like-for-like. Strict VHC v2.0 is a new rubric version and is not comparable with R21's 8.07.</sub>
 
 ## How it works
 
@@ -101,10 +105,11 @@ One command, [`opus_build/render/final.sh`](opus_build/render/final.sh), runs th
 
 A few decisions shape everything else:
 
-- **The scene is split into libraries.** Materials (`387/400`) live in one `.blend` file and each part of the street (the permanent static `#408` flat with `0` flown set pieces across `2,408` static architecture objects, the road, the far shops, the taxis, the people, the rain) lives in its own. Twelve headless Blender workers (`BUILD_WORKERS=12`) build them concurrently, and the master scene just links them together (`5.80 s`).
-- **Metering and audit run alongside the GPU render.** While the GPUs render ten hero stills (`768 spp` indoors / `256 spp` exteriors, using a hybrid tiled `.tx` texture cache with `policy_digest()` provenance across every still) and the sign-rear proof, the CPUs run overlapped exposure metering (`exposure_metered_on = CPU`, 1s early-abort watch + `render/shoot.py` hashed in `manifest.metering()` + trap cleanup) and 99 checks (including hardened Lock #8 `flown()` verification across all `2,408` static architecture objects, driver hair/wheel-grip provenance, and `patches.py` `cos > 0.06` grazing relief coverage) with a 24-slice (`AUDIT_WORKERS=24`) collision sweep across all 1,800 frames: no flown set pieces, no faked ambient occlusion, no overlapping faces, no stray `.tx` copies of whole-read scans, no cars or pedestrians passing through each other, no hands in view.
-- **Pictures are checked with numbers too.** 24 pinned photometric gates compare measured values in the renders, such as how red the neon is (owner-approved crimson g/r ceiling `[0.27, 0.36]`, measured `0.3057` across `36,477` px), how much the wet road reflects (`road 540 = 16.28`), and real-street frosted door-glass refraction (`door glass 90/76/25.94/84`, `hall glass 116/69/19.29`), against the reference images, alongside `presharp_micro.json` honest pre-sharpen texture telemetry and `4:4:4` chroma-full JPEGs.
-- **Everything is traceable.** Each library, frame and scorecard is stamped with a hash of the code and assets that produced it, so a stale file can't be reused by accident.
+- **The scene is split into libraries.** Materials (`389/400` in the scene) live in one `.blend` file and each part of the street (the permanent static `#408` flat with `0` flown set pieces across `2,411` static architecture objects, the road, the far shops, the taxis, the people, the rain) lives in its own. Twelve headless Blender workers (`BUILD_WORKERS=12`) build them concurrently, and the master scene just links them together (`6.17 s`).
+- **Metering and audit run alongside the GPU render.** While the GPUs render ten hero stills (`768 spp` indoors / `256 spp` exteriors, using a hybrid tiled `.tx` texture cache with `policy_digest()` provenance across every still) and the sign-rear proof, the CPUs run overlapped exposure metering (`exposure_metered_on = CPU`, 1s early-abort watch + `render/shoot.py` hashed in `manifest.metering()` + trap cleanup) and 102 checks (including hardened Lock #8 `flown()` verification across all `2,411` static architecture objects, driver hair/wheel-grip provenance, and `patches.py` `cos > 0.06` grazing relief coverage) with a 24-slice (`AUDIT_WORKERS=24`) collision sweep across all 1,800 frames: no flown set pieces, no faked ambient occlusion, no overlapping faces, no stray `.tx` copies of whole-read scans, no cars or pedestrians passing through each other, no hands in view.
+- **The owner's decisions are executable.** Of the ten locked decisions in [`fidelity/locks.md`](fidelity/locks.md), eight are measured again from the finished scene, the files and the pixels by [`checks/lock_verify.py`](opus_build/checks/lock_verify.py) (`8/8` PASS in R22). The other two, walking motion blur and hawker steam, are instructions to the judges.
+- **Pictures are checked with numbers too.** 24 pinned photometric gates compare measured values in the renders, such as how red the neon is (owner-approved crimson g/r ceiling `[0.27, 0.36]`, measured `0.322` across `33,461` px), how much the wet road reflects (`road 540 = 16.17`), and real-street frosted door-glass refraction (`door glass 91/75/26.3/85`, `hall glass 115/69/19.04`), against the reference images, alongside `presharp_micro.json` honest pre-sharpen texture telemetry and `4:4:4` chroma-full JPEGs.
+- **Everything is traceable.** Each library, frame and scorecard is stamped with a hash of the code and assets that produced it, so a stale file can't be reused by accident. Since R22 the hash is also written inside every EXR (`hkFrameSHA256`).
 
 Every file is described in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -126,7 +131,7 @@ One model builds and other models judge, because a model marking its own work is
   <img src="docs/diagrams/judge_loop-light.svg" alt="Loop diagram: round spec, builder, automated checks, three blind judges, release gate. A failed check returns to the builder. A score under 9.50 turns the judges' findings into the next spec. A pass leads to a full render and a release." width="880">
 </picture>
 
-The builder is Claude Opus 5.6. The judges are GPT-6.3-Astra, Claude Opus 5.6 and Gemini Neon — running at their top calibrated tiers (`high`/`XHigh`). Each judge works read-only and never sees the others' scores. Starting in R17 (expanded in R18–R21 to full `6/6` cross-family adversarial cross-review), the panel runs under the `visual-hill-climb` harness (`fidelity/`): deterministic Region Atlas telemetry, uniform-`mtime` order-swapped blind A/B comparisons against the previous round, 9 mandatory project locks, and adversarial cross-review to reject false positives and verify safe fixes. They inspect all ten full-resolution stills, 1:1 crops beside the references, the measured numbers and the source code, and score two axes:
+The builder is Claude Opus 5.6. The judges are GPT-6.3-Astra, Claude Opus 5.6 and Gemini Neon — all running at `XHigh` in R22. Each judge works read-only and is kept away from the others' scores for the round. Starting in R17 (expanded in R18–R22 to full `6/6` cross-family adversarial cross-review), the panel runs under the `visual-hill-climb` harness (`fidelity/`): deterministic Region Atlas telemetry, uniform-`mtime` order-swapped blind A/B comparisons against the previous round, 10 mandatory project locks, and adversarial cross-review to reject false positives and verify safe fixes. They inspect all ten full-resolution stills, 1:1 crops beside the references, the measured numbers and the source code, and score two axes:
 
 - **Visual:** would this pass for a photograph when you zoom in to 100%?
 - **Technical:** is the Blender scene built honestly, with no shortcuts that would fall apart in motion?
@@ -157,7 +162,7 @@ Rendering was a small part of a round for most of the project. Most of the time 
   <img src="docs/diagrams/round_time-light.svg" alt="Bar showing the share of time in a typical round: builder reasoning and edits 63%, test and audit reruns 20%, blind judge panel 13%, GPU rendering 4%" width="880">
 </picture>
 
-That split is from rounds R5 to R10. Since R12 the stills are rendered with more samples (`768 spp` indoors / `256 spp` exteriors) and heavier geometry; with overlapped CPU metering (hardened with a 1s early-abort watch in R19), a 12-worker build pool and a 24-slice audit sweep (`121.6 s` sweep & `5.80 s` assemble in R21; `24m 43s` full `--fast` benchmark at R18), GPU rendering stays tightly overlapped with CPU verification.
+That split is from rounds R5 to R10. Since R12 the stills are rendered with more samples (`768 spp` indoors / `256 spp` exteriors) and heavier geometry; with overlapped CPU metering (hardened with a 1s early-abort watch in R19), a 12-worker build pool and a 24-slice audit sweep (`92.3 s` in R22), GPU rendering stays tightly overlapped with CPU verification. A warm-cache R22 `--fast` run took **`18m 53s`** end to end and held the GPUs for **`11m 46s`**, against `19m 52s` and about `14m 28s` for R21, even with the new 58-second owner-lock check added.
 
 ## Run it yourself
 
@@ -179,26 +184,26 @@ export HOST_PY=python3
 python3 scripts/fetch_assets.py
 
 # Build the scene and run the audit, without rendering
-opus_build/render/final.sh r21 --cpu
+opus_build/render/final.sh r22 --cpu
 
 # Build, render ten 1080p stills, grade them and run every check
-opus_build/render/final.sh r21 --fast
+opus_build/render/final.sh r22 --fast
 
 # Everything above, plus all 1,800 frames and the motion checks
-opus_build/render/final.sh r21 --gate
+opus_build/render/final.sh r22 --gate
 ```
 
-Output goes to `opus_build/stills/r21/`. A second run reuses whatever is still up to date.
+Output goes to `opus_build/stills/r22/`. A second run reuses whatever is still up to date.
 
 To build the soundtrack from a round's camera timeline (after `scripts/fetch_assets.py` downloads the 36 field recordings into `audio/cc0_library/`):
 
 ```bash
 python3 audio/build_noir_audio.py \
-  --timeline docs/rounds/opus-r21/camera_timeline.json \
-  --out audio/mix_noir_opus_r21.wav
+  --timeline docs/rounds/opus-r22/camera_timeline.json \
+  --out audio/mix_noir_opus_r22.wav
 ```
 
-The approved voiceover is the ElevenLabs "Stern 2" read. [`audio/voice_reference/`](audio/voice_reference/README.md) has the target voice, how to match it for new dialogue, and the mix command. Without those options the builder's default voice is Qwen3-TTS running locally (`NOIR_AUDIO_CACHE` / `QWEN_PY` / `QWEN_VO_DIR` env overrides; pass `--vo-engine kokoro` for the lighter fallback voice). The 36 street recordings are downloaded on demand by `scripts/fetch_assets.py` from their public-domain sources in [`audio/cc0_library/SOURCES_LICENSE.json`](audio/cc0_library/SOURCES_LICENSE.json).
+The approved voiceover is the ElevenLabs "Stern 2" read. Local-only `audio/voice_reference/` (gitignored) holds the target voice, how to match it for new dialogue, and the mix command. Without those options the builder's default voice is Qwen3-TTS running locally (`NOIR_AUDIO_CACHE` / `QWEN_PY` / `QWEN_VO_DIR` env overrides; pass `--vo-engine kokoro` for the lighter fallback voice). The 36 street recordings are downloaded on demand by `scripts/fetch_assets.py` from their public-domain sources in [`audio/cc0_library/SOURCES_LICENSE.json`](audio/cc0_library/SOURCES_LICENSE.json).
 
 ## Repository layout
 
@@ -208,7 +213,7 @@ opus_build/       The current build
   modules/        One builder per part of the scene: the flat, the road, shops, taxis, people, rain
   render/         final.sh and the build, assemble and render stages
   post/           Colour grading
-  checks/         The audit, the collision sweep, photometric gates, crops, motion checks
+  checks/         The audit, the collision sweep, owner locks, photometric gates, crops, motion and delivery checks
 audio/            Soundtrack builder and the list of sound sources
 fidelity/         visual-hill-climb locks, 10-shot Region Atlas (pairs.json) and round ledger
 docs/
@@ -227,7 +232,7 @@ core/ work/ post/ render/   The earlier Neon-track build, kept for history
 - [docs/HISTORY.md](docs/HISTORY.md): how the references were made, every round's scores and timings, and all the video releases
 - [docs/GALLERY.md](docs/GALLERY.md): more animations, reference comparisons and 1:1 crops
 - [docs/reports/](docs/reports/): the calibration study, the human review, and the plan that shaped R12 onward
-- [Pull requests #1 to #38](https://github.com/sabrehagen/hong-kong-film-noir/pulls?q=is%3Apr): one per round, with its scorecard and screenshots
+- [Pull requests #1 to #39](https://github.com/sabrehagen/hong-kong-film-noir/pulls?q=is%3Apr): one per round, with its scorecard and screenshots
 
 Each new round is archived the same way, with [`scripts/create_round_pr.sh`](scripts/create_round_pr.sh). The figures on this page are drawn by [`scripts/generate_diagrams.py`](scripts/generate_diagrams.py) and the animations by [`scripts/generate_progression_gif.py`](scripts/generate_progression_gif.py).
 

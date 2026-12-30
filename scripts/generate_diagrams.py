@@ -79,16 +79,16 @@ EARLY = [("R0", 7.32, 9.03), ("R1", 7.60, 9.38), ("R2", 7.94, 9.43), ("R3", 7.99
 LATE = [("R8", 7.73, 8.78), ("R9", 7.93, 8.97), ("R10", 8.08, 9.18), ("R11", 8.10, 9.25),
         ("R12", 8.23, 9.31), ("R13", 8.37, 9.39), ("R14", 8.54, 9.42), ("R16", 8.83, 9.49),
         ("R17", 8.94, 9.55), ("R18", 9.00, 9.47), ("R19", 9.04, 9.57), ("R20", 9.10, 9.60),
-        ("R21", 9.10, 9.59)]
+        ("R21", 9.10, 9.59), ("R22", 9.16, 9.66)]
 GATE = 9.50
 
 
 def scores(theme):
     f = Fig(theme, 446, "Judge scores by round",
             "Mean of the judge panel, out of 10. A round can only be released when both lines reach 9.50.",
-            "Line chart of visual and technical judge scores for rounds R0 to R21. Scores rose to 8.78 visual and 9.64 "
+            "Line chart of visual and technical judge scores for rounds R0 to R22. Scores rose to 8.78 visual and 9.64 "
             "technical by R8, fell to 7.73 and 8.78 when the same build was re-scored by stricter judges, and reached "
-            "9.10 visual (new 9.15 exterior high) and 9.59 technical by R21. The release gate is 9.50 on both.")
+            "9.16 visual and 9.66 technical, both new highs for the stricter panel, by R22. The release gate is 9.50 on both.")
     t = f.t
     left, right, top, bottom = 44, 744, 126, 386
     rounds = EARLY + LATE
@@ -159,10 +159,10 @@ def round_time(theme):
 def pipeline(theme):
     f = Fig(theme, 590, "From Python to film",
             "One command runs every stage. Nothing is edited by hand in the Blender interface.",
-            "Flow diagram of the build: paint the artwork, build 387/400 materials and 12 libraries on 12 workers, "
-            "assemble the master scene (static #408, 0 flown set pieces / 2,408 static objects), then render on the "
-            "GPUs while overlapped CPU metering and the 99-check 24-slice audit run on the CPUs, then grade and "
-            "report, then mix the soundtrack.")
+            "Flow diagram of the build: paint the artwork, build 389/400 materials and 12 libraries on 12 workers, "
+            "assemble the master scene (static #408, 0 flown set pieces / 2,411 static objects), then render on the "
+            "GPUs while overlapped CPU metering and the 102-check 24-slice audit run on the CPUs, then grade, report, "
+            "compare the optics on the CPUs and verify 8 of 8 executable owner locks, then mix the soundtrack.")
     t = f.t
 
     def card(n, x, y, w, h, title, lines, script):
@@ -179,8 +179,8 @@ def pipeline(theme):
 
     wide, mid = W - 48, W / 2
     rows = (("Paint the artwork", "Sign lettering, wallpaper, decals and neon stroke maps, drawn by plain Python.", "core/art.py"),
-            ("Build the libraries", "387/400 shared materials first, then 12 scene modules on 12 headless workers.", "render/build.py"),
-            ("Assemble the master scene", "Link all 12 static libraries (0 flown rigs), camera and 62 physical lights.", "render/assemble.py"))
+            ("Build the libraries", "389/400 shared materials first, then 12 scene modules on 12 headless workers.", "render/build.py"),
+            ("Assemble the master scene", "Link all 12 static libraries (0 flown rigs), camera and 64 physical lights.", "render/assemble.py"))
     for i, (title, body, script) in enumerate(rows):
         card(i + 1, 24, 72 + i * 80, wide, 58, title, [body], script)
         if i:
@@ -190,14 +190,14 @@ def pipeline(theme):
     card(4, 24, fy, half, fh, "Render on the GPUs",
          ["Render ten 1080p EXR stills (768/256 spp)", "with Cycles OptiX and sign-rear proof."], "render/shoot.py · proof_rear.py")
     card(4, 24 + half + 20, fy, half, fh, "Meanwhile, meter & audit on CPUs",
-         ["Overlapped CPU metering (1s abort watch),", "99 checks (2,408 static) & 24-slice sweep."], "meter.sh · checks/audit.py")
+         ["Overlapped CPU metering (1s abort watch),", "102 checks (2,411 static) & 24-slice sweep."], "meter.sh · checks/audit.py")
     a, b = 24 + half / 2, 24 + half + 20 + half / 2
     for cx in (a, b):
         f.arrow([(mid, 290), (mid, 300), (cx, 300), (cx, fy - 2)])
         f.line([(cx, fy + fh), (cx, fy + fh + 10), (mid, fy + fh + 10)], t["axis"], 1.5)
     f.arrow([(mid, fy + fh + 10), (mid, fy + fh + 20)])
-    card(5, 24, fy + fh + 22, wide, 58, "Grade and report",
-         ["Grade EXRs (4:4:4), cut contact sheets & 1:1 crops, verify 24 pinned gates."], "post/grade.py")
+    card(5, 24, fy + fh + 22, wide, 58, "Grade, report and verify the locks",
+         ["Grade EXRs (4:4:4), sheets & 1:1 crops, 24 pinned gates, CPU Optics A/B, 8/8 owner locks."], "post/grade.py")
     f.arrow([(mid, fy + fh + 80), (mid, fy + fh + 100)])
     card(6, 24, fy + fh + 102, wide, 58, "Mix the soundtrack",
          ["Detective voiceover and 36 street recordings, synced to the camera timeline."], "audio/build_noir_audio.py")
@@ -206,17 +206,17 @@ def pipeline(theme):
 
 def judge_loop(theme):
     f = Fig(theme, 286, "One round of the loop",
-            "One model builds. Three model families run top-tier blind A/B scoring and cross-review (visual-hill-climb).",
-            "Loop diagram: a round spec goes to the builder, then 99 automated checks (2,408 static architecture objects, "
-            "0 flown rigs) and 24 photometric gates, then three top-tier blind judges running order-swapped A/B and "
-            "cross-review, then the release gate. Failing a check returns to the builder. Scoring under 9.50 on either "
+            "One model builds. Three model families, all at XHigh, score it blind under 10 owner locks, then cross-review.",
+            "Loop diagram: a round spec goes to the builder, then 102 automated checks (2,411 static architecture objects, "
+            "0 flown rigs), 24 photometric gates and 8 executable owner locks out of 10, then three blind judges, all at "
+            "XHigh, running order-swapped A/B and cross-review, then the release gate. Failing a check returns to the builder. Scoring under 9.50 on either "
             "axis turns the judges' findings into the next spec. Passing leads to a full 1,800-frame render and a release.")
     t = f.t
     boxes = (("Round spec", ("Last round's findings", "plus human review")),
              ("Builder", ("Claude Opus 5.6", "edits the Python")),
-             ("Automated checks", ("99 scene checks,", "24 gates, 0 flown")),
-             ("Three blind judges", ("Astra, Opus, Neon", "top-tier · blind A/B", "+ cross-review")),
-             ("Release gate", ("Visual and technical", "both at least 9.50", "R21: 9.10 / 9.59")))
+             ("Automated checks", ("102 scene checks,", "24 gates, 0 flown,", "8/8 executable locks")),
+             ("Three blind judges", ("Astra, Opus, Neon", "all XHigh · 10 locks", "A/B + cross-review")),
+             ("Release gate", ("Visual and technical", "both at least 9.50", "R22: 9.16 / 9.66")))
     bw, bh, by, gap = 152, 92, 112, 18
     cx = [24 + i * (bw + gap) + bw / 2 for i in range(5)]
     for i, (title, lines) in enumerate(boxes):
