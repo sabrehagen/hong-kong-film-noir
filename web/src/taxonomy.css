@@ -1,0 +1,279 @@
+.taxonomy {
+  max-width: 1360px;
+  margin-inline: auto;
+}
+.tax-layout {
+  display: grid;
+  grid-template-columns: clamp(300px, 30vw, 380px) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(32px, 4.6vw, 75px);
+}
+.tax-browser {
+  position: sticky;
+  top: 20px;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 40px);
+  scroll-margin-top: 16px;
+}
+.tax-browser .term-search {
+  flex-shrink: 0;
+}
+.tax-browser input::-webkit-search-cancel-button {
+  display: none;
+}
+.tax-controls {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 17px 2px;
+  border-bottom: 1px solid var(--edge);
+  font-size: 13px;
+}
+.tax-controls span {
+  margin-right: auto;
+  font: 12px var(--mono);
+  color: var(--muted);
+}
+.tax-controls button,
+.tax-actions button,
+.tax-also button,
+.tax-back {
+  font-weight: 550;
+  color: var(--teal);
+}
+.tax-controls button:disabled {
+  color: var(--dim);
+}
+.taxonomy button:enabled:hover {
+  color: white;
+}
+.tax-tree,
+.tax-tree ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.tax-tree {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--edge) transparent;
+  max-height: 670px;
+  padding: 4px 10px 8px 0;
+}
+.tax-tree ul {
+  margin: 0 0 6px 12px;
+  padding-left: 12px;
+  border-left: 1px solid var(--edge);
+}
+.tax-branch,
+.tax-leaf {
+  width: 100%;
+  min-height: 39px;
+  padding: 7px 6px;
+  justify-content: flex-start;
+  font-weight: 520;
+  border-radius: 4px;
+  outline-offset: -2px;
+}
+.tax-tree > li > .tax-branch {
+  min-height: 46px;
+  font-size: 15px;
+}
+.tax-branch span {
+  margin-left: auto;
+  padding-right: 4px;
+  font: 12px var(--mono);
+}
+.tax-branch span,
+.tax-branch svg {
+  color: var(--dim);
+}
+.tax-branch[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+  color: var(--teal);
+}
+.tax-tree ul button {
+  color: var(--muted);
+  font-size: 14px;
+}
+.tax-branch:hover,
+.tax-leaf:hover {
+  background: #ffffff0b;
+}
+.tax-tree .tax-branch[aria-expanded='true'] {
+  color: var(--paper);
+}
+.tax-leaf {
+  position: relative;
+  justify-content: space-between;
+  padding-inline: 14px;
+  font-weight: 440;
+}
+.tax-leaf::before {
+  content: '';
+  position: absolute;
+  left: -12px;
+  top: 50%;
+  width: 12px;
+  border-top: 1px solid var(--edge);
+}
+.tax-tree .tax-leaf[aria-current] {
+  color: var(--paper);
+  background: #fa513b18;
+  box-shadow: inset 3px 0 var(--red);
+}
+.tax-leaf svg {
+  color: var(--red);
+}
+.tax-entry {
+  outline: 0;
+  scroll-margin-top: 20px;
+  min-width: 0;
+}
+.tax-image {
+  height: clamp(180px, 18vw, 295px);
+  position: relative;
+  border-radius: 5px;
+  overflow: hidden;
+  background: #191715;
+}
+.tax-image img {
+  height: 100%;
+  object-fit: cover;
+}
+.tax-image button {
+  position: absolute;
+  inset: 0;
+  align-items: end;
+  justify-content: flex-end;
+  background: linear-gradient(0deg, #070605c7, transparent 42%);
+  color: var(--paper);
+  padding: 16px 20px;
+  font: 12px/16px var(--mono);
+  letter-spacing: 0;
+  cursor: zoom-in;
+  outline-offset: -4px;
+}
+.tax-path,
+.tax-also button,
+.tax-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tax-path {
+  margin: 28px 0 10px;
+  font: 500 12px/1.4 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--red);
+}
+.tax-entry h2 {
+  font-size: clamp(36px, 4vw, 58px);
+  margin-bottom: 12px;
+}
+.tax-actions {
+  gap: 10px 26px;
+  margin-top: 20px;
+}
+.tax-actions button:first-child {
+  padding: 10px 15px;
+  border: 1px solid #7bd9c34f;
+  border-radius: 4px;
+  background: #7bd9c309;
+}
+.tax-entry h3 {
+  margin: 30px 0 14px;
+  font: 450 26px/1.2 var(--serif);
+  letter-spacing: -0.02em;
+}
+.tax-also button {
+  padding-block: 5px;
+}
+.tax-related {
+  border-top: 1px solid var(--edge);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 32px;
+}
+.tax-related a {
+  justify-content: space-between;
+  padding: 15px 0;
+  border-bottom: 1px solid var(--edge);
+  font-size: 17px;
+  text-decoration: none;
+}
+.tax-related span span {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.tax-related svg,
+.tax-related a:hover > span {
+  color: var(--teal);
+}
+.tax-back {
+  display: none;
+}
+@media (max-width: 850px) {
+  .tax-layout {
+    display: block;
+  }
+  .tax-browser {
+    position: static;
+    margin-bottom: 28px;
+    max-height: none;
+  }
+  .tax-tree {
+    max-height: clamp(210px, 36dvh, 360px);
+    border-bottom: 1px solid var(--edge);
+  }
+  .tax-browser .term-search {
+    scroll-margin-top: 16px;
+  }
+  .tax-branch,
+  .tax-leaf {
+    min-height: 42px;
+  }
+  .tax-back {
+    display: flex;
+    margin-top: 26px;
+  }
+}
+@media (max-width: 550px) {
+  .taxonomy > small {
+    font-size: 10px;
+    letter-spacing: 0.08em;
+  }
+  .tax-image {
+    height: 160px;
+  }
+  .tax-image button {
+    padding: 12px;
+    font-size: 11px;
+  }
+  .tax-path {
+    letter-spacing: 0.03em;
+    font-size: 11px;
+  }
+  .tax-actions {
+    gap: 8px 16px;
+    font-size: 13px;
+  }
+  .tax-actions button:first-child {
+    padding-inline: 10px;
+  }
+  .tax-related {
+    grid-template-columns: 1fr;
+  }
+  .tax-related a {
+    padding-block: 12px;
+  }
+  .tax-also button {
+    gap: 4px;
+    font-size: 13px;
+  }
+}

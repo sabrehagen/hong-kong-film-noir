@@ -463,7 +463,7 @@ export const glossaryMessages = [
     excerpts: [
       {
         text: "true indigo denim & draped cuffs",
-        terms: { "Cuff": "cuffs", "Denim": "denim" },
+        terms: { "Cuff": "cuffs", "Denim": "denim", "Drape": "draped", "Indigo": "indigo" },
       },
     ],
   },
@@ -716,7 +716,7 @@ export const glossaryMessages = [
     excerpts: [
       {
         text: "diagonal cotton-twill wrinkled cargo trousers + upward-angled 3D side pockets",
-        terms: { "Twill": "twill" },
+        terms: { "Cotton": "cotton", "Twill": "twill" },
       },
     ],
   },
@@ -1401,7 +1401,7 @@ export const glossaryMessages = [
       },
       {
         text: "cloth drape sim for pleated wet PVC ponchos",
-        terms: { "Drape": "drape", "Pleat": "pleated" },
+        terms: { "Pleat": "pleated" },
       },
       {
         text: "green metal rust, metal grate rusty, corrugated iron, herringbone parquet, american walnut veneer, denim fabric 04, fabric leather 01",

@@ -1,5 +1,5 @@
-import React, { useState } from 'react'
-import { ArrowUpRight, ChevronDown, Link2 } from 'lucide-react'
+import React from 'react'
+import { ArrowUpRight, ChevronDown } from 'lucide-react'
 import { glossaryMessages } from './glossaryMessages'
 
 const sources = new Map()
@@ -36,15 +36,6 @@ function Passage({ text, phrase }) {
 export default function GlossaryMessage({ term }) {
   const { message, excerpt, phrase } = sources.get(term)
   const others = message.excerpts.filter((item) => item !== excerpt)
-  const [status, setStatus] = useState('')
-  async function copyLink() {
-    try {
-      await navigator.clipboard.writeText(window.location.href)
-      setStatus('Link copied')
-    } catch {
-      setStatus('Copy the URL from your address bar.')
-    }
-  }
   return (
     <div className="glossary-message">
       <small>Production conversation</small>
@@ -67,11 +58,6 @@ export default function GlossaryMessage({ term }) {
           {others.map((item) => <p key={item.text}>{item.text}</p>)}
         </details>
       )}
-      <div className="message-actions">
-        <span>Excerpts · Formatting simplified</span>
-        <button onClick={copyLink}><Link2 size={16} /> Copy link</button>
-        <span role="status">{status}</span>
-      </div>
     </div>
   )
 }

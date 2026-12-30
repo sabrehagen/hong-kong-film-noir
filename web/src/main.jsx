@@ -18,18 +18,17 @@ import './style.css'
 import Hero, { details } from './Hero'
 import Compare from './Compare'
 import Glossary from './Glossary'
-import { glossary } from './terms'
+import { entries } from './glossaryIndex'
+import Taxonomy from './Taxonomy'
 import AIProcess from './AIProcess'
 import { Gallery, Quest, Audio, FilmPlayer, Modal, Wave } from './Library'
 import { chapters, quests, shots, pad, media } from './story'
 
 const GlossaryMessage = lazy(() => import('./GlossaryMessage'))
-const nav = ['Hero shots', 'Compare', 'Rounds', 'Side quests', 'Audio', 'Glossary', 'AI Process']
+const nav = ['Hero shots', 'Compare', 'Rounds', 'Side quests', 'Audio', 'Glossary', 'Taxonomy', 'AI Process']
 const query = new URLSearchParams(location.search)
 function messageDialog(term) {
-  return term && glossary.some((section) => section.terms.some(([name]) => name === term))
-    ? { kind: 'message', term }
-    : null
+  return entries.has(term) ? { kind: 'message', term } : null
 }
 function App({ archive }) {
   const { rounds, audio, movies } = archive
@@ -48,9 +47,9 @@ function App({ archive }) {
   const [mode, setMode] = useState(
     ['Single', 'Split'].includes(query.get('view')) ? query.get('view') : 'Wipe',
   )
-  const [dialog, open] = useState(() =>
-    page === 'Glossary' ? messageDialog(query.get('example')) : null,
-  )
+  const guide = page === 'Glossary' || page === 'Taxonomy'
+  const [dialog, open] = useState(() => guide ? messageDialog(query.get('example')) : null)
+  const [taxon, setTaxon] = useState(() => entries.has(query.get('term')) ? query.get('term') : undefined)
   const example = dialog?.kind === 'message' ? dialog.term : undefined
   const [quest, setQuest] = useState(quests.find((q) => q.id === query.get('quest')))
   const [chapter, setChapter] = useState(query.has('round') ? +query.get('round') : undefined)
@@ -70,15 +69,16 @@ function App({ archive }) {
       if (quest) params.set('quest', quest.id)
       if (chapter != null) params.set('round', chapter)
       if (group) params.set('group', group)
-      if (page === 'Glossary' && search) params.set('q', search)
-      if (page === 'Glossary' && example) params.set('example', example)
+      if (guide && search) params.set('q', search)
+      if (guide && example) params.set('example', example)
+      if (page === 'Taxonomy' && taxon) params.set('term', taxon)
     }
     history.replaceState(
-      { page, hero, shot, pair, mode, chapter, quest: quest?.id, group, search, example },
+      { page, hero, shot, pair, mode, chapter, quest: quest?.id, group, search, example, taxon },
       '',
       location.pathname + (params.size ? '?' + params : ''),
     )
-  }, [page, hero, shot, pair, mode, chapter, quest, group, search, example])
+  }, [page, hero, shot, pair, mode, chapter, quest, group, search, example, taxon, guide])
   useEffect(() => {
     function restore({ state }) {
       if (!state?.page) return
@@ -91,6 +91,7 @@ function App({ archive }) {
       setQuest(quests.find((q) => q.id === state.quest))
       setGroup(state.group)
       setSearch(state.search ?? '')
+      setTaxon(state.taxon)
       open(messageDialog(state.example))
     }
     window.addEventListener('popstate', restore)
@@ -100,12 +101,15 @@ function App({ archive }) {
     if (page !== to || quest || chapter != null || detail) history.pushState(history.state, '')
     setQuest(to === 'Side quests' ? detail : undefined)
     setChapter(to === 'Rounds' ? detail : undefined)
-    setGroup(to === 'Audio' ? detail : undefined)
-    setSearch('')
+    setGroup(to === 'Audio' ? detail : to === 'Taxonomy' ? detail?.group : undefined)
+    setSearch(to === 'Glossary' || to === 'Taxonomy' ? detail?.search ?? '' : '')
+    setTaxon(to === 'Taxonomy' ? detail?.term : undefined)
     setPage(to)
     open(null)
-    window.scrollTo(0, 0)
+    if (page !== 'Taxonomy' || to !== 'Taxonomy' || !detail) window.scrollTo(0, 0)
   }
+  const exploreTerm = (term, group, search) => go('Taxonomy', { term, group, search })
+  const showExample = (term) => open(messageDialog(term))
   function compare(r, i) {
     const valid = rounds.filter((row) => row.shots[i])
     const j = valid.findIndex((row) => row.r === r)
@@ -376,11 +380,24 @@ function App({ archive }) {
         )}
         {page === 'Audio' && <Audio initialGroup={group} tracks={audio} wave={archive.wave} />}
         {page === 'AI Process' && <AIProcess {...{ archive, find, enlarge, read, explore }} />}
+        {page === 'Taxonomy' && (
+          <Taxonomy
+            stills={find(19).shots}
+            selected={taxon}
+            navigate={exploreTerm}
+            filter={(value) => {
+              setTaxon(undefined)
+              setGroup(undefined)
+              setSearch(value)
+            }}
+            openGlossary={(term) => go('Glossary', { search: term })}
+            {...{ group, search, enlarge, showExample }}
+          />
+        )}
         {page === 'Glossary' && (
           <Glossary
             stills={find(19).shots}
-            showExample={(term) => open(messageDialog(term))}
-            {...{ group, setGroup, search, setSearch, enlarge }}
+            {...{ group, setGroup, search, setSearch, enlarge, showExample, exploreTerm }}
           />
         )}
       </main>
