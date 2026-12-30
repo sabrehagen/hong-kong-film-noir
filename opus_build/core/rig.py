@@ -8,6 +8,8 @@ from mathutils import Matrix, Vector
 
 D = W.door
 H = lambda x, y, z: W.home(x, y, W.HALL_Z + z)               # inside #408, height above the floor
+_c = W.unproject(906, 760, 268, 1, 11.9)[0]                 # the gilt coin, hung where Shot 03 wants it (modules/canopy.py): its lamp goes wherever it goes
+COIN = lambda x, y, z: (_c[0] + x, _c[1] + y, _c[2] + z)
 WARM, TUNG, COOL, AMB = (1, .82, .62), (1, .60, .28), (.86, 1, .93), (1, .62, .30)
 # name, type, location, aim point | None, power W, colour, size, extras
 LIGHTS = [
@@ -40,7 +42,7 @@ LIGHTS = [
     # corridor tube over #408's balcony: the source the wet kerbside pavement mirrors
     ("balcony", "AREA", (-1.05, 1.62, 5.30), (-.75, 3.7, 0), 64, (1, .88, .70), (1.5, .26), dict(spread=125)),
     ("kerb_bulb", "POINT", (-.28, 1.69, 4.77), None, 105, (1, .84, .62), .060, {}),      # pin-sharp: every standing drop on the kerb mirrors it
-    ("pawn_spot", "SPOT", (-1.55, 11.42, 7.35), (-.27, 11.9, 8.42), 145, (1, .84, .52), .06, dict(cone=62)),      # clip-on spot raking the gilt coin from below left
+    ("pawn_spot", "SPOT", COIN(-.414, -.60, -1.038), COIN(.126, 0, .032), 140, (1, .84, .52), .06, dict(cone=66)),      # clip-on spot under the gilt coin, a little left of its middle: both flanks of the disc come out alike (2 % apart)
     # neon transformers' worth of light: one soft source in front of each hero tube sign
     ("neon_seafood", "AREA", (1.98, 11.62, 4.36), (.6, 8.2, 0), 46, (1, .045, .030), (3.6, .9), dict(spread=165, diffuse_only=True)),
     ("neon_mingwah", "AREA", D(.38, .42, 3.10), D(.36, .0, 3.16), 2.0, (1, .012, .008), (.80, .24), dict(spread=128)),      # what the sign throws back on the wet tiles behind its bracket, wide enough to die away down the wall instead of stopping at a line. It hangs behind the board, square to the wall and clear of the slanting case, and over the lintel: nothing of it reaches the cheek of the porch or the doorway
@@ -66,8 +68,8 @@ LIGHTS = [
     ("ld_beam_r", "SPOT", (2.42, -.55, .76), (7.2, -.6, -.75), 120, (1, .81, .53), .07, dict(cone=104, blend=.85, parent="TAXI_LD7281")),
     ("tx3_beam", "SPOT", (2.42, 0, .69), (10, 0, -.35), 11, (1, .84, .58), .07, dict(cone=70, parent="TAXI_TX3")),
     # the dome lamps of the two cabs that come close, turned low (modules/taxi.py has the fitting): enough to make out who is driving
-    ("kf_dome", "AREA", (-.02, -.10, 1.485), (.04, -.36, 1.10), 2.0, (1, .74, .46), (.075, .15), dict(spread=165, parent="TAXI_KF3627")),
-    ("ld_dome", "AREA", (-.02, -.10, 1.485), (.04, -.36, 1.10), 2.0, (1, .74, .46), (.075, .15), dict(spread=165, parent="TAXI_LD7281")),
+    ("kf_dome", "AREA", (-.02, -.10, 1.485), (.04, -.36, 1.10), .8, (1, .74, .46), (.075, .15), dict(spread=165, parent="TAXI_KF3627")),
+    ("ld_dome", "AREA", (-.02, -.10, 1.485), (.04, -.36, 1.10), .8, (1, .74, .46), (.075, .15), dict(spread=165, parent="TAXI_LD7281")),
     # diffuse-only skylight bounce off low cloud, the street's humid ambience
     ("sky_fill_0", "AREA", (0, 7.2, 17), (0, 7.2, 0), 640, (.58, .79, 1.0), (18, 6), dict(diffuse_only=True)),
     ("sky_fill_1", "AREA", (22, 7.2, 17), (22, 7.2, 0), 760, (.62, .80, 1.0), (20, 6), dict(diffuse_only=True)),

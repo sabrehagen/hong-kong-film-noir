@@ -9,9 +9,14 @@ gravelly Film Noir private detective voiceover:
     speaker-locked noir detective clone with gentle 24 kHz studio ribbon-mic EQ,
     dark-room plate, and smooth sidechain ducking.
   - Legacy fallback (`--vo-engine kokoro`): Kokoro-82M ONNX (`0.78*am_onyx + 0.22*bm_george`).
+  - Final film voice (`--vo-engine elevenlabs`): the approved ElevenLabs "Stern 2" takes (audio/voice_reference/README.md),
+    read from disk, close-mic at +1.5 dB. Nothing here ever calls the ElevenLabs API.
+
+Every event is placed from the camera timeline; without --timeline the owner-approved Cut 7 is used. Frame 1 is t = 0, and
+what is lined up with a frame is the loudest moment of the recording, not the start of its file.
 
 Usage:
-    python3 audio/build_noir_audio.py [--vo-engine qwen3|kokoro] [--timeline path/to/camera_timeline.json] [--out audio/mix_noir_qwen3_preview.wav]
+    python3 audio/build_noir_audio.py [--vo-engine qwen3|kokoro|elevenlabs] [--timeline path/to/camera_timeline.json] [--out audio/mix_noir_qwen3_preview.wav]
 """
 import argparse
 import json
@@ -19,6 +24,7 @@ import math
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -33,6 +39,8 @@ KOKORO_PY = Path(os.environ.get("KOKORO_PY") or (SCRATCH_VO / "tts_venv" / "bin"
 KOKORO_MODEL = Path(os.environ.get("KOKORO_MODEL") or (SCRATCH_VO / "kokoro_models" / "kokoro-v1.0.onnx"))
 KOKORO_VOICES = Path(os.environ.get("KOKORO_VOICES") or (SCRATCH_VO / "kokoro_models" / "voices-v1.0.bin"))
 QWEN_PY = Path(os.environ.get("QWEN_PY") or (SCRATCH_VO / "qwen_tts_venv" / "bin" / "python"))
+ELEVEN_VO_DIR = Path(os.environ.get("ELEVEN_VO_DIR") or (SCRATCH_VO / "noir_vo_stern2"))
+VOICE_REF = ROOT / "audio" / "voice_reference"
 QWEN_VO_DIR = Path(os.environ.get("QWEN_VO_DIR") or (SCRATCH_VO / "noir_vo_qwen3"))
 DECODE_CACHE = Path(os.environ.get("DECODE_CACHE") or (SCRATCH_VO / "cc0_decoded_48k"))
 
@@ -149,6 +157,21 @@ def add_at(buf: np.ndarray, clip: np.ndarray, t_s: float, gain: float = 1.0):
         buf[dst0 : dst0 + n] += clip[src0 : src0 + n] * gain
 
 
+def loudest_s(x: np.ndarray, win_s: float, within_s: float | None = None) -> float:
+    """Seconds from the start of a clip to the middle of its loudest `win_s` window (searched in the first `within_s`)."""
+    p = (x.astype(np.float64) ** 2).sum(axis=1) if x.ndim == 2 else x.astype(np.float64) ** 2
+    if within_s is not None:
+        p = p[: int(within_s * SR)]
+    w = max(1, min(int(win_s * SR), len(p)))
+    cs = np.cumsum(np.r_[0.0, p])
+    return (int(np.argmax(cs[w:] - cs[:-w])) + w / 2) / SR
+
+
+def hit_at(buf: np.ndarray, clip: np.ndarray, t_s: float, gain: float = 1.0, win_s: float = 0.012, within_s: float | None = None):
+    """Mix a clip in so that its loudest moment, not its first sample, falls on t_s."""
+    add_at(buf, clip, t_s - loudest_s(clip, win_s, within_s), gain)
+
+
 def extract_onsets(x_mono: np.ndarray, min_gap_s: float = 0.25, pre_s: float = 0.03, post_s: float = 0.26, thresh_frac: float = 0.22):
     """Automatically extract clean individual foley hits (footsteps/splashes) from a studio WAV."""
     hop = int(0.015 * SR)
@@ -233,32 +256,24 @@ def simple_plate_reverb(x_mono: np.ndarray, rt60_mix: float = 0.14) -> np.ndarra
 # Film Noir Private Detective Voiceover (Qwen3-TTS 1.7B default, Kokoro fallback) — 60.0 s (1800 frames)
 # ---------------------------------------------------------------------------
 NOIR_LINES = [
-    # (target_start_s, max_end_s, text)
+    # What he says; vo_cues() decides when
     (
-        0.55,
-        13.85,
         "Eleven-thirty in Kowloon, and the rain still won't quit. "
         "Three days ago, a woman left a brass key and a matchbook from Jeney Lobster Seafood on my desk — "
-        "said her brother vanished right outside number four-oh-eight.",
+        "said her brother vanished right outside number four-oh-eight."
     ),
     (
-        18.2,
-        26.8,
         "Everybody on this block swears they didn't see a thing. "
-        "Funny how fast neon washes a memory straight down the storm drain.",
+        "Funny how fast neon washes a memory straight down the storm drain."
     ),
     (
-        30.2,
-        43.2,
         "Wing On Dispensary. Kam Wah Cafe. "
         "A hundred glowing signs staring down at the street, and not one witness willing to talk. "
-        "Except the cook by the fishball cart — he gave me a name.",
+        "Except the cook by the fishball cart — he gave me a name."
     ),
     (
-        48.2,
-        56.5,
         "Someone's still paying the rent on room four-oh-eight. "
-        "And tonight, I'm collecting the rest of the story.",
+        "And tonight, I'm collecting the rest of the story."
     ),
 ]
 
@@ -278,7 +293,7 @@ def _ensure_qwen3_lines() -> Path:
         )
 
     # Phonetic spelling verified by ear: "Yenay" gives smooth Hungarian Ye-ne-ii / Yenay with zero stagger
-    qwen_texts = [t.replace("Jeney", "Yenay") for _, _, t in NOIR_LINES]
+    qwen_texts = [t.replace("Jeney", "Yenay") for t in NOIR_LINES]
     helper = f"""
 import gc, subprocess, sys
 from pathlib import Path
@@ -310,7 +325,7 @@ def _ensure_kokoro_lines() -> Path:
     vo_dir.mkdir(parents=True, exist_ok=True)
     spec_path = vo_dir / "lines_spec.json"
     spec = {
-        "lines": [t for _, _, t in NOIR_LINES],
+        "lines": NOIR_LINES,
         "voice": "0.78*am_onyx+0.22*bm_george",
         "speed": 0.87,
         "pronunciations": {"Jeney": "jˈɛnɛiː"},  # smooth Hungarian Ye-ne-ii (no word-break stagger)
@@ -329,7 +344,7 @@ import json, soundfile as sf
 from kokoro_onnx import Kokoro
 k = Kokoro({str(KOKORO_MODEL)!r}, {str(KOKORO_VOICES)!r})
 v = 0.78 * k.get_voice_style("am_onyx") + 0.22 * k.get_voice_style("bm_george")
-lines = {json.dumps([t for _, _, t in NOIR_LINES])}
+lines = {json.dumps(NOIR_LINES)}
 overrides = {{"Jeney": "jˈɛnɛiː"}}
 for i, text in enumerate(lines):
     if any(word in text for word in overrides):
@@ -348,44 +363,110 @@ for i, text in enumerate(lines):
     return vo_dir
 
 
+def _elevenlabs_takes() -> list[Path]:
+    """The approved "Stern 2" takes, from the cache or from audio/voice_reference. Never generates: a missing take is an error.
+
+    Point ELEVEN_VO_DIR at another read (line_0.mp3 .. line_3.mp3) to mix that one instead.
+    """
+    n = range(len(NOIR_LINES))
+    sets = [[ELEVEN_VO_DIR / f"line_{i}.mp3" for i in n]]
+    if "ELEVEN_VO_DIR" not in os.environ:
+        sets.append([VOICE_REF / f"stern2_line_{i}.mp3" for i in n])
+    for takes in sets:
+        if all(p.exists() for p in takes):
+            return takes
+    raise FileNotFoundError(f"Missing ElevenLabs takes: {[str(p) for p in sets[0] if not p.exists()]}")
+
+
+def tighten_pauses(x: np.ndarray, max_pause_s: float | None, thresh_db: float = -38.0, edge_s: float = 0.04) -> np.ndarray:
+    """Trim leading/trailing silence and, if max_pause_s is set, shorten longer internal pauses (no time-stretch)."""
+    hop = int(0.01 * SR)
+    n = len(x) // hop
+    loud = np.abs(x[: n * hop]).reshape(n, hop).max(axis=1) > 10.0 ** (thresh_db / 20.0)
+    idx = np.flatnonzero(loud)
+    if len(idx) == 0:
+        return x
+    edge = int(edge_s * SR)
+    pieces, start = [], max(0, idx[0] * hop - edge)
+    if max_pause_s is not None:
+        for a, b in zip(idx[:-1], idx[1:]):
+            gap_a, gap_b = (a + 1) * hop, b * hop
+            excess = (gap_b - gap_a) - int(max_pause_s * SR)
+            if excess > 0:
+                # Cut from the middle of the pause so word tails and breaths survive
+                cut = (gap_a + gap_b - excess) // 2
+                pieces.append(fade_edges(x[start:cut], 0.0, 0.01))
+                start = cut + excess
+    pieces.append(x[start : min(len(x), (idx[-1] + 1) * hop + edge)])
+    pieces[1:] = [fade_edges(p, 0.01, 0.0) for p in pieces[1:]]
+    return np.concatenate(pieces)
+
+
+def close_mic_compress(x: np.ndarray, ratio: float = 2.5, thresh_dbfs: float = -24.0) -> np.ndarray:
+    """Even out word-to-word level (10 ms attack / 140 ms release) so the voice stays close; overall RMS is preserved."""
+    hop = int(0.005 * SR)
+    n = len(x) // hop + 1
+    lvl = np.sqrt(np.pad(x, (0, n * hop - len(x))).reshape(n, hop).astype(np.float64) ** 2).mean(axis=1) + 1e-6
+    env = np.empty(n)
+    prev = lvl[0]
+    at, rel = math.exp(-5 / 10), math.exp(-5 / 140)
+    for i, v in enumerate(lvl):
+        k = at if v > prev else rel
+        prev = env[i] = k * prev + (1 - k) * v
+    over = np.maximum(0.0, 20 * np.log10(env) - thresh_dbfs)
+    gain = 10 ** (-over * (1 - 1 / ratio) / 20)
+    y = x * np.interp(np.arange(len(x)), np.arange(n) * hop + hop / 2, gain)
+    return (y * np.sqrt(np.mean(x**2) / (np.mean(y**2) + 1e-12))).astype(np.float32)
+
+
+def vo_cues(tl: dict) -> list[tuple[float, float]]:
+    """(start, latest end) in seconds of the four lines, tied to what the camera does rather than to the clock."""
+    fps, hero, door = tl["fps"], tl["hero_frames"], tl["door"]
+    t = lambda f: (f - 1) / fps
+    by = min(tl["vehicle_passbys"], key=lambda v: v.get("min_range_m") or 99.0)      # the taxi that nearly brushes him
+    return [
+        (0.55, t(door["open_start_frame"]) - 0.15),                                      # in the armchair, done before the latch goes
+        (t(hero["exterior_01"]) + 0.23, t(tl["lookdown"]["release_frame"]) - 0.25),      # out of the door, down to the storm drain at his feet
+        (t(hero["exterior_03"]), t(by.get("splash_frame") or by["peak_frame"]) - 0.90),  # the signs overhead and across the road, done before the splash
+        (t(by["exit_frame"]) + 1.0, t(door_beats(door)["slam"]) - 0.15),                 # home up the steps; the slam is the full stop
+    ]
+
+
 def synthesize_noir_vo(
     duration_s: float,
-    door_open_s: float,
-    door_close_s: float,
+    cues: list[tuple[float, float]],
     vo_engine: str = "qwen3",
+    close: bool = False,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Generate/load the hardboiled private detective monologue and process with noir ribbon-mic EQ."""
-    if vo_engine == "qwen3":
-        vo_dir = _ensure_qwen3_lines()
-    elif vo_engine == "kokoro":
-        vo_dir = _ensure_kokoro_lines()
+    if vo_engine == "elevenlabs":
+        takes = _elevenlabs_takes()
+    elif vo_engine in ("qwen3", "kokoro"):
+        vo_dir = _ensure_qwen3_lines() if vo_engine == "qwen3" else _ensure_kokoro_lines()
+        takes = [vo_dir / f"line_{i}.wav" for i in range(len(NOIR_LINES))]
     else:
-        raise ValueError(f"Unsupported --vo-engine {vo_engine!r} (expected 'qwen3' or 'kokoro')")
+        raise ValueError(f"Unsupported --vo-engine {vo_engine!r} (expected 'qwen3', 'kokoro' or 'elevenlabs')")
 
     n_total = int(round(duration_s * SR))
     vo_mono = np.zeros(n_total, dtype=np.float32)
 
-    # Scale VO timestamps cleanly if duration != 60.0
-    scale = duration_s / 60.0
-    for i, (t_start, t_max_end, _) in enumerate(NOIR_LINES):
-        raw_p = vo_dir / f"line_{i}.wav"
-        p48 = vo_dir / f"line_{i}_48k.wav"
-        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(raw_p), "-ar", str(SR), "-ac", "1", str(p48)], check=True)
-        clip, _ = sf.read(str(p48), dtype="float32")
+    free = 0.35                                              # no line starts before this, or before the one ahead of it is over
+    for i, (raw_p, (t_start, t_end)) in enumerate(zip(takes, cues)):
+        with tempfile.TemporaryDirectory() as td:            # the takes' own folder is only ever read
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(raw_p), "-ar", str(SR), "-ac", "1", f"{td}/48k.wav"], check=True)
+            clip, _ = sf.read(f"{td}/48k.wav", dtype="float32")
+        if vo_engine == "elevenlabs":
+            # Line 0 must finish before the door opens, so its long sentence pauses are capped
+            clip = tighten_pauses(clip, 0.18 if i == 0 else None)
         clip = fade_edges(clip, 0.015, 0.05)
-        # Keep line 0 finishing cleanly before door opens; keep line 2 finishing cleanly by t_max_end!
-        ts = t_start * scale
-        if i == 0:
-            ts = max(0.35, min(ts, door_open_s - len(clip) / SR - 0.55))
-        elif i == 2:
-            ts = min(ts, max(0.0, t_max_end * scale - len(clip) / SR - 0.03))
-        elif i == len(NOIR_LINES) - 1:
-            ts = min(ts, max(0.0, door_close_s - len(clip) / SR + 0.4))
-        clip = rms_normalize(clip, target_dbfs=-19.2 if vo_engine == "qwen3" else -19.5)
+        ts = max(free, min(t_start, t_end - len(clip) / SR))
+        te = ts + len(clip) / SR
+        free = te + 0.30
+        clip = rms_normalize(clip, target_dbfs=-19.5 if vo_engine == "kokoro" else -19.2)
         add_at(vo_mono, clip, ts, 1.0)
-        print(f"  [VO/{vo_engine} line {i}] {ts:5.2f}s -> {ts + len(clip)/SR:5.2f}s ({len(clip)/SR:.2f}s)")
+        print(f"  [VO/{vo_engine} line {i}] {ts:5.2f}s -> {te:5.2f}s ({te - ts:.2f}s), window {t_start:.2f}..{t_end:.2f}s" + ("  LATE" if te > t_end + 0.005 else ""))
 
-    if vo_engine == "qwen3":
+    if vo_engine != "kokoro":
         # Mastering-grade Film Noir cinema ribbon-mic EQ chain tuned for Qwen3-TTS's rich 24 kHz spectrum:
         # Preserves natural chest grit, human breath intimacy, and silky airy close-mic presence without muffling!
         vo_eq = butter_filter(vo_mono, 68.0, "high", order=3)
@@ -398,7 +479,11 @@ def synthesize_noir_vo(
         # Subtle analog tube warmth
         vo_eq = np.tanh(vo_eq * 1.15) / 1.15
         # Intimate dark-room noir plate (slightly tighter/closer than legacy Kokoro mix)
-        vo_stereo = simple_plate_reverb(vo_eq, rt60_mix=0.09)
+        if close:
+            # "Against the ear": steadier level, more 2-5 kHz articulation, almost no room
+            vo_eq = close_mic_compress(vo_eq)
+            vo_eq = vo_eq + 0.22 * butter_filter(vo_eq, (2000.0, 5000.0), "band", order=2)
+        vo_stereo = simple_plate_reverb(vo_eq, rt60_mix=0.04 if close else 0.09)
     else:
         # Classic Film Noir ribbon-mic EQ chain (legacy Kokoro-82M):
         vo_eq = butter_filter(vo_mono, 75.0, "high", order=3)
@@ -418,89 +503,77 @@ def synthesize_noir_vo(
     cs = np.cumsum(np.pad(env.astype(np.float64), (pad_l, pad_r), mode="edge"))
     sm = ((cs[win_n:] - cs[:-win_n]) / win_n).astype(np.float32)
     speech_act = np.clip((sm - 0.004) / 0.025, 0.0, 1.0)
-    duck = (1.0 - 0.30 * speech_act).astype(np.float32)
+    duck = (1.0 - (0.42 if close else 0.30) * speech_act).astype(np.float32)
     return vo_stereo, duck
 
 
 # ---------------------------------------------------------------------------
-# Default 60.0 s (1800 frames @ 30 fps) timeline when no camera_timeline.json is passed
+# The owner-approved Cut 7 (60.0 s, 1800 frames @ 30 fps): what is mixed when no camera_timeline.json is passed
 # ---------------------------------------------------------------------------
+CUT7_STEPS = (                                               # every footfall: surface, then side and frame
+    ("wood", "R152 L180 L234 R254 L274 R294 L315 R338 L367 R387"),
+    ("tile", "L407 R427 L493 R529 L566"),
+    ("stairs", "R585 L602"),
+    ("stone", "R624 L645"),
+    ("puddle", "R1061 L1102 R1141"),
+    ("stone", "L1176 R1210 L1302 R1324 L1347 R1368 L1389 R1417"),
+    ("stairs", "L1449 R1464 L1479"),
+    ("tile", "R1506 L1526 R1546 L1566"),
+    ("wood", "R1588 L1615 R1638 L1660 R1680 L1700 R1720 L1744"),
+)
+
+
 def default_timeline() -> dict:
-    fps = 30
-    frames = 1800  # 60.0 s full film
-    door_open_f = 432    # 14.40s (matches Opus camera_timeline.json)
-    door_peak_f = 464    # 15.47s
-    door_close_f = 1612  # 53.73s
-
-    # Natural walking cadence (~0.54s/step walking, stopped at hero beats!)
-    footsteps = []
-    def add_walk(t0, t1, step_dt, surface):
-        t = t0
-        side = 0
-        while t <= t1:
-            footsteps.append({"frame": int(round(t * fps)), "side": "L" if side % 2 == 0 else "R", "surface": surface})
-            t += step_dt
-            side += 1
-
-    # Seated f0001..f0210 (0..7.0s), rise & walk living room -> hallway (7.2s..11.2s)
-    add_walk(7.2, 9.5, 0.56, "wood")
-    add_walk(9.9, 11.2, 0.54, "tile")
-    # Door opens 11.50s..12.60s; step out down 2 wet stoop steps (13.0s..14.5s)
-    add_walk(13.0, 14.5, 0.52, "stairs")
-    # Walk to kerb (15.0s..19.2s), then STOP completely for look-down (19.6s..24.2s)
-    add_walk(15.0, 19.2, 0.54, "stone")
-    footsteps.append({"frame": int(round(18.1 * fps)), "side": "R", "surface": "puddle"})
-    # Resume walk & look up along street (24.8s..28.4s), pause at neon canopy (28.5s..31.0s)
-    add_walk(24.8, 28.4, 0.52, "stone")
-    # Walk past panorama & hawker corridor (31.4s..40.8s)
-    add_walk(31.4, 40.8, 0.52, "stone")
-    footsteps.append({"frame": int(round(34.6 * fps)), "side": "L", "surface": "puddle"})
-    footsteps.append({"frame": int(round(39.4 * fps)), "side": "R", "surface": "puddle"})
-    # Pause looking back at #408 (41.2s..45.2s), walk back & climb steps (45.8s..56.8s)
-    add_walk(45.8, 53.5, 0.54, "stone")
-    add_walk(54.2, 55.6, 0.54, "stairs")
-    add_walk(56.1, 57.2, 0.54, "tile")
-
     return {
-        "fps": fps,
-        "frames": frames,
-        "duration_s": frames / fps,
-        "door": {
-            "open_start_frame": door_open_f,
-            "open_peak_frame": door_peak_f,
-            "close_start_frame": door_close_f - 26,
-            "close_end_frame": door_close_f,
-        },
-        "hero_frames": {
-            "exterior_01": 385,  # 12.83s doorway reveal
-            "exterior_02": 650,  # 21.67s pavement & DSD drain look-down
-            "exterior_03": 860,  # 28.67s overhead neon canopy
-            "exterior_04": 1060, # 35.33s street panorama
-            "exterior_05": 1150, # 38.33s street corridor & hawker stall
-            "exterior_06": 1260, # 42.00s apartment #408 look-back
-        },
-        "footsteps": footsteps,
+        "fps": 30,
+        "frames": 1800,
+        "duration_s": 60.0,
+        "hero_frames": {"interior_01": 78, "interior_02": 355, "interior_03": 420, "interior_04": 470, "exterior_01": 540, "exterior_02": 744, "exterior_03": 906, "exterior_04": 1060, "exterior_05": 1150, "exterior_06": 1260},
+        "door": {"open_start_frame": 422, "open_peak_frame": 460, "open_settle_frame": 467, "close_start_frame": 1548, "close_end_frame": 1608, "latch_frame": 1612},
+        "lookdown": {"plant_frame": 678, "release_frame": 813},
+        "seated": {"rise_start_frame": 152, "standing_frame": 206, "sit_start_frame": 1744, "settled_frame": 1774, "boots_up_frames": [1776, 1782]},
+        "footsteps": [{"frame": int(q[1:]), "side": q[0], "surface": surf} for surf, run in CUT7_STEPS for q in run.split()],
         "vehicle_passbys": [
-            {"name": "TAXI_KF3627", "enter_frame": 340, "peak_frame": 395, "exit_frame": 510, "side": "R", "splash_frame": 390},
-            {"name": "TAXI_PASS_2", "enter_frame": 810, "peak_frame": 910, "exit_frame": 1020, "side": "L", "splash_frame": 906},
-            {"name": "TAXI_LD7281", "enter_frame": 1070, "peak_frame": 1165, "exit_frame": 1295, "side": "L", "splash_frame": 1160},
-            {"name": "TAXI_LATE", "enter_frame": 1360, "peak_frame": 1460, "exit_frame": 1580, "side": "L", "splash_frame": 1455},
+            {"name": "KF3627", "enter_frame": 516, "peak_frame": 590, "exit_frame": 674, "side": "L", "speed_mps": 4.24, "splash_frame": 540, "min_range_m": 6.48},
+            {"name": "MINIBUS", "enter_frame": 643, "peak_frame": 716, "exit_frame": 886, "side": "L", "speed_mps": 7.39, "splash_frame": None, "min_range_m": 5.07},
+            {"name": "LD7281", "enter_frame": 927, "peak_frame": 1021, "exit_frame": 1511, "side": "L", "speed_mps": 3.62, "splash_frame": None, "min_range_m": 6.66},
+            {"name": "TX3", "enter_frame": 1260, "peak_frame": 1337, "exit_frame": 1405, "side": "L", "speed_mps": 8.57, "splash_frame": 1333, "min_range_m": 2.27},
         ],
     }
 
 
-def build_mix(tl: dict, out_path: Path, vo_engine: str = "qwen3"):
-    fps = float(tl.get("fps", 30.0))
-    frames = int(tl.get("frames", 1440))
+def door_beats(door: dict) -> dict:
+    """Frames of the heavy timber door. Timelines name only the start and end of each swing; the rest follows from the leaf's
+    own weight in Cut 7: free of the frame 6 frames after the latch goes, at rest 70 after it; home 60 frames after it is let
+    go (it rebounds half a degree) and latched 4 later."""
+    a, c = door["open_start_frame"], door["close_start_frame"]
+    slam = min(door["close_end_frame"], c + 60)
+    return dict(unlatch=a, free=a + 6, stop=door["open_peak_frame"], settle=door.get("open_settle_frame", door["open_peak_frame"] + 7), close=c, slam=slam, latch=door.get("latch_frame", slam + 4))
+
+
+def sit_beats(tl: dict) -> dict:
+    """Frames of the closing sit-down: he lowers himself from his last footfall, is down 30 frames later, then the left and the right boot go up on the stool."""
+    q = tl.get("seated", {})
+    a = min([q.get("sit_start_frame", tl["frames"] - 56)] + [int(p["frame"]) for p in tl["footsteps"][-1:]])
+    boots = q.get("boots_up_frames", [a + 32, a + 38])
+    return dict(sit=a, settled=q.get("settled_frame", a + 30), boot_L=boots[0], boot_R=boots[1])
+
+
+def build_mix(tl: dict, out_path: Path, vo_engine: str = "qwen3", vo_gain_db: float = 0.0, vo_close: bool = False):
+    tl = {**default_timeline(), **tl}
+    fps = float(tl["fps"])
+    frames = int(tl["frames"])
     dur = float(tl.get("duration_s", frames / fps))
     n_total = int(round(dur * SR))
     t_axis = np.arange(n_total, dtype=np.float32) / SR
 
-    door = tl.get("door", {})
-    t_open0 = door.get("open_start_frame", int(9.7 * fps)) / fps
-    t_open1 = door.get("open_peak_frame", int(10.5 * fps)) / fps
-    t_close0 = door.get("close_start_frame", int((dur - 2.3) * fps)) / fps
-    t_close1 = door.get("close_end_frame", int((dur - 1.6) * fps)) / fps
+    def at(frame: float) -> float:
+        """Seconds at which a frame (1-based) comes on screen."""
+        return (frame - 1) / fps
+
+    beats, sit, hero = door_beats(tl["door"]), sit_beats(tl), tl["hero_frames"]
+    t_open0, t_open1 = at(beats["unlatch"]), at(beats["stop"])
+    t_close0, t_close1 = at(beats["close"]), at(beats["slam"])
 
     # Smooth outdoor exposure curve (0 = indoors behind closed door, 1 = fully outdoors)
     open_up = np.clip((t_axis - t_open0) / max(0.25, t_open1 - t_open0), 0.0, 1.0)
@@ -542,7 +615,7 @@ def build_mix(tl: dict, out_path: Path, vo_engine: str = "qwen3"):
     bed_amb += time_varying_door_muffle(outdoor_bed, outdoor_env)
 
     # D. DSD Storm Drain gurgle peaking specifically during Shot 02 kerb look-down beat!
-    t_drain = tl.get("hero_frames", {}).get("exterior_02", int(17.3 * fps)) / fps
+    t_drain = at(hero["exterior_02"])
     drain_raw = slice_loop(load_audio("drain_wet_cars.wav", stereo=True), 10.0, dur)
     drain_raw = butter_filter(rms_normalize(drain_raw, -26.5), (180.0, 3000.0), "band", order=2)
     drain_env = np.exp(-0.5 * ((t_axis - t_drain) / 2.4) ** 2).astype(np.float32) * outdoor_env
@@ -555,18 +628,23 @@ def build_mix(tl: dict, out_path: Path, vo_engine: str = "qwen3"):
     door_latch = load_audio("door_latch.wav", stereo=False)
     door_creak = load_audio("door_creak.wav", stereo=False)
 
-    # Door open: crisp brass latch click -> heavy wooden door pull + subtle wood creak (slightly left)
+    # Door open: the brass latch lets go -> the heavy leaf breaks free of its frame -> hinge creak through the swing -> a dull stop -> at rest
     latch_hit = fade_edges(rms_normalize(door_latch, -19.0), 0.005, 0.04)
     open_pull = fade_edges(rms_normalize(door_wood[int(0.45 * SR) : int(1.65 * SR)], -17.5), 0.015, 0.12)
     creak_seg = fade_edges(rms_normalize(door_creak[int(3.25 * SR) : int(3.95 * SR)], -25.5), 0.04, 0.12)
-    add_at(bed_foley, pan_mono(latch_hit, -0.25), max(0.0, t_open0 - 0.18), 0.95)
-    add_at(bed_foley, pan_mono(open_pull, -0.35), t_open0, 1.05)
-    add_at(bed_foley, pan_mono(creak_seg, -0.38), t_open0 + 0.12, 0.75)
+    stop_thud = butter_filter(door_wood[int(3.60 * SR) : int(4.10 * SR)], (45.0, 420.0), "band", order=2)
+    stop_thud = fade_edges(stop_thud / (np.max(np.abs(stop_thud)) + 1e-6), 0.01, 0.20)
+    hit_at(bed_foley, pan_mono(latch_hit, -0.25), t_open0, 0.95)
+    hit_at(bed_foley, pan_mono(open_pull, -0.35), at(beats["free"]), 1.05, within_s=0.40)
+    hit_at(bed_foley, pan_mono(creak_seg, -0.38), 0.5 * (at(beats["free"]) + t_open1), 0.75, win_s=0.20)
+    hit_at(bed_foley, pan_mono(stop_thud, -0.40), t_open1, 0.16)
+    hit_at(bed_foley, pan_mono(stop_thud, -0.40), at(beats["settle"]), 0.05)
 
-    # Door close at return indoors
+    # Door close at return indoors: creak as it swings to, the slam, then the latch dropping home
     close_slam = fade_edges(rms_normalize(door_wood[int(3.45 * SR) : int(4.35 * SR)], -17.0), 0.01, 0.10)
-    add_at(bed_foley, pan_mono(creak_seg, -0.30), max(0.0, t_close0), 0.55)
-    add_at(bed_foley, pan_mono(close_slam, -0.25), max(0.0, t_close1 - 0.25), 1.05)
+    hit_at(bed_foley, pan_mono(creak_seg, -0.30), 0.5 * (t_close0 + t_close1), 0.55, win_s=0.20)
+    hit_at(bed_foley, pan_mono(close_slam, -0.25), t_close1, 1.05)
+    hit_at(bed_foley, pan_mono(latch_hit, -0.22), at(beats["latch"]), 0.50)
 
     print("3/7 Syncing 1:1 surface-matched footsteps (wood -> tile -> stairs -> wet stone/puddle)...")
     hits_wood = extract_onsets(load_audio("feet_wood_creak.wav", stereo=False), min_gap_s=0.35, post_s=0.22)
@@ -575,7 +653,7 @@ def build_mix(tl: dict, out_path: Path, vo_engine: str = "qwen3"):
     hits_water = extract_onsets(load_audio("feet_water.wav", stereo=False), min_gap_s=0.35, post_s=0.28)
     rng = np.random.default_rng(408)
     for idx, step in enumerate(tl.get("footsteps", [])):
-        t_step = float(step["frame"]) / fps
+        t_step = at(step["frame"])
         surf = step.get("surface", "stone")
         pan_s = -0.14 if step.get("side", "L") == "L" else 0.14
         if surf == "wood" and hits_wood:
@@ -594,7 +672,17 @@ def build_mix(tl: dict, out_path: Path, vo_engine: str = "qwen3"):
             seg = hits_stone[idx % len(hits_stone)] if hits_stone else hits_wood[0]
             seg = butter_filter(seg, (110.0, 4600.0), "band", order=2)
             gain = (0.16 if surf == "tile" else 0.21) * (0.88 + 0.24 * rng.random())
-        add_at(bed_foley, pan_mono(seg, pan_s), t_step, gain)
+        hit_at(bed_foley, pan_mono(seg, pan_s), t_step, gain, win_s=0.004, within_s=0.075)
+
+    # Closing sit-down: the frame of the armchair takes his weight, the cushion gives, then one boot after the other goes up on the footstool
+    chair = butter_filter(door_creak[int(8.25 * SR) : int(9.25 * SR)], (240.0, 1700.0), "band", order=2)
+    chair = fade_edges(rms_normalize(chair, -33.0), 0.12, 0.25)
+    soft = [butter_filter(h, (55.0, hz), "band", order=2) for h, hz in ((hits_wood[0], 260.0), (hits_wood[1], 620.0), (hits_wood[2], 560.0))]
+    cushion, boot_l, boot_r = (h / (np.max(np.abs(h)) + 1e-6) for h in soft)
+    hit_at(bed_foley, pan_mono(chair, 0.05), 0.5 * (at(sit["sit"]) + at(sit["settled"])), 0.90, win_s=0.10)
+    hit_at(bed_foley, pan_mono(cushion, 0.0), at(sit["settled"]), 0.13, within_s=0.075)
+    hit_at(bed_foley, pan_mono(boot_l, -0.12), at(sit["boot_L"]), 0.10, within_s=0.075)
+    hit_at(bed_foley, pan_mono(boot_r, 0.12), at(sit["boot_R"]), 0.10, within_s=0.075)
 
     print("4/7 Adding Doppler-panned cars driving past, bus diesel, wet tire splashes, and car horns...")
     car2 = load_audio("car_passby_2.wav", stereo=False)
@@ -616,27 +704,24 @@ def build_mix(tl: dict, out_path: Path, vo_engine: str = "qwen3"):
         fade_edges(rms_normalize(splash1[int(2.02 * SR) : int(3.00 * SR)], -21.0), 0.04, 0.22),
     ]
 
-    for vi, veh in enumerate(tl.get("vehicle_passbys", [])):
-        t_enter = (veh.get("enter_frame") or 300) / fps
-        t_peak = (veh.get("peak_frame") or 330) / fps
-        sf_val = veh.get("splash_frame")
-        t_splash = (sf_val if sf_val is not None else (veh.get("peak_frame") or 330)) / fps
+    for vi, veh in enumerate(tl["vehicle_passbys"]):
         side = veh.get("side", "L")
         p0, p1 = (-0.85, 0.85) if side == "L" else (0.85, -0.85)
         raw_car = passby_clips[vi % len(passby_clips)]
         raw_car = butter_filter(raw_car, (55.0, 3800.0), "band", order=2)
-        car_st = passing_source_stereo(raw_car, p0, p1, peak_frac=0.48, min_gain=0.06, brightness_far_hz=650.0, brightness_near_hz=4200.0)
-        # Align car peak with t_peak
-        t_car_start = t_peak - 0.48 * (len(raw_car) / SR)
-        add_at(bed_events, car_st, t_car_start, 0.88)
+        # The recording's own swell and the proximity curve peak together, and that peak is the frame he is abeam of us
+        own = loudest_s(raw_car, 0.40) / (len(raw_car) / SR)
+        car_st = passing_source_stereo(raw_car, p0, p1, peak_frac=own, min_gain=0.06, brightness_far_hz=650.0, brightness_near_hz=4200.0)
+        hit_at(bed_events, car_st, at(veh["peak_frame"]), 0.88, win_s=0.40)
 
-        # Wet road tire spray splash right as taxi cuts through gutter puddle!
-        sp = butter_filter(splash_clips[vi % len(splash_clips)], (260.0, 5600.0), "band", order=2)
-        sp_st = passing_source_stereo(sp, p0 * 0.55, p1 * 0.55, peak_frac=0.42, min_gain=0.10, brightness_far_hz=1200.0, brightness_near_hz=6000.0)
-        add_at(bed_events, sp_st, t_splash - 0.35, 0.85)
+        # Wet road tire spray splash right as the taxi cuts through the gutter puddle; vehicles that miss the water have none
+        if veh.get("splash_frame") is not None:
+            sp = butter_filter(splash_clips[vi % len(splash_clips)], (260.0, 5600.0), "band", order=2)
+            sp_st = passing_source_stereo(sp, p0 * 0.55, p1 * 0.55, peak_frac=0.42, min_gain=0.10, brightness_far_hz=1200.0, brightness_near_hz=6000.0)
+            hit_at(bed_events, sp_st, at(veh["splash_frame"]), 0.85, win_s=0.05)
 
     # Low diesel rumble of the red minibus & 296C KMB bus in the Shot 05 corridor
-    t_s5 = tl.get("hero_frames", {}).get("exterior_05", int(30.7 * fps)) / fps
+    t_s5 = at(hero["exterior_05"])
     bus_seg = fade_edges(rms_normalize(bus_idle[: int(10.0 * SR)], -25.0), 1.5, 2.0)
     bus_seg = butter_filter(bus_seg, (45.0, 520.0), "band", order=2)
     add_at(bed_events, pan_mono(bus_seg, -0.42), max(t_open1, t_s5 - 4.5), 0.72)
@@ -690,13 +775,17 @@ def build_mix(tl: dict, out_path: Path, vo_engine: str = "qwen3"):
     # Ensure outdoor events also respect indoor occlusion cleanly!
     bed_events = time_varying_door_muffle(bed_events, outdoor_env)
 
-    engine_label = "Qwen3-TTS 1.7B VoiceDesign+Base" if vo_engine == "qwen3" else "Kokoro-82M ONNX (legacy)"
+    engine_label = {
+        "qwen3": "Qwen3-TTS 1.7B VoiceDesign+Base",
+        "kokoro": "Kokoro-82M ONNX (legacy)",
+        "elevenlabs": f"ElevenLabs eleven_v4 takes from disk, {ELEVEN_VO_DIR.name}",
+    }[vo_engine]
     print(f"6/7 Synthesizing Film Noir Private Detective Voiceover ({engine_label})...")
-    vo_stereo, duck = synthesize_noir_vo(dur, t_open0, t_close1, vo_engine=vo_engine)
+    vo_stereo, duck = synthesize_noir_vo(dur, vo_cues(tl), vo_engine=vo_engine, close=vo_close)
 
     print("7/7 Mastering stereo mix with sidechain ducking & EBU R128 (-16.0 LUFS / -1.5 dBTP)...")
     # Gentle sidechain ducking on ambience & distant events when detective speaks; foley (door/steps) stays present!
-    mix = bed_amb * duck[:, None] + bed_events * (0.55 + 0.45 * duck[:, None]) + bed_foley * 0.92 + vo_stereo * 1.15
+    mix = bed_amb * duck[:, None] + bed_events * (0.55 + 0.45 * duck[:, None]) + bed_foley * 0.92 + vo_stereo * 1.15 * 10 ** (vo_gain_db / 20)
     mix = fade_edges(mix, 0.15, 0.45)
 
     # Write pre-mastered float WAV then run two-pass ffmpeg loudnorm to exact -16.0 LUFS / -1.5 dBTP
@@ -704,8 +793,9 @@ def build_mix(tl: dict, out_path: Path, vo_engine: str = "qwen3"):
     tmp_raw = out_path.with_suffix(".raw.wav")
     sf.write(str(tmp_raw), np.clip(mix, -0.98, 0.98), SR, subtype="PCM_24")
 
+    # The limiter overshoots its ceiling by a few hundredths of a dB, so it is set 0.1 dB under the -1.5 dBTP that is promised
     p1 = subprocess.run(
-        ["ffmpeg", "-y", "-i", str(tmp_raw), "-af", "loudnorm=I=-16.0:TP=-1.5:LRA=9:print_format=json", "-f", "null", "-"],
+        ["ffmpeg", "-y", "-i", str(tmp_raw), "-af", "loudnorm=I=-16.0:TP=-1.6:LRA=9:print_format=json", "-f", "null", "-"],
         capture_output=True,
         text=True,
         check=True,
@@ -713,7 +803,7 @@ def build_mix(tl: dict, out_path: Path, vo_engine: str = "qwen3"):
     js_str = p1.stderr[p1.stderr.rfind("{") : p1.stderr.rfind("}") + 1]
     stats = json.loads(js_str)
     ln_filter = (
-        f"loudnorm=I=-16.0:TP=-1.5:LRA=9:linear=true:"
+        f"loudnorm=I=-16.0:TP=-1.6:LRA=9:linear=true:"
         f"measured_I={stats['input_i']}:measured_TP={stats['input_tp']}:"
         f"measured_LRA={stats['input_lra']}:measured_thresh={stats['input_thresh']}:"
         f"offset={stats['target_offset']}"
@@ -740,16 +830,21 @@ def build_mix(tl: dict, out_path: Path, vo_engine: str = "qwen3"):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--timeline", type=str, default=None, help="Path to camera_timeline.json exported by Opus-R3+")
-    ap.add_argument("--vo-engine", type=str, choices=["qwen3", "kokoro"], default="qwen3", help="Voiceover synthesis engine (default: qwen3)")
+    ap.add_argument("--vo-engine", type=str, choices=["qwen3", "kokoro", "elevenlabs"], default="qwen3", help="Voiceover synthesis engine (default: qwen3)")
     ap.add_argument("--out", type=str, default=str(ROOT / "audio" / "mix_noir_qwen3_preview.wav"))
+    ap.add_argument("--vo-gain-db", type=float, default=None, help="Extra voiceover level in dB (default: 1.5 for elevenlabs, the approved mix; 0 otherwise)")
+    ap.add_argument("--vo-close", action=argparse.BooleanOptionalAction, default=None, help="Close-mic voice: steadier level, more presence, drier, deeper ducking (default: on for elevenlabs, the approved mix)")
     args = ap.parse_args()
+    approved = args.vo_engine == "elevenlabs"
+    gain_db = args.vo_gain_db if args.vo_gain_db is not None else (1.5 if approved else 0.0)
+    close = args.vo_close if args.vo_close is not None else approved
     if args.timeline and os.path.exists(args.timeline):
         tl = json.loads(Path(args.timeline).read_text())
         print(f"Loaded timeline from {args.timeline}: {tl.get('frames')} frames @ {tl.get('fps')} fps")
     else:
         tl = default_timeline()
-        print(f"Using default 60.0s timeline: {tl['frames']} frames ({tl['duration_s']:.1f}s)")
-    build_mix(tl, Path(args.out), vo_engine=args.vo_engine)
+        print(f"Using the built-in Cut 7 timeline: {tl['frames']} frames ({tl['duration_s']:.1f}s)")
+    build_mix(tl, Path(args.out), vo_engine=args.vo_engine, vo_gain_db=gain_db, vo_close=close)
 
 
 if __name__ == "__main__":

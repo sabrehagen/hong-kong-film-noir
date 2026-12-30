@@ -80,7 +80,7 @@ def gooseneck():
     m = M("bronze_dark")
     g.lathe([(.05, 0), (.045, .014), (.02, .02)], m, 18, T(0, 0, .16) @ Rx(90))
     g.tube([(0, 0, .16), (0, -.12, .20), (0, -.22, .18), (0, -.26, .10), (0, -.26, .05)], .010, m, 8)
-    g.lathe([(.0088, .0835), (.020, .078), (.035, .063), (.05, .040), (.112, .003), (.119, -.008), (.121, -.019), (.113, -.016), (.108, -.004), (.045, .031)], m, 30, T(0, -.26, 0))      # its skirt ends well above the lamp: the light runs down over the number and pools on the tiles and the steps under it
+    g.lathe([(.0088, .0835), (.020, .078), (.035, .063), (.05, .040), (.112, .003), (.119, -.008), (.121, -.019), (.1225, -.032), (.1155, -.0295), (.113, -.016), (.108, -.004), (.045, .031)], m, 30, T(0, -.26, 0))      # its skirt comes down just far enough to keep the lamp off the tiles over it: the light runs down over the number and pools on the wall and the steps under it
     filament_bulb(lamp, T(0, -.26, -.0435) @ S(1.26))
     return g, lamp
 
@@ -291,9 +291,10 @@ def frontage(coll, parts):
             g.box((x, .236, (z0 + z1) / 2), (.020, .148, z1 - z0), ln)
         for z in (z0 + .010, z1 - .010):
             g.box(((a + b) / 2, .236, z), (b - a, .148, .020), ln)
-        for x in (a - .030, b + .030):
+        for x, sx in ((a - .030, -1), (b + .030, 1)):
             g.box((x, .309, (z0 + z1) / 2), (.080, .018, z1 - z0 + .14), ln, bev=.004)
-        g.box(((a + b) / 2, .309, z1 + .030), (b - a + .14, .020, .080), ln, bev=.004); g.box(((a + b) / 2, .322, z0 - .012), (b - a + .16, .046, .026), ln, bev=.005)
+            g.box((x - sx * .022, .317, (z0 + z1) / 2), (.024, .010, z1 - z0 + .08), ln, bev=.003)      # stepped inner architrave bead: catches grain and shadow along the jamb instead of one flat specular bar
+        g.box(((a + b) / 2, .309, z1 + .030), (b - a + .14, .020, .080), ln, bev=.004); g.box(((a + b) / 2, .317, z1 + .018), (b - a + .08, .010, .024), ln, bev=.003); g.box(((a + b) / 2, .322, z0 - .012), (b - a + .16, .046, .026), ln, bev=.005)
         for x in (a + .25, (a + b) / 2, b - .25):
             g.cyl((x, .155, z1 - .05), (x, .155, z1 - .06 - (z1 - z0) * drop), .0022, M("cardboard"), 4)
     g.obj("HOME_frontage", coll, HM)
@@ -510,6 +511,30 @@ def leaf_paint(name, coll, w):
     return relief(name, coll, G, 1.8)
 
 
+def swing():
+    """Degrees the leaf stands open on every frame: 45 kg of timber on dry hinges. The latch gives and it hangs there a moment, gathers way, runs a little past its rest and settles back; going home
+    it starts by itself, is let fall the last of the way, and knocks once against its stop."""
+    OPEN = ((421, 0), (422, 0), (424, .9), (427, 1.5), (432, 6.2), (438, 25.0), (445, 56.0), (452, 83.5), (457, 94.4), (460, W.SWING + 1.8), (464, W.SWING - .3), (467, W.SWING), (1547, W.SWING))
+    SHUT = ((1547, W.SWING), (1555, 92.5), (1565, 84), (1580, 58), (1595, 22), (1605, 1.2), (1607, 0), (1609, .65), (1612, 0), (1800, 0))
+
+    def through(keys, f):                                     # monotone cubic (Fritsch and Carlson): it passes every key and overshoots none
+        x, y = np.array(keys, float).T
+        h, d = np.diff(x), np.diff(y) / np.diff(x)
+        w0, w1 = 2 * h[1:] + h[:-1], h[1:] + 2 * h[:-1]
+        same = d[:-1] * d[1:] > 0
+        k = np.zeros(len(x))
+        k[1:-1][same] = ((w0 + w1)[same] / (w0[same] / d[:-1][same] + w1[same] / d[1:][same]))
+        i = np.clip(np.searchsorted(x, f, side="right") - 1, 0, len(h) - 1)
+        t = (f - x[i]) / h[i]
+        return y[i] * (1 + 2 * t) * (1 - t) ** 2 + k[i] * h[i] * t * (1 - t) ** 2 + y[i + 1] * t * t * (3 - 2 * t) + k[i + 1] * h[i] * t * t * (t - 1)
+    f = np.arange(1., W.FRAMES + 1)
+    a = np.where(f < 421, 0, np.where(f < 1547, through(OPEN, f), through(SHUT, f)))
+    g = np.exp(-.5 * (np.arange(-3, 4) / .7) ** 2)
+    a = np.convolve(np.pad(a, 3, mode="edge"), g / g.sum(), mode="valid")
+    a[:421] = a[1612:] = 0                                    # shut is shut; open settled dead-still before f470 (i04)
+    return a
+
+
 def doors(coll):
     """The green leaf on the interior-left jamb, opening by itself, and the frame it shuts into: two jambs that fill the reveal from cheek to cheek, a stop
     all round, a head, and a moulded architrave on the wallpaper. Shut, there is no gap anywhere for the street to shine through."""
@@ -529,9 +554,6 @@ def doors(coll):
     for w_, t_ in ((.13, .022), (.09, .034), (.03, .044)):
         fr.box(((x0 + x1) / 2, y + t_ / 2, HZ + h + .055), (x1 - x0 + .26, t_, w_), f, bev=.005)
     fr.obj("HOME_doorframe", coll, HM)
-    D = W.DOOR
-    k0, k1, c0, c1 = D["open_start"], D["open_peak"], D["close_start"], D["close_end"]
-    span = lambda p, q, t: round(p + (q - p) * t)
     pin = (-.006, -.030)                                      # the knuckles of leaf_mesh(): the leaf turns on them, on its room side, and so swings clear of its own jamb
     post, hinge = (bpy.data.objects.new(n, None) for n in ("DOOR_main_jamb", "DOOR_main_hinge"))
     post.matrix_world = HM @ T(W.JAMB, PD + .060, HZ + .016) @ Rz(180) @ T(*pin, 0)
@@ -542,9 +564,7 @@ def doors(coll):
     o.parent, o.location = hinge, (-pin[0], -pin[1], 0)
     leaf_paint("DOOR_paint", coll, W.LEAF).parent = o
     leaf_glass("DOOR_glass", coll, W.LEAF).parent = o
-    a = lambda d: (0, 0, -math.radians(d))
-    top = W.SWING
-    key(hinge, "rotation_euler", [(1, a(0)), (k0, a(0)), (span(k0, k1, .35), a(.25 * top)), (span(k0, k1, .75), a(.86 * top)), (k1, a(top + 1.5)), (k1 + 16, a(top)), (c0, a(top)), (span(c0, c1, .5), a(.48 * top)), (c1, a(0)), (W.FRAMES, a(0))])
+    key(hinge, "rotation_euler", [(f + 1, (0, 0, -math.radians(d))) for f, d in enumerate(swing())], "LINEAR")
 
 
 def storm_panel(coll):

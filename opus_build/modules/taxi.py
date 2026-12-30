@@ -656,105 +656,929 @@ def body():
         dec("taxi_door", -.700, .735, .33, .335)
         dec("taxi_fare", .310, .715, .460, .275)
     interior(g)
-    return g.mesh("taxi_crown_body", 38)
+    return soften(g.mesh("taxi_crown_body", 38))
 
 
+def soften(me):
+    """Pressed steel keeps its creases (sharp from 38 degrees); cloth and skin have none, however tight they fold."""
+    soft = np.array([m.name.startswith(("cab_driver", "cab_collar", "shirt", "skin", "trouser")) for m in me.materials])
+    n = len(me.polygons); mi, tot = np.empty(n, np.int32), np.empty(n, np.int32)
+    me.polygons.foreach_get("material_index", mi); me.polygons.foreach_get("loop_total", tot)
+    ed = np.empty(len(me.loops), np.int32); me.loops.foreach_get("edge_index", ed)
+    hard = np.zeros(len(me.edges), bool); hard[ed[np.repeat(~soft[mi], tot)]] = True
+    if "sharp_edge" in me.attributes:
+        a = me.attributes["sharp_edge"].data; sh = np.empty(len(a), bool); a.foreach_get("value", sh); a.foreach_set("value", sh & hard)
+    return me
+
+
+WHO, LOOK, SEAT = 5, (-3.5, 4, 0), T(.078, -.36, 1.155) @ Ry(4) @ Rz(-3)      # which of people.MIX he is, how he carries his head (level: he watches the road), and how he sits: upright, a hand's breadth towards the wheel
+LOW = .035                                                     # and that much lower than the other front seat: a hand's breadth of air between his crown and the roof
 RIM = lambda a: np.array((.42 + .07 * math.sin(a), -.36 + .18 * math.cos(a), .98 + .16 * math.sin(a)))      # the steering wheel, by angle from its left end over the top
+RIM_T = lambda a: np.array((.07 * math.cos(a), -.18 * math.sin(a), .16 * math.cos(a)))      # and the way it runs there
+R_RIM = .011
+HANDS = (("l", math.radians(45), 1), ("r", math.radians(135), -1))      # ten and two
+_man = {}
+
+
+def worn(name, alt):
+    """His own cloth and skin (`cab_driver_*`), required in the library once folded in (never silently falls back)."""
+    return M(name)
+
+
+def unit(v):
+    v = np.asarray(v, float)
+    return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-12)
+
+
+def ease(x, a, b):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def spin(P, o, ax, ang):
+    """Points turned about the axis `ax` through o, each by its own angle."""
+    d, ang = np.asarray(P, float) - o, np.broadcast_to(ang, len(P))
+    c, s = np.cos(ang)[:, None], np.sin(ang)[:, None]
+    side = np.stack([ax[1] * d[:, 2] - ax[2] * d[:, 1], ax[2] * d[:, 0] - ax[0] * d[:, 2], ax[0] * d[:, 1] - ax[1] * d[:, 0]], 1)
+    return o + d * c + side * s + (d @ ax)[:, None] * ax * (1 - c)
+
+
+def knuckles(P):
+    """Finger joints of the base body, {side: (5, 4, 3)}: thumb first, from the hand out to the tip."""
+    at, g = {}, ""
+    with open(f"{heads.LOCAL}/base.obj") as f:
+        for l in f:
+            if l[:2] == "g ":
+                g = l.split()[1]
+            elif l[:2] == "f " and g.startswith("joint-") and "finger" in g:
+                at.setdefault(g, set()).update(int(c.split("/")[0]) - 1 for c in l.split()[1:])
+    return {s: np.array([[P[sorted(at[f"joint-{s}-finger-{i}-{j}"])].mean(0) for j in range(1, 5)] for i in range(1, 6)]) for s in "lr"}
+
+
+def reach(S, E, H, w, sg, down):
+    """Shoulder to wrist by way of an elbow that hangs, a little out: directions of upper arm and forearm."""
+    L1, L2, d = np.linalg.norm(E - S), np.linalg.norm(H - E), w - S
+    D = np.linalg.norm(d)
+    if D > L1 + L2 - .004:
+        raise ValueError(f"the wheel is out of his reach: {D:.3f} m")
+    c = (L1 ** 2 - L2 ** 2 + D ** 2) / (2 * D)
+    side = down + np.array((-.10, sg * .42, 0)); side = unit(side - (side @ (d / D)) * d / D)
+    e = S + d / D * c + side * math.sqrt(max(L1 ** 2 - c ** 2, 0))
+    return unit(e - S), unit(w - e)
+
+
+CLOSED = ((-5, 88), (46, 104), (26, 64))                      # what a knuckle and the two joints after it do in a closed hand, degrees
+
+
+def curl(q, g, w, ax, ring):
+    """How far one finger bends at its three joints (degrees) to lie snugly round the rim: the pad of every joint on the leather, nowhere more than a millimetre of flesh
+    pressed flat. All three are found together. Bent one after the other, a knuckle closes until the next joint already touches, and that one then stays as straight as a stick."""
+    m = w.sum(0) > .5; q, w = q[m], w[:, m]
+    ring = ring[((ring - g[0]) ** 2).sum(1) < .060 ** 2]
+    seg = [(w[j] > .85) & (w[j + 1] < .15 if j < 2 else True) for j in range(3)]
+
+    def cost(b):
+        v, h = q, g.copy()
+        for j in range(3):
+            r = math.radians(b[j]); v = spin(v, h[j], ax, r * w[j]); h[j + 1:] = spin(h[j + 1:], h[j], ax, r)
+        d = (np.sqrt(((v[:, None] - ring[None]) ** 2).sum(-1)).min(1) - R_RIM) * 1000      # millimetres of air between skin and leather
+        air = [max(0.0, float(d[k].min())) for k in seg]
+        return .08 * air[0] ** 2 + .22 * air[1] ** 2 + 2.5 * air[2] ** 2 + 3.0 * float((np.maximum(0, -.9 - d) ** 2).sum()) + ((b[2] - .58 * b[1]) / 22) ** 2 + ((b[1] - 62) / 30) ** 2 + (max(0.0, b.sum() - 165) / 9) ** 2      # and no fingertip goes on round into the palm
+    lo, hi = np.array(CLOSED, float).T
+    best = None
+    for start in ((18, 50, 30), (30, 60, 35), (45, 80, 45)):
+        b, h = np.clip(np.array(start, float), lo, hi), 16.0; c = cost(b)
+        while h > .2:
+            to = [(cost(p), tuple(p)) for p in (np.clip(b + h * np.array(d), lo, hi) for d in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1), (1, -1, 0), (-1, 1, 0), (0, 1, -1), (0, -1, 1)))]
+            k = min(to)
+            if k[0] < c - 1e-6:
+                c, b = k[0], np.array(k[1])
+            else:
+                h *= .5
+        if best is None or c < best[0]:
+            best = c, b
+    return best[1]
+
+
+def grip(P, faces, J, K, s, a, sg, X):
+    """One hand closed on the rim at angle a, in the space he sits in. The palm lies square across the wheel's own tangent there, so the row of knuckles slopes with the rim;
+    every finger bends at its three real joints until the skin inside all three lies on the leather (curl); the thumb lies up along the near face of the rim, towards twelve o'clock. P is the body as it was made, K the joints of this hand."""
+    S_, E_, H_ = (J[f"{s}-{j}"] for j in ("shoulder", "elbow", "hand"))
+    down = X[:3, :3].T @ np.array((0, 0, -1.0))
+    seen = np.linspace(a - 1.15, a + 1.15, 700)
+    ring = np.array([X[:3, :3].T @ (RIM(q) - X[:3, 3]) for q in seen]); way = unit(np.array([X[:3, :3].T @ RIM_T(q) for q in seen])) * sg      # the leather's middle line, and along it towards the top
+    near = lambda q: np.sqrt(((q[:, None] - ring[None, ::4]) ** 2).sum(-1)).min(1)
+    at = lambda q: int(np.argmin(((ring - q) ** 2).sum(1)))
+    rim, u_tan = ring[at(X[:3, :3].T @ (RIM(a) - X[:3, 3]))], unit(X[:3, :3].T @ RIM_T(a)) * sg
+    ax0 = unit(H_ - E_); L2 = np.linalg.norm(H_ - E_)
+    t = (P - E_) @ ax0 / L2
+    close = np.linalg.norm(P - E_ - np.clip(t, 0, 1.8)[:, None] * (H_ - E_), axis=1) < .105
+    fs = [q for q in faces if all(close[c[0]] and t[c[0]] > .74 and P[c[0], 1] * sg > .1 for c in q)]
+    ids = sorted({c[0] for q in fs for c in q}); idx = {i: n for n, i in enumerate(ids)}
+    v0, t = P[ids], t[ids]
+    # --- the hand at rest: forward, towards the thumb, out of the palm
+    mcp = K[1:, 0]
+    t0 = unit(mcp[0] - mcp[3]); f0 = mcp.mean(0) - H_; f0 = unit(f0 - (f0 @ t0) * t0); n0 = np.cross(f0, t0)
+    k = 1.0 if n0 @ (K[0, 3] - mcp.mean(0)) > 0 else -1.0
+    n0 = n0 * k
+    # --- which skin goes with which finger, and how far beyond each joint it lies
+    def chain(q, J_):
+        d = [np.linalg.norm(q - p0 - np.clip((q - p0) @ (p1 - p0) / ((p1 - p0) @ (p1 - p0)), 0, 1)[:, None] * (p1 - p0), axis=1) for p0, p1 in zip(J_, J_[1:])]
+        return np.min(d, 0)
+    D_ = np.stack([chain(v0, K[i]) for i in range(5)], 1)
+    flat = np.min([chain(v0, np.array((H_ + (m - H_) * .15, m))) for m in mcp], 0)
+    own = np.exp(-(D_ / .0045) ** 2 + (D_.min(1, keepdims=True) / .0045) ** 2); own /= own.sum(1, keepdims=True)
+    W = np.zeros((5, 3, len(v0)))
+    for i in range(5):
+        for j in range(3):
+            o, q = K[i, j], K[i, j + 1]
+            d_ = unit(q - o) + (unit(o - K[i, j - 1]) if j else 0)
+            r_ = ((.009, .0058, .0048) if i else (.012, .0075, .0060))[j]
+            W[i, j] = own[:, i] * ease((v0 - o) @ unit(d_), -r_, r_)
+    W[0, 0] *= ease(flat - D_[:, 0], -.010, .004)
+    palm = (W.sum((0, 1)) < .02) & (t > 1.12) & ((v0 - H_) @ n0 > -.002)
+    # --- lay the palm on the rim, wrist and elbow following
+    fo, lift = unit(rim - S_), .030
+    B0 = np.stack([f0, t0, n0], 1)
+    for _ in range(40):
+        u_fwd = unit(fo - (fo @ u_tan) * u_tan); u_in = np.cross(u_fwd, u_tan) * k
+        c_, s_ = math.cos(PITCH), math.sin(PITCH)
+        u_fwd, u_in = u_fwd * c_ - u_in * s_, u_in * c_ + u_fwd * s_      # the wrist cocked back a little, as in any firm grip
+        R = np.stack([u_fwd, u_tan, u_in], 1) @ B0.T
+        w = rim - R @ (mcp.mean(0) + f0 * -.009 + n0 * lift - H_)
+        up, fo = reach(S_, E_, H_, w, sg, down)
+        lift += .7 * (R_RIM + .0004 - near((v0[palm] - H_) @ R.T + w).min())
+    q, G = (v0 - H_) @ R.T + w, (K - H_) @ R.T + w
+    # --- fingers
+    bend = np.zeros((5, 3))
+    for i in range(1, 5):
+        tau = way[at(G[i, 0])]
+        d1 = unit(G[i, 1] - G[i, 0]); want = unit(u_fwd - (u_fwd @ tau) * tau)
+        d1 = unit(d1 - (d1 @ u_in) * u_in); want = unit(want - (want @ u_in) * u_in)
+        ang = math.atan2(np.cross(d1, want) @ u_in, d1 @ want) * .9
+        q = spin(q, G[i, 0], u_in, ang * W[i, 0]); G[i, 1:] = spin(G[i, 1:], G[i, 0], u_in, ang)
+        ax = tau * (1 if np.cross(u_fwd, u_in) @ tau > 0 else -1)
+        bend[i] = curl(q, G[i], W[i], ax, ring[::4])
+        for j in range(3):
+            r_ = math.radians(bend[i, j]); q = spin(q, G[i, j], ax, r_ * W[i, j]); G[i, j + 1:] = spin(G[i, j + 1:], G[i, j], ax, r_)
+    # --- thumb: least squares over its six freedoms, the last two joints a thumb's thickness off the near face of the rim and pointing up it
+    T0 = G[0].copy()
+    d = [unit(T0[j + 1] - T0[j]) for j in range(3)]
+    e1 = [unit(np.cross(q_, u_in)) for q_ in d]; e2 = [np.cross(q_, e) for q_, e in zip(d, e1)]
+    face = unit(-u_fwd * .90 - u_in * .30)
+
+    def thumb(p, Z, w_=None):
+        for j, (x, y) in enumerate(((p[0], p[1]), (p[2], p[3]), (p[4], p[5]))):
+            o = Z[1][j].copy()
+            for ax, an in ((e1[j], x), (e2[j], y)):
+                Z = [spin(Z[0], o, ax, an * w_[j]) if w_ is not None else Z[0], np.concatenate([Z[1][:j + 1], spin(Z[1][j + 1:], o, ax, an)])]
+        return Z
+    off = np.array((.0225, .0205))
+
+    def miss(p):
+        g2, g3, g4 = thumb(p, [None, T0])[1][1:]
+        i3, i4 = at(g3), at(g4)
+        r3, r4 = g3 - ring[i3], g4 - ring[i4]
+        return np.r_[(np.linalg.norm(r3) - off[0]) * 60, (np.linalg.norm(r4) - off[1]) * 90, (1 - unit(r3) @ face) * .5, (1 - unit(r4) @ face) * 1.2, (1 - unit(g4 - g3) @ way[i4]) * 7, max(0.0, math.hypot(p[4], p[5]) - THUMB) * 40, max(0.0, abs(p[3]) - .74) * 9, (1 - unit(g3 - g2) @ way[i3]) * 2, np.asarray(p) * (.05, .05, .12, .60, .90, 1.20)]
+    p = np.zeros(6)
+    for _ in range(4):
+        lam = .02
+        for _ in range(12):
+            r0 = miss(p); Jm = np.stack([(miss(p + np.eye(6)[i] * 1e-4) - r0) / 1e-4 for i in range(6)], 1)
+            st = np.linalg.solve(Jm.T @ Jm + lam * np.eye(6), -Jm.T @ r0)
+            if (miss(p + st) ** 2).sum() < (r0 ** 2).sum():
+                p, lam = p + st, lam * .5
+            else:
+                lam *= 4
+        z = thumb(p, [q, T0], W[0])[0]
+        for j, sel in enumerate(((W[0, 1] > .6) & (W[0, 2] < .5), W[0, 2] > .6)):
+            off[j] += R_RIM + .0004 - near(z[sel]).min()
+    q, G[0] = thumb(p, [q, T0], W[0])
+    # --- the wrist: what is left of the forearm runs back up the sleeve, rolled as the hand is
+    c = np.cross(ax0, fo); Kx = np.array(((0, -c[2], c[1]), (c[2], 0, -c[0]), (-c[1], c[0], 0)))
+    R0 = np.eye(3) + Kx + Kx @ Kx / (1 + ax0 @ fo)
+    n1, n2 = (unit(n - (n @ fo) * fo) for n in (R0 @ n0, R @ n0))
+    roll = math.atan2(np.cross(n1, n2) @ fo, n1 @ n2)
+    arm = spin((v0 - H_) @ R0.T + w, w, fo, roll)
+    b = ease(t, .92, 1.16)[:, None]
+    q = arm * (1 - b) + q * b
+    return dict(v=q, f=[tuple(idx[c[0]] for c in p_) for p_ in fs], uv=[[c[1] for c in p_] for p_ in fs], up=up, fo=fo, w=w, t=t, L2=L2, frame=(u_fwd, u_tan, u_in), joints=G, bend=bend, near=near, ring=ring, own=own, W=W, roll=roll, p=p, off=off)
+
+
+PITCH = math.radians(14)
+THUMB = math.radians(20)                                      # no thumb on a wheel bends further than this at its last joint
+WEIGHT = .00005
+
+
+def drape(Q, R, F, hold, solid, steps=44, its=6, loose=.011):
+    """Lets posed cloth find its own folds. Q: the cloth where the pose has put it; R: the same points as it was cut (rest lengths); hold: 1 where it is sewn or tucked in, a little where it is only stiff.
+    Position-based: threads neither stretch nor shorten, the weave shears a little, a fold resists closing, and nothing goes inside `solid` (vertices, faces). It is let go for
+    a moment only, and nowhere further than `loose` metres: where the pose has crowded the cloth together it buckles into folds a finger wide, and the cut of it stays. Every
+    step is plain arithmetic in a fixed order, so the same shirt comes out of every build."""
+    F = np.array(F)
+    e = np.sort(np.concatenate([F[:, [i, (i + 1) % 4]] for i in range(4)]), 1); e = np.unique(e, axis=0)
+    far, B = {}, set()                                        # threads running on over an edge: what bending stretches
+    for f in F.tolist():
+        for i in range(4):
+            u, v, x, y = f[i], f[(i + 1) % 4], f[(i + 3) % 4], f[(i + 2) % 4]
+            o = far.setdefault((min(u, v), max(u, v)), {})
+            for p_, q_ in ((u, x), (v, y)):
+                if p_ in o:
+                    B.add((min(o[p_], q_), max(o[p_], q_)))
+                o[p_] = q_
+    sets = [(e, .95), (np.concatenate([F[:, [0, 2]], F[:, [1, 3]]]), .34), (np.array(sorted(B)), .12)]
+    I, J_, k = np.concatenate([s[:, 0] for s, _ in sets]), np.concatenate([s[:, 1] for s, _ in sets]), np.concatenate([np.full(len(s), w) for s, w in sets])
+    L = np.linalg.norm(R[I] - R[J_], axis=1)
+    n, free, soft = len(Q), (hold < .999).astype(float), np.where(hold < .999, hold, 0)[:, None]
+    wi, wj = free[I], free[J_]; ws = np.maximum(wi + wj, 1e-9)
+    cnt = np.maximum(np.bincount(I, k * (wi > 0), n) + np.bincount(J_, k * (wj > 0), n), 1e-9) / 1.45
+    add = lambda c: np.stack([np.bincount(I, c[:, a] * wi, n) - np.bincount(J_, c[:, a] * wj, n) for a in range(3)], 1)
+    tree = BVHTree.FromPolygons(solid[0].tolist(), solid[1])
+    from mathutils import noise
+    f_ = np.array(F); nq = np.zeros_like(Q); m_ = np.cross(Q[f_[:, 2]] - Q[f_[:, 0]], Q[f_[:, 3]] - Q[f_[:, 1]])
+    for i in range(4):
+        np.add.at(nq, f_[:, i], m_)
+    seed = np.array([noise.noise(Vector(q * 38)) + .6 * noise.noise(Vector(q * 71 + 9)) for q in R])      # no cloth is perfectly flat: this is where a fold begins
+    x = Q + unit(nq) * (.0016 * seed * free)[:, None]
+    p, g = x.copy(), solid[2] * WEIGHT
+    on, C, N = np.zeros(n, bool), np.zeros((n, 3)), np.zeros((n, 3))
+    for s in range(steps):
+        v = np.clip((x - p) * .93, -.004, .004); p = x.copy()
+        x = x + (v + g) * free[:, None]
+        if s % 3 == 0:
+            on[:] = False
+            for i in np.nonzero(free > 0)[0]:
+                c = tree.find_nearest(x[i], .035)
+                if c[0] is not None:
+                    on[i], C[i], N[i] = True, c[0], c[1]
+        for _ in range(its):
+            d = x[J_] - x[I]; l = np.linalg.norm(d, axis=1)
+            x = x + add((k * (l - L) / np.maximum(l, 1e-9) / ws)[:, None] * d) / cnt[:, None]
+            x = x + (Q - x) * soft
+            d = x - Q; l = np.linalg.norm(d, axis=1, keepdims=True)
+            x = Q + d * np.minimum(1, loose / np.maximum(l, 1e-9))
+            h = ((x - C) * N).sum(1)
+            x = np.where((on & (h < .0032) & (h > -.034))[:, None] & (free > 0)[:, None], x + N * (.0032 - h)[:, None], x)
+    return x
+
+
+class Sewn:
+    """The finished shirt as a place to sew on: a point given on the cloth as it was cut comes back where the pose and the folds have carried it."""
+
+    def __init__(s, R, Q, F, U):
+        s.R, s.Q, s.F, s.U, s.tree = R, Q, F, U, BVHTree.FromPolygons(R.tolist(), F)
+        f = np.array(F); n = np.cross(Q[f[:, 2]] - Q[f[:, 0]], Q[f[:, 3]] - Q[f[:, 1]])
+        s.N = np.zeros_like(Q)
+        for i in range(4):
+            np.add.at(s.N, f[:, i], n)
+        s.N = unit(s.N)
+
+    def at(s, p, off=0.0, ray=None):
+        """(point, uv, normal) at `off` metres over the cloth nearest to p, or met from p along `ray`."""
+        hit = s.tree.ray_cast(Vector(p), Vector(ray)) if ray is not None else s.tree.find_nearest(Vector(p))
+        f = s.F[hit[2]]
+        a, h = s.R[list(f)], np.array(hit[0])
+        for tri in ((0, 1, 2), (0, 2, 3)):
+            e0, e1, q = a[tri[1]] - a[tri[0]], a[tri[2]] - a[tri[0]], h - a[tri[0]]
+            A = np.array(((e0 @ e0, e0 @ e1), (e0 @ e1, e1 @ e1)))
+            b = np.linalg.solve(A + np.eye(2) * 1e-14, (q @ e0, q @ e1))
+            if b.min() > -1e-3 and b.sum() < 1.001 or tri[1] == 2:
+                break
+        w = np.array((1 - b.sum(), b[0], b[1])); i = [f[j] for j in tri]
+        n = unit(w @ s.N[i])
+        return w @ s.Q[i] + n * off, w @ np.array(s.U[hit[2]])[list(tri)], n
+
+    def lay(s, P, offs, ray=(-1, 0, 0)):
+        """A grid of cut-out points (y, z) on the front of the shirt, laid on at heights `offs`: (points, uvs)."""
+        q = [[s.at((.4, y, z), o, ray) for (y, z), o in zip(r, h)] for r, h in zip(P, offs)]
+        return np.array([[c[0] for c in r] for r in q]), [[tuple(c[1]) for c in r] for r in q]
+
+
+BUTTONS = ((.0021, -.1427), (.0030, -.1974), (.0002, -.2717), (-.0011, -.3364), (-.0049, -.3970), (-.0060, -.4480))      # (y, z) of the shirt's own buttons, read off its scan
+
+
+def button(g, p, n, r=.0054, spin_=0.0):
+    """Four-holed shirt button: a rolled rim round a dished face, thread in the holes, standing on its shank."""
+    x = unit(np.cross(n, (math.sin(spin_), math.cos(spin_), .3)))
+    m = Matrix((x, np.cross(n, x), n)).transposed().to_4x4(); m.translation = Vector(p)
+    b, th = worn("cab_driver_btn", "trim_black"), M("trim_black")
+    g.lathe([(r * .93, 0), (r, .0006), (r * .97, .0013), (r * .84, .0017), (r * .70, .0013), (r * .55, .0010), (.0001, .0009)], b, 26, SEAT @ m)
+    for i in range(4):
+        a = math.pi / 4 + i * math.pi / 2
+        g.lathe([(r * .125, .00115), (.0001, .00118)], th, 8, SEAT @ m @ T(r * .27 * math.cos(a), r * .27 * math.sin(a), 0))
+    for sx in (1, -1):
+        g.tube([(sx * r * .19, r * .19 * q, .00125 + .0004 * (1 - q * q)) for q in (-1, 0, 1)], .00042, worn("cab_driver_shirt", "shirt_driver"), 5, M=SEAT @ m)
+
+
+def normals(v, f):
+    f = np.array(f); n, k = np.zeros_like(v), np.cross(v[f[:, 2]] - v[f[:, 0]], v[f[:, 3]] - v[f[:, 1]])
+    for i in range(4):
+        np.add.at(n, f[:, i], k)
+    return unit(n)
+
+
+def sinews(v, f, h):
+    """What a closed fist shows on its back and a mitten does not: four knuckles with a dip between each two, and from every one of them a tendon, not quite a millimetre high, running to the wrist."""
+    n, back, G, w = normals(v, f), -h["frame"][2], h["joints"], h["w"]
+    on = ease(n @ back, .15, .60); rise = np.zeros(len(v))
+    A = G[1:, 0]; B = w + (A - w) * .10 + (A - A.mean(0)) * .18
+    for i in range(4):
+        e = B[i] - A[i]; L = np.linalg.norm(e); e = e / L; side = unit(np.cross(e, back)); d = v - A[i]; s_, y = d @ e, d @ side
+        rise += (.00095, .00100, .00095, .00080)[i] * np.exp(-(y / (.0019 + .0008 * np.clip(s_ / L, 0, 1))) ** 2) * ease(s_, -.002, .008) * (1 - ease(s_, .55 * L, .92 * L))
+        rise += .0011 * np.exp(-((s_ + .001) / .0065) ** 2 - (y / .0052) ** 2)
+        if i < 3:
+            m = (A[i] + A[i + 1]) / 2; d = v - m; rise -= .0010 * np.exp(-((d @ e - .003) / .0085) ** 2 - ((d @ side) / .0036) ** 2)
+    return v + n * (rise * on)[:, None]
 
 
 def driver(g):
-    """The man at the wheel, for every cab in the street: a photographed face of fifty-odd with cropped hair, a pressed long-sleeved shirt with its collar open (MakeHuman CC0,
-    fitted to his own body), forearms up and both hands closed over the rim at ten and two. He sits square behind the wheel, eyes a hand below the roof lining."""
+    """The man at the wheel, for every cab in the street: a photographed face of fifty-odd with cropped hair, a dark work shirt washed soft, its own collar open over a grey
+    crew-neck vest, sleeves shoved up off the wrists (MakeHuman CC0, fitted to his own body and let settle into its folds), both hands closed on the rim at ten and two."""
     from core import garments
-    from modules.people import MIX, head
-    who = 5
-    mix = MIX[who]
-    seat = T(.015, -.36, 1.185) @ Ry(-12) @ Rz(-3)
-    X = np.array(seat)
+    from modules.people import MIX
+    mix, X = MIX[WHO], np.array(SEAT)
     V, F, U, J = garments.fitted("male_casualsuit01", mix)
     body, G = heads.head(mix, whole=True)
-    up, fo, wr = [], [], []
-    unit = lambda v: np.asarray(v, float) / np.linalg.norm(v)
+    K, UV = knuckles(body), heads.base()[1]
+    hand = {s: grip(body, G["body"], J, K[s], s, a, sg, X) for s, a, sg in HANDS}
+    up, fo = [hand[s]["up"] for s in "lr"], [hand[s]["fo"] for s in "lr"]
     down = X[:3, :3].T @ np.array((0, 0, -1.0))
-    for s, a, sg in (("l", math.radians(30), 1), ("r", math.radians(150), -1)):
-        S_, E_, H_ = J[f"{s}-shoulder"], J[f"{s}-elbow"], J[f"{s}-hand"]
-        L1, L2 = np.linalg.norm(E_ - S_), np.linalg.norm(H_ - E_)
-        rim = X[:3, :3].T @ (RIM(a) - X[:3, 3])
-        w = rim - unit(rim - S_) * .052 - down * .020         # the wrist stops short of the rim and a little above it
-        d = w - S_; D = np.linalg.norm(d)
-        if D > L1 + L2 - .012:
-            w = S_ + d / D * (L1 + L2 - .012); d = w - S_; D = np.linalg.norm(d)
-        c = (L1 ** 2 - L2 ** 2 + D ** 2) / (2 * D)
-        side = down + np.array((-.10, sg * .42, 0)); side = unit(side - (side @ (d / D)) * d / D)      # elbows hang, a little out
-        e = S_ + d / D * c + side * math.sqrt(max(L1 ** 2 - c ** 2, 0))
-        up.append(unit(e - S_)); fo.append(unit(w - e)); wr.append(w)
-    Q, _, _ = garments.arms(V, J, up, fo)
-    v, f, u = garments.pick(Q, F, U, V[:, 2] > J["pelvis"][2] - .02)
-    v[:, 0] = np.where(v[:, 2] < -.34, v[:, 0] * .92, v[:, 0])
-    v, f, u = garments.smooth(v, f, u, 1)
-    g.add(v, f, M("shirt_driver"), u, True, M=seat)
-    for sg in (-1, 1):                                        # collar turned down over the neck, crisper and paler than the rest
-        P = [(.014 + .064 * math.cos(a), sg * .061 * math.sin(a), -.022 - .020 * math.cos(a)) for a in np.linspace(.22, 3.05, 14)]
-        g.grid([[(x * k, y * k, z + dz) for k, dz in ((.93, .022), (1.02, .020), (1.17, -.006), (1.30, -.032 - .020 * max(0, math.cos(a))))] for (x, y, z), a in zip(P, np.linspace(.22, 3.05, 14))], M("cab_collar"), M=seat, flip=sg > 0)
-    B_, _, _ = garments.arms(body, J, up, fo)                 # his own hands, bent round the rim: the palm turned down on it, four fingers over and under, the thumb along the inside
-    for s, sg, f_, w in (("l", 1, fo[0], wr[0]), ("r", -1, fo[1], wr[1])):
+    skin_ = worn("cab_driver_skin", "skin")
+    for s, a, sg in HANDS:
+        h = hand[s]
+        v, f, u = garments.smooth(h["v"], h["f"], [UV[q] for q in h["uv"]], 2)
+        v = sinews(v, f, h)
+        d = h["near"](v); i = np.nonzero(d < R_RIM + .0002)[0]      # flesh gives where it is pressed on the leather
+        c = h["ring"][[int(np.argmin(((h["ring"] - v[j]) ** 2).sum(1))) for j in i]] if len(i) else np.zeros((0, 3))
+        v[i] = c + unit(v[i] - c) * (R_RIM + .0002)
+        h["skin"] = v
+        h["pads"] = [round(float(h["near"](h["v"][h["W"][n, 2] > .85]).min() - R_RIM) * 1000, 2) for n in range(5)]      # millimetres from the pad of every finger to the leather, before the flesh gives
+        h["bite"] = round(float((R_RIM - h["near"](h["v"]).min()) * 1000), 2)
+        if max(h["pads"]) > 4 or h["bend"][1:, 1].min() < 45 or h["bend"][1:, 2].min() < 25 or h["bite"] > 2.5:
+            raise ValueError(f"the {s} hand does not hold the wheel: pads {h['pads']} mm, bends {h['bend'].round(0).tolist()}, {h['bite']} mm into the rim")
+        g.add(v, f, skin_, u, True, M=SEAT)
+    # --- the shirt: cut from the suit by its UV islands, sleeves pushed up, posed, settled
+    cloth_ = np.array([not .350 < q[:, 0].mean() < .715 for q in U])
+    tag = np.zeros(len(V), bool); tag[np.unique([j for i in np.nonzero(cloth_)[0] for j in F[i]])] = True
+    v, f, u = garments.pick(V, F, U, tag)
+    f, u = zip(*[(a, b) for a, b in zip(f, u) if not .350 < b[:, 0].mean() < .715])
+    r, f, u = garments.smooth(v, list(f), list(u), 1)
+    slid, along = r.copy(), np.zeros(len(r))
+    for s, _, sg in HANDS:
         E_, H_ = J[f"{s}-elbow"], J[f"{s}-hand"]
-        L2 = np.linalg.norm(H_ - E_)
-        t = (body - E_) @ unit(H_ - E_) / L2
-        near = np.linalg.norm(body - E_ - np.clip(t, 0, 1.8)[:, None] * (H_ - E_), axis=1) < .10
-        fs = [q for q in G["body"] if all(near[c[0]] and t[c[0]] > .90 and body[c[0], 1] * sg > .1 for c in q)]
-        ids = sorted({c[0] for q in fs for c in q}); at_ = {i: n for n, i in enumerate(ids)}
-        q = B_[ids] - w
-        z = q @ f_
-        flat = q - z[:, None] * f_
-        n0 = np.linalg.svd(flat[z > .10] - flat[z > .10].mean(0), full_matrices=False)[2]
-        n0 = min((n0[k] for k in range(3)), key=lambda a: abs(a @ f_) * 9 + np.std(flat[z > .10] @ a))
-        n1 = unit(down - (down @ f_) * f_); inner = unit(np.array((0, -sg, 0)) + np.array((0, 0, .4)))
-        best = None
-        for sign in (1, -1):                                  # roll the wrist so that the palm lies down and the thumb points at the other hand
-            a0, b0 = unit(n0 * sign - (n0 * sign @ f_) * f_), None
-            ang = math.atan2(np.cross(a0, n1) @ f_, a0 @ n1)
-            R = np.array(Matrix.Rotation(ang, 3, Vector(f_)))
-            p = q @ R.T
-            k = (z > .02) & (z < .10)
-            far = p[k][np.argmax(np.linalg.norm((p - (p @ f_)[:, None] * f_)[k], axis=1))]
-            if best is None or far @ inner > best[0]:
-                best = far @ inner, p
-        q = best[1]
-        z, h = q @ f_, q @ n1
-        lat = q - z[:, None] * f_ - h[:, None] * n1
-        k0, r0 = .076, .024                                   # knuckles, and the radius the fingers close on
-        b = np.clip((z - k0) / r0, 0, 3.3)
-        over = np.maximum(z - k0, 0) - b * r0
-        zz = np.where(z > k0, k0 + (r0 - h) * np.sin(b) + over * np.cos(b), z)
-        hh = np.where(z > k0, r0 - (r0 - h) * np.cos(b) + over * np.sin(b), h)
-        q = lat + zz[:, None] * f_ + hh[:, None] * n1 + w
-        g.add(q, [tuple(at_[c[0]] for c in p_) for p_ in fs], M("skin"), None, True, M=seat)
-    keep = g.M.copy()
-    g.M = keep @ T(.015, -.36, 1.185) @ Ry(-2) @ Rz(-3)
-    head(g, 0.0, "crop", who, 3, 4, 0, neat=True)
-    g.M = keep
+        ax, L2 = unit(H_ - E_), np.linalg.norm(H_ - E_)
+        t = (r - E_) @ ax / L2
+        arm = (r[:, 1] * sg > .10) & (np.linalg.norm(r - E_ - np.clip(t, 0, 1.3)[:, None] * (H_ - E_), axis=1) < .115) & (t > .1)
+        shift = t[arm].max() - CUFF
+        slid[arm] -= (shift * ease(t[arm], .10, .96))[:, None] * ax * L2
+        along[arm] = t[arm]
+    sit = lambda q: q + np.stack([.012 * ease(q[:, 2], -.22, -.42), 0 * q[:, 0], .026 * ease(q[:, 2], -.20, -.46)], 1)      # the small of the back sinks into the seat: what cloth there is gathers over the belt
+    Q, _, _ = garments.arms(sit(slid), J, up, fo)
+    B_, _, _ = garments.arms(sit(body), J, up, fo)
+    core_ = [tuple(c[0] for c in q) for q in G["body"] if all(-.60 < body[c[0], 2] < .0 and not (abs(body[c[0], 1]) > .30 and (body[c[0]] - J["l-hand" if body[c[0], 1] > 0 else "r-hand"]) @ (.5, 0, -.5) > .01) for c in q)]
+    hold = np.clip(ease(along, .99, 1.04) + ease(r[:, 2], -.075, -.035) * (np.abs(r[:, 1]) < .115) + ease(r[:, 2], -.440, -.462) * (along == 0), 0, 1)
+    hold = np.maximum(hold, .06 * np.exp(-((r[:, 1] - np.interp(r[:, 2], [b[1] for b in BUTTONS[::-1]], [b[0] for b in BUTTONS[::-1]])) / .010) ** 2) * ((r[:, 0] > .02) & (r[:, 2] < -.12) & (np.abs(r[:, 1]) < .05)))      # the placket is four layers thick: it hardly gives
+    e = np.unique(np.sort(np.concatenate([np.array(f)[:, [i, (i + 1) % 4]] for i in range(4)]), 1), axis=0); cnt = np.maximum(np.bincount(e.ravel(), minlength=len(Q)), 1)[:, None]
+    ply = np.zeros(len(Q))                                    # yoke, armhole and sleeve head meet at the point of the shoulder, seam on seam: it lies smooth there, and in front of the armpit it hangs from it in one piece
+    for s, _, sg in HANDS:
+        S_ = J[f"{s}-shoulder"]
+        for c_, rad, k in (((.030, .000, .020), .062, 1.0), ((.055, -.030 * sg, -.060), .052, .8)):
+            ply = np.maximum(ply, k * np.exp(-(np.linalg.norm(r - S_ - c_, axis=1) / rad) ** 4))
+    for _ in range(26):
+        Q = Q + ply[:, None] * .55 * (np.stack([np.bincount(e[:, 0], Q[e[:, 1], a], len(Q)) + np.bincount(e[:, 1], Q[e[:, 0], a], len(Q)) for a in range(3)], 1) / cnt - Q)
+    hold = np.maximum(hold, .20 * ply)
+    turned = {}
+    for (s, _, sg), u_, f_ in zip(HANDS, up, fo):              # the end of each sleeve is a tube again, round the arm that fills it: the turned cuff goes on that
+        S_, E_, H_ = (J[f"{s}-{j}"] for j in ("shoulder", "elbow", "hand"))
+        c = Tube(S_ + u_ * np.linalg.norm(E_ - S_), f_, np.linalg.norm(H_ - E_), Q[along > .5 * (r[:, 1] * sg > 0) + 9 * (r[:, 1] * sg <= 0)], hand[s]["skin"])
+        m = np.nonzero((along > .5) & (r[:, 1] * sg > 0))[0]
+        t, th, rad = c.polar(Q[m]); k = ease(t, CUFF - .30, CUFF - .19); t = np.where(t > CUFF - .03, CUFF - .03 + (t - CUFF + .03) * .2, t)
+        Q[m] = c.at(t, th, rad * (1 - k) + c.r(th, t) * k); hold[m] = np.maximum(hold[m], k)
+        turned[s] = c
+    x = drape(Q, .5 * r + .5 * slid, f, hold, (B_, core_, down))
+    R2 = garments.smooth(r, f, u, 1)[0]
+    x, f, u = garments.smooth(x, f, u, 1)
+    shirt = worn("cab_driver_shirt", "shirt_driver")
+    g.add(x, f, shirt, u, True, M=SEAT)
+    sew = Sewn(R2, x, f, u)
+    _man.update(hand=hand, shirt=(x, f), body=(B_, core_), sew=sew)
+    trim(g, sew, shirt)
+    for s, _, sg in HANDS:
+        cuff(g, turned[s], shirt, sg)
+    lap(g, garments, mix, J, V, F, U)
+    vest(g, body, G, mix, (x, f))
+    skull(g, mix)
+
+
+CUFF = .925                                                   # where his sleeves end, by the length of the forearm: the wrists are bare
+
+
+# where his hair ends, by bearing from the nose (degrees; both sides alike): height over the chin, read off the stubble of the photographed scalp. Up a little to the corners of the
+# brow, down over the temples to a short sideburn, round the ear, and down again to the nape
+EDGE = np.array(((0, .180), (15, .181), (30, .183), (42, .186), (50, .184), (56, .168), (62, .154), (68, .140), (73, .122), (76, .104), (82, .102), (86, .113), (90, .125), (100, .125), (106, .111), (112, .094), (120, .083), (140, .078), (180, .076)))
+CROWN = np.array((-.070, .010, .207))                         # the whorl his hair grows from
+
+
+class Pate:
+    """The top of his head as a place for hair: the photographed head without its ears, and how far (metres) any point of it lies inside the hairline."""
+
+    def __init__(s, mix):
+        s.v, s.f, _ = heads.head(mix)[0]
+        s.f = [q for q in s.f if (np.abs(s.v[list(q), 1]) < .0775).all()]
+        s.tree = BVHTree.FromPolygons(s.v.tolist(), [tuple(q) for q in s.f])
+        s.slope = np.gradient(np.interp(np.arange(181), *EDGE.T)) / math.radians(1) / .088
+
+    def inside(s, q):
+        q = np.atleast_2d(q); a = np.degrees(np.abs(np.arctan2(q[:, 1], q[:, 0] + .010)))
+        return (q[:, 2] - np.interp(a, *EDGE.T)) / np.sqrt(1 + np.interp(a, np.arange(181), s.slope) ** 2)
+
+    def out(s, q):
+        """Away from the skull, without its facets."""
+        return unit((np.asarray(q) - (-.010, 0, .104)) / (np.array((.101, .082, .125)) ** 2))
+
+    def lay(s, q):
+        return np.array([s.tree.find_nearest(Vector(p))[0] for p in q])
+
+
+def scalp(pate, n=128, m=22):
+    """The dark ground his hair stands on: a skin of it a millimetre over the skull, drawn in from the hairline, its hem tucked under the skin of the temples and the neck. What one sees at the edge is hairs."""
+    c, rows = Vector((-.010, 0, .104)), []
+    for i in range(n):
+        a = 2 * math.pi * i / n; far = 0
+        el = np.radians(np.arange(89.5, -45, -1.0)); P = []
+        for e in el:
+            d = Vector((math.cos(e) * math.cos(a), math.cos(e) * math.sin(a), math.sin(e))); h = pate.tree.ray_cast(c + d * .3, -d)
+            if h[0] is None:
+                break
+            P.append(np.array(h[0]))
+        P = np.array(P); ins = pate.inside(P) - .0070 - .0012 * math.sin(a * 13) - .0008 * math.sin(a * 23 + 1); k = int(np.argmax(ins < 0)) or len(P) - 1
+        L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; t = np.linspace(0, L[k - 1] + (L[k] - L[k - 1]) * min(1, ins[k - 1] / max(ins[k - 1] - ins[k], 1e-9)), m)
+        q = np.stack([np.interp(t, L, P[:, j]) for j in range(3)], 1)
+        rows.append(q)
+    q = np.array(rows)
+    for _ in range(3):
+        q[:, 1:] = (np.roll(q, 1, 0) + 2 * q + np.roll(q, -1, 0))[:, 1:] / 4
+    q = pate.lay(q.reshape(-1, 3)); up = np.full(m, .0016); up[-3:] = .0011, .0004, -.0020
+    return (q + pate.out(q) * np.tile(up, n)[:, None]).reshape(n, m, 3)
+
+
+BROW = lambda t: .1325 + .0060 * np.sin(math.pi * (.02 + .68 * t)) - .0030 * t ** 2      # height of an eyebrow from the nose (0) to its tail (1): a low arch along the edge of the socket, its tail a little over its root
+
+
+def lash_line(mix, n=25):
+    """The edge of either upper lid, {side: points} from the nose outwards."""
+    (v, f, _), _ = heads.head(mix); tree = BVHTree.FromPolygons(lids(v).tolist(), [tuple(q) for q in f]); out = {}
+    for sg in (1, -1):
+        P = []
+        for y in np.linspace(-.0098, .0092, n):
+            for z in np.arange(-.0045, .0060, .00015):
+                r2 = EYE[1] ** 2 - y * y - z * z; h = tree.ray_cast(Vector((.2, sg * (EYE[0][1] + y), EYE[0][2] + z)), Vector((-1, 0, 0)))
+                if h[0] and h[0].x > EYE[0][0] + math.sqrt(r2) + .0001 and z > -.0040 + 60 * max(0, y - .004) ** 1.6:
+                    P.append(np.array(h[0])); break
+        P = np.array(P)
+        for _ in range(3):
+            P[1:-1] = (P[:-2] + 2 * P[1:-1] + P[2:]) / 4
+        out[sg] = P
+    return out
+
+
+def driver_hair(name="hair_taxi_driver"):
+    """His hair, one by one (native Curves): a barber's crop, dry, short back and sides, brushed forward and a little to the right, thick to the hairline; and his brows. One
+    datablock for every cab the lens comes close to. Every hair stands in his scalp."""
+    from modules.people import MIX
+    pate, r, K = Pate(MIX[WHO]), np.random.default_rng(41), 12
+    v, f = pate.v, np.array([q for q in pate.f if len(q) == 4])
+    a, b, c, d = (v[f[:, i]] for i in range(4))
+    area = np.linalg.norm(np.cross(c - a, d - b), axis=1) * (pate.inside((a + b + c + d) / 4) > -.012)
+
+    def roots(n):
+        i = r.choice(len(f), n, p=area / area.sum()); s, t = r.random((2, n, 1))
+        return (a[i] * (1 - s) + b[i] * s) * (1 - t) + (d[i] * (1 - s) + c[i] * s) * t
+    from mathutils import noise
+    wave = lambda q, k, o: np.array([noise.noise_vector(Vector(p) * k + Vector((o, 0, 0))) for p in q])
+
+    def grow(p, L, H, fine, loose=0.0):
+        """Hairs from roots p, lengths L, standing H off the skull in the end. The way they fall: away from the whorl, forward and across on top, down at the sides, in locks a finger wide."""
+        n = len(p); top = ease(p[:, 2] + .30 * np.maximum(p[:, 0], 0), .150, .205)[:, None]; side = np.sign(p[:, 1:2])
+        way = unit(p - CROWN) * .55 + np.array((.62, -.42, 0)) * top + (np.array((-.10, 0, -1.0)) + side * (0, .02, 0)) * (1 - top)
+        way = way + (.34 * wave(p, 62, 0) + .24 * wave(p, 150, 7)) * (.62 + .38 * top) + r.normal(0, 1, (n, 3)) * (.13 + .04 * top + loose)
+        bend = r.normal(0, 1, (n, 3)) * (.10 + loose) + np.array((0, 0, -.22)) * top
+        q, rows, ds = p.copy(), [p - pate.out(p) * .0006], L / (K - 1)
+        for j in range(1, K):
+            t = j / (K - 1); o = pate.out(q); g = way + bend * t; g = unit(g - (g * o).sum(1, keepdims=True) * o)
+            q = pate.lay(q + g * ds[:, None])
+            rows.append(q + pate.out(q) * (H * (1 - (1 - t) ** 1.7) * (1 - .10 * top[:, 0] * t * t))[:, None] + fine * t)
+        return np.stack(rows, 1)
+    # the cut: every root inside the hairline, fewer and fewer over the last six millimetres of it
+    p = roots(46000); ins = pate.inside(p); p = p[r.random(len(p)) < ease(ins + r.normal(0, .0009, len(p)), -.0016, .0062)]; ins = pate.inside(p); n = len(p)
+    up = ease(p[:, 2] + .25 * np.maximum(p[:, 0], 0), .085, .190); back = np.abs(np.arctan2(p[:, 1], p[:, 0] + .010))
+    L = (.0055 + .0265 * up ** 1.35) * r.uniform(.62, 1.12, n); L = np.where(up < .72, np.minimum(L, .0030 + 1.10 * np.maximum(ins, 0) + .0016 * r.random(n)), L)
+    front = (back < 1.0) * ease(ins, .030, .004); L = L * (1 - .52 * front)      # the front is cut to lie on the brow, not over it
+    H = np.maximum(.40, .16 + .84 * up) * .0112 * (.30 + .70 * r.random(n) ** .8) * r.uniform(.85, 1.18, n) * np.clip(.35 + ins / .016, .35, 1)      # sides: four tenths of the depth on top, each hair a little more or less
+    s = [grow(p, L, H, r.normal(0, .00035, (n, 3)))]
+    m = r.random(n) < .042                                    # and one in twenty-five goes its own way
+    s.append(grow(p[m], L[m] * 1.10, H[m] * 1.35 + .0016 * up[m], r.normal(0, .0009, (m.sum(), 3)), .30))
+    # what closes the edge of it all round, and the temples and sideburns: short hairs right up to the line, thinning out
+    q = roots(70000); i_ = pate.inside(q); q = q[(i_ > .0005) & (i_ < .017) & (r.random(len(q)) < ease(i_, -.0015, .0045))][:9000]; n = len(q); i_ = pate.inside(q)
+    s.append(grow(q, np.minimum(r.uniform(.006, .013, n), .0035 + i_ * 1.2), r.uniform(.0008, .0034, n), r.normal(0, .0003, (n, 3)), .04))
+    q = roots(90000); a_ = np.degrees(np.abs(np.arctan2(q[:, 1], q[:, 0] + .010))); i_ = pate.inside(q)
+    q = q[(a_ > 47) & (a_ < 86) & (i_ > -.0022) & (i_ < .013) & (r.random(len(q)) < ease(i_, -.0030, .0040))][:1600]; n = len(q)
+    s.append(grow(q, r.uniform(.004, .009, n), r.uniform(.0007, .0022, n), r.normal(0, .0002, (n, 3)), .05))
+    # brows: twelve hundred, full towards the nose, thinning and dropping along the edge of the socket to the tail
+    head_ = BVHTree.FromPolygons(v.tolist(), [tuple(q) for q in pate.f]); n = 1200; rows = []
+    sg, t = r.choice((-1, 1), n), r.beta(1.1, 1.7, n)
+    y = .0135 + .0365 * t + r.normal(0, .0011, n); z = BROW(t) + np.clip(r.normal(0, 1, n), -1.9, 1.9) * .0022 * (1.05 - .37 * t)
+    L, an = r.uniform(.0050, .0088, n) * (1 - .25 * t), (1.25 - 1.55 * np.minimum(1, t * 2.2)) * .55 - .16 * t + r.normal(0, .16, n)      # by the nose they stand up, further out they lie over towards the temple
+    H = r.uniform(.0004, .0015, n)
+    for i in range(n):
+        row, y_, z_, a_ = [], y[i], z[i], an[i]
+        for j in range(K):
+            h = head_.ray_cast(Vector((.4, sg[i] * y_, z_)), Vector((-1, 0, 0)))
+            row.append(np.array(h[0]) + np.array(h[1]) * (-.0004 + H[i] * math.sin(math.pi * .62 * j / (K - 1))))
+            y_, z_ = y_ + math.cos(a_) * L[i] / (K - 1), z_ + math.sin(a_) * L[i] / (K - 1); a_ -= .35 / K
+        rows.append(row)
+    s.append(np.array(rows))
+    # lashes: short, straight and pointing down, as his are; what one sees of them is a dark line over the eye
+    lash, n = lash_line(MIX[WHO]), 150; rows = []
+    for sg in (1, -1):
+        L = lash[sg]
+        for t in np.sort(r.uniform(.03, .97, n)):
+            i = t * (len(L) - 1); j = min(int(i), len(L) - 2); p = L[j] + (L[j + 1] - L[j]) * (i - j); l = r.uniform(.0032, .0058) * (.55 + .45 * math.sin(math.pi * t)); u = np.linspace(0, 1, K)
+            way = np.array((.86, sg * (.42 * (t - .35) + r.normal(0, .10)), -.42)); rows.append(p + (u * l)[:, None] * unit(way) + (u ** 2 * l * .30)[:, None] * np.array((0, 0, 1.0)))
+    s.append(np.array(rows))
+    cap = scalp(pate); n, m = cap.shape[:2]                   # no hair without a root
+    ground = BVHTree.FromPolygons(cap.reshape(-1, 3).tolist(), [(i * m + j, (i + 1) % n * m + j, (i + 1) % n * m + j + 1, i * m + j + 1) for i in range(n) for j in range(m - 1)])
+    for i in range(4):
+        s[i] = s[i][[ground.find_nearest(Vector(p))[3] < .0100 for p in s[i][:, 0]]]
+    P = np.concatenate(s); X = np.array(SEAT); C = nod0(P.reshape(-1, 3)) @ X[:3, :3].T + X[:3, 3]
+    h = bpy.data.hair_curves.new(name); h.add_curves([K] * len(P)); h.attributes["position"].data.foreach_set("vector", C.astype(np.float32).ravel())
+    t = np.linspace(0, 1, K); w = np.concatenate([np.full(len(q), (.000046, .000046, .000042, .000040, .000075, .000050)[i]) for i, q in enumerate(s)])
+    h.attributes.new("radius", "FLOAT", "POINT").data.foreach_set("value", (w[:, None] * (1 - .72 * t[None] ** 2)).astype(np.float32).ravel())
+    h.materials.append(worn("cab_driver_hair", "hair_strand"))
+    _man["hairs"] = [len(q) for q in s]
+    return h
+
+
+EYE = np.array((.066, .0293, .112)), .01552                    # his left eyeball: middle and radius, as the lids of the base head fit it
+
+
+def lids(v):
+    """The upper lids of a man who is awake: raised by a millimetre and laid back against the eye. The base head's stand well out over it and hide the pupil."""
+    v = v.copy(); z = (v[:, 2] - EYE[0][2]) * 1000
+    side = np.clip(1 - ((np.abs(v[:, 1]) - EYE[0][1]) / .0138) ** 2, 0, 1) * (v[:, 0] > EYE[0][0] + .003)
+    v[:, 2] += .0011 * side * ease(z, -1.5, 1.2) * (1 - ease(z, 3.0, 10.5))
+    v[:, 0] -= .0017 * side * ease(z, -.8, 1.6) * (1 - ease(z, 3.0, 11.0))
+    return v
+
+
+def eye(g, sg, X):
+    """An eyeball with a cornea standing out over the iris, so that it finds the lamps of the street as an eye does. UV: metres over the front of it / .032, the pupil in the middle."""
+    c, R = EYE; c = c * (1, sg, 1); m, n = 26, 56
+    th = np.r_[np.linspace(0, .42, 15), np.linspace(.50, 1.35, m - 15)]; a = np.arange(n + 1) * 2 * math.pi / n
+    look = np.array(Ry(3.0))[:3, :3]                          # the road a dozen metres ahead of the bonnet
+    P, uv = [], []
+    for q in a:
+        r_ = R * np.sin(th); up = .00105 * np.clip(1 - (r_ / .0061) ** 2, 0, 1) ** 1.35
+        d = np.stack([np.cos(th), np.sin(th) * math.cos(q), np.sin(th) * math.sin(q)], 1)
+        P.append((d * (R + up)[:, None]) @ look.T + c); l = R * th / .032
+        uv.append([(.5 + k * math.cos(q), .5 + k * math.sin(q)) for k in l])
+    P = np.array(P); P[-1] = P[0]; ball = nod0(P.reshape(-1, 3)).reshape(P.shape)
+    mt = worn("cab_driver_eye", "eye_white")
+    if mt.name == "cab_driver_eye":
+        return g.grid(ball, mt, M=SEAT, uv=uv)
+    k = int(np.argmax(R * np.sin(th) > .0059))
+    g.grid(ball[:, :k + 1], M("iris"), M=SEAT); g.grid(ball[:, k:], mt, M=SEAT)
+
+
+class Tube:
+    """The end of a sleeve as a smooth tube round the forearm: radius by bearing and by distance from the elbow (in forearms), fitted to the cloth there, clear of the flesh inside and not hanging off it."""
+
+    def __init__(s, o, ax, L, cloth, flesh):
+        s.o, s.ax, s.L = o, ax, L
+        s.e1 = unit(np.cross(ax, (0, 0, 1.0))); s.e2 = np.cross(ax, s.e1)
+        s.k, s.c = 0.0, np.zeros(10)
+        t, th, r = s.polar(cloth); m = t > CUFF - .24
+        a = np.linalg.lstsq(s.basis(th[m], t[m]), r[m], rcond=None)[0]
+        t, th, r = s.polar(flesh); m = (t > CUFF - .18) & (t < CUFF + .02)
+        s.c = .30 * a + .70 * np.linalg.lstsq(s.basis(th[m], t[m]), r[m], rcond=None)[0]
+        air = s.r(th[m], t[m]) - r[m]
+        s.k = max(.0040 - air.min(), .0085 - air.mean())
+
+    def basis(s, th, t):
+        b = np.stack([np.ones_like(th), np.cos(th), np.sin(th), np.cos(2 * th), np.sin(2 * th)], 1)
+        return np.concatenate([b, b * (t - CUFF)[:, None]], 1)
+
+    def r(s, th, t):
+        th, t = np.broadcast_arrays(np.asarray(th, float), np.asarray(t, float))
+        return (s.basis(th.ravel(), t.ravel()) @ s.c + s.k).reshape(th.shape)
+
+    def polar(s, q):
+        d = q - s.o; a, b, c = d @ s.ax, d @ s.e1, d @ s.e2
+        return a / s.L, np.arctan2(c, b), np.hypot(b, c)
+
+    def at(s, t, th, r):
+        t, th, r = np.broadcast_arrays(np.asarray(t, float), th, r)
+        return s.o + (t * s.L)[..., None] * s.ax + (r * np.cos(th))[..., None] * s.e1 + (r * np.sin(th))[..., None] * s.e2
+
+
+def cuff(g, c, shirt, sg):
+    """A buttoned cuff, shoved up the arm: two thicknesses of cloth round the end of the sleeve, a rolled edge, top-stitching, and nothing but shadow and wrist inside."""
+    n, w = 72, .038 / c.L
+    th = np.linspace(-math.pi, math.pi, n + 1); s_ = np.linspace(0, 1, 9)
+    sag = lambda q: .0045 / c.L * np.sin(q + .7) + .0016 / c.L * np.sin(3 * q + sg)      # it has slid up unevenly
+    top, end = CUFF - w, CUFF + .004 / c.L
+    swell = lambda q, a: .0011 * np.sin(5 * q + 3 * a + sg) * math.sin(math.pi * a) + .0008 * np.sin(9 * q - 5 * a) * math.sin(math.pi * a)      # four layers never lie dead flat
+    prof = [(0, -.0016), (0, .0012), (.012, .0027)] + [(a, .0030) for a in s_[1:-1]] + [(.988, .0029), (1.0, .0020), (1.012, .0006), (1.010, -.0008), (.99, -.0016), (.86, -.0020), (.55, -.0020), (.20, -.0022)]
+    P = np.stack([c.at(top + sag(th) + (end - top) * a, th, c.r(th, top + (end - top) * min(a, 1)) + o + swell(th, min(max(a, 0), 1))) for a, o in prof], 1)
+    P[-1] = P[0]
+    nn = np.cross(P[1, 5] - P[0, 5], P[0, 6] - P[0, 5]); out = P[0, 5] - c.o; out = out - (out @ c.ax) * c.ax
+    uv = [[(.762 + .137 * (q + math.pi) / (2 * math.pi), .640 + a * .0235) for a, _ in prof] for q in th]
+    g.grid(P, shirt, M=SEAT, uv=uv, flip=nn @ out < 0)
+    for a in (.09, .92):
+        q = c.at(top + sag(th[:-1]) + (end - top) * a, th[:-1], c.r(th[:-1], top + (end - top) * a) + .0031 + swell(th[:-1], a))
+        stitch(g, q, shirt, [(.762 + .137 * t, .640 + a * .0235) for t in np.linspace(0, 1, n)], closed=True)
+    b = float(np.arctan2((c.e2 @ (.2, sg * .8, -.55)), (c.e1 @ (.2, sg * .8, -.55))))      # the button is on the outside of the wrist, a little under
+    t = top + float(sag(b)) + (end - top) * .5; r_ = float(c.r(b, t))
+    p = c.at(t, b, r_ + .0036 + float(swell(b, .5))); button(g, p, unit(p - c.at(t, b, 0.0)), .0050, 1.1)
+
+
+def loops_uv(f, u, n):
+    """One UV for every point of a sheet (any of its corners will do for a hem)."""
+    out = np.zeros((n, 2))
+    for a, b in zip(f, u):
+        out[list(a)] = b
+    return out
+
+
+def stitch(g, P, mat, uv=None, r=.00030, closed=False, on=.0030, off=.0013):
+    """Top-stitching along a line of points: dashes of thread three millimetres long with the needle holes between them. `uv`: the thread takes the colour of the cloth there."""
+    P = np.asarray(P, float); P = np.concatenate([P, P[:1]]) if closed else P
+    s_ = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; n = max(1, int(s_[-1] / (on + off))); pitch = s_[-1] / n
+    for i in range(n):
+        t = pitch * i + np.array((0, .5, 1)) * on * pitch / (on + off); k = len(g.uv)
+        g.tube(np.stack([np.interp(t, s_, P[:, a]) for a in range(3)], 1), [r * .7, r, r * .7], mat, 4, M=SEAT)
+        if uv is not None:
+            c = uv if np.ndim(uv) == 1 else np.array([np.interp(t[1], np.linspace(0, s_[-1], len(uv)), np.asarray(uv)[:, a]) for a in (0, 1)])
+            g.uv[k:] = [(float(c[0]), float(c[1]))] * (len(g.uv) - k)
+
+
+def hem(g, mat, x, f, u, loop, deep=.013, thick=.0015):
+    """The edge of a sheet turned under: rolled over its own thickness and run back inside, so no opening ever shows cut paper."""
+    loop = np.array(loop); n = len(loop)
+    mid = np.zeros((len(x), 3)); c = np.zeros(len(x)); nn = np.zeros((len(x), 3)); on = set(loop.tolist())
+    for q in f:
+        if on & set(q):
+            p = x[list(q)]; m, k = p.mean(0), np.cross(p[2] - p[0], p[3 % len(q)] - p[1])
+            for i in q:
+                mid[i] += m; c[i] += 1; nn[i] += k
+    p, back, out = x[loop], unit(mid[loop] / c[loop][:, None] - x[loop]), unit(nn[loop])
+    for _ in range(3):
+        back, out = (unit(np.roll(a, 1, 0) + 2 * a + np.roll(a, -1, 0)) for a in (back, out))
+    rows = [p, p - back * thick * .45 - out * thick * .35, p - back * thick * .25 - out * thick * .95, p + back * thick - out * thick * 1.25, p + back * deep - out * thick * 1.5]
+    uv = loops_uv(f, u, len(x))[loop]
+    g.grid(np.stack([np.concatenate([r, r[:1]]) for r in rows], 1), mat, M=SEAT, uv=np.repeat(np.concatenate([uv, uv[:1]])[:, None], 5, 1).tolist())
+
+
+def trim(g, sew, shirt):
+    """What a tailor adds to the cloth: a button stand with its buttons and stitching, a breast pocket under a buttoned flap, welted seams at yoke and armholes, a turned hem at the neck."""
+    from core import garments
+    x, f, u = sew.Q, sew.F, sew.U
+    yb = lambda z: np.interp(z, [b[1] for b in BUTTONS[::-1]], [b[0] for b in BUTTONS[::-1]])
+    # button stand
+    zz = np.linspace(-.1500, -.4560, 62)
+    cs = np.array(((-.0152, -.0006), (-.0149, .0010), (-.0143, .0016), (-.0122, .0018), (-.0116, .0013), (-.0110, .0018), (0, .0020), (.0110, .0018), (.0116, .0013), (.0122, .0018), (.0143, .0016), (.0149, .0010), (.0152, -.0006)))
+    P, uv = sew.lay([[(yb(z) + c, z) for c in cs[:, 0]] for z in zz], np.tile(cs[:, 1], (len(zz), 1)))
+    g.grid(P, shirt, M=SEAT, uv=uv)
+    for i, (y, z) in enumerate(BUTTONS):
+        p, _, n = sew.at((.4, y, z), .0017 if i else .0004, (-1, 0, 0))
+        button(g, p, n, spin_=i * 1.7)
+    # breast pocket: a patch with mitred corners, its mouth sagging a little from what he keeps in it, and a flap over it
+    y0, w, z0, h = .0800, .1040, -.2080, .1120
+    s_ = np.r_[0, .008, .022, np.linspace(.06, .94, 17), .978, .992, 1]
+    foot = lambda a: z0 - h - .0110 * (1 - abs(2 * a - 1))
+    v_ = np.r_[np.linspace(0, .95, 16), .978, .992, 1]
+    pts = [[(y0 + (a - .5) * w, z0 + (foot(a) - z0) * b) for a in s_] for b in v_]
+    edge = lambda a: min(1, min(a, 1 - a) / .022)
+    off = [[-.0006 + .0030 * math.sqrt(edge(a)) * math.sqrt(min(1, (1 - b) / .022)) + .0052 * (math.sin(math.pi * a) * math.sin(math.pi * min(1, (1 - b) * .62 + .10))) ** 1.4 * (0 < a < 1) * (b < 1) for a in s_] for b in v_]
+    P, uv = sew.lay(pts, off)
+    g.grid(P, shirt, M=SEAT, uv=uv)
+    lid = lambda a: .0400 + .0095 * (1 - abs(2 * a - 1))
+    fl = [[(y0 + (a - .5) * (w + .005), z0 + .0060 - lid(a) * b) for a in s_] for b in v_]
+    off = [[-.0006 + (.0040 + .0064 * math.sin(math.pi * a) ** .7 * (1 - (1 - min(1, b * 1.4)) ** 2)) * math.sqrt(edge(a)) * (math.sqrt(min(1, b / .05)) if b < .5 else 1) for a in s_] for b in v_]
+    P, uv = sew.lay(fl, off)
+    Pn = np.concatenate([P, P[-1:] + np.array((-.0016, 0, .0002)), P[-3:-2] + np.array((-.0022, 0, .0))])      # the flap has a back as well as a front
+    g.grid(Pn, shirt, M=SEAT, uv=uv + [uv[-1], uv[-3]])
+    p, _, n = sew.at((.4, y0, z0 + .0060 - .0375), .0092, (-1, 0, 0))
+    button(g, p, n, .0050, .8)
+    def sewline(P_, r=.00030, off=.0004, ray=(-1, 0, 0)):
+        q = [sew.at(q, off, ray)[:2] for q in P_]
+        stitch(g, [a for a, _ in q], shirt, np.array([b for _, b in q]), r)
+
+    def welt(P_, r=.0010, off=.0001, ray=(-1, 0, 0)):
+        q, k = [sew.at(q, off, ray)[:2] for q in P_], len(g.uv)
+        g.tube([a for a, _ in q], r, shirt, 5, M=SEAT); g.uv[k:] = [tuple(map(float, q[len(q) // 2][1]))] * (len(g.uv) - k)
+    m_ = lambda a: next(h for b, h in zip(v_, range(len(v_))) if b >= a)
+    j, e0, e1 = m_(.88), 3, len(s_) - 4
+    q = np.concatenate([P[2:j, e0], P[j, e0:e1 + 1], P[2:j, e1][::-1]])      # and round the flap
+    stitch(g, q + np.array((.0004, 0, 0)), shirt, np.array(uv[j][len(s_) // 2]))
+    for sg in (1, -1):                                        # top-stitching: pocket sides and foot
+        sewline([(.4, y0 + sg * (w / 2 - .0050), z) for z in np.linspace(z0 - .046, z0 - h * .97, 16)], off=.0022)
+    # armholes: where the pattern changes from body to sleeve
+    kind = [0 if q[:, 0].mean() < .35 else 1 if .28 < q[:, 1].mean() < .50 else 2 for q in np.array(u)]
+    side = {}
+    for i, q in enumerate(f):
+        for a, b in zip(q, q[1:] + q[:1]):
+            side.setdefault((min(a, b), max(a, b)), set()).add(kind[i])
+    nxt = {}
+    for (a, b), k in side.items():
+        if k == {0, 2}:
+            nxt.setdefault(a, []).append(b); nxt.setdefault(b, []).append(a)
+    seen, holes = set(), []
+    for a in sorted(nxt):
+        if a in seen:
+            continue
+        run = [a]; seen.add(a)
+        while True:
+            b = next((b for b in nxt[run[-1]] if b not in seen), None)
+            if b is None:
+                break
+            run.append(b); seen.add(b)
+        if len(run) > 30:
+            q = x[run]
+            for _ in range(2):
+                q = (np.roll(q, 1, 0) + 2 * q + np.roll(q, -1, 0)) / 4
+            g.tube(q + sew.N[run] * .0001, .0010, shirt, 6, closed=True, M=SEAT)
+            holes.append(sew.R[run])
+    # yoke: across each shoulder in front, from the collar right into the armhole seam, and straight over the shoulder blades behind
+    for sg in (1, -1):
+        h = next(q for q in holes if q[:, 1].mean() * sg > 0); top = h[np.argmin(np.abs(h[:, 0] + .014) + 4 * np.maximum(0, h[:, 2].max() - .030 - h[:, 2]))]; y1 = abs(top[1]) - .0010
+        path = lambda x0: [(x0 + (top[0] - x0) * t, sg * (.062 + (y1 - .062) * t), .20) for t in np.linspace(0, 1, 52)]
+        welt(path(-.004), ray=(0, 0, -1)); sewline([(a + .0055, b, c) for a, b, c in path(-.004)], off=.0003, ray=(0, 0, -1))
+    welt([(-.6, y, -.118 - .10 * y * y) for y in np.linspace(-.150, .150, 40)], ray=(1, 0, 0))
+    for l in garments.rims(f):
+        if np.ptp(x[l][:, 1]) > .12 and x[l][:, 2].max() > -.12:      # the neck; the cuffs are made up apart and the tail is under his belt
+            hem(g, shirt, x, f, u, l, .012)
+
+
+def lap(g, garments, mix, J, V, F, U):
+    """His own trousers: the waistband and belt that hold the shirt, and two thighs going away under the dash."""
+    tr = M("trouser")
+    z = V[:, 2]
+    jean = np.zeros(len(V), bool); jean[np.unique([j for q, b in zip(F, U) if .350 < b[:, 0].mean() < .715 for j in q])] = True
+    v, f, u = garments.pick(V, F, U, jean & (z > J["pelvis"][2] - .02))
+    keep = [i for i, b in enumerate(u) if .350 < b[:, 0].mean() < .715]
+    v = v + np.stack([.012 * ease(v[:, 2], -.22, -.42), 0 * v[:, 0], .026 * ease(v[:, 2], -.20, -.46)], 1)
+    v, f, u = garments.smooth(v, [f[i] for i in keep], [u[i] for i in keep], 1)
+    g.add(v, f, tr, u, True, M=SEAT)
+    for sg in (1, -1):
+        v, f, u = garments.leg(sg, mix, levels=1)
+        C = np.array([(-.030, .086, .742), (.10, .098, .748), (.24, .112, .757), (.345, .122, .760), (.405, .127, .742), (.440, .129, .690), (.452, .130, .600), (.455, .130, .440 + LOW)]) * (1, sg, 1) + (0, -.36, -LOW)
+        C = rim_curve(C, levels=2)
+        s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(C, axis=0), axis=1))]
+        q = (1 - v[:, 2]) * s[-1]
+        P = np.stack([np.interp(q, s, C[:, i]) for i in range(3)], 1); tan = np.gradient(C, axis=0)
+        t = -unit(np.stack([np.interp(q, s, tan[:, i]) for i in range(3)], 1)); y = unit(np.array((0, 1.0, 0)) - t * t[:, 1:2]); x = np.cross(y, t)
+        g.add(P + x * v[:, :1] + y * v[:, 1:2], f, tr, u, True)
+
+
+def nod(q):
+    """The neck follows the head and stays with the chest."""
+    q = np.asarray(q, float)
+    H_ = np.array(T(.004, 0, 0) @ Rz(LOOK[1]) @ Ry(LOOK[0]))
+    w = (ease(q[:, 2], -.150, -.046) * (np.abs(q[:, 1]) < .11))[:, None]
+    return q * (1 - w) + (q @ H_[:3, :3].T + H_[:3, 3]) * w
+
+
+NECK = lambda a: -.0465 - .0015 * np.cos(a)                   # height of the vest's neckline, by bearing from the throat: no skin shows under z 1.10 of the car (checks/audit.py), and he sits low
+
+
+def vest(g, body, G, mix, shirt=None):
+    """A grey crew-neck vest shows in the open collar: ribbed band round the foot of the neck, plain jersey below. It lies on the skin, and no skin shows beneath it."""
+    mt = worn("cab_driver_collar", "cab_collar")
+    b = nod(body)
+    tree = BVHTree.FromPolygons(b.tolist(), [tuple(c[0] for c in q) for q in G["body"] if all(-.26 < body[c[0], 2] < .02 and abs(body[c[0], 1]) < .16 for c in q)])
+    def skin_at(a, z):
+        o = Vector((-.022, 0, z)); d = Vector((math.cos(a), math.sin(a), 0))
+        h = tree.ray_cast(o, d, .16)
+        return (np.array(h[0]), np.array(h[1]) * (1 if h[1].dot(d) > 0 else -1)) if h[0] else (np.array(o + d * .10), np.array(d))
+    over = BVHTree.FromPolygons(shirt[0].tolist(), shirt[1]) if shirt else None
+
+    def room(a, z):                                           # how far out from the middle of his neck the shirt lies over it
+        h = over.ray_cast(Vector((-.022, 0, z)), Vector((math.cos(a), math.sin(a), 0)), .2) if over else (None,)
+        return h[3] - .0020 if h[0] else .2
+    n = 88
+    A = np.linspace(0, 2 * math.pi, n + 1)
+    prof = ((.0010, -.0004), (.0002, .0014), (-.0012, .0026), (-.0045, .0031), (-.0085, .0031), (-.0125, .0029), (-.0150, .0023), (-.0160, .0014))
+    def sheet(rows):
+        P = np.array([[(lambda c: c[0] + c[1] * o)(skin_at(a, z)) for z, o in rows(a)] for a in A])
+        P[-1] = P[0]
+        for _ in range(3):
+            P[:-1] = (np.roll(P[:-1], 1, 0) + 2 * P[:-1] + np.roll(P[:-1], -1, 0)) / 4; P[-1] = P[0]
+        d = P[..., :2] - (-.022, 0); l = np.hypot(d[..., 0], d[..., 1])
+        k = np.array([[min(room(a + e, p[2] + b) for e in (-.05, 0, .05) for b in (-.004, .004)) for p in r] for a, r in zip(np.arctan2(d[..., 1], d[..., 0]).mean(1), P)])
+        P[..., :2] = (-.022, 0) + d * np.minimum(1, k / l)[..., None]      # it never comes through what he wears over it
+        return P
+    band = sheet(lambda a: [(NECK(a) + dz, o) for dz, o in prof])
+    L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(band[:, 3], axis=0), axis=1))]
+    g.grid(band, mt, M=SEAT, uv=[[(l, .5 + dz) for dz, _ in prof] for l in L])
+    deep = lambda a: .010 + .115 * max(0, math.cos(a / 2 if a < math.pi else math.pi - a / 2)) ** 10
+    g.grid(sheet(lambda a: [(NECK(a) - .0140 - deep(a) * t, .0017) for t in np.linspace(0, 1, 15)]), mt, M=SEAT, uv=[[(l, .3 - t * .12) for t in np.linspace(0, 1, 15)] for l in L])
+
+
+FLOOR = 1.1012                                                # and there the skin of his neck ends, a finger's breadth under the edge of the vest
+
+
+def skull(g, mix):
+    """His head and neck in one skin, his eyes, and the ground his hair stands on. The mesh of heads.head() is carried on down from where the other heads of the street stop: one
+    unbroken neck, ending under the vest. All of it wears `cab_driver_skin`; the UVs of the face are moved on by one whole tile, by which the shader knows a face from a hand."""
+    skin_ = worn("cab_driver_skin", "skin"); mine = skin_.name == "cab_driver_skin"
+    (v0, f0, u0), _ = heads.head(mix)
+    (v1, f1, u1), _ = heads.head(mix, collar=-.0980)
+    X = np.array(SEAT); car = lambda q: q @ X[:3, :3].T + X[:3, 3]
+    c = np.array((-.022, 0)); d = v0[:, :2] - c               # under the vest the neck is drawn in: no skin may come out between collar and shoulder
+    l = np.hypot(*d.T); l_ = l * (1 - .40 * ease(NECK(np.arctan2(d[:, 1], d[:, 0])) - v0[:, 2], .006, .022)); w = ease(-v0[:, 2], -.012, .008)
+    m_ = v0.copy(); m_[:, :2] = c + d * ((l_ * (1 - w) + np.minimum(l_, .064) * w) / l)[:, None]
+    key_ = {tuple(np.round(p, 7)): i for i, p in enumerate(v0)}
+    old = np.array([key_.get(tuple(np.round(p, 7)), -1) for p in v1])
+    q = nod(v1); q[:, :2] = c + (q[:, :2] - c) * np.minimum(1, .064 / np.maximum(np.hypot(*(q[:, :2] - c).T), 1e-6))[:, None]
+    q[old >= 0] = nod0(lids(m_))[old[old >= 0]]
+    z = car(q)[:, 2]; under = v1[:, 2] > NECK(np.arctan2(v1[:, 1], v1[:, 0] + .022)) - .022
+    keep = [i for i, p in enumerate(f1) if all(under[j] for j in p) and any(z[j] > FLOOR + 1e-5 for j in p)]
+    for j in np.unique([j for i in keep for j in f1[i] if z[j] < FLOOR]):      # the last row is cut to one level, on the neck's own surface
+        near = [k for i in keep if j in f1[i] for k in f1[i] if z[k] > FLOOR + 1e-5]; b = max(near, key=lambda k: abs(q[k, 2] - q[j, 2]) - np.hypot(*(q[k, :2] - q[j, :2])))
+        q[j] = q[j] + (q[b] - q[j]) * (FLOOR - z[j]) / (z[b] - z[j])
+    a0, b0, a1, b1 = heads.CROP
+    kind = {True: [], False: []}
+    for i in keep:
+        t = np.array(u1[i]); kind[bool(t[:, 0].min() >= a0 and t[:, 0].max() <= a1 and t[:, 1].min() >= b0 and t[:, 1].max() <= b1)].append(i)
+    face_ = kind[True] + kind[False]
+    k0 = len(g.m)
+    g.add(q, [f1[i] for i in face_], skin_, [[(a + (mine and n < len(kind[True])), b) for a, b in u1[i]] for n, i in enumerate(face_)], True, M=SEAT)
+    if not mine:                                              # until the library has his own skin: the photographed face of the hawkers, whose patch ends at the jaw
+        g.m[k0:k0 + len(kind[True])] = [g.slot(M("skin_4"))] * len(kind[True])
+    for sg in (1, -1):
+        eye(g, sg, X)
+    pate, dark = Pate(mix), worn("cab_driver_hair", "hair")
+    cap = scalp(pate); n = cap.shape
+    g.grid(nod0(cap.reshape(-1, 3)).reshape(n), dark, closed_u=True, M=SEAT)
+    lash, pate_l = lash_line(mix), BVHTree.FromPolygons(lids(v0).tolist(), [tuple(p) for p in f0])
+    for sg in (1, -1):                                        # the beds of his brows, four millimetres down where nobody sees them, and the dark line along the lids
+        y = np.linspace(.0125, .0510, 14)
+        P = np.array([pate.tree.ray_cast(Vector((.4, sg * a, BROW(min(1, max(0, (a - .0135) / .0365))))), Vector((-1, 0, 0)))[0] for a in y])
+        g.tube(nod0(P - pate.out(P) * .0040), .0011, dark, 5, M=SEAT)
+        W = []                                                # and the wet edge of the lower lid, where any lamp in the street finds a place to shine
+        for y_ in np.linspace(-.0085, .0085, 22):
+            z_ = next((z for z in np.arange(-.0020, -.0085, -.0001) for h in [pate_l.ray_cast(Vector((.2, sg * (EYE[0][1] + y_), EYE[0][2] + z)), Vector((-1, 0, 0)))] if h[0] and h[0].x > EYE[0][0] + math.sqrt(EYE[1] ** 2 - y_ * y_ - z * z) + .0001), None)
+            if z_ is not None:
+                z_ += .0002; W.append((EYE[0][0] + math.sqrt(EYE[1] ** 2 - y_ * y_ - z_ * z_) + .00012, sg * (EYE[0][1] + y_), EYE[0][2] + z_))
+        if len(W) > 8 and mine:
+            W = np.array(W)
+            for _ in range(2):
+                W[1:-1] = (W[:-2] + 2 * W[1:-1] + W[2:]) / 4
+            k_ = len(g.uv); g.tube(nod0(W), .00020, worn("cab_driver_eye", "eye_white"), 8, M=SEAT); g.uv[k_:] = [(.5 + .0100 / .032, .5)] * (len(g.uv) - k_)
+        L = lash[sg]; g.tube(nod0(L + (.0001, 0, -.0001)), .00022 + .00022 * np.sin(np.linspace(.15, math.pi - .1, len(L))), dark, 5, M=SEAT)
+
+
+def nod0(q):
+    H_ = np.array(T(.004, 0, 0) @ Rz(LOOK[1]) @ Ry(LOOK[0]))
+    return np.asarray(q, float) @ H_[:3, :3].T + H_[:3, 3]
 
 
 def interior(g):
     """What the dome lamp shows through wet glass: tan vinyl under white slip covers, dash, meter, the driver."""
     sd, bk, vy, cv, ln = M("seat_dark"), M("trim_black"), M("cab_vinyl"), M("cab_cover"), M("cab_lining")
-    g.box((-1.02, 0, .62), (.55, 1.30, .26), vy, bev=.06); g.box((-1.30, 0, .94), (.15, 1.30, .54), vy, T(-1.30, 0, .7) @ Ry(-10) @ T(1.30, 0, -.7), bev=.05); g.box((-1.255, 0, 1.12), (.12, 1.24, .26), cv, T(-1.30, 0, .7) @ Ry(-10) @ T(1.30, 0, -.7), bev=.05)
-    g.box((.66, 0, .86), (.34, 1.42, .20), sd, bev=.05); g.box((-1.60, 0, .93), (.34, 1.40, .05), vy, bev=.02)
+    R_ = dict(smooth=True, seg=5)                             # upholstery and mouldings have round edges
+    g.box((-1.02, 0, .62), (.55, 1.30, .26), vy, bev=.06, **R_); g.box((-1.30, 0, .94), (.15, 1.30, .54), vy, T(-1.30, 0, .7) @ Ry(-10) @ T(1.30, 0, -.7), bev=.05, **R_); g.box((-1.255, 0, 1.12), (.12, 1.24, .26), cv, T(-1.30, 0, .7) @ Ry(-10) @ T(1.30, 0, -.7), bev=.05, **R_)
+    g.box((.66, 0, .86), (.34, 1.42, .20), sd, bev=.05, **R_); g.box((-1.60, 0, .93), (.34, 1.40, .05), vy, bev=.02)
     for sg in (1, -1):
         g.box((-.45, sg * .730, .76), (2.3, .04, .44), vy, bev=.02)
     for y in (.36, -.36):
         a = T(-.24, 0, .9) @ Ry(-9) @ T(.24, 0, -.9)
-        g.box((.06, y, .62), (.50, .52, .22), vy, bev=.06); g.box((-.24, y, .895), (.13, .50, .53), vy, a, bev=.05); g.box((-.245, y, 1.055), (.150, .47, .22), cv, a, bev=.04); g.box((-.30, y, 1.212), (.070, .22, .085), cv, bev=.03)
+        g.box((.06, y, .62 - LOW * (y < 0)), (.50, .52, .22), vy, bev=.06, **R_); g.box((-.24, y, .895), (.13, .50, .53), vy, a, bev=.05, **R_); g.box((-.245, y, 1.055), (.150, .47, .22), cv, a, bev=.04, **R_); g.box((-.30, y, 1.212), (.070, .22, .085), cv, bev=.03, **R_)
         for q in (-.07, .07):
             g.cyl((-.29, y + q, 1.13), (-.30, y + q, 1.19), .006, M("chrome"), 6)
-    g.tube([(.42 + .07 * math.sin(a), -.36 + .18 * math.cos(a), .98 + .16 * math.sin(a)) for a in np.linspace(0, 6.283, 36, endpoint=False)], .011, bk, 8, closed=True)
-    g.box((.43, -.36, .97), (.05, .30, .035), bk, T(.43, 0, .97) @ Ry(-24) @ T(-.43, 0, -.97), bev=.008)
-    g.box((.205, 0, 1.375), (.05, .24, .06), bk, bev=.01)      # interior mirror
-    g.box((.50, .02, .985), (.10, .17, .055), bk, bev=.008); g.quad((.449, .09, .965), (.449, -.05, .965), (.449, -.05, 1.002), (.449, .09, 1.002), M("cab_meter"))      # fare meter
+    g.tube([RIM(a) for a in np.linspace(0, 2 * math.pi, 96, endpoint=False)], R_RIM, bk, 16, closed=True)
+    k = unit(np.array((.07, 0, .16)))
+    hub = frame(Vector((.42, -.36, .98)), Vector((0, 1, 0)), Vector(k), Vector((-k[2], 0, k[0])))      # in the plane of the rim, its axis towards him
+    g.lathe([(.0001, -.0150), (.030, -.0160), (.047, -.0200), (.054, -.0270), (.053, -.0400), (.030, -.0600), (.026, -.110)], bk, 40, hub)
+    for sg in (1, -1):                                        # two broad spokes dished down to the horn pad
+        L = rim_curve([(sg * .176, -.014, -.001), (sg * .150, -.016, -.010), (sg * .105, -.016, -.024), (sg * .040, -.012, -.030)])
+        g.grid([[(x, y + .0165 * math.cos(q) * (1 + .35 * (.176 - abs(x)) / .136), z + .0055 * math.sin(q)) for q in np.linspace(0, 2 * math.pi, 17)] for x, y, z in L], bk, M=hub, flip=sg > 0)
+    g.box((.205, 0, 1.375), (.05, .24, .06), bk, bev=.01, **R_)      # interior mirror
+    g.box((.50, .02, .985), (.10, .17, .055), bk, bev=.008, **R_); g.quad((.449, .09, .965), (.449, -.05, .965), (.449, -.05, 1.002), (.449, .09, 1.002), M("cab_meter"))      # fare meter
     g.quad((-1.30, -.52, 1.512), (-1.30, .52, 1.512), (.10, .46, 1.512), (.10, -.46, 1.512), ln)      # headlining
     g.box((-.02, -.10, 1.500), (.075, .15, .012), M("cab_dome"), bev=.003)      # the dome lamp between the front seats, left on low
-    g.quad((.487, -.47, .895), (.487, -.25, .895), (.487, -.25, .952), (.487, -.47, .952), M("cab_dash")); g.quad((.487, -.25, .895), (.487, -.47, .895), (.487, -.47, .952), (.487, -.25, .952), M("trim_black"))      # instrument lights
+    g.quad((.4872, -.47, .893), (.4872, -.25, .893), (.4872, -.25, .954), (.4872, -.47, .954), bk); g.quad((.4885, -.25, .893), (.4885, -.47, .893), (.4885, -.47, .954), (.4885, -.25, .954), bk)      # instruments: a black panel, dark from outside
+    lit = M("cab_dash")
+    for y, turn in ((-.303, 58), (-.417, -35)):               # speed and revolutions: a ring, its marks and a needle, lit from behind
+        m = frame(Vector((.4860, y, .9235)), Vector((0, -1, 0)), Vector((0, 0, 1)), Vector((-1, 0, 0)))
+        g.lathe([(.0252, 0), (.0266, 0)], lit, 40, m)
+        for a in np.linspace(-120, 120, 13):
+            g.quad((-.0008, .0196, 0), (.0008, .0196, 0), (.0008, .0238, 0), (-.0008, .0238, 0), lit, M=m @ Rz(a))
+        g.quad((-.0009, -.004, .0006), (.0009, -.004, .0006), (.0005, .0185, .0006), (-.0005, .0185, .0006), lit, M=m @ Rz(turn))
+    for i, z in enumerate((.940, .930, .920, .910)):          # fuel and heat between them
+        g.quad((.4860, -.352, z), (.4860, -.352 - .004 * (4 - i), z), (.4860, -.352 - .004 * (4 - i), z + .0045), (.4860, -.352, z + .0045), lit)
+    g.box((.530, -.36, .966), (.105, .285, .026), bk, bev=.010, smooth=True, seg=4)      # and the hood over them
     driver(g)
     # FOR HIRE flag, lit, low in the nearside corner of the screen and turned a little to the pavement: its face reads to the kerb, its back through the driver's window
     m = T(.555, .44, 1.105) @ Rz(18) @ frame(Vector((0, 0, 0)), Vector((0, 1, 0)), Vector((-.35, 0, .936)), Vector((.936, 0, .35)))

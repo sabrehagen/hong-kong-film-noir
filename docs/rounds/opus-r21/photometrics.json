@@ -1,0 +1,524 @@
+{
+ "f0540_dev": {
+  "gold": {
+   "p10": 17.0,
+   "med": 58.0,
+   "p90": 150.0,
+   "RB": 1.79,
+   "adjP90": 23.0,
+   "road_med": 66.0,
+   "road_pct128": 14.0,
+   "road_adjP90": 17.0
+  },
+  "opus": {
+   "p10": 17.0,
+   "med": 56.0,
+   "p90": 135.0,
+   "RB": 1.75,
+   "adjP90": 21.0,
+   "road_med": 69.0,
+   "road_pct128": 16.28,
+   "road_adjP90": 24.0,
+   "road_only_px": 264033,
+   "road_only_med": 54.0,
+   "road_only_pct128": 10.11
+  }
+ },
+ "f0744_dev": {
+  "gold": {
+   "p10": 19.0,
+   "med": 57.0,
+   "p90": 114.0,
+   "RB": 1.9,
+   "adjP90": 23.0,
+   "road_med": 28.0,
+   "road_pct128": 3.71,
+   "road_adjP90": 28.0
+  },
+  "opus": {
+   "p10": 20.0,
+   "med": 61.0,
+   "p90": 113.0,
+   "RB": 1.76,
+   "adjP90": 23.0,
+   "road_med": 27.0,
+   "road_pct128": 3.46,
+   "road_adjP90": 23.0,
+   "road_only_px": 521198,
+   "road_only_med": 26.0,
+   "road_only_pct128": 2.82
+  }
+ },
+ "f0906_dev": {
+  "gold": {
+   "p10": 18.0,
+   "med": 54.0,
+   "p90": 146.0,
+   "RB": 2.61,
+   "adjP90": 24.0
+  },
+  "opus": {
+   "p10": 20.0,
+   "med": 53.0,
+   "p90": 143.0,
+   "RB": 2.37,
+   "adjP90": 22.0
+  }
+ },
+ "f1060_dev": {
+  "gold": {
+   "p10": 18.0,
+   "med": 56.0,
+   "p90": 151.0,
+   "RB": 1.86,
+   "adjP90": 26.0,
+   "road_med": 60.0,
+   "road_pct128": 9.21,
+   "road_adjP90": 20.0
+  },
+  "opus": {
+   "p10": 21.0,
+   "med": 58.0,
+   "p90": 171.0,
+   "RB": 1.79,
+   "adjP90": 23.0,
+   "road_med": 59.0,
+   "road_pct128": 8.61,
+   "road_adjP90": 18.0,
+   "road_only_px": 387386,
+   "road_only_med": 59.0,
+   "road_only_pct128": 9.08
+  }
+ },
+ "f1150_dev": {
+  "gold": {
+   "p10": 21.0,
+   "med": 60.0,
+   "p90": 145.0,
+   "RB": 1.89,
+   "adjP90": 22.0,
+   "road_med": 65.0,
+   "road_pct128": 7.48,
+   "road_adjP90": 20.0
+  },
+  "opus": {
+   "p10": 20.0,
+   "med": 59.0,
+   "p90": 159.0,
+   "RB": 1.87,
+   "adjP90": 20.0,
+   "road_med": 59.0,
+   "road_pct128": 8.71,
+   "road_adjP90": 27.0,
+   "road_only_px": 341778,
+   "road_only_med": 49.0,
+   "road_only_pct128": 6.21
+  }
+ },
+ "f1260_dev": {
+  "gold": {
+   "p10": 20.0,
+   "med": 60.0,
+   "p90": 131.0,
+   "RB": 2.2,
+   "adjP90": 26.0,
+   "road_med": 75.0,
+   "road_pct128": 17.82,
+   "road_adjP90": 28.0
+  },
+  "opus": {
+   "p10": 22.0,
+   "med": 63.0,
+   "p90": 134.0,
+   "RB": 2.19,
+   "adjP90": 21.0,
+   "road_med": 62.0,
+   "road_pct128": 14.54,
+   "road_adjP90": 24.0,
+   "road_only_px": 45144,
+   "road_only_med": 51.0,
+   "road_only_pct128": 11.73
+  }
+ },
+ "i01_living": {
+  "gold": {
+   "p10": 15.0,
+   "med": 41.0,
+   "p90": 111.0,
+   "RB": 3.56,
+   "adjP90": 17.0
+  },
+  "opus": {
+   "p10": 13.0,
+   "med": 40.0,
+   "p90": 118.0,
+   "RB": 3.42,
+   "adjP90": 13.0
+  }
+ },
+ "i02_kitchenette": {
+  "gold": {
+   "p10": 19.0,
+   "med": 48.0,
+   "p90": 125.0,
+   "RB": 3.31,
+   "adjP90": 16.0
+  },
+  "opus": {
+   "p10": 16.0,
+   "med": 53.0,
+   "p90": 120.0,
+   "RB": 3.36,
+   "adjP90": 11.0
+  }
+ },
+ "i03_hallway": {
+  "gold": {
+   "p10": 13.0,
+   "med": 40.0,
+   "p90": 118.0,
+   "RB": 3.47,
+   "adjP90": 13.0
+  },
+  "opus": {
+   "p10": 15.0,
+   "med": 54.0,
+   "p90": 113.0,
+   "RB": 3.62,
+   "adjP90": 8.0
+  }
+ },
+ "i04_threshold": {
+  "gold": {
+   "p10": 17.0,
+   "med": 49.0,
+   "p90": 132.0,
+   "RB": 2.26,
+   "adjP90": 24.0
+  },
+  "opus": {
+   "p10": 19.0,
+   "med": 45.0,
+   "p90": 116.0,
+   "RB": 2.11,
+   "adjP90": 22.0
+  }
+ },
+ "micro_texture": {
+  "target": 0.88,
+  "frames": {
+   "f0540_dev": 0.906,
+   "f0744_dev": 0.909,
+   "f0906_dev": 0.968,
+   "f1060_dev": 0.845,
+   "f1150_dev": 0.989,
+   "f1260_dev": 0.827,
+   "i01_living": 0.751,
+   "i02_kitchenette": 0.657,
+   "i03_hallway": 0.572,
+   "i04_threshold": 0.864
+  },
+  "surfaces": {
+   "1 Wall behind neon": 0.981,
+   "2 Sign black backing": 1.255,
+   "3 Pants and boots": 1.065,
+   "4 Pavers and kerb": 0.886,
+   "5 Hawker, steam, capes": 0.839,
+   "6 Street canyon": 0.956,
+   "7 Coffee table": 0.762,
+   "8 Kitchen benchtop": 0.908,
+   "9 Wallpaper, wired door glass": 0.625,
+   "10 Broken brick by the door": 0.775,
+   "11 Taxi nose and plate": 0.943,
+   "12 Dining nook": 0.588
+  },
+  "below_target": [
+   "10 Broken brick by the door",
+   "12 Dining nook",
+   "5 Hawker, steam, capes",
+   "7 Coffee table",
+   "9 Wallpaper, wired door glass",
+   "f1060_dev",
+   "f1260_dev",
+   "i01_living",
+   "i02_kitchenette",
+   "i03_hallway",
+   "i04_threshold"
+  ]
+ },
+ "micro_texture_presharp": {
+  "target": 0.88,
+  "frames": {
+   "f0540_dev": 0.848,
+   "f0744_dev": 0.847,
+   "f0906_dev": 0.902,
+   "f1060_dev": 0.789,
+   "f1150_dev": 0.926,
+   "f1260_dev": 0.771,
+   "i01_living": 0.704,
+   "i02_kitchenette": 0.617,
+   "i03_hallway": 0.539,
+   "i04_threshold": 0.808
+  },
+  "surfaces": {
+   "1 Wall behind neon": 0.907,
+   "10 Broken brick by the door": 0.72,
+   "11 Taxi nose and plate": 0.881,
+   "12 Dining nook": 0.553,
+   "2 Sign black backing": 1.171,
+   "3 Pants and boots": 0.988,
+   "4 Pavers and kerb": 0.826,
+   "5 Hawker, steam, capes": 0.785,
+   "6 Street canyon": 0.896,
+   "7 Coffee table": 0.712,
+   "8 Kitchen benchtop": 0.85,
+   "9 Wallpaper, wired door glass": 0.585
+  },
+  "below_target": [
+   "10 Broken brick by the door",
+   "12 Dining nook",
+   "4 Pavers and kerb",
+   "5 Hawker, steam, capes",
+   "7 Coffee table",
+   "8 Kitchen benchtop",
+   "9 Wallpaper, wired door glass",
+   "f0540_dev",
+   "f0744_dev",
+   "f1060_dev",
+   "f1260_dev",
+   "i01_living",
+   "i02_kitchenette",
+   "i03_hallway",
+   "i04_threshold"
+  ],
+  "drawn_by_grade": {
+   "f0540_dev": 0.068,
+   "f0744_dev": 0.073,
+   "f0906_dev": 0.073,
+   "f1060_dev": 0.071,
+   "f1150_dev": 0.068,
+   "f1260_dev": 0.073,
+   "i01_living": 0.067,
+   "i02_kitchenette": 0.065,
+   "i03_hallway": 0.061,
+   "i04_threshold": 0.069,
+   "1 Wall behind neon": 0.082,
+   "2 Sign black backing": 0.072,
+   "3 Pants and boots": 0.078,
+   "4 Pavers and kerb": 0.073,
+   "5 Hawker, steam, capes": 0.069,
+   "6 Street canyon": 0.067,
+   "7 Coffee table": 0.07,
+   "8 Kitchen benchtop": 0.068,
+   "9 Wallpaper, wired door glass": 0.068,
+   "10 Broken brick by the door": 0.076,
+   "11 Taxi nose and plate": 0.07,
+   "12 Dining nook": 0.063
+  }
+ },
+ "f0744_gutter": {
+  "opus": {
+   "connected": 41.5,
+   "green": 3.49
+  },
+  "gold": {
+   "connected": 46.8,
+   "green": 2.6
+  }
+ },
+ "f1150_hot": {
+  "opus": {
+   "largest_patch_pct": 32.2,
+   "hot_cells_of_24": 16
+  },
+  "gold": {
+   "largest_patch_pct": 31.1,
+   "hot_cells_of_24": 16
+  }
+ },
+ "f0744_trouser_micro": {
+  "left": {
+   "opus": 4.98,
+   "gold": 3.45,
+   "ratio": 1.442
+  },
+  "right": {
+   "opus": 5.86,
+   "gold": 3.49,
+   "ratio": 1.677
+  }
+ },
+ "i02_door_glass": {
+  "opus": {
+   "spread": 90.0,
+   "median": 76.0,
+   "soft_std": 25.94,
+   "glint": 84.0
+  },
+  "gold": {
+   "spread": 106.0,
+   "median": 67.0,
+   "soft_std": 25.33,
+   "glint": 117.98
+  }
+ },
+ "i03_door_glass": {
+  "opus": {
+   "spread": 116.0,
+   "median": 69.0,
+   "fine": 19.29
+  },
+  "gold": {
+   "spread": 82.0,
+   "median": 56.0,
+   "fine": 15.74
+  }
+ },
+ "gates": {
+  "road 540": {
+   "value": 16.28,
+   "low": 11.2,
+   "high": 17.5,
+   "passed": true
+  },
+  "road only 540": {
+   "value": 10.11,
+   "low": 6.3,
+   "high": 22.4,
+   "passed": true
+  },
+  "road 744": {
+   "value": 3.46,
+   "low": 2.97,
+   "high": 4.64,
+   "passed": true
+  },
+  "road only 744": {
+   "value": 2.82,
+   "low": 1.67,
+   "high": 5.94,
+   "passed": true
+  },
+  "road 1060": {
+   "value": 8.61,
+   "low": 7.37,
+   "high": 11.51,
+   "passed": true
+  },
+  "road only 1060": {
+   "value": 9.08,
+   "low": 4.14,
+   "high": 14.74,
+   "passed": true
+  },
+  "road 1150": {
+   "value": 8.71,
+   "low": 5.98,
+   "high": 9.35,
+   "passed": true
+  },
+  "road only 1150": {
+   "value": 6.21,
+   "low": 3.37,
+   "high": 11.97,
+   "passed": true
+  },
+  "road 1260": {
+   "value": 14.54,
+   "low": 14.26,
+   "high": 22.27,
+   "passed": true
+  },
+  "road only 1260": {
+   "value": 11.73,
+   "low": 8.02,
+   "high": 28.51,
+   "passed": true
+  },
+  "gutter glitter 744": {
+   "value": 23.0,
+   "low": 22,
+   "high": 40,
+   "passed": true
+  },
+  "gutter reflections connected 744": {
+   "value": 41.5,
+   "low": 28,
+   "high": 75,
+   "passed": true
+  },
+  "gutter emerald 744": {
+   "value": 3.49,
+   "low": 0.7,
+   "high": 4,
+   "passed": true
+  },
+  "door glass spread": {
+   "value": 90.0,
+   "low": 80,
+   "high": 135,
+   "passed": true
+  },
+  "door glass median": {
+   "value": 76.0,
+   "low": 50,
+   "high": 85,
+   "passed": true
+  },
+  "door glass soft std": {
+   "value": 25.94,
+   "low": 19,
+   "high": 99,
+   "passed": true
+  },
+  "door glass glint": {
+   "value": 84.0,
+   "low": 65,
+   "high": 255,
+   "passed": true
+  },
+  "hall glass spread": {
+   "value": 116.0,
+   "low": 55,
+   "high": 130,
+   "passed": true
+  },
+  "hall glass median": {
+   "value": 69.0,
+   "low": 40,
+   "high": 80,
+   "passed": true
+  },
+  "hall glass fine": {
+   "value": 19.29,
+   "low": 8,
+   "high": 22,
+   "passed": true
+  },
+  "road median 1060": {
+   "value": 59.0,
+   "low": 42,
+   "high": 80,
+   "passed": true
+  },
+  "hero sign crimson g/r": {
+   "value": 0.3057,
+   "low": 0.27,
+   "high": 0.36,
+   "passed": true
+  },
+  "hero sign red pixels": {
+   "value": 36477,
+   "low": 25000,
+   "high": 1000000,
+   "passed": true
+  },
+  "exterior p10 (median of six)": {
+   "value": 20.0,
+   "low": 18,
+   "high": 21,
+   "passed": true
+  }
+ },
+ "photometric_pass": true
+}

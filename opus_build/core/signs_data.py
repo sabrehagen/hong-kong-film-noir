@@ -23,7 +23,7 @@ def sign(w, h, base, rows, **k):
 SIGNS = {
     # --- the hero: one physical, single sided neon on the far side ---------
     "seafood": sign(4.60, 1.95, "board_red", [
-        row("海鮮酒家", "brush", 0.98, 0, 0.27, DR, 1.03, neon=nR),
+        row("海鮮酒家", "brush", 0.98, 0, 0.22, DR, 1.03, neon=nR),
         row("JENEY LOBSTER SEAFOOD", "latin", 0.235, 0, -0.56, LG, 0.034, flush=True)],
         border=dict(c=nG, inset=0.0703, step=0.16, n=2, pitch=.075, r=.0085)),      # slim 17 mm glass, a hand of dark board between the pair; the inner edge stays where it was
     "gdragon": sign(4.00, 1.75, "board_red", [

@@ -14,16 +14,16 @@ Rendering in this repository has **unconditional owner authorization** to use **
 Always reserve both GPUs (`0,1`) with `--force` (`drain_timeout_seconds=0`) so `enigma-labs-gateway` immediately evicts loaded models (`huihui-qwen4-35b-a3b-256k`, `muse-glimmer-*`, `llama-server-*`, etc.), blocks auto-reload while rendering, and automatically restores them on release:
 
 ```bash
-# Preferred wrapper for ad-hoc GPU commands outside final.sh / shoot.sh
-llmctl gpu run --force --reason "blender-hk" --gpus 0,1 --ttl 14400 -- <command...>
+# Preferred wrapper for ad-hoc GPU commands outside final.sh / shoot.sh (use --nest to stack cleanly over RAM-headroom reservations)
+llmctl gpu run --force --nest --reason "blender-hk" --gpus 0,1 --ttl 14400 -- <command...>
 
 # Manual reserve & release for multi-step GPU sessions
-llmctl gpu reserve --force --reason "blender-hk" --gpus 0,1 --ttl 14400
+llmctl gpu reserve --force --nest --reason "blender-hk" --gpus 0,1 --ttl 14400
 # ... run GPU stages ...
 llmctl gpu release <reservation-id>
 ```
 
-- `opus_build/render/final.sh` and `opus_build/render/shoot.sh` automatically call `claim` / `unclaim` via `opus_build/render/vram.sh` (`VRAM_TTL=3600` for `--fast`, `21600` for `--gate`). Ensure `vram.sh` uses `--force` so `claim()` never hangs or times out waiting on the default 30-second model drain.
+- `opus_build/render/final.sh` and `opus_build/render/shoot.sh` automatically call `claim` / `unclaim` via `opus_build/render/vram.sh` (`VRAM_TTL=3600` for `--fast`, `21600` for `--gate`). `vram.sh` passes `--force --nest` so `claim()` never hangs on the 30-second model drain and cleanly stacks over any active RAM-headroom reservation without `HTTP 409`.
 
 ### 2. Clear Stale or Blocking Gateway Reservations (`HTTP 409`)
 
@@ -59,6 +59,7 @@ Always release the `llmctl` reservation as soon as rendering finishes (before CP
 - **Build & render entry point:** `opus_build/render/final.sh <round> [--cpu | --fast | --gate]` (never edit `.blend` files by hand; default to `--fast` per the `--gate` policy below).
 - **Mandatory rules & locks:** Follow `CONTRACT.md` (first-person `EYE` camera only, zero POV hands/sleeves/handles, plumb unobstructed `海鮮酒家 / JENEY LOBSTER SEAFOOD` sign) and all 8 owner locks in `fidelity/locks.md`.
 - **Git identity:** Never override git author or committer identity with `-c user.email`, `--author`, or environment variables; always commit with the identity configured in git config.
+- **Shell alias trap (`command cmp` — NEVER bare `cmp`):** In this host's shell environment, bare `cmp` is aliased to `git commit` + `git push`. **NEVER** invoke bare `cmp` to compare files — always use **`command cmp`** (or `/usr/bin/cmp`, `sha256sum`, or Python) to bypass the shell alias.
 
 ---
 

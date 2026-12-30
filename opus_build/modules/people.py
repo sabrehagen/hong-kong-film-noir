@@ -517,7 +517,7 @@ def figure(seed, mat, pack=None, hood_up=False, hair="short", shoes="shoe_dark",
     legs = {s: (*pose[s], leg_pose(phase + (.5 if s > 0 else 0), stride)[2]) for s in (-1, 1)}
     bob = -.012 * math.cos(4 * math.pi * phase) if stride else 0.0
     g.M = T(0, 0, bob)
-    P = sheet if sheet is not None else straps(crisp(ironed(drapes(seed, hem, pack, stride, grid, stand)[0], 26 if grid == HERO else 7), seed, bool(pack), .24 if grid == HERO else .38), pack)
+    P = sheet if sheet is not None else straps(crisp(ironed(drapes(seed, hem, pack, stride, grid, stand)[0], 10 if grid == HERO else 7), seed, bool(pack), .24 if grid == HERO else .38), pack)
     look = look or (r.uniform(-3, 13), r.uniform(-24, 24) * (not stride), r.uniform(-6, 6))      # chin down against the rain, heads turned
     mt = M(mat)
     g.grid(P, mt, closed_u=True, flip=True)
@@ -984,13 +984,6 @@ def build(coll):
     ks = ("navy", "olive_pack", "clear", "clear_pack", "dark", "coat_olive", "black_pack")
     us = ("umb_black", None, "umb_clear", None, "umb_plaid_b", None, "umb_plaid")
 
-    SLOT = (-2.0, 13.5, -.4, 18.0)                            # the wet middle of the alley mouth, which Shot 01 looks down: whoever is drawn there waits by the nearer wall instead
-
-    def aside(x, y, umb):                                    # after his place was taken: nobody else's changes for it. A canopy keeps a hand clear of the shop awnings
-        if not (SLOT[0] <= x <= SLOT[2] and SLOT[1] <= y <= SLOT[3]):
-            return 0.0, 0.0
-        return min((-2.27, -.33) if umb else (-2.40, -.20), key=lambda q: abs(q - x)) - x, 0.0
-
     def crowd(x, y, h, jx=.5, jy=.35):
         k, u = ks[r.randrange(7)], us[r.randrange(7)]
         for n_ in range(500):
@@ -999,14 +992,31 @@ def build(coll):
             if n_ == 250:
                 u = None
             if clear(still(px, py), bool(u)):
-                to = aside(px, py, bool(u))
-                return fixed(k, px, py, h + r.uniform(-14, 14), u, r.uniform(.94, 1.04), nudge=to, grip=(.168, .168) if any(to) else SHAFT)      # at the mouth of the alley the pole is held well off the face
+                return fixed(k, px, py, h + r.uniform(-14, 14), u, r.uniform(.94, 1.04))
     for i in range(9):                                       # waiting along the far kerb and at the dispensary
         crowd(1.2 + i * .85, 11.35, r.choice((86, 94, 170, 10)), .4, .30)
     for x, y, h in ((-7.9, 11.3, 60), (-9.0, 11.6, 100), (-10.3, 11.4, 84), (-12.0, 11.6, 95), (-13.6, 11.5, 90)):
         crowd(x, y, h)
-    for i in range(36):                                      # the alley, layered with depth
-        crowd(-1.9 if i % 2 else -.7, 14.9 + i * .74, 270 if i % 2 else 90, .30, .6)
+    # the alley: knots of one to three who wait together, never a file along the wall. On either side 2.5 to 4.5 m of bare wet setts lie between one knot and the next, the wet middle of its mouth, which
+    # Shot 01 looks down, stays free, and every canopy keeps a hand clear of the shop fronts, its pole held well off the face. These people throw dice of their own: the crowd after them finds the dice
+    # (9735 words further on) and the numbering just as the file of 36 who used to stand here left them, so not one of it moves
+    dice, r, n_ = r, random.Random(36), n[0]
+    for k, x, y, h, u in (
+            ("coat_olive", -2.40, 15.64, 278, None), ("black_pack", -2.27, 16.80, 264, "umb_plaid_b"), ("olive_pack", -2.24, 18.08, 262, "umb_plaid_b"),      # left wall
+            ("clear", -1.58, 22.45, 318, None), ("olive_pack", -1.22, 23.40, 262, "umb_plaid"),
+            ("clear_pack", -1.95, 27.40, 273, None),
+            ("navy", -2.20, 30.95, 250, None), ("black_pack", -1.75, 32.00, 285, "umb_plaid_b"),
+            ("coat_olive", -2.10, 36.30, 283, None), ("navy", -1.55, 37.20, 230, None),
+            ("olive_pack", -1.90, 41.00, 283, None),
+            ("clear_pack", -.33, 14.90, 98, "umb_clear"), ("clear_pack", -.20, 16.02, 101, None),      # right wall
+            ("navy", -.30, 19.40, 86, "umb_clear"), ("clear", -.22, 20.45, 205, None),
+            ("olive_pack", -.55, 24.90, 99, "umb_clear"),
+            ("dark", -.50, 28.60, 79, "umb_plaid"), ("black_pack", -.95, 29.65, 40, None),
+            ("coat_olive", -.45, 33.50, 87, None), ("navy", -.75, 34.50, 93, "umb_plaid"),
+            ("olive_pack", -.55, 38.20, 102, None), ("coat_olive", -.60, 39.35, 96, "umb_clear")):
+        fixed(k, x, y, h, u, r.uniform(.94, 1.04), grip=(.168, .168))
+    r = dice
+    r.getrandbits(32 * 9735); n[0] = n_ + 36
     for i in range(14):                                      # shoulder to shoulder outside the Golden Dragon: Shot 05's left edge
         crowd(5.3 + i * .55, 11.4 if i % 3 else 12.4, r.choice((80, 100, 60, 250, 180, 6)), .35, .25)
     for i in range(44):                                      # Golden Dragon side and beyond

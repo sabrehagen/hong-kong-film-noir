@@ -291,7 +291,7 @@ check("zero forbidden limb objects scene-wide", not limb, limb)
 body = [o for o in obs if o.name.startswith("BODY")]
 check("BODY = boots + cargo trousers only", all(re.match(r"^BODY_(boot|shin|thigh|trouser)_[LR]$", o.name) for o in body), len(body))
 bm = {m.name for o in body if o.type == "MESH" for m in o.data.materials}
-is_skin = lambda n: n == "face" or n.startswith("skin")
+is_skin = lambda n: n in ("face", "cab_driver_skin") or n.startswith("skin")
 check("BODY uses no skin material", not any(map(is_skin, bm)), sorted(bm))
 low = []
 for m in meshes:                                             # exposed skin exists only on heads and necks
@@ -330,11 +330,13 @@ loose_ = []                                                  # real hairs: each 
 for o in obs:
     if o.type == "CURVES":
         k_ = coords(o.data).reshape(len(o.data.curves), -1, 3)
-        me = next(q for q in ([c for c in o.parent.children] if o.parent else obs) if q.type == "MESH" and (q.name == o.name[:-5] if not o.parent else "person" in q.data.name)).data
+        me = next(q for q in ([c for c in o.parent.children] if o.parent else obs) if q.type == "MESH" and (q.name == o.name[:-5] if not o.parent else "taxi" in q.data.name and q.name == o.parent.name + "_body" if o.parent.name.startswith("TAXI_") else "person" in q.data.name)).data      # a driver's hair hangs beside the body of his cab, and he sits in that
         from mathutils.bvhtree import BVHTree as Tree_
-        t_ = Tree_.FromPolygons([v.co for v in me.vertices], [tuple(p.vertices) for p in me.polygons if me.materials[p.material_index].name == "hair"])      # the cap the strands grow from
+        t_ = Tree_.FromPolygons([v.co for v in me.vertices], [tuple(p.vertices) for p in me.polygons if me.materials[p.material_index].name in ("hair", "cab_driver_hair")])      # the cap the strands grow from
         far_ = max(t_.find_nearest(Vector(p))[3] for p in k_[::97, 0])
-        if far_ > .012 or k_[..., 2].min() < 1.25:
+        if o.parent and o.parent.name.startswith("TAXI_"):
+            info.setdefault("driver_hair_far_mm_min_z", {})[o.name] = (round(far_ * 1000, 2), round(float(k_[..., 2].min()), 3))
+        if far_ > .012 or k_[..., 2].min() < (1.18 if "taxi" in me.name else 1.25):      # a man at the wheel sits lower than anyone in the street stands
             loose_.append((o.name, round(far_, 4), round(float(k_[..., 2].min()), 3)))
 info["heads_of_hair"], info["hairs"] = sum(o.type == "CURVES" for o in obs), sum(len(o.data.curves) for o in obs if o.type == "CURVES")
 check("every head of hair (native curves) is rooted in its own scalp", info["heads_of_hair"] >= 8 and not loose_, loose_[:4] or f"{info['heads_of_hair']} heads, {info['hairs']} hairs")

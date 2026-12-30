@@ -21,13 +21,33 @@ def boot(side):
     g = Geo()
     B, Rb, Ms, Lc = M("boot"), M("boot_rubber"), M("boot_mesh"), M("lace")      # low trail shoe: stitched nubuck over mesh
     L = .290
+    # Reebok ZigTech hourglass last scaled to 122 mm bare forefoot (140 mm with lugs):
+    # flared heel pod (104 mm) -> pinched medial arch waist (87 mm) -> broad asymmetric ball (122 mm) -> rounded trail toe
+    _tk = np.array((0.00, 0.04, 0.09, 0.15, 0.21, 0.29, 0.36, 0.42, 0.48, 0.56, 0.64, 0.71, 0.79, 0.86, 0.92, 0.96, 1.00))
+    _ik = np.array((0.000, 0.032, 0.045, 0.0510, 0.0520, 0.0465, 0.0395, 0.0365, 0.0392, 0.0495, 0.0588, 0.0612, 0.0595, 0.0532, 0.0425, 0.0300, 0.000))
+    _ok = np.array((0.000, 0.032, 0.046, 0.0510, 0.0520, 0.0504, 0.0498, 0.0508, 0.0550, 0.0600, 0.0618, 0.0608, 0.0548, 0.0455, 0.0340, 0.0235, 0.000))
+    def _slopes(xk, yk):
+        h_, d_ = np.diff(xk), np.diff(yk) / np.diff(xk)
+        m_ = np.zeros_like(xk)
+        for j in range(1, len(xk) - 1):
+            if d_[j - 1] * d_[j] > 0:
+                w1, w2 = 2 * h_[j] + h_[j - 1], h_[j] + 2 * h_[j - 1]
+                m_[j] = (w1 + w2) / (w1 / d_[j - 1] + w2 / d_[j])
+        m_[0], m_[-1] = d_[0], d_[-1]
+        return m_
+    _im, _om = _slopes(_tk, _ik), _slopes(_tk, _ok)
     def half(t, inner):                                     # sole outline half width, heel t=0 -> toe t=1
-        heel = .0445 * math.sqrt(max(0, 1 - ((t - .13) / .13) ** 2)) if t < .13 else .0445
-        ball = .0445 + .0150 * math.sin(min(1, max(0, (t - .16) / .46)) * math.pi / 2) if t > .13 else heel
-        if t > .65:                                           # one long taper from the ball to a rounded toe
-            ball = .0595 * max(0, 1 - ((t - .65) / .352) ** 2.35) ** .56
-        waist = -.0015 * math.exp(-((t - .40) / .14) ** 2) if inner else .0012 * math.exp(-((t - .45) / .16) ** 2)
-        return max(.0015, ball + waist)
+        t = min(max(float(t), 0.0), 1.0)
+        yk, mk = (_ik, _im) if inner else (_ok, _om)
+        if t < 0.04:
+            return max(.0015, float(yk[1]) * math.sqrt(max(0.0, 1.0 - ((0.04 - t) / 0.04) ** 2)))
+        if t > 0.96:
+            return max(.0015, float(yk[-2]) * math.sqrt(max(0.0, 1.0 - ((t - 0.96) / 0.04) ** 2)))
+        i = min(max(int(np.searchsorted(_tk, t, side="right")) - 1, 0), len(_tk) - 2)
+        h_ = _tk[i + 1] - _tk[i]
+        s = (t - _tk[i]) / h_
+        v = (2 * s**3 - 3 * s**2 + 1) * yk[i] + (s**3 - 2 * s**2 + s) * h_ * mk[i] + (-2 * s**3 + 3 * s**2) * yk[i + 1] + (s**3 - s**2) * h_ * mk[i + 1]
+        return max(.0015, float(v))
     ts = np.r_[np.linspace(0, .13, 18), np.linspace(.15, .74, 34), np.linspace(.76, 1, 28)]
     rim = [(half(t, side < 0), t * L) for t in ts] + [(-half(t, side > 0), t * L) for t in ts[::-1][1:-1]]
     n = len(rim)
@@ -41,10 +61,10 @@ def boot(side):
     def lug(k, z, amp, cut=0.0):
         r = np.array(ring(k, z)); d = r - np.array((0, L * .5, 0)); d[:, 2] = 0
         d /= np.linalg.norm(d, axis=1, keepdims=True)
-        w = np.clip(np.sin(arc / .0215 * 2 * math.pi) * 6 + 1.5, -1, 1)      # lug 12 mm, gap 9 mm
+        w = np.clip(np.sin(arc / .022 * 2 * math.pi) * 5.0 + .5, 0, 1)      # pure outward chunky lugs (12 mm lug, 10 mm notch)
         return r + d * (amp * w)[:, None]
-    P = [lug(.97, lambda p: toe(p), .0), lug(1.030, lambda p: .001 + toe(p), .0030), lug(1.052, lambda p: .010 + toe(p), .0036), lug(1.050, lambda p: .0175 + toe(p), .0030), lug(1.040, lambda p: .0195 + toe(p), .0),
-         lug(1.050, lambda p: .0215 + toe(p), .0), lug(1.052, lambda p: .0300 + toe(p), .0), lug(1.030, lambda p: .0345 + toe(p), .0), lug(.98, lambda p: .0350 + toe(p), .0), lug(.86, lambda p: .0365 + toe(p), .0)]
+    P = [lug(.96, lambda p: toe(p), .0), lug(1.015, lambda p: .001 + toe(p), .0060), lug(1.028, lambda p: .010 + toe(p), .0074), lug(1.026, lambda p: .0175 + toe(p), .0058), lug(1.020, lambda p: .0195 + toe(p), .0),
+         lug(1.026, lambda p: .0215 + toe(p), .0), lug(1.028, lambda p: .0300 + toe(p), .0), lug(1.015, lambda p: .0345 + toe(p), .0), lug(.98, lambda p: .0350 + toe(p), .0), lug(.86, lambda p: .0365 + toe(p), .0)]
     g.grid(np.array(P).transpose(1, 0, 2), Rb, closed_u=True)
     # upper: one analytic skin over the last, t from heel to toe, q across it from the outer welt to the inner
     HT = ((0, .30, .38, .46, .54, .62, .70, .78, .86, .93, 1.0), (.150, .149, .138, .1215, .1060, .0915, .0800, .0720, .0670, .0620, .0560))
@@ -56,7 +76,7 @@ def boot(side):
             end = math.sqrt(max(0, 1 - (max(0, t - .80) / .205) ** 2.5))
             z0 = .0335 + toe((0, t * L))
             h = z0 + (float(np.interp(t, *HT)) - .0335) * max(.02, end)
-            w = (a if q > 0 else b) * 1.005 + (.0045 + .0040 * math.exp(-((t - .45) / .20) ** 2)) * math.sin(abs(q) * math.pi) * (1 if t < .8 else end)      # the foot fills it out above the welt
+            w = (a if q > 0 else b) * 1.005 + (.0018 + .0018 * math.exp(-((t - .68) / .18) ** 2)) * math.sin(abs(q) * math.pi) * (1 if t < .8 else end)      # contoured upper: hugs the pinched arch waist, fills out over the forefoot
             z = z0 + (h - z0) * max(0, math.cos(f)) ** .78
             fl = math.exp(-((t - .665) / .055) ** 2) * math.cos(f)
             z += fl * (.0016 * math.sin(t * 175 + 2.0 * math.sin(q * 3)) + .0008 * math.sin(t * 380 + q * 6))
@@ -160,8 +180,8 @@ def boot(side):
 
 NA, NZ = 132, 224                                         # columns round the leg, rows up it
 FIT = {-1: .214, 1: .170}                                 # hem height each leg is cut, fitted and gridded at
-CUFF = {-1: .234, 1: .170}                                # where the hem hangs: the left one has ridden up, so both boots show laces, tongue and collar
-RIDE = {-1: (.058, .075), 1: (.010, .010)}                # how far the hem is dragged back on the ankle: as fitted, as worn
+CUFF = {-1: .234, 1: .202}                                # where the hem hangs: both boots show laces, tongue, arch waist and collar
+RIDE = {-1: (.058, .075), 1: (.010, .046)}                # how far the hem is dragged back on the ankle: as fitted, as worn
 KNEE = .52                                                # rest-pose knee height above the sole
 
 
@@ -182,7 +202,7 @@ def denim(g, side):
     cx, cy = (np.convolve(np.pad(c, 2, "edge"), k, "valid") for c in (cx, cy))
     x, y = x - np.interp(h, b, cx), y - np.interp(h, b, cy)
     ankle = lambda z: (lambda t: t * t * (3 - 2 * t))(np.clip((.385 - z) / (.385 - z0 - .03), 0, 1))      # 0 from the calf up, 1 at the ankle: soaked cloth is taken in here, over the boot collar, and nowhere else
-    want = lambda z: .0575 + .007 * np.exp(-((z - z0) / .07) ** 2) + .017 * np.minimum(1, (z - z0) / .22) + .010 * np.maximum(0, (z - .30) / .7) + .0105 * np.exp(-((z - KNEE) / .12) ** 2) - .0092 * ankle(z)
+    want = lambda z: .0575 + .007 * np.exp(-((z - z0) / .07) ** 2) + .017 * np.minimum(1, (z - z0) / .22) + .010 * np.maximum(0, (z - .30) / .7) + .0045 * np.exp(-((z - KNEE) / .12) ** 2) - .0092 * ankle(z)
     have = np.array([np.hypot(x[near(q)], y[near(q)] / 1.08).mean() for q in b])
     s = np.convolve(np.pad(want(np.interp(b, (0, .5, 1.0), (z0, KNEE, .985))) / have, 2, "edge"), k, "valid")
     s = np.interp(h, b, s)
@@ -286,7 +306,8 @@ def pocket(g, P, side, z0_, z1_, seed):
         rim = [Q[i, 0] for i in range(nu + 1)] + [Q[-1, j] for j in range(1, nv + 1)] + [Q[i, -1] for i in range(nu - 1, -1, -1)] + [Q[0, j] for j in range(nv - 1, 0, -1)]
         g.tube(rim, .0019, tw, 6, closed=True)                # turned edge
         base = [surf(c + (-1 + 2 * i / nu) * cols, J(za))[0] for i in range(nu + 1)]
-        for a_, b_ in ((Q[:, 0], np.array(base)),):
+        top_ = [surf(c + (-1 + 2 * i / nu) * cols, J(zb))[0] for i in range(nu + 1)]
+        for a_, b_ in ((Q[:, 0], np.array(base)), (np.array(top_), Q[:, -1])):
             g.grid(np.stack([a_, b_], 1), tw)
         for off in (inset, inset + .005):                     # twin-needle stitching, thread by thread
             ku, kv = off / hw, off / (zb - za)
@@ -304,7 +325,7 @@ def pocket(g, P, side, z0_, z1_, seed):
     bag = lambda s, t: .0015 + .0085 * (1 - abs(s) ** 7) ** .5 * min(1, t / .10) ** .5 * (1 - .30 * t) + .0022 * math.sin(s * 9 + t * 5 + seed) + .0035 * math.exp(-((abs(s) - .30) / .05) ** 2) * (abs(s) < .5)
     patch(.067, z0_, z1_, bag)
     zf = z1_ - .066
-    flap = lambda s, t: .0118 * (1 - .26 * t) + .0036 * math.sin(s * 4.2 + seed * 2) * (1 - t) ** .7 + .0016 * math.sin(s * 11 + t * 5) + .0010
+    flap = lambda s, t: (.0118 * (1 - .26 * t) + .0036 * math.sin(s * 4.2 + seed * 2) * (1 - t) ** .7 + .0016 * math.sin(s * 11 + t * 5)) * (1 - t ** 4) + .0015
     patch(.072, zf, z1_ + .010, flap, 44, 16, curl=.0035)
     for s in (-.52, .52):                                     # hidden press studs show as dimples and a washer
         p, d = surf(c + s * .072 / .44 * n, J(zf + .014))
@@ -366,7 +387,8 @@ def build(coll):
 
 def animate(coll):
     """Pose the legs from core/gait.py. Boots are written straight from the footstep
-    plan; shins and thighs follow by two-bone IK to a standing pelvis."""
+    plan; shins and thighs follow by two-bone IK to the pelvis. Knees point where he walks; with his feet up they
+    are let fall outward, each leg rolled about its own line from hip to ankle, so nothing is lifted, stretched or pulled off the stool."""
     p = gait.get()
     B, a, b = p["pelvis"], *W.LOOKDOWN
     obs = {o.name: o for o in coll.objects}
@@ -375,7 +397,9 @@ def animate(coll):
         F = p["feet"][side]
         boots = [Matrix.Translation((x, y, z + .004)) @ Rz(math.degrees(h) - 90) @ T(0, -.062, 0) for x, y, z, h, t in F]
         boots = [m @ T(0, .20, 0) @ Rx(-float(q)) @ T(0, -.20, 0) for m, q in zip(boots, p["pitch"][side])]
-        for i, m in enumerate(boots):                         # rolling over the ball of the foot must not press toe or heel through the floor
+        for i, m in enumerate(boots):                         # rolling over the ball of the foot must not press toe or heel through the floor (nobody rolls sitting down)
+            if p["seated"][i] > .5:
+                continue
             up = 0.0
             for pt in ((0, .288, .011), (0, .262, .0045), (0, .0, .0), (.052, .222, .0), (-.052, .222, .0)):
                 q = m @ Vector(pt)
@@ -389,20 +413,30 @@ def animate(coll):
         yaw = gait._smooth((np.unwrap(F[:, 3]) + hd) / 2, 3.0)      # knees point between toes and pelvis, and never snap
         yaw[a - 1:b] = (F[a - 1:b, 3] + hd[a - 1:b]) / 2
         l1, l2 = .43, .46
+        unit = lambda v: v / np.linalg.norm(v)
         for f in range(W.FRAMES):
             kd = np.array((math.cos(yaw[f]), math.sin(yaw[f]), 0))
             d = hip[f] - ank[f]
             D = min(np.linalg.norm(d), .886)
             ca = max(-1, min(1, (l1 * l1 + D * D - l2 * l2) / (2 * l1 * D)))
             dn = d / np.linalg.norm(d)
-            q = kd - dn * (kd @ dn)
-            q /= np.linalg.norm(q)
+            q, hinge = unit(kd - dn * (kd @ dn)), np.array((kd[1], -kd[0], 0))      # hinge axis fixed to the walker's right: valid standing or seated
+            w = float(p["splay"][side][f])
+            if w > 1e-4:
+                right = np.array((math.sin(hd[f]), -math.cos(hd[f]), 0))
+                q_up = unit(np.array((0, 0, 1.)) - dn * dn[2])
+                q_out = right * side
+                q_out = unit(q_out - dn * (q_out @ dn) - q_up * (q_out @ q_up))
+                rad = math.radians(W.SEAT["splay"][side]) * w
+                q_seat = q_up * math.cos(rad) + q_out * math.sin(rad)
+                h_seat = unit(np.cross(dn, q_seat)); h_seat = h_seat if h_seat @ right > 0 else -h_seat
+                q, hinge = unit(q * (1 - w) + q_seat * w), unit(hinge * (1 - w) + h_seat * w)
             knee = ank[f] + (dn * ca + q * math.sqrt(1 - ca * ca)) * l1
 
             def aim(o, tip, base_z):
                 zz = tip - o
                 zz = zz / np.linalg.norm(zz)
-                yy = np.cross(zz, (kd[1], -kd[0], 0))         # hinge axis fixed to the walker's right: valid standing or seated
+                yy = np.cross(zz, hinge)
                 yy /= np.linalg.norm(yy)
                 R = Matrix((np.cross(yy, zz), yy, zz)).transposed().to_4x4()
                 R.translation = o
