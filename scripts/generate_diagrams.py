@@ -79,7 +79,7 @@ EARLY = [("R0", 7.32, 9.03), ("R1", 7.60, 9.38), ("R2", 7.94, 9.43), ("R3", 7.99
 LATE = [("R8", 7.73, 8.78), ("R9", 7.93, 8.97), ("R10", 8.08, 9.18), ("R11", 8.10, 9.25),
         ("R12", 8.23, 9.31), ("R13", 8.37, 9.39), ("R14", 8.54, 9.42), ("R16", 8.83, 9.49),
         ("R17", 8.94, 9.55), ("R18", 9.00, 9.47), ("R19", 9.04, 9.57), ("R20", 9.10, 9.60),
-        ("R21", 9.08, 9.57)]
+        ("R21", 9.10, 9.59)]
 GATE = 9.50
 
 
@@ -88,7 +88,7 @@ def scores(theme):
             "Mean of the judge panel, out of 10. A round can only be released when both lines reach 9.50.",
             "Line chart of visual and technical judge scores for rounds R0 to R21. Scores rose to 8.78 visual and 9.64 "
             "technical by R8, fell to 7.73 and 8.78 when the same build was re-scored by stricter judges, and reached "
-            "9.08 visual (new 9.15 exterior high) and 9.57 technical by R21. The release gate is 9.50 on both.")
+            "9.10 visual (new 9.15 exterior high) and 9.59 technical by R21. The release gate is 9.50 on both.")
     t = f.t
     left, right, top, bottom = 44, 744, 126, 386
     rounds = EARLY + LATE
@@ -216,7 +216,7 @@ def judge_loop(theme):
              ("Builder", ("Claude Opus 5.6", "edits the Python")),
              ("Automated checks", ("99 scene checks,", "24 gates, 0 flown")),
              ("Three blind judges", ("Astra, Opus, Neon", "top-tier · blind A/B", "+ cross-review")),
-             ("Release gate", ("Visual and technical", "both at least 9.50", "R21: 9.08 / 9.57")))
+             ("Release gate", ("Visual and technical", "both at least 9.50", "R21: 9.10 / 9.59")))
     bw, bh, by, gap = 152, 92, 112, 18
     cx = [24 + i * (bw + gap) + bw / 2 for i in range(5)]
     for i, (title, lines) in enumerate(boxes):
