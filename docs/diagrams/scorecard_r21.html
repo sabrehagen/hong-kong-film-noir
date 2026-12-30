@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Opus-R21 Calibrated 3-Family Judge Scorecard</title>
+<script>
+  (function () {
+    var t = new URLSearchParams(window.location.search).get('theme');
+    if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+  })();
+</script>
+<style>
+  :root {
+    --bg: #0a0a0a;
+    --foreground: #f4f4f5;
+    --card: #111111;
+    --border: #222226;
+    --muted-foreground: #9ca3af;
+    --secondary: rgba(255, 255, 255, 0.09);
+    --chart-1: #3b82f6;
+    --chart-2: #14b8a6;
+    --success: #22c55e;
+    --warning: #f59e0b;
+    --radius: 8px;
+  }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      --bg: #fcfcfc;
+      --foreground: #09090b;
+      --card: #ffffff;
+      --border: #e4e4e7;
+      --muted-foreground: #71717a;
+      --secondary: #e4e4e7;
+      --chart-1: #2563eb;
+      --chart-2: #0d9488;
+      --success: #16a34a;
+      --warning: #d97706;
+    }
+  }
+  :root[data-theme="light"] {
+    --bg: #fcfcfc;
+    --foreground: #09090b;
+    --card: #ffffff;
+    --border: #e4e4e7;
+    --muted-foreground: #71717a;
+    --secondary: #e4e4e7;
+    --chart-1: #2563eb;
+    --chart-2: #0d9488;
+    --success: #16a34a;
+    --warning: #d97706;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    font-family: var(--font-sans, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif);
+    color: var(--foreground);
+    font-size: 13px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+  body { padding: 8px; }
+  .stack { display: flex; flex-direction: column; gap: 14px; max-width: 804px; margin: 0 auto; }
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+  @media (max-width: 560px) {
+    .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+  }
+  .kpi-card {
+    padding: 14px 14px;
+  }
+  .kpi-label {
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--muted-foreground);
+    margin-bottom: 4px;
+    white-space: nowrap;
+  }
+  .kpi-val {
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+  }
+  .kpi-sub {
+    font-size: 10.5px;
+    color: var(--muted-foreground);
+    margin-top: 3px;
+    white-space: nowrap;
+  }
+  .up { color: var(--success); font-weight: 600; }
+  .warn { color: var(--warning); font-weight: 600; }
+  .section-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+  }
+  .section-title {
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .legend {
+    display: flex;
+    gap: 12px;
+    font-size: 11px;
+    color: var(--muted-foreground);
+    flex-wrap: wrap;
+  }
+  .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+  .dot { width: 8px; height: 8px; border-radius: 999px; display: inline-block; }
+  .dash-line { width: 14px; height: 0; border-top: 2px dashed var(--warning); display: inline-block; }
+  .chart-wrap { width: 100%; height: 220px; }
+  .table-wrap { overflow-x: auto; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+  th, td {
+    padding: 5.5px 8px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    white-space: nowrap;
+  }
+  th {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted-foreground);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  td.num, th.num {
+    text-align: right;
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  }
+  tbody tr:last-child td { border-bottom: 1.5px solid var(--border); }
+  tfoot td {
+    padding-top: 7px;
+    padding-bottom: 6px;
+    font-weight: 600;
+  }
+  tfoot tr:last-child td { border-bottom: none; padding-bottom: 2px; }
+  .bar-cell { width: 110px; }
+  .bar-track {
+    position: relative;
+    height: 7px;
+    border-radius: 999px;
+    background: var(--secondary);
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: var(--chart-1);
+  }
+  .bar-fill-tech {
+    height: 100%;
+    border-radius: 999px;
+    background: var(--chart-2);
+  }
+  .bar-gate {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 75%;
+    width: 1.5px;
+    background: var(--warning);
+  }
+  .muted { color: var(--muted-foreground); font-weight: 400; }
+</style>
+</head>
+<body>
+<div class="stack">
+  <div class="kpi-grid">
+    <div class="card kpi-card">
+      <div class="kpi-label">Panel Visual (10 Shots)</div>
+      <div class="kpi-val">9.08 <span class="warn" style="font-size:13px;">−0.02</span></div>
+      <div class="kpi-sub">Ext 9.15 new high · Int 8.97</div>
+    </div>
+    <div class="card kpi-card">
+      <div class="kpi-label">Axis B Technical</div>
+      <div class="kpi-val">9.57 <span class="warn" style="font-size:13px;">−0.03</span></div>
+      <div class="kpi-sub">PASS ≥ 9.50 · --fast (R22)</div>
+    </div>
+    <div class="card kpi-card">
+      <div class="kpi-label">Automated Audit</div>
+      <div class="kpi-val">99/99 <span class="up" style="font-size:12px;">24/24</span></div>
+      <div class="kpi-sub">24/24 gates · 0 P0s · 8/8 locks</div>
+    </div>
+    <div class="card kpi-card">
+      <div class="kpi-label">Top Shot / Driver Lookdev</div>
+      <div class="kpi-val">9.26 <span class="up" style="font-size:13px;">+0.05</span></div>
+      <div class="kpi-sub">Shot 03 high · Driver 9.43</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="section-head">
+      <div class="section-title">Calibrated 3-Family Panel Trajectory (Opus-R8 → Opus-R21)</div>
+      <div class="legend">
+        <span class="legend-item"><span class="dot" style="background:var(--chart-1)"></span>Panel Visual Mean</span>
+        <span class="legend-item"><span class="dot" style="background:var(--chart-2)"></span>Panel Axis B Tech</span>
+        <span class="legend-item"><span class="dash-line"></span>9.50 Release Gate</span>
+      </div>
+    </div>
+    <div class="chart-wrap">
+      <svg viewBox="0 0 680 220" width="100%" height="220" role="img" aria-label="Opus-R8 to Opus-R21 score trajectory">
+        <defs>
+          <linearGradient id="visGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="var(--chart-1)" stop-opacity="0.22" />
+            <stop offset="100%" stop-color="var(--chart-1)" stop-opacity="0.0" />
+          </linearGradient>
+        </defs>
+        <!-- Y-axis grid: 7.5 to 9.8 => y = 190 - (v - 7.5) / 2.3 * 165 -->
+        <g stroke="var(--border)" stroke-width="1">
+          <line x1="46" y1="190" x2="664" y2="190" />
+          <line x1="46" y1="154.1" x2="664" y2="154.1" />
+          <line x1="46" y1="118.3" x2="664" y2="118.3" />
+          <line x1="46" y1="82.4" x2="664" y2="82.4" />
+          <line x1="46" y1="46.5" x2="664" y2="46.5" />
+        </g>
+        <g fill="var(--muted-foreground)" font-size="10" font-family="var(--font-mono,monospace)" text-anchor="end">
+          <text x="38" y="193">7.5</text>
+          <text x="38" y="157">8.0</text>
+          <text x="38" y="121">8.5</text>
+          <text x="38" y="85">9.0</text>
+          <text x="38" y="49">9.5</text>
+        </g>
+        <!-- 9.50 gate line -->
+        <line x1="46" y1="46.5" x2="664" y2="46.5" stroke="var(--warning)" stroke-width="1.5" stroke-dasharray="5 4" />
+        <text x="54" y="39" fill="var(--warning)" font-size="10" font-family="var(--font-mono,monospace)" text-anchor="start">9.50 RELEASE GATE</text>
+
+        <!-- X positions (step 48.5): R8=64, R9=112.5, R10=161, R11=209.5, R12=258, R13=306.5, R14=355, R16=403.5, R17=452, R18=500.5, R19=549, R20=597.5, R21=646 -->
+        <!-- Visual: 7.73(173.5), 7.93(159.2), 8.08(148.4), 8.10(147.0), 8.23(137.6), 8.37(127.6), 8.54(115.4), 8.83(94.6), 8.94(86.7), 9.00(82.4), 9.04(79.5), 9.10(75.2), 9.08(76.6) -->
+        <!-- Tech:   8.78(98.2),  8.97(84.5),  9.18(69.5),  9.25(64.5),  9.31(60.2),  9.39(54.4),  9.42(52.3),  9.49(47.2), 9.55(42.9), 9.47(48.7), 9.57(41.5), 9.60(39.3), 9.57(41.5) -->
+        <path d="M64,173.5 L112.5,159.2 L161,148.4 L209.5,147.0 L258,137.6 L306.5,127.6 L355,115.4 L403.5,94.6 L452,86.7 L500.5,82.4 L549,79.5 L597.5,75.2 L646,76.6 L646,190 L64,190 Z" fill="url(#visGrad)" />
+        <polyline fill="none" stroke="var(--chart-2)" stroke-width="2.4" points="64,98.2 112.5,84.5 161,69.5 209.5,64.5 258,60.2 306.5,54.4 355,52.3 403.5,47.2 452,42.9 500.5,48.7 549,41.5 597.5,39.3 646,41.5" />
+        <polyline fill="none" stroke="var(--chart-1)" stroke-width="2.8" points="64,173.5 112.5,159.2 161,148.4 209.5,147.0 258,137.6 306.5,127.6 355,115.4 403.5,94.6 452,86.7 500.5,82.4 549,79.5 597.5,75.2 646,76.6" />
+
+        <!-- Tech points & labels -->
+        <g fill="var(--chart-2)">
+          <circle cx="64" cy="98.2" r="3.4" /><circle cx="112.5" cy="84.5" r="3.4" />
+          <circle cx="161" cy="69.5" r="3.4" /><circle cx="209.5" cy="64.5" r="3.4" />
+          <circle cx="258" cy="60.2" r="3.4" /><circle cx="306.5" cy="54.4" r="3.4" />
+          <circle cx="355" cy="52.3" r="3.4" /><circle cx="403.5" cy="47.2" r="3.4" />
+          <circle cx="452" cy="42.9" r="3.4" /><circle cx="500.5" cy="48.7" r="3.4" />
+          <circle cx="549" cy="41.5" r="3.4" /><circle cx="597.5" cy="39.3" r="3.4" />
+          <circle cx="646" cy="41.5" r="4.8" />
+        </g>
+        <g fill="var(--chart-2)" font-size="9.5" font-family="var(--font-mono,monospace)" text-anchor="middle">
+          <text x="64" y="89">8.78</text><text x="112.5" y="75">8.97</text>
+          <text x="161" y="61">9.18</text><text x="209.5" y="78">9.25</text>
+          <text x="258" y="74">9.31</text><text x="306.5" y="68">9.39</text>
+          <text x="355" y="66">9.42</text><text x="403.5" y="62">9.49</text>
+          <text x="452" y="33">9.55</text><text x="500.5" y="63">9.47</text>
+          <text x="549" y="31">9.57</text><text x="597.5" y="28">9.60</text>
+          <text x="646" y="30" font-weight="700" font-size="10">9.57</text>
+        </g>
+
+        <!-- Visual points & labels -->
+        <g fill="var(--chart-1)">
+          <circle cx="64" cy="173.5" r="3.4" /><circle cx="112.5" cy="159.2" r="3.4" />
+          <circle cx="161" cy="148.4" r="3.4" /><circle cx="209.5" cy="147.0" r="3.4" />
+          <circle cx="258" cy="137.6" r="3.4" /><circle cx="306.5" cy="127.6" r="3.4" />
+          <circle cx="355" cy="115.4" r="3.4" /><circle cx="403.5" cy="94.6" r="3.4" />
+          <circle cx="452" cy="86.7" r="3.4" /><circle cx="500.5" cy="82.4" r="3.4" />
+          <circle cx="549" cy="79.5" r="3.4" /><circle cx="597.5" cy="75.2" r="3.4" />
+          <circle cx="646" cy="76.6" r="5" />
+        </g>
+        <g fill="var(--chart-1)" font-size="9.5" font-family="var(--font-mono,monospace)" text-anchor="middle">
+          <text x="64" y="186">7.73</text><text x="112.5" y="172">7.93</text>
+          <text x="161" y="161">8.08</text><text x="209.5" y="160">8.10</text>
+          <text x="258" y="150">8.23</text><text x="306.5" y="140">8.37</text>
+          <text x="355" y="128">8.54</text><text x="403.5" y="109">8.83</text>
+          <text x="452" y="101">8.94</text><text x="500.5" y="97">9.00</text>
+          <text x="549" y="94">9.04</text><text x="597.5" y="90">9.10</text>
+          <text x="646" y="94" font-weight="700" font-size="10">9.08</text>
+        </g>
+
+        <!-- X-axis labels -->
+        <g fill="var(--muted-foreground)" font-size="10" font-family="var(--font-mono,monospace)" text-anchor="middle">
+          <text x="64" y="210">R8</text><text x="112.5" y="210">R9</text>
+          <text x="161" y="210">R10</text><text x="209.5" y="210">R11</text>
+          <text x="258" y="210">R12</text><text x="306.5" y="210">R13</text>
+          <text x="355" y="210">R14</text><text x="403.5" y="210">R16</text>
+          <text x="452" y="210">R17</text><text x="500.5" y="210">R18</text>
+          <text x="549" y="210">R19</text><text x="597.5" y="210">R20</text>
+          <text x="646" y="210" fill="var(--foreground)" font-weight="700">R21</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="section-head">
+      <div class="section-title">Opus-R21 Per-Shot 3-Family Panel Breakdown (vs R20 &amp; 9.50 Gate)</div>
+      <div class="legend"><span>Bar scale: 8.0 → 10.0 (amber tick = 9.50)</span></div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Shot</th>
+            <th class="num">Astra</th>
+            <th class="num">Opus</th>
+            <th class="num">Neon</th>
+            <th class="num">R20</th>
+            <th class="num">R21 Mean</th>
+            <th class="num">Δ</th>
+            <th class="bar-cell">Progress</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Shot 03 (Overhead Neon Canopy)</td><td class="num">9.35</td><td class="num">8.99</td><td class="num">9.45</td><td class="num">9.21</td><td class="num"><strong>9.26</strong></td><td class="num up">+0.05</td><td class="bar-cell"><div class="bar-track"><div class="bar-fill" style="width:63.2%"></div><div class="bar-gate"></div></div></td></tr>
+          <tr><td>Shot 05 (Street Corridor &amp; Hawker Stalls)</td><td class="num">9.37</td><td class="num">8.87</td><td class="num">9.35</td><td class="num">9.15</td><td class="num"><strong>9.20</strong></td><td class="num up">+0.05</td><td class="bar-cell"><div class="bar-track"><div class="bar-fill" style="width:59.8%"></div><div class="bar-gate"></div></div></td></tr>
+          <tr><td>Shot 01 (Doorway Reveal)</td><td class="num">9.29</td><td class="num">8.97</td><td class="num">9.25</td><td class="num">9.14</td><td class="num"><strong>9.17</strong></td><td class="num up">+0.03</td><td class="bar-cell"><div class="bar-track"><div class="bar-fill" style="width:58.5%"></div><div class="bar-gate"></div></div></td></tr>
+          <tr><td>Shot 04 (Street Panorama)</td><td class="num">9.30</td><td class="num">8.84</td><td class="num">9.30</td><td class="num">9.14</td><td class="num"><strong>9.15</strong></td><td class="num up">+0.01</td><td class="bar-cell"><div class="bar-track"><div class="bar-fill" style="width:57.3%"></div><div class="bar-gate"></div></div></td></tr>
+          <tr><td>Shot 02 (Pavement &amp; Boots Look-Down)</td><td class="num">9.21</td><td class="num">8.78</td><td class="num">9.30</td><td class="num">9.06</td><td class="num"><strong>9.10</strong></td><td class="num up">+0.04</td><td class="bar-cell"><div class="bar-track"><div class="bar-fill" style="width:54.8%"></div><div class="bar-gate"></div></div></td></tr>
+          <tr><td>Shot 06 (Apartment #408 Lookback)</td><td class="num">9.25</td><td class="num">8.73</td><td class="num">9.10</td><td class="num">9.00</td><td class="num"><strong>9.03</strong></td><td class="num up">+0.03</td><td class="bar-cell"><div class="bar-track"><div class="bar-fill" style="width:51.3%"></div><div class="bar-gate"></div></div></td></tr>
+          <tr><td>i02 (Apartment #408 Kitchenette)</td><td class="num">9.26</td><td class="num">8.70</td><td class="num">9.10</td><td class="num">9.12</td><td class="num"><strong>9.02</strong></td><td class="num warn">−0.10</td><td class="bar-cell"><div class="bar-track"><div class="bar-fill" style="width:51.0%"></div><div class="bar-gate"></div></div></td></tr>
+          <tr><td>i01 (Apartment #408 Living Room)</td><td class="num">9.16</td><td class="num">8.63</td><td class="num">9.20</td><td class="num">9.01</td><td class="num"><strong>9.00</strong></td><td class="num warn">−0.01</td><td class="bar-cell"><div class="bar-track"><div class="bar-fill" style="width:49.8%"></div><div class="bar-gate"></div></div></td></tr>
+          <tr><td>i04 (Apartment #408 Doorway Threshold)</td><td class="num">9.25</td><td class="num">8.68</td><td class="num">9.05</td><td class="num">9.08</td><td class="num"><strong>8.99</strong></td><td class="num warn">−0.09</td><td class="bar-cell"><div class="bar-track"><div class="bar-fill" style="width:49.7%"></div><div class="bar-gate"></div></div></td></tr>
+          <tr><td>i03 (Apartment #408 Hallway)</td><td class="num">9.24</td><td class="num">8.49</td><td class="num">8.85</td><td class="num">9.02</td><td class="num"><strong>8.86</strong></td><td class="num warn">−0.16</td><td class="bar-cell"><div class="bar-track"><div class="bar-fill" style="width:43.0%"></div><div class="bar-gate"></div></div></td></tr>
+        </tbody>
+        <tfoot>
+          <tr><td>Panel Visual Mean <span class="muted">(Astra high · Opus/Neon xhigh)</span></td><td class="num">9.27</td><td class="num">8.77</td><td class="num">9.20</td><td class="num">9.10</td><td class="num"><strong>9.08</strong></td><td class="num warn">−0.02</td><td class="bar-cell"><div class="bar-track"><div class="bar-fill" style="width:53.9%"></div><div class="bar-gate"></div></div></td></tr>
+          <tr><td>Axis B Technical <span class="muted">(99/99 · --fast @ d089e55)</span></td><td class="num">9.46</td><td class="num">9.46</td><td class="num">9.80</td><td class="num">9.60</td><td class="num"><strong>9.57</strong></td><td class="num warn">−0.03</td><td class="bar-cell"><div class="bar-track"><div class="bar-fill-tech" style="width:78.7%"></div><div class="bar-gate"></div></div></td></tr>
+        </tfoot>
+      </table>
+    </div>
+  </div>
+</div>
+</body>
+</html>
