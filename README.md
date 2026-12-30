@@ -126,12 +126,24 @@ One model builds and other models judge, because a model marking its own work is
   <img src="docs/diagrams/judge_loop-light.svg" alt="Loop diagram: round spec, builder, automated checks, three blind judges, release gate. A failed check returns to the builder. A score under 9.50 turns the judges' findings into the next spec. A pass leads to a full render and a release." width="880">
 </picture>
 
-The builder is Claude Opus 5.6. The judges are GPT-6.3-Astra, Claude Opus 5.6 and Gemini Neon — running at their top calibrated tiers (`high`/`XHigh`). Each judge works read-only and never sees the others' scores. Starting in R17 (expanded in R18–R21 to full `6/6` cross-family adversarial cross-review), the panel runs under the `visual-hill-climb` harness (`fidelity/`): deterministic Region Atlas telemetry, uniform-`mtime` order-swapped blind A/B comparisons against the previous round, 9 mandatory project locks, and adversarial cross-review to reject false positives and verify safe fixes. They inspect all ten full-resolution stills, 1:1 crops beside the references, the measured numbers and the source code, and score two axes:
+The builder is Claude Opus 5.6. The judges are GPT-6.3-Astra, Claude Opus 5.6 and Gemini Neon — running at their top calibrated tiers (`high`/`XHigh`). Each judge works read-only and never sees the others' scores. The panel scores two axes using all ten full-resolution stills, 1:1 crops beside the references, measurements and source code.
 
 - **Visual:** would this pass for a photograph when you zoom in to 100%?
 - **Technical:** is the Blender scene built honestly, with no shortcuts that would fall apart in motion?
 
 A round can be released only when both averages reach 9.50 and a full 1,800-frame render then passes the motion checks.
+
+### How visual-hill-climb works
+
+The panel has used `visual-hill-climb` since R17. The skill is versioned in [`.agents/skills/visual-hill-climb/SKILL.md`](.agents/skills/visual-hill-climb/SKILL.md). [`AGENTS.md`](AGENTS.md) points agents there, and Claude Code finds it automatically through the `.claude/skills/visual-hill-climb` symlink.
+
+- **Two independent blind reviews.** Lens F checks form, construction and real-world plausibility without telemetry or code. Judges first look at the render alone, then open the references and record what they saw for each required part and join (`F1–F12`). An uninspected required part leaves the shot `provisional`. Lens P uses photometry and code to trace problems with lighting, colour, material response and micro-texture. Matching the taxi's red paint can't tell you whether its bumper fits.
+- **Which reference wins?** The owner's references take priority, followed by real-world photos and plans for geometry, joins and mounting. The Gold stills set composition, lighting, colour and mood.
+- **Before a full render.** The Hero Asset Gate uses sheets showing each isolated model from several angles, in neutral clay and under raking light. It caches sign-off by asset, geometry digest and reference digest. The builder lists what must stay unchanged (`preserve[]`) and checks sibling panels and newly exposed surfaces. A fresh Lens F reviewer checks the before and after views at the Preview Gate.
+- **Adversarial cross-review.** From R18 to R21 the panel expanded cross-review until each model family reviewed the other two. Reviewers look for omissions before reading a peer's report, then try to disprove each finding. The pixels overrule the code. Even P2 structural defects on hero assets stay open until resolved.
+- **Blind A/B.** Judges compare successive rounds in both orders, with round IDs and EXIF removed and identical file timestamps (`mtime`). They score reference agreement and object plausibility separately.
+
+Five [Python scripts](.agents/skills/visual-hill-climb/scripts/) run deterministic checks with OpenCV and NumPy. `fidelity_pack.py` separates clean plates and matched-scale whole-object crops in `form/` from the telemetry. `structure_probe.py` checks proportions and clearances, `pattern_probe.py` measures repeats and `validate_findings.py` checks judge reports. `compare_rounds.py` fails closed by default if the change plan is missing or names an unknown region. The film's [nine locks](fidelity/locks.md), [10-shot Region Atlas](fidelity/pairs.json) and [round ledger](fidelity/ledger.jsonl) live in `fidelity/`.
 
 ### Cheaper judges were too kind
 
@@ -210,7 +222,9 @@ opus_build/       The current build
   post/           Colour grading
   checks/         The audit, the collision sweep, photometric gates, crops, motion checks
 audio/            Soundtrack builder and the list of sound sources
-fidelity/         visual-hill-climb locks, 10-shot Region Atlas (pairs.json) and round ledger
+.agents/skills/visual-hill-climb/   Judging skill, reference guides and verification scripts
+.claude/skills/visual-hill-climb    Symlink to the same skill for Claude Code
+fidelity/         Project locks, 10-shot Region Atlas (pairs.json) and round ledger
 docs/
   rounds/         Stills, contact sheets and metrics for each round
   references/     The reference images the build is judged against
