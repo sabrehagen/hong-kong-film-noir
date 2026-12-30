@@ -60,7 +60,7 @@ OPUS_ROUNDS = [
     ("opus-r18", "Opus-R18", "Blender 5.3.1", "0 P0s · spall closed · wet ribbons · 390/400", "768 spp · satin brass · 1.15 mm wire", "Blind 9.00 · Tech 9.47", "Int 8.95 · Tech 9.47", EMERALD),
     ("opus-r19", "Opus-R19", "Blender 5.3.1", "Static #408 · 0 HALL_* · 0 P0s · 380 mats", "Static #408 · real-street glass · 0 P0s", "Blind 9.04 · Tech 9.57", "Int 8.99 · Tech 9.57", EMERALD),
     ("opus-r20", "Opus-R20", "Blender 5.3.1", "10/10 ≥ 9.00 · 1,800f motion · wrap bumpers", "10/10 ≥ 9.00 · i04 +0.12 · smooth door glass", "Blind 9.10 · Tech 9.60", "Int 9.05 · Tech 9.60", EMERALD),
-    ("opus-r21", "Opus-R21 (Latest)", "Blender 5.3.1", "Ext 9.15 high · Driver 9.43 · Cut 7 · ZigTech · TX3x2", "Cut 7 splayed knees · connected paper + grime · 99/99", "Blind 9.08 · Tech 9.57", "Int 8.97 · Tech 9.57", EMERALD),
+    ("opus-r21", "Opus-R21 (Latest)", "Blender 5.3.1", "Ext 9.15 high · Driver 9.43 · Cut 7 · ZigTech · TX3x2", "Cut 7 splayed knees · connected paper + grime · 99/99", "Blind 9.10 · Tech 9.59", "Int 9.02 · Tech 9.59", EMERALD),
 ]
 
 
