@@ -15,7 +15,7 @@ The project is also an experiment in how far AI models can push a 3D scene when 
   <img src="docs/diagrams/scorecard_r21-light.png" alt="Opus-R21 calibrated 3-family judge scorecard: 9.10 visual (+0.00 vs R20; new all-time Exterior high of 9.15 with all 6/6 exterior shots improved and Shot 03 at 9.26 all-time high; Interior #408 9.02 with 9/10 shots >= 9.00), 9.59 technical (−0.01, PASS >= 9.50), unanimous 3/3 Hero Taxi Driver lookdev sign-off at 9.43 folded in, 99/99 automated audit checks (2,408 static architecture objects, 0 flown set pieces, 0 P0s across all 3 labs, 9/9 locks PASS), 24/24 photometric gates, 387/400 materials, R8 to R21 trajectory, and per-shot breakdown across all 10 shots" width="840">
 </picture>
 
-**Jump to:** [Watch it](#watch-it) · [What it is](#what-it-is) · [How it got better](#how-it-got-better) · [How it works](#how-it-works) · [How a round is judged](#how-a-round-is-judged) · [Run it yourself](#run-it-yourself) · [More detail](#more-detail)
+**Jump to:** [Watch it](#watch-it) · [What it is](#what-it-is) · [How it got better](#how-it-got-better) · [How it works](#how-it-works) · [How a round is judged](#how-a-round-is-judged) · [Run it yourself](#run-it-yourself) · [Start your own project](#start-your-own-project) · [More detail](#more-detail)
 
 ## Watch it
 
@@ -210,6 +210,18 @@ python3 audio/build_noir_audio.py \
 
 The approved voiceover is the ElevenLabs "Stern 2" read. [`audio/voice_reference/`](audio/voice_reference/README.md) has the target voice, how to match it for new dialogue, and the mix command. Without those options the builder's default voice is Qwen3-TTS running locally (`NOIR_AUDIO_CACHE` / `QWEN_PY` / `QWEN_VO_DIR` env overrides; pass `--vo-engine kokoro` for the lighter fallback voice). The 36 street recordings are downloaded on demand by `scripts/fetch_assets.py` from their public-domain sources in [`audio/cc0_library/SOURCES_LICENSE.json`](audio/cc0_library/SOURCES_LICENSE.json).
 
+## Start your own project
+
+Open a new thread in your project folder and give the [`visual-project-kickoff` skill](.agents/skills/visual-project-kickoff/SKILL.md) this prompt.
+
+```text
+Use the visual-project-kickoff skill to kick off a new Blender POV project for <your 1–2 sentence idea>.
+```
+
+In four short rounds of questions, you choose the look, the shots and the rules. The skill writes the project contract and scene layout files from your answers.
+
+GPT-6.3-Astra generates a contact sheet of reference images and pauses once for you to approve and lock it. The [`visual-hill-climb` skill](.agents/skills/visual-hill-climb/SKILL.md) then takes over to build and judge the scene round by round.
+
 ## Repository layout
 
 ```text
@@ -220,7 +232,9 @@ opus_build/       The current build
   post/           Colour grading
   checks/         The audit, the collision sweep, photometric gates, crops, motion checks
 audio/            Soundtrack builder and the list of sound sources
-.agents/skills/visual-hill-climb/   How the judges review each round
+.agents/skills/
+  visual-project-kickoff/   How to start a new project
+  visual-hill-climb/        How the judges review each round
 fidelity/         Project locks, 10-shot Region Atlas (pairs.json) and round ledger
 docs/
   rounds/         Stills, contact sheets and metrics for each round
