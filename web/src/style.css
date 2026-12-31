@@ -140,7 +140,7 @@ nav {
   display: flex;
   align-items: stretch;
   height: 100%;
-  gap: clamp(18px, 2.1vw, 44px);
+  gap: clamp(14px, 1.55vw, 34px);
 }
 nav button {
   white-space: nowrap;
@@ -1037,9 +1037,9 @@ article > .watch {
     linear-gradient(90deg, #100d0bba, #0c0a0773 41%, transparent 70%),
     linear-gradient(0deg, #0b0908e6, transparent 42%);
 }
-@media (max-width: 1280px) {
+@media (max-width: 1330px) {
   nav {
-    gap: 18px;
+    gap: 14px;
   }
   nav button {
     font-size: 14px;
@@ -1089,14 +1089,6 @@ article > .watch {
   }
   .hero-art {
     mask-image: none;
-  }
-}
-@media (max-width: 1110px) {
-  nav {
-    gap: 14px;
-  }
-  nav button {
-    font-size: 13px;
   }
 }
 @media (max-width: 990px) {
@@ -1173,7 +1165,7 @@ article > .watch {
     display: none;
   }
 }
-@media (max-width: 1050px) {
+@media (max-width: 1210px) {
   .bar {
     height: auto;
     flex-wrap: wrap;
@@ -1436,7 +1428,7 @@ article > .watch {
     gap: 4px;
   }
 }
-@media (max-width: 610px) {
+@media (max-width: 690px) {
   nav {
     flex-wrap: wrap;
     justify-content: center;
@@ -1447,7 +1439,19 @@ article > .watch {
   nav button {
     flex-basis: 25%;
     height: 38px;
-    font-size: clamp(12px, 3.4vw, 14px);
+    font-size: clamp(11.5px, 3.3vw, 14px);
+  }
+  nav button:nth-child(-n+5) {
+    flex-basis: 19%;
+  }
+  nav button:first-child {
+    flex-basis: 21%;
+  }
+  nav button:nth-child(4) {
+    flex-basis: 17%;
+  }
+  nav button:nth-child(5) {
+    flex-basis: 24%;
   }
 }
 @media (max-width: 365px) {

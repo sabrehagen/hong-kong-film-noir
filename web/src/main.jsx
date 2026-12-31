@@ -18,6 +18,8 @@ import './style.css'
 import Hero, { details } from './Hero'
 import { currentAssets } from './roundAssets'
 import Compare from './Compare'
+import Timeline from './Timeline'
+import { journalMonths, roundDate } from './roundHighlights'
 import Glossary from './Glossary'
 import { entries } from './glossaryIndex'
 import Taxonomy from './Taxonomy'
@@ -26,7 +28,7 @@ import { Gallery, Quest, Audio, FilmPlayer, Modal } from './Library'
 import { chapters, quests, shots, pad, media } from './story'
 
 const GlossaryMessage = lazy(() => import('./GlossaryMessage'))
-const nav = ['Hero Shots', 'Compare', 'Rounds', 'Side Quests', 'Audio', 'Glossary', 'Taxonomy', 'AI Process']
+const nav = ['Hero Shots', 'Compare', 'Timeline', 'Rounds', 'Side Quests', 'Audio', 'Glossary', 'Taxonomy', 'AI Process']
 const query = new URLSearchParams(location.search)
 // Old shared links use "Side quests" and "Hero shots".
 const initialPage = nav.find((name) => name.toLowerCase() === query.get('page')?.toLowerCase())
@@ -55,7 +57,7 @@ function App({ archive, latest }) {
   const [taxon, setTaxon] = useState(() => entries.has(query.get('term')) ? query.get('term') : undefined)
   const example = dialog?.kind === 'message' ? dialog.term : undefined
   const [quest, setQuest] = useState(quests.find((q) => q.id === query.get('quest')))
-  const [chapter, setChapter] = useState(query.has('round') ? +query.get('round') : undefined)
+  const [chapter, setChapter] = useState(query.has('round') ? chapters[Number(query.get('round'))]?.r : undefined)
   const [group, setGroup] = useState(query.get('group'))
   const [search, setSearch] = useState(query.get('q') ?? '')
   useEffect(() => {
@@ -103,7 +105,7 @@ function App({ archive, latest }) {
   function go(to, detail) {
     if (page !== to || quest || chapter != null || detail) history.pushState(history.state, '')
     setQuest(to === 'Side Quests' ? detail : undefined)
-    setChapter(to === 'Rounds' ? detail : undefined)
+    setChapter(to === 'Rounds' || to === 'Timeline' ? detail : undefined)
     setGroup(to === 'Audio' ? detail : to === 'Taxonomy' ? detail?.group : undefined)
     setSearch(to === 'Glossary' || to === 'Taxonomy' ? detail?.search ?? '' : '')
     setTaxon(to === 'Taxonomy' ? detail?.term : undefined)
@@ -228,7 +230,7 @@ function App({ archive, latest }) {
                   <button className={'note side' + i} key={i} onClick={() => read(n.r)}>
                     <span className="note-top">
                       <b className="letter">{'AB'[i]}</b>Round {pad(n.r)}
-                      <time>{n.day} Dec 2026</time>
+                      <time dateTime={n.date}>{roundDate(n, true)}</time>
                       <ArrowUpRight size={17} />
                     </span>
                     <h2>{n.title}</h2>
@@ -258,9 +260,12 @@ function App({ archive, latest }) {
             </aside>
           </div>
         )}
+        {page === 'Timeline' && (
+          <Timeline {...{ find, read, compare, enlarge }} active={chapter ?? 0} onChange={setChapter} />
+        )}
         {page === 'Rounds' && !current && (
           <article>
-            <small>Production journal · December 2026</small>
+            <small>Production journal · {journalMonths}</small>
             <h1>Rounds</h1>
             <p>
               One minute in Mong Kok, built in Blender. Follow the walk from a warm apartment to a
@@ -275,7 +280,7 @@ function App({ archive, latest }) {
                 <button className="chapter" key={n.r} onClick={() => read(n.r)}>
                   {find(n.r) && <img loading="lazy" alt="" src={media(find(n.r).shots[n.shot].thumb)} />}
                   <small>
-                    Round {pad(n.r)} · {n.day} Dec{' '}
+                    Round {pad(n.r)} · {roundDate(n)}{' '}
                     {n.r === 15 ? '· Diagnostic' : ''}
                   </small>
                   <h2>{n.title}</h2>
@@ -313,7 +318,7 @@ function App({ archive, latest }) {
               )}
               <div>
                 <small>
-                  Round {pad(chapter)} · {current.day} Dec 2026
+                  Round {pad(chapter)} · {roundDate(current, true)}
                 </small>
                 <h1>{current.title}</h1>
                 <p>{current.summary}</p>
