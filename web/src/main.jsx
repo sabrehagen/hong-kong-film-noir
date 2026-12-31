@@ -350,6 +350,7 @@ function App({ archive, latest }) {
                 )}
               </div>
             </div>
+            <Gallery title="From the cutting room" items={row?.extras} enlarge={enlarge} />
             {row && (
               <>
                 <h2>Camera views</h2>
@@ -364,7 +365,6 @@ function App({ archive, latest }) {
               </>
             )}
             {!row && <p>This checkout has production notes only for this round.</p>}
-            <Gallery title="From the cutting room" items={row?.extras} enlarge={enlarge} />
             {movies.some((m) => m.r === chapter) && (
               <>
                 <h2>Motion tests</h2>

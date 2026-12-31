@@ -813,6 +813,11 @@ test('Round 22 opens the sealed comparisons and preserves the earlier motion pro
   }
   await page.goto('/?page=Rounds&round=22')
   await expect(page.locator('h1')).toHaveText('A shadow behind the neon')
+  await expect(page.locator('article > h2')).toHaveText([
+    'From the cutting room',
+    'Camera views',
+    'Related Side Quests',
+  ])
   for (const phrase of ['9.16', '9.66', '1bca7ce', '29–0–1', '102/102', '8/8'])
     await expect(page.locator('.feature')).toContainText(phrase)
   const comparisons = round.extras.filter((item) => item.title.includes('from left to right'))
