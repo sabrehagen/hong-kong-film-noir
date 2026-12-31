@@ -1,7 +1,6 @@
 .production-timeline {
-  --track: 18px;
   --label: 120px;
-  --rail: calc(68px + 5 * var(--track));
+  --rail: 180px;
   max-width: 1440px;
   margin: auto;
   padding: clamp(28px, 3vw, 48px) 0 0;
@@ -31,117 +30,173 @@
   box-shadow: 0 9px 12px -6px var(--ink);
 }
 
+.timeline-intro p {
+  font-size: 13px;
+}
 .round-chart {
-  display: grid;
-  grid-template-columns: var(--label) 1fr;
+  --name: clamp(225px, 21vw, 315px);
+  --elapsed: 98px;
   font: 500 12px/1 var(--mono);
   color: var(--muted);
 }
-.round-chart [data-track="Street"] { --tint: #fa7056; }
-.round-chart [data-track="Taxi"] { --tint: #efb663; }
-.round-chart [data-track="Apartment"] { --tint: #80cbb9; }
-.round-chart [data-track="Motion"] { --tint: #8fb6ea; }
-.round-chart [data-track="Sound"] { --tint: #c29bd8; }
-.chart-labels label {
+.chart-heading,
+.chart-grid button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: var(--name) minmax(0, 1fr) var(--elapsed);
+  align-items: center;
+  gap: 0;
+}
+.chart-heading {
+  height: 34px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.chart-heading label {
   display: flex;
   align-items: center;
   position: relative;
   width: max-content;
   gap: 7px;
-  height: 44px;
+  height: 100%;
+  font-size: 13px;
   color: var(--paper);
 }
-.chart-labels label:focus-within {
+.chart-heading label:focus-within {
   outline: 1px solid var(--paper);
 }
-.chart-labels svg {
+.chart-heading svg {
   color: var(--red);
 }
-.chart-labels select {
+.chart-heading select {
   opacity: 0;
   position: absolute;
   inset: 0;
   width: 100%;
 }
-.chart-labels span {
+.chart-axis {
+  position: relative;
   display: flex;
-  align-items: center;
-  gap: 8px;
-  height: var(--track);
-  font-size: 11px;
-}
-.chart-labels span::before {
-  content: '';
-  width: 10px;
-  height: 3px;
-  background: var(--tint);
-}
-.chart-grid {
-  display: grid;
-  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
-  text-align: center;
-}
-.chart-grid time {
-  font-size: 10px;
+  justify-content: space-between;
   white-space: nowrap;
-  line-height: 17px;
-  text-transform: uppercase;
-  color: var(--dim);
-  border-inline-start: 1px solid var(--edge);
+}
+.chart-axis span:not(:first-child, :last-child) {
+  position: absolute;
+  transform: translateX(-50%);
+}
+.chart-heading > span:last-child,
+.chart-duration {
+  text-align: right;
+  padding-right: 6px;
 }
 .chart-grid button {
-  display: block;
-  position: relative;
-  background: linear-gradient(to right, #ffffff08 1px, transparent 1px);
-  border-radius: 2px;
+  height: 28px;
+  border-radius: 3px;
 }
 .chart-grid button:hover {
-  background-color: #ffffff13;
+  color: var(--paper);
+  background-color: #ffffff0d;
 }
-.chart-grid b {
-  display: block;
-  font-weight: 500;
-  line-height: 27px;
-}
-.chart-grid button[aria-current] {
-  background: #ffffff0e;
-}
-.chart-grid button[aria-current] b {
-  color: var(--ink);
-  font-weight: 700;
-  background: var(--paper);
-  border-radius: 2px;
-}
-.chart-grid button[aria-current]::after {
-  content: '';
-  position: absolute;
-  top: 27px;
-  bottom: -4px;
-  left: 50%;
-  width: 2px;
-  background: var(--paper);
-  box-shadow: 0 0 6px #1119;
-}
-.chart-grid button > span {
+.chart-name {
   display: flex;
   align-items: center;
-  height: var(--track);
-  background: linear-gradient(transparent 28%, #ffffff0c 28% 72%, transparent 72%);
+  gap: 12px;
+  padding-right: 12px;
 }
-.chart-grid i {
-  width: 100%;
-  height: 45%;
-  background: var(--tint);
-  border-right: 1px solid #100f0e33;
+.chart-name b {
+  width: 30px;
+  flex-shrink: 0;
+  text-align: center;
+  line-height: 21px;
+  border-radius: 2px;
+  font-weight: 500;
 }
-.chart-grid .begins {
-  margin-left: 2px;
-  border-radius: 2px 0 0 2px;
+.chart-name span {
+  font: 500 13px/1.3 'DM Sans Variable', sans-serif;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.chart-grid .ends {
-  margin-right: 2px;
-  border-end-end-radius: 2px;
-  border-start-end-radius: 2px;
+.chart-time {
+  position: relative;
+  height: 100%;
+  background:
+    repeating-linear-gradient(to right, #ffffff18 0 1px, transparent 1px 25%),
+    linear-gradient(transparent 30%, #ffffff0b 30% 70%, transparent 70%);
+  box-shadow: inset -1px 0 #ffffff18;
+}
+.chart-time i {
+  position: absolute;
+  inset-block: 30%;
+  background: #8fb7ad;
+  border-radius: 2px;
+}
+.chart-grid button[aria-current] {
+  color: var(--paper);
+  background: #fa513b11;
+}
+.chart-grid button[aria-current] b,
+.chart-grid button[aria-current] i {
+  background-color: var(--red);
+  color: var(--ink);
+}
+.chart-grid button[aria-current] i {
+  inset-block: 22%;
+}
+.round-range {
+  font: 500 12px/1.4 var(--mono);
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+@media (max-width: 1080px) {
+  .chart-axis span:nth-child(even) {
+    display: none;
+  }
+}
+@media (max-width: 780px) {
+  .round-chart {
+    --name: 80px;
+    --elapsed: 80px;
+    font-size: 11px;
+  }
+  .chart-grid button {
+    height: 32px;
+  }
+  .chart-heading label {
+    font-size: 11px;
+    gap: 2px;
+  }
+  .chart-name span {
+    display: none;
+  }
+  .chart-name b {
+    margin-left: 12px;
+  }
+  .chart-heading > span:last-child,
+  .chart-duration {
+    padding-right: 0;
+  }
+}
+@media (max-width: 550px) {
+  .chart-axis span:nth-child(3) {
+    display: none;
+  }
+  .chart-axis span {
+    max-width: 4.3em;
+    white-space: normal;
+    line-height: 1.3;
+  }
+  .chart-axis span:last-child {
+    text-align: right;
+  }
+}
+@media (max-height: 510px) {
+  .chart-grid button {
+    height: 24px;
+  }
+  .chart-dock {
+    padding-block: 2px 5px;
+  }
 }
 
 .round-log {
@@ -314,9 +369,6 @@
   }
 }
 @media (max-width: 760px) {
-  .production-timeline {
-    --track: 16px;
-  }
   .timeline-intro {
     display: block;
     position: relative;
@@ -325,7 +377,7 @@
   .timeline-intro button {
     position: absolute;
     right: 0;
-    bottom: 0;
+    bottom: 21px;
     border: none;
     padding: 10px 0;
     margin: 0;
@@ -382,10 +434,5 @@
   }
   .round-links button {
     min-height: 40px;
-  }
-}
-@media (max-height: 510px) {
-  .production-timeline {
-    --track: 14px;
   }
 }
