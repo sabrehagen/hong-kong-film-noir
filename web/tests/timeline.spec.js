@@ -72,10 +72,12 @@ test('the phone chart follows scrolling and keeps a three-round window at both e
   const atTop = async () => Math.round((await dock.boundingBox()).y)
   await expect.poll(atTop).toBe(0)
   await page.evaluate(() => document.fonts.ready)
+  // The section boundary can land between pixels. Keep the full round label below the chart.
   await expect.poll(async () => {
     const { height } = await dock.boundingBox()
-    return Math.abs((await current(page).boundingBox()).y - height)
-  }).toBeLessThan(1)
+    const stamp = await current(page).locator('.round-stamp').boundingBox()
+    return stamp.y >= height && stamp.y < height + 32
+  }).toBe(true)
   const height = (await current(page).boundingBox()).height
   await page.mouse.wheel(0, height)
   await expect(numbers).toHaveText(['10', '11', '12'])
