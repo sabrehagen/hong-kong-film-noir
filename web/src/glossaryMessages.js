@@ -3866,6 +3866,10 @@ export const glossaryMessages = [
         text: "The installed Blender distribution includes PyOpenColorIO and its […] OCIO configuration",
         terms: { "OpenColorIO": "OCIO" },
       },
+      {
+        text: "Generate the glyph boundary with its enclosed counters. […] Place one tube along each opposing stroke boundary.",
+        terms: { "Counter": "counters" },
+      },
     ],
   },
   {
@@ -3945,6 +3949,10 @@ export const glossaryMessages = [
       {
         text: "add real coarse stoneware grain/soot to the clay kettle",
         terms: { "Stoneware": "stoneware" },
+      },
+      {
+        text: "curved roof cantrails, gently sloped upper/lower windshields, sculpted bumper & wheel arches",
+        terms: { "Cantrail": "cantrails" },
       },
     ],
   },
@@ -4652,6 +4660,267 @@ export const glossaryMessages = [
       {
         text: "With the new sill and two paper muntins it is 279 bars",
         terms: { "Muntin": "muntins" },
+      },
+    ],
+  },
+  {
+    source: "Tea service review",
+    position: 136,
+    date: "2026-12-31",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "Gold's entire crackle-glaze teapot, two cups, and tray",
+        terms: { "Crackle glaze": "crackle-glaze" },
+      },
+    ],
+  },
+  {
+    source: "Palm study",
+    position: 0,
+    date: "2026-12-30",
+    role: "brief",
+    excerpts: [
+      {
+        text: "Give each leaflet natural arched V-fold / downward-tilted roll (~28–42° pitch/roll variation along the frond + gentle central midrib fold) so the palm fronds catch warm lamplight",
+        terms: { "Frond": "frond", "Leaflet": "leaflet", "Midrib": "midrib" },
+      },
+    ],
+  },
+  {
+    source: "Rail profile review",
+    position: 100,
+    date: "2026-12-26",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "flat lip, large half-round, cove, small bead.",
+        terms: { "Cove": "cove" },
+      },
+    ],
+  },
+  {
+    source: "Hallway fittings",
+    position: 0,
+    date: "2026-12-31",
+    role: "brief",
+    excerpts: [
+      {
+        text: "flat outer fillet, crisp step/quirk, deep recessed shadow cove, raised ogee/bevel crown, inner recessed quirk",
+        terms: { "Quirk": "quirk", "Flat fillet": "flat outer fillet", "Ogee": "ogee" },
+      },
+    ],
+  },
+  {
+    source: "Hallway fittings",
+    position: 189,
+    date: "2026-12-31",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "10-flute bell about 156 mm tall, with 3.6 mm walls and a scalloped rim.",
+        terms: { "Pressed glass": null },
+      },
+      {
+        text: "three bent steel wall sleeves with flanges, plus saddle clips where the arcs meet.",
+        terms: { "Saddle clip": "saddle clips" },
+      },
+    ],
+  },
+  {
+    source: "Sign supports",
+    position: 243,
+    date: "2026-12-31",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "Every facade and cross-road cable now ends on masonry, a post, a bracket head or a wall outrigger.",
+        terms: { "Outrigger": "wall outrigger" },
+      },
+      {
+        text: "Sign arms run straight back to the wall, or to a stanchion where they meet a window.",
+        terms: { "Stanchion": "stanchion", "Spandrel": null },
+      },
+    ],
+  },
+  {
+    source: "English lettering study",
+    position: 0,
+    date: "2026-12-31",
+    role: "brief",
+    excerpts: [
+      {
+        text: "single bent neon glass tube per stroke vs double/twin bent neon glass tubes outlining/doubling each character",
+        terms: { "Single-stroke lettering": "single bent neon glass tube per stroke" },
+      },
+    ],
+  },
+  {
+    source: "Canvas fitting",
+    position: 0,
+    date: "2026-12-31",
+    role: "brief",
+    excerpts: [
+      {
+        text: "asymmetric compression rings above the cuff that terminate cleanly against the tongue / outseam",
+        terms: { "Outseam": "outseam" },
+      },
+    ],
+  },
+  {
+    source: "Shoe proportions",
+    position: 86,
+    date: "2026-12-29",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "only closes the knee-side edge of the pocket bag/flap, leaving dark gaps visible from above",
+        terms: { "Pocket bag": "pocket bag" },
+      },
+    ],
+  },
+  {
+    source: "Canvas fitting",
+    position: 168,
+    date: "2026-12-31",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "two-ply with a 3.6 mm rounded edge, a stitched groove and an air gap over the bag.",
+        terms: { "Ply": "two-ply" },
+      },
+    ],
+  },
+  {
+    source: "Driver clearance review",
+    position: 51,
+    date: "2026-12-29",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "with 117 mm from crown to headlining. The head clears the roof line in f0540 and f1060.",
+        terms: { "Headlining": "headlining" },
+      },
+    ],
+  },
+  {
+    source: "Street and taxi workshop",
+    position: 220,
+    date: "2026-12-31",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "The dark curved seam came from the front corner of the roof skin folding back on itself. I limited that corner radius, and the dome is smooth in both clay and paint renders.",
+        terms: { "Roof skin": "roof skin" },
+      },
+      {
+        text: "The middle patron is now bareheaded, turned, in a shorter cape with a hip satchel and one heel raised.",
+        terms: { "Satchel": "hip satchel" },
+      },
+    ],
+  },
+  {
+    position: 9717,
+    date: "2026-12-31",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "a 7 mm tube across the front windscreen header along the un-subdivided control edge […] so it juts proud at the A-pillar corners, slices into the curved subdivided roof dome, and disappears inside the metal across the center foot.",
+        terms: { "Windscreen header": "windscreen header" },
+      },
+    ],
+  },
+  {
+    position: 9679,
+    date: "2026-12-31",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "Brass backplate […] Ours is a narrow vertical oval […] instead of Gold's larger, broad turned circular brass rosette […] and wider stepped brass shade fitter.",
+        terms: { "Backplate": "backplate", "Shade fitter": "shade fitter" },
+      },
+      {
+        text: "Ours starts too narrow and flares into pointed lily-like petals, whereas Gold has a fuller, broader-shouldered upright fluted bell with ~10–12 soft rounded vertical ribs and a gently scalloped thickened glass rim.",
+        terms: { "Bell shade": "fluted bell" },
+      },
+    ],
+  },
+  {
+    position: 9786,
+    date: "2026-12-31",
+    role: "user",
+    excerpts: [
+      {
+        text: "if I look the side on at the car the light doesn't run consistently down the center of the C pillar which it would if the C pillar was uniform all the way down it bends like just over halfway down.",
+        terms: { "Class A surfacing": null },
+      },
+    ],
+  },
+  {
+    source: "Walking proof options",
+    position: 155,
+    date: "2026-12-28",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "Director's Playblast (Workbench / EEVEE) […] Clean shaded geometry, exact camera/gait/traffic/crowd motion (no realistic neon/wet reflections)",
+        terms: { "Workbench": "Workbench" },
+      },
+    ],
+  },
+  {
+    source: "Street and taxi workshop",
+    position: 222,
+    date: "2026-12-31",
+    role: "brief",
+    excerpts: [
+      {
+        text: "Side-on and rear-3/4 reflections/zebra stripes run smoothly, continuously, and uniformly down the full C-pillar with ZERO halfway dip, kink, or bend.",
+        terms: { "Zebra analysis": "zebra stripes" },
+      },
+    ],
+  },
+  {
+    source: "Stereo effects study",
+    position: 195,
+    date: "2026-12-31",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "brick-wall bandpass-filtered most elements down to 3–5.8 kHz and collapsed stereo sources to mono.",
+        terms: { "Band-pass filter": "bandpass-filtered" },
+      },
+      {
+        text: "Dual-space acoustic early reflections (warm Hong Kong apartment room reflections indoors; wet concrete canyon slapback outdoors)",
+        terms: { "Early reflections": "early reflections", "Slapback echo": "slapback" },
+      },
+      {
+        text: "Full-bandwidth shelving/peaking EQ (preserving crystalline 8–16 kHz rain, puddle spray, and latch detail) and Mid/Side stereo width control.",
+        terms: { "Mid/side processing": "Mid/Side" },
+      },
+      {
+        text: "night apartment room tone & ORTF night cityscape",
+        terms: { "ORTF": "ORTF" },
+      },
+      {
+        text: "36 1-for-1 replacements + 5 precision sweeteners […] Real tire-through-puddle stereo spray + Bluezone close transient punch",
+        terms: { "Sweetener": "sweeteners" },
+      },
+      {
+        text: "distant CSS-5 taxi horn, and Ural XY Doppler horn passby.",
+        terms: { "XY stereo": "XY" },
+      },
+    ],
+  },
+  {
+    source: "Entry hardware brief",
+    position: 0,
+    date: "2026-12-23",
+    role: "brief",
+    excerpts: [
+      {
+        text: "Add substantial aged brass kickplate, mortise deadbolt plate, and weathered brass hinges on the door frame/leaf",
+        terms: { "Mortise lock": "mortise deadbolt" },
       },
     ],
   },

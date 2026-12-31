@@ -71,6 +71,8 @@ test('compare two rounds, drag, zoom, pan, change modes, step and replay', async
   await expect(page.getByLabel('Version B')).toHaveValue('10')
 })
 test('journal, side quests and production studies', async ({ page }) => {
+  expect(chapters[9].technical).toBe(8.97)
+  expect(chapters[10].technical).toBe(9.18)
   await page.goto('/')
   await choose(page, 'Rounds')
   await expect(page.locator('.chapter')).toHaveCount(chapters.length)
@@ -200,7 +202,7 @@ test('all archive links resolve to files and the ten shots stay aligned', async 
   expect(data.refs).toHaveLength(10)
   const ids = data.rounds.map((r) => r.r)
   expect(ids).toEqual([...new Set(ids)].sort((a, b) => a - b))
-  for (const r of [20, 21, 22]) {
+  for (const r of [20, 21, 22, 23]) {
     const row = data.rounds.find((row) => row.r === r)
     expect(row.shots.every((s) => s.source === 'Production still')).toBeTruthy()
     expect(row.shots.map((s) => s.frame)).toEqual([540, 744, 906, 1060, 1150, 1260, 78, 355, 420, 470])
@@ -208,6 +210,10 @@ test('all archive links resolve to files and the ten shots stay aligned', async 
       expect(row.extras.filter((e) => e.title.includes('056b98e'))).toHaveLength(10)
   }
   expect(Object.keys(data.studies).sort()).toEqual(quests.map(q => q.id).sort())
+  expect(data.audio.some((track) => track.file.includes('mix_noir_v2_hifi'))).toBe(false)
+  if (data.audio.length) {
+    expect(data.audio.filter((track) => track.approved).map((track) => track.title)).toEqual(['stern2 close'])
+  }
   const seen = new Set()
   for (const [id, items] of Object.entries(data.studies)) {
     expect(items.length, id).toBeGreaterThan(0)
@@ -714,7 +720,7 @@ test('AI Process connects the opening prompts, reference sheets and review round
   await choose(page, 'Read the original prompts')
   await expect(page).toHaveURL(/page=AI\+Process/)
   await expect(page.locator('h1')).toHaveText('AI Process')
-  await expect(page.locator('.exchange blockquote')).toHaveCount(9)
+  await expect(page.locator('.exchange blockquote')).toHaveCount(10)
   await page.getByText('The opening prompt', { exact: true }).click()
   await expect(page.locator('details[open]')).toContainText('until the input reference images are a 9/10')
   await page.locator('summary').last().click()
@@ -745,7 +751,7 @@ test('AI Process works on a phone, including every image and the reusable brief'
   await expect(button(page, 'AI Process')).toBeInViewport({ ratio: 1 })
   await choose(page, 'AI Process')
   await page.reload()
-  await expect(page.locator('.exchange figure')).toHaveCount(9)
+  await expect(page.locator('.exchange figure')).toHaveCount(10)
   for (const figure of await page.locator('.exchange figure').all()) {
     for (const view of await figure.locator('.process-views button').all()) {
       await view.click()
@@ -765,71 +771,90 @@ test('AI Process works on a phone, including every image and the reusable brief'
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('wait for approval')
 })
 
-test('Round 22 joins the original comparison panels without gutters or lost pixels', async () => {
-  for (const [id, width, heights] of [
+for (const [roundNumber, plates, topOffset, rowGap] of [
+  [22, [
     ['taxi_front', 720, [575]], ['shot02_boots', 720, [454]],
     ['shot03_neon', 620, [312, 338]], ['i01_armchair', 640, [520, 220]],
-  ]) {
-    const original = 'docs/rounds/opus-r22/spotlight_' + id + '.jpg'
-    const joined = 'web/dist/media/r22-' + id + '.webp'
-    const { data, info } = await sharp(joined).removeAlpha().raw().toBuffer({ resolveWithObject: true })
-    expect(info.width).toBe(3 * width)
-    let top = 0
-    for (const [row, height] of heights.entries()) {
-      for (let col = 0; col < 3; col++) {
-        const panel = await sharp(original).extract({
-          left: 16 + col * (width + 10), top: 112 + top + row * 10, width, height,
-        }).raw().toBuffer()
-        const seen = await sharp(data, { raw: info })
-          .extract({ left: col * width, top, width, height }).raw().toBuffer()
-        expect(seen.equals(panel), id).toBe(true)
+  ], 112, 10],
+  [23, [
+    ['hero_neon', 560, [282, 299, 300]], ['taxi_cpillar_roof', 640, [264, 225, 305]],
+    ['shot02_canvas_gutter', 640, [274, 360, 240]], ['i03_sconce_i01_chair', 530, [248, 457, 173, 501]],
+  ], 142, 30],
+]) {
+  test('Round ' + roundNumber + ' joins the original comparison panels without gutters or lost pixels', async () => {
+    const prefix = roundNumber === 23 ? 'r23_' : ''
+    for (const [id, width, heights] of plates) {
+      const original = 'docs/rounds/opus-r' + roundNumber + '/spotlight_' + prefix + id + '.jpg'
+      const joined = 'web/dist/media/r' + roundNumber + '-' + id + '.webp'
+      const { data, info } = await sharp(joined).removeAlpha().raw().toBuffer({ resolveWithObject: true })
+      expect(info.width).toBe(3 * width)
+      let top = 0
+      for (const [row, height] of heights.entries()) {
+        for (let col = 0; col < 3; col++) {
+          const panel = await sharp(original).extract({
+            left: 16 + col * (width + 10), top: topOffset + top + row * rowGap, width, height,
+          }).raw().toBuffer()
+          const seen = await sharp(data, { raw: info })
+            .extract({ left: col * width, top, width, height }).raw().toBuffer()
+          expect(seen.equals(panel), id).toBe(true)
+        }
+        top += height
       }
-      top += height
+      expect(info.height).toBe(top)
     }
-    expect(info.height).toBe(top)
-  }
-})
+  })
 
-test('Round 22 opens the sealed comparisons and preserves the earlier motion proof', async ({ page, request }) => {
-  const data = await (await request.get('/media/archive.json')).json()
-  const round = data.rounds.find((row) => row.r === 22)
-  expect(chapters[22]).toMatchObject({ visual: 9.16, technical: 9.66, day: 31, shot: 2 })
-  const names = [
-    'f0540_dev', 'f0744_dev', 'f0906_dev', 'f1060_dev', 'f1150_dev', 'f1260_dev',
-    'i01_living', 'i02_kitchenette', 'i03_hallway', 'i04_threshold',
-  ]
-  const archived = (file) => readFileSync('docs/rounds/opus-r22/' + file)
-  const staged = (file) => readFileSync('web/dist/media/' + file)
-  for (const [i, shot] of round.shots.entries()) {
-    expect(staged(shot.full).equals(archived(names[i] + '.jpg')), names[i]).toBe(true)
-  }
-  const rear = round.extras.find((item) => item.title === 'Seafood sign · rear casing')
-  expect(staged(rear.full).equals(archived('proof_seafood_rear.jpg'))).toBe(true)
-  if (latest.r === 22) {
-    const scorecard = data.figures[2].full
-    expect(staged(scorecard).equals(readFileSync('docs/diagrams/scorecard_r22-dark.png'))).toBe(true)
-    expect(data.studies.review.at(-1).full).toBe(scorecard)
-    expect(data.movies.some((movie) => movie.r === 22)).toBe(false)
-  }
-  await page.goto('/?page=Rounds&round=22')
-  await expect(page.locator('h1')).toHaveText('A shadow behind the neon')
-  for (const phrase of ['9.16', '9.66', '1bca7ce', '29–0–1', '102/102', '8/8'])
-    await expect(page.locator('.feature')).toContainText(phrase)
-  const comparisons = round.extras.filter((item) => item.title.includes('from left to right'))
-  expect(comparisons).toHaveLength(4)
-  for (const item of comparisons) {
-    await choose(page, item.title)
-    await expect(page.locator('dialog img')).toHaveAttribute('src', './media/' + item.full)
-    await page.locator('dialog img').evaluate((image) => image.decode())
-    await choose(page, 'Close')
-  }
-  await choose(page, 'Neon Canopy')
-  await expect(page.getByLabel('Version A')).toHaveValue('21')
-  await expect(page.getByLabel('Version B')).toHaveValue('22')
-  await expect(page.locator('.side1.layer img')).toHaveAttribute('src', './media/r22-2.jpg')
-  await page.locator('.quick .quest-card.shadow').click()
-  await expect(page.locator('h1')).toHaveText('Rain in the shadow of a letter')
-})
+  test('Round ' + roundNumber + ' opens the sealed comparisons and preserves the earlier motion proof', async ({ page, request }) => {
+    const data = await (await request.get('/media/archive.json')).json()
+    const round = data.rounds.find((row) => row.r === roundNumber)
+    expect(chapters[23]).toMatchObject({ visual: 9.24, technical: 9.66, date: '2026-12-31', shot: 2 })
+    expect(chapters[22]).toMatchObject({ visual: 9.16, technical: 9.66, day: 31, shot: 2 })
+    const names = [
+      'f0540_dev', 'f0744_dev', 'f0906_dev', 'f1060_dev', 'f1150_dev', 'f1260_dev',
+      'i01_living', 'i02_kitchenette', 'i03_hallway', 'i04_threshold',
+    ]
+    const archived = (file) => readFileSync('docs/rounds/opus-r' + roundNumber + '/' + file)
+    const staged = (file) => readFileSync('web/dist/media/' + file)
+    for (const [i, shot] of round.shots.entries()) {
+      expect(staged(shot.full).equals(archived(names[i] + '.jpg')), names[i]).toBe(true)
+    }
+    const rear = round.extras.find((item) => item.title === 'Seafood sign · rear casing')
+    expect(staged(rear.full).equals(archived('proof_seafood_rear.jpg'))).toBe(true)
+    if (latest.r === roundNumber) {
+      const scorecard = data.figures[2].full
+      expect(staged(scorecard).equals(readFileSync('docs/diagrams/scorecard_r' + roundNumber + '-dark.png'))).toBe(true)
+      expect(data.studies.review.at(-1).full).toBe(scorecard)
+      expect(data.movies.some((movie) => movie.r === roundNumber)).toBe(false)
+    }
+    await page.goto('/?page=Rounds&round=' + roundNumber)
+    await expect(page.locator('h1')).toHaveText(chapters[roundNumber].title)
+    await expect(page.locator('article > h2')).toHaveText([
+      'From the cutting room',
+      'Camera views',
+      'Related Side Quests',
+    ])
+    const facts = roundNumber === 22
+      ? ['9.16', '9.66', '1bca7ce', '29–0–1 (wins, ties, losses)', '102/102', '8/8']
+      : ['9.24', '9.66', 'ce02037', '28–2–0 (wins, losses, ties)', '101/101', '8/8', '24/24', '33/33', '164 verdicts']
+    for (const phrase of facts)
+      await expect(page.locator('.feature')).toContainText(phrase)
+    const comparisons = round.extras.filter((item) => item.title.includes('from left to right'))
+    expect(comparisons).toHaveLength(4)
+    for (const item of comparisons) {
+      await choose(page, item.title)
+      await expect(page.locator('dialog img')).toHaveAttribute('src', './media/' + item.full)
+      await page.locator('dialog img').evaluate((image) => image.decode())
+      await choose(page, 'Close')
+    }
+    await choose(page, 'Neon Canopy')
+    await expect(page.getByLabel('Version A')).toHaveValue(String(roundNumber - 1))
+    await expect(page.getByLabel('Version B')).toHaveValue(String(roundNumber))
+    await expect(page.locator('.side1.layer img')).toHaveAttribute('src', './media/r' + roundNumber + '-2.jpg')
+    const related = roundNumber === 22 ? 'shadow' : 'english'
+    await page.locator('.quick .quest-card.' + related).click()
+    await expect(page.locator('h1')).toHaveText(quests.find((q) => q.id === related).title)
+  })
+}
 
 test('Round 22 study sequences preserve the decisions, captions, links and full-size originals', async ({ page, request }) => {
   test.setTimeout(90000)
@@ -900,4 +925,95 @@ test('the neon review links the light test to the finished frame and Side Quest'
   await expect(entry.locator('img')).toHaveAttribute('src', /r22-2.jpg$/)
   await choose(entry, 'Inspect the shadow tests')
   await expect(page).toHaveURL(/quest=shadow/)
+})
+
+test('Round 23 studies preserve the working tests, original links and cover details', async ({ page, request }) => {
+  test.setTimeout(90000)
+  const { studies } = await (await request.get('/media/archive.json')).json()
+  for (const id of ['english', 'pillar', 'lamp', 'beads', 'roof', 'canvas', 'glow', 'rigging', 'door', 'table', 'queue', 'gutter']) {
+    const quest = quests.find((q) => q.id === id)
+    expect(quest.rounds).toContain(23)
+    await page.goto('/?page=Side+Quests&quest=' + id)
+    if (id === 'roof') await page.setViewportSize({ width: 320, height: 720 })
+    await page.reload()
+    await expect(page.locator('h1')).toHaveText(quest.title)
+    for (const study of studies[id]) {
+      await choose(page.locator('.study-strip'), study.title)
+      await expect(page.locator('figcaption p').first()).toHaveText(study.caption)
+      await expect(page.locator('figcaption a')).toHaveAttribute('href', './media/' + study.full)
+      await page.locator('.study-image img').evaluate((img) => img.decode())
+    }
+    const last = studies[id].at(-1)
+    await choose(page, 'Enlarge ' + last.title)
+    await choose(page, 'Toggle original size')
+    await expect(page.locator('dialog img')).toHaveAttribute('src', './media/' + last.full)
+    await choose(page, 'Close')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  }
+  expect(studies.english.find((s) => s.cover).coverThumb).toMatch(/glass-macro-cover.webp$/)
+  expect(studies.pillar.find((s) => s.cover).coverThumb).toMatch(/pillar-side-cover.webp$/)
+  await page.goto('/?page=AI+Process')
+  const entry = page.getByRole('region', { name: 'Reading the green line' })
+  await expect(entry.locator('blockquote')).toContainText('1 bulb or 2 bulb')
+  await expect(entry.locator('img')).toHaveAttribute('src', /glass-choice.webp$/)
+  await choose(entry, 'Round 23')
+  await expect(entry.locator('img')).toHaveAttribute('src', /r23-2.jpg$/)
+  await choose(entry, 'Follow the glass tests')
+  await expect(page).toHaveURL(/quest=english/)
+})
+
+test('Round 23 glossary and taxonomy follow the craft vocabulary to the original passages', async ({ page }) => {
+  await page.goto('/?page=Glossary')
+  const search = page.getByRole('searchbox')
+  for (const [query, term] of [
+    ['one tube per stroke', 'Single-stroke lettering'], ['outer seam', 'Outseam'],
+    ['roof skin', 'Roof skin'], ['bell shade', 'Bell shade'], ['door lock', 'Mortise lock'],
+    ['stereo width', 'Mid/side processing'], ['zebra stripes', 'Zebra analysis'],
+  ]) {
+    await search.fill(query)
+    await expect(button(page, 'View message for ' + term)).toBeVisible()
+  }
+  await choose(page, 'View message for Zebra analysis')
+  await page.reload()
+  await expect(page.locator('dialog mark')).toHaveText('zebra stripes')
+  await expect(page.locator('.message-byline')).toHaveText('Design brief · 31 Dec 2026 · Message #222')
+  await choose(page, 'Close')
+  await expect(search).toHaveValue('zebra stripes')
+  await choose(page, 'Explore Zebra analysis in Taxonomy')
+  await expect(page.locator('.tax-path')).toContainText('Surface refinement')
+  await page.locator('.tax-also button').filter({ hasText: 'Reflected light' }).click()
+  await expect(page.locator('.tax-entry > p')).toHaveText(entries.get('Zebra analysis').definition)
+  await page.getByRole('link', { name: /^Class A surfacing / }).click()
+  await choose(page, 'View message')
+  await expect(page.locator('.message-byline')).toHaveText('User · 31 Dec 2026 · Message #9786')
+  await expect(page.locator('dialog blockquote')).toContainText('halfway down')
+  await expect(page.locator('dialog a')).toHaveAttribute('href', /ce02037.*taxi.py#L559/)
+  await page.setViewportSize({ width: 320, height: 720 })
+  await page.goto('/?page=Glossary&q=fluted+bell&example=Bell+shade')
+  await page.reload()
+  await expect(page.locator('dialog mark')).toHaveText('fluted bell')
+  await choose(page, 'Close')
+  await expect(search).toHaveValue('fluted bell')
+  await expect(page.locator('dt').first()).toHaveText('Bell shade')
+})
+
+test('Round 23 Timeline opens the same neon still in the gallery and Compare', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto('/?page=Timeline&round=23')
+  const entry = page.locator('.round-log li[aria-current="step"]')
+  await expect(entry.locator('h2')).toHaveText(chapters[23].title)
+  await expect(entry.locator('time')).toHaveAttribute('datetime', '2026-12-31')
+  await expect(entry.locator('p')).toContainText('28 pieces of green glass')
+  await expect(entry.locator('.round-marks b')).toHaveText(['9.24', '9.66'])
+  await entry.locator('.round-still').click()
+  await expect(page.locator('dialog img')).toHaveAttribute('src', './media/r23-2.jpg')
+  await page.keyboard.press('Escape')
+  await entry.getByText('Round notes').click()
+  await expect(page.locator('h1')).toHaveText(chapters[23].title)
+  await page.goBack()
+  await expect(entry.locator('h2')).toBeInViewport()
+  await entry.getByText('Compare shot').click()
+  await expect(page.getByLabel('Version A')).toHaveValue('22')
+  await expect(page.getByLabel('Version B')).toHaveValue('23')
+  await expect(page.locator('.side1.layer img')).toHaveAttribute('src', './media/r23-2.jpg')
 })

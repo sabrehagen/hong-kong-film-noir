@@ -8,6 +8,11 @@ import { quests } from './src/story.js'
 // Use the last study unless a different view tells the story better at card size.
 // Revisit these choices when adding evidence. Keep gallery order independent.
 const covers = {
+  pillar: 'pillar-side.webp', // The lamp line is lost in the street comparison.
+  beads: 'beads-bonnet.webp', // The drops disappear in the wide doorway view.
+  table: '@r23-i03_sconce_i01_chair.webp', // The kitchen coda shows a different pot.
+  door: 'door-sealed.webp', // The open door hides the lower panel.
+
   wallpaper: 'plum-repeat.jpg', // The final comparison only shows a narrow strip under the chair.
   driver: 'driver-new.jpg', // The lowered driver is hard to see in the lighting grid.
   road: 'road-revision.webp', // The wet road, before the sequence moves to the doorstep.
@@ -17,8 +22,16 @@ const covers = {
 }
 
 // A centre crop of these sheets would advertise the previous round or a rejected test.
-// Use the right-hand panel on the cards. The study strip still shows the entire sheet.
+// Select the relevant detail on the cards. The study strip still shows the entire sheet.
 const coverPanels = {
+  'study-english-glass-macro.webp': [435, 0, 710, 345],
+  'study-door-door-sealed.webp': [0, 360, 500, 282],
+  'study-pillar-pillar-side.webp': [1200, 0, 1200, 860],
+  'study-rigging-bat-coin.webp': [892, 0, 892, 770],
+  'r23-i03_sconce_i01_chair.webp': [530, 705, 530, 173],
+  'r23-shot02_canvas_gutter.webp': [640, 0, 640, 274],
+  'r23-hero_neon.webp': [560, 0, 560, 282],
+  'r23-1.jpg': [614, 0, 1306, 292],
   'r22-taxi_front.webp': [1440, 0, 720, 575],
   'r22-shot02_boots.webp': [1440, 0, 720, 454],
   'r22-shot03_neon.webp': [1240, 312, 620, 338],
@@ -31,7 +44,7 @@ export async function makeStudyCovers(dir, studies) {
   for (const item of Object.values(studies).flat()) {
     if (!item.cover || !coverPanels[item.full]) continue
     const [left, top, width, height] = coverPanels[item.full]
-    item.coverThumb = basename(item.full, '.webp') + '-cover.webp'
+    item.coverThumb = basename(item.full, extname(item.full)) + '-cover.webp'
     await sharp(join(dir, item.full)).extract({ left, top, width, height })
       .resize(460).webp({ quality: 83 }).toFile(join(dir, item.coverThumb))
     files.push(item.coverThumb)
@@ -40,6 +53,184 @@ export async function makeStudyCovers(dir, studies) {
 }
 
 export const selections = {
+  english: [
+    ['glass-route.webp', 'Drawing the glass',
+      'The upper two strips lay green tubes across grey letters. Red dots mark the ends. Below, twin lines follow the outlines and blue traces the proposed trays.'],
+    ['glass-mint.webp', 'The first four treatments',
+      'Top left, the flush lettering. Top right, one tube. Below, twin outlines on the left and the same glass on trays on the right. The first green looked too minty.'],
+    ['glass-choice.webp', 'The two emerald tests',
+      'One tube on the left, two on the right. This is the pair the filmmaker chose from. Look at the space inside the O in LOBSTER.'],
+    ['glass-ends.webp', 'Where the tubes turn back',
+      'From top to bottom, single strokes, double outlines and outlines on trays. These enlarged tests show the dark breaks where the glass bends away from the reader.'],
+    ['glass-context.webp', 'B and C among the other signs',
+      'The first wider tests, B on the left and C on the right. Follow the gap along the bottom border. Both names were still 18 mm too low.'],
+    ['glass-doorway.webp', 'Across the street',
+      'After the height correction. A and B above, C and D below, left to right. Compare the original flat lettering, the single stroke, the double outline and the outline on a tray.'],
+    ['glass-line.webp', 'Reading from below',
+      'Top to bottom, A, B, C, D and the reference. Each sign on the left has an enlargement on the right. The reference has different wording.'],
+    ['glass-macro.webp', 'The chosen line',
+      'The corrected B test at three times the working scale. The slender green strokes sit on clear pegs. This is the lettering that went into Round 23.'],
+  ],
+  pillar: [
+    ['pillar-side.webp', 'Following a strip of light',
+      'Before on the left and after on the right. Follow the reflection up from the red bodywork. On the old panel it veers towards the window about halfway up.'],
+    ['pillar-stripes.webp', 'A stricter test',
+      'The black and white stripes reflect in the bare surface. Before on the left, after on the right. A slight change of direction in the metal can move a stripe a long way.'],
+    ['pillar-trials.webp', 'Two ways to turn the corner',
+      'The modeller tried a tighter turn on the left and a broader one on the right, using settings of 3° and 5°. Compare the spacing of the stripes just above the red sill where the post is widest.'],
+    ['pillar-rear.webp', 'Seen from behind',
+      'Old post on the left, revised on the right. The middle stripes run more evenly. They still hook at the very top beside the rear window.'],
+    ['pillar-lamp.webp', 'One moving highlight',
+      'Under the studio lamp, the greatest bend away from a straight line fell from 30 mm on the left to 12 mm on the right. The line still has a gentle curve.'],
+    ['pillar-paint.webp', 'Silver over the new shape',
+      'The same rear corner in paint, before on the left and after on the right. Watch the pale edge of the reflection beside the wet rear glass.'],
+    ['pillar-context.webp', 'Two cabs in the street',
+      'Round 22 on the left and the Round 23 test on the right. The side view above and the rear view below show how little of the studio light test survives in traffic.'],
+    ['@r23-taxi_cpillar_roof.webp', 'The post in the finished frame',
+      'Left to right, Round 22, Round 23 and the reference. From top to bottom, the silver pillar, the red flank and the front of the roof above the wet bonnet.'],
+  ],
+  lamp: [
+    ['lamp-old.webp', 'A different silhouette',
+      'From left to right, the reference, Round 22 and a first lighting test on the new shape. The brass plate changes from a narrow oval to a broad disc.'],
+    ['lamp-shallow.webp', 'A softer lip',
+      'Early study with shallow flutes. Follow the little curves along the bottom of the shade. The scallops are easier to see than the ribs above them.'],
+    ['lamp-compare.webp', 'How the glass catches light',
+      'New bell in both views. On the left, a first attempt at frosting. On the right, the older material turns the top of the shade nearly black.'],
+    ['lamp-glow.webp', 'Bringing the light through',
+      'From left to right the glow setting increases from zero to 0.35, 0.77 and 1.4. Watch how the vertical bars merge and where the glass rim starts to disappear.'],
+    ['lamp-room.webp', 'The other wall lamp',
+      'The same fitting hangs beside the divider. From left to right, the living room reference, Round 22 and the trial glass on the new lamp.'],
+    ['lamp-sealed.webp', 'Passing the lamp',
+      'A crop from the scored hallway still. The filmmaker approved the glowing shade. Compare the size and colour of the wall plate with the first reference.'],
+  ],
+  beads: [
+    ['beads-small.webp', 'The version that went too far',
+      'An early street preview. Reducing the size of the water beads left the bonnet looking almost dry at this distance. The filmmaker wanted to be able to feel the rain.'],
+    ['beads-bonnet.webp', 'Restoring the larger drops',
+      'Studio inspection after the reversal. The big drops cluster among smaller ones all the way back to the wipers.'],
+    ['beads-wing.webp', 'Either side of the bonnet',
+      'Look across the panel gap beside the mirror foot. Rain now reads on the fixed wing and on the moving bonnet at the same scale.'],
+    ['beads-bumper.webp', 'A ledge under the headlight',
+      'The flat top of the bumper catches drops. Its steep front face sheds most of them.'],
+    ['beads-roof.webp', 'Above the windows',
+      'The model uses the same range of sizes on the roof, with fewer drops per square metre to suggest runoff.'],
+    ['paint-study.webp', 'A separate red for the cab',
+      'Original red on the left, the cab’s own lacquer on the right. Road dirt softens the reflections low on the body. The old red still belongs to the kitchen.'],
+    ['paint-check.webp', 'The passenger door',
+      'Round 23, frame 1060. Compare the reflection along the window line with the duller paint below the handles. The green 5 SEATS badge grew too.'],
+    ['beads-sealed.webp', 'Back across the street',
+      'Round 23, frame 540. Look between the mirror and the grille. The restored drops break up the long reflections on the bonnet.'],
+  ],
+  roof: [
+    ['roof-front.webp', 'Where the strip disappears',
+      'Round 22 above, the repaired front below. Start at the upper corner of the windscreen and follow the silver trim until it seems to stop in midair.'],
+    ['roof-fold.webp', 'Taking away the reflections',
+      'The same pair without paint. Above, a folded corner draws a crease back towards the roof light. Below, the new curve keeps the dome smooth.'],
+    ['roof-rail.webp', 'How the gutter ends',
+      'The narrower strip follows the roof above the doors. At the back it tapers down into the silver pillar.'],
+    ['roof-side.webp', 'The version that reached the street',
+      'The studio check shows the side gutter ending at the front pillar. The finished Round 23 roof has no crosspiece over the windscreen.'],
+  ],
+  canvas: [
+    ['canvas-sample.webp', 'Measuring the cloth',
+      'Red outlines the earlier sample. It caught paving as well as cloth. Green marks the two cloth samples. Moving the left box changed the old texture reading from 2.67 times the reference to 0.88.'],
+    ['canvas-crease.webp', 'What shading hid',
+      'In this and the next four studies, fabric sits above a plain model of the same folds. The left version paints a strong crease across the thigh. On the right the model does more of the work.'],
+    ['canvas-flap.webp', 'Two failed fittings',
+      'Left, the pocket pokes through its first double flap. Right, creases run all the way down to the hem and bunch into hard knots above the boots.'],
+    ['canvas-rolls.webp', 'Letting out the knee',
+      'Left, smaller ridges on the long folds. Right, some slack taken out of the cuff. The boot collar now peeps through on the right foot.'],
+    ['canvas-hem.webp', 'Where to hold the hem',
+      'Keeping the hem even all round brought back the rings on the left. Holding only the front gave the smoother fall on the right.'],
+    ['canvas-pocket.webp', 'Lifting the flap clear',
+      'Shaded fabric above, plain model below. The pocket flap has a rounded 3.6 mm edge and a recessed line of stitching. The folds start at its corner.'],
+    ['canvas-grain.webp', 'Adding back the weave',
+      'Strong texture test on the left and the quieter finish on the right. Compare the flats between the diagonal creases.'],
+    ['@r23-shot02_canvas_gutter.webp', 'At the kerb',
+      'Left to right, Round 22, Round 23 and the reference. Follow the pocket and the folds across the top row. Below, the bars of the drain and the glints in the gutter.'],
+  ],
+  glow: [
+    ['red-drops.webp', 'Water on the board',
+      'Round 22 on the left and the droplet study on the right. Look for small beads with a thick head and a fine tail between the red strokes.'],
+    ['red-trials.webp', 'Widening the glow',
+      'Across the top, glow strengths 1.2 and 2.1. Below, 3.4 on the left and the reference on the right. Notice how much of the dark enamel remains inside 家.'],
+    ['red-tighter.webp', 'Keeping close to the stroke',
+      'Three tighter lighting tests, D, E and F from left to right. Compare the brightness in the gap between the two characters.'],
+    ['red-sign.webp', 'What became of the shadow?',
+      'Round 22 on the left and Round 23 on the right. At a glow setting of 1.70, the wet board picks up more red. The shadow below each letter is harder to pick out.'],
+    ['@r23-hero_neon.webp', 'The two signs together',
+      'Round 22, Round 23 and the reference from left to right. The first two rows show the restaurant name and a close view of its glow. Below, compare the bat’s wings against the coin.'],
+  ],
+  rigging: [
+    ['cables-windows.webp', 'Steel or empty air?',
+      'Round 22 left, support study right. Follow the ends of the lines under the windows above the alley. The upper and lower crops show different heights.'],
+    ['cables-street.webp', 'Clearing the alley',
+      'From the doorway, Round 22 above and the support study below. Trace the gap between the café and the pawn sign. Five brackets had to go.'],
+    ['cables-corridor.webp', 'Looking down the road',
+      'Round 22 above and the cable study below. Check the spans above the orange clock and the white shop signs.'],
+    ['cables-guesthouse.webp', 'Looking back',
+      'Round 22 left, support study right. The projecting arms run back above the green awning. None should cut through the lit words.'],
+    ['cables-wall.webp', 'Where the wires enter the wall',
+      'Reference, Round 22 and the apartment study, from left to right. Follow the arcs over the door to the new clips and wall sleeves.'],
+    ['bat-start.webp', 'The first outline',
+      'A working view of the bat, coin and green gourd. Compare the dip in the middle of the wings with the next pair.'],
+    ['bat-coin.webp', 'A clearer head and ears',
+      'Round 22 left and the remodelled bat right. A dark steel edge keeps the red light from washing over the coin. Count the three scallops on each wing.'],
+  ],
+  door: [
+    ['lower-door.webp', 'Giving the panel a step',
+      'Reference, Round 22 and trial moulding from left to right. All three are brightened by the same factor of 1.6. Follow the light around the mitred corners.'],
+    ['fine-wire.webp', 'The first thinner wire',
+      'Reference, Round 22 and the trial on the old glass, left to right. Each new strand is 1.45 mm across. A second zigzag line has gone.'],
+    ['door-sealed.webp', 'The closed door',
+      'Round 23 in the hallway. Look below the rail for the two fine highlights and the dark recess between them.'],
+    ['panel-wire.webp', 'The glass in the doorway',
+      'Round 22 on the left and Round 23 on the right. Follow a single diamond through the red reflection. The finer wire is easiest to lose in the darker glass.'],
+    ['@r23-9.jpg', 'Crossing the threshold',
+      'The scored view at frame 470. The pattern has to read beside the bright signs without pulling the eye away from the taxi.'],
+  ],
+  table: [
+    ['table-rails.webp', 'A stripe along the table',
+      'Three trials, A to C from left to right. Look at the light along the wood beside the yellow book. The dark centre of the rail is easier to see in the last two.'],
+    ['teapot-pixels.webp', 'Teeth along the lid',
+      'Four preview treatments of the same living room teapot, read across each row. The bright edge meets dark wood in only a handful of pixels.'],
+    ['teapot.webp', 'The teapot at four times the scale',
+      'Plain model on the left, glazed pot on the right. The enlarged edge is smooth. The team kept the original shape.'],
+    ['chest-pulls.webp', 'Rings in the shadows',
+      'Reference on the left, Round 22 in the centre, trial on the right. Slightly heavier, turned rings help the light find the drawer pulls.'],
+    ['palm.webp', 'Room above the lamp',
+      'Reference, Round 22 and the revised palm from left to right. The high frond now bends towards the window.'],
+    ['chair-arms.webp', 'Where the finish wears away',
+      'Round 23. The filmmaker liked the golden fabric and dark arms but thought the missing chunks of timber made the chair look battered.'],
+    ['@r23-i03_sconce_i01_chair.webp', 'The rooms side by side',
+      'Round 22, Round 23 and the reference, left to right. Start with the wall lamp and door, then compare the table rail and the corner with the palm and chair.'],
+    ['@r23-7.jpg', 'A different pot',
+      'The scored kitchenette still. Look on the right, in front of the blue and white jar. The later request to round the dark pot concerns this outline.'],
+  ],
+  queue: [
+    ['queue-hoods.webp', 'A collar that came loose',
+      'Round 22 above, rejected fitting below. Look where the hoods meet the shoulders. Opening the edge left a rim that seemed to float.'],
+    ['queue-fixed.webp', 'Three people at the counter',
+      'The revised fitting joins each hood to its cape. The shorter coat, bag at the hip and raised heel give the middle customer a different stance.'],
+    ['queue-dispensary.webp', 'Across the taxi roof',
+      'In this street preview two customers face one another. Follow the different directions of the umbrellas behind the car.'],
+    ['queue-price.webp', 'A hold on the last 5',
+      'Combined preview left, scored still right. The top row is the doorway and the bottom row the panorama. A little space returns between the last digit and the timber.'],
+    ['queue-contrast.webp', 'Wet fabric in the corridor',
+      'Round 22 left and Round 23 right. Look at the vertical ridges on the nearest raincoat. The bright lines are quieter, though the shoulders still look stiff.'],
+    ['queue-late.webp', 'The queue at frame 540',
+      'Round 23. Look from the menu to the people under it. A different height and a turn towards the cook break up the line of shoulders.'],
+  ],
+  gutter: [
+    ['grate.webp', 'Where the bars end',
+      'A street detail test. Trace the nine iron bars down towards the plate marked 渠務署 DSD. Each meets the frame.'],
+    ['gutter-glints.webp', 'Breaking up the green',
+      'From top to bottom, Round 22, an intermediate ripple test and a test with shorter dashes. Follow the emerald reflection across the top of the kerb.'],
+    ['spray.webp', 'A passing tyre',
+      'Round 22 left, the street study right. Look for the low fan of water just behind the moving wheel.'],
+    ['@r23-1.jpg', 'The full downward view',
+      'Round 23, frame 744. Follow the red and green reflections past the grate. Below the boots, some of the fine grain of the paving has gone.'],
+  ],
   bonnet: [
     ['bonnet-inspection.jpg', 'The dip above the grille',
       'A studio inspection of the first model. In the lower pair the paint and reflections are gone. The hollow is still there, so changing the lighting would never have fixed it.'],
@@ -109,8 +300,8 @@ export const selections = {
       'The assembled model viewed from the rear. Both bumper ends now follow the wheel arches, with the silver roof and illuminated taxi box in place.'],
     ['taxi-trim.jpg', 'The boot lid and window trim',
       'The unpainted view shows the curve of the boot lid. In the window close-ups, follow the bright strip to the end of the glass. It stops before the rear pillar.'],
-    ['@r22-3.jpg', 'The cab in profile',
-      'The Round 22 panorama shows the full length of the car. Look from the bright strip below the side windows to the sloping pillar at the back, then down to the ends of the bumpers.'],
+    ['@r23-3.jpg', 'The cab in profile',
+      'The Round 23 panorama shows the full length of the car. Look from the bright strip below the side windows to the sloping pillar at the back, then down to the ends of the bumpers.'],
   ],
   driver: [
     ['driver-audit.webp', 'The driver behind rain on glass',
@@ -205,10 +396,10 @@ export const selections = {
       'The reference pairs the coin with a green gourd below. The size and shape of the opening determine where the red character can sit.'],
     ['pawn-letter.jpg', 'Centring the pawn character',
       'The outline tests move 押 inside the green border. Compare the gaps above and below the character as it moves up.'],
-    ['@r22-proof_seafood_rear.jpg', 'Behind the letters in Round 22',
+    ['@r23-proof_seafood_rear.jpg', 'Behind the letters in Round 23',
       'Follow the braces across the steel casing. The taller letters on the street side still leave the reverse opaque.'],
-    ['@r22-2.jpg', 'Two signs overhead',
-      'The Round 22 view from the pavement. Find 押 beneath the coin, then look across at 海鮮酒家. The English name still fits between the red characters and the lower green border.'],
+    ['@r23-2.jpg', 'Two signs overhead',
+      'The Round 23 view from the pavement. Find 押 beneath the coin, then look across at 海鮮酒家. The English name still fits between the red characters and the lower green border.'],
   ],
   shadow: [
     ['neon-shadows.jpg', 'What makes the letters stand out?',
@@ -239,8 +430,8 @@ export const selections = {
       'The crates, handrail and steps need room on the pavement as well as clearance for the detective. The reference and the model show the same corner from the street.'],
     ['door-arch.webp', 'Looking back at number 408',
       'The return view tests the entrance from outside. Follow the handrail up to the green door and the lamp above it.'],
-    ['@r22-6.jpg', 'Sitting down in 408',
-      'Round 22, frame 78. Check the space above the radio, then follow the rug beneath the table. The nearer arm of the chair now clears the table without moving it.'],
+    ['@r23-6.jpg', 'Sitting down in 408',
+      'Round 23, frame 78. Check the space above the radio, then follow the rug beneath the table. The nearer arm of the chair now clears the table without moving it.'],
   ],
   cloth: [
     ['boot-stitching.webp', 'Before the pavement',
@@ -307,6 +498,8 @@ export const selections = {
       'The Round 21 lower strip shows how the moving doorway affects the lights beyond it. Look for the difference between a soft halo and a streak in the direction of travel.'],
     ['@r22-ab_optics_glare_grain.jpg', 'Glow on the raised lettering',
       'Round 22. Start at the reference on the left and follow the red characters across the second row. Compare the dark space below the strokes as the glow and grain change. The board and letter geometry stay fixed across the render treatments.'],
+    ['@r23-ab_optics_glare_grain.jpg', 'Green glass and crimson light',
+      'Round 23. Compare the reference on the left with the treatments to its right. Look for the change in the green English line before you compare the red glow.'],
   ],
   review: [
     ['@judge_loop-dark.svg', 'Who gets a vote?',

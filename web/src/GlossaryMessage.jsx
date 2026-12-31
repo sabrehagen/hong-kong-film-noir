@@ -29,6 +29,16 @@ const round22Notes = {
   'Rubber boot': 'modules/taxi.py#L721-L741',
   'Grille foot bar': 'modules/taxi.py#L864-L871',
 }
+const round23Notes = {
+  'Class A surfacing': 'modules/taxi.py#L559-L581',
+  'Pressed glass': 'modules/interior.py#L345-L376',
+  Spandrel: 'modules/canopy.py#L217-L264',
+  'Single-stroke lettering': 'core/art.py#L267-L285',
+  'Flat fillet': 'modules/home.py#L450-L460',
+  Quirk: 'modules/home.py#L450-L460',
+  Ogee: 'modules/home.py#L450-L460',
+  Midrib: 'modules/interior.py#L433-L453',
+}
 const build = 'https://github.com/sabrehagen/hong-kong-film-noir/blob/'
 const date = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' })
 
@@ -47,8 +57,8 @@ function Passage({ text, phrase }) {
 export default function GlossaryMessage({ term }) {
   const { message, excerpt, phrase } = sources.get(term)
   const others = message.excerpts.filter((item) => item !== excerpt)
-  const note = round22Notes[term] ?? projectNotes[term]
-  const revision = round22Notes[term] ? '1bca7ce' : '52b70a1'
+  const note = round23Notes[term] ?? round22Notes[term] ?? projectNotes[term]
+  const revision = round23Notes[term] ? 'ce02037' : round22Notes[term] ? '1bca7ce' : '52b70a1'
   return (
     <div className="glossary-message">
       <small>{message.source ?? 'Production conversation'}</small>

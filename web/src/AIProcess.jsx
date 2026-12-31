@@ -98,7 +98,7 @@ export default function AIProcess({ archive, find, enlarge, read, explore, sign 
 
   return (
     <article className="ai-process">
-      <small>Production log · 23–30 Dec 2026 · UTC</small>
+      <small>Production log · 23–31 Dec 2026 · UTC</small>
       <h1>AI Process</h1>
       <div className="process-intro">
         <p>
@@ -363,6 +363,32 @@ export default function AIProcess({ archive, find, enlarge, read, explore, sign 
         </p>
         <button className="process-link" onClick={() => quest('shadow')}>
           Inspect the shadow tests <ArrowUpRight size={15} />
+        </button>
+      </Exchange>
+      <Exchange
+        number={10}
+        when="31 Dec · 04:22–04:57"
+        title="Reading the green line"
+        quote="can you run a side test on the Jeney Lobster Seafood text and see if it looks better using neon bulbs, either 1 bulb or 2 bulb composing each character"
+        views={[
+          ['B and C', archive.studies.english.find((s) => s.full.endsWith('glass-choice.webp')), 'One tube per stroke on the left, two on the right.'],
+          ['Doorway test', archive.studies.english.find((s) => s.full.endsWith('glass-doorway.webp')), 'Original and single tube above, double tube and double tube on trays below.'],
+          ['Round 23', frame(23, 2), 'The approved green line under 海鮮酒家 in the scored frame.'],
+        ]}
+        enlarge={enlarge}
+      >
+        <p>
+          The filmmaker wanted to see both options in the street. While the wider views
+          were still rendering, the second set of close-ups settled it.
+          “the first one is the best, go with that”
+        </p>
+        <p>
+          The first of that pair was B. A check against the original lettering caught
+          an 18 mm slip. The team lifted the glass back into place and checked that all
+          28 lengths followed the approved drawing.
+        </p>
+        <button className="process-link" onClick={() => quest('english')}>
+          Follow the glass tests <ArrowUpRight size={15} />
         </button>
       </Exchange>
       <StarterBrief heading={brief} />
