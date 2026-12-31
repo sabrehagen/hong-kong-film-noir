@@ -5,6 +5,7 @@ Frontage space (see modules/home.py): +X = interior left when facing the street,
 +Y = into the building; z is measured from the finished floor.
 """
 import math, random
+import bpy
 import numpy as np
 from mathutils import Vector
 from core import world as W
@@ -25,6 +26,11 @@ def sp(P, n=8):
     t = np.linspace(0, 1, n, endpoint=False)[:, None]
     seg = [.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t ** 2 + (3 * b - a - 3 * c + d) * t ** 3) for a, b, c, d in zip(Q[:-3], Q[1:-2], Q[2:-1], Q[3:])]
     return np.vstack([*seg, P[-1:]])
+
+
+def own(name, common):
+    """The material a piece has to itself, as soon as the library holds one of that name; until then the `common` one it is a variety of."""
+    return M(name if name in bpy.data.materials else common)
 
 
 def geo():
@@ -332,9 +338,10 @@ def lamp_bulbs(coll, name):
     o.visible_shadow = o.visible_diffuse = False
 
 
-ROSE = ((.0900, 0), (.0906, .0060), (.0898, .0130), (.0872, .0184), (.0838, .0206), (.0804, .0200), (.0780, .0176), (.0768, .0148), (.0738, .0142),      # bold rolled rim, a step in
-        (.0722, .0158), (.0700, .0172), (.0674, .0172), (.0652, .0157), (.0640, .0136), (.0600, .0112), (.0530, .0091), (.0440, .0082), (.0345, .0090),      # turned bead, then the hollow of the dish
-        (.0322, .0104), (.0318, .0136), (.0300, .0160), (.0276, .0168), (.0262, .0204), (.0240, .0275), (.0200, .0345), (.0148, .0392), (.0085, .0412), (.0001, .0418))      # a ring round the boss, and the boss the arm grows out of
+# Gold i03, read off its own bell: the plate is one and a half times as tall as the glass is wide and a hand's breadth across. Two plinth steps, a thick rolled rim, a bead, a broad shallow dish and a stepped boss
+ROSE = ((.1105, 0), (.1118, .0025), (.1118, .0082), (.1108, .0104), (.1086, .0112), (.1066, .0114), (.1056, .0124), (.1056, .0196), (.1050, .0232), (.1032, .0264), (.1004, .0284), (.0972, .0288), (.0944, .0276), (.0926, .0252), (.0918, .0226), (.0908, .0214),
+        (.0894, .0216), (.0880, .0230), (.0862, .0238), (.0844, .0230), (.0832, .0212), (.0824, .0194), (.0800, .0180), (.0740, .0164), (.0650, .0152), (.0550, .0148), (.0470, .0152), (.0420, .0162), (.0402, .0170),
+        (.0396, .0196), (.0380, .0216), (.0354, .0224), (.0330, .0220), (.0318, .0226), (.0312, .0254), (.0298, .0276), (.0276, .0286), (.0262, .0300), (.0246, .0336), (.0218, .0376), (.0176, .0406), (.0120, .0422), (.0060, .0428), (.0001, .0430))
 GALLERY = ((.0440, .0350), (.0500, .0338), (.0522, .0360), (.0520, .0400), (.0492, .0430), (.0474, .0438), (.0480, .0470), (.0474, .0512), (.0450, .0536), (.0436, .0560), (.0404, .0632),
            (.0340, .0700), (.0258, .0752), (.0190, .0782), (.0152, .0808), (.0150, .0834), (.0182, .0856), (.0196, .0890), (.0184, .0924), (.0142, .0946), (.0118, .0976), (.0098, .0984))      # what holds the glass: a rolled lip, a second ring, the dome, the collar the arm screws into
 BELL = ((.0460, .0290), (.0530, .0318), (.0595, .0296), (.0640, .0232), (.0656, .0140), (.0652, .0020), (.0638, -.0140), (.0622, -.0320), (.0612, -.0500), (.0612, -.0660), (.0624, -.0810),
@@ -365,8 +372,8 @@ def bell_shade(flutes=10, wall=.0036, n=24):
 
 def sconce_down(g, m):
     """Swan neck rising off a turned brass rose and turning over; under a stepped gallery the fluted bell hangs mouth down."""
-    br = M("brass")
-    g.lathe(ROSE, br, 64, m @ Rx(90) @ S(1, 1.08, 1))
+    br = own("brass_sconce", "brass")
+    g.lathe(ROSE, br, 96, m @ Rx(90) @ S(1, 1.08, 1))
     g.tube(sp([(0, -.030, -.001), (0, -.054, .004), (0, -.076, .031), (0, -.095, .079), (0, -.119, .122), (0, -.153, .143), (0, -.184, .134), (0, -.2015, .112), (0, -.205, .090)]), .0094, br, 16, M=m)
     BULBS.append(m @ T(0, -.205, -.052))                      # the lamp itself: visible through the glass, never in the way of its own light
     g.lathe(GALLERY, br, 48, m @ T(0, -.205, 0))
@@ -382,6 +389,11 @@ def drop_bowl(g, x, y, rim=2.32):
     g.lathe([(.1525 * math.cos(q), rim - .006 - .094 * math.sin(q)) for q in np.linspace(0, math.pi / 2 - .0006, 22)], M("shade_globe"), 56, m)
 
 
+def thrown(*parts, n=8):
+    """Profile of a small covered pot as the wheel leaves it: body, lid, knob, each one unbroken curve; the only corners are where one sits on the next."""
+    return [(.0001, 0)] + [tuple(q) for p in parts for q in sp(p, n)]
+
+
 def ginger_jar(g, x, y, z, h=.33, glaze="porcelain"):
     """Lidded blue-and-white ginger jar on a carved stand."""
     p, f = M(glaze), M("rosewood")
@@ -391,15 +403,27 @@ def ginger_jar(g, x, y, z, h=.33, glaze="porcelain"):
     g.lathe([(R * .60, h * .775), (R * .63, h * .81), (R * .60, h * .87), (R * .40, h * .925), (R * .14, h * .945), (R * .10, h * .955), (R * .16, h * .985), (R * .13, h * 1.02), (.0001, h * 1.035)], p, 40, T(x, y, z))
 
 
+# The foot of a table lamp, turned from the bar (Gold i01): bell foot, collar, a sharp round knop, collar, the urn with its two fillets under the shoulder, ring, cup and the plain tube up into the shade
+URN = [(.0440, .0435)] + [tuple(q) for part in (
+    [(.0440, .0440), (.0452, .0462), (.0446, .0492), (.0420, .0508)], [(.0400, .0514), (.0330, .0560), (.0250, .0640), (.0196, .0740), (.0172, .0815)],      # foot
+    [(.0178, .0820), (.0218, .0836), (.0226, .0862), (.0208, .0888), (.0170, .0902)], [(.0158, .0910), (.0150, .0945), (.0164, .0985)],
+    [(.0190, .1000), (.0262, .1030), (.0300, .1062), (.0306, .1085), (.0292, .1112), (.0240, .1150), (.0180, .1180)], [(.0156, .1195), (.0146, .1230), (.0158, .1262)],      # knop
+    [(.0172, .1268), (.0208, .1280), (.0216, .1302), (.0202, .1324), (.0172, .1334)],
+    [(.0190, .1350), (.0270, .1410), (.0360, .1520), (.0436, .1680), (.0484, .1870), (.0506, .2050), (.0512, .2160)],      # the urn
+    [(.0528, .2168), (.0548, .2184), (.0554, .2208), (.0546, .2232), (.0524, .2248)], [(.0504, .2256), (.0470, .2290), (.0400, .2340), (.0320, .2384), (.0262, .2430), (.0236, .2480)],      # its rim, and the shoulder drawn in to the neck
+    [(.0244, .2484), (.0282, .2500), (.0290, .2526), (.0276, .2552), (.0236, .2564)], [(.0204, .2580), (.0194, .2640), (.0212, .2710), (.0272, .2790), (.0350, .2850), (.0394, .2876)],
+    [(.0410, .2884), (.0424, .2904), (.0418, .2930), (.0390, .2948)], [(.0360, .2956), (.0260, .2990), (.0190, .3030), (.0150, .3080), (.0136, .3140), (.0132, .3300)]) for q in sp(part, 4)] + [(.0132, .372), (.0160, .374), (.0160, .384), (.0110, .387), (.0100, .420)]
+
+
 def table_lamp(g, x, y, z, silk="shade_silk"):
-    br = M("brass")
-    g.box((x, y, z + .022), (.125, .125, .044), br, bev=.008)
-    g.lathe([(.040, .044), (.046, .055), (.022, .072), (.018, .10), (.040, .15), (.052, .20), (.040, .255), (.018, .285), (.014, .30), (.022, .315), (.012, .335), (.010, .42)], br, 30, T(x, y, z))
+    br = own("brass_lamp", "brass")
+    g.box((x, y, z + .017), (.125, .125, .034), br, bev=.003, seg=3); g.box((x, y, z + .038), (.106, .106, .012), br, bev=.003, seg=3)
+    g.lathe(URN, br, 72, T(x, y, z))
     n = 132
     P = [[((.088 + .097 * (1 - t) ** 1.12) * (1 + .020 * (-1) ** i) * math.cos(2 * math.pi * i / n), (.088 + .097 * (1 - t) ** 1.12) * (1 + .020 * (-1) ** i) * math.sin(2 * math.pi * i / n), .375 + .225 * t) for t in np.linspace(0, 1, 7)] for i in range(n)]
     g.grid(P, M(silk), closed_u=True, M=T(x, y, z), smooth=False)
     for t in (0, 1):
-        g.tube([(q[0 if t == 0 else -1][0], q[0 if t == 0 else -1][1], q[0 if t == 0 else -1][2]) for q in P], .0035, M("brass"), 5, closed=True, M=T(x, y, z))
+        g.tube([(q[0 if t == 0 else -1][0], q[0 if t == 0 else -1][1], q[0 if t == 0 else -1][2]) for q in P], .0035, br, 5, closed=True, M=T(x, y, z))
 
 
 def scroll(g, m, w, h, art, hung=True):
@@ -429,18 +453,24 @@ def leafy(g, x, y, z, n, L, seed, mat="palm_leaf", droop=1.0):
         g.grid(P, M(mat))
 
 
-def leaflet(root, d, l, roll, fold=17.0, sag=1.0):
+def leaflet(root, d, l, roll, fold=17.0, sag=1.0, twist=0.0, slim=1.0):
     """One leaflet of a kentia: a narrow blade that arches over and hangs at the tip, folded along its midrib and rolled `roll` degrees about it, its leading edge down; `sag`: how limp it is. Dead level, as they were, they showed
-    an eye at their own height nothing but an edge. Two halves, [5 stations][midrib, edge], so the crease stays a crease and the rest is smooth."""
-    s = np.array((0, .22, .50, .78, 1.0))
+    an eye at their own height nothing but an edge. Two halves, [12 stations][midrib, edge], so the crease stays a crease and the rest is smooth: with five stations a limp one broke at the elbow and ended in a flat triangle.
+    `twist`: how many degrees further it has rolled by its tip; `slim`: its width against that of a leaflet of the tall frond."""
+    s = np.array((0, .07, .15, .24, .35, .47, .59, .70, .80, .89, .96, 1.0))
     P = root + d * (l * s * (1 - .05 * s))[:, None] - np.array((0, 0, 1)) * (sag * (.20 * l + .02) * s ** 1.8)[:, None]
     t = np.gradient(P, axis=0); t /= np.linalg.norm(t, axis=1, keepdims=True)
     side = np.cross(t, (0, 0, 1)); side /= np.linalg.norm(side, axis=1, keepdims=True)
     up = np.cross(side, t)
-    a, f = math.radians(roll), math.radians(fold)
-    out, nrm = side * math.cos(a) + up * math.sin(a), up * math.cos(a) - side * math.sin(a)
-    w = (.013 * np.array((.18, .80, 1.0, .68, 0)))[:, None]
+    a, f = np.radians(roll + twist * s ** 1.5)[:, None], math.radians(fold)
+    out, nrm = side * np.cos(a) + up * np.sin(a), up * np.cos(a) - side * np.sin(a)
+    w = (.013 * slim * np.array((.18, .40, .63, .83, .96, 1.0, .96, .84, .65, .41, .17, 0)))[:, None]
     return [np.stack([P, P + w * (q * out * math.cos(f) + nrm * math.sin(f))], 1) for q in (-1, 1)]
+
+
+TALL = 5                                                      # the frond of the palm (seed 4) that has outgrown the others
+MID = ((238.0, .80, 2.30, 1.30), (36.0, .87, 2.30, 1.30))     # and two of its own year, half as high above the crowd as it is: bearing (degrees), length, climb, sag
+AIRY = {9: {(13, 1), (14, 1), (17, -1)}, 17: {(12, -1), (13, -1), (17, 1)}}      # leaflets (station, side) a duster has broken out of the two fronds that lean towards the armchair: two narrow gaps through either fan
 
 
 def palm(g, x, y, z, seed=4, room=(.62, .43, .36, .26), shun=(0, 0, 0, 0, 0), jamb=(.36, -.23), sill=(-.19, .445)):
@@ -450,18 +480,20 @@ def palm(g, x, y, z, seed=4, room=(.62, .43, .36, .26), shun=(0, 0, 0, 0, 0), ja
     and so has one that would lie on the `sill` and its rail: nearer to the glass than this and lower than that."""
     r = random.Random(seed)
     m = M("palm_leaf")
-    for i in range(26):
+    for i in range(26 + len(MID)):
         a, L, u = i * 2.4 + r.uniform(-.3, .3), r.uniform(.62, 1.00), r.uniform(1.4, 2.2)
         if math.sin(a) < -.35:                                # window side: grow up, not through the glass
             L, u = L * .55, 2.1
         sag = .85
-        if L * (u - sag) > 1:                                 # the one that has outgrown the others: bolt upright it stood against the paper like a ladder. It has leant over to the light and hangs its tip
+        if i >= 26:
+            a, L, u, sag = math.radians(MID[i - 26][0]), *MID[i - 26][1:]
+        elif L * (u - sag) > 1:                               # the one that has outgrown the others: bolt upright it stood against the paper like a ladder. It has leant over to the light and hangs its tip
             a, u, sag = -1.18, 2.48, 1.50
         ca, sa = math.cos(a), math.sin(a)
         far = min(L * .72, room[ca > 0] / max(abs(ca), 1e-3), room[2 + (sa > 0)] / max(abs(sa), 1e-3)) * (1 if sag < 1 else .72)      # and what hangs over stops well short of the slats of the blind
         for _ in range(12):
             st = np.array([(x + ca * far * t ** 1.35, y + sa * far * t ** 1.35, z + L * (u * t - sag * t ** 2.4)) for t in np.linspace(0, 1, 22)])
-            leaf, sway = [], random.Random(seed * 100 + i)    # a stream of its own: the fronds stand where they always stood
+            leaf, sway, vary = [], random.Random(seed * 100 + i), random.Random(seed * 1000 + i)    # streams of their own: the fronds stand where they always stood
             for k in range(7, 22):
                 tn = st[min(21, k + 1)] - st[k - 1]
                 tn /= np.linalg.norm(tn)
@@ -472,8 +504,13 @@ def palm(g, x, y, z, seed=4, room=(.62, .43, .36, .26), shun=(0, 0, 0, 0, 0), ja
                     t_ = min(21, max(6, k + .24 * s + sway.uniform(-.30, .30)))
                     root = np.array([np.interp(t_, range(22), st[:, q]) for q in range(3)])
                     ahead, fold, limp = sway.uniform(.50, .76), sway.uniform(12, 24), sway.uniform(.65, 1.85)
+                    twist, slim = 0, 1
+                    if i != TALL:                             # the lower ones are not combed: tips end at different depths, some have turned over on the way
+                        m_, twist, slim, limp = m_ * vary.uniform(.76, 1.10), s * vary.uniform(-34, 30), vary.uniform(.74, .94), min(limp, 1.45)
+                        if (k, s) in AIRY.get(i, ()):
+                            continue
                     while True:
-                        q = leaflet(root, sd * s * .80 + tn * ahead, m_, roll, fold, limp)
+                        q = leaflet(root, sd * s * .80 + tn * ahead, m_, roll, fold, limp, twist, slim)
                         c = np.reshape(q, (-1, 3))
                         if m_ < .3 * l or not ((c[:, 0] > x + jamb[0]) & (c[:, 1] < y + jamb[1]) | (c[:, 1] < y + sill[0]) & (c[:, 2] < z + sill[1]) | (c[:, 0] > x + .54)).any():
                             break
@@ -1122,6 +1159,36 @@ def novel(g, m):
     g.box((-.0004, 0, .0006), (.1332, .188, .0010), M("cardboard"), m)
 
 
+OCT = .104                                                    # side of an octagon in the hall (core/mats.py foyer_tile); its joints lie at whole multiples of it from the origin
+
+
+def foyer_floor(g, x0, x1, y0, y1):
+    """The tiled floor of the hallway from x0, y0 to x1, y1: whole octagons only, cut off along their joints with half a diamond at every one, and round them the border it was laid with: an ochre course two bricks wide and
+    a plain cream one out to the wall and, at the arch, to the brass. No stripe lies over the pattern any more, and no sliver of it comes up again beyond."""
+    a0, a1, b0, b1 = OCT * math.ceil((x0 + .12) / OCT), OCT * math.floor((x1 - .12) / OCT), OCT * math.ceil((y0 + .20) / OCT), OCT * math.floor((y1 - .20) / OCT)
+    g.quad((a0, b0, 0), (a1, b0, 0), (a1, b1, 0), (a0, b1, 0), M("foyer_tile"))
+    grout, oc, cream, j = M("joint_silt"), M("border_ochre"), own("foyer_cream", "enamel_cream"), .0022      # j: a joint
+    for p, q in (((x0, y0), (a0, y1)), ((a1, y0), (x1, y1)), ((a0, y0), (a1, b0)), ((a0, b1), (a1, y1))):
+        g.quad((p[0], p[1], -.0006), (q[0], p[1], -.0006), (q[0], q[1], -.0006), (p[0], q[1], -.0006), grout)
+
+    def tile(xa, ya, xb, yb, m):
+        if xb - xa > .006 and yb - ya > .006:
+            g.box(((xa + xb) / 2, (ya + yb) / 2, -.0015), (xb - xa - j, yb - ya - j, .0040), m, bev=.0007)
+
+    def course(e0, e1, step, m, slip=0.0):
+        """One ring of tiles, e0 to e1 outside the field, each `step` long, mitred nowhere: the sides run through, the ends butt against them."""
+        for xa, xb in ((a0 - e1, a0 - e0), (a1 + e0, a1 + e1)):
+            Y = [b0 - e1, *np.arange(b0 - e1 + slip + step * .5, b1 + e1 - step * .3, step), b1 + e1]
+            for ya, yb in zip(Y, Y[1:]):
+                tile(max(xa, x0), max(ya, y0), min(xb, x1), min(yb, y1), m)
+        for ya, yb in ((b0 - e1, b0 - e0), (b1 + e0, b1 + e1)):
+            X = [a0 - e0, *np.arange(a0 - e0 + slip + step * .5, a1 + e0 - step * .3, step), a1 + e0]
+            for xa, xb in zip(X, X[1:]):
+                tile(xa, max(ya, y0), xb, min(yb, y1), m)
+    course(0, .030, OCT / 2, oc); course(.030, .060, OCT / 2, oc, OCT / 4)
+    course(.060, .125, OCT, cream); course(.125, .32, OCT, cream, OCT / 2)
+
+
 def shell(coll):
     fy0, fy1 = W.FOYER
     lx0, ly0, lx1, ly1 = W.LIVING
@@ -1159,13 +1226,8 @@ def shell(coll):
         g.quad((x0, y0, CL), (x0, y1, CL), (x1, y1, CL), (x1, y0, CL), ce)
     for x0, y0, x1, y1 in (W.LIVING, W.REAR, W.NOOK, (ox0, ly1, ox1, ry0), (lx1, SC[0], nx0, SC[1])):
         g.quad((x0, y0, 0), (x1, y0, 0), (x1, y1, 0), (x0, y1, 0), pq)
-    g.quad((hr, fy0 - .10, 0), (hl, fy0 - .10, 0), (hl, ry0, 0), (hr, ry0, 0), M("foyer_tile"))
-    oc, dg = M("border_ochre"), M("rosewood")
-    for i, (a, w) in enumerate(((.075, .035), (.150, .020))):    # ochre border courses, a hair proud
-        for x in (hr + a, hl - a):
-            g.box((x, (fy0 + fy1) / 2, .0008), (w, fy1 - fy0 - 2 * a, .0016 + .0002 * i), oc)
-        for y in (fy0 + a, fy1 - a):
-            g.box(((hr + hl) / 2, y, .0008), (hl - hr - 2 * a + w, w, .0018 + .0002 * i), oc)
+    foyer_floor(g, hr, hl, fy0 - .10, ry0)
+    dg = M("rosewood")
     g.box(((ar + al_) / 2, ry0 + .01, .004), (al_ - ar, .07, .010), M("brass"), bev=.003)
     mx, my, nx_, ny_ = .86, .30, 116, 40                       # coir mat with a real, trodden pile
     rr, mc = random.Random(8), .36
@@ -1363,7 +1425,7 @@ def foyer(coll):
     A_ = [[((r_ + (.0016 * math.cos(18 * a) if 1 < k_ < 5 else 0)) * math.cos(a), (r_ + (.0016 * math.cos(18 * a) if 1 < k_ < 5 else 0)) * math.sin(a), h_ - (.008 * max(0, math.cos(3 * a) - .93) / .07 if k_ in (4, 5) else 0)) for k_, (r_, h_) in enumerate(((.0001, 0), (.040, 0), (.046, .004), (.053, .022), (.055, .030), (.048, .031), (.039, .014), (.034, .010), (.0001, .010)))] for a in np.linspace(0, 2 * math.pi, 145)]
     g.grid(A_, M("jade_glass"), M=gl_)
     g.tube([(.006, .004, .0125), (.030, .020, .0155), (.047, .031, .0300)], .0038, M("food_white"), 10, M=gl_); g.tube([(.0465, .0307, .0298), (.056, .037, .0355)], .0039, M("cardboard"), 10, M=gl_)
-    ux, uy = hw - .240, 1.655                                   # straight porcelain cylinder for the umbrella, drawn in towards the chest: the way to the door is clear past it
+    ux, uy = hw - .244, 1.505                                   # straight porcelain cylinder for the umbrella, stood off from the chest towards the door so that half of it shows past the drawers: 30 mm outside the sweep of the leaf (y 1.367 at its tip), 15 mm beside his trousers
     g.lathe([(.0001, .02), (.092, .02), (.098, 0), (.104, .004), (.104, .030), (.101, .040), (.101, .515), (.107, .525), (.107, .545), (.098, .548), (.094, .53), (.094, .05), (.0001, .04)], M("porcelain_stand"), 56, T(ux, uy, 0))
     g.tube([(ux - .02, uy + .02, .04), (ux + .02, uy + .01, .60), (ux + .030, uy + .005, .78)], .006, M("alu"), 10); g.tube(sp([(ux + .030, uy + .005, .74), (ux + .032, uy + .004, .86), (ux + .026, uy - .012, .900), (ux + .010, uy - .036, .915), (ux - .006, uy - .058, .900), (ux - .012, uy - .068, .868)]), .0105, M("bakelite"), 14); g.lathe([(.0125, 0), (.0130, .004), (.0130, .022), (.0118, .026)], M("brass"), 16, T(ux + .030, uy + .005, .735))
     P = []                                                    # eight gores furled round the shaft, held by their strap: drawn tight at the ferrule in the stand, loose in deep pleats at the hem under the crook
@@ -1499,7 +1561,8 @@ def rear_room(coll):
     for i in range(17):
         a, k = r_.uniform(0, 6.283), r_.uniform(.012, .044)
         g.cyl((cx + .13 + k * .6 * math.cos(a), y0 + .24 + k * .6 * math.sin(a), zc + .02), (cx + .13 + k * 1.35 * math.cos(a), y0 + .24 + k * 1.35 * math.sin(a), zc + .27 + r_.uniform(-.01, .02)), .0036, M("bamboo"), 6)
-    g.lathe([(.0001, 0), (.040, 0), (.052, .030), (.050, .066), (.034, .082), (.040, .086), (.036, .094), (.010, .100), (.012, .110), (.0001, .114)], M("clay_pot"), 28, T(cx - .06, y0 + .37, zc))
+    g.lathe(thrown([(.0400, 0), (.0441, .010), (.0485, .022), (.0514, .035), (.0518, .048), (.0488, .061), (.0412, .0735), (.0340, .082)], [(.0352, .0835), (.0394, .0848), (.0400, .0872), (.0388, .0908), (.0340, .0945), (.0220, .0982), (.0110, .0998)],
+                   [(.0100, .1012), (.0102, .1050), (.0118, .1085), (.0120, .1110), (.0104, .1130), (.0060, .1139), (.0001, .1140)]), M("clay_pot"), 96, T(cx - .06, y0 + .37, zc))
     g.lathe([(.0001, .010), (.034, .010), (.034, 0), (.038, 0), (.070, .034), (.090, .070), (.092, .074), (.086, .072), (.064, .036), (.0001, .018)], M("porcelain_c"), 64, T(cx + .14, y0 + .435, zc))
     # twin-knob gas ring, blue flame, clay kettle
     m = T(cx + .06, W.STOVE_Y, zc) @ Rz(90)
@@ -1519,7 +1582,8 @@ def rear_room(coll):
     for q_, (dy, rr) in enumerate(((0, 1.0), (.0, .97))):      # rice bowls stacked by the ring
         g.lathe([(.0001, .010), (.036, .010), (.036, 0), (.041, 0), (.074, .036), (.094, .076), (.0965, .080), (.090, .078), (.068, .038), (.0001, .018)], pc_, 72, T(cx + .10, W.STOVE_Y + .345, zc + .034 * q_) @ S(rr))
     g.lathe([(.0001, 0), (.070, 0), (.074, .006), (.078, .05), (.080, .13), (.077, .170), (.070, .180), (.070, .184), (.0001, .184)], pb, 64, T(cx - .05, W.STOVE_Y + .54, zc)); g.lathe([(.074, .182), (.076, .190), (.070, .206), (.040, .216), (.012, .219), (.010, .226), (.017, .236), (.010, .245), (.0001, .247)], pb, 56, T(cx - .05, W.STOVE_Y + .54, zc))
-    g.lathe([(.0001, 0), (.050, 0), (.066, .024), (.070, .060), (.060, .092), (.046, .104), (.050, .108), (.046, .116), (.014, .124), (.012, .134), (.017, .141), (.0001, .146)], M("clay_pot"), 48, T(cx + .12, W.STOVE_Y + .60, zc))
+    g.lathe(thrown([(.0500, 0), (.0567, .010), (.0632, .022), (.0683, .038), (.0700, .054), (.0679, .070), (.0618, .085), (.0531, .0965), (.0460, .104)], [(.0466, .1052), (.0494, .1064), (.0500, .1084), (.0492, .1120), (.0460, .1152), (.0360, .1192), (.0240, .1222), (.0150, .1238)],
+                   [(.0128, .1254), (.0119, .1300), (.0122, .1340), (.0148, .1376), (.0169, .1404), (.0168, .1428), (.0138, .1450), (.0070, .1459), (.0001, .1460)]), M("clay_pot"), 96, T(cx + .12, W.STOVE_Y + .60, zc))
     g.lathe([(.0001, 0), (.056, 0), (.058, .004), (.058, .150), (.061, .152), (.061, .176), (.055, .182), (.0001, .184)], M("tin_floral"), 44, T(cx - .10, W.STOVE_Y + .74, zc))
     g.lathe([(.0001, .004), (.060, .004), (.098, .016), (.112, .022), (.110, .025), (.060, .010), (.0001, .010)], pc_, 64, T(cx + .13, W.STOVE_Y + .82, zc))
     k = m @ T(0, 0, .127)

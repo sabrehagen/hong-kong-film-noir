@@ -118,11 +118,11 @@ def siumei(coll, parts):
     g.obj("SIUMEI_shop", coll)
     place(sign("siumei_shop", .16).mesh("sign_siumei_shop", 35), "SIGN_siumei_shop", coll, ((x0 + x1) / 2 - .02, Y - .24, 2.98), -90)
 
-def indoors(g, x, y, h, shirt="shirt_driver", seated=False, who=0, k=1.0, look=(6, 0, 0)):
+def indoors(g, x, y, h, shirt="shirt_driver", seated=False, who=0, k=1.0, look=(6, 0, 0), hair=None, on=None):
     """Somebody behind a lit shop window: a photographed face and cropped or bobbed hair (modules/people.py), a real shirt or coat fitted to the body (core/garments.py),
     forearms down behind the counter or the table. Nothing is modelled past the cuffs."""
     from core import garments
-    from modules.people import MIX, head
+    from modules.people import MIX, hat, head, head_frame
     z = 1.44 if not seated else 1.07
     keep = g.M.copy()
     g.M = keep @ T(x, y, 0) @ Rz(h) @ S(k)
@@ -131,14 +131,96 @@ def indoors(g, x, y, h, shirt="shirt_driver", seated=False, who=0, k=1.0, look=(
     v, f, u = garments.pick(Q, F, U, V[:, 2] > J["pelvis"][2] - .02)
     v, f, u = garments.smooth(v, f, u, 1)
     g.add(v, f, M(shirt), u, True, M=T(0, 0, z))
-    head(g, z, "bob" if who in (1, 3) else "crop", who, *look, locks=False, neat=True)
+    style, locks = hair or ("bob" if who in (1, 3) else "crop", False)
+    c = head(g, z, style, who, *look, locks=locks, neat=True)
+    if on:
+        hat(g, *on, c, head_frame(z, *look), who)
     g.M = keep
+
+
+def stocked(g, front, seed):
+    """A second hand along the shelves of a shop (`front`: what kit.shopfront built): it feels where a board carries nothing, and where the white back of the case looks out over what stands there, and fills both with what a dispensary
+    has besides its big cartons: small ones, some turned half round, tins with a lid, brown and black bottles with a paper label. No two next to each other are as tall or stand as far back."""
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    r = random.Random(seed); X = np.array(front.matrix_world); me = front.data
+    co = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get("co", co); co = co.reshape(-1, 3) @ X[:3, :3].T + X[:3, 3]
+    F = [tuple(p.vertices) for p in me.polygons]; alu = [i for i, m in enumerate(me.materials) if m and m.name == "alu"]
+    tree = BVHTree.FromPolygons(co.tolist(), F)
+    boards = []
+    for p in me.polygons:                                     # the tops of the boards: level, a bay wide, thirty deep
+        if p.material_index in alu and len(p.vertices) == 4:
+            q = co[list(p.vertices)]; w, d, h = np.ptp(q, 0)
+            if h < .002 and .5 < w < 1.3 and .27 < d < .33:
+                boards.append((q[:, 0].min(), q[:, 0].max(), q[:, 1].min(), q[0, 2]))
+    boards = sorted({tuple(round(float(v), 4) for v in b) for b in boards}, key=lambda b: (b[0], b[3]))
+    boards = [b for b in boards if not any(a[0] == b[0] and 0 < a[3] - b[3] < .03 for a in boards)]      # not their undersides
+    gd, card = M("goods_lit"), M("plaster_white")
+    n = 0
+
+    def carton(x, y, z, w, d, h, turn):
+        m = T(x, y, z) @ Rz(turn)
+        for face, l in ((m, w), (m @ Rz(90), d), (m @ Rz(-90), d)):      # its front and both its sides are printed
+            u, v = u0, v0
+            o = -(d if l == w else w) / 2 - .0006
+            g.quad((-l / 2, o, 0), (l / 2, o, 0), (l / 2, o, h), (-l / 2, o, h), gd, ((u, v), (u + 1 / 16, v), (u + 1 / 16, v + 1 / 8), (u, v + 1 / 8)), M=face)
+        g.box((0, 0, h / 2), (w, d, h), card, m)
+
+    def tin(x, y, z, a, h):
+        mt, lid = M(r.choice(("stainless", "enamel_cream", "taxi_red", "tarp_green", "gold_leaf"))), M(r.choice(("brass_aged", "stainless", "trim_black")))
+        g.lathe([(.0001, 0), (a, 0), (a, h * .82)], mt, 18, T(x, y, z)); g.lathe([(a, h * .82), (a + .0016, h * .82), (a + .0016, h * .97), (a - .002, h), (.0001, h)], lid, 18, T(x, y, z))
+
+    def bottle(x, y, z, a, h):
+        mt, lid = M(r.choice(("teak_bent", "teak_bent", "bakelite", "jade_glass", "rosewood_red"))), M(r.choice(("trim_black", "brass_aged", "food_white", "taxi_red")))
+        g.lathe([(.0001, 0), (a, 0), (a, h * .60), (a * .86, h * .70), (a * .40, h * .78), (a * .36, h * .88)], mt, 16, T(x, y, z)); g.lathe([(a * .44, h * .87), (a * .44, h * .99), (.0001, h)], lid, 12, T(x, y, z))
+        g.lathe([(a + .0008, h * .14), (a + .0008, h * .48)], M(r.choice(("food_white", "rice_paper", "enamel_cream"))), 16, T(x, y, z))
+    for xa, xb, y0, z in boards:
+        up = tree.ray_cast(Vector(((xa + xb) / 2, y0 + .27, z + .01)), Vector((0, 0, 1)))[3]
+        room = min(.42, (up or .40) - .015)
+        xs = np.arange(xa + .012, xb - .012, .010)
+        deep = lambda x, h: (tree.ray_cast(Vector((x, y0 - .04, z + h)), Vector((0, 1, 0)), .55)[3] or .55) - .04      # how far in one sees at that height
+        free = np.array([min(deep(x, .035), deep(x, .06)) for x in xs])
+        tall = np.array([max([h for h in np.arange(.03, room, .02) if deep(x, h) < .24] or [0]) for x in xs])
+        x = xs[0] + r.uniform(0, .02)
+        while x < xs[-1] - .04:                               # front row, on the bare board
+            i = int((x - xs[0]) / .010); j = i
+            while j < len(xs) and free[j] > .24:
+                j += 1
+            if j - i < 5:
+                x += .010 * max(1, j - i); continue
+            gap = (j - i) * .010; kind = r.random(); y = y0 + r.uniform(.045, .130); u0, v0 = r.randrange(16) / 16, r.randrange(8) / 8
+            if kind < .40:
+                w = min(gap - .006, r.uniform(.045, .085)); h = min(room, r.uniform(.07, .19)); turn = r.choice((0, 0, r.uniform(-9, 9), r.uniform(16, 34), -r.uniform(16, 34)))
+                e = w * (abs(math.cos(math.radians(turn))) + .7 * abs(math.sin(math.radians(turn)))); w *= min(1, (gap - .004) / e); carton(x + e / 2, y + .02, z, w, w * .7, h, turn); x += e
+            elif kind < .66:
+                a = min(gap / 2 - .003, r.uniform(.022, .036)); tin(x + a, y, z, a, min(room, r.uniform(.07, .14))); x += 2 * a
+            else:
+                a = min(gap / 2 - .003, r.uniform(.018, .030)); bottle(x + a, y, z, a, min(room, r.uniform(.13, .23))); x += 2 * a
+            n += 1; x += r.uniform(.003, .022)
+        x = xs[0] + r.uniform(0, .04)
+        while x < xs[-1] - .06:                               # and the row behind, looking over the shoulders of the first
+            i = int((x - xs[0]) / .010); w = r.uniform(.05, .11); j = min(len(xs), i + int(w / .010) + 1)
+            back = min(deep(q, max(.03, tall[i:j].max() - .01)) for q in xs[i:j]) if j > i else 0
+            if tall[i:j].max() < room - .07 and r.random() < .82:
+                u0, v0 = r.randrange(16) / 16, r.randrange(8) / 8; h = r.uniform(max(.10, tall[i:j].max() + .05), max(.12, room)); y = y0 + .235
+                if r.random() < .62 or h > .27:
+                    if h > .24 and r.random() < .6:           # two on top of each other
+                        k = r.uniform(.42, .58); carton(x + w / 2, y, z, w, .060, h * k, r.uniform(-4, 4)); u0, v0 = r.randrange(16) / 16, r.randrange(8) / 8; carton(x + w / 2 + r.uniform(-.008, .008), y, z + h * k + .0008, w * r.uniform(.8, 1), .056, h * (1 - k), r.uniform(-7, 7)); n += 1
+                    else:
+                        carton(x + w / 2, y, z, w, .060, min(h, .28), r.uniform(-5, 5))
+                else:
+                    a = min(w / 2, .031); (bottle if r.random() < .7 else tin)(x + w / 2, y, z, a, h)
+                n += 1
+            x += w + r.uniform(.002, .035)
+    return n
 
 
 def pharmacy(coll, parts):
     x0, x1 = 1.55, 7.9
     r_ = random.Random(77)
     shopfront("PHARM_front", coll, T(x0, Y + .02, 0), x1 - x0, 2.62, 2.4, "goods", 7)
+    import bpy
+    g = Geo(); print("[farside] Wing On:", stocked(g, bpy.data.objects["PHARM_front"], 408), "more on the shelves"); g.obj("PHARM_stock", coll)
     g = Geo()
     pier(g, .35, x0, mat="render_b"); pier(g, x1, x1 + .4, mat="render_b")
     g.box(((x0 + x1) / 2, Y + .1, 3.10), (x1 - x0, .24, .95), M("render_dark"))
@@ -246,8 +328,15 @@ def dragon(coll, parts):
         g.tube([p + n_ * .030, p + n_ * .085 + np.array((.015, 0, .01))], [.012, .001], M("gold_leaf"), 5)
     for i in range(5):                                        # red silk lanterns with gilt caps
         x = x0 + .65 + i * 1.28
-        g.lathe([(.05, .17), (.13, .12), (.17, 0), (.13, -.12), (.05, -.17)], M("taxi_red"), 24, T(x, Y + 1.0, 2.38)); g.lathe([(.055, .19), (.055, .16)], M("gold_leaf"), 16, T(x, Y + 1.0, 2.38)); g.lathe([(.055, -.16), (.055, -.19), (.012, -.20), (.016, -.42)], M("taxi_red"), 14, T(x, Y + 1.0, 2.38))
+        a = np.linspace(0, 2 * math.pi, 64, endpoint=False); up = np.radians(np.linspace(76, -76, 19))      # silk over sixteen bamboo ribs: drawn a little hollow between them, more so round the middle
+        rr = np.maximum(.054, .172 * np.cos(up) ** .86); silk = 1 - .020 * (np.abs(np.sin(8 * a))[:, None] ** 1.5) * np.cos(up)[None]
+        m = T(x, Y + 1.0, 2.38) @ Rz(7 * i)
+        g.grid(np.stack([rr * silk * np.cos(a)[:, None], rr * silk * np.sin(a)[:, None], np.broadcast_to(.166 * np.sin(up) / np.sin(up[0]), silk.shape)], -1), M("taxi_red"), closed_u=True, M=m, flip=True)
+        g.lathe([(.0001, .194), (.050, .194), (.0565, .190), (.0580, .183), (.0575, .166), (.0600, .160), (.0560, .156)], M("gold_leaf"), 32, m); g.lathe([(.0560, -.156), (.0600, -.160), (.0575, -.166), (.0580, -.183), (.0540, -.190), (.0001, -.192)], M("gold_leaf"), 32, m)
+        g.lathe([(.010, -.190), (.013, -.205), (.010, -.218), (.0125, -.226), (.0155, -.250), (.0175, -.330), (.0190, -.420), (.0001, -.421)], M("taxi_red"), 20, m)
         g.cyl((x, Y + 1.0, 2.56), (x, Y + 1.0, 2.85), .004, M("cable"), 5)
+    HEADS = [("short", 260), ("crop", False), ("long", 300), ("crop", False), ("bob", 300), ("short", 320), ("crop", False), ("bob", 260), ("long", 280), ("crop", False)]      # nobody at these tables goes to the same barber
+    ON = {3: ("flat", "bag_grey"), 6: ("cap", "canvas_navy")}
     for i, (x, y) in enumerate(((9.75, 1.15), (11.25, 1.75), (12.85, 1.15), (14.35, 1.7))):      # round tables under white cloths, bowls, a teapot, a lazy Susan
         g.lathe([(.0001, .765), (.46, .765), (.475, .75), (.50, .52), (.49, .40)], M("food_white"), 40, T(x, Y + y, 0)); g.lathe([(.0001, .80), (.22, .80), (.225, .785), (.0001, .78)], M("wood_dark"), 28, T(x, Y + y, 0))
         for k in range(6):
@@ -256,7 +345,8 @@ def dragon(coll, parts):
         g.lathe([(.0001, .0), (.05, .0), (.07, .05), (.045, .10), (.012, .12), (.0001, .135)], M("food_white"), 16, T(x, Y + y, .80)); g.tube([(x + .06, Y + y, .84), (x + .11, Y + y, .87), (x + .125, Y + y, .91)], .010, M("food_white"), 6)
         for k, a in enumerate((20, 160, 250)[: 3 if i % 2 else 2]):
             cx_, cy_ = x + .72 * math.cos(math.radians(a)), Y + y + .72 * math.sin(math.radians(a))
-            indoors(g, cx_, cy_, a + 180 + r_.uniform(-14, 14), r_.choice(("shirt_work", "jumper", "shirt_check", "shirt_driver")), True, r_.randrange(6), r_.uniform(.94, 1.02), (r_.uniform(2, 20), r_.uniform(-24, 24), r_.uniform(-6, 6)))
+            indoors(g, cx_, cy_, a + 180 + r_.uniform(-14, 14), r_.choice(("shirt_work", "jumper", "shirt_check", "shirt_driver")), True, r_.randrange(6), r_.uniform(.94, 1.02), (r_.uniform(2, 20), r_.uniform(-24, 24), r_.uniform(-6, 6)), HEADS[0], ON.get(10 - len(HEADS)))
+            HEADS.pop(0)
             g.box((cx_ + .16 * math.cos(math.radians(a)), cy_ + .16 * math.sin(math.radians(a)), .70), (.05, .42, .62), M("wood_dark"), T(cx_, cy_, 0) @ Rz(a) @ T(-cx_, -cy_, 0), bev=.015)
     for x in (x0 + .55, x1 - .55):                            # shelves of brandy and gift boxes either side of the red wall
         for z in np.arange(.9, 2.5, .36):

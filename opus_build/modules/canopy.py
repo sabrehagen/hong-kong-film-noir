@@ -50,7 +50,15 @@ def ring(r, n=48):
     return [(r * math.cos(a), r * math.sin(a)) for a in np.linspace(0, 2 * math.pi, n, endpoint=False)]
 
 
-GOURD = dict(k=.86, drop=1.68, face=-96, proud=(.043, .093))      # the one under the coin of Shot 03: size, how far its middle hangs below that of the coin, heading, back and face of its floating letter
+GOURD = dict(k=.86, drop=1.68, face=-96, proud=(.028, .057))      # the one under the coin of Shot 03: size, how far its middle hangs below that of the coin, heading, back and face of its floating letter. Its lamp rakes it flatter than the hero sign is raked: this far off the board its shadow falls as far, for its size, as theirs
+
+
+def own(name, other):
+    """Material `name` of the library, or `other` where the library is older than it."""
+    try:
+        return M(name)
+    except KeyError:
+        return M(other)
 
 
 def ngaap_tubes(g, x, y, k, slim=False, proud=(0, .040)):
@@ -63,7 +71,7 @@ def ngaap_tubes(g, x, y, k, slim=False, proud=(0, .040)):
 
 COIN_Y, HOLE, FIELD = -.34, .102, .362                       # cash coin on the big one: middle, half its square hole, radius of its lettered field
 BAT_S, BAT_K, BAT_Y = .69, 1.15, .298                         # half its span, how much taller it stands than its outline is drawn (one looks up at it), height of its middle: claws a hand inside the rim, belly 44 mm clear of the boss
-BAT_Z, TRAY = .052, .047                                      # height of its glass over the coin, and of the blackened steel tray it burns in: the lip ends just under the middle of the tube, so its red goes out to the street and hardly any of it down on the gilt
+BAT_Z, TRAY = .052, .039                                      # height of its glass over the coin, and of the blackened steel tray it burns in: the lip ends at the back of the tube, so most of its red goes out to the street and a good quarter of it (29 %, measured against no tray at all) lies on the gilt close by the wings
 
 
 def struck(x, y):
@@ -172,29 +180,30 @@ def gourd_line(k):
     return P if A > 0 else P[::-1]
 
 
-def gourd(k=1.0, tube_mat="neon_green_gourd", slim=False, glass=1.0, proud=(0, .040)):
+def gourd(k=1.0, tube_mat="neon_green_gourd", slim=False, glass=1.0, proud=(0, .040), board="board_paint"):
     """押 inside the pawnbroker's gourd: green double border on a dark board. `tube_mat`: regas() (core/kit.py) knows both greens. `slim`: see channel_letters; `proud`: see ngaap_tubes.
-    `glass`: thickness of the green tubes over the 23 mm they are everywhere else; their backs keep the same distance from the board."""
+    `glass`: thickness of the green tubes over the 23 mm they are everywhere else; their backs keep the same distance from the board. `board`: what it is painted with. "gourd_enamel" is near-black and carries the
+    red glow and the shadow of the floating letter: it is drawn for GOURD and fits no other (core/mats.py)."""
     g, P = Geo(), gourd_line(k)
     big = [(x * 1.07, y * 1.06) for x, y in P]
     g.prism(big, .16, M("steel_case"), T(0, 0, -.16))
-    g.prism([(x * 1.03, y * 1.03) for x, y in P], .006, M("board_paint"))
+    g.prism([(x * 1.03, y * 1.03) for x, y in P], .006, own(board, "board_paint"))
     for q in (P, inset(P, .048 * k)):                         # .92 of the outline: one glass inside the other
         g.tube([(x, y, .055 - .0115 * (1 - glass)) for x, y in q], .0115 * glass, M(tube_mat), 10, closed=True)
     ngaap_tubes(g, 0, -.03 * k, .96 * k, slim, proud)
     return g
 
 
-def bat_ring(wing=.72, r=.44, col="gold", bcol="red"):
-    """Bat over a ringed 押: the alley-mouth and corridor pawn signs."""
-    g = Geo()
-    g.lathe([(.0001, 0), (r + .05, 0), (r + .06, -.03), (r + .06, -.13), (.0001, -.13)], M("board_paint"), 48)
+def bat_ring(wing=.72, r=.44, col="gold", bcol="red", board="board_paint"):
+    """Bat over a ringed 押: the alley-mouth and corridor pawn signs. `col` "gold_dim": gold glass turned down, for the small ring, whose two tubes stand so close about the letter that at full strength they drown it. `board`: "pawn_board" is the matt one that goes with them."""
+    g, bd = Geo(), own(board, "board_paint")
+    g.lathe([(.0001, 0), (r + .05, 0), (r + .06, -.03), (r + .06, -.13), (.0001, -.13)], bd, 48)
     for q in (r, r - .045):
-        g.tube([(x, y, .05) for x, y in ring(q, 56)], .0088, M("neon_" + col), 7, closed=True)
+        g.tube([(x, y, .05) for x, y in ring(q, 56)], .0088, own("neon_" + col, "neon_gold"), 7, closed=True)
     ngaap_tubes(g, 0, 0, r * 1.58)                            # Gold's proportion, two thirds of the ring: at r = .40 its glass reaches .291, the inner ring begins at .346 (.436 and .546 at .60)
     y0 = r + .310 * wing                                      # the one outline of coin() again, its belly 20 mm behind the edge of the ring's board and clear of the ring's glass
     B = [(x, y + y0) for x, y in bat(wing)]
-    g.prism(B[::-1], .05, M("board_paint"), T(0, 0, -.06))
+    g.prism(B[::-1], .05, bd, T(0, 0, -.06))
     g.tube([(x, y, .05) for x, y in B], .0095, M("neon_" + bcol), 7, closed=True)
     for sx in (-1, 1):
         for (x, y), bow in zip(CLAWS[:2], (.05, .02)):
@@ -424,14 +433,14 @@ def build(coll):
     p = solve(906, 760, 268, 1, 11.9)
     lettered(hang(coll, "pawn_coin", coin().mesh("pawn_coin", 35), p, -92, YF, 1.5, 1.5), 1.4, 1.4)
     q = (p[0], p[1], p[2] - GOURD["drop"])
-    lettered(place(gourd(GOURD["k"], glass=.84, proud=GOURD["proud"]).mesh("pawn_gourd", 35), "SIGN_pawn_gourd", coll, q, GOURD["face"]), 1.2, 1.3)      # a finer stroke than the other two gourds: beside the coin the full tube bled into one fat green band
+    lettered(place(gourd(GOURD["k"], glass=.84, proud=GOURD["proud"], board="gourd_enamel").mesh("pawn_gourd", 35), "SIGN_pawn_gourd", coll, q, GOURD["face"]), 1.2, 1.3)      # a finer stroke than the other two gourds: beside the coin the full tube bled into one fat green band
     g = Geo()
     for sx in (-.3, .3):
         g.cyl((p[0] + sx, p[1] + .1, p[2] - .6), (p[0] + sx, p[1] + .1, p[2] - 1.3), .012, M("steel_dark"), 6)
     # --- the big pawn sign strung across the alley: Shots 01 and 04. It hangs 8 m in, so the
     # Shot 03 look-up (which has its own coin and gourd) passes clean over it.
     px, py, pz, pk = -1.32, 22.0, 3.66, 1.42
-    o = place(bat_ring(.66, .40).mesh("pawn_alley", 35), "SIGN_pawn_alley", coll, (px, py, pz), -90)
+    o = place(bat_ring(.66, .40, "gold_dim", board="pawn_board").mesh("pawn_alley", 35), "SIGN_pawn_alley", coll, (px, py, pz), -90)
     o.matrix_world = o.matrix_world @ S(pk)
     for zz in (pz + .15, pz + 1.02):
         g.cyl((W.ALLEY[0], py + .22, zz), (W.ALLEY[1], py + .22, zz), .026, M("steel_rust"), 8)

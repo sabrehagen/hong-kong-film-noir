@@ -435,24 +435,91 @@ def plume(coll, name, sim, mat, m, k=1.0, start=0):
     return o
 
 
-def low(flat, wide=1.0, dx=0.0, dy=0.0):
-    """A tall plume laid low: pressed to `flat` of its height and leant (dx, dy metres per metre) against the draught it was simulated in. What rolled along under the
-    awning now rolls along over the pans."""
+def billow_nodes():
+    """What a cloud does once nothing holds it down. The simulated vapour runs up against a canvas roof and spreads under it in a slab as level as a table: nearly half of all there is. Squeezed or cut, that slab is a shelf in the
+    air. Here every grid is read back through a slow heave: the higher the vapour has come the further it is thrown up and down, in lumps half a metre across that climb and turn over, so the slab goes to pieces in domes and
+    hollows; then it thins out over the last half metre, sooner here and later there, and ends nowhere in a line. The simulations themselves are not touched (fidelity/simulation_baseline.json)."""
+    ng = bpy.data.node_groups.new("GN_Billow", "GeometryNodeTree")
+    ng.interface.new_socket("Volume", in_out="INPUT", socket_type="NodeSocketGeometry")
+    for nm, d in (("Heave", .60), ("Top", 1.12), ("Thin", .60), ("Gain", 1.0), ("Seed", 0.0), ("Size X", 2.6), ("Size Y", 1.7), ("Size Z", 1.5)):
+        ng.interface.new_socket(nm, in_out="INPUT", socket_type="NodeSocketFloat").default_value = d
+    for nm, d in (("Across 0", 9.0), ("Over 0", 9.0), ("Keep", 1.0)):
+        ng.interface.new_socket(nm, in_out="INPUT", socket_type="NodeSocketFloat").default_value = d
+    for nm in ("Across", "Over"):
+        ng.interface.new_socket(nm, in_out="INPUT", socket_type="NodeSocketVector")
+    ng.interface.new_socket("Volume", in_out="OUTPUT", socket_type="NodeSocketGeometry")
+    k = NT(ng)
+    gi, go = k.n("NodeGroupInput").outputs, k.n("NodeGroupOutput")
+    vol = k.n("GeometryNodeGetNamedGrid", {"Volume": gi["Volume"], "Name": "density", "Remove": True})
+    size = k.comb(gi["Size X"], gi["Size Y"], gi["Size Z"])
+    cells = k.n("GeometryNodeCubeGridTopology", {"Bounds Min": (0, 0, 0), "Bounds Max": size, "Resolution X": 234, "Resolution Y": 153, "Resolution Z": 135}).outputs[0]      # 11 mm: the shader tears it finer
+    p = k.n("GeometryNodeInputPosition").outputs[0]
+    x, y, z = k.xyz(p)
+    h, t = k.sub(z, .05), k.n("GeometryNodeInputSceneTime").outputs["Seconds"]
+    vm = lambda op, a, b: k.n("ShaderNodeVectorMath", {0: a, 1: b}, operation=op).outputs[0]
+    def drift(up, side, o):                                   # the place a lump was at a moment ago
+        return vm("ADD", p, k.comb(k.add(k.mul(t, side), k.mul(gi["Seed"], o)), k.mul(gi["Seed"], o * .7), k.mul(t, -up)))
+    high = k.step(h, .22, .95)
+    lump = k.step(k.noise(vm("MULTIPLY", drift(.30, .06, 3.1), (1, 1, .55)), 2.5, 2, .45), .30, .68)      # 0 in a dome, 1 in a hollow
+    curl = k.n("ShaderNodeVectorMath", {0: vm("SUBTRACT", k.noise(drift(.42, .05, 5.3), 4.6, 3, .55, color=True), (.5, .5, .5)), "Scale": k.mul(high, .34)}, operation="SCALE").outputs[0]
+    at_ = vm("ADD", vm("ADD", p, curl), k.comb(0, 0, k.mul(k.mul(lump, high), gi["Heave"])))
+    d = k.n("GeometryNodeSampleGrid", {"Grid": vol.outputs["Grid"], "Position": at_}).outputs[0]
+    ragged = k.add(gi["Top"], k.mul(k.sub(k.noise(drift(.36, .05, 7.7), 3.4, 3, .55), .5), .95))      # where it is gone, at this spot
+    thin = k.step(h, ragged, k.sub(ragged, gi["Thin"]))
+    rim = None                                                # nor does it show the walls of the box it was simulated in
+    for v, s_ in ((x, gi["Size X"]), (y, gi["Size Y"])):
+        q = k.step(k.add(k.m("MINIMUM", v, k.sub(s_, v)), k.mul(k.sub(k.noise(drift(.3, .0, 9.1), 3.0, 2), .5), .20)), .02, .30)
+        rim = q if rim is None else k.mul(rim, q)
+    dot = lambda a, b: k.n("ShaderNodeVectorMath", {0: a, 1: b}, operation="DOT_PRODUCT").outputs["Value"]
+    u, v = k.add(dot(p, gi["Across"]), gi["Across 0"]), k.add(dot(p, gi["Over"]), gi["Over 0"])      # metres past the line from a face to the lens, to its side and above it: there the draught he works in keeps it thin
+    off = k.add(k.m("SQRT", k.add(k.mul(u, u), k.mul(v, v))), k.mul(k.sub(k.noise(drift(.32, .05, 4.3), 5.0, 3, .55), .5), .22))
+    d = k.mul(k.mul(k.mul(k.mul(d, thin), rim), gi["Gain"]), k.lerp(k.step(off, .10, .36), gi["Keep"], 1.0))
+    f = ng.nodes.new("GeometryNodeFieldToGrid")
+    f.grid_items.clear(); f.grid_items.new("FLOAT", "density")
+    k.set(f.inputs[0], cells); k.set(f.inputs[1], d)
+    lean = k.n("GeometryNodeGridDeactivateVoxels", {"Grid": f.outputs[0]})
+    k.set(lean.inputs["Selection"], k.m("LESS_THAN", d, .006))
+    k.set(go.inputs[0], k.n("GeometryNodeStoreNamedGrid", {"Volume": vol.outputs["Volume"], "Name": "density", "Grid": lean.outputs[0]}).outputs[0])
+    return ng
+
+
+def lifting(o, heave=.60, top=1.12, thin=.60, gain=1.0, face=None, keep=.2):
+    """Let the plume `o` rise like a cloud (billow_nodes). `heave`: how far its slab is thrown about; `top`: where the last of it is gone, `thin`: over what height it goes (all in metres of the simulation).
+    `face` = (a point, the way from it to the lens): along that line only `keep` of the vapour is left, so whoever stands behind it can be recognised."""
+    md = o.modifiers.new("Billow", "NODES"); md.node_group = bpy.data.node_groups.get("GN_Billow") or billow_nodes()
+    md.show_viewport = False                                  # only for the picture: whoever walks through the film to look for collisions need not work it out 1,800 times
+    ids = {i.name: i.identifier for i in md.node_group.interface.items_tree if i.in_out == "INPUT"}
+    n = sum(ord(c) * (i + 3) for i, c in enumerate(o.name)) % 97
+    for nm, v in (("Heave", heave), ("Top", top), ("Thin", thin), ("Gain", gain), ("Seed", float(n))):
+        getattr(md.properties.inputs, ids[nm]).value = v
+    if face:
+        at, d = Vector(face[0]), Vector(face[1]).normalized(); X = o.matrix_parent_inverse @ o.matrix_basis      # (the empty a sheared one hangs from stands at the origin)
+        a = d.cross(Vector((0, 0, 1))).normalized(); b = a.cross(d) * .82
+        for nm, q in (("Across", a), ("Over", b)):
+            getattr(md.properties.inputs, ids[nm]).value = tuple(X.to_3x3().transposed() @ q); getattr(md.properties.inputs, ids[nm + " 0"]).value = q.dot(X.translation - at)
+        getattr(md.properties.inputs, ids["Keep"]).value = keep
+    return o
+
+
+def leant(tall, wide=1.0, dx=0.0, dy=0.0):
+    """A plume `tall` times its height and `wide` times its width, leaning (dx, dy metres per metre) with a draught of its own."""
     m = Matrix.Identity(4); m[0][2], m[1][2] = dx, dy
-    return S(wide, wide, flat) @ m
+    return S(wide, wide, tall) @ m
 
 
 def steam(coll):
     """Vapour off the hobs, simulated under the very awning it rolls along (core/fluid.py wok): it leaves the rims fast, leans with
-    the draught and drifts out over the customers. Warm, because the bulbs hang inside it."""
-    cx, cy = W.CART_N                                         # three layers between the customers and the cook, none of them higher than his chin where the lens looks past at him
-    plume(coll, "STEAM_near", "wok", "steam_vdb", T(cx + .10, cy + .05, 1.00) @ Rz(10) @ Rx(-6) @ low(.35, 1.0, .35, -.10))      # the bank that lies across the pans, spreading towards the street
-    plume(coll, "STEAM_near_b", "wok", "steam_vdb_thin", T(cx + .25, cy - .16, 1.00) @ Rz(200) @ Rx(5) @ low(.33, .90, .30), start=47)      # and a flatter one that creeps the other way, off the covered pot and round his apron: its top just brushes his chin, never his eyes
-    plume(coll, "STEAM_near_c", "wok", "steam_vdb_thin", T(cx + .15, cy + .15, .985) @ Rz(-60) @ Ry(6) @ low(.72, .82, .22), start=95)      # loose wisps on top, drawn out over the queue and up under the canopies
+    the draught, goes up in rounded puffs and drifts out over the customers. Warm, because the bulbs hang inside it."""
+    ME = (4.30, 1.22, 1.57), (-6.4, 2.62, .09)                # the cook's face and the way it looks to the lens in Shot 05
+    cx, cy = W.CART_N                                         # three plumes between the customers and the cook, each of another height, turned and tilted another way. They lean to the kerb as they climb: the body of the cloud goes up beside his face, what crosses it is thin
+    lifting(plume(coll, "STEAM_near", "wok", "steam_vdb", T(cx + .10, cy + .05, 1.00) @ Rz(10) @ Rx(-7) @ leant(.68, .94, -.05, .24)), .62, 1.12, .60, 1.15, ME, .30)
+    lifting(plume(coll, "STEAM_near_b", "wok", "steam_vdb_thin", T(cx + .25, cy - .10, 1.00) @ Rz(38) @ Rx(6) @ Ry(-5) @ leant(.56, .86, .10, .10), start=47), .55, 1.02, .60, 1.0, ME, .30)
+    lifting(plume(coll, "STEAM_near_c", "wok", "steam_vdb_thin", T(cx + .05, cy + .20, .985) @ Rz(-34) @ Ry(8) @ leant(.96, .82, -.12, .26), start=95), .62, 1.22, .62, 1.10, ME, .30)      # loose wisps on top, drawn out over the queue and up under the canopies
     fx, fy = W.CART_F
-    plume(coll, "STEAM_far", "wok", "steam_vdb", T(fx - .28, fy - .22, .985) @ Rz(192), 1.0, 23)
-    plume(coll, "STEAM_far_b", "wok", "steam_vdb_thin", T(fx + .45, fy - .14, .985) @ Rz(170), .80, 80)
-    plume(coll, "STEAM_chestnut", "wok", "steam_vdb_thin", T(11.40, 2.30, 1.02) @ Rz(12), .80, 61)
+    HIM = (-5.62, 12.27, 1.585), (5.44, -13.4, .30)           # the cook over there, as Shots 01 and 04 both see him
+    lifting(plume(coll, "STEAM_far", "wok", "steam_vdb", T(fx - .28, fy - .22, .985) @ Rz(192) @ Rx(5) @ leant(.96, 1.04), 1.0, 23), .60, 1.24, .56, 1.30, HIM)
+    lifting(plume(coll, "STEAM_far_b", "wok", "steam_vdb_thin", T(fx + .45, fy - .14, .985) @ Rz(170) @ Rx(-6) @ leant(1.10, 1.0, .10, 0), .80, 80), .56, 1.22, .56, 1.30, HIM)
+    lifting(plume(coll, "STEAM_chestnut", "wok", "steam_vdb_thin", T(11.40, 2.30, 1.02) @ Rz(12), .80, 61))
     k = home_m() @ T(W.REAR[0] + .41, W.STOVE_Y, W.HALL_Z + 1.031) @ Rz(240) @ T(.158, 0, .118)
     plume(coll, "STEAM_kettle", "exhaust", "steam_vdb_thin", k @ Ry(62) @ T(-.98 * .30, 0, -.20 * .30), .30, 30)
 
@@ -528,7 +595,7 @@ def build(coll):
     splashes(coll)
     steam(coll)
     cx, cy = W.CART_N                                         # thin residual vapour round the simulated plumes
-    volume(coll, "STEAM_near_air", "steam_b", (cx - .28, cy + .26, 1.20), (2.2, 1.2, .54))
+    volume(coll, "STEAM_near_air", "steam_b", (cx - .50, cy + .60, 1.52), (2.2, 1.25, 1.18))      # as tall as a man over the counter, on the customers' side of his face, thinning all the way up: there is no height at which it stops
     volume(coll, "STEAM_far_air", "steam_b", (W.CART_F[0] - .62, W.CART_F[1] - .02, 1.66), (1.9, 1.35, 1.55))
     volume(coll, "MIST_street", "mist", (105, 60, 60), (620, 400, 121))
     volume(coll, "MIST_canyon", "mist_far", (190, 7, 40), (290, 260, 81))      # beyond 45 m the rain itself closes in

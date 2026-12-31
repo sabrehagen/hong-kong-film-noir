@@ -11,12 +11,17 @@ from .mats import M
 from .signs_data import ART_K                                # artwork quad inside its tray
 
 _signs = None
+FLOAT = {"seafood": (.045, .095)}                             # signs whose letters float: (back, face) over the enamel, in metres of the sign. The hero hangs at .87: 39 mm of air, then 43 of acrylic. A fifth less than in R23, and so is the throw of the shadow under them
+SINK = {"seafood": .030}                                      # how much lower the red glass of a sign hangs than the artwork behind it was drawn: seen from the kerb, letters that float climb towards the top border. The painting, the English line and the border stay where they are (sealed: fidelity/lock_pins.json)
 
 
 def spec(name):
     global _signs
     if _signs is None:
         _signs = json.load(open(f"{paths.TEX}/signs.json"))
+        for n, dy in SINK.items():
+            for q in (*(t["p"] for t in _signs[n]["tubes"]), *_signs[n]["tray"]):
+                q[:] = [(x, y - dy) for x, y in q]
     return _signs[name]
 
 
@@ -64,6 +69,49 @@ def border_runs(P, run=4.5, gap=.017, start=.37):
     return lit, [(l[-1], m[0]) for l, m in zip(lit, lit[1:] + lit[:1])]
 
 
+def fret(w, h, inset, p, z, tip=.041, dip=.0215, reach=.042, joint=(.56, .42)):
+    """A double border with a Huiwen knot in every corner, as on the seafood sign of Gold, drawn on a lattice of its own pitch p. Returns (outer, inner, held): the lengths of glass as (x, y, z) with square corners, and
+    the straights inside the knots that rest on a stand-off. The inner line steps in two pitches, runs on into the corner, goes once round a small square, crosses itself and steps back out to the next side: four
+    lengths, one knot each, that meet on the straights at `joint`. The outer line is a length a side; both its ends turn in beside a knot and stop `tip` short of it, where the electrodes go through the board. No tube
+    runs through another: at the crossing the upright leg dips `dip` behind the level one, within `reach` of it either way."""
+    X, Y = w / 2 - inset, h / 2 - inset
+    a, c, o = .5 * p, 2.5 * p, 4.5 * p                        # the square runs from a to c in from the outer line, the step from c to o
+    under = [(c, c + t * reach, z - dip * (1 + math.cos(math.pi * t)) / 2) for t in np.linspace(-1, 1, 13)]
+    knot = [(o, p, z), (o, c, z), (a, c, z), (a, a, z), (c, a, z), *under, (c, o, z), (p, o, z)]      # from the top or bottom line round to the upright one
+    turn = ((1, 1, 1), (1, -1, -1), (-1, -1, 1), (-1, 1, -1))      # the corners clockwise from the top right, and which way round each knot is met
+    put = lambda i, q: [np.array((turn[i][0] * (X - u), turn[i][1] * (Y - v), z_)) for u, v, z_ in q]
+    K = [put(i, knot[::turn[i][2]]) for i in range(4)]
+    J = [K[i][-1] + (K[(i + 1) % 4][0] - K[i][-1]) * joint[(i + 1) % 2] for i in range(4)]
+    end = lambda q, to: q + (to - q) / np.linalg.norm(to - q) * .0085      # half the gap between two electrodes
+    hook = [(c + p, c - tip, z), (c + p, 0, z)], [(c - tip, c + p, z), (0, c + p, z)]      # how a level line, and an upright one, ends beside a knot
+    outer = [put(i, hook[(i + 1) % 2]) + put((i + 1) % 4, hook[(i + 1) % 2][::-1]) for i in range(4)]
+    inner = [[end(J[i - 1], K[i][0]), *K[i], end(J[i], K[i][-1])] for i in range(4)]
+    return outer, inner, [put(i, q) for i in range(4) for q in (knot[:2], knot[2:4], knot[3:5], knot[-2:])]
+
+
+def bent(P, R=.0135, n=4):
+    """The same length with its square corners bent over the flame: quarter turns of radius R in n steps."""
+    out = [P[0]]
+    for a, b, c in zip(P, P[1:], P[2:]):
+        d, e = (b - a) / np.linalg.norm(b - a), (c - b) / np.linalg.norm(c - b)
+        out += [b] if d @ e > .5 else [b - d * R * (1 - math.sin(t)) + e * R * (1 - math.cos(t)) for t in np.linspace(0, math.pi / 2, n + 1)]
+    return [*out, P[-1]]
+
+
+def fret_border(g, w, h, b, z=.040):
+    """The glass of fret() on its board: the outer lengths end like those of bent_letters(), the inner ones meet in silicone boots."""
+    r, glass, boot, post = b["r"], M("neon_" + b["c"]), M("silicone"), M("glass_post")
+    outer, inner, held = fret(w, h, b["inset"], b["pitch"], z)
+    bent_letters(g, dict(c=b["c"], r=r, e=.011, p=[[q[:2] for q in bent(P)] for P in outer]), z, step=.62)
+    for P, N in zip(inner, inner[1:] + inner[:1]):
+        g.tube(bent(P), r, glass, 12)
+        x, y = P[-1], N[0]
+        d = (y - x) / np.linalg.norm(y - x) * .007
+        g.tube([x - d, x, y, y + d], [r * 1.06, r * 1.12, r * 1.12, r * 1.06], boot, 12)
+    for q in [*held, *(P[:2] for P in inner), *(P[-2:] for P in inner)]:
+        tube_supports(g, q, z, post, r, min(.95, np.linalg.norm(q[1] - q[0])))
+
+
 TUBE_R = .0118                                              # border tube radius
 
 
@@ -99,7 +147,7 @@ def channel_letters(g, name, z0, d, k=1.0, at=(0, 0), M_=None, slim=False, lift=
     `lift`: the letters float, their backs that far off the board. Such a tray is wider than its tube (`tray` in signs.json): the ledge of red acrylic round the glass keeps its light, and its mirror image, off the wet
     enamel below, so that what lies there is the shadow of the letter. letter_backs() closes it."""
     s = spec(name)
-    tubes, uv_of = s["tubes"], lambda a: ((np.asarray(a, float) - np.array(at)) / k) / (s["w"], s["h"]) + .5      # the face reads its own sign's distance map
+    tubes, uv_of = s["tubes"], lambda a: ((np.asarray(a, float) - np.array(at)) / k + (0, SINK.get(name, 0))) / (s["w"], s["h"]) + .5      # the face reads its own sign's distance map, where the artwork has it
     L = [np.array(t["p"], float) * k + np.array(at) for t in tubes]
     mm = (M_ or Matrix()) @ T(0, 0, z0)
     for i, loops, pts, tri in shapes(L):
@@ -169,9 +217,6 @@ def bent_letters(g, q, z=.040, floor=.002, lit_to=58, step=.17):
             g.lathe([(.0036, -.004), (r * .85, .0), (r * .95, r * .45)], post, 8, T(x, y, z - r))
 
 
-FLOAT = {"seafood": (.056, .119)}                             # signs whose letters float: (back, face) over the enamel, in metres of the sign. The hero hangs at .87: 45 mm of air, then 55 of acrylic
-
-
 def sign(name, depth=.26, double=False, casing="steel_case", tubes=True, back=True, slim=False):
     """Sign in local XY (face towards +Z). Opaque casing; the artwork face sits
     at z=0 and neon tubes stand off in front. Rear is bare corroded steel."""
@@ -207,7 +252,9 @@ def sign(name, depth=.26, double=False, casing="steel_case", tubes=True, back=Tr
             if s["tubes"]:
                 channel_letters(g, name, -.002, tray_d, M_=Mx, slim=slim, lift=lift)
             b = s["border"]
-            if b:
+            if b and b.get("fret"):                           # single sided boards only
+                fret_border(g, w, h, b)
+            elif b:
                 rt = b.get("r", TUBE_R)
                 for i in range(b["n"]):
                     P = octagon(w, h, b["step"], b["inset"] + i * b.get("pitch", .042))
@@ -261,7 +308,7 @@ def glasswork(g, s, w, h, up=.050):
         g.tube([(x0, y0 - .004, .010), (x0 + (x1 - x0) * .25, (y0 + y1) / 2 + sag * .8, .016), ((x0 + x1) / 2, (y0 + y1) / 2 + sag, .020), (x0 + (x1 - x0) * .75, (y0 + y1) / 2 + sag * .8, .016), (x1, y1 - .004, .010)], .0042, cb, 6)
         g.lathe([(.0001, .0), (.011, .0), (.012, .006), (.008, .010), (.008, .014), (.012, .018), (.010, .026), (.0001, .028)], wh, 12, T((x0 + x1) / 2, (y0 + y1) / 2 + sag + .009, .003))
     b = s["border"]
-    if b:
+    if b and not b.get("fret"):                               # a fret has its own electrodes, at the ends of its outer lengths
         for sx in (-1, 1):                                    # border tube leaves through the tray at both lower corners
             x, y = sx * (w / 2 - b["inset"] - b["step"] * 2.4), -h / 2 + b["inset"]
             g.lathe([(.0065, .0), (.0120, .005), (.0128, .034), (.0060, .046)], bk, 12, T(x, y, .048) @ Rx(180))
@@ -313,9 +360,13 @@ def cable(g, a, b, sag, r=.007, m="cable", n=14):
 
 
 # ---- repeated facade parts ------------------------------------------------------
-def ac_window():
-    """Through-window room air conditioner. Local: outward -Y, origin at wall."""
-    g = Geo()
+AC_KINDS = 5                                                  # so many of each air conditioner, no two alike: which one a bay gets, tenement() counts out
+def ac_shift(v): return T(-3.7 * v, 0, 2.9 * v)               # rust and grime are drawn in the space of the mesh: every kind is built round a point of its own, and hung back by as much
+
+
+def ac_window(v=0):
+    """Through-window room air conditioner. Local: outward -Y, origin at the wall (less ac_shift(v)). `v`: the way its drain runs, and where the paint has gone."""
+    g = Geo(); g.M = ac_shift(v).inverted()
     mb, bk = M("metal_box"), M("trim_black")
     g.box((0, -.20, 0), (.66, .46, .42), mb, bev=.018)
     for i in range(15):
@@ -326,24 +377,50 @@ def ac_window():
             g.box((sx * .331, -.18, -.13 + i * .030), (.005, .30, .010), bk)
         g.cyl((sx * .27, 0, -.24), (sx * .27, -.42, -.235), .013, M("steel_rust"), 6)
         g.cyl((sx * .27, 0, -.52), (sx * .27, -.40, -.24), .011, M("steel_rust"), 6)
-    g.tube([(.2, -.38, -.21), (.21, -.38, -.35), (.20, -.10, -.42), (.20, -.03, -1.0)], .008, M("cable"), 5)
+    way = ([(.20, -.38, -.21), (.21, -.38, -.35), (.20, -.10, -.42), (.20, -.03, -1.0)], [(-.16, -.36, -.21), (-.17, -.36, -.29), (-.13, -.33, -.40), (-.15, -.31, -.56)],
+           [(.24, -.30, -.21), (.25, -.24, -.30), (.05, -.05, -.38), (-.36, -.03, -.47), (-.40, -.03, -1.25)], [(.05, -.37, -.21), (.05, -.37, -.27), (.09, -.12, -.33), (.10, -.03, -.72)],
+           [(-.23, -.38, -.21), (-.24, -.39, -.33), (-.30, -.14, -.41), (-.41, -.03, -.52), (-.42, -.03, -.84)])[v]
+    g.tube(way, .008, M("cable"), 5)
     return g.mesh("ac_window", 35)
 
 
-def ac_split(drain=None):
+AC_PANEL = (None, ((.705, .10), (.680, -.39), True), ((.115, .112), (.327, .070), False), None, ((.285, .205), (.155, .060), False))      # blank steel elsewhere on the scan's sheet for the plate beside the grille: its own with a rust hole at the top, one rusted all round its edge, a clean one, a scuffed one
+
+
+def ac_split(drain=None, v=0):
     """Scanned outdoor unit on its bracket (CC0), rusted at the seams, its drain run down the wall. Local: outward -Y, origin at the wall.
     `drain` = another way for the drain (points in local space). That unit also gets the scan's loose hose, all there is below z = 0, cut
-    short from 36 to 14 cm, so nothing dangles in front of what lies under it."""
+    short from 36 to 14 cm, so nothing dangles in front of what lies under it.
+    `v`: one of AC_KINDS. Three of them are left-handed; the plate beside the grille, the loose hose and the run of the drain are each unit's own."""
     from .props import baked
     from .geo import S
     me = baked("exterior_aircon_unit", "ac_split_scan", T(0, -.235, -.36) @ S(1.10), only=("rusted",))
-    if drain:
-        co = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get("co", co)
-        co[2::3] = np.where(co[2::3] < 0, co[2::3] * .38, co[2::3])
-        me.vertices.foreach_set("co", co); me.update()
+    sx = (1, -1, 1, -1, -1)[v]
+    if drain or v:
+        co = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get("co", co); co = co.reshape(-1, 3)
+        cut, bow, out = (.38, 0, 0) if drain else ((1, 0, 0), (.42, .9, .10), (.74, -.55, -.12), (.30, 0, .30), (.88, .42, .22))[v]      # how much of the hose is left, how it bows sideways and out from the wall (1/m)
+        z = np.where(co[:, 2] < -.009, co[:, 2] * cut, co[:, 2]) if cut < 1 else co[:, 2]
+        low = np.where(co[:, 2] < -.009, z, 0)
+        co[:, 0] = (co[:, 0] + bow * low * low * 2.2 + (.10 * low if bow else 0)) * sx; co[:, 1] += out * low; co[:, 2] = z
+        me.vertices.foreach_set("co", co.ravel())
+        if sx < 0:
+            me.flip_normals()
+        if AC_PANEL[v]:
+            (u0, du), (v0, dv), turn = AC_PANEL[v]
+            uv = np.empty(len(me.loops) * 2, np.float32); me.uv_layers.active.uv.foreach_get("vector", uv); uv = uv.reshape(-1, 2)
+            front = np.concatenate([np.full(p.loop_total, p.material_index == 0 and -.40 < p.center.y < -.38) for p in me.polygons])
+            a, b = (uv[:, 0] - .031) / .197, (uv[:, 1] - .327) / .070      # down the plate, and across it
+            on = front & (a > -.03) & (a < 1.03) & (b > -.20) & (b < 1.10)
+            a, b = np.clip(a, 0, 1), np.clip(b, 0, 1)
+            uv[on] = np.stack([u0 + du * (b if turn else a), v0 + dv * (a if turn else b)], 1)[on]
+            me.uv_layers.active.uv.foreach_set("vector", uv.ravel())
+        me.update()
     g = Geo()
-    g.tube(drain or [(.36, -.24, -.02), (.42, -.18, -.05), (.44, -.05, -.16), (.44, -.045, -1.4)], .016, M("pipe_grey"), 7)
-    g.tube([(.30, -.20, .10), (.47, -.12, .06), (.48, -.03, .20), (.48, -.02, .75)], .011, M("cable"), 6)
+    way = drain or ([(.36, -.24, -.02), (.42, -.18, -.05), (.44, -.05, -.16), (.44, -.045, -1.4)], [(.34, -.26, -.02), (.35, -.24, -.10), (.30, -.10, -.20), (.12, -.045, -.27), (.09, -.045, -.92)],
+                    [(.36, -.24, -.02), (.39, -.12, -.09), (.28, -.05, -.17), (-.42, -.045, -.26), (-.47, -.045, -.36), (-.47, -.045, -1.15)], [(.30, -.30, -.02), (.31, -.32, -.09), (.29, -.31, -.22), (.31, -.29, -.40)],
+                    [(.20, -.22, -.02), (.20, -.10, -.08), (.21, -.05, -.18), (.20, -.045, -.62)])[v]
+    g.tube([(x * sx, y, z) for x, y, z in way], (.016, .012, .016, .011, .013)[v], M("pipe_grey" if v != 3 else "cable"), 7)
+    g.tube([(x * sx, y, z) for x, y, z in ((.30, -.20, .10), (.47, -.12, .06), (.48, -.03, .20), (.48, -.02, .75))], .011, M("cable"), 6)
     return merged("ac_split_run" if drain else "ac_split", me, g)
 
 
@@ -402,8 +479,56 @@ def window(w, h, kind, seed):
     return g.mesh(f"window_{kind}_{seed}", 35)
 
 
-def cage(w, h, d=.55):
-    """Illegal-structure window cage with junk on the floor."""
+def hung(g, kind, x, y, z, r):
+    """One piece of washing on the pole of a cage: x its left edge, y the pole, z the crown of it. Returns how much of the pole it takes."""
+    cloth, w, front, back = {"towel": ("cotton_towel", .34, .62, .38), "sheet": ("apron", .62, .78, .60), "check": ("shirt_check", .46, .58, 0), "work": ("shirt_work", .48, .64, 0), "vest": ("coat_white", .36, .52, 0),
+                             "slacks": ("trouser_b", .34, .84, 0), "jeans": ("trouser", .36, .74, 0), "rag": ("neck_towel", .22, .30, .22), "apron": ("apron", .40, .46, 0)}[kind]
+    w, front, a0 = w * r.uniform(.92, 1.06), front * r.uniform(.86, 1.08), r.uniform(0, 6.28)
+    m, n = M(cloth), 12
+    wave = lambda a, t: .016 * math.sin(a * 8.5 + a0 + t * 2.1) * min(1, t * 4) + .008 * math.sin(a * 19 + a0 * 2)      # shallow pleats that open towards the hem
+    if back:                                                  # over the pole: the long half to the street, one corner of it turned up
+        c, side, drop = w * r.uniform(.24, .42), r.choice((-1, 1)), r.uniform(-.05, .05)
+        P = []
+        for a in np.linspace(0, 1, n + 1):
+            row = [(x + w * a, y + .016 + .5 * wave(a, .5), z - back * (1 + drop * (a - .5) * 2) * t) for t in np.linspace(1, .06, 6)] + [(x + w * a, y, z + .004)]
+            for t in np.linspace(.05, 1, n + 3):
+                u, up, yy = a * w if side < 0 else (1 - a) * w, front * (1 + drop * (.5 - a) * 2) * (1 - t), y - .016 - wave(a, t)      # from the corner along the hem, and up from it
+                e = c - u - up
+                if e > 0:
+                    u, up, yy = u + e, up + e, yy - .010
+                row.append((x + (u if side < 0 else w - u), yy, z - front * (1 + drop * (.5 - a) * 2) + up))
+            P.append(row)
+        g.grid(P, m)
+        return w
+    if kind in ("slacks", "jeans"):                          # pegged by the waistband, the legs apart and one a little shorter as it hangs
+        for q in (0, 1):
+            P = [[(x + w * (q * .5 + a * .5) + (q - .5) * .07 * t * t + .012 * math.sin(t * 5 + a0 + q), y - .012 - .030 * math.sin(math.pi * a) - .6 * wave(a, t), z - .012 - (front - .05 * q * math.sin(a0)) * t) for t in np.linspace(0, 1, 9)] for a in np.linspace(0, 1, 7)]
+            g.grid(P, m)
+    elif kind == "apron":                                     # by two corners, sagging between them
+        g.grid([[(x + w * (.5 + (a - .5) * (.92 + .10 * t)), y - .012 - wave(a, t), z - .012 - .05 * math.sin(math.pi * a) * (1 - t) - front * t * (1 + .06 * math.sin(a * 3 + a0))) for t in np.linspace(0, 1, 9)] for a in np.linspace(0, 1, n + 1)], m)
+    else:                                                     # a shirt or a vest on a wire hanger: sloping shoulders, short sleeves out of them
+        cx, top = x + w / 2, z - .085
+        g.tube([(cx, y, z + .010), (cx + .012, y, z - .010), (cx, y, z - .045), (cx, y, top + .014)], .0025, M("alu"), 4)
+        body = w * (.74 if kind != "vest" else .92)
+        for yy in (-.030, .018):
+            g.grid([[(cx + body * (a - .5) * (1 + .10 * t), y + yy * math.sin(math.pi * min(max(a, .06), .94)) - .7 * wave(a, t), top - .075 * abs(2 * a - 1) ** 1.3 - (.045 * (1 - abs(2 * a - 1) * 2.6) if yy < 0 and abs(2 * a - 1) < .385 else 0) * (1 - t) - front * t * (1 + .03 * math.sin(a * 5 + a0))) for t in np.linspace(0, 1, 9)] for a in np.linspace(0, 1, n + 1)], m)
+        if kind != "vest":
+            for sx in (-1, 1):
+                u, l = math.radians(r.uniform(58, 74)), r.uniform(.17, .24)
+                a, b = np.array((cx + sx * body * .5, y, top - .075)), np.array((sx * math.cos(u), 0, -math.sin(u)))
+                g.grid([[tuple(a + b * l * t + np.array((-sx * .13 * q * math.sin(u) * .8, -.022 * math.sin(math.pi * q) - .004, -.13 * q)) ) for t in np.linspace(0, 1, 4)] for q in np.linspace(0, 1, 5)], m)
+    for q in (.12, .88) if kind in ("slacks", "jeans", "apron") else ():      # pegs
+        g.box((x + w * q, y - .004, z - .006), (.010, .030, .052), M("bamboo"))
+    return w
+
+
+CAGE_KINDS = 7                                                # households, no two alike: what hangs on the pole, and how many pots stand along the rail
+WASH = (("towel", "work"), (), ("slacks", "rag", "check"), ("sheet",), ("vest", "jeans"), (), ("rag", "apron", "towel"))
+POTS = (3, 5, 2, 4, 1, 2, 3)
+
+
+def cage(w, h, d=.55, v=0):
+    """Illegal-structure window cage and what its household keeps in it. `v`: one of CAGE_KINDS. Everything stands on the floor of the cage or hangs from the pole under its roof, inside the bars."""
     g = Geo()
     m = M("steel_dark")
     for i in range(int(w / .13) + 1):
@@ -417,23 +542,40 @@ def cage(w, h, d=.55):
         g.tube([(0, 0, z), (0, -d, z), (w, -d, z), (w, 0, z)], .016, m, 5, smooth=False)
     for x in (.05, w - .05):
         g.cyl((x, -d + .03, 0), (x, 0, -.45), .015, m, 5, smooth=False)
-    r = random.Random(int(w * 100))
-    for i in range(4):
-        s = r.uniform(.16, .30)
-        g.box((r.uniform(.2, w - .2), -r.uniform(.15, d - .15), s / 2 + .01), (s * 1.3, s, s), M(r.choice(("cardboard", "crate_blue", "bin_grey", "bucket_red"))), bev=.01)
-    for i in range(5):                                       # potted greenery crowding the rail
-        x, y = .14 + i * (w - .28) / 4, -d + .11
-        g.lathe([(.0001, 0), (.05, 0), (.07, .11), (.062, .11), (.05, .09)], M("pot_clay"), 12, T(x, y, .01))
-        for q in range(16):
-            a, l, u = r.uniform(0, 6.283), r.uniform(.10, .24), r.uniform(.10, .30)
-            tip = (x + l * math.cos(a), y + l * math.sin(a), .12 + u)
-            n_ = (-math.sin(a) * .028, math.cos(a) * .028, 0)
-            mid = ((x + tip[0]) / 2, (y + tip[1]) / 2, .12 + u * .75)
-            g.add([(x, y, .11), (mid[0] + n_[0], mid[1] + n_[1], mid[2]), tip, (mid[0] - n_[0], mid[1] - n_[1], mid[2])], [(0, 1, 2, 3)], M("leaf_green"))
-    for i in range(3):                                       # laundry
-        x = .2 + i * (w - .4) / 3
-        P = [[(x + .30 * a, -d * .6 + .025 * math.sin(a * 9 + b * 3), h - .06 - .52 * b) for b in np.linspace(0, 1, 6)] for a in np.linspace(0, 1, 7)]
-        g.grid(P, M(("apron", "shoe_white", "trouser_b")[i]))
+    r = random.Random(int(w * 100) + 7919 * v)
+    x = r.uniform(.06, .24)                                   # boxes and buckets against the wall, side by side
+    for q in r.sample(("cardboard", "crate_blue", "bin_grey", "bucket_red", "styrofoam", "stainless", "tarp_green"), r.choice((2, 3, 3, 4))):
+        a = r.uniform(.15, .28)
+        if q in ("bucket_red", "bin_grey", "stainless"):
+            if x + a > w - .06:
+                break
+            g.lathe([(.0001, 0), (a * .38, 0), (a * .50, a * 1.05), (a * .53, a * 1.05), (a * .53, a * 1.11), (a * .46, a * 1.09), (a * .36, .02), (.0001, .02)], M(q), 14, T(x + a * .53, -r.uniform(.17, .24), .012)); x += a * 1.06
+        else:
+            b = a * r.uniform(1.15, 1.7)
+            if x + b > w - .06:
+                break
+            g.box((x + b / 2, -r.uniform(a / 2 + .04, .24), a * r.uniform(.36, .52) + .012), (b, a, a * .72), M(q), bev=.01); x += b
+        x += r.choice((.03, .06, .16, .30))
+    n = POTS[v]
+    for i in range(n):                                       # greenery along the rail: tufts of blades and bushy pots, tall and low, never at one spacing
+        x, y, k = .12 + (w - .24) * min(.99, max(.01, (i + r.uniform(.12, .88)) / n)), -d + r.uniform(.09, .15), r.uniform(.72, 1.35)
+        g.lathe([(.0001, 0), (.05 * k, 0), (.07 * k, .11 * k), (.062 * k, .11 * k), (.05 * k, .09 * k)], M(r.choice(("pot_clay", "pot_clay", "porcelain_b", "bin_grey"))), 12, T(x, y, .012))
+        bushy = r.random() < .45
+        for q in range(26 if bushy else r.randrange(9, 17)):
+            a, l, u = r.uniform(0, 6.283), r.uniform(.03, .13) if bushy else r.uniform(.05, .20), (r.uniform(.05, .26) if bushy else r.uniform(.14, .34)) * k
+            tip = (min(w - .02, max(.02, x + l * math.cos(a))), min(-.03, max(-d + .010, y + l * math.sin(a))), .12 * k + u)
+            wd = .034 if bushy else .020
+            n_ = (-math.sin(a) * wd, math.cos(a) * wd, 0)
+            mid = ((x + tip[0]) / 2, (y + tip[1]) / 2, .12 * k + u * .75) if not bushy else ((x + 2 * tip[0]) / 3, (y + 2 * tip[1]) / 3, .12 * k + u * .60)
+            root = (x, y, .11 * k) if not bushy else ((2 * x + tip[0]) / 3, (2 * y + tip[1]) / 3, .11 * k + u * .35)
+            g.add([root, (mid[0] + n_[0], mid[1] + n_[1], mid[2]), tip, (mid[0] - n_[0], mid[1] - n_[1], mid[2])], [(0, 1, 2, 3)], M("leaf_green"))
+    y, z = -d * r.uniform(.46, .66), h - .024                 # a bamboo pole tied up under the roof bars
+    if WASH[v] or r.random() < .5:
+        g.cyl((.03, y, z), (w - .03, y, z), .013, M("bamboo"), 7)
+    wash = list(WASH[v]); r.shuffle(wash)
+    x = r.uniform(.08, .20)
+    for i, q in enumerate(wash):
+        x += hung(g, q, x, y, z + .013, r) + r.choice((.05, .11, .20)) * (1 if len(wash) > 2 else 1.7)
     return g.mesh("window_cage", 35)
 
 
@@ -448,14 +590,14 @@ class Parts:
             self.c[key] = fn(*a)
         return self.c[key]
 
-    def ac(self, split=False):
-        return self.get(("ac", split), ac_split if split else ac_window)
+    def ac(self, split=False, v=0):
+        return self.get(("ac", split, v), lambda: ac_split(v=v) if split else ac_window(v))
 
     def win(self, w, h, kind, seed):
         return self.get(("w", w, h, kind, seed), window, w, h, kind, seed)
 
-    def cage(self, w, h):
-        return self.get(("c", w, h), cage, w, h)
+    def cage(self, w, h, v=0):
+        return self.get(("c", w, h, v), lambda: cage(w, h, v=v))
 
 
 def leak(g, r, x, z, w, h, y=-.006, mat="leak_soot"):
@@ -511,20 +653,21 @@ def tenement(name, coll, parts, Mw, width, floors, mat, seed, z0=3.55, fh=3.05, 
                 leak(g, r, r.uniform(.3, width - .3), z0 + f * fh - .06, r.uniform(.25, 1.1), r.uniform(.45, .78), -.007, "leak_soot" if r.random() < .8 else "leak_rust")
     st = Geo()
     for x, z, f, b in spots:
+        va, vc = (seed + b + 2 * f) % AC_KINDS, (seed + 3 * b + 2 * f) % CAGE_KINDS      # counted out, not thrown: the neighbours to the left and right, above and below always have another
         q = r.random()
         kind = "lit" if q < lit else ("dim" if q < lit + .22 else "dark")
         inst(parts.win(ww, wh, kind, r.randrange(4)), f"{name}_win", coll, Mw @ T(x, 0, z))
         q = r.random()
         if q < .46:
             xa = x + r.choice((.38, ww - .38))
-            inst(parts.ac(), f"{name}_ac", coll, Mw @ T(xa, -.02, z - .32))
+            inst(parts.ac(False, va), f"{name}_ac", coll, Mw @ T(xa, -.02, z - .32) @ ac_shift(va))
             leak(st, r, xa, z - .30, r.uniform(.5, .8), r.uniform(.75, 1.15), -.009, "leak_rust" if r.random() < .5 else "leak_soot"); leak(st, r, xa + r.uniform(-.1, .1), z - .34, .9, r.uniform(.6, 1.1), -.011)
         elif q < .66:
             xa = x + ww + .30 if b < nb - 1 else x + .4
-            inst(parts.ac(True), f"{name}_ac", coll, Mw @ T(xa, 0, z - .45))
+            inst(parts.ac(True, va), f"{name}_ac", coll, Mw @ T(xa, 0, z - .45))
             leak(st, r, xa, z - .44, r.uniform(.45, .8), r.uniform(.8, 1.1), -.009, "leak_rust" if r.random() < .6 else "leak_soot")
         if r.random() < (.56 if balcony else .30) and f > 0:
-            inst(parts.cage(ww + .3, 1.6), f"{name}_cage", coll, Mw @ T(x - .15, 0, z - .1))
+            inst(parts.cage(ww + .3, 1.6, vc), f"{name}_cage", coll, Mw @ T(x - .15, 0, z - .1))
         for _ in range(2):                                    # and every sill
             leak(st, r, x + r.uniform(.1, ww - .1), z - .05, r.uniform(.2, .7), r.uniform(.5, 1.1), -.013 - .001 * _)
     g.obj(name + "_wall", coll, Mw)

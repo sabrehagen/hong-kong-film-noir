@@ -106,6 +106,11 @@ def facets(k, p, sc, deg):
     return k.n("ShaderNodeVectorMath", {0: k.voro(p, sc, "Color"), 1: (t, t, 0), 2: (-t / 2, -t / 2, 0)}, operation="MULTIPLY_ADD").outputs[0]
 
 
+def facing(k, b):
+    """The lean, `b` strong, towards whoever looks: of all the slopes of a stirred film one sees at a low angle mostly those turned to the eye, so what stands high over the street comes down into it."""
+    return k.n("ShaderNodeVectorMath", {0: k.n("ShaderNodeVectorMath", {0: k.n("ShaderNodeNewGeometry").outputs["Incoming"], 1: (1, 1, 0)}, operation="MULTIPLY").outputs[0], "Scale": b}, operation="SCALE").outputs[0]
+
+
 def chop(k, p, sc, t):
     """The tilt of a skin of water the rain keeps moving: as wide a scatter as facets() gives, but it swings over from one lean to the next without an edge, so a sign lies in it
     in curling ribbons that hang together and not in chips. `t` is the tangent across the full range of the noise, whose middle two thirds span about a quarter of it."""
@@ -344,8 +349,9 @@ def rust(name, tone=(.17, .065, .03), dark=(.035, .022, .018), amount=.5, wet=.2
     return m
 
 
-def paint_chip(name, color, under=(.30, .24, .17), rustc=(.13, .05, .025), chips=.55, rough=.42, scale=5.0, z_wear=0.0, edge_wear=0.0):
-    """Layered peeling enamel over primer over rust/timber with lifted edges. `edge_wear`: how far the arrises of a moulding are rubbed through, to the pale primer and no deeper."""
+def paint_chip(name, color, under=(.30, .24, .17), rustc=(.13, .05, .025), chips=.55, rough=.42, scale=5.0, z_wear=0.0, edge_wear=0.0, sockets=()):
+    """Layered peeling enamel over primer over rust/timber with lifted edges. `edge_wear`: how far the arrises of a moulding are rubbed through, to the pale primer and no deeper.
+    `sockets`: heights of the iron rings on a downpipe, under which the rust has run."""
     m, k = new(name)
     p = k.obj()
     n1 = k.noise(p, scale, 7, .66, .35)
@@ -364,6 +370,17 @@ def paint_chip(name, color, under=(.30, .24, .17), rustc=(.13, .05, .025), chips
     pc = k.mix(k.mul(film, .60), pc, (.050, .024, .010))                                # rust-brown water marks down the paint
     rt = k.tint(k.img(gr("rusty_metal_05", "Diffuse"), k.map(p, 1.9), True), tuple(min(1, x * 5) for x in rustc))
     c = k.mix(b, k.mix(a, pc, under), k.mix(.6, rustc, rt))
+    if sockets:                                               # only the pipes on the front of #408 stand at these heights in their own space (modules/home.py)
+        px_, py_, pz_ = k.xyz(p)
+        run_ = k.noise(k.map(p, (46, 46, 1.6)), 1.0, 4, .62, .3)
+        weep = None
+        for s in sockets:
+            d_ = k.add(k.sub(s, pz_), k.mul(k.sub(k.noise(p, 52, 4, .7), .5), .030))
+            l_ = k.add(.088, k.mul(k.step(run_, .46, .72), .34))      # dense and whole at the ring, then a few crooked threads, no two of a length
+            w_ = k.mul(k.step(d_, l_, k.mul(l_, .62)), k.step(d_, -.035, -.020))
+            weep = w_ if weep is None else k.m("MAXIMUM", weep, w_)
+        weep = k.mul(weep, k.mul(k.step(k.m("ABSOLUTE", k.add(py_, .10)), .16, .12), k.step(pz_, 1.75, 1.65)))
+        c = k.mix(k.mul(weep, .93), c, k.mix(k.step(k.noise(p, 30, 5, .68), .34, .64), (.026, .017, .012), (.098, .041, .021)))
     h = k.add(k.add(k.mul(k.sub(1.0, a), 1.0), k.mul(k.noise(p, 70, 4), .20)), k.mul(k.img(gr("Metal063"), k.map(p, 1.6), True), .35))
     out(k, bsdf(k, c, k.lerp(a, k.lerp(sm, rough, min(1, rough + .34)), .84), 0, k.bump(h, .95, .0028), coat=k.mul(beads, .8), coat_r=.05, coat_n=k.bump(beads, .9, .0022)))
     return m
@@ -431,10 +448,34 @@ def sign_lit(name, s, strength, tint=(1, .90, .72)):
     return m
 
 
-AURA_R = .160                                                 # how far the glow of floating letters reaches over their board, in metres of the artwork: half of it falls within a hand's breadth of the stroke, the rest thins out to nothing at this
+# What floating letters do to the board behind them, in metres of the artwork: `lift` and `face`, how far their backs and faces stand off it, and `sink`, how much lower they hang than they are painted (core/kit.py FLOAT and SINK;
+# modules/canopy.py GOURD, over the size of its letter); `lamp`, where the lamp that rakes the sign stands, and `eye`, where Shot 03 looks from, both from the middle of the artwork (core/rig.py sign_key, pawn_key).
+# `aura`: strength of the red they leak on to the enamel; `reach`: how far it gets, `bunch`: how much of it stays by the stroke; `hard`: how much of it their own shadow puts out again
+FLOATS = {"seafood": dict(lift=.041, face=.091, sink=.030, lamp=(-8.666, 10.851, 15.915), eye=(.736, -3.115, 10.177), aura=1.75, reach=.180, bunch=1.45, hard=1.0, low=.350),
+          "ngaap": dict(lift=.024, face=.059, sink=0.0, lamp=(-8.918, 7.047, 10.558), eye=(.600, -6.095, 9.802), aura=1.80, reach=.200, bunch=1.30, hard=1.0, low=None)}
 
 
-def sign_board(name, s, glow=0.0, gc=(1, .03, .02), dry=.38, drops=.045, sub_green=False, aura=0.0):
+def letter_light(k, im, X, Y, w, h, q):
+    """(glow, shade) of floating letters on the board under them at X, Y, metres from the middle of the artwork. Glow: 1 beside a stroke, dying out over q["reach"]; the stroke map ends at the rim, so it is blurred here: every sample of a
+    pixel looks it up somewhere else, and lies round the letters as one sees them from the kerb. Shade: 1 where the letter stands between the board and the lamp that rakes the sign, from its back up to its face: just where Cycles
+    casts the real one. The red that leaks out of the letters has to stay out of it, or the shadow that lifts them off the board drowns."""
+    def on(x, y):
+        v = k.add(k.mul(k.add(y, q["sink"]), 1 / h), .5)
+        a = k.step(k.img(im, k.comb(k.add(k.mul(x, 1 / w), .5), v, 0), alpha=True, ext="CLIP")[1], .0005, .0030)
+        return k.mul(a, k.step(v, q["low"] - .005, q["low"] + .005)) if q["low"] else a      # not the green line under the red one
+    to = lambda at, z: [k.add(k.mul(p, 1 - z / at[2]), t * z / at[2]) for p, t in ((X, at[0]), (Y, at[1]))]      # z over the board, on the way from here to there
+    r_, a_, _ = k.xyz(k.n("ShaderNodeTexWhiteNoise", {"Vector": k.map(k.pos(), 7919.0)}, noise_dimensions="3D").outputs[1])
+    r_, a_ = k.mul(k.pow(r_, q["bunch"]), q["reach"]), k.mul(a_, 2 * math.pi)      # most samples close by, a few far out: bright against the stroke, then a long soft skirt
+    x, y = to(q["eye"], q["face"])
+    glow = on(k.add(x, k.mul(k.m("COSINE", a_), r_)), k.add(y, k.mul(k.m("SINE", a_), r_)))
+    shade = None
+    for i in range(4):
+        d = on(*to(q["lamp"], q["lift"] + (q["face"] * 1.08 - q["lift"]) * i / 3))
+        shade = d if shade is None else k.m("MAXIMUM", shade, d)
+    return glow, shade
+
+
+def sign_board(name, s, glow=0.0, gc=(1, .03, .02), dry=.38, drops=.045, sub_green=False, floats=None):
     """Corroded enamel board behind neon: strokes are lit by their own tubes
     (alpha = stroke map), the dark steel field only by the street. `dry` is the shine of the enamel between the drops, `drops` what they catch of the tubes.
     `sub_green`: the English line is open green glass in front of the board (core/kit.py bent_letters). Nothing of it is painted: its half of the stroke map (core/art.py spill), never over .45, is the light it throws on the
@@ -478,6 +519,8 @@ def sign_board(name, s, glow=0.0, gc=(1, .03, .02), dry=.38, drops=.045, sub_gre
     if sub_green:
         cjk = k.step(uy, .31, .36)                            # the empty enamel between the two lines: red light above it, green below
         low = k.sub(1.0, cjk)
+    if floats:
+        glow_, shade_ = letter_light(k, im, k.xyz(p)[0], k.xyz(p)[1], SIGNS[s]["w"], SIGNS[s]["h"], floats)
     b = bsdf(k, k.mix(text, field, paint), k.lerp(cor, .44 if sub_green else .30, .74), 0, base_n, spec=0 if sub_green else None, coat=k.lerp(wet, dry, 1.0), coat_r=k.lerp(wet, .22, .030), coat_n=k.bump(k.add(k.mul(wet, 1.0), k.mul(h, .18)), 1.0, .0060), emit=ink, estr=ink_e)      # the lettering glows under the water, not in front of it
     gx, gy, _ = k.xyz(q)
     cx = k.add(k.mul(gx, 15.0), k.mul(k.sub(k.noise(k.map(q, (2.2, 3.1, 1)), 1.0, 3), .5), .9)); cid = k.m("FLOOR", cx)
@@ -492,19 +535,40 @@ def sign_board(name, s, glow=0.0, gc=(1, .03, .02), dry=.38, drops=.045, sub_gre
         chain = k.mul(chain, k.step(k.noise(k.map(q, (6.5, 2.6, 1)), 1.0, 4, .6), .36, .60, .12, 1.0))
     round_ = k.lerp(k.mul(cjk, k.mul(k.step(ux, .012, .060), k.step(ux, .988, .940))), 1.0, 1.70) if sub_green else 1.0      # within a forearm of the red letters every drop holds one of them
     caught = lambda: k.mul(k.mul(k.mul(k.m("MAXIMUM", chain, k.mul(small, .5)), round_) if sub_green else k.m("MAXIMUM", chain, k.mul(small, .5)), k.sub(1.0, k.mul(text, .4))), glow * drops)      # drops out on the dark enamel pick the tubes up too, in the shadow of a floating letter as well
-    hue, lit_ = k.mix(text, k.mix(.5, gc, (1, .13, .030)), (1, .62, .34)), caught() if sub_green else k.add(k.mul(halo, glow), caught())
+    if floats:
+        dark_ = k.sub(1.0, k.mul(shade_, floats["hard"]))
+        drop_ = k.sub(1.0, k.mul(shade_, floats["hard"] * .55))      # the drops that stand in the shadow still find a tube to mirror, but fewer of them
+    hue, lit_ = k.mix(text, k.mix(.5, gc, (1, .13, .030)), (1, .62, .34)), (k.mul(caught(), drop_) if floats else caught()) if sub_green else k.add(k.mul(halo, glow), caught())
     if sub_green:
         spill = k.mul(k.mul(k.step(stroke, .03, .45), low), k.sub(1.0, k.mul(text, .85)))      # green light lying on the enamel behind the open glass, caught by whatever rain stands in it
         hue, lit_ = k.mix(low, hue, (.015, 1.0, .11)), k.add(lit_, k.mul(spill, k.mul(k.add(k.lerp(wet, .05, .30), k.mul(chain, .35)), k.lerp(cor, 1.0, .45))))
     s_ = k.n("ShaderNodeAddShader", {0: b, 1: k.n("ShaderNodeEmission", {"Color": hue, "Strength": lit_})})
-    if aura:                                                  # what little light the closed letters still leak on to the enamel, dying out a hand's breadth from their edge. The stroke map ends at the rim, so it is blurred here: every sample
-        # of a pixel looks it up somewhere else within AURA_R (metres of the artwork). Set off by what the lift of the letters hides from whoever looks up from the kerb, so that it lies round them and not in their shadow
-        r_, a_, _ = k.xyz(k.n("ShaderNodeTexWhiteNoise", {"Vector": k.map(k.pos(), 7919.0)}, noise_dimensions="3D").outputs[1])
-        r_, a_ = k.mul(k.pow(r_, 1.45), AURA_R), k.mul(a_, 2 * math.pi)      # most samples close by, a few far out: bright against the stroke, then a long soft skirt
-        at = k.comb(k.add(k.add(k.mul(ux, .9887), .0075), k.mul(k.mul(k.m("COSINE", a_), r_), 1 / 4.53)), k.add(k.sub(uy, .0210), k.mul(k.mul(k.m("SINE", a_), r_), 1 / 1.89)), 0)
-        near = k.mul(k.step(k.img(im, at, alpha=True, ext="CLIP")[1], .0005, .0030), k.step(k.xyz(at)[1], .345, .355))
-        s_ = k.n("ShaderNodeAddShader", {0: s_, 1: k.n("ShaderNodeEmission", {"Color": (1, .035, .014), "Strength": k.mul(k.mul(near, k.add(k.lerp(wet, .55, 1.5), k.mul(chain, 1.2))), aura)})})
+    if floats:                                                # what red the closed letters still leak on to the enamel, dying out a hand's breadth from their edge, and put out where their shadow falls
+        lit_ = k.mul(k.mul(glow_, dark_), k.mul(k.add(k.lerp(wet, .55, 1.5), k.mul(chain, 1.2)), floats["aura"]))
+        s_ = k.n("ShaderNodeAddShader", {0: s_, 1: k.n("ShaderNodeEmission", {"Color": (1, .035, .014), "Strength": lit_})})
     out(k, s_)
+    return m
+
+
+def gourd_enamel(name="gourd_enamel", q=None):
+    """The board of the pawnbroker's gourd under the coin of Shot 03 (modules/canopy.py GOURD): enamel gone nearly black, wet all over, and on it the red of its floating letter and the shadow that letter throws, as on the hero sign."""
+    q = q or FLOATS["ngaap"]
+    m, k = new(name)
+    im = tex("sign_ngaap"); im.alpha_mode = "CHANNEL_PACKED"
+    p = k.obj(); x, y, _ = k.xyz(p)
+    size = .96 * .86                                          # of the letter against its artwork, and .03 * .86 is how far it hangs under the middle
+    X, Y = k.mul(x, 1 / size), k.mul(k.add(y, .03 * .86), 1 / size)
+    glow_, shade_ = letter_light(k, im, X, Y, SIGNS["ngaap"]["w"], SIGNS["ngaap"]["h"], q)
+    v = k.comb(x, y, 0)
+    film, beads = runs(k, k.map(v, .95), False)
+    small = k.step(k.voro(k.map(v, (105, 120, 1)), 1.0), .32, .10)
+    wet = k.m("MAXIMUM", k.mul(small, .7), beads)
+    c = k.mix(k.step(k.noise(p, 7, 6, .66), .34, .70), (.0020, .0009, .0011), (.0064, .0019, .0021))
+    c = k.mix(k.mul(k.step(k.noise(p, 21, 7, .74), .60, .66), .6), c, (.016, .007, .004))      # a little rust, blooming through
+    h = k.add(k.mul(k.noise(p, 60, 6, .75), .5), k.mul(film, .4))
+    b = bsdf(k, c, .42, 0, k.bump(h, .9, .0035), spec=.05, coat=k.lerp(wet, .10, 1.0), coat_r=k.lerp(wet, .22, .030), coat_n=k.bump(k.add(wet, k.mul(h, .18)), 1.0, .0050))
+    lit_ = k.mul(k.mul(glow_, k.sub(1.0, k.mul(shade_, q["hard"]))), k.mul(k.lerp(wet, .55, 1.5), q["aura"]))
+    out(k, k.n("ShaderNodeAddShader", {0: b, 1: k.n("ShaderNodeEmission", {"Color": (1, .035, .014), "Strength": lit_})}))
     return m
 
 
@@ -515,11 +579,12 @@ def decal(name, s, rough=.35, estr=0.0, tint=(1, 1, 1), metal=0.0, has_alpha=Tru
     return m
 
 
-def door_paint(name, color, xs, zs, chips=.628, head=1.0, packed=.50, crisp=.0026, edge_wear=.0, brush=(.62, 1.32), soil=(.42, .45), primer=0.0):
+def door_paint(name, color, xs, zs, chips=.628, head=1.0, packed=.50, crisp=.0026, edge_wear=.0, brush=(.62, 1.32), soil=(.42, .45), primer=0.0, clump=0.0):
     """Bottle-green oil paint letting go of old boards. Where it goes is read from a scan of weathered,
     flaking paint, helped along near the joinery lines xs/zs and the kick zone; under it, grey primer and planks.
     `head` is what is left of the colour on the top rail, over z 2.06, where soot has gathered and no hand ever wiped. `brush`: how dark the furrows and how light the ridges
-    of the brushwork stand on the panels; `soil`: how much of the paint lies under smears and under rain marks; `primer`: how much further than the wood the pale undercoat shows round a chip, whose broken lip then catches the lamp."""
+    of the brushwork stand on the panels; `soil`: how much of the paint lies under smears and under rain marks; `primer`: how much further than the wood the pale undercoat shows round a chip, whose broken lip then catches the lamp. `clump`: how
+    far the wear of the kick zone and of the mouldings is gathered into a few places, with quiet paint between them."""
     m, k = new(name)
     p = k.obj()
     x, y, z = k.xyz(p)
@@ -546,6 +611,10 @@ def door_paint(name, color, xs, zs, chips=.628, head=1.0, packed=.50, crisp=.002
     t = k.add(t, k.mul(k.mul(k.step(dx_, .095, .0), k.step(dz_, .095, .0)), .085))      # knocked corners
     ragged_ = k.mul(k.sub(k.noise(p, 7.5, 5, .68), .5), .30)
     kick = k.step(k.add(z, ragged_), .35, .07)                # shoes, trolleys, a wet mop: nothing above the shin
+    spot_ = 1.0
+    if clump:                                                 # shoes and the mop find the same few places every time; what lies between them has lost its shine and hardly any paint
+        spot_ = k.lerp(k.step(k.add(k.mul(k.noise(k.map(p, (1, 1, .8), (.13, 0, .31)), 4.6, 4, .60), .72), k.mul(k.noise(p, 14, 4, .66, .3), .28)), .475, .575), 1.0 - clump, 1.0)
+        kick = k.mul(kick, spot_)
     t = k.add(t, k.mul(kick, .118))
     hand = k.mul(k.step(k.m("ABSOLUTE", k.sub(k.add(z, k.mul(ragged_, .5)), 1.06)), .30, .07), k.step(k.add(x, k.mul(ragged_, .3)), xs[-1] - .24, xs[-1] - .05)) if xs[-1] > .5 else 0.0      # and where forty years of hands have pushed it, round the lock
     t = k.add(t, k.mul(hand, .042))
@@ -557,7 +626,12 @@ def door_paint(name, color, xs, zs, chips=.628, head=1.0, packed=.50, crisp=.002
         q = k.mul(k.mul(k.step(voro2(k, up_, sc_), r0, r1), k.m("GREATER_THAN", cc_[0], k.lerp(worn_, few, many))), k.lerp(cc_[1], chips + .016, chips + .070))
         fleck = q if fleck is None else k.m("MAXIMUM", fleck, q)
     t = k.m("MAXIMUM", t, k.mul(fleck, k.step(k.noise(p, 3.4, 5, .66), .40, .50)))
-    rubbed = k.add(t, k.mul(k.mul(k.step(k.m("ABSOLUTE", y), .0275, .0335), k.step(k.noise(p, 23, 5, .70), .34, .54)), edge_wear * .25)) if edge_wear else t      # `edge_wear`: how far the crowns of the mouldings, all that stands prouder than 27 mm off the middle of the leaf, are rubbed through: to the pale primer and no deeper. Read off the height and not off `Pointiness`, which on a skin diced this fine is noise
+    if clump:                                                 # the bead under the pane is young paint, and no foot ever reached it
+        t = k.sub(t, k.mul(k.mul(k.step(k.m("ABSOLUTE", y), .0215, .0245), k.step(k.m("ABSOLUTE", k.sub(z, 1.165)), .075, .045)), .060))
+    crown_ = k.step(k.noise(p, 23, 5, .70), .34, .54)
+    if clump:
+        crown_ = k.mul(crown_, k.step(k.add(k.mul(k.noise(p, 8.5, 4, .62, .2), .7), k.mul(k.noise(p, 27, 4, .68), .3)), .520, .575))      # rubbed in short uneven lengths, not in a line round the panel
+    rubbed = k.add(t, k.mul(k.mul(k.step(k.m("ABSOLUTE", y), .0275, .0335), crown_), edge_wear * .25)) if edge_wear else t      # `edge_wear`: how far the crowns of the mouldings, all that stands prouder than 27 mm off the middle of the leaf, are rubbed through: to the pale primer and no deeper. Read off the height and not off `Pointiness`, which on a skin diced this fine is noise
     a = k.step(rubbed, chips, chips + .012)                   # top coat gone
     b = k.step(t, chips + .040 + primer, chips + .056 + primer)      # primer gone too
     sm = smears(k, k.map(p, 1.1))
@@ -591,7 +665,7 @@ def poncho(name, color, clear=.25, transl=.35):
     sheet = k.bump(k.add(k.add(k.mul(pleat, .19), k.mul(crease, .26)), k.mul(k.pow(k.voro(k.map(p, (1, 1, .42)), 8.5, feature="SMOOTH_F1"), 1.4), .8)), 1.0, .0075)      # the folds themselves are cloth now (core/cloth.py); this is only what the film adds, and any more of `pleat` draws foil stripes from the shoulder to the hem
     pick = lambda v, sc, q: k.m("GREATER_THAN", k.xyz(k.voro(v, sc, "Color"))[1], q)
     lv_ = k.map(p, (1, 1, .055))
-    thread = k.mul(k.mul(k.step(k.voro(lv_, 46), .16, .06), pick(lv_, 46, .62)), k.step(k.noise(k.map(p, (1, 1, .35)), 9, 4), .40, .58))      # rivulets, 10-20 cm long
+    thread = k.mul(k.mul(k.step(k.voro(lv_, 58), .17, .07), pick(lv_, 58, .50)), k.step(k.noise(k.map(p, (1, 1, .35)), 9, 4), .40, .58))      # rivulets, 10-20 cm long
     fine = k.m("MAXIMUM", k.mul(k.mul(k.step(k.voro(p, 150), .31, .14), pick(p, 150, .22)), k.step(k.noise(p, 6, 4), .28, .48)), k.mul(k.step(k.voro(p, 84), .25, .13), pick(p, 84, .38)))
     wet = k.m("MAXIMUM", thread, k.mul(fine, .7))
     wetn = k.bump(wet, 1.0, .0030, sheet)
@@ -605,8 +679,8 @@ def poncho(name, color, clear=.25, transl=.35):
     under = k.n("ShaderNodeMixShader", {0: transl, 1: k.n("ShaderNodeBsdfDiffuse", {"Color": k.tint(c, k.mix(lined, (1, 1, 1), (.62, .62, .62))), "Normal": sheet}), 2: k.n("ShaderNodeBsdfTranslucent", {"Color": (*tl, 1), "Normal": sheet})})
     see = k.mul(k.m("MAXIMUM", k.sub(1.0, k.mul(k.n("ShaderNodeFresnel", {"IOR": 1.50, "Normal": sheet}).outputs[0], 2.2)), .0), k.mul(k.sub(1.0, k.mul(pleat, .5)), clear))
     body = k.n("ShaderNodeMixShader", {0: see, 1: under, 2: tr})
-    gloss = k.n("ShaderNodeBsdfAnisotropic", {"Color": (1, 1, 1, 1), "Roughness": k.m("MAXIMUM", k.lerp(wet, k.lerp(k.noise(p, 5, 3), .100, .170), .020), k.mul(k.step(k.xyz(p)[2], 1.33, 1.39), .19)), "Normal": wetn})      # collar and thrown-back hood are duller: they roll, and polished they are crumpled foil
-    fr = k.m("ADD", k.mul(k.n("ShaderNodeFresnel", {"IOR": 1.52, "Normal": wetn}).outputs[0], .82), k.mul(wet, .10), clamp=True)      # the sheet itself only shines; the hard lights belong to the drops and threads on it
+    gloss = k.n("ShaderNodeBsdfAnisotropic", {"Color": (1, 1, 1, 1), "Roughness": k.m("MAXIMUM", k.lerp(wet, k.lerp(k.noise(p, 5, 3), .078, .130), .018), k.mul(k.step(k.xyz(p)[2], 1.33, 1.39), .19)), "Normal": wetn})      # collar and thrown-back hood are duller: they roll, and polished they are crumpled foil
+    fr = k.m("ADD", k.mul(k.n("ShaderNodeFresnel", {"IOR": 1.52, "Normal": wetn}).outputs[0], 1.05), k.mul(wet, .16), clamp=True)      # the sheet itself only shines; the hard lights belong to the drops and threads on it
     out(k, k.n("ShaderNodeMixShader", {0: fr, 1: body, 2: gloss}))
     return m
 
@@ -703,11 +777,14 @@ def build_ground():
     # seen from a few steps away the crown is no dry island between the pools. Everything `off` rules is exactly nothing within 2.4 m: the look-down at the gutter (f744, nothing further than 2.2 m) never meets it
     off = k.mul(closeup(k, 2.4, 4.4), k.step(deep, .0030, .0))
     east = k.step(x, -.8, 3.5)                                # towards the gold sign of the cafe (f1150) the film lies otherwise than before #408: no grain of it stirs by itself any more, the skin heaves as one (roll_), so a sign comes back as ribbons and not as chaff. The change is spread over four metres of road, on tarmac and pools alike, so no shot can see where it happens. Everything it rules is under `off`: the look-down at the gutter never meets it
+    glare_ = k.mul(off, k.mul(k.step(x, -1.0, -2.4), k.step(y, 5.0, 5.9)))      # under the far stall the film is thinner by what the tyres have carried off: its lights lie in the road and do not flood it
     old_ = k.mul(off, k.mul(k.step(x, 12.0, 8.5), k.step(y, 5.1, 5.9)))      # the older, paler wearing course, polished grey: one surface from the front of #408 to well past the hawker's stall
-    c = k.tint(c, k.mix(k.m("MAXIMUM", k.mul(old_, k.lerp(east, .72, .55)), closeup(k, 7.5, 11.0)), (1, 1, 1), (2.45, 2.45, 2.45)))      # and at ten metres and more one looks along the stones, which are pale, not down between them
+    c = k.tint(c, k.mix(k.m("MAXIMUM", k.mul(old_, k.lerp(east, .72, .13)), k.mul(closeup(k, 7.5, 11.0), k.lerp(east, 1.0, .42))), (1, 1, 1), (2.45, 2.45, 2.45)))      # and at ten metres and more one looks along the stones, which are pale, not down between them
     lx, ly = k.add(x, k.mul(k.sub(k.noise(p, .8, 4, .6, .3), .5), 2.4)), k.add(y, k.mul(k.sub(k.noise(p, 1.1, 4, .6, .8), .5), 1.6))
     lee = k.mul(off, k.mul(k.mul(k.step(lx, -3.2, .2), k.step(lx, 5.2, 1.6)), k.mul(k.step(ly, 5.1, 6.7), k.step(ly, 8.7, 6.9))))      # the drained crown of the near lane before #408: whoever looks across it has the flank of a taxi in the mirror, not the shops, so what one sees there is the stone itself, dulled by tyres
-    c = k.tint(c, k.mix(lee, (1, 1, 1), (1.28,) * 3))
+    # over that crown, on the side of it that Shot 04 looks across, the rain lies in thin torn sheets all the same: dark stone under them, and in their ripples the lamps of the far shops, over the roof of whatever stands there
+    torn = k.mul(k.mul(lee, k.step(lx, -1.7, -.5)), k.step(k.add(k.add(k.mul(k.noise(k.map(p, (.55, 1.35, 1)), 1.5, 4, .58, .4), .62), k.mul(k.noise(p, 6.2, 4, .62), .26)), k.mul(k.noise(p, 21, 2, .5), .12)), .400, .490))
+    c = k.tint(c, k.mix(lee, (1, 1, 1), (1.28,) * 3)); c = k.tint(c, k.mix(torn, (1, 1, 1), (.44, .435, .43)))
     c = k.tint(c, k.mix(cl, (1, 1, 1), (3.0, 2.75, 2.45)))    # straight down one looks into the wet stone itself, not at what lies on it
     # relief in metres
     h = k.sub(k.add(k.mul(k.lerp(patch, h7, h13), k.lerp(patch, .0065, .0080)), k.mul(k.sub(dome, .35), .0040)), k.mul(crack, .0125))
@@ -719,8 +796,8 @@ def build_ground():
     comb_ = k.lerp(turn, k.noise(k.map(p, (7.0, 30, 1)), 1.0, 3, .55, .9), k.noise(k.map(p, (34, 7.5, 1)), 1.0, 3, .55, .9))
     sheet = k.mul(off, k.step(k.add(k.add(k.mul(k.noise(k.map(p, (.42, 1, 1)), 1.9, 4, .58, .4), .60), k.mul(k.noise(p, 7.0, 4, .60), .27)), k.mul(k.noise(p, 24, 2, .5), .13)), .495, .530))      # tyres drag the water along the lane in broken sheets, a hand to a yard long
     mid = k.mul(closeup(k, 18.0, 6.0), k.sub(1.0, closeup(k, 3.6, 2.2)))      # the middle distance: exactly nothing within 2.2 m, so the look-down at his boots never sees it
-    cn = flat(k, k.add(k.add(k.mul(swell, 1.6), k.mul(worm, k.lerp(k.mul(off, east), -4.2, -2.5))), k.add(k.add(k.mul(comb_, 1.9), k.mul(dome, k.lerp(cl, .30, .46))), k.add(k.add(meniscus(k, p, k.mul(cl, .60)), k.mul(k.noise(k.map(p, (21, 40, 21)), 1.0, 1, .4, .5), k.mul(cl, 1.2))), k.mul(rain_rings(k, p, rain_clock(k), ((5.2, .11), (9.0, .63))), k.mul(k.m("MAXIMUM", cl, k.mul(mid, k.lerp(k.mul(off, east), .60, .36))), 1.7))))), k.mul(k.mul(k.lerp(soak, .0012, .0010), k.lerp(closeup(k, 5.0, 2.6), .60, 1.0)), k.sub(1.0, k.mul(off, k.lerp(east, .62, .74)))))      # from further off only the long swell of the film still tilts what it mirrors
-    cn = tilted(k, cn, facets(k, p, 170, 20), k.mul(k.mul(cl, k.sub(1.0, under)), k.step(k.noise(p, 6.3, 4, .6), .44, .62, .0, .42)))      # here and there a wet chip stands clear of the film and throws one hard spark
+    cn = flat(k, k.add(k.add(k.mul(swell, 1.6), k.mul(worm, k.lerp(k.mul(off, east), k.lerp(cl, -4.2, -1.7), -1.3))), k.add(k.add(k.mul(comb_, 1.9), k.mul(dome, k.lerp(cl, .30, .46))), k.add(k.add(meniscus(k, p, k.mul(cl, .42)), k.mul(k.noise(k.map(p, (22, 62, 22)), 1.0, 1, .4, .5), k.mul(cl, 2.1))), k.mul(rain_rings(k, p, rain_clock(k), ((5.2, .11), (9.0, .63))), k.mul(k.m("MAXIMUM", cl, k.mul(mid, k.lerp(k.mul(off, east), .60, .24))), 1.7))))), k.mul(k.mul(k.lerp(soak, .0012, .0010), k.lerp(closeup(k, 5.0, 2.6), .60, 1.0)), k.sub(1.0, k.mul(off, k.lerp(east, .62, .74)))))      # from further off only the long swell of the film still tilts what it mirrors
+    cn = tilted(k, cn, facets(k, p, 170, 20), k.mul(k.mul(cl, k.sub(1.0, under)), k.step(k.noise(p, 6.3, 4, .6), .40, .60, .0, .66)))      # here and there a wet chip stands clear of the film and throws one hard spark
     cn = tilted(k, cn, facets(k, p, 62, 14), k.mul(k.mul(mid, k.mul(k.sub(1.0, off), k.sub(1.0, under))), k.step(k.noise(p, 5.1, 4, .6), .40, .60, .0, .32)))      # further up the street the coarser stones still do
     # from there on what the eye parts is no longer the ripple but the stone: traffic has laid each one long side to the lane, at its own small tilt, and each mirrors one lamp or none. Ripples finer than a
     # pixel only melt every sign into one tan bloom; stones two or three pixels wide leave it in splinters, all the way up the street
@@ -728,20 +805,23 @@ def build_ground():
     stir = k.mul(k.mul(off, k.lerp(sheet, 1.0, .45)), k.lerp(east, .18, .15))
     cn = tilted(k, cn, facets(k, k.map(p, (.44, 1, 1)), 108, 11), k.mul(n7, stir))      # a stone under a film leans a few degrees and no more: past that every one is a mirror of its own, and the street comes back as confetti
     cn = tilted(k, cn, facets(k, k.map(p, (.32, 1, 1)), 42, 9), k.mul(k.sub(1.0, n7), stir))
-    cn = tilted(k, cn, chop(k, k.map(p, (.40, 1, 1)), 44, 2.0), k.mul(k.mul(k.mul(off, k.lerp(n7, .38, 1.0)), k.lerp(sheet, 1.0, .45)), k.lerp(east, .24, .13)))      # what breaks the signs up instead is the skin itself on the move; far off it only blurs, and the tail lamps keep their long red streaks
+    cn = tilted(k, cn, chop(k, k.map(p, (.40, 1, 1)), 44, 2.0), k.mul(k.mul(k.mul(off, k.lerp(n7, .38, 1.0)), k.lerp(sheet, 1.0, .45)), k.lerp(east, .24, .10)))      # what breaks the signs up instead is the skin itself on the move; far off it only blurs, and the tail lamps keep their long red streaks
     roll_ = k.mul(k.mul(off, east), k.mul(k.lerp(n7, .50, 1.0), k.lerp(sheet, 1.0, .60)))
-    cn = k.n("ShaderNodeMix", {0: k.m("GREATER_THAN", roll_, .0), 4: cn, 5: tilted(k, cn, k.n("ShaderNodeVectorMath", {0: chop(k, k.map(p, (1, .55, 1)), 17, 1.0), 1: (1.35, .30, 0)}, operation="MULTIPLY").outputs[0], k.mul(roll_, .34))}, data_type="VECTOR").outputs[1]      # down by the cafe the whole skin heaves in hand-wide rolls, and a sign lies in it as a few long curling ribbons. Chosen, not added at weight nought: west of the door the normal is the old one to the last bit
+    cn = k.n("ShaderNodeMix", {0: k.m("GREATER_THAN", roll_, .0), 4: cn, 5: tilted(k, cn, k.n("ShaderNodeVectorMath", {0: chop(k, k.map(p, (1, .55, 1)), 17, 1.0), 1: (1.35, .30, 0)}, operation="MULTIPLY").outputs[0], k.mul(roll_, .13))}, data_type="VECTOR").outputs[1]      # down by the cafe the whole skin heaves in hand-wide rolls, and a sign lies in it as a few long curling ribbons. Chosen, not added at weight nought: west of the door the normal is the old one to the last bit
+    cn = k.n("ShaderNodeMix", {0: k.m("GREATER_THAN", torn, .0), 4: cn, 5: tilted(k, cn, k.n("ShaderNodeVectorMath", {0: k.n("ShaderNodeVectorMath", {0: chop(k, k.map(p, (.42, 1, 1)), 34, 1.0), 1: (.40, 1.35, 0)}, operation="MULTIPLY").outputs[0], 1: facing(k, k.mul(k.step(y, 5.7, 7.3, .22, .37), closeup(k, 7.0, 6.0)))}, operation="ADD").outputs[0], torn)}, data_type="VECTOR").outputs[1]
+    spark_ = k.mul(k.mul(k.mul(off, east), n7), k.step(k.xyz(k.voro(k.map(p, (.60, 1, 1), (3.1, 1.7, 0)), 92, "Color"))[2], .74, .80))      # one stone in four stands clear of it, clean and wet, and throws one spark
+    cn = k.n("ShaderNodeMix", {0: k.m("GREATER_THAN", spark_, .0), 4: cn, 5: tilted(k, cn, facets(k, k.map(p, (.60, 1, 1), (3.1, 1.7, 0)), 92, 27), spark_)}, data_type="VECTOR").outputs[1]
     film_ = k.step(k.add(k.mul(k.noise(p, 2.1, 5, .64), .7), k.mul(k.noise(p, 11, 4, .6), .3)), .30, .56)
     w2 = k.n("ShaderNodeVectorMath", {0: p, 1: k.n("ShaderNodeVectorMath", {0: k.noise(p, 9, 2, .5, color=True), "Scale": .09}, operation="SCALE").outputs[0]}, operation="ADD").outputs[0]
     curl = k.step(k.m("ABSOLUTE", k.sub(k.noise(w2, 21, 2, .50, .5), .5)), .115, .030)      # the film stands in curling ridges two or three centimetres apart, with half-drained black troughs between
     oil = k.mul(k.step(k.noise(p, 1.7, 4, .6, 1.2), .60, .74), k.mul(k.step(k.m("ABSOLUTE", k.sub(y, 4.9)), 1.3, .5), k.step(x, -5.0, -2.5)))      # diesel rainbow by the drain
     def lobe(r0, r1):                                         # the same wet stone seen through two thirds of still film and one third that the rain keeps stirring
-        s = bsdf(k, c, k.lerp(i1[2], .20, .46), 0, None, ior=1.52, coat=k.mul(k.lerp(k.m("MAXIMUM", soak, k.mul(curl, film_)), k.lerp(cl, .88, .86), k.lerp(cl, .98, 1.0)), k.sub(1.0, under)), coat_r=k.lerp(k.mul(off, east), k.lerp(k.m("MAXIMUM", soak, film_), r0, r1), max(r0, .068)), coat_n=cn, coat_ior=k.lerp(off, k.lerp(cl, 1.36, 1.333), k.lerp(east, 1.35, 1.3)))      # street water carries a skin of oil and rubber
+        s = bsdf(k, c, k.lerp(i1[2], .20, .46), 0, None, ior=1.52, coat=k.mul(k.lerp(k.m("MAXIMUM", soak, k.mul(curl, film_)), k.lerp(cl, .88, .86), k.lerp(cl, .98, 1.0)), k.mul(k.sub(1.0, under), k.sub(1.0, k.mul(glare_, .17)))), coat_r=k.m("MAXIMUM", k.lerp(k.mul(off, east), k.lerp(k.m("MAXIMUM", soak, film_), r0, r1), k.lerp(spark_, max(r0, .165), max(r0, .030))), k.mul(torn, .175)), coat_n=cn, coat_ior=k.lerp(off, k.lerp(cl, 1.36, 1.333), k.lerp(torn, k.lerp(east, 1.35, 1.41), 1.85)))      # street water carries a skin of oil and rubber
         # bitumen seen through water: the step from 1.33 to 1.52 mirrors a tenth of what dry stone does. Left at that of dry stone it lays a tan bloom over the whole carriageway
         k.set(s.inputs["Specular IOR Level"], k.lerp(under, k.lerp(k.m("MAXIMUM", curl, k.step(dome, .45, .75)), .05, .20), .03)); k.set(s.inputs["Diffuse Roughness"], .35)
         k.set(s.inputs["Thin Film Thickness"], k.mul(oil, k.lerp(k.noise(p, 3.1, 3, .6, 2.0), 240.0, 520.0))); k.set(s.inputs["Thin Film IOR"], 1.48)
         return s
-    out(k, k.n("ShaderNodeMixShader", {0: k.mul(k.lerp(lee, k.lerp(k.mul(off, east), k.lerp(cl, .38, .24), .57), .49), k.sub(1.0, k.mul(sheet, .42))), 1: lobe(.030, .015), 2: lobe(.33, .25)}), disp=h)
+    out(k, k.n("ShaderNodeMixShader", {0: k.mul(k.lerp(lee, k.lerp(k.mul(off, east), k.lerp(cl, .38, .24), .26), k.lerp(torn, .49, .14)), k.sub(1.0, k.mul(sheet, .42))), 1: lobe(.030, .015), 2: lobe(.33, .25)}), disp=h)
 
     # ---- standing water: a real, level surface in the hollows (modules/ground.py), clear over black, ringed by every drop that lands in it ----
     m, k = new("water")
@@ -751,18 +831,18 @@ def build_ground():
     east = k.step(k.xyz(p)[0], .0, 3.2)                       # as on the asphalt round it
     calm = k.mul(closeup(k, 2.4, 4.4), east)                  # five metres off a ring is one bright crumb: down by the cafe they fade into the film, or they grind every sign in the gutter to chaff. Exactly nothing within 2.4 m and west of the door
     rings = rain_rings(k, p, rain_clock(k), ((4.6, 0.0), (6.1, .37), (8.3, .71), (12.0, .19), (17.0, .53)))
-    fret = k.mul(k.noise(k.map(p, (56, 118, 56)), 1.0, 2, .5, .5), k.mul(closeup(k, 3.4, 2.2), .15))      # at his feet the rain beats the skin into short dashes a finger wide and a few millimetres deep, lying across the line of sight: they carry a sign as a thousand glints, where long curls would crumple it into foil. Exactly nothing from 3.4 m on
+    fret = k.mul(k.noise(k.map(p, (19, 54, 19)), 1.0, 2, .45, .5), k.mul(closeup(k, 3.4, 2.2), .62))      # at his feet the rain beats the skin into short dashes a finger wide and a few millimetres deep, lying across the line of sight: they carry a sign as a thousand glints, where long curls would crumple it into foil. Exactly nothing from 3.4 m on
     stipple = rain_rings(k, p, rain_clock(k), ((26.0, .27), (41.0, .81)))      # and the drizzle between the drops one can count: rings a thumbnail wide, which prick a sign with light instead of curling it
-    n = flat(k, k.add(fret, k.add(k.add(k.add(k.mul(k.noise(p, 3.2, 2, .5, .4), k.lerp(calm, 2.4, 5.0)), k.mul(k.noise(k.map(p, (1, .6, 1)), 9.5, 2, .5, .6), k.mul(calm, 1.8))), k.add(k.mul(k.noise(p, 19, 2, .5, .7), k.lerp(calm, k.lerp(cl, 1.15, .42), .80)), k.add(k.mul(k.noise(p, 47, 1, .5, .5), k.lerp(calm, k.lerp(cl, .30, .16), .13)), k.mul(k.noise(p, 105, 1, .5, .4), k.mul(cl, .11))))), k.add(k.add(k.mul(rings, k.lerp(calm, k.lerp(cl, 1.0, 3.9), .62)), k.mul(stipple, k.mul(cl, .50))), k.add(k.mul(k.noise(k.map(p, (21, 40, 21)), 1.0, 1, .4, .5), k.mul(cl, .78)), meniscus(k, p, k.mul(cl, k.lerp(shallow, .08, .55))))))), .00105)      # close to, a pool is a mirror that trembles in finger-wide ripples across the line of sight, with the fine wrinkles of the rain riding on them: they fray what would otherwise be cut out of paper
+    n = flat(k, k.add(fret, k.add(k.add(k.add(k.mul(k.noise(p, 3.2, 2, .5, .4), k.lerp(calm, 2.4, 5.0)), k.mul(k.noise(k.map(p, (1, .6, 1)), 9.5, 2, .5, .6), k.mul(calm, 1.8))), k.add(k.mul(k.noise(p, 19, 2, .5, .7), k.lerp(calm, k.lerp(cl, 1.15, .16), .80)), k.add(k.mul(k.noise(p, 47, 1, .5, .5), k.lerp(calm, k.lerp(cl, .30, .07), .13)), k.add(k.mul(k.noise(k.map(p, (48, 120, 48)), 1.0, 1, .5, .4), k.mul(cl, .09)), k.mul(k.noise(p, 205, 1, .5, .3), k.mul(cl, .020)))))), k.add(k.add(k.mul(rings, k.lerp(calm, k.lerp(cl, 1.0, 2.6), .62)), k.mul(stipple, k.mul(cl, .50))), k.add(k.mul(k.noise(k.map(p, (21, 40, 21)), 1.0, 1, .4, .5), k.mul(cl, .40)), meniscus(k, p, k.mul(cl, k.lerp(shallow, .08, .55))))))), .00105)      # close to, a pool is a dark mirror that hardly heaves. What breaks a sign in it is small, wrinkles of the size of the chippings and the thin rings of the drops: loose glints that thin out towards the dry side, no foil and no paper cut-out
     away = closeup(k, 6.5, 10.0)                              # no pool in this rain is one mirror: gusts and drops keep beating islands of it rough, so a sign lies in it in pieces. Again nothing within 2.4 m
     beat = k.mul(closeup(k, 2.4, 4.4), k.step(k.add(k.add(k.mul(k.noise(k.map(p, (.62, 1, 1)), 4.4, 3, .55, .5), .72), k.mul(k.noise(p, 15, 3, .6), .28)), k.add(k.mul(away, .06), k.mul(east, .020))), k.lerp(east, .505, .512), k.lerp(east, .560, .552)))
     n = tilted(k, n, facets(k, k.map(p, (.40, 1, 1)), 70, 9), k.mul(beat, k.mul(k.lerp(away, .95, 1.12), k.lerp(east, .20, .15))))
     n = tilted(k, n, chop(k, k.map(p, (.40, 1, 1)), 42, 2.6), k.mul(k.mul(beat, k.lerp(closeup(k, 16.0, 7.0), .38, 1.0)), k.lerp(east, .24, .13)))
     roll_ = k.mul(k.mul(beat, east), k.lerp(closeup(k, 16.0, 7.0), .50, 1.0))
-    n = k.n("ShaderNodeMix", {0: k.m("GREATER_THAN", roll_, .0), 4: n, 5: tilted(k, n, k.n("ShaderNodeVectorMath", {0: chop(k, k.map(p, (1, .55, 1)), 17, 1.0), 1: (1.35, .30, 0)}, operation="MULTIPLY").outputs[0], k.mul(roll_, .34))}, data_type="VECTOR").outputs[1]      # and it heaves in the same hand-wide rolls as the film round it
-    gl = k.n("ShaderNodeBsdfAnisotropic", {"Color": k.mix(calm, (1, 1, 1), (.86,) * 3), "Roughness": k.lerp(k.mul(beat, k.lerp(east, .35, .55)), k.lerp(calm, k.lerp(cl, .030, .065), .070), .200), "Normal": n})
+    n = k.n("ShaderNodeMix", {0: k.m("GREATER_THAN", roll_, .0), 4: n, 5: tilted(k, n, k.n("ShaderNodeVectorMath", {0: chop(k, k.map(p, (1, .55, 1)), 17, 1.0), 1: (1.35, .30, 0)}, operation="MULTIPLY").outputs[0], k.mul(roll_, .13))}, data_type="VECTOR").outputs[1]      # and it heaves in the same hand-wide rolls as the film round it
+    gl = k.n("ShaderNodeBsdfAnisotropic", {"Color": k.tint(k.mix(calm, (1, 1, 1), (.90,) * 3), k.mix(k.mul(closeup(k, 2.4, 4.4), k.step(k.xyz(p)[0], -1.0, -2.4)), (1, 1, 1), (.83,) * 3)), "Roughness": k.lerp(k.mul(beat, k.lerp(east, .35, .55)), k.lerp(calm, k.lerp(cl, .030, .044), .160), .200), "Normal": n})
     tr = k.n("ShaderNodeBsdfTransparent", {"Color": (.80, .80, .78, 1)})
-    out(k, k.n("ShaderNodeMixShader", {0: k.n("ShaderNodeFresnel", {"IOR": k.lerp(calm, k.lerp(cl, 1.36, 1.355), 1.3), "Normal": n}), 1: tr, 2: gl}))
+    out(k, k.n("ShaderNodeMixShader", {0: k.n("ShaderNodeFresnel", {"IOR": k.lerp(calm, k.lerp(cl, 1.36, 1.375), 1.375), "Normal": n}), 1: tr, 2: gl}))
 
     # ---- lane paint: worn thermoplastic ----------------------------------------
     for nm, col in (("lane_white", (.46, .44, .40)), ("lane_yellow", (.50, .31, .035))):
@@ -780,7 +860,7 @@ def build_ground():
     tone = k.n("ShaderNodeAttribute", attribute_name="tone", attribute_type="INSTANCER").outputs["Fac"]
     v = k.map(p, 1.75, (.13, .29, 0), (0, 0, .5))
     cl = closeup(k)
-    ag, agh = k.mix(k.lerp(cl, .24, k.step(k.noise(p, 2.7, 5, .62, .4), .34, .66, .34, .62)), k.img(gr("Concrete049", "Diffuse"), v), (0.222, 0.181, 0.142)), k.img(gr("Concrete049"), v)      # drawn a quarter of the way to its own mean, underfoot further, here more and there less: soaked stone loses contrast, and underfoot the scan alone reads as speckle
+    ag, agh = k.mix(k.lerp(cl, .24, k.step(k.noise(p, 2.7, 5, .62, .4), .34, .66, .30, .54)), k.img(gr("Concrete049", "Diffuse"), v), k.mix(cl, (0.222, 0.181, 0.142), (0.214, 0.188, 0.156))), k.img(gr("Concrete049"), v)      # drawn a quarter of the way to its own mean, underfoot further, here more and there less: soaked stone loses contrast, and underfoot the scan alone reads as speckle
     c = k.tint(ag, k.mix(tone, (.24, .215, .172), (.70, .620, .485)))
     c = k.mix(k.step(agh, .52, .80, 0, k.lerp(cl, .13, .06)), c, k.tint(ag, (1.20, 1.10, .92)))              # quartz and granite chips stand proud and pale
     pv6, pv6h = k.img(gr("pavement_06", "Diffuse"), k.map(p, 2.1, (.2, .5, 0), (0, 0, 1.1))), k.img(gr("cobblestone_pavement"), k.map(p, 1.3, (.6, .1, 0), (0, 0, .4)))
@@ -807,38 +887,43 @@ def build_ground():
     rip = k.noise(p, 88, 3, .55, .4)
     roll = k.noise(p, 4.2, 2, .5, .5)
     calm = k.add(k.add(k.mul(roll, 1.6), k.mul(k.noise(p, 9, 2, .5, .5), .8)), k.add(k.mul(film, .34), k.mul(rip, k.lerp(cl, .12, .05))))
-    thin = k.add(k.add(k.mul(roll, 1.9), k.mul(film, k.lerp(cl, 1.05, 1.10))), k.add(k.mul(rip, k.lerp(cl, .30, .26)), k.mul(rel, k.lerp(cl, .16, .22))))
+    thin = k.add(k.add(k.mul(roll, 1.9), k.mul(film, k.lerp(cl, 1.05, 1.10))), k.add(k.mul(rip, k.lerp(cl, .30, .26)), k.mul(rel, k.lerp(cl, .16, .36))))
     bead = k.mul(k.m("MAXIMUM", k.step(k.voro(p, 82), .34, .02), k.mul(k.step(k.voro(p, 175), .34, .02), .55)), k.mul(k.step(k.noise(p, 6.5, 4, .6), .42, .60), k.sub(1.0, pud)))
     cn = k.bump(k.add(k.lerp(pud, thin, calm), k.mul(bead, k.lerp(cl, .10, .45))), 1.0, k.mul(k.mul(k.lerp(pud, k.lerp(wet, .0018, .0011), .0010), k.lerp(cl, .80, 1.0)), k.mul(k.lerp(closeup(k, 5.0, 2.6), .50, 1.0), k.sub(1.0, k.mul(closeup(k, 2.4, 4.4), .35)))))
-    chipg = k.mul(k.mul(k.m("MAXIMUM", cl, k.mul(closeup(k, 10.0, 5.0), .75)), k.sub(1.0, pud)), k.step(k.noise(p, 6.1, 4, .6), .38, .62, .45, 1.0))
+    chipg = k.mul(k.mul(k.m("MAXIMUM", cl, k.mul(closeup(k, 10.0, 5.0), .75)), k.sub(1.0, pud)), k.step(k.noise(p, 6.1, 4, .6), k.lerp(cl, .38, .47), k.lerp(cl, .62, .60), k.lerp(cl, .45, .10), 1.0))      # underfoot the sparks keep to small wet clumps, with quiet stone between them
     cn = tilted(k, cn, facets(k, p, 240, 5), k.mul(chipg, .30))
     # further off (exactly nothing within 2.4 m) every brick lies in one skin of running water, level in some courses and combed by the rain in others: long broken ribbons of whatever burns over the footway
     off = closeup(k, 2.4, 4.4)
     ribbon = k.mul(off, k.step(k.add(k.add(k.mul(k.noise(p, 2.3, 4, .60, .4), .66), k.mul(k.noise(p, 9.5, 3, .6), .22)), k.mul(k.sub(tone, .5), .16)), .36, .42))
     # past the hawker's stall (x over 1.5, y under 3.6: the walking line of Shot 05, the far half of Shot 06) the footway has sunk and the film stands on it: whole bricks lie under still water and carry the crimson and
     # the amber of the street, the joints between them black. West of that nothing changes: those bricks lie at the edge of the carriageway window of Shot 01
-    fore = k.step(py, 3.05, 2.45)                             # on the forecourt of #408 (y under 3) the same water reaches on west to the foot of the steps. The walking line beyond it, all that Shot 01 sees of these bricks, keeps its edge at the stall
+    fore = k.m("MAXIMUM", k.step(py, 3.05, 2.45), k.step(px, 2.0, .7))      # before #408 the same water reaches on west past the foot of the steps, from the doorstep to the kerb: one sheet of it on dark brick, thinner here and deeper there, with the street lying in it
     strip = k.step(px, -.4, .3)
-    east = k.mul(off, k.mul(k.step(px, k.lerp(fore, -.4, -3.2), k.lerp(fore, .3, -1.9)), k.step(py, 4.28, 4.05)))
-    stand = k.mul(east, k.step(k.add(k.add(k.mul(k.noise(p, 1.6, 3, .55, .4), .62), k.mul(k.noise(p, 6.5, 4, .62), .24)), k.mul(k.sub(tone, .5), .10)), .32, .52))      # it shelves: no brick is under and its neighbour dry
+    apron = k.step(k.add(py, k.mul(k.sub(k.noise(p, 1.3, 3), .5), .5)), 2.95, 2.35)      # the yard proper, before the steps
+    east = k.mul(off, k.mul(k.step(px, k.lerp(fore, -.4, -4.2), k.lerp(fore, .3, -2.6)), k.step(py, 4.28, 4.05)))
+    stand = k.mul(east, k.step(k.add(k.add(k.mul(k.noise(p, 1.6, 3, .55, .4), .62), k.mul(k.noise(p, 6.5, 4, .62), .24)), k.mul(k.sub(tone, .5), .10)), k.lerp(fore, .32, .22), k.lerp(fore, .52, .42)))      # it shelves: no brick is under and its neighbour dry
     cn = tilted(k, cn, facets(k, k.map(p, (1, .60, 1)), 64, 6), k.mul(k.mul(k.mul(off, k.sub(1.0, pud)), k.lerp(ribbon, .50, .16)), k.mul(k.sub(1.0, k.mul(stand, .55)), k.lerp(east, 1.0, .60))))
-    lean = k.n("ShaderNodeVectorMath", {0: chop(k, k.map(p, (1, .55, 1)), 27, 1.0), 1: (1.35, .30, 0)}, operation="MULTIPLY").outputs[0]      # the film runs down the street and heaves along it: every sign ahead is drawn out towards whoever walks here into a long broken stripe
-    pick = k.n("ShaderNodeMix", {0: k.m("GREATER_THAN", east, 0.0), 4: cn, 5: tilted(k, cn, lean, k.mul(east, k.lerp(stand, k.lerp(fore, .36, .48), k.lerp(fore, .54, .78))))}, data_type="VECTOR")      # chosen, not added at weight nought: outside this strip the normal is the old one to the last bit
+    lean = k.n("ShaderNodeVectorMath", {0: chop(k, k.map(p, (1, .50, 1)), 22, 1.0), 1: (1.35, .30, 0)}, operation="MULTIPLY").outputs[0]      # the film runs down the street and heaves along it: every sign ahead is drawn out towards whoever walks here into a long broken stripe
+    along_ = k.step(k.m("ABSOLUTE", k.xyz(k.n("ShaderNodeNewGeometry").outputs["Incoming"])[0]), .62, .84)      # down the street only: whoever stands in the door sees the signs across the way in it as they are
+    pick = k.n("ShaderNodeMix", {0: k.m("GREATER_THAN", east, 0.0), 4: cn, 5: tilted(k, tilted(k, cn, lean, k.mul(east, k.lerp(apron, k.lerp(stand, .16, .25), k.lerp(stand, .95, 1.25)))), facing(k, k.mul(along_, .19)), k.mul(east, apron))}, data_type="VECTOR")      # chosen, not added at weight nought: outside this strip the normal is the old one to the last bit
     cn = pick.outputs[1]
+    glint_ = k.mul(k.mul(east, closeup(k, 10.0, 5.0)), k.step(k.xyz(k.voro(p, 118, "Color"))[2], .82, .88))      # here and there a wet chip of granite stands through the film and throws one spark
+    cn = k.n("ShaderNodeMix", {0: k.m("GREATER_THAN", glint_, .0), 4: cn, 5: tilted(k, cn, facets(k, p, 118, 27), glint_)}, data_type="VECTOR").outputs[1]
     lit_ = k.step(px, .7, 2.3)                                # towards the stall the bulbs under its eave lie on the bricks
     speck, mid_ = k.xyz(k.voro(p, 290, "Color")), closeup(k, 10.0, 5.0)      # single stones still tell at five metres
-    c = k.tint(c, k.mix(cl, k.mix(off, (1.28, 1.26, 1.24), (1.55, 1.54, 1.52)), (3.05, 3.12, 2.95)))
-    c = k.mix(k.mul(mid_, k.step(speck[0], .80, .88, 0, k.lerp(cl, .34, .42))), c, (.030, .036, .046)); c = k.mix(k.mul(mid_, k.step(speck[1], .91, .96, 0, k.lerp(cl, .17, .07))), c, (.27, .225, .165))      # blue-black and tan aggregate       # soaked through: seen low, wet stone is all reflection
-    c = k.mix(k.mul(k.mul(east, k.lerp(strip, .5, 1.0)), k.step(tone, .15, .60)), c, k.tint(c, k.mix(lit_, (1.38, 1.31, 1.22), (2.06, 1.94, 1.77)))); c = k.mix(k.mul(stand, .30), c, k.tint(c, (.66, .64, .60)))      # the high bricks shed their water and keep the lamplight, the sunk ones drown
-    c = k.mix(k.mul(k.mul(east, lit_), .5), c, k.tint(c, (1.30, 1.27, 1.21)))
+    c = k.tint(c, k.mix(cl, k.mix(off, (1.28, 1.26, 1.24), (1.55, 1.54, 1.52)), (3.46, 3.88, 4.16)))
+    c = k.mix(k.mul(mid_, k.step(speck[0], .80, .88, 0, k.lerp(cl, .34, .42))), c, (.030, .036, .046)); c = k.mix(k.mul(mid_, k.step(speck[1], .91, .96, 0, k.lerp(cl, .17, .035))), c, (.27, .225, .165))      # blue-black and tan aggregate       # soaked through: seen low, wet stone is all reflection
+    c = k.mix(k.mul(k.mul(k.mul(east, k.lerp(strip, .5, 1.0)), k.lerp(fore, 1.0, .30)), k.step(tone, .15, .60)), c, k.tint(c, k.mix(lit_, (1.10, 1.07, 1.03), (1.24, 1.19, 1.13)))); c = k.mix(k.mul(stand, .30), c, k.tint(c, (.66, .64, .60)))      # the high bricks shed their water and keep the lamplight, the sunk ones drown
+    c = k.mix(k.mul(k.mul(east, lit_), k.lerp(fore, .25, .0)), c, k.tint(c, (1.30, 1.27, 1.21)))
+    c = k.mix(k.mul(east, k.sub(1.0, fore)), c, k.tint(c, (.70, .765, .84)))      # soaked granite under a street of lamps: grey, not tan
+    c = k.mix(k.mul(k.mul(east, fore), .85), c, k.tint(c, (.54, .56, .585)))      # brick that has stood in water since the afternoon: near black under the film
     drunk = k.mul(east, k.step(k.add(k.mul(k.noise(p, 1.15, 4, .58, .5), .78), k.mul(k.noise(p, 7.5, 3, .6), .22)), .45, .57))      # patches a yard wide, without an edge, where the ground has had its fill: smoother film all along the strip, and before the steps darker stone under it
     c = k.mix(k.mul(k.mul(drunk, fore), .60), c, k.tint(c, (.42, .41, .40)))
     soaked = k.mul(east, k.step(k.add(k.mul(k.noise(p, 1.15, 4, .58, .5), .78), k.mul(k.noise(p, 7.5, 3, .6), .22)), .34, .54))      # round every such patch the film thins out over the courses that still stand clear of it: broken, but shining all the way across the walk
     top_ = k.step(k.xyz(k.n("ShaderNodeNewGeometry").outputs["True Normal"])[2], .90, .985)
     sheen_ = k.mul(east, top_)                                # and what the film leaves bare is soaked stone, which shines by itself; on the tops only, or every chamfer would draw its brick in chalk
-    out(k, bsdf(k, c, k.lerp(sheen_, k.lerp(agh, .74, .48), k.lerp(agh, .50, .30)), 0, k.bump(rel, 1.0, .0036), ior=1.45, coat=k.mul(k.lerp(pud, k.lerp(wet, .92, 1.0), 1.0), top_),      # chamfers drain: no mirror on them
-               
-                coat_r=k.lerp(stand, k.lerp(pud, k.lerp(ribbon, k.lerp(soaked, k.lerp(wet, k.lerp(off, .135, .085), .060), .034), .022), .020), .016), coat_n=cn, coat_ior=k.lerp(east, k.lerp(off, k.lerp(cl, 1.42, 1.36), 1.52), 1.90), spec=k.lerp(sheen_, k.lerp(off, .10, .30), .95)))      # through the film the stone itself mirrors next to nothing
+    out(k, bsdf(k, c, k.lerp(sheen_, k.lerp(agh, .74, .48), k.lerp(agh, .50, .30)), 0, k.bump(rel, 1.0, k.lerp(cl, .0036, .0056)), ior=1.45, coat=k.mul(k.lerp(pud, k.lerp(wet, .92, 1.0), 1.0), top_),      # chamfers drain: no mirror on them
+                coat_r=k.lerp(stand, k.lerp(pud, k.lerp(ribbon, k.lerp(soaked, k.lerp(wet, k.lerp(off, .135, .085), .060), .034), .022), .020), k.lerp(k.mul(east, apron), .016, .075)), coat_n=cn, coat_ior=k.lerp(east, k.lerp(off, k.lerp(cl, 1.42, 1.36), 1.52), 1.90), spec=k.lerp(sheen_, k.lerp(off, .10, .30), k.lerp(fore, .80, .45))))      # through the film the stone itself mirrors next to nothing
 
     # sand/grout bed under the pavers: black, always holding water
     m, k = new("paver_bed")
@@ -862,10 +947,10 @@ def build_ground():
     v = k.map(p, 1.9, (.37, .11, 0), (0, 0, .2))
     ag, agh = k.img(gr("Concrete049", "Diffuse"), v), k.img(gr("Concrete049"), v)
     n = k.noise(p, 4.6, 8, .70)
-    c = k.mix(k.step(k.noise(p, 30, 5, .66), .28, .72), (.172, .091, .0043), (.262, .145, .0073))
+    c = k.mix(k.step(k.noise(p, 30, 5, .66), .28, .72), (.205, .116, .0125), (.300, .178, .0230))
     c = k.tint(c, k.mix(grey(k, ag, .05, .34), (.78, .74, .68), (1.14, 1.13, 1.09)))
     c = k.tint(c, k.mix(tone, (.76, .72, .66), (1.14, 1.10, 1.0)))
-    pits = k.m("MAXIMUM", k.step(k.add(k.mul(k.noise(p, 72, 5, .74), .6), k.mul(agh, .4)), .465, .415), k.step(k.noise(p, 34, 7, .76), .390, .350))                   # sand blown out of the surface, soot in the holes
+    pits = k.m("MAXIMUM", k.step(k.add(k.mul(k.noise(p, 72, 5, .74), .6), k.mul(agh, .4)), .455, .410), k.step(k.noise(p, 34, 7, .76), .380, .345))                   # sand blown out of the surface, soot in the holes
     stud = k.step(k.xyz(k.obj())[2], .0008, .0038)            # the crowns are rubbed clean by soles and keep their colour; what is black gathers round their feet
     c = k.mix(k.mul(pits, k.lerp(stud, .52, .22)), c, (.026, .018, .010))
     c = k.tint(c, k.mix(stud, (.80, .77, .72), (1.16, 1.15, 1.12)))
@@ -875,15 +960,17 @@ def build_ground():
     tx, ty, _ = k.xyz(p)
     lowz = k.step(k.xyz(k.obj())[2], .0014, -.0006)          # water stands between the domes
     pool = k.mul(lowz, k.step(k.add(k.noise(p, 3.6, 5, .6), k.mul(k.step(tx, -.75, -1.45), .10)), .43, .52))
-    c = k.mix(k.mul(pool, .66), c, k.tint(c, (.24, .21, .16)))
+    c = k.mix(k.mul(pool, k.lerp(closeup(k), .66, .46)), c, k.tint(c, k.mix(closeup(k), (.24, .21, .16), (.40, .37, .31))))
     rel = k.sub(k.add(k.mul(agh, .45), k.mul(k.noise(p, 110, 4, .6), .28)), k.add(k.mul(pits, .55), k.mul(chip, 1.1)))
     film = k.add(k.mul(k.noise(p, 26, 2, .5, .5), 1.9), k.mul(k.noise(p, 84, 2, .45, .4), .62))      # rounded lenses of water: hard little glints, no frosting
     bead = k.mul(k.m("MAXIMUM", k.step(k.voro(p, 88), .34, .02), k.mul(k.step(k.voro(p, 180), .34, .02), .55)), k.mul(k.step(k.noise(p, 7.5, 4, .6), .40, .58), k.sub(1.0, pool)))
     cn = k.bump(k.add(k.lerp(pool, k.add(film, k.mul(rel, .20)), k.mul(film, .60)), k.mul(bead, 1.9)), 1.0, k.lerp(pool, .0017, .0010))
     cl = closeup(k)
+    foot_ = k.mul(k.step(k.xyz(k.obj())[2], .0030, .0002), k.step(k.noise(p, 6.0, 4, .6, .3), .44, .60))
+    damp_ = k.step(k.add(k.mul(k.noise(p, 3.1, 5, .62, .5), .75), k.mul(k.noise(p, 23, 3, .6), .25)), .545, .640)
     c = k.tint(c, k.mix(cl, (.62, .60, .57), (1, 1, 1)))      # from across the street a day of soles and tyres greys it
     cn = tilted(k, cn, facets(k, p, 190, 15), k.mul(k.mul(cl, k.sub(1.0, pool)), k.step(k.noise(p, 7.3, 4, .6), .40, .62, .0, .32)))
-    out(k, bsdf(k, c, k.lerp(agh, .66, .44), 0, k.bump(rel, .95, .0030), coat=k.m("MAXIMUM", cl, k.lerp(pool, .55, 1.0)), coat_r=k.lerp(pool, k.lerp(cl, k.lerp(k.noise(p, 9, 4), .10, .16), k.lerp(k.noise(p, 9, 4), .022, .060)), .020), coat_n=cn, coat_ior=k.lerp(cl, 1.333, 1.80), spec=.10))      # underfoot each dome carries its own hard little lamp
+    out(k, bsdf(k, c, k.lerp(agh, .74, .54), 0, k.bump(rel, .95, .0030), coat=k.m("MAXIMUM", k.lerp(pool, k.lerp(cl, .55, k.lerp(k.m("MAXIMUM", foot_, damp_), .10, .80)), 1.0), k.mul(cl, bead)), coat_r=k.lerp(pool, k.lerp(cl, k.lerp(k.noise(p, 9, 4), .10, .16), k.lerp(k.noise(p, 9, 4), .060, .150)), .024), coat_n=cn, coat_ior=k.lerp(cl, 1.333, 1.50), spec=k.lerp(cl, .10, .26)))      # dyed concrete, opaque and dull as soap: only the low spots and the feet of the domes hold a film, and a drop stands here and there
 
     # hazard-painted kerb: diagonal yellow/black, chipped to concrete ------------------
     for nm, haz in (("kerb_hazard", True), ("kerb", False)):
@@ -1008,31 +1095,35 @@ def build_arch():
         sv = k.map(p, (3.0, 3.0, .13))
         st = k.m("MAXIMUM", k.step(k.noise(sv, 2.2, 6, .62), .47, .74), k.mul(k.step(z, .95, .05), k.step(k.noise(p, 3, 5), .28, .55)))
         c = k.mix(k.mul(st, .36), c, (.034, .032, .018))
-        px_ = k.mul(k.lerp(side, x, y), 15.0); ci_ = k.m("FLOOR", px_)
+        pu_ = k.lerp(side, x, y); px_ = k.mul(k.lerp(.55, pu_, k.mul(k.m("ROUND", k.mul(pu_, 1 / .0225)), .0225)), 15.0); ci_ = k.m("FLOOR", px_)
         rn_ = k.xyz(k.n("ShaderNodeTexWhiteNoise", {"Vector": k.comb(ci_, 7.1, 0)}, noise_dimensions="3D").outputs[1])
         wob_ = k.mul(k.sub(k.noise(k.map(p, (2.2, 2.2, 5.5)), 1.0, 4), .5), .9)
         cen_ = k.m("ABSOLUTE", k.add(k.sub(k.m("FRACT", px_), .5), wob_))
-        for top_, ln_ in ((3.88, 1.9), (2.96, 1.5), (1.02, .85)):      # weeps start under the string course, the lintel line and the sills; each has its own length and dies in a bead
+        for top_, ln_ in ((3.88, 1.9), (2.96, 1.5), (1.24, 1.05)):      # weeps start under the string course, the lintel line and at the very drip of the sills; each has its own length, narrows on the way down and dies in a bead
             dn_ = k.sub(top_, z)
             reach_ = k.mul(k.pow(rn_[0], 1.7), ln_)
-            dr_ = k.mul(k.mul(k.step(dn_, 0.0, .04), k.step(dn_, k.add(reach_, .06), reach_)), k.step(cen_, k.lerp(k.step(dn_, 0.0, reach_), .40, .10), .02))
+            dr_ = k.mul(k.mul(k.step(dn_, 0.0, .04), k.step(dn_, k.add(reach_, .06), reach_)), k.step(cen_, k.lerp(k.step(dn_, 0.0, reach_), .46, .07), .02))
             c = k.mix(k.mul(k.mul(dr_, k.step(rn_[1], .34, .38)), .70), c, k.mix(rn_[2], (.010, .013, .006), (.030, .037, .012)))
         damp = k.step(k.add(z, k.mul(k.noise(k.map(p, (1, 1, .45)), 3.4, 7, .68), -1.25)), .16, -.26)      # rising damp and algae above the pavement
-        c = k.mix(k.mul(k.mul(k.mul(k.step(z, .52, .98), k.step(z, 1.035, 1.005)), k.step(k.noise(k.map(p, (1, 1, .22)), 5.5, 6, .68), .42, .66)), .26), c, (.016, .017, .010))      # soot and moss washed down from under the sill
+        c = k.mix(k.mul(k.mul(k.mul(k.step(z, .52, 1.18), k.step(z, 1.262, 1.232)), k.step(k.noise(k.map(p, (1, 1, .22)), 5.5, 6, .68), .42, .66)), .26), c, (.016, .017, .010))      # soot and moss washed down from under the sill
         c = k.mix(k.mul(damp, .38), c, k.mix(k.noise(p, 14, 4), (.016, .021, .010), (.050, .054, .028)))
         # moss and black slime where the wall never dries: a tidemark along the foot of it, long tongues down from the sills and behind the feet of the downpipes
         u_ = k.lerp(side, x, y)
         tongue = k.noise(k.map(k.comb(u_, z, 0), (7.5, .62, 1)), 1.0, 7, .70, .4)
         pipe_ = k.step(k.m("MINIMUM", k.m("ABSOLUTE", k.sub(x, 1.50)), k.m("ABSOLUTE", k.add(x, 2.225))), .42, .08)
-        wick_ = k.m("MAXIMUM", k.step(k.add(z, k.mul(k.sub(tongue, .5), -1.7)), .72, .10), k.m("MAXIMUM", k.mul(k.mul(k.step(tongue, .44, .58), k.step(z, .30, 1.00)), k.step(z, 1.05, 1.02)), k.mul(k.mul(pipe_, k.step(tongue, .38, .60)), k.step(z, 1.70, .35))))
+        wick_ = k.m("MAXIMUM", k.step(k.add(z, k.mul(k.sub(tongue, .5), -1.7)), .72, .10), k.m("MAXIMUM", k.mul(k.mul(k.step(tongue, .44, .58), k.step(z, .30, 1.20)), k.step(z, 1.265, 1.235)), k.mul(k.mul(pipe_, k.step(tongue, .38, .60)), k.step(z, 1.70, .35))))
         moss = k.mul(k.mul(wick_, k.sub(1.0, side)), k.step(k.add(k.mul(k.noise(p, 21, 6, .74), .7), k.mul(mort, .20)), .21, .37))
         c = k.mix(k.mul(moss, .59), c, k.mix(k.step(k.noise(p, 90, 4, .7), .40, .66), (.0085, .0105, .0050), (.050, .058, .016)))
+        # the last hand's breadths over the pavement: what every shoe, wheel and gutter has splashed up it for sixty years, near black at the bottom and torn along its upper edge, single splashes above that
+        rise_ = k.add(z, k.add(k.mul(k.sub(k.noise(k.map(k.comb(u_, z, 0), (1, .55, 1)), 6.5, 6, .70, .3), .5), -.62), k.mul(k.sub(k.noise(p, 34, 5, .72), .5), -.16)))
+        mud_ = k.m("MAXIMUM", k.step(rise_, .270, .085), k.mul(k.mul(k.step(voro2(k, k.comb(u_, z, 0), 24), .26, .12), k.m("GREATER_THAN", k.xyz(voro2(k, k.comb(u_, z, 0), 24, "Color"))[0], .55)), k.step(z, .52, .20)))
+        c = k.mix(k.mul(mud_, k.lerp(mort, .72, .84)), c, k.mix(k.step(k.noise(p, 60, 4, .7), .44, .66), (.0085, .0080, .0055), (.030, .029, .015)))
         c = k.mix(k.mul(k.step(k.noise(p, .8, 4), .45, .7), .45), c, k.tint(c, (.75, .62, .40)))
         if nm == "mosaic":                                    # between the door and the downpipes, over a man's waist, the lamp of #408 rakes the wall: sixty years of rain off the string course have drawn it with grey, upright and uneven. It ends short of the pipes
             bay_ = k.mul(k.mul(k.step(x, .10, .24), k.step(x, 1.35, 1.20)), k.mul(k.step(z, 1.20, 1.55), k.step(z, 3.60, 3.00)))
             wash_ = k.step(k.add(k.mul(k.noise(k.map(p, (7.0, 7.0, .34)), 1.5, 6, .66, .3), .78), k.mul(k.noise(p, 9, 5, .70), .22)), .43, .60)
             c = k.mix(k.mul(k.mul(bay_, k.lerp(wash_, .12, 1.0)), .68), c, k.tint(c, (.42, .41, .38)))
-            c = k.tint(c, (.78, .84, .80))                    # out in the rain the glaze is soaked: a deeper, colder emerald. The glaze only: the brick under the spalls (below) keeps its warmth, and so does the cheek of the porch
+            c = k.tint(c, (.690, .820, .840))                  # out in the rain the glaze is soaked: a deeper, colder emerald. The glaze only: the brick under the spalls (below) keeps its warmth, and so does the cheek of the porch
         ht = k.m("SUBTRACT", k.sub(1.0, k.mul(mort, .9)), k.mul(lost, .9))
         rough = k.lerp(k.m("MAXIMUM", mort, lost), k.lerp(rc[0], .08, .30), .75)
         if spots:
@@ -1042,17 +1133,28 @@ def build_arch():
                 dd = k.m("SQRT", k.add(k.pow(k.sub(x, sx), 2), k.pow(k.mul(k.sub(z, sz), 1.15), 2)))
                 q = k.step(k.add(dd, k.sub(wob, .16)), sr + .010, sr)
                 f = q if f is None else k.m("MAXIMUM", f, q)
+            cc_ = k.n("ShaderNodeVectorMath", {0: k.n("ShaderNodeVectorMath", {0: k.map(uvv, 1 / .0225)}, operation="FLOOR").outputs[0], 1: (.0225, .0225, 0), 2: (.01125, .01125, 0)}, operation="MULTIPLY_ADD").outputs[0]
+            tx_, tz_, _ = k.xyz(cc_)                          # round the hole the tiles have gone one by one: their empty beds, ragged pale mortar with the print of the tile in it, some of it down to the clay, here and there half a tile left
+            wt_, bed_ = k.add(k.mul(k.noise(cc_, 7, 5, .65), .30), k.mul(rv, .060)), None
+            for sx, sz, sr in spots:
+                dd = k.m("SQRT", k.add(k.pow(k.sub(tx_, sx), 2), k.pow(k.mul(k.sub(tz_, sz), 1.15), 2)))
+                q = k.m("LESS_THAN", k.add(dd, k.sub(wt_, .19)), sr + .034)
+                bed_ = q if bed_ is None else k.m("MAXIMUM", bed_, q)
+            snap_ = k.m("GREATER_THAN", k.add(k.mul(k.sub(x, tx_), k.sub(k.mul(rc[0], 2.0), 1.0)), k.mul(k.sub(z, tz_), k.sub(k.mul(rc[1], 2.0), 1.0))), .0012)      # where a tile broke across
+            bed_ = k.mul(bed_, k.sub(1.0, k.mul(k.m("GREATER_THAN", rc[2], .66), snap_)))
+            c = k.mix(bed_, c, k.mix(k.step(k.add(k.mul(k.noise(p, 85, 6, .74), .6), k.mul(k.noise(p, 26, 5, .7), .4)), .40, .60), (.062, .050, .036), (.250, .212, .154)))
+            rough = k.lerp(bed_, rough, .82); ht = k.lerp(bed_, ht, k.add(.10, k.mul(k.noise(p, 95, 5, .72), .85)))
             bv = k.comb(x, z, 0)
             bk = k.n("ShaderNodeTexBrick", {"Vector": bv, "Color1": (.100, .034, .022, 1), "Color2": (.318, .112, .062, 1), "Mortar": (.040, .034, .026, 1), "Scale": 1.0,
                      "Mortar Size": .006, "Mortar Smooth": .4, "Bias": 0, "Brick Width": .215, "Row Height": .072})
-            bc = k.tint(k.mix(k.step(k.noise(p, 11, 6, .7), .42, .72, 0, .55), bk.outputs[0], (.060, .042, .030)), k.mix(k.step(k.noise(p, 105, 6, .78), .34, .66), (.46, .44, .42), (1.60, 1.52, 1.44)))
+            bc = k.tint(k.mix(k.step(k.noise(p, 11, 6, .7), .42, .72, 0, .55), bk.outputs[0], (.060, .042, .030)), k.mix(k.step(k.noise(p, 105, 6, .78), .34, .66), (.36, .33, .33), (1.30, 1.18, 1.16)))
             c = k.mix(f, c, bc)
             rough = k.lerp(f, rough, .72)
             ht = k.lerp(f, k.add(ht, 1.2), k.sub(k.mul(k.noise(p, 40, 5), 1.3), k.mul(bk.outputs["Fac"], 1.1)))
         # every tile set by hand at its own slight angle, rain sheeting over the glaze: they catch the street one by one
         film, bd = runs(k, k.map(p, .9))
         set_ = k.n("ShaderNodeVectorMath", {0: cell[1], 1: (.20, .20, .20), 2: (-.10, -.10, -.10)}, operation="MULTIPLY_ADD").outputs[0]
-        gl_ = k.sub(1.0, k.m("MAXIMUM", mort, lost) if not spots else k.m("MAXIMUM", k.m("MAXIMUM", mort, lost), f))
+        gl_ = k.sub(1.0, k.m("MAXIMUM", mort, lost) if not spots else k.m("MAXIMUM", k.m("MAXIMUM", mort, lost), k.m("MAXIMUM", f, bed_)))
         cn = tilted(k, k.bump(k.add(k.add(k.mul(bd, 1.0), k.mul(ht, .55)), k.mul(k.noise(p, 150, 3, .6), .35)), .9, .0026), set_, gl_)
         out(k, bsdf(k, k.tint(c, k.mix(rc[1], (.93 * pale,) * 3, (1.07 * pale,) * 3)), rough, 0, k.bump(k.add(ht, k.mul(k.noise(p, 210, 4, .7), .22)), .9, .0016), coat=k.mul(gl_, k.lerp(k.m("MAXIMUM", k.mul(k.m("MAXIMUM", film, st), .6), moss), 1.0, .85)), coat_r=k.lerp(rc[0], .030, .075), coat_n=cn, coat_ior=1.6))
 
@@ -1076,12 +1178,12 @@ def build_arch():
     rust("steel_rust", (.088, .037, .020), (.024, .017, .013), .56)
     rust("steel_dark", (.10, .045, .025), (.016, .013, .012), .42, .35)
     rust("steel_case", (.030, .0165, .0105), (.0135, .0120, .0112), .40, .34)
-    door_paint("door_green", (.061, .1549, .0842), (0, .125, .905, 1.03), (0, .24, .92, 1.16, 2.10, 2.26), .614, head=.328, packed=.2, crisp=.0042, edge_wear=.5, brush=(.46, 1.48), soil=(.32, .33), primer=.010)
+    door_paint("door_green", (.0435, .1105, .0600), (0, .125, .905, 1.03), (0, .24, .92, 1.16, 2.10, 2.26), .614, head=.328, packed=.2, crisp=.0042, edge_wear=.5, brush=(.46, 1.48), soil=(.32, .33), primer=.010, clump=.85)
     door_paint("door_green_p", (.0195, .0600, .0375), (0, .125, .755, .88), (0, .24, .92, 1.16, 2.10, 2.26), .580)      # the street-side leaf has had more weather
     door_paint("door_green_b", (.0165, .0510, .0315), (0, .055, .340, .395), (0, .20, .88, 1.08, 2.17, 2.29), .640)
     paint_chip("frame_green", (.0150, .048, .031), (.20, .14, .08), (.10, .04, .02), chips=.585, scale=5.5, edge_wear=.35)
     paint_chip("rail_black", (.012, .012, .012), (.14, .052, .022), (.20, .080, .03), .54, .22, 9)
-    paint_chip("pipe_cream", (.33, .27, .185), (.15, .062, .025), (.10, .038, .016), .565, .45, 6)
+    paint_chip("pipe_cream", (.33, .27, .185), (.15, .062, .025), (.10, .038, .016), .565, .45, 6, sockets=(.35, 1.55))
     paint_chip("pipe_grey", (.16, .14, .115), (.13, .055, .024), (.09, .035, .015), .55, .45, 6)
     paint_chip("metal_box", (.20, .165, .115), (.12, .06, .03), (.09, .036, .016), .595, .34, 7)
     paint_chip("mail_brown", (.105, .078, .048), (.17, .10, .05), (.07, .03, .015), .60, .34, 7)
@@ -1112,9 +1214,27 @@ def build_arch():
     foot_ = k.step(k.add(z, k.mul(k.sub(k.noise(k.map(p, (1, 1, .5)), 5.5, 6, .68), .5), -.55)), .74, .34)      # and all of them towards the pavement, where the wall draws the wet up: near black there, a little green
     c = k.mix(k.mul(soak_, .48), c, k.tint(c, (.46, .45, .45)))
     c = k.mix(k.mul(foot_, .62), c, k.tint(c, (.40, .43, .42)))
-    hb = k.add(k.add(k.mul(crag, .62), k.mul(k.noise(p, 95, 5, .74), .42)), k.add(k.mul(k.img(ph("brick_wall_04", "Displacement"), bw), .5), k.mul(g4, .55)))
-    out(k, bsdf(k, c, k.lerp(k.m("MAXIMUM", soak_, foot_), .80, .46), 0, k.bump(hb, 1.0, .0060), coat=k.mul(k.m("MAXIMUM", soak_, foot_), .62), coat_r=.15, coat_n=k.bump(k.add(hb, k.mul(k.noise(p, 70, 3), .4)), .8, .0030)), disp=bounded(k, hb, .75, 1.75, .00075))
+    high_ = k.step(k.add(z, k.mul(k.sub(k.noise(p, 7, 4, .6), .5), .16)), .60, .76)      # the upper courses, that the lamps find first: as wet as the rest, a damp maroon and no bright orange
+    c = k.tint(c, k.mix(high_, (1, 1, 1), (.70, .64, .70)))
+    hb = k.add(k.add(k.mul(crag, .62), k.mul(k.noise(p, 95, 5, .74), .62)), k.add(k.mul(k.img(ph("brick_wall_04", "Displacement"), bw), .5), k.mul(g4, .55)))
+    out(k, bsdf(k, c, k.lerp(k.m("MAXIMUM", soak_, foot_), .80, .46), 0, k.bump(hb, 1.0, .0074), coat=k.mul(k.m("MAXIMUM", soak_, foot_), .62), coat_r=.15, coat_n=k.bump(k.add(hb, k.mul(k.noise(p, 70, 3), .4)), .8, .0030)), disp=bounded(k, hb, .75, 1.75, .00075))
     simple("brass", (.52, .34, .12), .32, 1.0, .55, 22, .3)
+    # the wall lamps of #408: lacquered brass gone to old bronze-brown since it was last polished, darker still in every hollow, rubbed back to metal along the rolled rims; satin, so that the lamp lies on it broad and brown and not as a yellow stripe on black
+    m, k = new("brass_sconce")
+    p = k.obj()
+    pt = k.n("ShaderNodeNewGeometry").outputs["Pointiness"]
+    deep, high = k.step(pt, .492, .455), k.mul(k.step(pt, .512, .560), k.step(k.noise(p, 34, 5, .7), .30, .56))
+    tarn = k.step(k.add(k.mul(k.noise(p, 17, 6, .72), .66), k.mul(k.noise(p, 85, 4, .7), .34)), .40, .62)
+    c = k.mix(tarn, (.290, .158, .053), (.142, .073, .026))
+    c = k.mix(k.mul(deep, .70), c, (.048, .024, .010)); c = k.mix(k.mul(high, .55), c, (.520, .315, .115))
+    out(k, bsdf(k, c, k.lerp(high, k.lerp(tarn, .38, .50), .32), k.lerp(k.m("MAXIMUM", tarn, deep), 1.0, .86), k.bump(k.add(k.mul(k.noise(p, 60, 5, .7), .6), k.mul(k.noise(p, 230, 3, .6), .25)), .55, .0007)))
+    # the feet of the two table lamps: turned brass that is still gone over with a cloth
+    m, k = new("brass_lamp")
+    p = k.obj()
+    pt = k.n("ShaderNodeNewGeometry").outputs["Pointiness"]
+    deep, tarn = k.step(pt, .490, .445), k.step(k.add(k.mul(k.noise(p, 15, 6, .7), .7), k.mul(k.noise(p, 70, 4, .7), .3)), .48, .70)
+    c = k.mix(k.mul(tarn, .45), (.700, .440, .155), (.400, .225, .078)); c = k.mix(k.mul(deep, .75), c, (.150, .078, .028))
+    out(k, bsdf(k, c, k.lerp(tarn, .27, .40), 1.0, k.bump(k.noise(p, 120, 4, .6), .25, .0004)))
     glass("glass_post", (.80, .86, .84), .05, 0, .25)
     simple("rivet", (.11, .085, .070), .40, .75, .5, 40, .4, .3)
     simple("brass_dull", (.58, .36, .12), .38, .35, .45, 22, .3)
@@ -1124,9 +1244,9 @@ def build_arch():
     leaf = k.step(z, .16, .24)                                # on the door (the numbers have their own axes, no taller than this): the plate every hand has greased is dimmer than the figures one reads from the street
     brush = k.noise(k.map(p, (9, 9, 420)), 1.0, 4, .72)
     tarn = k.step(k.add(k.add(k.mul(k.noise(p, 26, 6, .74), .62), k.mul(k.noise(p, 95, 4, .7), .26)), k.mul(leaf, .10)), .40, .62)
-    c = k.mix(k.lerp(leaf, .10, .52), (.80, .50, .165), (.300, .182, .066))
+    c = k.mix(k.lerp(leaf, .72, .52), (.80, .50, .165), k.mix(leaf, (.205, .118, .042), (.300, .182, .066)))      # the figures have gone to old bronze under their lamp
     c = k.tint(c, k.mix(k.step(brush, .34, .66), (.78, .77, .74), (1.20, 1.18, 1.14)))
-    c = k.mix(k.mul(tarn, k.lerp(leaf, .42, .74)), c, k.mix(k.step(k.noise(p, 13, 5, .7), .42, .62), (.092, .054, .022), (.082, .074, .038)))
+    c = k.mix(k.mul(tarn, k.lerp(leaf, .70, .74)), c, k.mix(k.step(k.noise(p, 13, 5, .7), .42, .62), (.092, .054, .022), (.082, .074, .038)))
     out(k, bsdf(k, c, k.lerp(tarn, k.lerp(brush, .26, .40), .62), k.lerp(tarn, k.lerp(leaf, .60, .90), .55), k.bump(k.add(k.mul(brush, .55), k.mul(k.noise(p, 70, 5, .7), .6)), .55, k.lerp(leaf, .0011, .00028))))      # the plate is pressed sheet, smooth under its tarnish; only the cast figures have a skin
     simple("chrome", (.66, .66, .66), .10, 1.0, .12, 12); simple("chrome_dull", (.52, .51, .50), .18, 1.0, .25, 10); simple("chrome_satin", (.86, .84, .80), .36, .55, .15, 12)
     simple("alu", (.42, .41, .39), .34, 1.0, .35, 9, .15)
@@ -1145,37 +1265,42 @@ def build_arch():
     w = run                                                   # only the film the runs leave: the drops themselves are real (core/water.py)
     ent = k.sub(1.0, k.n("ShaderNodeNewGeometry").outputs["Backfacing"])
     fr = k.mul(k.mul(k.n("ShaderNodeFresnel", {"IOR": 1.5}).outputs[0], ent), .10)
-    b = k.n("ShaderNodeMixShader", {0: k.add(.010, k.mul(w, .11)), 1: k.n("ShaderNodeBsdfPrincipled", {"Base Color": k.mix(w, (.95, .96, .94), (.80, .82, .82)), "Roughness": k.mul(w, .10), "IOR": 1.08, "Transmission Weight": 1.0, "Thin Wall": True}), 2: k.n("ShaderNodeBsdfTranslucent", {"Color": (.92, .93, .92, 1)})})
+    n = k.bump(k.add(run, k.mul(k.noise(k.map(p, (40, 40, 1.1)), 1.0, 3, .6), .35)), .8, .0011)      # what runs down is a lens too: a sign behind it is drawn out into upright threads
+    b = k.n("ShaderNodeMixShader", {0: k.add(.010, k.mul(w, .11)), 1: k.n("ShaderNodeBsdfPrincipled", {"Base Color": k.mix(w, (.95, .96, .94), (.80, .82, .82)), "Roughness": k.mul(w, .10), "IOR": 1.08, "Transmission Weight": 1.0, "Thin Wall": True, "Normal": n}), 2: k.n("ShaderNodeBsdfTranslucent", {"Color": (.92, .93, .92, 1)})})
     out(k, k.n("ShaderNodeMixShader", {0: fr, 1: b, 2: k.n("ShaderNodeBsdfAnisotropic", {"Color": (1, 1, 1, 1), "Roughness": .03})}))
     # cathedral glass, hammered on one side with a faint rolled diamond: every pebble is a small lens on the street
     m, k = new("door_glass")                                 # hammered safety glass: tall soft pebbles, lit through by whatever really burns across the wet street: the roast-meat box, the pawnbroker's coin and his bat
     p = k.obj()
     x, _, z = k.xyz(p)
     peb = k.add(k.mul(k.voro(k.map(p, (1, .2, .58)), 62, feature="SMOOTH_F1", rand=1.0), 1.0), k.mul(k.voro(k.map(p, (1, .2, .56), (0, 0, 0), (.3, .1, .2)), 170, feature="SMOOTH_F1", rand=1.0), .26))
-    # seen along the pane (the open leaf of i04, 53 to 72 degrees off its normal) every pebble turns light back inside the glass at its far face, and a sign comes through as doubled flakes. There the relief sinks and the
+    # seen along the pane (the open leaf of i04, 53 to 72 degrees off its normal) every pebble turns light back inside the glass at its far face, and a sign comes through as doubled flakes. There the
     # blast coarsens, with the fourth power of the facing ratio: under a millionth at the 10 degrees i02 and i03 look at it from. Inside the slab the angle is taken back out through Snell, so both faces agree
     cos_ = k.sub(1.0, k.n("ShaderNodeLayerWeight", {"Blend": .5}).outputs["Facing"])
     cos_ = k.lerp(k.n("ShaderNodeNewGeometry").outputs["Backfacing"], cos_, k.m("SQRT", k.m("MAXIMUM", k.sub(1.0, k.mul(k.sub(1.0, k.mul(cos_, cos_)), 1.40 ** 2)), 0.0)))
     graze = k.m("MINIMUM", k.mul(k.pow(k.sub(1.0, cos_), 4.0), 4.0), 1.0)
-    n = k.bump(k.add(k.mul(peb, -1.0), k.mul(k.noise(k.map(p, (1, 1, .7)), 260, 3), .060)), 1.0, k.lerp(graze, .0024, .0008))      # small seeds between the pebbles: each lens throws its own small picture of a sign, and those are the glints. Fewer seeds or a smoother face and they turn to foil (i03 fine, 22 at most), more and they melt into one ball of light
+    rope_ = k.mul(k.step(k.m("ABSOLUTE", k.sub(k.noise(k.map(p, (31, 1, .85)), 1.0, 3, .58, .35), .5)), .040, .004), k.step(k.noise(k.map(p, (5, 1, 1.5)), 1.0, 3), .40, .56))      # rain running down the street side: a dozen crooked threads, each a tall thin lens
+    n = k.bump(k.add(k.add(k.mul(peb, -1.0), k.mul(rope_, k.lerp(graze, .42, .26))), k.mul(k.noise(k.map(p, (1, 1, .7)), 260, 3), .060)), 1.0, k.lerp(graze, .0025, .0019))      # small seeds between the pebbles: each lens throws its own small picture of a sign, and those are the glints. Fewer seeds or a smoother face and they turn to foil (i03 fine, 22 at most), more and they melt into one ball of light
     grime = k.step(k.noise(k.map(p, (1, 1, .5)), 7, 7, .7), .46, .74)
-    dye = k.mix(k.mul(grime, .5), k.mix(graze, (.78, .80, .77), (.74, .81, .83)), k.mix(graze, (.42, .39, .33), (.44, .46, .47)))      # sixty years of soot on the street side: grey glass, so a lit sign box is a glow and not a hole burnt in the door
+    dye = k.mix(k.mul(grime, .5), k.mix(graze, (.90, .92, .885), (.76, .83, .85)), k.mix(graze, (.42, .39, .33), (.44, .46, .47)))      # sixty years of soot on the street side: grey glass, so a lit sign box is a glow and not a hole burnt in the door
     ro = k.lerp(graze, k.lerp(k.noise(p, 14, 3), .052, .080), .14)                # sand-blasted on the street side: a lamp behind it blooms, it does not break into needles
     slab = k.n("ShaderNodeBsdfPrincipled", {"Base Color": dye, "Roughness": ro, "IOR": 1.40, "Transmission Weight": 1.0, "Specular Tint": (.10, .10, .10, 1), "Normal": n})      # no dispersion: a pane this thin parts no colours the eye could see, and every scale above zero makes the sampler pick one primary a ray, which comes back as magenta, cyan and yellow confetti
     along = k.n("ShaderNodeVectorTransform", {0: (1, 0, 0)}, vector_type="VECTOR", convert_from="OBJECT", convert_to="WORLD").outputs[0]
     drawn = k.n("ShaderNodeBsdfGlass", {"Color": dye, "Roughness": .16, "Anisotropy": .84, "Tangent": along, "IOR": 1.34, "Normal": n})      # rolled glass smears light along the roll: upright streaks
-    frost = k.n("ShaderNodeMixShader", {0: .35, 1: k.n("ShaderNodeBsdfTranslucent", {"Color": k.mix(graze, (.86, .74, .60), (.62, .74, .84)), "Normal": n}), 2: k.n("ShaderNodeBsdfDiffuse", {"Color": k.mix(graze, (.62, .54, .44), (.40, .52, .62)), "Normal": n})})
-    out(k, k.n("ShaderNodeMixShader", {0: k.m("MAXIMUM", k.add(k.lerp(grime, .02, .036), k.step(z, 1.7, 1.35, .0, .018)), k.mul(graze, k.lerp(grime, .33, .24))), 1: k.n("ShaderNodeMixShader", {0: .20, 1: slab, 2: drawn}), 2: frost}))      # the less it glows of itself, the deeper its corners and the clearer the wire in them. Only its lower half, where the street throws its splash and nothing burns behind it, is a shade milkier: any more and i02 loses the black between its lamps. Along the pane (i04) the eye meets the whole depth of the blasting at once: there it is frosted glass, pale and a little cold, and not a brown sheet
+    frost = k.n("ShaderNodeMixShader", {0: .35, 1: k.n("ShaderNodeBsdfTranslucent", {"Color": k.mix(graze, (.86, .74, .60), (.76, .88, .90)), "Normal": n}), 2: k.n("ShaderNodeBsdfDiffuse", {"Color": k.mix(graze, (.62, .54, .44), (.66, .80, .80)), "Normal": n})})
+    out(k, k.n("ShaderNodeMixShader", {0: k.m("MAXIMUM", k.add(k.lerp(grime, .012, .024), k.step(z, 1.7, 1.35, .0, .012)), k.mul(graze, k.lerp(grime, .48, .34))), 1: k.n("ShaderNodeMixShader", {0: .12, 1: slab, 2: drawn}), 2: frost}))      # the less it glows of itself, the deeper its corners and the clearer the wire in them. Only its lower half, where the street throws its splash and nothing burns behind it, is a shade milkier: any more and i02 loses the black between its lamps. Along the pane (i04) the eye meets the whole depth of the blasting at once: there it is frosted glass, pale and a little cold, and not a brown sheet
     simple("wire_steel", (.60, .575, .54), .32, .72, .06, 60, .2)      # the wire itself is real (modules/home.py): a millimetre and a half of galvanising gone grey, so both diagonals of the net take the hall lamp alike, neither flares, and it is just paler than the dark of the pane
     glass("win_clear", (.92, .93, .90), .02, 0, .02, refl=.6)
+
+
+FACE = dict(gain=.70, fall=(.0095, .125), rain=1.0, run=(1.42, .42), blot=(.66, 1.30), body=.94)           # faces of the floating letters: three eighths of a stop under the rest, so that the glass round them stands out
 
 
 def build_lights_mats():
     simple("silicone", (.012, .012, .013), .34, 0, .3, 40, .15); simple("porcelain_knob", (.62, .58, .50), .16, 0, .4, 40, coat=.8, coat_r=.06); simple("ht_cable", (.050, .012, .010), .40, 0, .35, 60)
     # a real drop of water: it bends whatever burns behind it. On paint there is nothing behind it but the paint, so what one sees is the light it throws back
-    for nm, more in (("rain_bead", .42), ("rain_on_glass", .05)):
+    for nm, more in (("rain_bead", .42), ("rain_on_glass", 0.0)):      # on the window a drop is only a lens: any gloss of its own and the lamps of the room lie in every one of them, a pane full of dots
         m, k = new(nm)
-        fr = k.m("ADD", k.n("ShaderNodeFresnel", {"IOR": 1.333}).outputs[0], k.mul(more, k.step(k.n("ShaderNodeLayerWeight", {"Blend": .5}).outputs["Facing"], .10, .75)), clamp=True)
+        fr = k.m("ADD", k.n("ShaderNodeFresnel", {"IOR": 1.333}).outputs[0], k.mul(more, k.step(k.n("ShaderNodeLayerWeight", {"Blend": .5}).outputs["Facing"], .10, .75)), clamp=True) if more else k.mul(k.n("ShaderNodeFresnel", {"IOR": 1.333}).outputs[0], .55)
         out(k, k.n("ShaderNodeMixShader", {0: fr, 1: k.n("ShaderNodeBsdfRefraction", {"Color": (.98, .98, .98, 1), "Roughness": .0, "IOR": 1.333}), 2: k.n("ShaderNodeBsdfAnisotropic", {"Color": (1, 1, 1, 1), "Roughness": .02})}))
     m, k = new("rain_glint")                                # the same drop standing on a car. What it mirrors of a lamp is a point a hundredth of its own width, which no sampling finds: it is painted near the crown of the dome instead, a few drops very bright, most hardly at all
     fr = k.m("ADD", k.n("ShaderNodeFresnel", {"IOR": 1.333}).outputs[0], k.mul(.42, k.step(k.n("ShaderNodeLayerWeight", {"Blend": .5}).outputs["Facing"], .10, .75)), clamp=True)
@@ -1184,7 +1309,7 @@ def build_lights_mats():
     at_ = k.n("ShaderNodeVectorMath", {0: k.obj(), 1: k.comb(k.m("MULTIPLY_ADD", k.m("FRACT", k.mul(who, 17.0)), .6, -.3), k.m("MULTIPLY_ADD", k.m("FRACT", k.mul(who, 53.0)), .6, -.3), .93)}, operation="DISTANCE").outputs["Value"]
     out(k, k.n("ShaderNodeAddShader", {0: drop, 1: k.n("ShaderNodeEmission", {"Color": k.mix(k.m("FRACT", k.mul(who, 91.0)), (1, .74, .50), (.90, .95, 1)), "Strength": k.mul(k.step(at_, .44, .24), k.mul(k.pow(k.m("FRACT", k.mul(who, 7.0)), 3.0), 1.35))})}))
     m.cycles.emission_sampling = "NONE"
-    simple("board_paint", (.040, .010, .009), .30, 0, .5, 9, .3, .25)
+    simple("board_paint", (.040, .010, .009), .30, 0, .5, 9, .3, .25); simple("pawn_board", (.026, .0064, .0058), .80, 0, .5, 9, .3, spec=.03)      # the second for the ring at the mouth of the alley: gone quite matt, or it is a mirror for the lamp that hangs in there before it and the letter drowns
     m, k = new("gold_leaf")                                 # beaten gilt sheet: every hammer facet a small mirror, soot in the hollows, brass where it is rubbed
     p = k.obj()
     pt = k.n("ShaderNodeNewGeometry").outputs["Pointiness"]
@@ -1199,13 +1324,17 @@ def build_lights_mats():
     # the big coin over the lane (it is modelled round its own middle; the cafe's dragon stands metres from its origin) has a red bat burning a hand above it. Tilt the leaf too far and it soaks up nothing but
     # that: one flat orange. Beaten shallower and polished harder it mirrors the glass only where the glass is, and between the tubes one sees old gold. It gives no light of its own: what rakes it is its lamp (core/rig.py pawn_spot)
     big_ = k.step(k.n("ShaderNodeVectorMath", {0: p}, operation="LENGTH").outputs["Value"], 1.6, 1.2)
-    c = k.mix(k.mul(big_, .80), c, k.tint(c, (.9, .93, .76)))
+    c = k.mix(k.mul(big_, .80), c, k.tint(c, (1.0, .92, .66)))
     by = k.xyz(p)[1]
-    c = k.mix(k.mul(big_, k.mul(k.step(by, -.12, .06), k.step(by, .62, .46))), c, k.tint(c, (.82, .84, .68)))      # under the wings, where forty years of hot glass have cooked the lacquer: the leaf has gone to old bronze there and throws back less of the red
+    lee_ = k.mul(big_, k.mul(k.step(by, -.30, .02), k.step(by, .66, .50)))
+    c = k.mix(lee_, c, k.tint(c, (.74, .82, .64)))      # under the wings, where forty years of hot glass have cooked the lacquer: the leaf has gone to old bronze there, dull and even, and throws back less of the red
     c = k.mix(k.mul(k.mul(g, big_), .45), c, k.tint(c, (.46, .40, .34)))      # sixty years in the hollows of it
-    face_ = k.mul(big_, k.mul(k.voro(p, 27, rand=.9), -.20))      # the planishing hammer: shallow flats two fingers wide that meet in an edge
-    base_n = k.bump(k.add(k.add(h, face_), k.mul(k.voro(p, 46, feature="SMOOTH_F1"), .10)), 1.0, k.lerp(big_, .060, .026))
-    out(k, bsdf(k, c, k.lerp(k.m("MAXIMUM", g, deep), k.lerp(big_, .15, .10), k.lerp(big_, .40, .25)), k.lerp(big_, .92, .89), base_n, coat=k.lerp(dr, .25, 1.0), coat_r=k.lerp(dr, .12, .03), coat_n=k.bump(dr, .9, .003), emit=k.tint(c, k.mix(big_, (1, .84, .50), (1, .73, .34))), estr=k.lerp(big_, k.lerp(deep, k.lerp(high, .006, .014), .001), k.lerp(deep, k.lerp(high, .008, .018), .002))))
+    face_ = k.mul(big_, k.mul(k.voro(p, 20, rand=.9), -.24))      # the planishing hammer: flats two fingers wide, 50 mm from one to the next, that meet in an edge
+    base_n = k.bump(k.add(k.add(h, face_), k.mul(k.voro(p, 46, feature="SMOOTH_F1"), .10)), 1.0, k.lerp(big_, .060, k.lerp(lee_, .030, .012)))
+    blow = k.voro(p, 20, "Color", rand=.9); b0, b1, b2 = k.xyz(blow)
+    base_n = tilted(k, base_n, k.comb(k.mul(k.sub(b0, .5), .17), 0.0, k.mul(k.sub(b1, .5), .17)), k.mul(big_, k.sub(1.0, lee_)))      # no two blows fell alike: each flat leans its own way and mirrors its own piece of the street, one flashes and its neighbour is dark
+    crest = k.mul(big_, k.step(k.voro(p, 20, rand=.9), .34, .10))
+    out(k, bsdf(k, c, k.lerp(k.m("MAXIMUM", g, deep), k.lerp(big_, .15, k.lerp(lee_, k.lerp(crest, k.lerp(b2, .11, .24), .085), .40)), k.lerp(big_, .40, .27)), k.lerp(big_, .92, .93), base_n, coat=k.lerp(dr, .25, 1.0), coat_r=k.lerp(dr, .12, .03), coat_n=k.bump(dr, .9, .003), emit=k.tint(c, k.mix(big_, (1, .84, .50), (1, .73, .34))), estr=k.lerp(big_, k.lerp(deep, k.lerp(high, .006, .014), .001), k.lerp(deep, k.lerp(high, .008, .018), .002))))
     m, k = new("bat_red")                                   # the bat: red-flashed glass over its own tubes, ribbed like a wing
     p = k.obj()
     x, y, _ = k.xyz(p)
@@ -1223,7 +1352,7 @@ def build_lights_mats():
     emit("tube_warm", (1, .80, .50), 14); emit("lamp_diffuser", (1, .84, .60), 1.9)
     # glass tubing: a hot, paler column of gas inside a jacket that saturates towards its edge and still mirrors the street
     for nm, core, rim, hi, lo, dirt in (("neon_red", (1, .0540, .0220), (1, .0062, .0035), 48.0, 23.0, .52),      # incandescent coral-red core, crimson ruby jacket (measured at f906 in checks/report.py)
-                                        ("neon_green", (.28, 1, .46), (.004, 1, .090), 8.8, 1.2, .80), ("neon_gold", (1, .64, .22), (1, .34, .038), 38.0, 19.0, .48),
+                                        ("neon_green", (.28, 1, .46), (.004, 1, .090), 8.8, 1.2, .80), ("neon_gold", (1, .64, .22), (1, .34, .038), 38.0, 19.0, .48), ("neon_gold_dim", (1, .50, .115), (1, .33, .034), 6.4, 3.2, .60),      # and turned down, for the small double ring at the mouth of the alley
                                         ("neon_bat", (1, .048, .026), (1, .0105, .0055), 7.5, 3.5, .45), ("neon_coin", (1, .55, .16), (1, .34, .040), 3.0, 1.15, .75),
                                         ("neon_green_gourd", (.12, 1, .30), (.004, 1, .07), 5.2, 1.0, .75),      # the pawnbroker's gourd has its own green: the border of the big seafood sign is not to be touched
                                         ("neon_green_english", (.095, 1, .235), (.004, 1, .085), 5.0, 1.35, .55)):      # and so has JENEY LOBSTER SEAFOOD under its red line: letters a hand high, deeper and less hot than the border, or their strokes would run together
@@ -1248,12 +1377,17 @@ def build_lights_mats():
     # (core/art.py, alpha of its artwork); the face falls off with it like light from a line h behind the acrylic, so broad strokes go dark in the middle
     HUE = {"red": ((1, .0165, .0090), (.24, .008, .006)), "green": ((.012, 1, .10), (.006, .20, .05)), "gold": ((1, .36, .035), (.34, .16, .03)), "white": ((1, .80, .55), (.5, .45, .36))}
     GAIN = {"red": 1.12, "green": 1.1, "gold": .75, "white": 1.0}      # the glass has to outshine what it lights
-    def acrylic(k, col, body, e, st):
+    def acrylic(k, col, body, e, st, rain=0.0):
         p = k.obj()
         q = k.map(p, (1, 1, 0))
         tired = k.mul(k.lerp(k.noise(p, 3.4, 4), .74, 1.14), k.lerp(k.noise(q, 38, 4, .7), .88, 1.06))
         soot = k.mul(k.step(k.noise(k.map(p, (26, 2.0, 1)), 1.0, 5, .66), .50, .72), .45)
         drops = k.m("MAXIMUM", k.mul(k.step(k.voro(q, 74), .30, .08), k.step(k.noise(q, 7, 4), .40, .56)), k.mul(k.step(k.voro(q, 150), .28, .08), .6))
+        if rain:                                              # the face of the look-up's letters, close enough to read: forty years of rain have washed it in streaks, and it is mottled where water stands in it
+            run_ = k.step(k.add(k.mul(k.noise(k.map(p, (30, 1.5, 1)), 1.0, 6, .68), .68), k.mul(k.noise(k.map(p, (9, 4.5, 1)), 1.0, 5, .66), .32)), .40, .60)
+            blot = k.step(k.noise(p, 15, 6, .70), .36, .64)
+            worn = k.mul(k.lerp(run_, *FACE["run"]), k.lerp(blot, *FACE["blot"]))
+            tired, body = k.mul(tired, worn), k.tint(body, k.comb(*(k.mul(worn, FACE["body"]),) * 3))      # most of what one sees of a face is the light of its own tube on it
         out(k, bsdf(k, body, k.lerp(soot, .20, .5), coat=.9, coat_r=.05, coat_n=k.bump(drops, .9, .0026), emit=col, estr=k.mul(k.mul(k.mul(tired, k.sub(1.0, soot)), e), st)))
     for nm, s_ in SIGNS.items():
         hues = {r_["neon"] for r_ in s_["rows"] if r_["neon"]}
@@ -1262,10 +1396,10 @@ def build_lights_mats():
             im = tex("sign_" + nm); im.alpha_mode = "CHANNEL_PACKED"
             _, near_ = k.img(im, k.uv(), alpha=True)
             d_ = k.mul(k.sub(1.0, near_), TUBE_D)
-            h_, far_ = (.011, .20) if nm == "kamwah05" else (.010, .14)      # the cafe's gold sign keeps its full face: its mirror image is half the light on the carriageway at f1150
+            h_, far_ = (.011, .20) if nm == "kamwah05" else FACE["fall"] if nm in FLOATS else (.010, .14)      # the cafe's gold sign keeps its full face: its mirror image is half the light on the carriageway at f1150
             fall = k.add(far_, k.mul(1 - far_, k.m("DIVIDE", h_ * h_, k.add(h_ * h_, k.mul(d_, d_)))))
             hue = sorted(hues)[0]
-            acrylic(k, *HUE[hue], fall, 2.6 * GAIN[hue] * (.55 if nm == "clock05" else 1.0))      # broad strokes: at full strength the clockmaker's letters drown their own outline
+            acrylic(k, *HUE[hue], fall, 2.6 * GAIN[hue] * (.55 if nm == "clock05" else FACE["gain"] if nm in FLOATS else 1.0), FACE["rain"] if nm in FLOATS else 0.0)      # broad strokes: at full strength the clockmaker's letters drown their own outline
     for hue in HUE:
         m, k = new(f"letter_{hue}_side")
         acrylic(k, *HUE[hue], k.lerp(k.step(k.xyz(k.uv())[1], .0, .050), .10, .42), 2.6 * GAIN[hue])
@@ -1378,7 +1512,8 @@ def build_signs():
     for s, e in LIT.items():
         sign_lit("sg_" + s, s, e, (1, .97, .90) if s == "wingon" else (1, .90, .75) if s in ("bank_v", "mingwah_l", "ice_l") else (1, .70, .35) if s in CANYON else (1, .86, .62))
     for s, (e, col) in NEON.items():
-        sign_board("sg_" + s, s, e, col, sub_green=s == "seafood", **({"mingwah": dict(dry=.20, drops=.028), "seafood": dict(dry=.10, drops=.025, aura=1.70)}.get(s, {})))      # Ming Wah hangs under its own lintel, out of most of the rain
+        sign_board("sg_" + s, s, e, col, sub_green=s == "seafood", **({"mingwah": dict(dry=.20, drops=.028), "seafood": dict(dry=.10, drops=.025, floats=FLOATS["seafood"])}.get(s, {})))      # Ming Wah hangs under its own lintel, out of most of the rain
+    gourd_enamel()
     cast_plate("sg_dsd", "dsd")
     from .signs_data import CARDS, CARD_ROWS, CARD_SHEET
     m, k = new("sg_cards")                                    # one sheet for all that is only printed: plates, transfers, box labels (core/signs_data.py CARDS)
@@ -1414,19 +1549,19 @@ def build_vehicles():
         b = bsdf(k, (.66, .65, .62), .09, 1.0, k.bump(fa, .6, .0024))
         out(k, k.n("ShaderNodeAddShader", {0: k.n("ShaderNodeEmission", {"Color": k.mix(k.m("EXPONENT", k.mul(r2, -3.0)), edge, tone), "Strength": st}), 1: b}))
     well("bowl_chrome", .10, .14, .05)
-    for nm, base, hot, sp in (("tail_bowl", .16, 55.0, 7.0), ("tail_bowl_dim", .12, 13.0, 4.6), ("tail_bowl_off", .05, .22, 2.0)):      # square well: a bulb's hot spot low in it, falling away to dark walls, chopped up by the facets
+    for nm, base, hot, sp in (("tail_bowl", .10, 78.0, 10.6), ("tail_bowl_dim", .06, 18.6, 7.0), ("tail_bowl_off", .05, .22, 2.0)):      # square well: a bulb's hot spot low in it, falling away to dark walls, chopped up by the facets
         m, k = new(nm)
         u, v, _ = k.xyz(k.uv())
         r2 = k.add(k.pow(k.m("ABSOLUTE", k.mul(u, 1.05)), 2.4), k.pow(k.m("ABSOLUTE", k.add(v, .10)), 2.4))
-        fa = k.lerp(k.mul(k.m("ABSOLUTE", k.m("SINE", k.mul(u, 12.5))), k.m("ABSOLUTE", k.m("SINE", k.mul(v, 9.4)))), .34, 1.20)
+        fa = k.lerp(k.mul(k.m("ABSOLUTE", k.m("SINE", k.mul(u, 12.5))), k.m("ABSOLUTE", k.m("SINE", k.mul(v, 9.4)))), .22, 1.42)
         st = k.mul(k.mul(k.add(base, k.mul(k.m("EXPONENT", k.mul(r2, -sp)), hot)), fa), k.lerp(k.xyz(k.n("ShaderNodeObjectInfo").outputs["Color"])[0], 2.10, 1.05) if nm == "tail_bowl" else 1.0)
         out(k, k.n("ShaderNodeAddShader", {0: k.n("ShaderNodeEmission", {"Color": (1, .76, .46), "Strength": st}), 1: bsdf(k, (.62, .60, .56), .12, 1.0, k.bump(fa, .6, .0024))}))
     m, k = new("head_bowl")                                  # a big square halogen unit at full burn: the filament's image, a blaze that fills the bowl to its corners, amber where it dies at the rim
     u, v, _ = k.xyz(k.uv())
     fa = k.mul(k.m("ABSOLUTE", k.m("SINE", k.mul(u, 17))), k.lerp(k.m("ABSOLUTE", k.m("SINE", k.mul(v, 11))), .45, 1.0))
     r2, r5 = k.add(k.pow(u, 2), k.pow(v, 2)), k.add(k.pow(k.m("ABSOLUTE", u), 5), k.pow(k.m("ABSOLUTE", v), 5))
-    st = k.add(k.mul(k.m("EXPONENT", k.mul(r2, -11.0)), 30.0), k.mul(k.mul(k.add(k.mul(k.m("EXPONENT", k.mul(r2, -3.2)), 3.3), k.mul(k.m("EXPONENT", k.mul(r5, -1.4)), .62)), k.lerp(fa, .15, 1.0)), 1.0))      # hot in the middle and falling away from it all the way out, or the lens is a lit card; as much light in all as ever, the wet road counts on it
-    out(k, k.n("ShaderNodeAddShader", {0: k.n("ShaderNodeEmission", {"Color": k.mix(k.m("EXPONENT", k.mul(r2, -2.2)), (1, .45, .12), (1, .72, .37)), "Strength": st}), 1: bsdf(k, (.66, .65, .62), .09, 1.0, k.bump(fa, .6, .0024))}))
+    st = k.add(k.mul(k.m("EXPONENT", k.mul(r2, -13.0)), 36.0), k.mul(k.add(k.mul(k.m("EXPONENT", k.mul(r2, -4.9)), 4.4), k.mul(k.m("EXPONENT", k.mul(r5, -1.9)), .26)), k.lerp(fa, .10, 1.0)))      # hot in the middle and falling away from it all the way out, or the lens is a lit card; as much light in all as ever, the wet road counts on it
+    out(k, k.n("ShaderNodeAddShader", {0: k.n("ShaderNodeEmission", {"Color": k.mix(k.m("EXPONENT", k.mul(r2, -2.6)), (1, .36, .075), (1, .73, .39)), "Strength": st}), 1: bsdf(k, (.42, .41, .39), .09, 1.0, k.bump(fa, .6, .0024))}))
     m.cycles.emission_sampling = "NONE"                      # the beam itself is a lamp of core/rig.py
     emit("amber_bulb", (1, .64, .28), 10); M("amber_bulb").cycles.emission_sampling = "NONE"
     emit("repeater_amber", (1, .36, .035), 2.0); M("repeater_amber").cycles.emission_sampling = "NONE"      # the little lamp on the shoulder of the wing
@@ -1451,13 +1586,26 @@ def build_vehicles():
     mud = k.m("MAXIMUM", k.mul(low(.78, .34), k.step(k.noise(p, 34, 6, .78), .34, .66)), k.mul(k.mul(k.step(k.voro(p, 150), .26, .12), low(.42, .31)), .8))
     flung = k.mul(low(.88, .48), k.mul(k.step(k.noise(k.map(p, (.95, 1, 8.5)), 3.6, 7, .72, .3), .40, .60), k.step(k.noise(p, 41, 5, .76), .32, .56)))      # what the front wheel throws along the sills: thin grey streaks drawn out aft by the slipstream, and a fine spatter over them
     mud = k.m("MAXIMUM", mud, k.m("MAXIMUM", k.mul(flung, .90), k.mul(k.mul(k.step(k.voro(p, 118), .24, .12), k.step(k.noise(k.map(p, (.6, 1, 1)), 6.0, 4), .44, .60)), k.mul(low(.76, .46), .70))))
+    # below the rubbing strip the wheels have thrown the road at it: thickest just behind each arch, thinning out aft in short uneven tongues, gritty, and cut again by the clean tracks of what runs down off the doors
+    px = k.xyz(p)[0]
+    fan = None
+    for wx in (1.07, -1.72):
+        t_ = k.mul(k.step(px, wx + .05, wx - .03), k.step(px, wx - 1.05, wx - .10))
+        fan = t_ if fan is None else k.m("MAXIMUM", fan, t_)
+    sill_ = low(.60, .40)
+    grit_ = k.step(k.add(k.mul(k.noise(k.map(p, (.80, 1, 1.9)), 6.2, 7, .74, .4), .66), k.mul(k.noise(p, 58, 5, .76), .34)), k.lerp(fan, .47, .36), k.lerp(fan, .62, .55))
+    fleck_ = k.mul(k.step(k.voro(p, 96), .27, .14), k.m("GREATER_THAN", k.xyz(k.voro(p, 96, "Color"))[1], k.lerp(fan, .62, .20)))
+    track = k.mul(k.step(k.m("ABSOLUTE", k.sub(k.noise(k.map(p, (13, 13, .50)), 1.0, 3, .60, .3), .5)), .044, .012), k.step(k.noise(p, 5.5, 3), .36, .56))
+    spray = k.mul(k.mul(sill_, k.m("MAXIMUM", grit_, k.mul(fleck_, .9))), k.sub(1.0, k.mul(track, .85)))
+    mud = k.m("MAXIMUM", k.mul(mud, k.sub(1.0, k.mul(track, .55))), k.mul(spray, .95))
     c = k.mix(k.noise(p, 1.8, 4), tuple(q * .98 for q in CAB_RED), tuple(q * 1.02 for q in CAB_RED))
-    c = k.mix(k.mul(mud, .70), c, k.mix(k.noise(p, 90, 4), (.068, .062, .054), (.145, .132, .114)))      # road grey, a wet film the red still shows through
+    c = k.mix(k.mul(mud, k.lerp(sill_, .70, .88)), c, k.mix(k.noise(p, 90, 4), k.mix(sill_, (.068, .062, .054), (.058, .051, .042)), k.mix(sill_, (.145, .132, .114), (.215, .190, .155))))      # road grey, a wet film the red still shows through
+    top_ = k.step(k.xyz(k.n("ShaderNodeNewGeometry").outputs["True Normal"])[2], .50, .86)      # bonnet and boot lid, which lie open to the lamps: the lacquer there is never quite still, so a sign or a stall mirrored in it breaks up into short soft lengths, the same on either end of the car
     pick = k.m("GREATER_THAN", k.xyz(k.voro(p, 190, "Color"))[0], .80)
     fine = k.mul(k.step(k.voro(p, 190), .24, .10), pick)      # only the finest drizzle is painted: a millimetre or two
     dull_ = k.add(.35, k.mul(k.step(k.add(k.mul(k.noise(k.map(p, (.55, 1.3, 1)), 2.6, 6, .66), .7), k.mul(k.noise(p, 17, 5, .7), .3)), .38, .62), .65))      # traffic film: rain beads on it and the lamps lie in it soft, clearer here and duller there
-    cn = k.bump(fine, k.lerp(k.step(z, .90, .80), .10, .32), .0010, k.bump(k.noise(p, 2.6, 2), .06, .02))      # pressed steel is never quite flat
-    out(k, bsdf(k, c, k.lerp(mud, k.lerp(k.noise(p, 3, 3), .14, .24), .80), 0, None, coat=k.lerp(mud, k.lerp(dull_, 1.0, .74), .22), coat_r=k.lerp(mud, k.lerp(dull_, .020, .115), .38), coat_n=cn, coat_ior=1.52))
+    cn = k.bump(fine, k.m("MAXIMUM", k.lerp(k.step(z, .90, .80), .10, .32), k.mul(top_, .30)), .0010, k.bump(k.add(k.noise(p, 2.6, 2), k.mul(top_, k.add(k.mul(k.noise(p, 15, 2, .55), .16), k.mul(k.noise(p, 44, 2, .5), .045)))), .06, .02))      # pressed steel is never quite flat
+    out(k, bsdf(k, c, k.lerp(mud, k.lerp(k.noise(p, 3, 3), .14, .24), .80), 0, None, coat=k.lerp(mud, k.mul(k.lerp(dull_, 1.0, .74), k.lerp(top_, 1.0, .82)), .22), coat_r=k.lerp(mud, k.lerp(dull_, k.lerp(top_, .020, .052), k.lerp(top_, .115, .150)), .38), coat_n=cn, coat_ior=1.52))
     for nm, col, dull in (("bus_red", (.330, .0085, .0090), .12), ("bus_cream", (.76, .58, .35), .18), ("dd_silver", (.58, .44, .33), .15), ("scooter_silver", (.44, .45, .45), .10), ("scooter_red", (.20, .012, .012), .2), ("car_dark", (.03, .032, .04), .2)):
         m, k = new(nm)
         p = k.obj()
@@ -1476,6 +1624,9 @@ def build_vehicles():
         c = k.tint(c, k.mix(k.noise(p, 240, 4, .7), (.90, .90, .90), (1.08, 1.08, 1.08)))
         c = k.mix(k.mul(k.m("MAXIMUM", k.mul(sm, .5), soot), .35 + dull * .55), c, tuple(q * .20 + .008 for q in col))
         c = k.mix(k.mul(film, .20 + dull * .4), c, (.045, .030, .018))
+        if nm == "bus_cream":                                 # diesel soot off the roof and road spray off the wheels, drawn down the cream in uneven upright runs
+            pull_ = k.mul(k.step(k.add(k.mul(k.noise(k.map(p, (11, 11, .42)), 1.0, 6, .68, .3), .74), k.mul(k.noise(k.map(p, (34, 34, 1.3)), 1.0, 4, .66), .26)), .46, .62), k.step(k.noise(p, 1.9, 4, .6), .34, .60))
+            c = k.mix(k.mul(pull_, .50), c, (.115, .078, .046)); c = k.mix(k.mul(k.step(k.add(z, k.mul(k.noise(p, 3.4, 6, .7), .7)), 1.35, .55), .40), c, k.tint(c, (.42, .36, .29)))
         c = k.mix(k.mul(mud, .84), c, (.042, .029, .019))
         gloss = k.m("ADD", k.mul(sm, .55), k.mul(mud, .8), clamp=True)
         bn = k.bump(beads, .85, .0016, k.bump(k.noise(p, 3.2, 3), .10, .02))
@@ -1523,7 +1674,7 @@ def build_vehicles():
         df = k.n("ShaderNodeMixShader", {0: .5, 1: k.n("ShaderNodeBsdfDiffuse", {"Color": (.78, .75, .70, 1), "Normal": n}), 2: k.n("ShaderNodeBsdfTranslucent", {"Color": (.86, .83, .78, 1), "Normal": n})})
         ent = k.sub(1.0, k.n("ShaderNodeNewGeometry").outputs["Backfacing"])
         gl = k.n("ShaderNodeBsdfAnisotropic", {"Color": (1, 1, 1, 1), "Roughness": k.lerp(dr, .015, .05), "Normal": n})
-        fr = k.m("ADD", k.mul(k.mul(k.n("ShaderNodeFresnel", {"IOR": 1.55 if rear else 1.50, "Normal": n}).outputs[0], ent), k.lerp(dr, .85, 1.15) if rear else k.lerp(dr, .78, 1.08)), .015 if rear else .004, clamp=True)      # neither the signs behind nor the lamps over the footway may lie in it brighter than the man at the wheel
+        fr = k.m("ADD", k.mul(k.mul(k.n("ShaderNodeFresnel", {"IOR": 1.55 if rear else 1.50, "Normal": n}).outputs[0], ent), k.lerp(dr, .85, 1.15) if rear else k.mul(k.lerp(dr, .78, 1.08), k.lerp(side_, 1.0, .46))), .015 if rear else .004, clamp=True)      # neither the signs behind nor the lamps over the footway may lie in it brighter than the man at the wheel
         out(k, k.n("ShaderNodeMixShader", {0: fr, 1: k.n("ShaderNodeMixShader", {0: k.add(.010, k.mul(dr, .10)), 1: t, 2: df}), 2: gl}))
     m, k = new("bus_glass")                                 # dark-tinted, rain-streaked, filmed with traffic dirt; the lit saloon glows through
     p = k.obj()
@@ -1533,8 +1684,8 @@ def build_vehicles():
     n = k.bump(k.add(dr, k.mul(film, .5)), .9, .0028)
     ent = k.sub(1.0, k.n("ShaderNodeNewGeometry").outputs["Backfacing"])
     df = k.n("ShaderNodeBsdfDiffuse", {"Color": (.085, .072, .055, 1)})
-    tr = k.n("ShaderNodeBsdfTransparent", {"Color": k.mix(k.m("MAXIMUM", film, dr), (.36, .355, .34), (.22, .21, .20))})
-    b = k.n("ShaderNodeMixShader", {0: k.add(.05, k.mul(sm, .26)), 1: tr, 2: df})
+    tr = k.n("ShaderNodeBsdfTransparent", {"Color": k.mix(k.m("MAXIMUM", film, dr), (.50, .49, .47), (.30, .29, .27))})
+    b = k.n("ShaderNodeMixShader", {0: k.add(.035, k.mul(sm, .19)), 1: tr, 2: df})
     gl = k.n("ShaderNodeBsdfAnisotropic", {"Color": (1, 1, 1, 1), "Roughness": k.lerp(sm, .02, .16), "Normal": n})
     out(k, k.n("ShaderNodeMixShader", {0: k.m("ADD", k.mul(k.mul(k.n("ShaderNodeFresnel", {"IOR": 1.52, "Normal": n}).outputs[0], ent), .95), .012, clamp=True), 1: b, 2: gl}))
     m, k = new("lamp_glass")                                # clear pressed lens: upright optical flutes two centimetres apart, two cuts across, rain on the outside
@@ -1554,7 +1705,7 @@ def build_vehicles():
     m, k = new("tyre")                                      # wet rubber
     p = k.obj()
     wet_ = k.step(k.noise(p, 9, 5, .65), .30, .62)
-    c = k.mix(k.step(k.noise(p, 24, 5, .6), .35, .75), (.0085, .0080, .0080), (.0150, .0140, .0135))
+    c = k.mix(k.step(k.noise(p, 24, 5, .6), .35, .75), (.0140, .0132, .0128), (.0260, .0240, .0225))
     out(k, bsdf(k, c, k.lerp(k.noise(p, 55, 3), .48, .74), 0, k.bump(k.noise(p, 330, 3), .5, .002), coat=k.lerp(wet_, .45, .75), coat_r=k.lerp(wet_, .16, .07), coat_n=k.bump(k.noise(p, 60, 4), .35, .002)))
     m, k = new("hubcap")                                    # satin silver paint, brake dust and road film in the dish
     p = k.obj()
@@ -1563,7 +1714,11 @@ def build_vehicles():
     dust = k.m("ADD", k.mul(k.step(k.noise(p, 26, 6, .7), .40, .72), .55), k.mul(k.m("MAXIMUM", k.step(rad, .092, .060), k.step(rad, .190, .206)), .25), clamp=True)
     flung_ = k.mul(k.step(k.add(rad, k.mul(k.sub(k.noise(p, 15, 6, .70), .5), .14)), .135, .215), k.step(k.noise(p, 48, 5, .74), .36, .62))      # brake dust and road spray, thick at the rim and thinning in towards the badge
     dr = k.mul(k.step(k.voro(p, 170), .33, .08), k.step(k.noise(p, 18, 3), .42, .58))
-    out(k, bsdf(k, k.mix(k.m("MAXIMUM", k.mul(dust, .50), k.mul(flung_, .72)), (.54, .54, .53), (.128, .112, .092)), k.lerp(dust, .32, .50), k.lerp(dust, .60, .55), k.bump(k.noise(p, 160, 4, .7), .25, .0008), coat=.7, coat_r=.06, coat_n=k.bump(dr, .8, .0018)))
+    pt = k.n("ShaderNodeNewGeometry").outputs["Pointiness"]
+    sunk_, rub_ = k.step(pt, .497, .455), k.mul(k.step(pt, .503, .545), k.step(k.noise(p, 38, 5, .7), .30, .56))      # brake dust lies in the slots and round their roots, the ribs between them are rubbed bright
+    c = k.mix(k.m("MAXIMUM", k.mul(dust, .55), k.mul(flung_, .78)), k.mix(k.noise(p, 7, 4), (.330, .328, .320), (.450, .446, .435)), (.092, .079, .063))
+    c = k.mix(k.mul(sunk_, .82), c, (.026, .022, .018)); c = k.mix(k.mul(rub_, .70), c, (.700, .690, .670))
+    out(k, bsdf(k, c, k.lerp(k.m("MAXIMUM", dust, sunk_), k.lerp(rub_, .30, .20), .54), k.lerp(k.m("MAXIMUM", dust, sunk_), .88, .45), k.bump(k.noise(p, 160, 4, .7), .25, .0008), coat=.7, coat_r=.06, coat_n=k.bump(dr, .8, .0018)))
     m, k = new("bumper")                                    # black polyurethane in the rain: beads crowd along it and the film between them is here still, there dragged dull, so a lamp behind draws a broken line along its top edge and never a ruled one
     p = k.obj()
     lie = k.step(k.add(k.mul(k.noise(k.map(p, (1, 1, 2.2)), 9, 5, .64), .70), k.mul(k.noise(p, 38, 4, .7), .30)), .40, .60)
@@ -1587,7 +1742,7 @@ def build_vehicles():
         block = k.xyz(k.n("ShaderNodeTexWhiteNoise", {"Vector": k.comb(k.m("FLOOR", k.mul(oy, 420 / math.pi / 3)), k.m("FLOOR", k.mul(oz, 360 / math.pi / 2)), 1.7)}, noise_dimensions="3D").outputs[1])[0]      # the prisms are cut in blocks, three by two, each at its own angle: one passes the bulb on, its neighbour hardly any of it
         dr = k.mul(k.step(k.voro(p, 120), .33, .06), k.step(k.noise(p, 12, 3), .40, .58))
         n = k.bump(k.add(k.mul(cell, .5), dr), .9, .0022)
-        cl = k.n("ShaderNodeBsdfTransparent", {"Color": k.tint(k.mix(cell, tuple(x * .16 for x in dye), dye), k.mix(block, (.50, .50, .50), (1.0, 1.0, 1.0)))})
+        cl = k.n("ShaderNodeBsdfTransparent", {"Color": k.tint(k.mix(cell, tuple(x * (.16 if nm == "clear_lens" else .055) for x in dye), dye), k.mix(block, (.50, .50, .50) if nm == "clear_lens" else (.40, .40, .40), (1.0, 1.0, 1.0)))})
         df = k.n("ShaderNodeMixShader", {0: .5, 1: k.n("ShaderNodeBsdfDiffuse", {"Color": (*body, 1), "Normal": n}), 2: k.n("ShaderNodeBsdfTranslucent", {"Color": (*(min(1, x * 1.6) for x in body), 1), "Normal": n})})
         gl = k.n("ShaderNodeBsdfAnisotropic", {"Color": (1, 1, 1, 1), "Roughness": .035, "Normal": n})
         out(k, k.n("ShaderNodeMixShader", {0: k.mul(k.n("ShaderNodeFresnel", {"IOR": 1.5, "Normal": n}).outputs[0], .9), 1: k.n("ShaderNodeMixShader", {0: k.add(.085, k.mul(smears(k, k.map(p, 2)), .10)), 1: cl, 2: df}), 2: gl}))
@@ -1712,8 +1867,8 @@ def build_props():
 def build_people():
     poncho("pon_dark", (.058, .061, .066), .46, .38)
     poncho("pon_black", (.040, .043, .050), .40, .34)
-    poncho("pon_olive", (.250, .208, .130), .34, .45)
-    poncho("pon_clear", (.225, .228, .226), .60, .36)
+    poncho("pon_olive", (.250, .208, .130), .50, .52)
+    poncho("pon_clear", (.225, .228, .226), .76, .40)
     poncho("pon_navy", (.024, .032, .054), .20, .19)
     canvas("canvas_olive", (.038, .033, .020), (.135, .115, .070)); canvas("canvas_navy", (.012, .015, .024), (.045, .055, .080)); canvas("canvas_dark", (.016, .015, .0145), (.062, .058, .054))
     m, k = new("skin")                                      # pores, stubble shadow, blotch and rain damp over the scan-based head
@@ -1753,8 +1908,8 @@ def build_people():
         rel = k.sub(rel, k.mul(k.add(k.add(brow_, crow), k.mul(fold, 1.6)), 1.5))
         wax = q_ == 4                                         # the hawker: a hand's breadth under four bare bulbs any shine on him turns to wax. Steam has left him matt: rougher, less oil, hardly less colour
         c = k.tint(c, (.90, .955, 1.03)) if wax else c
-        rf = k.lerp(tz, k.lerp(oil, .54, .68), k.lerp(oil, .44, .54)) if wax else k.lerp(tz, k.lerp(oil, .46, .62), k.lerp(oil, .33, .45))
-        s = bsdf(k, k.mix(k.mul(pore, .30), c, k.tint(c, (.70, .60, .54))), rf, 0, k.bump(rel, .85, .0011), coat=k.m("MAXIMUM", k.mul(tz, .30), k.lerp(oil, .16, .05)) if wax else k.m("MAXIMUM", k.mul(tz, .55), k.lerp(oil, .28, .08)), coat_r=k.lerp(tz, .36, .30) if wax else k.lerp(tz, .28, .20), coat_n=k.bump(k.add(dew, k.mul(pore, -.5)), .7, .0010), ior=1.42, sss=.12 if wax else .22)
+        rf = k.add(k.lerp(tz, k.lerp(oil, .52, .74), k.lerp(oil, .42, .60)), k.mul(k.sub(k.noise(p, 150, 4, .7), .5), .30)) if wax else k.lerp(tz, k.lerp(oil, .46, .62), k.lerp(oil, .33, .45))
+        s = bsdf(k, k.mix(k.mul(pore, .30), c, k.tint(c, (.70, .60, .54))), rf, 0, k.bump(rel, .85, .0015 if wax else .0011), coat=k.m("MAXIMUM", k.mul(tz, .22), k.lerp(oil, .11, .02)) if wax else k.m("MAXIMUM", k.mul(tz, .55), k.lerp(oil, .28, .08)), coat_r=k.lerp(tz, .36, .30) if wax else k.lerp(tz, .28, .20), coat_n=k.bump(k.add(dew, k.mul(pore, -.5)), .7, .0010), ior=1.42, sss=.07 if wax else .22)
         s.subsurface_method = "RANDOM_WALK_SKIN"
         k.set(s.inputs["Subsurface Radius"], (1.0, .32, .14)); k.set(s.inputs["Subsurface Scale"], .0052); k.set(s.inputs["Subsurface Anisotropy"], .8)
         out(k, s)
@@ -1826,9 +1981,9 @@ def build_people():
     p = k.obj()
     dr = k.m("MAXIMUM", k.step(k.voro(p, 60), .30, .10), k.mul(k.step(k.voro(p, 130), .32, .12), .6))
     n = k.bump(k.add(dr, k.mul(k.noise(p, 6, 4), 1.2)), .8, .0028)
-    fr = k.m("ADD", k.mul(k.n("ShaderNodeFresnel", {"IOR": 1.52, "Normal": n}).outputs[0], .95), k.mul(dr, .05), clamp=True)
+    fr = k.m("ADD", k.mul(k.n("ShaderNodeFresnel", {"IOR": 1.52, "Normal": n}).outputs[0], .62), k.mul(dr, .05), clamp=True)      # under the signs any more of it is a red mirror, and nobody sees the vinyl
     body = k.n("ShaderNodeMixShader", {0: k.add(.05, k.mul(dr, .10)), 1: k.n("ShaderNodeBsdfTransparent", {"Color": k.mix(dr, (.90, .92, .91), (.70, .72, .71))}), 2: k.n("ShaderNodeBsdfTranslucent", {"Color": (.85, .86, .85, 1), "Normal": n})})
-    out(k, k.n("ShaderNodeMixShader", {0: fr, 1: body, 2: k.n("ShaderNodeBsdfAnisotropic", {"Color": (1, 1, 1, 1), "Roughness": .035, "Normal": n})}))
+    out(k, k.n("ShaderNodeMixShader", {0: fr, 1: body, 2: k.n("ShaderNodeBsdfAnisotropic", {"Color": (1, 1, 1, 1), "Roughness": .065, "Normal": n})}))
 
     # POV wardrobe: washed charcoal twill + matte-wet boots ------------------------------
     m, k = new("twill")                                     # washed-black work twill, the 4K scan's weave at true gauge, soaked at the cuffs
@@ -1887,15 +2042,15 @@ def build_people():
     # and what tells washed canvas from fleece an arm away: slubs. Every so often a thread is spun thick, runs a finger's length through the cloth and stands out of it, some with the warp, some with the weft
     yarn = k.mul(k.add(k.step(k.noise(k.map(uv, (880, 52, 1), (1.7, .4, 0)), 1.0, 2, .60), .34, .66), k.step(k.noise(k.map(uv, (52, 880, 1), (.6, 2.9, 0)), 1.0, 2, .60), .34, .66)), .5)
     rub = k.add(fold, k.mul(k.sub(fade, .5), .12))
-    s_ = k.mix(duck, (.0479, .0500, .0451), (.0734, .0765, .0692))
+    s_ = k.mix(duck, (.0412, .0430, .0388), (.0631, .0658, .0595))
     s_ = k.tint(s_, k.mix(yarn, (.88, .88, .88), (1.12, 1.12, 1.12)))
     s_ = k.tint(s_, k.mix(k.step(fade, .32, .70), (.95, .95, .95), (1.05, 1.05, 1.05)))
     s_ = k.tint(s_, k.mix(k.mul(jl, on), (.97, .97, .97), (1.06, 1.06, 1.06)))
-    s_ = k.tint(s_, k.mix(k.step(rub, .05, .95), (.330, .360, .347), (1.33, 1.285, 1.27)))
+    s_ = k.tint(s_, k.mix(k.step(rub, .05, .95), (.215, .235, .226), (1.46, 1.41, 1.39)))
     s_ = k.mix(k.mul(deep, .62), s_, (.0110, .0117, .0101))
-    s_ = k.mix(k.mul(k.step(rub, .36, .10), .58), s_, (.0112, .0119, .0103))      # the bottom of a crease is a narrow dark line, not a shade
+    s_ = k.mix(k.mul(k.step(rub, .38, .10), .72), s_, (.0086, .0091, .0079))      # the bottom of a crease is a narrow dark line, not a shade
     fray = k.noise(p, 120, 5, .66, .4)                        # an edge wears through in one place and keeps its dye in the next
-    s_ = k.mix(k.mul(k.mul(k.step(rub, .74, 1.08), k.step(k.add(k.mul(fray, .55), k.mul(yarn, .45)), .47, .62)), .34), s_, (.1130, .1160, .1015))      # the shoulder of a fold rubs through first, thread by thread
+    s_ = k.mix(k.mul(k.mul(k.step(rub, .74, 1.08), k.step(k.add(k.mul(fray, .55), k.mul(yarn, .45)), .45, .62)), .48), s_, (.1240, .1270, .1115))      # the shoulder of a fold rubs through first, thread by thread
     s_ = k.mix(k.mul(k.step(k.add(worn, k.sub(fray, .5)), .35, .85), k.lerp(on, .72, .26)), s_, k.mix(k.step(fray, .34, .66), (.0420, .0430, .0378), (.1640, .1685, .1480)))      # seams, hems, the edge of a flap
     s_ = k.tint(s_, k.mix(k.step(legs, .0, .16), (1.005, 1, .995), k.mix(on, (1.005, 1, .985), (.945, 1, .988))))      # the lamps are redder on the thigh than down at the hem; he bought one pair, not two
     right = k.step(side, -1.0, 1.0)
@@ -2075,33 +2230,21 @@ def lacquer(name, a, b, rough=.20, coat=.80, edges=1.0, tint=1.0, coat_r=.038, g
     if chair_dark:
         chair = k.n("ShaderNodeAttribute", attribute_name="chair_tint").outputs["Fac"]
         c = k.tint(c, k.mix(chair, (1.0, 1.0, 1.0), chair_dark))
-        # Fifty years of elbows, keys and tea trays, as on the table top: small dings pressed into wood and lacquer alike, the four arrises rubbed to a broken amber line with nicks beside it, ticks and hairline cuts along the grain, a few
-        # across it. Worst on the bend, where every hand takes hold and every passer-by knocks. In metres along the stave and round it (modules/interior.py stave; ARRIS_V is where its four corners come in that)
+        # The arms are whole: no knocks, no chips, nothing bitten out of them. Fifty years of sleeves show as polish and tone alone: the figure of the wood runs round the bend, open pores and a few hairlines lie along it, the arrises are
+        # rubbed a shade warmer without an edge to the wear, and where the hand rests the lacquer has gone to satin. In metres along the stave and round it (modules/interior.py stave; ARRIS_V is where its four corners come in that)
         _, py, pz = k.xyz(p)
-        elbow = k.step(k.n("ShaderNodeVectorMath", {0: k.comb(0, py, pz), 1: k.comb(0, -.185, .490)}, operation="DISTANCE").outputs["Value"], .230, .070)
+        elbow = k.step(k.n("ShaderNodeVectorMath", {0: k.comb(0, py, pz), 1: k.comb(0, -.185, .490)}, operation="DISTANCE").outputs["Value"], .260, .050)
         rv = k.m("MODULO", v, 1.7); flat = k.comb(u, rv, 0)
-        way = k.n("ShaderNodeVectorMath", {0: k.comb(k.mul(u, .62), rv, 0), 1: k.n("ShaderNodeVectorMath", {0: k.noise(flat, 140, 3, .65, color=True), "Scale": .0065}, operation="SCALE").outputs[0]}, operation="ADD").outputs[0]
-        ding = None
-        for sc_, few, r0, deep in ((62, .74, .34, 1.0), (115, .72, .36, .60), (210, .70, .38, .32)):      # 10, 6 and 3 mm across, none of them round
-            q_ = k.xyz(voro2(k, way, sc_, "Color"))
-            a_ = k.mul(k.mul(k.m("GREATER_THAN", q_[0], k.lerp(elbow, few, few - .16)), k.step(voro2(k, way, sc_), k.lerp(q_[1], r0 * .55, r0), .05)), deep)
-            ding = a_ if ding is None else k.m("MAXIMUM", ding, a_)
+        streak = k.step(k.noise(k.map(flat, (4.5, 150, 1)), 1.0, 5, .64, .5), .32, .68)      # the figure of the stave itself, dark vessels and warmer wood between
+        vessel = k.step(k.noise(k.map(flat, (22, 640, 1)), 1.0, 3, .66), .60, .72)
         ar = None
         for c_ in ARRIS_V:
             e_ = k.m("ABSOLUTE", k.sub(rv, c_)); ar = e_ if ar is None else k.m("MINIMUM", ar, e_)
-        ar = k.add(ar, k.mul(k.sub(k.noise(k.map(flat, (70, 260, 1)), 1.0, 3, .6), .5), .0035))      # not ruled with a pencil
-        nick = k.m("MAXIMUM", k.mul(k.step(ar, .0026, .0006), k.step(k.add(k.noise(k.map(flat, (38, 9, 1)), 1.0, 5, .72), k.mul(elbow, .07)), .48, .57)),
-                   k.mul(k.step(ar, .0115, .0030), k.step(k.add(k.noise(k.map(flat, (75, 330, 1)), 1.0, 4, .72), k.mul(elbow, .035)), .660, .705)))
-        tick = k.step(k.add(k.noise(k.map(flat, (34, 520, 1)), 1.0, 3, .62), k.mul(elbow, .02)), .660, .705)      # short, thin and along the grain
-        cut = k.m("MAXIMUM", k.step(k.noise(k.map(flat, (5, 260, 1), (0, 0, 0), (0, 0, .07)), 1.0, 4, .75), .650, .690), k.step(k.noise(k.map(flat, (210, 9, 1), (0, 0, 0), (0, 0, .40)), 1.0, 4, .75), .675, .715))
-        worn_ = k.step(k.noise(k.map(flat, (7, 46, 1)), 1.0, 5, .66), .42, .66)
-        rub = k.m("MAXIMUM", nick, k.mul(tick, .60))
-        c = k.tint(c, k.mix(k.mul(chair, worn_), (1, 1, 1), (1.50, 1.44, 1.30)))
-        c = k.mix(k.mul(chair, k.mul(cut, .30)), c, (.150, .060, .025))
-        c = k.mix(k.mul(chair, k.mul(rub, .90)), c, k.mix(k.noise(flat, 160, 3, .6), (.150, .050, .017), (.400, .165, .060)))      # amber where the wood shows
-        c = k.mix(k.mul(chair, k.mul(ding, .45)), c, (.0055, .0024, .0013))      # black with old polish at the bottom of a knock
-        dull = k.mul(chair, k.m("MAXIMUM", k.m("MAXIMUM", rub, k.mul(cut, .6)), k.mul(lv(k, gr("SurfaceImperfections013", "Opacity"), k.map(flat, 2.6, (.1, .4, 0)), 26, 96, False), .45)))
-        sunk = k.mul(chair, k.add(ding, k.add(k.mul(rub, .20), k.mul(cut, .14))))      # how deep, 1 the bottom of the largest
+        palm = k.mul(k.step(ar, .0120, .0), k.lerp(k.step(k.noise(k.map(flat, (11, 30, 1)), 1.0, 4, .6), .30, .70), .35, 1.0))
+        c = k.tint(c, k.mix(k.mul(chair, streak), (1, 1, 1), (1.62, 1.50, 1.36))); c = k.mix(k.mul(chair, k.mul(vessel, .42)), c, (.0070, .0030, .0018))
+        c = k.mix(k.mul(chair, k.mul(palm, k.lerp(elbow, .30, .46))), c, k.mix(streak, (.066, .0225, .0095), (.112, .0400, .0165)))      # rubbed warm, never to bare wood
+        dull = k.mul(chair, k.m("MAXIMUM", k.mul(elbow, k.lerp(k.noise(k.map(flat, (9, 16, 1)), 1.0, 4, .6), .20, .62)), k.mul(lv(k, gr("SurfaceImperfections013", "Opacity"), k.map(flat, 2.6, (.1, .4, 0)), 26, 96, False), .40)))
+        sunk = k.mul(chair, k.add(k.mul(vessel, .10), k.mul(k.sub(1.0, streak), .07)))      # a tenth of a millimetre of open grain under the lacquer, and no more
     r_ = k.lerp(k.m("ADD", k.mul(sm, .55), k.mul(k.m("MAXIMUM", bare, scr), .55), clamp=True), rough * 1.6, .62)
     h = k.sub(k.add(k.add(k.mul(k.img(gr("Wood098"), k.map(uv, (1.5, 1.5, 1), (.31, .12, 0)), False), .35), k.mul(k.img(hd("lacquered_cherry_wood"), k.map(uv, (.95, .95, 1), (.4, .1, 0))), .9)), k.mul(fibre, .22)), k.add(k.mul(pore, .30), k.mul(scr, .5)))
     orange, sag_ = k.noise(p, 210, 2, .5), k.noise(p, 9, 2, .5)      # brushed varnish: a fine skin over slow waves, so a lamp lies in it broad and a little broken
@@ -2109,8 +2252,8 @@ def lacquer(name, a, b, rough=.20, coat=.80, edges=1.0, tint=1.0, coat_r=.038, g
     cw = k.lerp(k.m("MAXIMUM", k.mul(sm, .7), bare), coat, coat * .2)
     cr = k.lerp(k.m("MAXIMUM", k.mul(sm, .7), k.mul(scr, .7)), coat_r, .20)
     cn = k.bump(k.add(k.add(k.mul(sag_, 2.6), k.mul(orange, .16)), k.sub(k.mul(fibre, .12), k.mul(k.add(pore, scr), .16))), .6, .0011)
-    if chair_dark:                                            # the lacquer went into the knocks with the wood: both skins are dented
-        r_, cw, cr = k.lerp(dull, r_, .58), k.lerp(dull, cw, coat * .35), k.lerp(dull, cr, .22)
+    if chair_dark:                                            # satin where he holds it, and still lacquer everywhere
+        r_, cw, cr = k.lerp(dull, r_, .46), k.lerp(dull, cw, coat * .62), k.lerp(dull, cr, .15)
         n_, cn = k.bump(k.mul(sunk, -1.0), 1.0, .0014, n_), k.bump(k.mul(sunk, -1.0), 1.0, .0012, cn)
     out(k, bsdf(k, c, r_, 0, n_, coat=cw, coat_r=cr, coat_ior=1.62, coat_n=cn))
 
@@ -2125,11 +2268,11 @@ def picture(name, rough=.6, scale=(1, 1, 1), tint=(1, 1, 1), bump=None, coat=0.0
     out(k, bsdf(k, c, rough, 0, n, coat=coat, coat_r=.05, sheen=.3 if cloth else 0))
 
 
-def shade(name, col, warm, strength, ribs=0, hot=.45, spread=.32, trans=.55, trans_col=None, core=0.0):
+def shade(name, col, warm, strength, ribs=0, hot=.45, spread=.32, trans=.55, trans_col=None, core=0.0, pleat=0.0):
     """Lamp shade: thin diffuser lit by the real lamp inside, plus the hot patch of the
     bulb showing through at height `hot` (UV v) and dying towards both rims. `trans_col` is the colour of the light it lets
     through where that is not the colour it shows: silk is dark by day and honey against a lamp. `core` draws that light together round
-    the bulb: more of it at its height, less and redder towards the rims, the same in all."""
+    the bulb: more of it at its height, less and redder towards the rims, the same in all. `pleat`: how much further the back of a fold shuts the light in than the plain ribs do, most of all towards the top rim."""
     m, k = new(name)
     p = k.obj()
     u, v, _ = k.xyz(k.uv())
@@ -2150,6 +2293,9 @@ def shade(name, col, warm, strength, ribs=0, hot=.45, spread=.32, trans=.55, tra
             through = k.tint(through, k.mix(rib, (.62, .60, .58), (1, 1, 1)))
     if core:
         near_ = k.m("EXPONENT", k.mul(-1.0, k.pow(k.mul(k.sub(v, hot), 1 / .20), 2)))
+        if pleat:
+            up_ = k.step(v, hot, .92)
+            through = k.tint(through, k.mix(k.pow(rib, .8), k.mix(up_, (1 - .30 * pleat, 1 - .33 * pleat, 1 - .36 * pleat), (1 - .58 * pleat, 1 - .62 * pleat, 1 - .66 * pleat)), (1 + .16 * pleat,) * 3))
         through = k.tint(through, k.mix(near_, (1 - .30 * core, 1 - .42 * core, 1 - .55 * core), (1 + .50 * core, 1 + .46 * core, 1 + .40 * core)))
         e = k.mul(e, k.lerp(near_, 1 - .45 * core, 1 + .85 * core))
     t = k.n("ShaderNodeBsdfTranslucent", {"Color": through})
@@ -2217,8 +2363,11 @@ def build_interior():
         h = k.add(h, k.add(k.mul(hc_, 1.4), k.mul(k.sub(hair, .5), .55)))
         # (the end boards run away from the armchair, and so does their grain: under the same glassy lacquer the whole left one was combed full of the lit wall behind it, silver on black wood. They were rubbed down to a satin; the stain goes a little further in there)
         c = k.tint(c, (.77, .87, .92)) if ax else c
+        fine_ = k.m("MAXIMUM", k.step(k.noise(k.map(p2, (4.5, 330, 1), (.7, .2, 0), (0, 0, .36)), 1.0, 3, .72), .665, .700), k.step(k.noise(k.map(p2, (300, 5.0, 1), (.1, .9, 0), (0, 0, -.30)), 1.0, 3, .72), .672, .706))      # hairlines in the varnish, a tenth of a millimetre wide: a lamp catches one here and one there
+        c = k.mix(k.mul(fine_, .20 if ax else .34), c, (.200, .096, .054))
         kept = k.mul(k.step(k.noise(p2, 3.3, 5, .62), .42, .58), k.sub(1.0, k.m("MAXIMUM", worn_, k.mul(sm, .8))))      # where no cup ever stood the varnish is as it was brushed on: there the lamps lie in it hard and small
-        out(k, bsdf(k, c, k.lerp(k.m("MAXIMUM", sm, worn_), .26, .50), 0, k.bump(h, .9, .0017), coat=k.lerp(k.m("MAXIMUM", k.mul(worn_, .7), k.mul(sm, .4)), *((.45, .19) if ax else (1.0, .42))), coat_ior=k.lerp(kept, *((1.27, 1.33) if ax else (1.64, 1.80))), spec=.06 if ax else None, coat_r=k.lerp(k.m("MAXIMUM", k.m("MAXIMUM", k.mul(sm, .7), k.mul(craze, .6)), k.m("MAXIMUM", ring, k.m("MAXIMUM", scr, lv(k, gr("SurfaceImperfections013", "Opacity"), k.map(p2, 1.9, (.1, .4, 0)), 26, 96, False)))), k.lerp(kept, .030, .020), .17), coat_n=k.bump(k.add(k.add(k.mul(k.noise(p2, 5.5, 3), 2.0), k.mul(lines, 1.6)), k.sub(k.add(k.mul(fl, 1.05 if ax else 2.1), k.mul(hair, .45 if ax else .9)), k.mul(k.m("MAXIMUM", pore, scr), 1.6))), .8, .0009)), disp=bounded(k, h, .6, 2.6, .00055))
+        rubbed_ = k.mul(k.step(k.add(k.mul(k.noise(p2, 8.5, 5, .66, .4), .75), k.mul(k.noise(p2, 31, 4, .68), .25)), .545, .590), .85)      # and round the book and the tray, where things are set down and slid about, satin islands with an edge one can see
+        out(k, bsdf(k, c, k.lerp(k.m("MAXIMUM", sm, worn_), .26, .50), 0, k.bump(h, .9, .0017 if ax else .0011), coat=k.lerp(k.m("MAXIMUM", k.mul(worn_, .7), k.mul(sm, .4)), *((.45, .19) if ax else (1.0, .42))), coat_ior=k.lerp(kept, *((1.27, 1.33) if ax else (1.64, 1.80))), spec=.06 if ax else None, coat_r=k.lerp(k.m("MAXIMUM", k.m("MAXIMUM", k.mul(sm, .7), k.mul(craze, .6)), k.m("MAXIMUM", ring, k.m("MAXIMUM", scr, k.m("MAXIMUM", lv(k, gr("SurfaceImperfections013", "Opacity"), k.map(p2, 1.9, (.1, .4, 0)), 26, 96, False), 0.0 if ax else rubbed_)))), k.lerp(kept, .030, .020), .17), coat_n=k.bump(k.add(k.add(k.mul(k.noise(p2, 5.5, 3), .70), k.mul(lines, 1.6 if ax else .95)), k.sub(k.add(k.mul(fl, 1.05 if ax else 1.7), k.mul(hair, .45 if ax else 1.25)), k.mul(k.m("MAXIMUM", k.m("MAXIMUM", pore, scr), k.mul(fine_, .8)), 1.6))), .8, .0009)), disp=bounded(k, h, .6, 2.6, .00026))
     # plum-blossom wallpaper: 2.12 x 2.65 m repeat, distemper on rag paper, dead matte, stained by the climate
     for wp_, dim_, proud_ in (("wallpaper", 1.0, .0032), ("wallpaper_nook", .62, .0056)):      # the nook has had the dining lamp and the cook's smoke for forty years
      m, k = new(wp_)
@@ -2319,11 +2468,18 @@ def build_interior():
     # each octagon lies in its bed at a tilt of its own, two degrees at most, and its glaze is drawn down a little to the joint: so the light of the hall lies on them broad and satin, on each a little otherwise
     dome_ = k.bump(k.mul(k.add(k.mul(fx, fx), k.mul(fy, fy)), k.sub(dia, 1.0)), 1.0, .0024)
     lay = tilted(k, dome_, k.n("ShaderNodeVectorMath", {0: k.comb(cell[0], cell[1], 0), 1: (2, 2, 0), 2: (-1, -1, 0)}, operation="MULTIPLY_ADD").outputs[0], k.mul(k.sub(1.0, dia), .035))
-    out(k, bsdf(k, c, k.lerp(k.m("MAXIMUM", ware, sm), .24, k.lerp(trod, .74, .52)), 0, k.bump(k.sub(k.add(k.mul(k.noise(p, 40, 5, .7), .30), k.mul(k.img(gr("Plaster007"), k.map(p, 1.4), False), .30)), k.add(gt, k.mul(pit, .5))), .9, .0019), coat=k.lerp(sm, k.lerp(trod, .42, .86), .10), coat_r=k.lerp(sm, k.lerp(trod, .20, .115), .32), coat_n=lay))
-    simple("border_ochre", (.40, .205, .060), .28, 0, .4, 14, .2)
+    out(k, bsdf(k, c, k.lerp(k.m("MAXIMUM", ware, sm), .24, k.lerp(trod, .74, .52)), 0, k.bump(k.sub(k.add(k.mul(k.noise(p, 40, 5, .7), .30), k.mul(k.img(gr("Plaster007"), k.map(p, 1.4), False), .30)), k.add(gt, k.mul(pit, .5))), .9, .0019), coat=k.mul(k.lerp(sm, k.lerp(trod, .58, 1.0), .16), k.sub(1.0, k.mul(gt, .92))), coat_r=k.lerp(sm, k.lerp(trod, .155, .078), .28), coat_n=lay, coat_ior=1.62))
+    simple("border_ochre", (.50, .270, .072), .24, 0, .35, 14, .2, coat=.45, coat_r=.14)
+    simple("foyer_cream", (.66, .55, .365), .30, 0, .20, 9, .2, coat=.45, coat_r=.16)      # the plain course outside the ochre one: the ware of the octagons without their diamonds
     picture("porcelain", .10, (2.0, 3.0, 1), (.92, .95, 1.0), coat=1.0)
     picture("porcelain_b", .10, (2.0, 4.2, 1), (.94, .96, 1.0), coat=1.0); picture("porcelain_c", .12, (2.0, 4.6, 1), (.96, .95, .92), coat=1.0)
-    picture("porcelain_stand", .10, (2.0, 4.0, 1), (.94, .96, 1.0), coat=1.0, art="porcelain")      # the umbrella stand in the foyer: peonies close together, all the way round
+    m, k = new("porcelain_stand")                            # the umbrella stand in the foyer: big blue peonies on a white ground, read from the far end of the hall. Only the flowered field of the artwork, turned over at its edges, its paper white and its blue as deep as cobalt goes
+    u, v, _ = k.xyz(k.uv())
+    p = k.obj()
+    c = k.img(tex("home_porcelain"), k.comb(u, k.add(.352, k.mul(k.sub(k.xyz(p)[2], .440), 1.29)), 0))      # once round and once up the wall, from rule to rule: blooms as wide as a hand
+    c = k.mix(k.step(k.xyz(c)[0], .20, .40), k.mix(k.step(k.xyz(c)[0], .010, .115), (.012, .040, .300), (.170, .285, .690)), (.820, .840, .830))
+    c = k.tint(c, k.mix(k.noise(p, 9, 5, .6), (.90, .90, .88), (1.04, 1.04, 1.04)))
+    out(k, bsdf(k, c, .10, 0, k.bump(k.noise(p, 90, 4), .3, .001), coat=1.0, coat_r=.05))
     picture("tin_floral", .38, (1.0, 1.0, 1), (.62, .30, .22), art="wallpaper")
     picture("rug", .95, cloth=True, bump=420)
     picture("scroll", .75); picture("landscape", .75); picture("landscape_nook", .75); picture("fu", .45); picture("book", .55)
@@ -2335,6 +2491,9 @@ def build_interior():
     c = k.mix(k.mul(smears(k, k.map(k.uv(), 1.3), False), .22), c, (.085, .055, .028))
     pat = k.step(h, .30, .60)
     c = k.tint(c, k.mix(tint_, (1.0, 1.0, 1.0), k.mix(box_, (1.98, 2.00, 1.62), (1.32, 1.14, .66))))
+    grey_ = k.n("ShaderNodeRGBToBW", {0: c}).outputs[0]       # on the easy chair the flowers have faded into their ground: a damask in two tones of old olive gold, a little darker on the boxing
+    two_ = k.tint(k.comb(*(k.lerp(k.step(h, .22, .66), .102, .176),) * 3), k.mix(box_, (1.14, .93, .42), (.90, .70, .31)))
+    c = k.mix(k.mul(tint_, .40), c, k.tint(k.comb(grey_, grey_, grey_), (1.18, .97, .50))); c = k.mix(k.mul(tint_, .52), c, two_)
     out(k, bsdf(k, c, k.lerp(pat, .88, .50), 0, k.bump(k.add(k.mul(h, 1.0), k.mul(k.noise(k.uv(), 10, 4), 1.6)), 1.0, .0024), sheen=.30))
     m, k = new("rice_paper")                                # behind the lattice: mulberry paper gone the colour of tea, long fibres in it, a quarter of the lamplight coming through
     p = k.obj()
@@ -2408,9 +2567,9 @@ def build_interior():
     p = k.obj()
     f1, f2 = k.noise(k.map(p, (60, 420, 200), (0, 0, 0), (0, 0, .5)), 1.0, 4, .7), k.noise(k.map(p, (420, 70, 200), (0, 0, 0), (0, 0, .3)), 1.0, 4, .7)
     h = k.m("MAXIMUM", f1, f2)                               # crossing fibres
-    c = k.mix(k.step(h, .42, .72), (.045, .016, .005), (.370, .150, .042))
-    c = k.mix(k.mul(k.step(k.noise(p, 7, 6, .7), .46, .68), .32), c, (.045, .030, .020))
-    out(k, bsdf(k, c, .97, 0, k.bump(h, 1.0, .007), sheen=.15))
+    c = k.mix(k.step(h, .42, .72), (.215, .118, .052), (.820, .510, .235))
+    c = k.mix(k.mul(k.step(k.noise(p, 7, 6, .7), .46, .68), .28), c, (.045, .030, .020))
+    out(k, bsdf(k, c, .97, 0, k.bump(h, 1.0, .0045), sheen=.15))
     m, k = new("clay_pot")                                  # coarse stoneware: iron specks, thumbed slip, soot climbing from the flame
     p = k.obj()
     _, _, z = k.xyz(p)
@@ -2455,7 +2614,7 @@ def build_interior():
     simple("bamboo", (.40, .23, .09), .55, 0, .35, 40)
     simple("radio_cloth", (.68, .52, .29), .9, 0, .5, 420, .9)
     simple("dial", (.30, .215, .095), .42, emit=(1, .60, .20), estr=.07)
-    shade("shade_silk", (.046, .031, .0145), (1, .43, .115), .42, ribs=66, hot=.40, spread=.34, trans=.5, trans_col=(.30, .21, .095), core=1.0)      # it is this one that lights the palm and the planter: through the silk, not by a glow painted on it, which would burn the pleats away
+    shade("shade_silk", (.046, .031, .0145), (1, .43, .115), .42, ribs=66, hot=.40, spread=.34, trans=.5, trans_col=(.32, .235, .125), core=1.15, pleat=.8)      # it is this one that lights the palm and the planter: through the silk, not by a glow painted on it, which would burn the pleats away
     shade("shade_silk_win", (.050, .034, .0075), (1, .45, .095), 1.2, ribs=66, hot=.40, spread=.34, trans=.5)      # the one in the window, read from across the street
     shade("shade_amber", (.115, .052, .0165), (1, .46, .125), 1.35, ribs=14, hot=.40, spread=.22)
     shade("shade_milk", (.070, .054, .034), (1, .56, .23), 1.7, hot=.55, spread=.40)
@@ -2463,21 +2622,21 @@ def build_interior():
     p = k.obj()
     u, v, _ = k.xyz(k.uv())
     fl = k.add(.5, k.mul(.5, k.m("COSINE", k.mul(u, 6.2831853 * 10))))
-    back = k.pow(fl, .55)                                     # 1 across the back of a flute, 0 in the narrow groove (modules/interior.py bell_shade)
+    back = k.pow(fl, .80)                                     # 1 across the back of a flute, 0 in the narrow groove (modules/interior.py bell_shade)
     lip = k.step(v, .88, 1.0)                                 # the rolled mouth was fire-polished after the etching: clearer, and all the light that runs down inside the glass comes out there
     etch = k.add(k.mul(k.noise(p, 420, 3, .7), .55), k.mul(k.noise(p, 1400, 2, .6), .45))
     slow = k.noise(p, 34, 3)
     n = k.bump(k.add(k.mul(etch, .34), k.mul(slow, .5)), .8, .0010)
     # `Thin Wall`: a ray goes through each skin and straight on, it is never inside a solid. So one sheet without a thickness and a bell with two skins look alike, and neither can shut the light in and go black along its edge. Next to nothing is swallowed on
     # the way: from the middle of the hall one looks through four skins, and any more colour than this in each of them is smoke in all
-    clear = k.n("ShaderNodeBsdfPrincipled", {"Base Color": k.mix(back, (1.0, .890, .710), (1.0, .945, .830)), "Roughness": k.lerp(lip, .30, .20), "IOR": 1.48, "Transmission Weight": 1.0, "Thin Wall": True, "Normal": n,
+    clear = k.n("ShaderNodeBsdfPrincipled", {"Base Color": k.mix(back, (.80, .600, .370), (1.0, .945, .830)), "Roughness": k.lerp(lip, .30, .20), "IOR": 1.48, "Transmission Weight": 1.0, "Thin Wall": True, "Normal": n,
                                              "Coat Weight": .60, "Coat Roughness": .09, "Coat IOR": 1.50, "Coat Normal": k.bump(slow, .5, .0008)})      # the coat is the skin of the glass itself: it mirrors the hall in long soft lights down every flute
-    glow = k.n("ShaderNodeBsdfTranslucent", {"Color": k.mix(back, (.34, .215, .105), (.46, .325, .180)), "Normal": n})
+    glow = k.n("ShaderNodeBsdfTranslucent", {"Color": k.mix(back, (.205, .120, .052), (.470, .335, .185)), "Normal": n})
     # what the etching keeps of the lamp and hands on from flake to flake, all the way round: fullest at the height of the bulb, honey towards the neck, gathered in the thickness of the glass where one looks along it and in the lip
     along = k.pow(k.n("ShaderNodeLayerWeight", {"Blend": .5}).outputs["Facing"], 3.0)
     lamp_ = k.m("EXPONENT", k.mul(-1.0, k.pow(k.mul(k.sub(v, .56), 1 / .50), 2)))
-    st = k.mul(k.mul(k.lerp(lamp_, .38, 1.0), k.lerp(back, .52, 1.0)), k.mul(k.add(1.0, k.add(k.mul(along, .55), k.mul(lip, .45))), k.lerp(etch, .90, 1.10)))
-    lit_ = k.n("ShaderNodeEmission", {"Color": k.mix(k.mul(lamp_, back), (1, .500, .175), (1, .650, .310)), "Strength": k.mul(st, .28)})
+    st = k.mul(k.mul(k.lerp(lamp_, .30, 1.0), k.lerp(back, .27, 1.0)), k.mul(k.add(1.0, k.add(k.mul(along, .45), k.mul(lip, .95))), k.lerp(etch, .90, 1.10)))
+    lit_ = k.n("ShaderNodeEmission", {"Color": k.mix(k.mul(lamp_, back), (1, .440, .130), (1, .640, .300)), "Strength": k.mul(st, .225)})
     out(k, k.n("ShaderNodeAddShader", {0: k.n("ShaderNodeMixShader", {0: k.lerp(lip, .40, .30), 1: clear, 2: glow}), 1: lit_}))
     m.cycles.emission_sampling = "NONE"                      # it lights nothing by itself: the room has the lamp (core/rig.py)
     emit("lamp_core", (1, .80, .50), 26)

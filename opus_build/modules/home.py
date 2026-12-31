@@ -297,7 +297,7 @@ def frontage(coll, parts):
         for z in (z0 + .025, z1 - .025):
             g.box(((a + b) / 2, .08, z), (b - a, .06, .05), al, bev=.004)
         g.quad((a, .085, z0), (b, .085, z0), (b, .085, z1), (a, .085, z1), M("win_rain"))
-        water.on_face(coll, f"pane_{'L' if a < 3 else 'R'}", b - a, z1 - z0, "glass", 17 + int(a * 10), HM @ T((a + b) / 2, .085, (z0 + z1) / 2) @ Rx(90), M("rain_on_glass"))      # what he sees the street through
+        water.on_face(coll, f"pane_{'L' if a < 3 else 'R'}", b - a, z1 - z0, "pane", 17 + int(a * 10), HM @ T((a + b) / 2, .085, (z0 + z1) / 2) @ Rx(90), M("rain_on_glass"))      # what he sees the street through
         pane_beads(coll, "L" if a < 3 else "R", b - a, z1 - z0, 17 + int(a * 10), HM @ T((a + b) / 2, .085, (z0 + z1) / 2) @ Rx(90))
         slat = M("blind_wood" if "blind_wood" in bpy.data.materials else "rosewood")      # a square-edged slat is all edge: rosewood's rubbed arrises wore it orange from end to end
         for i in range(int((z1 - z0) / .042 * drop)):           # raised blind, tilted shut towards the room: the street sees the dark tops of the slats and slivers of lamplight between them
@@ -408,17 +408,22 @@ def frontage(coll, parts):
     g.obj("HOME_sign_bracket", coll, UP)
 
 
+# How rain stands on the two windows of the front room (core/water.py SURF, a surface of its own): an hour of it, driven at the glass, no longer sits there in round drops but runs. A third of the drops of "glass" and none
+# over three millimetres, or from the armchair every one of them is a dot of lamplight on a dark street; three times the runs, each two thirds as wide
+water.SURF["pane"] = dict(water.SURF["glass"], n=1700, r50=.00135, rmax=.0030, dome=.40, runs=120.0, rw=(.0007, .0017))
+
+
 def pane_beads(coll, side, w, h, seed, M_):
-    """The finer rain between the drops of core/water.py: as many beads again, from pinheads to lentils, each a lens that holds one lamp of the street. They drift into loose swarms and none stands in
-    a drop or a run that is already there."""
+    """The finer rain between the drops of core/water.py: pinheads that drift into loose swarms, none of them in a drop or a run that is already there, and the threads the last runs have left: hair-thin
+    rivulets straight down the pane, torn here and there."""
     r = np.random.default_rng(seed + 400)
-    v, _, info = water.rain_mesh(w, h, "glass", seed)         # the very mesh on_face has just laid: 25 points a drop, crown last
+    v, _, info = water.rain_mesh(w, h, "pane", seed)          # the very mesh on_face has just laid: 25 points a drop, crown last
     n = info["drops"]
     D, R_ = v[-25 * n:].reshape(n, 25, 3)[:, 24, :2], info["rad"]
     runs_ = v[:-25 * n, :2]
-    m = int(6500 * w * h)
+    m = int(3000 * w * h)
     x, y = r.uniform(-w / 2 + .055, w / 2 - .055, m), r.uniform(-h / 2 + .055, h / 2 - .055, m)
-    rad = np.clip(.00165 * np.exp(r.normal(0, .50, m)), .0009, .0050)
+    rad = np.clip(.00100 * np.exp(r.normal(0, .42, m)), .0006, .0022)
     swarm = np.sin(9.1 * x + 2.3 * np.sin(5.3 * y + seed)) * np.sin(7.7 * y + 1.9 * np.sin(6.1 * x)) + r.normal(0, .55, m)
     keep, cell, grid = swarm > -.35, .012, {}
     put = lambda px, py, q: grid.setdefault((int(px // cell), int(py // cell)), []).append((px, py, q))
@@ -435,12 +440,22 @@ def pane_beads(coll, side, w, h, seed, M_):
         if any((x[i] - u) ** 2 + (y[i] - t) ** 2 < (rad[i] + q) ** 2 for g0 in (-1, 0, 1) for g1 in (-1, 0, 1) for u, t, q in grid.get((c[0] + g0, c[1] + g1), ())):
             continue
         put(x[i], y[i], rad[i])
-        dome, sag_ = r.uniform(.40, .60), min(1.0, rad[i] / .0040) ** 2 * r.uniform(.1, .5)      # the big ones hang a little
+        dome, sag_ = r.uniform(.26, .44), min(1.0, rad[i] / .0020) ** 2 * r.uniform(.4, 1.3)      # flat, and the big ones hang
         for k, z in ((1.0, .0), (.80, .62)):
             P.append(np.stack([x[i] + rad[i] * k * np.cos(a), y[i] + rad[i] * k * np.sin(a) * (1 + sag_ * (np.sin(a) > 0)) - rad[i] * sag_ * .3 * z, np.full(6, .0004 + rad[i] * dome * z)], -1))
         P.append(np.array([(x[i], y[i] - rad[i] * sag_ * .3, .0004 + rad[i] * dome)]))
         F += [(o + j, o + (j + 1) % 6, o + 6 + (j + 1) % 6, o + 6 + j) for j in range(6)] + [(o + 6 + j, o + 6 + (j + 1) % 6, o + 12) for j in range(6)]
         o += 13
+    for _ in range(int(110 * w)):                              # threads
+        x0, top = r.uniform(-w / 2 + .055, w / 2 - .055), r.uniform(-h / 2 + .20, h / 2 - .055)
+        l = min(.08 + r.exponential(.26), top + h / 2 - .055)
+        n_ = max(6, int(l / .010))
+        t = np.linspace(0, 1, n_)
+        half = r.uniform(.00030, .00075) * np.clip(1 + .45 * np.interp(t, np.linspace(0, 1, n_ // 3 + 2), r.normal(0, 1, n_ // 3 + 2)), .15, 1.8) * np.minimum(1, np.minimum(t, 1 - t) * 9 + .02)
+        c = x0 + np.cumsum(r.normal(0, .00022, n_))
+        P.append(np.stack([c[:, None] + half[:, None] * np.array((-1, -.55, .55, 1)), np.repeat((top - l * t)[:, None], 4, 1), .0003 + half[:, None] * np.array((0, .42, .42, 0))], -1).reshape(-1, 3))
+        F += [(o + 4 * i + k, o + 4 * i + k + 4, o + 4 * i + k + 5, o + 4 * i + k + 1) for i in range(n_ - 1) for k in range(3)]
+        o += 4 * n_
     g = Geo(); g.add(np.concatenate(P), F, M("rain_on_glass"), None, True)
     q = g.obj(f"RAIN_beads_{side}", coll, M_, crease=180)
     q.visible_shadow = False
@@ -454,10 +469,16 @@ BOLECTION = ((-.0150, .0212), (-.0150, .0326), (-.0142, .0334), (-.0092, .0334),
              (.0288, .0208), (.0294, .0202), (.0294, .0126), (.0318, .0126), (.0318, .0070))                                                   # inner fillet, quirk, and the last edge bedded in the panel
 
 
-def bolection(g, a, b, za, zb, side, mat):
-    """A planted panel moulding, mitred at its four corners, on the face `side` (-1, 1) of the leaf. BOLECTION is its section: how far in from the edge of the opening (negative: lapped over stile and rail), how far
+GLAZING = ((-.0120, .0212), (-.0120, .0252), (-.0114, .0259), (-.0080, .0259), (-.0073, .0252), (-.0073, .0240),      # what holds the pane, section as above: a flat fillet lapped over the stile
+           (-.0060, .0240), (-.0055, .0258), (-.0040, .0275), (-.0014, .0283), (.0010, .0276), (.0027, .0259), (.0034, .0240), (.0034, .0208),      # a quirk, a round bead, and a square step down from it
+           (.0064, .0208), (.0070, .0216), (.0086, .0216), (.0110, .0190), (.0136, .0143), (.0152, .0103), (.0156, .0072))      # the splayed bead itself: a narrow flat, then the bevel down to the glass
+PUTTY = ((.0148, .0112), (.0166, .0084), (.0184, .0058), (.0196, .0042), (.0200, .0024))      # four millimetres of old putty between the paint and the glass
+
+
+def bolection(g, a, b, za, zb, side, mat, prof=BOLECTION):
+    """A planted panel moulding, mitred at its four corners, on the face `side` (-1, 1) of the leaf. `prof` is its section: how far in from the edge of the opening (negative: lapped over stile and rail), how far
     out from the middle of the leaf. Every step in it is a real one, so the lamps of the hall draw the fillet and the crown as two bright lines and leave the cove between them black."""
-    P = [[(x + sx * u, side * y, z + sz * u) for u, y in BOLECTION] for x, sx, z, sz in ((a, 1, za, 1), (b, -1, za, 1), (b, -1, zb, -1), (a, 1, zb, -1))]
+    P = [[(x + sx * u, side * y, z + sz * u) for u, y in prof] for x, sx, z, sz in ((a, 1, za, 1), (b, -1, za, 1), (b, -1, zb, -1), (a, 1, zb, -1))]
     g.grid(P, mat, closed_u=True, flip=side < 0)
 
 
@@ -467,7 +488,7 @@ def leaf_mesh(w):
     only the rim lock plate and hinges (the camera never shows anyone touching it)."""
     g = Geo()
     h, t = DH - .06, .046
-    d, fr, br = M("door_green"), M("frame_green"), M("brass_bright")
+    d, br = M("door_green"), M("brass_bright")
     st, z0, z1 = .125, 1.16, h - .16
     for x in (st / 2, w - st / 2):
         g.box((x, 0, h / 2), (st, t, h), d, bev=.004)
@@ -475,10 +496,8 @@ def leaf_mesh(w):
         g.box((w / 2, 0, z + k / 2), (w - 2 * st + .004, t * .97, k), d, bev=.003)
     a, b = st, w - st
     g.box(((a + b) / 2, 0, .58), (b - a, .016, .68), d); g.box(((a + b) / 2, 0, .58), (b - a - .12, .034, .56), d, bev=.012)
-    for s_ in (-1, 1):                                        # both faces: a stepped bolection round the panel, painted with the leaf; only the glazing bead is dark
-        y = s_ * (t / 2 + .003)
-        bolection(g, a, b, .24, .92, s_, d)
-        g.tube([(a, y, z0), (b, y, z0), (b, y, z1), (a, y, z1)], .0105, fr, 6, closed=True)
+    for s_ in (-1, 1):                                        # both faces: a stepped bolection round the panel, and round the pane a stepped and bevelled glazing bead, both painted with the leaf; only the putty is dark (`seat_dark`: any flat brown-black)
+        bolection(g, a, b, .24, .92, s_, d); bolection(g, a, b, z0, z1, s_, d, GLAZING); bolection(g, a, b, z0, z1, s_, M("seat_dark"), PUTTY)
     g.box((w / 2, 0, -.004), (w - .012, .014, .014), M("bag_black"))      # brush seal
     wi = M("wire_steel")                                      # welded safety wire, 1.45 mm thick: tall diamonds, a dozen across the pane, drawn taut and welded where they cross, one net rolled into the pane just under its face
     for sl in (.74, -.74):

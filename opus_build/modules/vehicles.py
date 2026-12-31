@@ -277,6 +277,9 @@ def pedal(o, name):
 WIPED = ((.86, -.50), (.86, .06))                             # foot of each wiper (x, y): what its blade sweeps stays all but clear
 
 
+BOOT = 1.075                                                   # drops to the square metre, boot against bonnet, as counted on the finished skin
+
+
 def bead_nodes():
     """Rain standing on the coachwork, drop by drop: domes on roof, bonnet and boot, hanging tears on the flanks and the side glass, next to
     nothing inside the arc of the wipers. Scattered over the car's own skin, so they ride with it."""
@@ -310,7 +313,8 @@ def bead_nodes():
     clump = k.step(k.noise(p, 7, 4, .6), .30, .62, .25, 1.0)
     side_ = k.mul(silver, k.sub(1.0, up))                     # the silver pillars lean back into the rain: twice the drops of a door
     dens = k.mul(k.mul(k.add(k.lerp(up, 330.0, 950.0), k.mul(side_, 340.0)), clump), k.sub(1.0, k.mul(k.mul(screen, clean), .94)))
-    dens = k.mul(dens, k.mul(roof_runoff, bump_keep))
+    lid = k.lerp(k.mul(k.m("LESS_THAN", x, -1.60), up), 1.0, BOOT)      # the clumps happen to fall a little thinner on the boot: as many to the hand there as on the bonnet
+    dens = k.mul(k.mul(dens, lid), k.mul(roof_runoff, bump_keep))
     dens = k.mul(dens, k.step(nz, -.60, -.10))                # nothing hangs from the underside
     dens = k.mul(dens, k.sub(1.0, k.mul(pane, .60)))          # glass sheds most of what lands on it
     pts = k.n("GeometryNodeDistributePointsOnFaces", {"Mesh": gi["Geometry"], "Selection": pick, "Density": dens, "Seed": 11}, distribute_method="RANDOM")
@@ -320,7 +324,7 @@ def bead_nodes():
     ball = k.n("GeometryNodeSetMaterial", {"Geometry": k.n("GeometryNodeSetShadeSmooth", {0: k.n("GeometryNodeMeshIcoSphere", {"Radius": 1.0, "Subdivisions": 2}).outputs[0]}).outputs[0], "Material": M("rain_glint")}).outputs[0]
     ins = k.n("GeometryNodeInstanceOnPoints", {"Points": pts.outputs["Points"], "Instance": ball, "Rotation": pts.outputs["Rotation"],
                                               "Scale": k.comb(k.mul(size, rnd(.85, 1.2, 5)), k.mul(size, rnd(.9, 1.5, 6)), k.mul(size, .62))}).outputs[0]
-    fat = k.n("GeometryNodeDistributePointsOnFaces", {"Mesh": gi["Geometry"], "Selection": pick, "Density": k.mul(k.mul(k.mul(k.mul(k.lerp(up, 80.0, 300.0), k.mul(roof_runoff, bump_keep)), k.step(k.noise(p, 5, 3, .6), .28, .60, .35, 1.0)), k.mul(k.sub(1.0, k.mul(screen, clean)), k.step(nz, -.30, .10))), k.sub(1.0, pane)), "Seed": 29}, distribute_method="RANDOM")
+    fat = k.n("GeometryNodeDistributePointsOnFaces", {"Mesh": gi["Geometry"], "Selection": pick, "Density": k.mul(k.mul(k.mul(k.mul(k.mul(k.lerp(up, 80.0, 300.0), lid), k.mul(roof_runoff, bump_keep)), k.step(k.noise(p, 5, 3, .6), .28, .60, .35, 1.0)), k.mul(k.sub(1.0, k.mul(screen, clean)), k.step(nz, -.30, .10))), k.sub(1.0, pane)), "Seed": 29}, distribute_method="RANDOM")
     r_ = k.lerp(k.pow(rnd(0.0, 1.0, 31), 1.6), .0035, .0062)  # owner-approved coalesced beads on bonnet, fenders, bumper top shelf & roof
     dome = k.n("GeometryNodeSetMaterial", {"Geometry": k.n("GeometryNodeSetShadeSmooth", {0: k.n("GeometryNodeMeshIcoSphere", {"Radius": 1.0, "Subdivisions": 3}).outputs[0]}).outputs[0], "Material": M("rain_glint")}).outputs[0]
     turn = k.n("FunctionNodeRotateRotation", {"Rotation": fat.outputs["Rotation"], "Rotate By": k.comb(0.0, 0.0, rnd(0.0, 6.283, 32))}, rotation_space="LOCAL").outputs[0]

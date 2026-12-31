@@ -110,10 +110,16 @@ def mackerel(g, m, L, bend=0.0):
         wd = hh * (.62 if t < .8 else .62 - .40 * (t - .8) / .17)
         P.append([((.5 - t) * L, sp(t) + hh * math.cos(a), wd * (1 + math.sin(a)) * .98) for a in np.linspace(0, 2 * math.pi, 19)]); uv.append([(t, a / (2 * math.pi)) for a in np.linspace(0, 2 * math.pi, 19)])
     g.grid(P, fm, M=m, uv=uv)
-    x1, zc = (.5 - .955) * L, L * .012
-    for s in (1, -1):                                         # forked tail, first dorsal, pelvic fin
-        P = [[(x1 - L * (.02 + .16 * u) + L * .030 * v * (1 - u), sp(1) + s * L * (.006 + .115 * u ** .9) - s * L * .050 * v * (1 - .3 * u), zc + L * .004 * math.sin(9 * v + 3 * u)) for v in np.linspace(0, 1, 5)] for u in np.linspace(0, 1, 7)]
-        g.grid(P, fm, M=m, uv=[[(.99, .06)] * 5 for _ in range(7)]); g.grid(P, fm, M=m @ T(0, 0, -.0012), uv=[[(.99, .06)] * 5 for _ in range(7)], flip=True)
+    zc = L * .020
+    for s in (1, -1):                                         # the tail: two stiff blades off the wrist, swept back into a fork, each a closed section thick at the root and fine at the tip
+        P, uv_ = [], []
+        for u in np.linspace(0, 1, 11):
+            x = (.5 - .945 - .150 * u ** .82) * L
+            y = sp(1) + s * L * (.004 + .118 * u ** 1.15)
+            ch, th = L * (.034 * (1 - u) ** .8 + .0045), L * (.0085 * (1 - u) + .0022)
+            P.append([(x + ch * math.cos(a), y - s * .35 * ch * math.cos(a), zc + .006 * L * u + th * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 13)]); uv_.append([(.97, .10 + .05 * u)] * 13)
+        g.grid(P, fm, M=m, uv=uv_, flip=s > 0)
+        g.add(P[-1][:-1], [tuple(range(12))[::1 if s > 0 else -1]], fm, [[(.97, .15)] * 12], M=m)
     for t0, t1, s, hf in ((.34, .50, 1, .055), (.62, .74, 1, .040), (.62, .74, -1, .040), (.28, .36, -1, .045)):
         P = []
         for u in np.linspace(0, 1, 7):
@@ -153,17 +159,29 @@ def foam(g, x, y, z, L, D, H, rz=0, label=None, lid=True, seed=0, tilt=0, bed=0.
         for sy in (-1, 1):
             eps((0, sy * (D / 2 - .02), H * .90), (L - .001, .04, H * .16), .006, .020, 6 + sy)
         g.box((0, 0, H * .87), (L - .08, D - .08, .03), M("ice"), m, bev=.01)
-        for i in range(210):                                  # crushed ice: sharp little shards, heaped at the edges
-            a, b = r.uniform(-.44, .44) * L, r.uniform(-.42, .42) * D
-            k = r.uniform(.008, .021)
-            Q = T(a, b, H * .90 + r.uniform(0, .022) + .018 * max(abs(a) / L, abs(b) / D)) @ Rz(r.uniform(0, 360)) @ Rx(r.uniform(-60, 60))
-            g.add([(k, 0, 0), (-k * .5, k * .8, 0), (-k * .6, -k * .7, 0), (0, 0, k), (0, 0, -k * .7)], [(0, 1, 3), (1, 2, 3), (2, 0, 3), (1, 0, 4), (2, 1, 4), (0, 2, 4)], M("ice"), M=m @ Q)
-        n1 = 6
-        for i in range(n1 + 3):                               # whole fish, side by side on their flanks, three more thrown over them
+        q_ = np.random.default_rng(seed + 60)
+        lat, lon = np.linspace(-math.pi / 2, math.pi / 2, 6), np.linspace(0, 2 * math.pi, 9)
+        def lump(a, b, h, k):                                 # a lump of tube ice half melted: six faces and no edge left on them
+            e = lambda v, p: np.sign(v) * np.abs(v) ** p
+            C, S_, U, V_ = np.cos(lat)[:, None], np.sin(lat)[:, None], np.cos(lon)[None], np.sin(lon)[None]
+            f = 1 + q_.uniform(-.16, .16, (6, 9)); f[:, -1] = f[:, 0]; f[0], f[-1] = f[0, 0], f[-1, 0]
+            sx, sy, sz = k * q_.uniform(.8, 1.25), k * q_.uniform(.7, 1.0), k * q_.uniform(.55, .85)
+            P = np.stack([sx * f * e(C, .62) * e(U, .62), sy * f * e(C, .62) * e(V_, .62), sz * f * e(S_, .62) * np.ones_like(U)], -1)
+            g.grid(P, M("ice"), M=m @ T(a, b, h) @ Rz(q_.uniform(0, 360)) @ Rx(q_.uniform(-35, 35)), flip=True)
+        wx, wy = L / 2 - .040, D / 2 - .040                   # inside of the walls: nothing in the box reaches over them
+        for i in range(150):
+            k = q_.uniform(.012, .024); a, b = q_.uniform(-1, 1) * (wx - k * 1.35), q_.uniform(-1, 1) * (wy - k * 1.35)
+            lump(a, b, H * .895 + q_.uniform(0, .010) + .016 * max(abs(a) / wx, abs(b) / wy) ** 3, k)
+        n1 = 5
+        for i in range(n1 + 2):                               # whole fish, side by side on their flanks, two more thrown over them
             top_ = i >= n1
-            yy = (-.34 + .68 * i / (n1 - 1)) * D if not top_ else (-.22 + .22 * (i - n1)) * D
-            q = T(r.uniform(-.03, .03) * L, yy, H * .955 + (.006 if not top_ else .034)) @ Rz((180 if i % 5 == 3 else 0) + r.uniform(-7, 7) + (16 * (-1) ** i if top_ else 0)) @ Rx(r.uniform(-5, 5))
-            mackerel(g, m @ q, L * r.uniform(.70, .80), r.uniform(-.05, .05))
+            yy = (-.31 + .62 * i / (n1 - 1)) * D if not top_ else (-.15 + .28 * (i - n1)) * D
+            lf = L * r.uniform(.66, .72)
+            turn = r.uniform(-4, 4) + (11 * (-1) ** i if top_ else 0)
+            q = T((.055 if i % 5 != 3 else -.055) * lf + r.uniform(-.008, .008) * L, yy, H * .955 + (.004 if not top_ else .031)) @ Rz((180 if i % 5 == 3 else 0) + turn) @ Rx(r.uniform(-5, 5))
+            mackerel(g, m @ q, lf, r.uniform(-.04, .04))
+        for i in range(26):                                   # and a few lumps that have slid down between them
+            k = q_.uniform(.010, .016); lump(q_.uniform(-1, 1) * (wx - k * 1.4), (-.232 + .155 * (i % 4)) * D + q_.uniform(-.006, .006), H * .955 + .010, k)
     if r.random() < .6 and lid:
         x_ = r.choice((-.2, .22)) * L                         # packing tape, pulled flat: round the box, and round the lid where it stands out
         g.box((x_, 0, H * .5), (.012, D + .004, H + .004), M("tape"), m, bev=.002); g.box((x_, 0, H * .90), (.012, D + .028, H * .20 + .005), M("tape"), m, bev=.002)
@@ -442,6 +460,11 @@ def near_stall(coll, parts):
     for x, k in ((-3.0, 1.0), (-1.05, .8), (1.7, 1.0)):       # opal-bottomed fittings on a catenary across the pavement, above every frame line
         g.box((x, 4.05, 4.87), (.62, 1.9 * k, .07), M("enamel_cream"), bev=.010)
         g.quad((x - .28, 4.05 - .90 * k, 4.832), (x - .28, 4.05 + .90 * k, 4.832), (x + .28, 4.05 + .90 * k, 4.832), (x + .28, 4.05 - .90 * k, 4.832), M("lamp_diffuser"))
+        if x > 1:                                             # this one has kept its louvre: black blades across it. Without them it lay, cut to grey rags by the rain, in the side window of the cab across the road, exactly over the driver's hair (f1060); on the pavement below nothing changes
+            for q in np.linspace(-.88, .88, 19) * k:
+                g.box((x, 4.05 + q, 4.776), (.60, .003, .108), M("steel_dark"))
+            for sx in (-1, 1):
+                g.box((x + sx * .302, 4.05, 4.776), (.004, 1.80 * k, .112), M("steel_dark"))
         g.cyl((x, 4.05 - .8 * k, 4.88), (x, 4.05 - .8 * k, 5.32), .004, M("cable"), 5); g.cyl((x, 4.05 + .8 * k, 4.88), (x, 4.05 + .8 * k, 5.32), .004, M("cable"), 5)
     for y in (3.35, 4.75):
         g.tube([(-7.0, y, 5.46), (-3.0, y, 5.32), (1.7, y, 5.32), (6.0, y, 5.46)], .005, M("cable"), 5)
@@ -474,6 +497,19 @@ def near_stall(coll, parts):
     g.obj("STALL_near_boxes", coll)
 
 
+TUB = (-5.16, 11.16)                                           # the washing-up tub in front of the far cart
+
+
+def tub(g, x, y, z, turn):
+    """A red plastic washing-up tub: a flared wall with two hoops pressed into it, a rolled rim one sees all round, two lugs to carry it by, and grey water with a bowl in it."""
+    rd, m = M("bucket_red"), T(x, y, z) @ Rz(turn)
+    g.lathe([(.0001, .006), (.128, .006), (.132, 0), (.140, .004), (.1475, .070), (.1515, .074), (.1525, .084), (.1495, .088), (.1580, .165), (.1620, .169), (.1630, .179), (.1600, .183), (.1665, .238), (.1770, .240), (.1800, .246), (.1775, .252), (.1690, .253), (.1610, .246), (.1520, .150), (.1400, .020), (.0001, .014)], rd, 48, m)
+    g.lathe([(.1590, .196), (.0001, .196)], M("water"), 40, m)
+    g.lathe([(.0001, .150), (.030, .150), (.056, .176), (.064, .206), (.061, .206), (.052, .178), (.0001, .158)], M("food_white"), 26, m @ T(.052, -.030, 0) @ Rx(9))
+    for s_ in (1, -1):
+        g.tube([(s_ * .170, -.052, .240), (s_ * .198, -.040, .239), (s_ * .206, 0, .238), (s_ * .198, .040, .239), (s_ * .170, .052, .240)], .0075, rd, 8, M=m)
+
+
 def far_stall(coll, parts):
     cx, cy = W.CART_F
     L = T(cx, cy, 0) @ Rz(180)
@@ -495,7 +531,7 @@ def far_stall(coll, parts):
     foam(g, x0, cy - 0.20, 0, .60, .42, .34, 4, "lobster_box", seed=21); foam(g, x0 + .02, cy - 0.20, .345, .58, .42, .32, -3, "seafood_box", seed=22); foam(g, x0 - .01, cy - 0.20, .67, .54, .40, .27, 2, "lobster_box", seed=23)
     foam(g, cx - 1.75, cy - 0.27, 0, .60, .42, .33, -6, "seafood_box", seed=24); foam(g, cx - 1.73, cy - 0.27, .335, .60, .42, .31, 3, "seafood_box", seed=25)
     foam(g, cx - 1.15, cy - 0.33, 0, .56, .40, .30, 6, None, seed=26)
-    g.lathe([(.0001, .0), (.13, 0), (.155, .30), (.165, .30), (.165, .31), (.148, .31), (.125, .02)], M("bucket_red"), 26, T(cx - .72, cy - 0.45, 0))
+    tub(g, TUB[0], TUB[1], 0, 24)                             # in the open between two customers, whichever of the two shots across the road one looks from
     crate(g, x0 + .75, cy - 0.05, 0, .52, .36, .28, "crate_blue", 5); crate(g, x0 + .75, cy - 0.05, .29, .52, .36, .28, "crate_green", -5)
     g.obj("STALL_far_boxes", coll)
 
