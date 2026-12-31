@@ -307,12 +307,15 @@ Full 60-second H.264 renders and motion-QA clips are available in [GitHub Releas
 
 ---
 
-## Ongoing Pull Request Workflow (`Opus-R25+`)
+## Ongoing Asynchronous Archiving & Pull Request Workflow (`Opus-R25+`)
 
-Every future hill-climbing round (`Opus-R25`, `Opus-R26`, ...) follows a standardized, auditable PR workflow using [`scripts/create_round_pr.sh`](../scripts/create_round_pr.sh) (which enforces `AGENTS.md` PNG scorecard embedding in both the PR body and `README.md`):
+Every hill-climbing round (`Opus-R25`, `Opus-R26`, ...) decouples **production** from **archiving** so archiving never blocks the next round (see [`AGENTS.md`](../AGENTS.md#asynchronous-non-blocking-round-archiving-mandatory)):
+
+1. **Zero-wait production handoff:** Once Round `N`'s judging, blind A/B, and cross-review finish and its production commits are sealed at `<R_N_PROD_SHA>`, production immediately branches `opus-r<N+1>` from `<R_N_PROD_SHA>` (or the last accepted base if held/rejected) and starts Round `N+1` on the GPUs.
+2. **Independent async archiving (isolated worktree, CPU-only):** Concurrently, a dedicated Round `N` Archive Coordinator runs in an isolated git worktree (`archive/opus-r<N>`), serializes behind any still-open Round `N-1` archive PR, merges `origin/main` cleanly (zero conflicts due to disjoint production vs archive file ownership), seals `docs/rounds/opus-r<N>/` + scorecards + diagrams + GIFs + `fidelity/ledger.jsonl`, runs the `GPT-6.3-Astra XHigh` glossary/taxonomy/website pass and `GPT-6.3-Astra High` `README.md`/PR body pass, and publishes the round PR with [`scripts/create_round_pr.sh`](../scripts/create_round_pr.sh) (which enforces `AGENTS.md` PNG scorecard embedding and performs worktree-safe `--merge` merges):
 
 ```bash
-# Example: archive, open, and auto-merge Opus-R25 once its 3 blind judges finish
+# Run inside the isolated archive/opus-r25 worktree once Round 25 archiving & tests pass
 ./scripts/create_round_pr.sh \
   --round opus-r25 \
   --title "Stage 35: Opus-R25 on Blender 5.3.1 — ..." \
@@ -320,4 +323,4 @@ Every future hill-climbing round (`Opus-R25`, `Opus-R26`, ...) follows a standar
   --auto-merge
 ```
 
-This keeps every round's code snapshot, timestamps, round duration, calibrated 3-judge scorecard, recommendations, and screenshots permanently tracked as a clean GitHub Pull Request artifact.
+This keeps every round's code snapshot, timestamps, round duration, calibrated 3-judge scorecard, recommendations, website/glossary updates, and screenshots permanently tracked as a single clean GitHub Pull Request artifact without ever stalling the next round.
