@@ -43,9 +43,6 @@ def build(name):
             bpy.data.libraries.write(tmp, blocks, path_remap="RELATIVE_ALL", fake_user=True, compress=True)
             if name == "materials":
                 extra["inputs"] = sorted({os.path.relpath(bpy.path.abspath(i.filepath), paths.ROOT) for i in bpy.data.images if "cc0_r12" in i.filepath and i.users})
-                count = len(blocks & set(bpy.data.materials))
-                if count > 396:                               # the audit draws the line at 400
-                    raise RuntimeError(f"{count} materials: prune core/mats.py SPARE before adding more")
             seen = manifest.settled(name, before, extra.get("inputs"))
             manifest.install(tmp, final)
         finally:

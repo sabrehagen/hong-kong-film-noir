@@ -1,19 +1,19 @@
 """Every readable surface in the film: artwork spec only (pure data).
 
 row = (text, font, glyph height m, centre x, centre y, colour, advance m or None,
-       vertical?, neon tube colour or None, flush: lamplit glass let into the face, no tube of its own)
+       vertical?, neon tube colour or None, bent: glass of a line that is written in single tubes on the bare board, nothing of it painted)
 """
 R, DR, G, DG, NV, BK, GD, CR, WH = (
     (196, 24, 20), (150, 20, 18), (30, 110, 70), (18, 74, 52), (24, 38, 74), (26, 24, 22),
     (226, 178, 84), (238, 214, 160), (250, 250, 244))
-LG = (58, 238, 118)                                           # lamp green. Its luma has to stay over .40: core/mats.py sign_board and checks/audit.py both tell lettering from board by it
 IV, IVW, CLEAN = "ivory", "ivory_worn", "white"
 nR, nG, nY, nW = "red", "green", "gold", "white"
+ART_K = (.985, .97)                                           # a sign's artwork is laid this much inside its tray, across and up
 TUBE_D = .060                                                 # metres from its tube at which a letter's distance map reaches zero
 
 
-def row(t, f, h, x, y, c, adv=None, vert=False, neon=None, flush=False):
-    return dict(t=t, f=f, h=h, x=x, y=y, c=c, adv=adv, vert=vert, neon=neon, flush=flush)
+def row(t, f, h, x, y, c, adv=None, vert=False, neon=None, bent=None):
+    return dict(t=t, f=f, h=h, x=x, y=y, c=c, adv=adv, vert=vert, neon=neon, bent=bent)
 
 
 def sign(w, h, base, rows, **k):
@@ -24,7 +24,7 @@ SIGNS = {
     # --- the hero: one physical, single sided neon on the far side ---------
     "seafood": sign(4.60, 1.95, "board_red", [
         row("海鮮酒家", "brush", 0.98, 0, 0.22, DR, 1.03, neon=nR),
-        row("JENEY LOBSTER SEAFOOD", "latin", 0.235, 0, -0.56, LG, 0.034, flush=True)],
+        row("JENEY LOBSTER SEAFOOD", "latin", 0.235, 0, -0.56, None, 0.034, bent="green_english")],      # one tube a stroke
         border=dict(c=nG, inset=0.0703, step=0.16, n=2, pitch=.075, r=.0085)),      # slim 17 mm glass, a hand of dark board between the pair; the inner edge stays where it was
     "gdragon": sign(4.00, 1.75, "board_red", [
         row("金龍酒家", "brush", 0.86, 0, 0.22, DR, 0.91, neon=nR),
@@ -81,9 +81,9 @@ SIGNS = {
         row("KAM WAH CAFE", "serif", 0.20, 0, -0.31, GD, 0.06)]),
     "chestnut": sign(1.5, 0.50, IV, [row("炒栗子", "kai", 0.40, 0, 0, R, 0.46)]),
     "menu": sign(1.15, 0.78, "paper", [
-        row("咖喱魚蛋", "kai", 0.165, -0.20, 0.235, BK, 0.165), row("$15", "latin", 0.15, 0.40, 0.235, BK, 0.012),
-        row("燒賣", "kai", 0.165, -0.365, 0.0, BK, 0.165), row("$15", "latin", 0.15, 0.40, 0.0, BK, 0.012),
-        row("雞蛋仔", "kai", 0.165, -0.2825, -0.235, BK, 0.165), row("$25", "latin", 0.15, 0.40, -0.235, BK, 0.012)]),
+        row("咖喱魚蛋", "kai", 0.165, -0.20, 0.235, BK, 0.165), row("$15", "latin", 0.15, 0.352, 0.235, BK, 0.010),
+        row("燒賣", "kai", 0.165, -0.365, 0.0, BK, 0.165), row("$15", "latin", 0.15, 0.352, 0.0, BK, 0.010),
+        row("雞蛋仔", "kai", 0.165, -0.2825, -0.235, BK, 0.165), row("$25", "latin", 0.15, 0.352, -0.235, BK, 0.010)]),      # the prices keep as much paper beside the timber as the dishes do
     "medicine": sign(1.6, 0.62, "green_lit", [row("藥材", "kai", 0.44, 0, 0, CR, 0.60)]),
     "store": sign(3.4, 0.66, IV, [row("便利商店", "kai", 0.44, 0, 0, G, 0.60)]),
     "noodle": sign(3.0, 0.70, IV, [row("雲吞麵家", "kai", 0.48, 0, 0, R, 0.62)]),

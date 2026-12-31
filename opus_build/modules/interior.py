@@ -250,9 +250,19 @@ def ring_pull(g, m, r=.026):
     g.tube([(r * math.sin(a), -.012, -r + r * math.cos(a)) for a in np.linspace(0, 6.283, 20, endpoint=False)], .0030, br, 6, closed=True, M=m)
 
 
-def cabinet(g, m, w, d, h, rows, legs=.10, top=.03, mat="rosewood", cups=False):
+def turned_pull(g, m, r=.026, turn=-17.0, lean=6.0):
+    """The same pull, heavier, for a chest that stands side on to the lamp: a domed rose big enough to find it, and a ring that hangs as the last hand left it, swung `turn` degrees about its eye and `lean` degrees
+    off the wood. Square to the front, thin and flat, it had nothing but the dark end of the room to mirror."""
+    br, r = M("brass"), min(r, .026)                          # side by side on a pair of doors two bigger ones would cross from where he sits
+    g.lathe([(.0185, 0), (.0185, .0014), (.0172, .0026), (.0158, .0028), (.0140, .0042), (.0105, .0060), (.0060, .0071), (.0001, .0075)], br, 28, m @ Rx(90))
+    g.tube([(0, -.005, 0), (0, -.0118, 0)], .0036, br, 10, M=m)
+    e = m @ T(0, -.0118, 0) @ Rz(turn) @ Rx(-lean)
+    g.tube([(r * math.sin(a), 0, -r + r * math.cos(a)) for a in np.linspace(0, 6.283, 32, endpoint=False)], .0038, br, 10, closed=True, M=e)
+
+
+def cabinet(g, m, w, d, h, rows, legs=.10, top=.03, mat="rosewood", cups=False, pull=ring_pull):
     """Carcass with fronts on local -Y. rows: (height fraction, [kinds]) top to bottom;
-    kind d = drawer, c = cupboard door, g = reeded glass door."""
+    kind d = drawer, c = cupboard door, g = reeded glass door. `pull`: what they are opened by, where they have no cups."""
     f, k_ = M(mat), mat == "rosewood_k"                       # the kitchen counter stays exactly as it was signed off: square chamfer, plain mouldings
     g.box((0, 0, (h + legs) / 2), (w - .02, d - .02, h - legs - .001), f, m, bev=.004)
     g.box((0, 0, h - top / 2 + .001), (w + .03, d + .03, top), f, m, bev=.008, seg=1 if k_ else 3)
@@ -279,7 +289,7 @@ def cabinet(g, m, w, d, h, rows, legs=.10, top=.03, mat="rosewood", cups=False):
                 g.lathe([(.030, 0), (.028, .010), (.018, .019), (.0001, .022)], M("brass"), 16, m @ T(x, y - .016, z - k / 2 + .01) @ Rx(90) @ S(1.1, .62, 1), a0=0, a1=180)
             else:
                 px = x if c == "d" else x + (cw / 2 - .045) * (1 if i % 2 == 0 else -1)
-                ring_pull(g, m @ T(px, y - .016, z - (k * .42 if c != "d" else k / 2 - .012)), .020 if c == "d" else .030)
+                pull(g, m @ T(px, y - .016, z - (k * .42 if c != "d" else k / 2 - .012)), .020 if c == "d" else .030)
         z -= k
 
 
@@ -322,23 +332,46 @@ def lamp_bulbs(coll, name):
     o.visible_shadow = o.visible_diffuse = False
 
 
+ROSE = ((.0900, 0), (.0906, .0060), (.0898, .0130), (.0872, .0184), (.0838, .0206), (.0804, .0200), (.0780, .0176), (.0768, .0148), (.0738, .0142),      # bold rolled rim, a step in
+        (.0722, .0158), (.0700, .0172), (.0674, .0172), (.0652, .0157), (.0640, .0136), (.0600, .0112), (.0530, .0091), (.0440, .0082), (.0345, .0090),      # turned bead, then the hollow of the dish
+        (.0322, .0104), (.0318, .0136), (.0300, .0160), (.0276, .0168), (.0262, .0204), (.0240, .0275), (.0200, .0345), (.0148, .0392), (.0085, .0412), (.0001, .0418))      # a ring round the boss, and the boss the arm grows out of
+GALLERY = ((.0440, .0350), (.0500, .0338), (.0522, .0360), (.0520, .0400), (.0492, .0430), (.0474, .0438), (.0480, .0470), (.0474, .0512), (.0450, .0536), (.0436, .0560), (.0404, .0632),
+           (.0340, .0700), (.0258, .0752), (.0190, .0782), (.0152, .0808), (.0150, .0834), (.0182, .0856), (.0196, .0890), (.0184, .0924), (.0142, .0946), (.0118, .0976), (.0098, .0984))      # what holds the glass: a rolled lip, a second ring, the dome, the collar the arm screws into
+BELL = ((.0460, .0290), (.0530, .0318), (.0595, .0296), (.0640, .0232), (.0656, .0140), (.0652, .0020), (.0638, -.0140), (.0622, -.0320), (.0612, -.0500), (.0612, -.0660), (.0624, -.0810),
+        (.0652, -.0940), (.0694, -.1042), (.0742, -.1112), (.0778, -.1146))      # outside of the glass, neck to mouth: full shoulder, gentle waist, a mouth that opens again
+
+
+def bell_shade(flutes=10, wall=.0036, n=24):
+    """Pressed glass bell: `flutes` broad round flutes with a narrow groove between them, humped over the shoulder and let out in soft scallops at the mouth. It has two sides, `wall` apart, and a rolled lip: closed
+    glass, facing out. UV: once round it, neck to mouth on either side; the middle of a flute is where cos(2 pi flutes u) is 1."""
+    out = sp(BELL, 5)
+    d = np.gradient(out, axis=0); d /= np.linalg.norm(d, axis=1, keepdims=True)
+    inn = out + np.stack([d[:, 1], -d[:, 0]], 1) * wall
+    c, e = (out[-1] + inn[-1]) / 2, (out[-1] - inn[-1]) / 2
+    lip = [c + e * math.cos(q) + np.array((e[1], -e[0])) * math.sin(q) for q in np.linspace(0, math.pi, 7)[1:-1]]
+    L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(out, axis=0), axis=1))]; L /= L[-1]
+    prof, v = np.vstack([out, lip, inn[::-1], out[:1]])[::-1], np.r_[L, np.ones(5), L[::-1], 0][::-1]      # taken backwards, so that its faces look out of the glass
+    P, uv = [], []
+    for i in range(flutes * n + 1):
+        u = (i / n - .5) / flutes                             # the seam lies in a groove
+        a, f, row = 2 * math.pi * u, abs(math.cos(math.pi * flutes * u)) ** .75, []      # f: 1 on the back of a flute, 0 in the groove
+        for (r, z), t in zip(prof, v):
+            top, foot = max(0, 1 - t / .20) * min(1, t / .05), max(0, (t - .72) / .28)
+            rr = r * (1 + (.064 + .040 * foot - .030 * max(0, 1 - t / .06)) * (f - .74))
+            row.append((rr * math.cos(a), rr * math.sin(a), z + .0110 * (f - .60) * top - .0080 * (f - .45) * foot ** 1.6))
+        P.append(row); uv.append([(u, t) for t in v])
+    return P, uv
+
+
 def sconce_down(g, m):
-    """Swan neck rising off an oval plate and turning over; the scalloped bell hangs mouth down."""
+    """Swan neck rising off a turned brass rose and turning over; under a stepped gallery the fluted bell hangs mouth down."""
     br = M("brass")
-    g.lathe([(.056, 0), (.056, .006), (.050, .012), (.036, .016), (.026, .028), (.0001, .030)], br, 32, m @ Rx(90) @ S(1, 1.75, 1))
-    g.tube(sp([(0, -.022, 0), (0, -.060, .010), (0, -.085, .060), (0, -.115, .118), (0, -.160, .132), (0, -.198, .108), (0, -.205, .060)]), .0088, br, 10, M=m)
+    g.lathe(ROSE, br, 64, m @ Rx(90) @ S(1, 1.08, 1))
+    g.tube(sp([(0, -.030, -.001), (0, -.054, .004), (0, -.076, .031), (0, -.095, .079), (0, -.119, .122), (0, -.153, .143), (0, -.184, .134), (0, -.2015, .112), (0, -.205, .090)]), .0094, br, 16, M=m)
     BULBS.append(m @ T(0, -.205, -.052))                      # the lamp itself: visible through the glass, never in the way of its own light
-    g.lathe([(.0001, .072), (.015, .070), (.022, .056), (.030, .046), (.034, .030), (.030, .022)], br, 24, m @ T(0, -.205, 0))
-    P = []
-    for i in range(121):
-        a = 2 * math.pi * i / 120
-        row = []
-        for t in np.linspace(0, 1, 16):
-            rr = .030 + .034 * math.sin(min(1, t * 1.7) * math.pi / 2) + .012 * t + .016 * max(0, t - .82) / .18
-            fl = 1 + (.050 + .050 * max(0, t - .7) / .3) * math.cos(10 * a) * min(1, t * 4)
-            row.append((rr * fl * math.cos(a), rr * fl * math.sin(a), .034 - .150 * t - .008 * max(0, t - .8) / .2 * math.cos(10 * a)))
-        P.append(row)
-    SHADES.append((P, m @ T(0, -.205, 0), [[(i / 120, j / 15) for j in range(16)] for i in range(121)]))
+    g.lathe(GALLERY, br, 48, m @ T(0, -.205, 0))
+    P, uv = bell_shade()
+    SHADES.append((P, m @ T(0, -.205, 0), uv))
 
 
 def drop_bowl(g, x, y, rim=2.32):
@@ -396,11 +429,11 @@ def leafy(g, x, y, z, n, L, seed, mat="palm_leaf", droop=1.0):
         g.grid(P, M(mat))
 
 
-def leaflet(root, d, l, roll, fold=17.0):
-    """One leaflet of a kentia: a narrow blade that arches over and hangs at the tip, folded along its midrib and rolled `roll` degrees about it, its leading edge down. Dead level, as they were, they showed
+def leaflet(root, d, l, roll, fold=17.0, sag=1.0):
+    """One leaflet of a kentia: a narrow blade that arches over and hangs at the tip, folded along its midrib and rolled `roll` degrees about it, its leading edge down; `sag`: how limp it is. Dead level, as they were, they showed
     an eye at their own height nothing but an edge. Two halves, [5 stations][midrib, edge], so the crease stays a crease and the rest is smooth."""
     s = np.array((0, .22, .50, .78, 1.0))
-    P = root + d * (l * s * (1 - .05 * s))[:, None] - np.array((0, 0, 1)) * ((.20 * l + .02) * s ** 1.8)[:, None]
+    P = root + d * (l * s * (1 - .05 * s))[:, None] - np.array((0, 0, 1)) * (sag * (.20 * l + .02) * s ** 1.8)[:, None]
     t = np.gradient(P, axis=0); t /= np.linalg.norm(t, axis=1, keepdims=True)
     side = np.cross(t, (0, 0, 1)); side /= np.linalg.norm(side, axis=1, keepdims=True)
     up = np.cross(side, t)
@@ -410,35 +443,42 @@ def leaflet(root, d, l, roll, fold=17.0):
     return [np.stack([P, P + w * (q * out * math.cos(f) + nrm * math.sin(f))], 1) for q in (-1, 1)]
 
 
-def palm(g, x, y, z, seed=4, room=(.62, .43, .36, .26), shun=(0, 0, 0, 0, 0), jamb=(.36, -.23)):
+def palm(g, x, y, z, seed=4, room=(.62, .43, .36, .26), shun=(0, 0, 0, 0, 0), jamb=(.36, -.23), sill=(-.19, .445)):
     """Kentia palm in its corner. `room`: how far a frond may lean towards -X (the lamp), +X (the wall), -Y (the glass) and +Y (the wireless, the scroll above
     it). A frond that would reach further stands straighter instead, and so does one that would brush what is stood beside it: `shun`, an upright cylinder (x, y, radius, foot, head).
-    `jamb`: further along +X than this the window has ended and its casing stands there, this far over in Y: a leaflet that would run into it has stayed shorter."""
+    `jamb`: further along +X than this the window has ended and its casing stands there, this far over in Y: a leaflet that would run into it has stayed shorter,
+    and so has one that would lie on the `sill` and its rail: nearer to the glass than this and lower than that."""
     r = random.Random(seed)
     m = M("palm_leaf")
     for i in range(26):
         a, L, u = i * 2.4 + r.uniform(-.3, .3), r.uniform(.62, 1.00), r.uniform(1.4, 2.2)
         if math.sin(a) < -.35:                                # window side: grow up, not through the glass
             L, u = L * .55, 2.1
+        sag = .85
+        if L * (u - sag) > 1:                                 # the one that has outgrown the others: bolt upright it stood against the paper like a ladder. It has leant over to the light and hangs its tip
+            a, u, sag = -1.18, 2.48, 1.50
         ca, sa = math.cos(a), math.sin(a)
-        far = min(L * .72, room[ca > 0] / max(abs(ca), 1e-3), room[2 + (sa > 0)] / max(abs(sa), 1e-3))
+        far = min(L * .72, room[ca > 0] / max(abs(ca), 1e-3), room[2 + (sa > 0)] / max(abs(sa), 1e-3)) * (1 if sag < 1 else .72)      # and what hangs over stops well short of the slats of the blind
         for _ in range(12):
-            st = np.array([(x + ca * far * t ** 1.35, y + sa * far * t ** 1.35, z + L * (u * t - .85 * t ** 2.4)) for t in np.linspace(0, 1, 22)])
+            st = np.array([(x + ca * far * t ** 1.35, y + sa * far * t ** 1.35, z + L * (u * t - sag * t ** 2.4)) for t in np.linspace(0, 1, 22)])
             leaf, sway = [], random.Random(seed * 100 + i)    # a stream of its own: the fronds stand where they always stood
             for k in range(7, 22):
                 tn = st[min(21, k + 1)] - st[k - 1]
                 tn /= np.linalg.norm(tn)
                 sd = np.cross(tn, (0, 0, 1)); sd /= max(np.linalg.norm(sd), 1e-6)
                 l = .235 * math.sin(math.pi * (k - 5.5) / 18) ** .7 * (L / .85)
-                for s in (-1, 1):
-                    roll, m_ = s * (29 + 12 * (k - 7) / 14 + sway.uniform(-1, 1)), l
+                for s in (-1, 1):                             # never quite in pairs: each blade leaves the rib a little before or after the one across from it, has its own length and its own weight
+                    roll, m_ = s * (29 + 12 * (k - 7) / 14 + sway.gauss(0, 6)), l * sway.uniform(.84, 1.10) * (.72 if sway.random() < .07 else 1)
+                    t_ = min(21, max(6, k + .24 * s + sway.uniform(-.30, .30)))
+                    root = np.array([np.interp(t_, range(22), st[:, q]) for q in range(3)])
+                    ahead, fold, limp = sway.uniform(.50, .76), sway.uniform(12, 24), sway.uniform(.65, 1.85)
                     while True:
-                        q = leaflet(st[k], sd * s * .80 + tn * .62, m_, roll)
+                        q = leaflet(root, sd * s * .80 + tn * ahead, m_, roll, fold, limp)
                         c = np.reshape(q, (-1, 3))
-                        if m_ < .3 * l or not ((c[:, 0] > x + jamb[0]) & (c[:, 1] < y + jamb[1])).any():
+                        if m_ < .3 * l or not ((c[:, 0] > x + jamb[0]) & (c[:, 1] < y + jamb[1]) | (c[:, 1] < y + sill[0]) & (c[:, 2] < z + sill[1]) | (c[:, 0] > x + .54)).any():
                             break
-                        m_ *= .9
-                    leaf += q                                 # 28 degrees at the foot of the frond, 42 at its tip, the two rows mirrored: they turn their faces to the room
+                        m_, limp = m_ * .9, limp * .9
+                    leaf += q                                 # about 29 degrees at the foot of the frond, 41 at its tip, the two rows mirrored: they turn their faces to the room
             q = np.concatenate([st, np.reshape(leaf, (-1, 3))])
             if not ((np.hypot(q[:, 0] - shun[0], q[:, 1] - shun[1]) < shun[2]) & (q[:, 2] > shun[3]) & (q[:, 2] < shun[4])).any():
                 break
@@ -1169,7 +1209,7 @@ def window_room(coll):
     g = geo()
     F = lambda x, y, a: T(x, y, 0) @ Rz(a)                    # furniture fronts face local -Y
     cabinet(g, F(5.19, 1.28, -90), 1.14, .38, .84, [(.24, "ddd"), (.76, "cccc")], legs=.10)
-    cabinet(g, F(4.14, 3.27, 0), .56, .42, 1.12, [(.22, "d"), (.25, "d"), (.25, "d"), (.28, "cc")], legs=.05)
+    cabinet(g, F(4.14, 3.27, 0), .56, .42, 1.12, [(.22, "d"), (.25, "d"), (.25, "d"), (.28, "cc")], legs=.05, pull=turned_pull)
     ginger_jar(g, 5.18, 1.71, .842, .32, "porcelain")
     for i, (c, y_, a, h) in enumerate((("23", 1.535, 0, .215), ("41", 1.500, 0, .205), ("15", 1.468, 1, .225), ("47", 1.434, 0, .200), ("62", 1.395, -9, .210))):      # scanned cloth-bound books, the last one leaning
         prop("decorative_book_set_01", f"INT_book_{i}", coll, HM @ FL @ T(5.18, y_, .842) @ Rz(-90) @ Ry(-a), h=h, only=(f"book_hardcover_01_cover{c}",))

@@ -15,10 +15,25 @@ from core.mats import M
 SEAFOOD = dict(loc=(2.25, 12.20, 4.36), face=-113.0, k=.87)
 
 
-def bat(s=1.0):
-    """Symmetric bat outline in XY, wingspan 2*s."""
-    h = [(0, .13), (.045, .25), (.080, .15), (.12, .09), (.20, .13), (.31, .26), (.46, .31), (.64, .27), (.82, .14), (.95, -.02), (1.03, -.24), (.91, -.12), (.80, -.09), (.72, -.26), (.60, -.12), (.50, -.10), (.41, -.28), (.31, -.13), (.20, -.11), (.10, -.24), (.0, -.35)]
-    return [(x * s, y * s) for x, y in h] + [(-x * s, y * s) for x, y in h[::-1][1:-1]]
+WRIST, CLAWS = (.425, .345), ((.690, -.090), (.430, -.175), (.135, -.205))      # of the bat's right wing: where its finger bones start, and the points of the wing they run out to
+
+
+def bat(s=1.0, n=6):
+    """Outline of the pawnbroker's bat in XY, clockwise, wingspan 2*s: a head with two upright ears, clear in the dip between high wrists, arched wings, three scallops a side, a short round belly.
+    Every stretch is one bend of the glass (a quadratic arc of n steps, or straight) between two kinks, and the kinks stay crisp, turned over a mandrel no thicker than the tube: ears, wrists, claws."""
+    half = [((0, .222), None), ((.052, .232), None), ((.118, .400), (.075, .310)), ((.158, .222), (.156, .310)), ((.196, .112), (.158, .146)), (WRIST, (.330, .085)), ((1.0, .0), (.870, .375)),
+            (CLAWS[0], (.830, .135)), (CLAWS[1], (.560, .070)), (CLAWS[2], (.300, .035)), ((0, -.262), (.085, -.262))]      # (kink, control point of the bend that leads to it)
+    run, kinks = [half[0][0]], set()
+    for (a, _), (b, c) in zip(half[:-1], half[1:]):
+        run += [tuple((1 - t) ** 2 * p + 2 * t * (1 - t) * q + t * t * r for p, q, r in zip(a, c, b)) for t in np.linspace(0, 1, n + 1)[1:]] if c else [b]
+        kinks.add(len(run) - 1)
+    out = run[:1]
+    for i in range(1, len(run) - 1):
+        K, e = np.array(run[i]), [np.array(run[j]) - run[i] for j in (i - 1, i + 1)]
+        A, B = (K + d * min(.45, .018 / np.linalg.norm(d)) for d in e)
+        out += [tuple(A), tuple(.25 * A + .5 * K + .25 * B), tuple(B)] if i in kinks else [run[i]]
+    out.append(run[-1])
+    return [(x * s, y * s) for x, y in out] + [(-x * s, y * s) for x, y in out[::-1][1:-1]]
 
 
 def smooth(P, n=6):
@@ -47,7 +62,8 @@ def ngaap_tubes(g, x, y, k, slim=False, proud=(0, .040)):
 
 
 COIN_Y, HOLE, FIELD = -.34, .102, .362                       # cash coin on the big one: middle, half its square hole, radius of its lettered field
-BAT_K, BAT_Y = 1.35, .392                                     # the bat stands taller than its outline is drawn, its tail 45 mm clear of the boss
+BAT_S, BAT_K, BAT_Y = .69, 1.15, .298                         # half its span, how much taller it stands than its outline is drawn (one looks up at it), height of its middle: claws a hand inside the rim, belly 44 mm clear of the boss
+BAT_Z, TRAY = .052, .047                                      # height of its glass over the coin, and of the blackened steel tray it burns in: the lip ends just under the middle of the tube, so its red goes out to the street and hardly any of it down on the gilt
 
 
 def struck(x, y):
@@ -76,7 +92,7 @@ def coin():
     R = .82
     from mathutils import noise
     g.lathe([(R - .05, .010), (R - .01, .014), (R + .02, 0), (R + .02, -.16), (.0001, -.16)], gl, 96)
-    bt = np.array([(x, y * BAT_K + BAT_Y) for x, y in smooth(bat(.66), 5)])
+    bt = np.array([(x, y * BAT_K + BAT_Y) for x, y in bat(BAT_S)])
     e0, e1 = bt, np.roll(bt, -1, 0)
     na, nr = 560, 150                                          # beaten disc: dents, a raised bat and the cash-coin boss, all one skin
     A, Q = np.meshgrid(np.linspace(0, 2 * math.pi, na + 1), np.linspace(.002, 1, nr) ** .75 * (R - .05), indexing="ij")
@@ -94,7 +110,7 @@ def coin():
         s = 7.5
         w = Vector((x * s + .35 * noise.noise(Vector((x * 5, y * 5, 2))), y * s, 1.3))
         d1, d2 = noise.voronoi(w)[0][:2]
-        return .012 * min(1, d1 / .75) ** 2 - .004 * math.exp(-((d2 - d1) / .10) ** 2) + .007 * noise.noise(Vector((x * 3, y * 3, 7)))
+        return .016 * min(1, d1 / .75) ** 2 - .006 * math.exp(-((d2 - d1) / .10) ** 2) + .007 * noise.noise(Vector((x * 3, y * 3, 7)))
     skin = lambda X, Y: np.array([[beaten(x, y) for x, y in zip(u, v)] for u, v in zip(X, Y)])
     Z = skin(X, Y)
     Z += .012 * rise(Q / (R - .05) * 16 - 15)                   # a low struck rim: it is a flat medallion, not a dish
@@ -117,15 +133,26 @@ def coin():
     face, moat = struck(A, Q)
     ok = (np.maximum(np.abs(A), np.abs(Q - cy)) > HOLE) & (np.hypot(A, Q - cy) <= FIELD)
     g.grid(np.stack([A, Q, boss(skin(A, Q), A, Q) + .0015 + .010 * face - .0035 * moat], -1), gl, mask=ok[:-1, :-1] & ok[1:, :-1] & ok[:-1, 1:] & ok[1:, 1:])
-    B = [tuple(q) for q in bt]
-    g.tube([(x, y, .074) for x, y in B], .0120, M("neon_bat"), 8, closed=True)
-    q = lambda x, y: (x * .66, y * .66 * BAT_K + BAT_Y, .076)
-    for sx in (-1, 1):                                       # finger bones run from the wrist to every point of the wing
-        for tip in ((.99, -.17), (.72, -.23), (.41, -.25)):
-            a, b = np.array(q(sx * .30, .28)), np.array(q(sx * tip[0], tip[1]))
-            g.tube([a * (1 - t) + b * t + np.array((0, .030 * math.sin(math.pi * t), .010 * math.sin(math.pi * t))) for t in np.linspace(0, 1, 7)], .0072, M("neon_bat"), 6)
-        g.tube([q(sx * .06, .10), q(sx * .16, .20), q(sx * .30, .28)], .0072, M("neon_bat"), 6)
+    g.tube([(x, y, BAT_Z) for x, y in bt], .0108, M("neon_bat"), 10, closed=True)
+    lip = [offset(bt, d) for d in (.0165, .0205)]             # the tray: a wall of blackened steel right round the glass, standing on the leaf. What burns inside it shows red, what lies outside stays gold
+    g.grid(np.stack([np.column_stack([lip[i], np.full(len(bt), z)]) for i, z in ((0, -.012), (0, TRAY), (1, TRAY), (1, -.012))], 1), M("trim_black"), smooth=False, closed_u=True)
+    q = lambda x, y, z=.009: np.array((x * BAT_S, y * BAT_S * BAT_K + BAT_Y, BAT_Z + z))
+    for sx in (-1, 1):                                       # finger bones run from the wrist to the points of the wing
+        for (x, y), bow in zip(CLAWS[:2], (.034, .016)):
+            a, b = q(sx * WRIST[0], WRIST[1]), q(sx * x, y)
+            g.tube([a * (1 - t) + b * t + np.array((sx * bow, 0, .008)) * math.sin(math.pi * t) for t in np.linspace(.03, .97, 8)], .0066, M("neon_bat"), 6)
+        g.tube([q(sx * .046, .096), q(sx * .070, .106), q(sx * .094, .122)], .0066, M("neon_bat"), 6)      # his eyes, two dashes of glass
     return g
+
+
+def offset(P, d):
+    """Closed clockwise outline moved d outwards, mitred at its kinks (never more than two and a half times d)."""
+    P = np.asarray(P, float)
+    e = np.roll(P, -1, 0) - P
+    n = np.stack([-e[:, 1], e[:, 0]], -1) / np.linalg.norm(e, axis=1, keepdims=True)      # of the edge that leaves each point; its left is the outside
+    m = n + np.roll(n, 1, 0)
+    m /= np.maximum(np.linalg.norm(m, axis=1, keepdims=True), 1e-6)
+    return P + m * d / np.maximum((m * n).sum(1, keepdims=True), .4)
 
 
 def inset(P, d, flat=9):
@@ -165,15 +192,48 @@ def bat_ring(wing=.72, r=.44, col="gold", bcol="red"):
     for q in (r, r - .045):
         g.tube([(x, y, .05) for x, y in ring(q, 56)], .0088, M("neon_" + col), 7, closed=True)
     ngaap_tubes(g, 0, 0, r * 1.58)                            # Gold's proportion, two thirds of the ring: at r = .40 its glass reaches .291, the inner ring begins at .346 (.436 and .546 at .60)
-    B = [(x, y + r + .26 * wing / .72) for x, y in smooth(bat(wing), 5)]
-    A = sum(B[i][0] * B[(i + 1) % len(B)][1] - B[(i + 1) % len(B)][0] * B[i][1] for i in range(len(B)))
-    g.prism(B if A > 0 else B[::-1], .05, M("board_paint"), T(0, 0, -.06))
+    y0 = r + .310 * wing                                      # the one outline of coin() again, its belly 20 mm behind the edge of the ring's board and clear of the ring's glass
+    B = [(x, y + y0) for x, y in bat(wing)]
+    g.prism(B[::-1], .05, M("board_paint"), T(0, 0, -.06))
     g.tube([(x, y, .05) for x, y in B], .0095, M("neon_" + bcol), 7, closed=True)
     for sx in (-1, 1):
-        for dx, dy, ex, ey in ((.18, .14, .58, .05), (.22, .08, .38, .0)):
-            y0 = r + .26 * wing / .72
-            g.tube([(sx * .10 * wing, y0 + .14 * wing, .05), (sx * (dx + ex) / 2 * wing, y0 + (.30) * wing, .05), (sx * ex * wing, y0 + ey * wing, .05)], .006, M("neon_" + bcol), 5)
+        for (x, y), bow in zip(CLAWS[:2], (.05, .02)):
+            g.tube([(sx * WRIST[0] * wing, y0 + WRIST[1] * wing, .05), (sx * ((WRIST[0] + x) / 2 + bow) * wing, y0 + (WRIST[1] + y) / 2 * wing, .052), (sx * x * wing, y0 + y * wing, .05)], .006, M("neon_" + bcol), 5)
     return g
+
+
+# The masonry of both building lines, as modules/farside.py, nearside.py and home.py lay it out: where a house begins (x), its width, its lowest floor band, storey height, storeys, window bay
+# (0: drawn by lot there, only the spandrels are sure). Between -2.9 and .35 on the far side there is the mouth of the alley, and no wall
+HOUSES = dict(far=((-34, 18, 3.7, 3.1, 7, 0), (-16, 11.1, 4.6, 3.05, 8, 1.88), (-4.9, 2.0, 4.6, 3.05, 2, 1.5), (.35, 7.95, 3.6, 3.05, 9, 1.92), (8.3, 7.6, 3.6, 3.1, 7, 1.85), (15.9, 72, 3.7, 3.1, 6, 0)),
+              near=((-36, 28, 3.7, 3.05, 7, 0), (-7.5, 9.76, 3.9, 3.05, 6, 0), (2.27, 7.2, 3.7, 3.05, 7, 1.95), (9.47, 9.0, 3.7, 3.05, 7, 1.95), (18.47, 71, 3.7, 3.05, 7, 0)))
+
+
+def front(side, x):
+    """y of the wall at x: the far line is straight, the near one turns back along the chamfer of #408 and drops behind it."""
+    return W.WALL_F if side == "far" else -2.25 if x < -7.6 else min(W.WALL_N, x * W.U[1] / W.U[0])
+
+
+def moor(side, x, z, slide=True, m=.12):
+    """The nearest masonry to (x, z) on a building line, as a point 40 mm inside it: a pier or a spandrel, m clear of every window opening, never the open mouth of the alley, never the sky over a roof.
+    `slide`: it may go aside to the next pier; if not, only up or down to the spandrel."""
+    best = None
+    for x0, w, z0, fh, n, bay in HOUSES[side]:
+        u, v = min(max(x, x0 + m), x0 + w - m), min(max(z, z0), z0 + n * fh + .55)
+        f, q = divmod(v - z0, fh)
+        opts, a, b = [(u, v)], .85 - m, 2.27 + m              # an opening reaches from .85 to 2.27 m over its floor
+        if f < n and a < q < b:
+            opts = [(u, v + (a if q - a < b - q else b) - q)]
+            if bay and slide:
+                k, half = int((w - .5) / bay), min(1.45, bay - .42) / 2 + m
+                s = (u - x0 - (w - k * bay) / 2) / bay
+                c = x0 + (w - k * bay) / 2 + (min(max(math.floor(s), 0), k - 1) + .5) * bay      # middle of the window that is in the way, if it is
+                opts += [(u, v)] if abs(u - c) >= half else [(c + (half if u > c else -half), v)]
+        for p in opts:
+            d = math.hypot(p[0] - x, p[1] - z)
+            if best is None or d < best[0]:
+                best = d, p
+    x, z = best[1]
+    return Vector((x, front(side, x) + (.04 if side == "far" else -.04), z))
 
 
 def hang(coll, name, me, loc, face, wall_y=None, w=1.0, h=1.0, dbl=True, k=1.0, slim=False):
@@ -191,16 +251,29 @@ def hang(coll, name, me, loc, face, wall_y=None, w=1.0, h=1.0, dbl=True, k=1.0, 
             q = m @ Vector((xx / k, h * .42, -.10)); g.cyl(q, (q.x, q.y, a.z), .010, M("steel_rust"), 6)
         g.obj("TRUSS_" + name, coll)
         return o
+    side = "far" if wall_y > W.LANE_Y else "near"
     for zz in ((h * .42, -h * .42) if dbl else (h * .5 + .12,)):
-        for xx in (-w * .38, w * .38):
-            a = m @ Vector((xx, zz, -.30))
+        A = [m @ Vector((xx, zz, -.30)) for xx in (-w * .38, w * .38)]
+        B = [moor(side, a.x, a.z) for a in A]                 # each arm runs back to masonry: over the mouth of the alley to its nearer corner, over a roof down to the parapet
+        if abs(B[0].x - B[1].x) < .24:                        # both to one corner: the arm that starts nearer to it lands a hand further in, so they never cross
+            i = min((0, 1), key=lambda i: abs(A[i].x - B[i].x))
+            B[i].x += math.copysign(.24, B[i].x - A[1 - i].x)
+        for a, b in zip(A, B):
+            at = [(z0, fh) for x0, wd, z0, fh, n, _ in HOUSES[side] if x0 <= a.x <= x0 + wd and a.z <= z0 + n * fh + .8]
+            if at:                                            # where there is a house it runs straight back: aside, it would come round in front of a sign that hangs across the street
+                if a.z > at[0][0] and math.hypot(a.x - b.x, a.z - b.z) > .01:      # to a window: a stanchion stands across the opening there, bolted to the spandrels over and under it
+                    z0, fh = at[0]
+                    f, y = z0 + (a.z - z0) // fh * fh, front(side, a.x)
+                    g.cyl((a.x, y, f + .62), (a.x, y, f + 2.50), .026, M("steel_rust"), 8)
+                b.x, b.y, b.z = a.x, front(side, a.x) + (.04 if side == "far" else -.04), a.z
+        for a, b in zip(A, B):
             if abs(wall_y - a.y) > .25:
-                truss(g, a, (a.x, wall_y, a.z), .22, None, "steel_rust", .017)
+                truss(g, a, b, .22, None, "steel_rust", .017)
     a, b = m @ Vector((-w * .5, h * .5 + .10, -.16)), m @ Vector((w * .5, h * .5 + .10, -.16))
     truss(g, a, b, .18, None, "steel_rust", .015)
     for xx in (-w * .45, w * .45):                           # guy rods to the wall above
         a = m @ Vector((xx, h * .5, -.16))
-        g.cyl(a, (a.x + .3 * (1 if xx < 0 else -1), wall_y, a.z + abs(wall_y - a.y) * .8 + .4), .009, M("steel_dark"), 6)
+        g.cyl(a, moor(side, a.x + .3 * (1 if xx < 0 else -1), a.z + abs(wall_y - a.y) * .8 + .4, False), .009, M("steel_dark"), 6)
         c = m @ Vector((xx, -h * .5, -.16))
         g.cyl(a, c, .02, M("steel_rust"), 6)
     g.obj("TRUSS_" + name, coll)
@@ -264,17 +337,80 @@ def shades(a, b, sag):
     return False
 
 
+def hook(side, p, posts=()):
+    """What the end of a slack cable near p is made off to: (the point, where its own bar leaves the wall or None). The nearest post or bracket head within reach, or else a bar let into the masonry for it,
+    long enough to hold the cable clear of the window cages and air conditioners."""
+    p = Vector(p)
+    q = min((Vector((x, y, min(max(p.z, z0), z1))) for x, y, z0, z1 in posts), key=lambda q: (q - p).length, default=None) if side == "far" else None
+    if q is not None and (q - p).length < 1.2:
+        return q, None
+    a = moor(side, p.x, p.z)
+    y = front(side, a.x)
+    return Vector((a.x, y + math.copysign(min(max(abs(p.y - y), .64), .95), W.LANE_Y - y), a.z)), a
+
+
+def outrigger(g, side, a, q):
+    """The bar a cable is tied to, from masonry at a to the cable at q, the stay that holds it up or props it, and the upright on the wall that both are bolted to."""
+    g.cyl(a, q + (q - a).normalized() * .03, .013, M("steel_rust"), 6)
+    s = min((moor(side, a.x, a.z + e, False) for e in (.42, -.42)), key=lambda s: abs(abs(s.z - a.z) - .42))
+    g.cyl(s, a + (q - a) * .86, .007, M("steel_rust"), 5)
+    y, e = front(side, a.x), math.copysign(.06, s.z - a.z)
+    g.cyl((a.x, y, a.z - e), (a.x, y, s.z + e), .015, M("steel_rust"), 6)
+
+
+def tears(name, k, n, seed, tails=(7.0, 11.0), reach=.10, low=-.36, z=.0026):
+    """Drops about to run, on the enamel round the floating letters of a sign: heads 2.5 to 5.5 mm in radius, each hanging from the thin tail it has slid out of. (verts, faces) in the sign's own frame.
+    They crowd along the strokes, right through the shadows the letters throw, and thin out within a hand's breadth; none hangs below `low`, where the English line begins. `tails`: how long, in heights of the
+    head. The longer, the gentler the upper slope: about nine, and it mirrors the lamp that rakes the sign down to the kerb; under four it finds nothing but the red glass over it."""
+    r, s = np.random.default_rng(seed), spec(name)
+    w, h = s["w"] / 2 - .30, s["h"] / 2 - .245                # a hand inside the border: what hangs closer to it turns green
+    L = [np.array(t, float) for t in s["tray"]]
+    a, b = np.concatenate(L), np.concatenate([np.roll(q, -1, 0) for q in L])
+    P = np.column_stack([r.uniform(-w, w, n * 14), r.uniform(low, h, n * 14)])
+    d, odd = np.empty(len(P)), np.zeros(len(P), bool)
+    for i in range(0, len(P), 512):
+        p = P[i:i + 512, None]
+        t = np.clip(((p - a) * (b - a)).sum(-1) / np.maximum(((b - a) ** 2).sum(-1), 1e-12), 0, 1)
+        d[i:i + 512] = np.sqrt(((p - a - t[..., None] * (b - a)) ** 2).sum(-1).min(1))
+        up = (a[:, 1] > p[..., 1]) != (b[:, 1] > p[..., 1])
+        odd[i:i + 512] = (up & (p[..., 0] < a[:, 0] + (b - a)[:, 0] * (p[..., 1] - a[:, 1]) / np.where(up, b[:, 1] - a[:, 1], 1))).sum(1) % 2 == 1
+    keep = np.where(odd, .30 * (d < .05), .06 + .94 * np.exp(-(d / reach) ** 2)) > r.random(len(P))      # under a letter only its rim is ever seen
+    V, F, taken = [], [], {}
+    for x, y in P[keep]:
+        if len(V) == n:
+            break
+        R = float(np.clip(.0046 * np.exp(r.normal(0, .30)), .0025, .0055)) / k
+        c = (int(x // .02), int(y // .02))
+        if any((x - q[0]) ** 2 + (y - q[1]) ** 2 < (R + q[2] + .002) ** 2 for i in (-1, 0, 1) for j in (-1, 0, 1) for q in taken.get((c[0] + i, c[1] + j), ())):
+            continue
+        taken.setdefault(c, []).append((x, y, R))
+        dome = r.uniform(.60, .82)                            # height over radius
+        tail, lean = R * max(dome * r.uniform(*tails), 1.1), r.normal(0, .06)
+        at = np.r_[tail * np.array((1, .75, .5, .25)), R * np.array((.35, -.10, -.55, -.85, -1.0))]      # over the middle of the head
+        half, up = R * np.array((.04, .30, .54, .78, .97, 1.0, .84, .52, .04)), R * dome * np.array((.0, .28, .54, .78, .95, 1.0, .87, .54, .0))
+        q = np.linspace(0, math.pi, 7)
+        ring = np.stack([x + lean * np.maximum(at, 0)[:, None] + half[:, None] * np.cos(q), np.repeat(y + at[:, None], 7, 1), z + up[:, None] * np.sin(q)], -1)
+        o = len(V) * 63
+        V.append(ring.reshape(-1, 3)); F += [(o + i * 7 + j, o + i * 7 + 1 + j, o + i * 7 + 8 + j, o + i * 7 + 7 + j) for i in range(8) for j in range(6)]
+    return np.concatenate(V), F
+
+
 def solve(frame_no, px, py, axis, v):
     return W.unproject(frame_no, px, py, axis, v)[0]
 
 
 def build(coll):
+    from core.rig import LIGHTS
     parts = Parts()
     YF = W.WALL_F
     me = lambda n, d=.26, **k: parts.get(("s", n), lambda: sign(n, d, **k).mesh("sign_" + n, 35))
     # --- the hero, once -----------------------------------------------------
     o = hang(coll, "SEAFOOD_JENEY_LOBSTER", me("seafood", .34), SEAFOOD["loc"], SEAFOOD["face"], YF, 4.6, 1.95, k=SEAFOOD["k"])
-    water.on_face(coll, "SEAFOOD", 4.6, 1.95, "enamel", 7, o.matrix_world.copy(), M("rain_bead"), k=SEAFOOD["k"])
+    g = Geo()                                                 # the rain on it is an object of its own (water.on_face), nothing of the sign: what the shower left everywhere, and the drops that hang about the strokes
+    g.add(*water.rain_mesh(4.6, 1.95, "enamel", 7, .05, SEAFOOD["k"])[:2], M("rain_bead"), None, True)
+    g.add(*tears("seafood", SEAFOOD["k"], 3200, 23), M("rain_bead"), None, True)
+    g.add(*tears("seafood", SEAFOOD["k"], 2000, 24, (1.8, 4.4)), M("splash"), None, True)      # and rounder ones of the lively water of modules/atmos.py: it throws back enough of the red glass for a pinpoint to be seen from the kerb
+    g.obj("RAIN_SEAFOOD", coll, o.matrix_world.copy(), crease=180).visible_shadow = False
     # --- Shot 03 canyon, far side buildings -------------------------------------
     for n, px, py, y, face, dy in (("kamwah_big", 270, 300, 11.6, -55, 0), ("siumei_v", 455, 112, 12.3, -50, 0), ("wingon_v", 588, 366, 12.0, -66, 0),
                                    ("bank_v", 1165, 285, 12.2, -124, 0), ("mingwah_l", 1435, 175, 12.3, -120, 0), ("clock_l", 1115, 520, 12.0, -106, 0)):
@@ -334,7 +470,7 @@ def build(coll):
     g = Geo()
     truss(g, (-4.1, 8.40, 10.05), (4.9, 8.40, 10.05), .26, None, "steel_rust", .018)
     for x in (-3.9, .35, 4.7):
-        g.cyl((x, 8.40, 10.15), (x, YF, 12.4), .012, M("steel_dark"), 6); truss(g, (x, 8.40, 10.05), (x, YF, 10.05), .24, None, "steel_rust", .015)
+        g.cyl((x, 8.40, 10.15), moor("far", x, 12.4), .012, M("steel_dark"), 6); truss(g, (x, 8.40, 10.05), moor("far", x, 10.05), .24, None, "steel_rust", .015)
     g.obj("GANTRY", coll)
     for n, x, z, k in (("kamwah05", -2.10, 9.30, .70), ("siumei05", 1.35, 9.20, .74)):
         o = place(regas(sign(n, .24, slim=True).mesh("sign_" + n, 35), f"sign_{n}_new"), "SIGN_gantry_" + n, coll, (x, 8.25, z), -90); o.matrix_world = o.matrix_world @ S(k)
@@ -351,52 +487,74 @@ def build(coll):
         o = place(me(n, .24), "SIGN_" + n, coll, (x, y, (4.4, 6.6, 8.2, 5.6)[(i // 2) % 4] + r.uniform(-.3, .3)), 180)
         o.matrix_world = o.matrix_world @ S(r.uniform(.95, 1.2))
         x += r.uniform(5.0, 7.0)
-    # --- bracing and cable tangle ------------------------------------------------------
+    # --- bracing and cable tangle: every root in masonry, every cable made off to steel or to masonry at both ends ------------------------------------------------------
     g = Geo()
     r = random.Random(12)
-    for x, z, y1 in ((-5.4, 7.6, 11.4), (-4.0, 9.0, 11.7), (.62, 8.5, 11.9), (1.5, 6.55, 11.6), (3.9, 7.35, 11.7), (5.3, 8.7, 11.8), (.62, 10.6, 11.9)):      # storey-high bays of the canopy steelwork
+    posts = []                                               # what a cable may be tied to: x, y, and from where to where the post stands
+    for x, z, y1 in ((-5.4, 7.6, 11.4), (-4.67, 9.0, 11.7), (.62, 8.5, 11.9), (1.5, 6.55, 11.6), (3.37, 7.35, 11.7), (5.3, 8.7, 11.8), (.62, 10.6, 11.9)):      # storey-high bays of the canopy steelwork, each on a pier between the windows
         while y1 < YF - .4 and any(crosses((x + e, YF, z + q), (x + e, y1, z + q)) for q in (-.15, 0, .85, 1.0) for e in (-.13, .13)):
             y1 += .1                                         # cut back until every sign it passes reads clean
         if y1 >= YF - .4:
             continue
         for zz in (z, z + .85):
-            truss(g, (x, YF, zz), (x, y1, zz), .24, None, "steel_rust", .017)
+            truss(g, (x, YF + .04, zz), (x, y1, zz), .24, None, "steel_rust", .017)
         for q in range(4):
             ya, yb = YF + (y1 - YF) * q / 4, YF + (y1 - YF) * (q + 1) / 4
             g.cyl((x, ya, z), (x, yb, z + .85), .013, M("steel_rust"), 5); g.cyl((x, ya, z + .85), (x, yb, z), .013, M("steel_rust"), 5)
         g.cyl((x, y1, z - .15), (x, y1, z + 1.0), .024, M("steel_rust"), 6)
+        posts.append((x, y1, z - .10, z + .95))
     for i in range(11):
         z = r.uniform(5.2, 12.5)
         x = r.uniform(-4.5, 6)
         dx, run = r.uniform(-.6, .6), r.uniform(1.2, 2.6)
-        while run > .5 and any(crosses((x + e, YF, z), (x + dx + e, YF - run, z)) for e in (-.11, .11)):
+        if W.ALLEY[0] < x < W.ALLEY[1]:                      # there is no wall behind it: five of them used to hang in the mouth of the alley, fixed to nothing
+            continue
+        a = moor("far", x, z)
+        while run > .5 and any(crosses((a.x + e, YF, a.z), (a.x + dx + e, YF - run, a.z)) for e in (-.11, .11)):
             dx, run = dx * .9, run * .9
         if run > .5:
-            truss(g, (x, YF, z), (x + dx, YF - run, z), .20, None, "steel_rust", .015)
+            truss(g, a, (a.x + dx, YF - run, a.z), .20, None, "steel_rust", .015)
+            e = Vector((dx, -run - .04, 0)).normalized()     # to its lower chord, a hand from the end
+            posts.append((a.x + dx - e.y * .10 - e.x * .06, YF - run + e.x * .10 - e.y * .06, a.z - .10, a.z - .10))
+
+    def strung(side, a, b, sag, thick):
+        """A slack cable between the two supports nearest to a and b, unless it would slice across a sign or through the light that lies on the hero's."""
+        (p, pa), (q, qa) = hook(side, a, posts), hook(side, b, posts)
+        L = (q - p).length
+        if L < 1.0:
+            return
+        sag *= min(1.0, L / math.dist(a, b))
+        if crosses(p, q, sag=sag) or shades(p, q, sag) or any(crosses(o, e) for o, e in ((pa, p), (qa, q)) if o):
+            return
+        for o, e in ((pa, p), (qa, q)):
+            if o:
+                outrigger(g, side, o, e)
+        cable(g, p, q, sag, thick)
     for i in range(44):
         x, z = r.uniform(-8, 9), r.uniform(5.0, 13)
         a = (x, YF - r.uniform(.1, 1.8), z)
         b = (x + r.uniform(-5, 5), YF - r.uniform(.1, 1.8), z + r.uniform(-1.4, 1.4))
-        sag, thick = r.uniform(.1, .8), r.choice((.007, .010, .014))
-        if not crosses(a, b, sag=sag) and not shades(a, b, sag):      # none of them slices across a sign, nor through the light that lies on the hero's
-            cable(g, a, b, sag, thick)
-    for i in range(16):                                      # across the road
+        strung("far", a, b, r.uniform(.1, .8), r.choice((.007, .010, .014)))
+    for i in range(16):                                      # across the road, from masonry to masonry
         x, z = r.uniform(-7, 40), r.uniform(8.0, 13)
-        a, b, sag = (x, YF, z), (x + r.uniform(-4, 4), W.WALL_N, z + r.uniform(-1, 1)), r.uniform(.5, 1.4)
-        if not crosses(a, b, sag=sag):                       # one of these used to cut the right wing of the pawn bat
+        a, b, sag = moor("far", x, z), moor("near", x + r.uniform(-4, 4), z + r.uniform(-1, 1)), r.uniform(.5, 1.4)
+        if not crosses(a, b, sag=sag) and not shades(a, b, sag):      # one of these used to cut the right wing of the pawn bat
             cable(g, a, b, sag, .010, n=22)
     for i in range(16):
         x, z = r.uniform(3, 40), r.uniform(4.6, 9)
-        cable(g, (x, W.WALL_N + r.uniform(.1, 1.4), z), (x + r.uniform(2, 7), W.WALL_N + r.uniform(.1, 1.4), z + r.uniform(-.8, .8)), r.uniform(.1, .5), .010)
-    # bamboo scaffold poles by the corridor flank
+        strung("near", (x, W.WALL_N + r.uniform(.1, 1.4), z), (x + r.uniform(2, 7), W.WALL_N + r.uniform(.1, 1.4), z + r.uniform(-.8, .8)), r.uniform(.1, .5), .010)
+    # bamboo scaffold poles by the corridor flank, tied back to the wall at every lift that meets a spandrel
     for i in range(7):
         x = 7.2 + i * 1.15
         g.cyl((x, W.WALL_N + .5, 3.4), (x + .1, W.WALL_N + .5, 11), .022, M("steel_dark"), 6)
+        for z in (3.62, 6.92, 9.12, 10.22):
+            g.cyl((x + .03, W.WALL_N - .04, z), (x + .03, W.WALL_N + .53, z), .018, M("steel_dark"), 6)
     for z in np.arange(3.6, 11, 1.1):
         g.cyl((6.8, W.WALL_N + .53, z), (14.6, W.WALL_N + .53, z + .05), .020, M("steel_dark"), 6)
-    from core.rig import LIGHTS                               # catenary lamps: a fixture for every street light in the rig
+    # catenary lamps: a fixture for every street light in the rig, its weight pulling the wire into a shallow V
     for nm_, _, (lx, ly, lz), *_r in LIGHTS:
         if nm_.startswith("street_"):
-            cable(g, (lx, YF, lz + .55), (lx, W.WALL_N, lz + .55), .42, .010, n=20)
+            for side in ("far", "near"):
+                cable(g, moor(side, lx, lz + .75), (lx, ly, lz + .20), .06, .010, n=12)
             g.box((lx, ly, lz + .16), (.62, .26, .10), M("pipe_grey"), bev=.03); g.box((lx, ly, lz + .095), (.50, .18, .035), M("lantern"), bev=.01)
     g.obj("CANOPY_steel_cables", coll)

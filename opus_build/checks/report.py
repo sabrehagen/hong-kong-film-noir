@@ -39,7 +39,7 @@ ROAD_SHOTS = (540, 744, 1060, 1150, 1260)
 PANE = ((800, 294, 944, 474), (754, 250, 870, 422))           # glass of the green door in i02: render, Gold (x0, y0, x1, y1 on their own pixels)
 PANE_I03 = ((815, 130, 1095, 360), (735, 125, 940, 330))        # the same pane from the hall, i03
 SIGN = (1040, 800, 1560, 910)                                 # red strokes of the hero sign at f906
-CLOTH = (((752, 830, 896, 1040), (620, 830, 740, 930)), ((1020, 830, 1140, 1040), (940, 800, 1090, 920)))      # trouser cloth and nothing else at f744, clear of pockets, boots and paving: left leg, right leg (render, Gold, on their own pixels)
+CLOTH = (((700, 860, 830, 1040), (620, 830, 740, 930)), ((1020, 830, 1140, 1040), (940, 800, 1090, 920)))      # trouser cloth and nothing else at f744, clear of pockets, boots and paving: left leg, right leg (render, Gold, on their own pixels)
 INT = ("i01_living", "i02_kitchenette", "i03_hallway", "i04_threshold")
 
 

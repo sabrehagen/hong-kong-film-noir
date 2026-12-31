@@ -9,7 +9,7 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector, noise
 from core import gait, garments, world as W
-from core.geo import Geo, T, Rz, Rx, S, fcurves, frame
+from core.geo import Geo, T, Rz, Rx, S, fcurves
 from core.mats import M
 
 
@@ -204,20 +204,135 @@ NA, NZ = 132, 224                                         # columns round the le
 FIT = {-1: .214, 1: .170}                                 # hem height each leg is cut, fitted and gridded at
 CUFF = {-1: .198, 1: .190}                                # where the hem hangs: both boots show laces, tongue and arch waist; the collar stays inside
 RIDE = {-1: (.026, .026), 1: (.020, .020)}                # how far the hem is dragged back on the ankle: as fitted, as worn
+PAINTED = .18                                             # `twill` (core/mats.py) draws a pull over the thigh in bump and dye, as strong as its attribute `w`. The cloth has that pull in the round now: a trace of the drawn one is enough
+STRAIGHT = (.50, .86)                                     # cosine of the bend of the knee: tight up to 60 degrees, slack from 31 on. Looking down at the kerb both knees are above .87 on every frame
 KNEE = .52                                                # rest-pose knee height above the sole
 
 
+GIRTH = .088                                              # radius the folds are drawn at: one degree round the leg is 1.5 mm
+# The creases themselves, each one drawn: (points along the crest as (degrees from the front of the leg, + towards the outseam; height), how high it stands, how wide it is, both in mm).
+# It is steep on the right-hand side of the way it is drawn and runs out gently on the left.
+CUFFS = {                                                 # below the knee, always there: rings of 30 to 60 mm that the cloth is pressed into on top of the boot. They die against the tongue and at the outseam
+    -1: (((( 14, .268), ( 46, .256), ( 88, .272)), 7.0, 14), (((-34, .246), (-58, .241), (-88, .258)), 5.0, 12), ((( 26, .330), ( 56, .306), ( 98, .322)), 6.5, 16), (((-56, .306), (-76, .298), (-102, .316)), 4.5, 13)),
+    1: (((( 14, .228), ( 50, .215), ( 90, .232)), 7.0, 14), (((-42, .220), (-66, .217), (-94, .234)), 5.0, 12), ((( 24, .282), ( 56, .264), ( 98, .290)), 6.5, 16), (((-60, .280), (-82, .272), (-104, .292)), 4.5, 13))}
+SLACK = {                                                 # only while the leg is straight: a long crest that climbs from the front of the hem to the inside of the knee, another round to the outseam, and over them the pull up to the crotch, long folds with short ones between them
+    -1: ((((  8, .220), (-20, .268), (-48, .345), (-70, .440), (-80, .520)), 9.0, 32), (((-16, .470), ( 14, .430), ( 52, .396), ( 92, .388)), 8.0, 27),
+         (((-68, .706), (-24, .640), ( 16, .578), ( 50, .520)), 12.0, 21), (((-66, .606), (-24, .552), ( 14, .506), ( 38, .462)), 11.0, 19), (((-34, .770), (  2, .706), ( 34, .652)), 9.0, 23), (((-20, .535), (-34, .490), (-38, .440)), 5.0, 13),
+         (((-60, .656), (-20, .600), ( 16, .548), ( 36, .510)), 6.4, 13), (((-36, .690), ( -6, .652), ( 20, .612)), 4.5, 11), (((-50, .555), (-16, .522), ( 10, .490)), 5.0, 12), ((( 48, .585), ( 76, .536), (104, .492)), 7.0, 20), ((( 62, .520), ( 84, .470), ( 96, .430)), 4.5, 12)),
+    1: (((( -2, .198), (-26, .246), (-54, .330), (-72, .410), (-76, .470)), 10.5, 32), (((-18, .466), ( 14, .426), ( 54, .394), ( 94, .384)), 8.0, 27),
+        (((-62, .735), (-26, .668), ( 14, .600), ( 44, .540)), 11.5, 24), (((-66, .628), (-30, .574), (  6, .524), ( 36, .470)), 10.0, 22), (((-40, .800), ( -4, .742), ( 32, .690)), 9.5, 24), (((  4, .560), ( 24, .510), ( 28, .450)), 5.0, 13),
+        (((-52, .702), (-14, .636), ( 20, .578)), 5.5, 12), (((-14, .688), ( 10, .650), ( 34, .606)), 5.0, 12), (((-48, .640), (-16, .592), ( 12, .546)), 4.5, 11), (((-44, .560), (-58, .505), (-56, .445)), 5.0, 14))}
+
+
+def pleats(a, z, side, lines):
+    """Heavy cotton duck breaks: between one crease and the next it stays nearly flat. Every line is a crest a few millimetres round with one short steep flank, a hollow under that, and one long shallow flank; it rises out of the cloth at one
+    end and dies in it at the other. Where two long ones meet the higher one carries on, and the fine ones (under 6.5 mm) ride on their flanks. a: angle round the leg, z: height. Metres off the smooth leg, and where the dye has gone:
+    1 along a crest, -1 in a hollow, 0 on the flat."""
+    P = np.stack([np.remainder(side * (np.pi / 2 - a) + np.pi, 2 * np.pi) - np.pi, z / GIRTH], 1) * GIRTH
+    n = lambda q, f, o: np.array([noise.noise(Vector((x * f + o, y * f - o, side * 2.3 + o))) for x, y in q])
+    up, fine, down, crest, hollow = (np.zeros(len(P)) for _ in range(5))
+    L = [(np.array([(math.radians(t) * GIRTH, y) for t, y in pts]), h * 1e-3, w * 1e-3) for pts, h, w in lines]
+    box = lambda P, q, m: np.where(((P > q.min(0) - m) & (P < q.max(0) + m)).all(1))[0]
+    near = box(P, np.concatenate([q for q, _, _ in L]), .075)
+    p = P[near]
+    P[near] = p + np.stack([n(p, 9, 1.7), n(p, 9, 8.2)], 1) * .009 + np.stack([n(p, 26, 3.1), n(p, 26, 5.9)], 1) * .0022      # nobody's trousers were ever creased with a ruler
+    for i, (q, h, w) in enumerate(L):
+        k = np.linspace(0, len(q) - 1, 25)
+        c = np.stack([np.interp(k, range(len(q)), q[:, j]) for j in (0, 1)], 1)
+        for _ in range(12):
+            c[1:-1] = c[1:-1] / 2 + (c[:-2] + c[2:]) / 4
+        m = box(P, c, 2.2 * w); p, j = P[m], np.arange(len(m))
+        d = np.diff(c, axis=0); l = np.linalg.norm(d, axis=1); d /= l[:, None]
+        r = p[:, None] - c[None, :-1]
+        t = np.clip((r * d).sum(2), 0, l)
+        r = r - t[..., None] * d
+        g = np.linalg.norm(r, axis=2).argmin(1); r = r[j, g]
+        off, left = np.linalg.norm(r, axis=1), d[g, 0] * r[:, 1] - d[g, 1] * r[:, 0] > 0
+        u = (np.r_[0, np.cumsum(l)][g] + t[j, g]) / l.sum()   # 0 to 1 along the line
+        e = np.clip(u / .30, 0, 1) * np.clip((1 - u) / .34, 0, 1); e = e * (2 - e) * (1 + .5 * n(p, 14, 11 + 3 * i))
+        w = np.where(left, 1.70, .66) * w * (.70 + .30 * e)
+        s = 1 - (np.sqrt((off / w) ** 2 + .010) - .1) / .905  # a tent with a round ridge, and at its foot it runs out into the cloth
+        s = h * e * np.where(s > .12, s, np.clip(s + .12, 0, None) ** 2 / .48)
+        if h > .00645:
+            o = up[m]; up[m] = np.maximum(o, s) + .0006 * np.clip(1 - np.abs(o - s) / .0024, 0, 1) ** 2 * np.minimum(1, np.minimum(o, s) / .0012)      # the valley where they join is a round one
+        else:
+            fine[m] += s
+        q = e * np.exp(-((off - 1.30 * w) / (.60 * w)) ** 2) * ~left
+        down[m] += .50 * h * q
+        crest[m], hollow[m] = np.maximum(crest[m], min(1, h / .009) * e * np.exp(-(off / .0042) ** 2)), np.maximum(hollow[m], 130 * h * q)
+    return up + fine - np.minimum(down, .006), np.clip(crest - hollow * (1 - crest), -1, 1)
+
+
 def crumple(a, z, z0, side):
-    """What two hand-breadths of cloth too many do on top of a boot: heavy cotton does not break, it flows. Two families of long swells lie aslant and run into each other, as round on the crest as in the hollow.
-    a: angle round the leg, z: height, z0: the hem. Metres off the smooth leg, about 0 on average, and nothing at all from a hand under the knee up."""
+    """What two hand-breadths of cloth too many do on top of a boot, before the creases of CUFFS break it: two families of long swells lie aslant and run into each other, narrow on the crest and flat in the hollow.
+    a: angle round the leg, z: height, z0: the hem. Metres off the smooth leg, about 0 on average, and nothing at all from a hand under the knee up; and the rub of the creases (pleats)."""
     p = np.stack([.088 * np.cos(a), .088 * np.sin(a), z - z0], -1)
     n = lambda f, o: np.array([noise.noise(Vector(q)) for q in p * f + (o + (3.7 if side > 0 else -6.1), 1.9 * o, .6 * o * side)])
     out = np.zeros(len(a))
-    for nx, ny, wave, amp, o in ((.85 * side, -.45, .135, -.0078, 1.0), (-.80 * side, -.25, .112, .0052, 5.0)):
+    for nx, ny, wave, amp, o in ((.85 * side, -.45, .135, .0034, 1.0), (-.80 * side, -.25, .112, .0024, 5.0)):
         t = (p[:, 0] * nx + p[:, 1] * ny + p[:, 2]) / wave + .60 * n(5.5, o)      # the planes the swells lie in, never quite flat
-        out += amp * (.85 + .8 * np.tanh(1.2 * n(5.0, o + 20))) * np.cos(2 * np.pi * t)
+        q = np.abs(np.remainder(t, 1) - .5) * 2               # 0 on the crest, 1 in the hollow
+        out += amp * (.85 + .8 * np.tanh(1.2 * n(5.0, o + 20))) * (2 * np.exp(-(np.sqrt(q * q + .02) - .14) * 2.6) - .75)
     k = lambda t: np.clip(t, 0, 1) ** 2 * (3 - 2 * np.clip(t, 0, 1))
-    return out * (.35 + .65 * k((z - z0) / .025)) * (1 - k((z - .31) / .12))
+    d, rub = pleats(a, z, side, CUFFS[side])
+    m = (.25 + .75 * k((z - z0) / .035)) * (1 - k((z - .385) / .055))
+    return out * (.35 + .65 * k((z - z0) / .025)) * (1 - k((z - .31) / .12)) + d * m, rub * m
+
+
+def slacken(a, z, side):
+    """How far the cloth stands off when the leg is straight, metres outwards, and the rub of those creases. The pocket is four layers thick and rides over what is under it."""
+    k = lambda t: np.clip(t, 0, 1) ** 2 * (3 - 2 * np.clip(t, 0, 1))
+    t = np.degrees(np.remainder(side * (np.pi / 2 - a) + np.pi, 2 * np.pi) - np.pi)
+    sewn = k((t - 4) / 12) * k((114 - t) / 12) * k((z - .575) / .025) * k((.80 - z) / .02)      # it reaches from 12 to 106 degrees
+    d, rub = pleats(a, z, side, SLACK[side])
+    m = (1 - .75 * sewn) * (.30 + .70 * k((z - CUFF[side]) / .035))
+    return d * m, rub * m
+
+
+def refine(F, U, sel, *q):
+    """One step of Catmull-Clark on the faces `sel`, for every per-vertex row in `q` (angles come as sine and cosine). The rest of the mesh keeps each of its points; where the two meet its faces take the new points into their
+    edges. Returns faces, corner UVs and the longer rows."""
+    Q = np.stack(q, 1); n = len(Q); E, side_, C, S = {}, {}, {}, set()
+    for i in np.where(sel)[0]:
+        C[i] = len(C)
+        for a, b in zip(F[i], F[i][1:] + F[i][:1]):
+            e = (min(a, b), max(a, b)); E.setdefault(e, len(E)); side_.setdefault(e, []).append(i)
+    use = {}
+    for i, f in enumerate(F):                                 # an edge that another, unrefined face shares is split but not eased
+        if i not in C:
+            for a, b in zip(f, f[1:] + f[:1]):
+                S.add((min(a, b), max(a, b)))
+    c = np.array([Q[list(F[i])].mean(0) for i in C])
+    held = {v for e in E if e in S or len(side_[e]) < 2 for v in e}
+    m = np.array([(Q[a] + Q[b]) / 2 if (a, b) in S or len(side_[a, b]) < 2 else (Q[a] + Q[b] + c[C[side_[a, b][0]]] + c[C[side_[a, b][1]]]) / 4 for a, b in E])
+    for (a, b), k in E.items():
+        for v, w in ((a, b), (b, a)):
+            use.setdefault(v, []).append((Q[v] + Q[w]) / 2)
+    fc = {}
+    for i in C:
+        for v in F[i]:
+            fc.setdefault(v, []).append(c[C[i]])
+    O = Q.copy()
+    for v, r in use.items():
+        if v not in held:
+            k = len(r); O[v] = (np.mean(fc[v], 0) + 2 * np.mean(r, 0) + (k - 3) * Q[v]) / k
+    ne, nc = n, n + len(E)
+    F2, U2 = [], []
+    for i, f in enumerate(F):
+        u, k = np.asarray(U[i]), len(f)
+        ed = [E.get((min(a, b), max(a, b))) for a, b in zip(f, f[1:] + f[:1])]
+        if i in C:
+            um = u.mean(0)
+            for j in range(k):
+                F2.append((f[j], ne + ed[j], nc + C[i], ne + ed[j - 1])); U2.append(np.array([u[j], (u[j] + u[(j + 1) % k]) / 2, um, (u[j] + u[j - 1]) / 2]))
+        else:
+            fi, ui = [], []
+            for j in range(k):
+                fi.append(f[j]); ui.append(u[j])
+                if ed[j] is not None:
+                    fi.append(ne + ed[j]); ui.append((u[j] + u[(j + 1) % k]) / 2)
+            F2.append(tuple(fi)); U2.append(np.array(ui))
+    return F2, U2, *np.concatenate([O, m, c]).T
 
 
 def denim(g, side):
@@ -251,18 +366,22 @@ def denim(g, side):
     base = (H_(a) * np.stack([np.interp(h, b, np.convolve(np.pad(co[:, i], 2, "edge"), k, "valid")) for i in range(5)], -1)).sum(-1)
     dev = rr - base
     loose = np.clip((.47 - z) / .11, 0, 1); loose = loose * loose * (3 - 2 * loose)      # 0 from under the knee up: what shows from the armchair is left alone
-    g_ = np.where(h > .72, 1.0, 2.1) - .8 * loose            # but under the knee the cloth is loose, and what is loose falls in rounder folds
+    g_ = np.where(h > .72, 1.0, 2.1) - .8 * loose - .85 * loose ** 3 * (1 - np.clip(1.4 * np.sin(a), 0, 1) * np.clip((z0 + .055 - z) / .04, 0, 1))      # but on the shin it is the creases drawn above that count, not the scan's; in front the hem keeps its cut and covers the collar of the boot
     lay = .022 * np.tanh(g_ * dev / .022)
     ij = np.array([(f[i - 1], f[i]) for f in F for i in range(len(f))]); ij = np.r_[ij, ij[:, ::-1]]
     many = np.maximum(np.bincount(ij[:, 0], minlength=len(h)), 1)
-    for _ in range(32):                                       # every crease a scanner drew too sharp is eased into its neighbours
-        lay = lay + .6 * loose * (np.bincount(ij[:, 0], lay[ij[:, 1]], len(h)) / many - lay)
+    ease = np.clip(2.7 * loose, 0, .6) + .5 * np.clip((z - .64) / .03, 0, 1) * np.clip((.80 - z) / .03, 0, 1)
+    for _ in range(7):                                        # a crease the scanner drew too sharp is eased into its neighbours, and no more than that
+        lay = lay + ease * (np.bincount(ij[:, 0], lay[ij[:, 1]], len(h)) / many - lay)
+    fz = np.array([z[list(f)].mean() for f in F])             # what the armchair shows (.446 to .619) keeps the scan's own mesh to the point: `twill` reads its curvature
+    F, U, ca, sa, z, base, lay = refine([tuple(f) for f in F], U, (fz < .43) | (fz > .64) & (fz < .80), np.cos(a), np.sin(a), z, base, lay)
+    a = np.arctan2(sa, ca)
     rn = base + lay
-    rn = rn + crumple(a, z, z0, side)
-    fold = .5 + .5 * np.tanh((rn - base) / .0085)             # 1 on the crest of a fold, 0 in the crease: `twill` (core/mats.py) rubs the one and leaves the dye in the other
+    d, rub = crumple(a, z, z0, side)
+    rn = rn + d
     q = 1 + 1.3 * np.exp(-((z - z0) / .10) ** 2) * ((np.abs(np.cos(a)) ** 3.4 + np.abs(np.sin(a)) ** 3.4) ** (-1 / 3.4) - 1)      # the hem lies across the boot, broad in front and square at the corners, not round like a pipe
     q = q * seat(a, z)
-    x, y = x * rn * q / np.maximum(rr, 1e-6), y * rn * q / np.maximum(rr, 1e-6)
+    x, y = np.cos(a) * rn * q, np.sin(a) * rn * q
     if side < 0:                                              # on the left leg a roll and the corner of the hem met behind the inner ankle and stuck out as a shelf: taken in there, and only there
         ease = lambda v: np.clip(v, 0, 1) ** 2 * (3 - 2 * np.clip(v, 0, 1))
         x *= 1 - .38 * low(z) * ease((np.cos(a) - .08) / .46) * ease((.68 - np.sin(a)) / .68)
@@ -316,7 +435,7 @@ def denim(g, side):
     g.grid(I_[:, j0:], tw, closed_u=True, mask=np.array([[c_[i] > .15] * (NZ - j0 - 1) for i in range(NA)]), uv=[[(i / NA * .44, zs[j]) for j in range(j0, NZ)] for i in range(NA + 1)])
     top = I_[:, -2]; c = top.mean(0)
     g.grid([[tuple(p), tuple(c + (p - c) * .6 + np.array((0, 0, .02))), tuple(c + np.array((0, 0, .03)))] for p in np.concatenate([top, top[:1]])], tw, flip=True)
-    return G, U, F, fold
+    return G, U, F, rub, lay
 
 
 def pocket(g, P, side, z0_, z1_, seed):
@@ -337,7 +456,7 @@ def pocket(g, P, side, z0_, z1_, seed):
         d = p - k
         return p, d / np.linalg.norm(d)
 
-    def patch(hw, za, zb, prof, nu=34, nv=30, curl=0.0, inset=.006):
+    def patch(hw, za, zb, prof, nu=34, nv=30, inset=.006):
         """Sheet hw metres either side of the outseam between heights za..zb, standing prof(s, t) off the cloth."""
         cols = hw / .44 * n * 1.02
         Q, uv = [], []
@@ -347,8 +466,7 @@ def pocket(g, P, side, z0_, z1_, seed):
             for j in range(nv + 1):
                 t = j / nv
                 p, d = surf(c + s * cols, J(za) + (J(zb) - J(za)) * t)
-                k = prof(s, t) + curl * max(0, abs(s) - .72) / .28 * max(0, .35 - t) / .35
-                row.append(p + d * k); ur.append((.17 + s * hw + seed, za + (zb - za) * t))
+                row.append(p + d * prof(s, t)); ur.append((.17 + s * hw + seed, za + (zb - za) * t))
             Q.append(row); uv.append(ur)
         Q = np.array(Q)
         g.grid(Q, tw, uv=uv)
@@ -360,7 +478,8 @@ def pocket(g, P, side, z0_, z1_, seed):
             g.grid(np.stack([a_, b_], 1), tw)
         for off in (inset, inset + .005):                     # twin-needle stitching, thread by thread
             ku, kv = off / hw, off / (zb - za)
-            path = [(s, kv) for s in np.linspace(-1 + ku, 1 - ku, 40)] + [(1 - ku, t) for t in np.linspace(kv, 1 - kv, 30)] + [(-1 + ku, t) for t in np.linspace(1 - kv, kv, 30)]
+            up_ = np.arange(off, zb - za - off + 1e-6, (.180 - 2 * off) / 29) / (zb - za)      # stitch length as on the full pattern
+            path = [(s, kv) for s in np.linspace(-1 + ku, 1 - ku, 40)] + [(1 - ku, t) for t in up_] + [(-1 + ku, t) for t in up_[::-1]]
             pts = []
             for s, t in path:
                 i, j = (s + 1) / 2 * nu, t * nv
@@ -371,19 +490,54 @@ def pocket(g, P, side, z0_, z1_, seed):
             for a, b in zip(pts[:-1], pts[1:]):
                 if np.linalg.norm(b - a) < .02:
                     g.tube([a, a * .3 + b * .7], .00075, st, 4)
-    bag = lambda s, t: .0015 + .0085 * (1 - abs(s) ** 7) ** .5 * min(1, t / .10) ** .5 * (1 - .30 * t) + .0022 * math.sin(s * 9 + t * 5 + seed) + .0035 * math.exp(-((abs(s) - .30) / .05) ** 2) * (abs(s) < .5)
-    patch(.067, z0_, z1_, bag)
-    zf = z1_ - .066
-    flap = lambda s, t: (.0118 * (1 - .26 * t) + .0036 * math.sin(s * 4.2 + seed * 2) * (1 - t) ** .7 + .0016 * math.sin(s * 11 + t * 5)) * (1 - t ** 4) + .0015
-    patch(.072, zf, z1_ + .010, flap, 44, 16, curl=.0035)
-    for s in (-.52, .52):                                     # hidden press studs show as dimples and a washer
-        p, d = surf(c + s * .072 / .44 * n, J(zf + .014))
-        q = p + d * .0150
-        g.lathe([(.0058, 0), (.0050, .0012), (.0001, .0014)], M("rivet"), 12, frame(Vector(q), Vector((0, 0, 1)).cross(Vector(d)).normalized(), Vector(d).cross(Vector((0, 0, 1)).cross(Vector(d)).normalized()), Vector(d)))
+    cut = (z1_ - z0_) / .180                                  # the bag is cut from one pattern, .18 long: its lower corner is what one sees of it from the armchair
+    bag = lambda s, t: (lambda t: .0015 + .0085 * (1 - abs(s) ** 7) ** .5 * min(1, t / .10) ** .5 * (1 - .30 * t) + .0022 * math.sin(s * 9 + t * 5 + seed) + .0035 * math.exp(-((abs(s) - .30) / .05) ** 2) * (abs(s) < .5))(t * cut)
+    patch(.067, z0_, z1_, bag, nv=round(30 * cut))
+    # The flap: two plies of duck, turned in and topstitched: a round edge 3.6 mm thick. It hangs free of the bag on three sides, and what is under it lies in its shadow
+    hw, za, zb, THICK, RC, SR = .072, z1_ - .081, z1_ + .027, .0036, .007, .018
+    H, cols = zb - za, hw / .44 * n * 1.02
+    def rise(x, y):                                           # height of its face over the cloth; x: metres from the outseam, y: metres up from its lower edge
+        s, t = min(1, abs(x) / hw), min(1, max(0, y / H))
+        e = SR - math.hypot(max(0, SR - hw + abs(x)), max(0, SR - y)) if max(SR - hw + abs(x), SR - y) > 0 else SR      # how far in from the nearest free edge, SR and more counting as SR
+        k = .0122 + .0016 * s ** 6 + (.0040 + .0030 * math.sin(x * 58 + seed * 2)) * (1 - t) ** 1.6 + .0045 * max(0, s - .70) / .30 * max(0, .40 - t) / .40 + .0008 * math.sin(x * 150 + y * 60)
+        q = za + y - z0_                                      # and never less than its own thickness and a little air over whatever the bag does under it
+        q = bag(x / .067, q / (z1_ - z0_)) + THICK + .0014 if abs(x) < .067 and q < z1_ - z0_ else 0.0
+        k = (k + q + math.sqrt((k - q) ** 2 + .0015 ** 2)) / 2
+        k -= .0026 * math.exp(-((e - .0058) / .0017) ** 2) + .0014 * math.exp(-((e - .0118) / .0015) ** 2)      # the two rows of stitching draw it in, and leave a bead along the edge
+        return .0040 + (k - .0040) * (1 - t ** 5)
+    def at(x, y, k):
+        p, d = surf(c + x / hw * cols, J(za) + (J(zb) - J(za)) * y / H)
+        return p + d * k
+    lip = np.r_[0, .0013, np.arange(.0030, .0150, .0012)]      # rows lie close where it is sewn
+    ys = np.r_[lip, np.linspace(.0195, H, 15)]
+    def edge(y):                                              # half width at height y: the corners are cut round
+        return hw - RC + math.sqrt(max(0, RC ** 2 - max(0, RC - y) ** 2))
+    def across(y):
+        w = edge(y); q = np.r_[w - lip, np.linspace(w - .0195, 0, 11)]
+        return np.r_[-q, q[-2::-1]]
+    uvf = lambda x, y: (.17 + x + seed, za + y)
+    Q = [[at(x, y, rise(x, y)) for x in across(y)] for y in ys]
+    g.grid(Q, tw, uv=[[uvf(x, y) for x in across(y)] for y in ys], flip=True)
+    ang = np.linspace(0, math.pi / 2, 7)[1:-1]
+    rim = [(-edge(y), y) for y in ys[::-1] if y > RC] + [(-hw + RC - RC * math.cos(q), RC - RC * math.sin(q)) for q in np.r_[0, ang, math.pi / 2]]
+    rim += [(x, 0.0) for x in np.linspace(-hw + RC, hw - RC, 34)[1:-1]] + [(-x, y) for x, y in rim[::-1]]
+    R_ = np.array(rim); tn = np.gradient(R_, axis=0); tn /= np.linalg.norm(tn, axis=1, keepdims=True)
+    inn = np.stack([-tn[:, 1], tn[:, 0]], 1)                  # into the flap
+    g.tube([at(x, y, rise(x, y) - THICK / 2 + .0008) for x, y in rim], THICK / 2, tw, 6)
+    g.grid([[at(x + i_[0] * o, y + i_[1] * o * (y < H - .001), rise(x, y) - THICK + d_) for o, d_ in ((0, .0004), (.0050, 0), (.0160, -.0002))] for (x, y), i_ in zip(rim, inn)], tw, uv=[[uvf(x, y + .005 * j) for j in range(3)] for x, y in rim])      # its under side
+    for off in (.0058, .0118):                                # and the thread in its groove
+        r = SR - off
+        path = [(-hw + off, y) for y in np.linspace(H - .004, SR, 30)] + [(-hw + SR - r * math.cos(q), SR - r * math.sin(q)) for q in np.linspace(0, math.pi / 2, 9)[1:]]
+        path += [(x, off) for x in np.linspace(-hw + SR, 0, 16)[1:]]; path += [(-x, y) for x, y in path[-2::-1]]
+        L_ = np.r_[0, np.cumsum([math.dist(a, b) for a, b in zip(path[:-1], path[1:])])]
+        for l in np.arange(.001, L_[-1] - .003, .0046):
+            pts = [[np.interp(l + o, L_, [q[i] for q in path]) for i in (0, 1)] for o in (0, .0016, .0032)]
+            g.tube([at(x, y, rise(x, y) + .0005) for x, y in pts], .00075, st, 4)
 
 
 def skin_nodes(shin, thigh):
-    """Two-bone linear blend skinning in Geometry Nodes (weight attribute `w`)."""
+    """Two-bone linear blend skinning in Geometry Nodes (weight attribute `bend`). Before that the cloth takes up its slack (vector attribute `slack`): all of it on a straight leg, none on a bent one, where the
+    knee pulls the cloth tight. Sitting down (a right angle and more) not one point is moved."""
     from core.nt import NT
     ng = bpy.data.node_groups.new("GN_LegSkin", "GeometryNodeTree")
     ng.interface.new_socket("Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
@@ -391,11 +545,18 @@ def skin_nodes(shin, thigh):
     k = NT(ng)
     gi, go = k.n("NodeGroupInput"), k.n("NodeGroupOutput")
     p = k.n("GeometryNodeInputPosition").outputs[0]
-    w = k.n("GeometryNodeInputNamedAttribute", data_type="FLOAT"); w.inputs["Name"].default_value = "w"
+    w = k.n("GeometryNodeInputNamedAttribute", data_type="FLOAT"); w.inputs["Name"].default_value = "bend"
     wv = next(o for o in w.outputs if o.enabled and o.name == "Attribute")
+    ois = [k.n("GeometryNodeObjectInfo", {"Object": ob}, transform_space="RELATIVE") for ob in (shin, thigh)]
+    ax = []
+    for oi in ois:
+        q = k.n("FunctionNodeTransformDirection"); k.set(q.inputs[0], (0, 0, 1)); k.set(q.inputs[1], oi.outputs["Transform"]); ax.append(q.outputs[0])
+    slack = k.n("GeometryNodeInputNamedAttribute", data_type="FLOAT_VECTOR"); slack.inputs["Name"].default_value = "slack"
+    straight = k.n("ShaderNodeMapRange", {0: k.n("ShaderNodeVectorMath", {0: ax[0], 1: ax[1]}, operation="DOT_PRODUCT").outputs["Value"], 1: STRAIGHT[0], 2: STRAIGHT[1], 3: 0.0, 4: 1.0}, interpolation_type="SMOOTHSTEP").outputs[0]
+    sc = k.n("ShaderNodeVectorMath", operation="SCALE"); k.set(sc.inputs[0], next(o for o in slack.outputs if o.enabled and o.name == "Attribute")); k.set(sc.inputs["Scale"], straight)
+    p = k.n("ShaderNodeVectorMath", {0: p, 1: sc.outputs[0]}, operation="ADD").outputs[0]
     out = []
-    for ob, off in ((shin, 0.0), (thigh, -KNEE)):
-        oi = k.n("GeometryNodeObjectInfo", {"Object": ob}, transform_space="RELATIVE")
+    for oi, off in zip(ois, (0.0, -KNEE)):
         q = k.n("ShaderNodeVectorMath", {0: p, 1: (0, 0, off)}, operation="ADD").outputs[0]
         tp = k.n("FunctionNodeTransformPoint")
         k.set(tp.inputs[0], q); k.set(tp.inputs[1], oi.outputs["Transform"])
@@ -417,8 +578,8 @@ def build(coll):
             e.empty_display_size = .1
             coll.objects.link(e); bones.append(e)
         g = Geo()
-        P, scan, faces, fold = denim(g, side)
-        pocket(g, P, side, .590, .770, side * 2)
+        P, scan, faces, rub, lay = denim(g, side)
+        pocket(g, P, side, .590, .745, side * 2)
         o = g.obj(f"BODY_trouser_{nm}", coll, crease=60)
         n_ = sum(map(len, faces))                             # second UV set: where each corner lies on the scanned garment (0, 0 on what was sewn on)
         vi = np.empty(len(o.data.loops), np.int32); o.data.loops.foreach_get("vertex_index", vi)
@@ -428,9 +589,20 @@ def build(coll):
         o.data.uv_layers.new(name="Garment").uv.foreach_set("vector", q.ravel())
         z = np.empty(len(o.data.vertices) * 3, np.float32)
         o.data.vertices.foreach_get("co", z)
-        t = np.clip((z[2::3] - (KNEE - .10)) / .20, 0, 1)
-        o.data.attributes.new("w", "FLOAT", "POINT").data.foreach_set("value", t * t * (3 - 2 * t))
-        q = np.full(len(z) // 3, .5, np.float32); q[:len(fold)] = fold      # what is sewn on lies flat
+        q = z.reshape(-1, 3).astype(float); c = P.mean(0); h = c[:, 2]      # P: the leg as a grid, so this is its axis
+        d = q[:, :2] - np.stack([np.interp(q[:, 2], h, c[:, i]) for i in (0, 1)], 1)
+        a = np.arctan2(d[:, 1], d[:, 0])
+        off, fresh = slacken(a, q[:, 2], side)
+        k = lambda t: np.clip(t, 0, 1) ** 2 * (3 - 2 * np.clip(t, 0, 1))
+        n = len(rub); h = q[:n, 2]
+        off[:n] += np.maximum(-lay - .0015, 0) * .80 * k((h - .40) / .04) * k((.588 - h) / .03)      # the hollows a bent knee was scanned with, over it and under it, are let out again: from the thigh to the boot the cloth hangs in one piece, not in rolls
+        o.data.attributes.new("slack", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", (np.stack([np.cos(a), np.sin(a), 0 * a], 1) * off[:, None]).astype(np.float32).ravel())
+        t = np.clip((z[2::3] - (KNEE - .10)) / .20, 0, 1); t = t * t * (3 - 2 * t)
+        o.data.attributes.new("bend", "FLOAT", "POINT").data.foreach_set("value", t)
+        o.data.attributes.new("w", "FLOAT", "POINT").data.foreach_set("value", PAINTED * t)
+        q = np.full(len(z) // 3, .5, np.float32)                # what is sewn on lies flat
+        rub = np.where(np.abs(fresh[:n]) > np.abs(rub), fresh[:n], rub)
+        q[:n] = .54 + np.where(rub > 0, .46, .54) * rub       # 1 on the crest of a fold, 0 in the hollow: `twill` (core/mats.py) rubs the one and leaves the dye in the other
         o.data.attributes.new("fold", "FLOAT", "POINT").data.foreach_set("value", q)
         o.data.attributes.new("side", "FLOAT", "POINT").data.foreach_set("value", np.full(len(q), side, np.float32))
         o.modifiers.new("Skin", "NODES").node_group = skin_nodes(*bones)

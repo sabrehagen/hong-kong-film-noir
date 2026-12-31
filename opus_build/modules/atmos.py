@@ -210,6 +210,7 @@ SHUTTER = W.SHUTTER / W.FPS                              # seconds the picture i
 SPAN = 16                                                     # frames a drop can stay up: the slot every point of a spray comes back to
 TYRE, KICK = .326, .34                                        # radius of a cab's tyre (the buses' are a third larger: near enough at their distance), and the share of the water that is carried up its tread before it is thrown
 ONSET = .55                                                   # m/s at which a tyre begins to throw water: below it (checks/audit.py rolls one at .50) the film only parts and closes behind it
+FULL = 1.6                                                    # and at which it throws all it ever will. In between a wheel at a trot (Shot 01: .9 m/s) lifts a low, thin fan that frays out over the water, not a clump of spikes at its foot
 
 
 def spray_nodes():
@@ -254,13 +255,15 @@ def spray_nodes():
     fx, fy, _ = k.xyz(fwd)
     out_ = vm("SCALE", k.comb(fm("MULTIPLY", fy, -1.0), fx, 0.0), s=gi["Side"]).outputs[0]
     sheet = fm("LESS_THAN", rnd(0, 1), .55)                   # most of it leaves the tread as one leaning sheet, the rest splashes anyhow
-    az = fm("RADIANS", k.lerp(sheet, rnd(-55, 40), rnd(-38, 16)))
-    el = fm("RADIANS", k.lerp(sheet, rnd(12, 66), fm("ADD", k.lerp(k.step(deep, .006, .018), 40.0, 60.0), fm("ADD", rnd(-8, 8), rnd(-7, 7)))))
+    trot = k.sub(1.0, k.step(v, ONSET, FULL + .6))            # 1 at a crawl, 0 once the car is under way
+    az = fm("RADIANS", k.lerp(sheet, rnd(-75, 60), k.mul(rnd(-38, 16), k.add(1.0, k.mul(trot, .9)))))
+    el = fm("RADIANS", k.mul(k.lerp(sheet, rnd(8, 66), fm("ADD", k.lerp(k.step(deep, .006, .018), 40.0, 60.0), fm("ADD", rnd(-11, 11), rnd(-10, 10)))), k.lerp(trot, 1.0, .62)))
     sp = fm("MULTIPLY", v, k.lerp(sheet, fm("POWER", rnd(.0, 1), .8), rnd(.62, .98)))
     sp = fm("MINIMUM", sp, 2.6)
     lat, upv = fm("MULTIPLY", sp, fm("COSINE", el)), fm("MULTIPLY", sp, fm("SINE", el))
     ex = vm("ADD", vm("SCALE", out_, s=fm("MULTIPLY", lat, fm("COSINE", az))).outputs[0], vm("SCALE", fwd, s=fm("MULTIPLY", lat, fm("SINE", az))).outputs[0]).outputs[0]
-    foot = vm("ADD", vm("SCALE", fwd, s=rnd(-.10, .09)).outputs[0], vm("SCALE", out_, s=rnd(-.02, .07)).outputs[0]).outputs[0]
+    fray = k.mul(k.mul(rnd(0, 1), rnd(0, 1)), rnd(.4, 1))     # the sheet tears before it lets go of its drops: most of them near the tyre, fewer and fewer up to a hand and a half out, so the fan has no edge
+    foot = vm("ADD", vm("SCALE", fwd, s=fm("ADD", rnd(-.13, .08), rnd(-.11, .06))).outputs[0], vm("SCALE", out_, s=fm("ADD", rnd(-.02, .05), k.mul(fray, .30))).outputs[0]).outputs[0]
     # and some of it rides up on the tread and lets go behind the wheel: at angle a past the contact a point of the tyre is R (1 - cos a) off the road and moves with v (1 - cos a) forwards, v sin a upwards
     a_, kick, wide = fm("RADIANS", fm("ADD", 6.0, fm("MULTIPLY", fm("POWER", rnd(0, 1), 1.5), 35.0))), fm("LESS_THAN", rnd(0, 1), KICK), rnd(-1, 1)
     ca, sa, vt = fm("SUBTRACT", 1.0, fm("COSINE", a_)), fm("SINE", a_), fm("MINIMUM", v, 3.0)
@@ -273,12 +276,13 @@ def spray_nodes():
     now = vm("ADD", ex, k.comb(0.0, 0.0, zv)).outputs[0]
     rise = fm("SUBTRACT", fm("MULTIPLY", upv, t), fm("MULTIPLY", fm("MULTIPLY", t, t), 4.905))
     pos = vm("ADD", vm("ADD", p0, foot).outputs[0], vm("ADD", vm("SCALE", ex, s=t).outputs[0], k.comb(0.0, 0.0, fm("ADD", rise, .004))).outputs[0]).outputs[0]
-    much = fm("MULTIPLY", k.step(v, ONSET, .80), k.step(deep, -.001, .010, .26, 1.0))      # nothing at walking pace; a wet road gives a little, a pool all it has
+    much = fm("MULTIPLY", k.step(v, ONSET, FULL), k.step(deep, -.001, .010, .26, 1.0))      # nothing at walking pace; a wet road gives a little, a pool all it has
     much = fm("MULTIPLY", much, fm("GREATER_THAN", born, -.5))      # nothing is thrown before the film begins
     alive = k.n("FunctionNodeBooleanMath", {0: fm("LESS_THAN", rnd(0, 1), much), 1: fm("GREATER_THAN", fm("ADD", rise, k.mul(kick, k.mul(ca, TYRE))), -.004)}, operation="AND").outputs[0]
     pts = k.n("GeometryNodePoints", {"Count": gi["Drops"], "Position": pos}).outputs[0]
     L = fm("ADD", fm("MULTIPLY", vm("LENGTH", now).outputs["Value"], SHUTTER), .0009)      # drawn as long as it flies while the shutter is open
-    size = fm("MULTIPLY", fm("ADD", .0011, fm("MULTIPLY", fm("POWER", rnd(0, 1), 2.6), .0046)), fm("SUBTRACT", 1.0, fm("MULTIPLY", age, .035)))
+    size = fm("MULTIPLY", fm("ADD", .0007, fm("MULTIPLY", fm("POWER", rnd(0, 1), 3.2), .0034)), fm("SUBTRACT", 1.0, fm("MULTIPLY", age, .035)))
+    size = k.mul(k.mul(size, k.lerp(trot, 1.0, .72)), k.lerp(k.mul(fray, k.sub(1.0, kick)), 1.0, .45))      # radius: a fine one, finer at a trot, finest where the fan frays out
     rot = k.n("FunctionNodeAlignRotationToVector", {"Vector": now}, axis="Z").outputs[0]
     bead = k.n("GeometryNodeSetMaterial", {"Geometry": k.n("GeometryNodeMeshIcoSphere", {"Radius": 1.0, "Subdivisions": 1}).outputs[0], "Material": gi["Material"]}).outputs[0]
     ins = k.n("GeometryNodeInstanceOnPoints", {"Points": pts, "Selection": alive, "Instance": bead, "Rotation": rot, "Scale": k.comb(size, size, fm("MULTIPLY", L, .5))}).outputs[0]
@@ -287,7 +291,7 @@ def spray_nodes():
 
 
 LINGER = 45                                                   # frames a puff of mist can be told from the haze
-FINE = .14                                                    # how much of its full mist a wheel makes the moment it throws water: at a trot the puffs stay close to the tyre, so little goes a long way
+FINE = .24                                                    # how much of its full mist a wheel makes the moment it throws water: at a trot the puffs stay close to the tyre, so little goes a long way
 
 
 def mist_nodes():

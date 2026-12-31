@@ -3,13 +3,13 @@
 Writes assets/tex/*.png and assets/tex/signs.json. Deterministic: every sign
 seeds its own weathering from its id.
 """
-import concurrent.futures as cf, json, os, sys, zlib
+import concurrent.futures as cf, json, math, os, sys, zlib
 import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from core.paths import FONTS, TEX
-from core.signs_data import SIGNS, TUBE_D
+from core.signs_data import ART_K, SIGNS, TUBE_D
 
 FONT = {k: f"{FONTS}/{k}.{e}" for k, e in dict(kai="ttf", brush="ttf", latin="ttf", sans="otf", serif="otf", coin="otf").items()}
 MISSING = {"brush": set("喱錶咖雞")}
@@ -181,6 +181,119 @@ def tray(mm, p2, s, reach, slot=.008, least=.0015, up=4):
     return got
 
 
+BENT_R, BENT_E = .0075, .0075                               # a line bent in single tubes: radius of the glass, and of the bend by which each end turns back into the case, in metres of the sign (15 mm glass, 13 where the hero hangs)
+
+
+def belt(nodes, step=8):
+    """The way of a string laid round pegs. A node is (x, y) or (x, y, radius): + goes round it to the left, - to the right."""
+    C, s = [np.array(n[:2], float) for n in nodes], [n[2] if len(n) > 2 else 0.0 for n in nodes]
+    way = []
+    for i, (a, b) in enumerate(zip(C, C[1:])):
+        D = b - a
+        way.append(math.atan2(D[1], D[0]) - math.asin((s[i + 1] - s[i]) / np.hypot(*D)))      # the common tangent of two pegs
+    P = [C[0]]
+    for i, (a, b) in enumerate(zip(way, way[1:]), 1):
+        if s[i] == 0:
+            P.append(C[i]); continue
+        while (b - a) * s[i] < -1e-9:
+            b += math.copysign(2 * math.pi, s[i])
+        P += [C[i] - s[i] * np.array((-math.sin(t), math.cos(t))) for t in np.linspace(a, b, max(2, int(abs(b - a) / math.radians(step)) + 1))]
+    Q = [P[0]]
+    for p in P[1:] + [C[-1]]:
+        if np.hypot(*(p - Q[-1])) > 2e-4:
+            Q.append(p)
+    return np.array(Q)
+
+
+def stopped(P, other, gap):
+    """P, its end taken back until it stands `gap` clear of `other`, centre to centre."""
+    along = lambda A: np.r_[0, np.cumsum(np.hypot(*np.diff(A, axis=0).T))]
+    def fine(A, d):
+        L = along(A); t = np.linspace(0, L[-1], max(2, int(L[-1] / d)))
+        return np.stack([np.interp(t, L, A[:, i]) for i in (0, 1)], 1)
+    Q = fine(P, .0004)
+    k = np.nonzero(np.linalg.norm(Q[:, None] - fine(other, .0008)[None], axis=-1).min(1) >= gap)[0].max() + 1
+    return np.vstack([P[along(P) < along(Q)[k - 1] - 1e-3], Q[k - 1]])
+
+
+def bent_letter(ch, w, h, r=BENT_R, e=BENT_E):
+    """The lengths of glass a bender makes a capital from, one tube a stroke: centrelines in a box w x h. A free end stops `e` short of the edge, which its bend then fills; where one length runs up to another it
+    turns back before they touch; a round letter is one length whose ends meet at its foot."""
+    f, but, g = .012, 2 * r + e + .0010, r + e + .0006       # an easy right angle; from an end to the tube it runs up to; half of what lies between two ends that meet
+    L = lambda *p: np.array(p, float)
+    if ch == "J":
+        return [belt([(w, h - e), (w / 2, w / 2, -w / 2), (0, .36 * h)])]
+    if ch == "E":
+        return [belt([(w - e, h), (f, h - f, f), (f, f, f), (w - e, 0)]), L((but, .5 * h), (.80 * w - e, .5 * h))]
+    if ch == "F":
+        return [belt([(w - e, h), (f, h - f, f), (0, e)]), L((but, .5 * h), (.84 * w - e, .5 * h))]
+    if ch == "N":
+        q = .0105
+        return [belt([(0, e), (q, h - q, -q), (w - q, q, q), (w, h - e)])]
+    if ch == "Y":
+        y, q = .435 * h, .0125
+        return [belt([(0, h - e), (w / 2, y + q, q), (w, h - e)]), L((w / 2, y - but), (w / 2, e))]
+    if ch == "L":
+        return [belt([(0, h - e), (f, f, f), (w - e, 0)])]
+    if ch == "O":
+        R = w / 2 - g - .0005
+        return [belt([(w / 2 + g, 0), (w - R, R, R), (w - R, h - R, R), (R, h - R, R), (R, R, R), (w / 2 - g, 0)])]
+    if ch == "D":
+        R = .046
+        return [belt([(.42 * w + g, 0), (w - R, R, R), (w - R, h - R, R), (f, h - f, f), (f, f, f), (.42 * w - g, 0)])]
+    if ch == "B":
+        y = .525 * h; Ru, Rl = (h - y) / 2, y / 2
+        top = [(but, y), (.95 * w - Ru, h - Ru, Ru), (f, h - f, f)]
+        return [stopped(belt([*top, (f, f, f), (w - Rl, Rl, Rl), (w - Rl, y)]), belt([*top, (0, .6 * h)]), but - .001)]
+    if ch == "S":
+        R, q = w / 2, .0300
+        return [belt([(w, .685 * h), (R, h - R, R), (q, h - R - .010, q), (w - q, R + .010, -q), (R, R, -R), (0, .315 * h)])]
+    if ch == "T":
+        return [L((e, h), (w - e, h)), L((w / 2, h - but), (w / 2, e))]
+    if ch == "R":
+        y = .465 * h; R = (h - y) / 2
+        bowl, a, b = belt([(0, e), (f, h - f, -f), (.97 * w - R, h - R, -R), (but, y)]), L(.44 * w, y), L(w, 0)
+        return [bowl, stopped(np.array([b - (b - a) / np.hypot(*(b - a)) * e, a]), bowl, but)]
+    if ch == "A":
+        q, x, y = .012, .0082, .265 * h
+        legs = belt([(0, 0), (w / 2 - x, h - q, -q), (w / 2 + x, h - q, -q), (w, 0)])
+        for i, j in ((0, 1), (-1, -2)):
+            legs[i] = legs[i] + (legs[j] - legs[i]) / np.hypot(*(legs[j] - legs[i])) * e
+        x = np.interp(y, legs[:2, 1], legs[:2, 0]) + but * 1.02
+        return [legs, L((x, y), (w - x, y))]
+    raise ValueError(f"nobody has bent a {ch!r} yet")
+
+
+def bent_line(s, r, ppm=3000):
+    """Centrelines of a line of capitals in single tubes, in metres of the sign: every letter fills the very box its painted glyph would, so the line keeps its place, its length and its distance from the border."""
+    m = rows_mask(s, r, ppm) > 127
+    a = int(np.argmax(m.any(1)))
+    n, _, st, _ = cv2.connectedComponentsWithStats(m[a:a + int(2 * r["h"] * ppm)].astype(np.uint8))
+    text = r["t"].replace(" ", "")
+    if n - 1 != len(text):
+        raise ValueError(f"{r['t']!r}: {n - 1} glyphs in {r['f']!r}")
+    out = []
+    for ch, (x, y, w, h, _) in zip(text, sorted(st[1:].tolist())):
+        x0, x1, y0, y1 = (x / ppm - s["w"] / 2) * ART_K[0], ((x + w) / ppm - s["w"] / 2) * ART_K[0], (s["h"] / 2 - (y + a + h) / ppm) * ART_K[1], (s["h"] / 2 - (y + a) / ppm) * ART_K[1]
+        out += [(p + (x0 + BENT_R, y0 + BENT_R)).round(5).tolist() for p in bent_letter(ch, x1 - x0 - 2 * BENT_R, y1 - y0 - 2 * BENT_R)]
+    return out
+
+
+def spill(s, lines, W, H, ppm, up=.038):
+    """What open glass `up` metres off a board throws on the enamel behind it, as a stroke map: .45 under a tube and never more, for what is over that is a letter (core/mats.py sign_board)."""
+    def drawn(paths, k=4):
+        im = np.zeros((H * k, W * k), np.uint8)
+        for p in paths:
+            cv2.polylines(im, [np.round(np.stack([p[:, 0] + s["w"] / 2, s["h"] / 2 - p[:, 1]], 1) * ppm * k * 16).astype(np.int32)], False, 255, 1, cv2.LINE_8, 4)
+        return cv2.resize(im.astype(np.float32) / 255, (W, H), interpolation=cv2.INTER_AREA)
+    n = int(.25 * ppm)
+    yy, xx = np.mgrid[-n:n + 1, -n:n + 1] / ppm
+    K = (up * up / (xx ** 2 + yy ** 2 + up * up) ** 2).astype(np.float32)      # a short length of tube over a flat board
+    one = float(drawn([np.array(((-1, 0), (1, 0)), float)]).sum(0)[W // 2]) * float(K[:, n].sum())      # 1: right under one long straight tube
+    f = cv2.filter2D(drawn([np.array(p) / ART_K for p in lines]), -1, K, borderType=cv2.BORDER_CONSTANT) / one
+    return np.floor(np.where(f > .02, .03 + .42 * np.clip(f, 0, 1), 0) * 255) / 255
+
+
 def make(name, s):
     rng = np.random.default_rng(zlib.crc32(name.encode()))
     ppm = min(1800 / s["w"], 760.0) if s["w"] > 0.6 else 900 / s["w"]
@@ -189,7 +302,7 @@ def make(name, s):
     img = np.empty((H, W, 3), np.float32)
     img[:] = BASES[base]
     lit = base in ("ivory", "ivory_worn", "ivory_cool", "white", "paper", "green_lit", "maroon")
-    contours, trays = [], []
+    contours, trays, lines = [], [], []
     strokes = np.zeros((H, W), np.float32)
     alpha = np.zeros((H, W), np.float32) if base == "clear" else np.ones((H, W), np.float32)
     if base == "seats":
@@ -205,6 +318,11 @@ def make(name, s):
         img[:4] = img[-4:] = 20
         img[:, :4] = img[:, -4:] = 20
     for r in s["rows"]:
+        if r["bent"]:                                     # open glass in front of the board: the enamel under it is bare, and has only its light
+            lines.append(dict(c=r["bent"], r=BENT_R, e=BENT_E, p=bent_line(s, r)))
+            below = np.arange(H)[:, None] > (s["h"] / 2 - r["y"] - .20) * ppm      # not up among the letters over it
+            strokes = np.maximum(strokes, np.where(below, spill(s, lines[-1]["p"], W, H, ppm), 0))
+            continue
         m = rows_mask(s, r, ppm).astype(np.float32) / 255
         if m.max() < .5:                                  # the bundled fonts are subsets: a missing glyph must stop the build, not vanish
             raise ValueError(f"sign {name}: font {r['f']!r} draws nothing for {r['t']!r}")
@@ -215,12 +333,6 @@ def make(name, s):
         img = img * (1 - m[..., None]) + col * m[..., None]
         if base == "clear":
             alpha = np.maximum(alpha, m)
-        if r.get("flush"):                                # green glass let into the board, lit from behind: no tube, no contour. The stroke map runs .50 at the rim to 1 over the gas (14 mm in), and under .45 outside, dying away over 22 mm of enamel (core/mats.py sign_board)
-            hard_e = (m > .5).astype(np.uint8)
-            d_in, d_out = (cv2.distanceTransform(q, cv2.DIST_L2, 5) / ppm for q in (hard_e, 1 - hard_e))
-            sub_core = hard_e * (.50 + .50 * np.clip(d_in / .014, 0, 1))
-            sub_halo = (1 - hard_e) * .45 * np.exp(-d_out / .022)
-            strokes = np.maximum(strokes, np.maximum(sub_core, sub_halo))
         if r["neon"]:                                     # distance to the nearest tube, for the falloff across the letter (core/mats.py channel letters)
             hard = (m > .5).astype(np.uint8)
             dist = cv2.distanceTransform(hard, cv2.DIST_L2, 5) / ppm
@@ -289,7 +401,7 @@ def make(name, s):
     if base.startswith("board"):
         out[..., 3] = np.round(strokes * 255).astype(np.uint8)
     put(Image.fromarray(out if base in ("clear", "seats") or base.startswith("board") else out[..., :3]), f"{TEX}/sign_{name}.png")
-    return dict(w=s["w"], h=s["h"], lit=lit, border=s.get("border"), tubes=contours, **(dict(tray=trays) if trays else {}))
+    return dict(w=s["w"], h=s["h"], lit=lit, border=s.get("border"), tubes=contours, **(dict(tray=trays) if trays else {}), **(dict(bent=lines) if lines else {}))
 
 
 def face():

@@ -320,7 +320,7 @@ def lid(g, wing):
     fs = [k if up else k[::-1] for k, up in zip(fs, [nz(k) > 0 for k in f] + [None] * (len(fs) - len(f)))] if nz(f[0]) < 0 else fs
     at_ = {i: k for k, i in enumerate(sorted({i for k in fs for i in k}))}
     v, fs = v[sorted(at_)], [tuple(at_[i] for i in k) for k in fs]
-    g.add(v, fs, M("taxi_red"), None, True)
+    g.add(v, fs, M("cab_red"), None, True)
     # the wing turns down beside it too, and down in the gap lies black rubber
     E, xw = GAP / 2 + .0012, XF - .23
     for sg in (1, -1):
@@ -329,11 +329,11 @@ def lid(g, wing):
             h = wing.ray_cast(Vector((xw, sg * (seam(xw) + E + 1e-4), LIP - .004)) + Vector((math.sin(t), 0, math.cos(t))) * .5, Vector((-math.sin(t), 0, -math.cos(t))))[0]
             W_.append((h.x, sg * (seam(xw) + E), h.z))
         W_ = np.array(W_); c = np.array((xw, 0, LIP - .004)); inw = np.where((W_[:, 0] > xw + 1e-4)[:, None], (c - W_) * (1, 0, 1), (0, 0, -1.0)); inw /= np.linalg.norm(inw, axis=1, keepdims=True)
-        g.grid([[p + k * h - (0, sg * o, 0) for o, h in ((0, 0), (.0008, .0004), (.0012, .0012), (.0012, .010))] for p, k in zip(W_, inw)], M("taxi_red"), flip=sg > 0)
+        g.grid([[p + k * h - (0, sg * o, 0) for o, h in ((0, 0), (.0008, .0004), (.0012, .0012), (.0012, .010))] for p, k in zip(W_, inw)], M("cab_red"), flip=sg > 0)
         g.tube([p + k * .0062 - (0, sg * (E), 0) for p, k in zip(W_, inw)], .0032, M("trim_black"), 6)
     Y = np.linspace(-seam(.88), seam(.88), 41)
     g.tube([(foot(y), y, bonnet(foot(y), y) - .0062) for y in Y], .0032, M("trim_black"), 6)
-    g.grid([[(foot(y) - E + o, y, bonnet(foot(y) - E, y) - h) for o, h in ((0, 0), (.0008, .0004), (.0012, .0012), (.0012, .010))] for y in Y], M("taxi_red"))
+    g.grid([[(foot(y) - E + o, y, bonnet(foot(y) - E, y) - h) for o, h in ((0, 0), (.0008, .0004), (.0012, .0012), (.0012, .010))] for y in Y], M("cab_red"))
     return v, fs
 
 
@@ -413,7 +413,7 @@ def tub(g):
     v, f = shut_lines(*lamp_holes(*subd(P, mask, 2)))
     wing = BVHTree.FromPolygons(v.tolist(), f)
     v, f = lid_hole(v, f)
-    g.add(v, [q[::-1] for q in f], M("taxi_red"), None, True)
+    g.add(v, [q[::-1] for q in f], M("cab_red"), None, True)
     v2, f2 = lid(g, wing)
     skin = BVHTree.FromPolygons(v.tolist() + v2.tolist(), f + [tuple(len(v) + i for i in q) for q in f2])
     bk = M("trim_black")
@@ -423,7 +423,7 @@ def tub(g):
             for a in np.linspace(-13, 193, 48):
                 x, z = ax + R_ARCH * math.cos(math.radians(a)), WR + R_ARCH * math.sin(math.radians(a))
                 pts.append((x, sg * (side_y(x, max(z, .245)) + .0015), z))
-            g.tube(pts, .0080, M("taxi_red"), 8)
+            g.tube(pts, .0080, M("cab_red"), 8)
             g.lathe([(R_ARCH - .010, 0), (R_ARCH - .010, .34), (.0001, .34)], bk, 36, T(ax, sg * .828, WR) @ Rx(90 * sg), True, *((-13, 193) if sg > 0 else (167, 373)))      # open underneath: a well, not a drum
     g.box((0, 0, .275), (4.0, 1.42, .06), bk)
     for sg in (1, -1):                                        # chassis rails and the exhaust: daylight under the sills is a hand high, no more
@@ -461,7 +461,7 @@ smooth_ = sm                                                  # `sm` is a number
 
 def bumper(g, tail):
     """Bumper wrapped round the corner and along the flank to the wheel well, terminating concentrically with the wheel arch in a softly rounded molded edge."""
-    bk, red, well = M("bumper"), M("taxi_red"), M("throat")
+    bk, red, well = M("bumper"), M("cab_red"), M("throat")
     R_stop, r_fil = R_ARCH + .016, .022                       # 8 mm painted reveal outside the rolled arch lip, with a 22 mm tangent fillet at the upper tip
     ax = AX_R if tail else AX_F
     s_corner, L_cap = .96, .034                               # corner-to-flank transition, and molded rounded edge return length
@@ -556,6 +556,15 @@ def cabin(g, skin):
             keep.append(q)
     side = np.array(keep)
     ns = len(side) - 1
+    # the back post, round from the quarter light to the back screen: half a metre at the waist, a quarter at the roof. A flat flank with a quarter circle set against it will not do. The flank runs out going up, so the way it faces drifts, and a lamp
+    # that shines up the middle of it swings over to the window halfway, as if the metal were dented there. Here each column of the post faces one way from the waist to the roof: at every height the post is the same two turns, a slow one off the doors
+    # and a round one behind it, mixed in other shares, and what is reflected in it runs up it in one straight line
+    turn = np.radians(np.linspace(90.8, 172.0, 813))          # which way it faces: 90 straight out, 180 straight back. It leaves the doors and meets the screen in their own directions
+    way = lambda r: np.r_[[(0.0, 0.0)], np.cumsum((r[1:] + r[:-1])[:, None] / 2 * np.stack([np.diff(np.cos(turn)), np.diff(np.sin(turn))], 1), axis=0)]      # the plan of a curve of radius r(turn)
+    slow, full = way(np.exp((turn[0] - turn) / math.radians(4.0))), way(np.ones(len(turn)))
+    shares = lambda d: np.linalg.solve(np.stack([slow[-1], full[-1]], 1), d)      # so much of either brings one from the light to the screen, d further on
+    run = np.r_[0, np.cumsum(np.linalg.norm(np.diff(np.tensordot(shares((-.365, -.130)), np.stack([slow, full]), 1), axis=0), axis=1))]
+    posts = [int(np.abs(run - q).argmin()) for q in np.linspace(0, run[int(np.abs(turn - math.radians(144)).argmin())], 9)[1:]]      # eight columns, evenly spaced at half height; the back screen begins at the last
 
     def outline(v):
         xf, xr = .845 + (.205 - .845) * v ** 1.06, -1.840 + (1.840 - 1.432) * v ** 1.10
@@ -566,15 +575,16 @@ def cabin(g, skin):
             y = t * (b - rc)
             P.append((xf + bow * (1 - (y / b) ** 2), y))
         x0 = xf + bow * (1 - ((b - rc) / b) ** 2)
+        room = .66 * (x0 - (XK0[1] + (XK1[1] - XK0[1]) * v))      # the front post narrows towards the roof. Its round may take two thirds of what lies between the screen and the front edge of the door light, never more: a full quarter circle ran 7 cm past that edge up there, and the skin
+        rf = (rc ** -10 + room ** -10) ** -.1                     # turned back on itself in a fold that showed as a dark line down the post and right across the dome of the roof
         for t in np.linspace(0, 1, nc + 1)[:-1]:
             a = t * math.pi / 2
-            P.append((x0 - rc + rc * math.cos(a), b - rc + rc * math.sin(a)))
-        xk = np.array([x0 - rc] + [p + (q - p) * v for p, q in zip(XK0[1:-1], XK1[1:-1])] + [xr + rc], float)
-        for t in side[:-1]:
+            P.append((x0 - rf + rf * math.cos(a), b - rc + rc * math.sin(a)))
+        xk = np.array([x0 - rf] + [p + (q - p) * v for p, q in zip(XK0[1:-1], XK1[1:-1])] + [xr + rc], float)
+        for t in side[side < SK[6] + .001]:
             P.append((ip(t, SK, xk), b + .010 * math.sin(math.pi * t)))
-        for t in np.linspace(0, 1, nc + 1)[:-1]:
-            a = t * math.pi / 2
-            P.append((xr + rc - rc * math.sin(a), b - rc + rc * math.cos(a)))
+        a = np.array(P[-1]); j, k = shares(np.array((xr, b - rc)) - a)
+        P += [tuple(a + j * slow[i] + k * full[i]) for i in posts]
         for t in np.linspace(1, 0, nf + 1):
             y = t * (b - rc)
             P.append((xr - .060 * (1 - (y / b) ** 2) + .060 * (1 - ((b - rc) / b) ** 2), y))
@@ -672,11 +682,18 @@ def cabin(g, skin):
                     ring.append((x, sg * (y + (o * e if o > 0 else o)), z))
                 Q.append(ring)
             g.grid(Q, m, closed_v=True, flip=sg > 0)
+    # the rain gutters: one over the doors on either side, from the top of the front post to the back post, and nothing over the screens. Each is felt for on the finished skin, a painted half round let into it with a bright bead along its edge; at both
+    # ends it droops with the frame of the door, grows thinner and goes down into the face of the post
     for sg in (1, -1):
-        drip = [tuple(p * (1, sg, 1) + np.array((0, sg * .006, .004))) for p in half[2:n - nf + 1, -1]]
-        g.tube(drip, .0070, sil, 6)
-        lip = [tuple(p * (1, sg, 1) + np.array((0, sg * .0125, -.0010))) for p in half[c0 - 1:n - nf - nc + 2, -1]]
-        g.tube(rim_curve(lip, False, 1), .0024, ch, 6)        # the gutter over the doors is finished with a bright bead, front pillar to rear
+        xs = np.linspace(.162, -1.262, 120)
+        e = np.clip(np.minimum(xs[0] - xs, xs - xs[-1]) / .130, 0, 1); e = e * e * (3 - 2 * e)
+        hit = [pillars.ray_cast(Vector((x, sg * 1.2, ZR - .0040 - .0065 * (1 - k))), Vector((0, -sg, 0)))[:2] for x, k in zip(xs, e)]
+        q, n = np.array([h[0] for h in hit]), np.array([h[1] for h in hit]); n *= np.sign(n[:, 1:2]) * sg
+        for _ in range(8):
+            n[1:-1] = (n[:-2] + 2 * n[1:-1] + n[2:]) / 4
+        n /= np.linalg.norm(n, axis=1, keepdims=True)
+        g.tube(q + n * (-.0060 + .0085 * e)[:, None], .0022 + .0040 * e, sil, 12)
+        g.tube(q + n * (-.0060 + .0140 * e)[:, None] - np.outer(.0018 * e, (0, 0, 1)), .0010 + .0013 * e, ch, 8)
     for z in np.linspace(.16, .76, 9):                        # rear screen heater wires
         i = np.linspace(-.44, .44, 9)
         lv = [outline(z)[-1][0] + .060 * ((q / .62) ** 2) * .9 + .014 for q in i]
@@ -769,11 +786,11 @@ def seats_badge(where):
     g = Geo()
     if where == "wing":
         for sg in (1, -1):
-            a, b = (.985 - .1175, .985 + .1175)[::sg * -1]
-            g.grid([[(a + (b - a) * i / 8, sg * (side_y(a + (b - a) * i / 8, z) + .0024), z) for z in np.linspace(.650, .774, 9)] for i in range(9)], printed("taxi_seats")[0], uv=printed("taxi_seats", [[(i / 8, j / 8) for j in range(9)] for i in range(9)])[1])
+            a, b = (.985 - .1435, .985 + .1435)[::sg * -1]
+            g.grid([[(a + (b - a) * i / 8, sg * (side_y(a + (b - a) * i / 8, z) + .0024), z) for z in np.linspace(.638, .789, 9)] for i in range(9)], printed("taxi_seats")[0], uv=printed("taxi_seats", [[(i / 8, j / 8) for j in range(9)] for i in range(9)])[1])
         return g.mesh("taxi_seats_wing", 38)
     tail = where == "rear"
-    yc, w, z0, h = (.44, .226, .404, .119) if tail else (.300, .218, .408, .115)
+    yc, w, z0, h = (.44, .276, .404, .145) if tail else (.300, .266, .408, .140)
     P, uv = [], []
     for i in range(11):
         y = yc + w * (.5 - i / 10) * (1 if tail else -1)
@@ -807,7 +824,7 @@ def roof_box():
 
 def body():
     g = Geo()
-    red, bk, ch = M("taxi_red"), M("trim_black"), M("chrome")
+    red, bk, ch = M("cab_red"), M("trim_black"), M("chrome")
     skin = tub(g); cabin(g, skin); bumper(g, False); bumper(g, True)
     cc = M("car_chrome")
     flank = lambda x, z, sg: sg * skin.ray_cast(Vector((x, sg * 1.3, z)), Vector((0, -sg, 0)))[0].y      # where the pressed skin of that side really is
@@ -914,7 +931,7 @@ def body():
             (.306, .470, .782, .880, "tail_lens", "tail_bowl_dim"), (.476, .640, .782, .880, "tail_lens", "tail_bowl_dim"), (.306, .470, .678, .776, "clear_lens", "tail_bowl_off"), (.476, .640, .678, .776, "tail_lens", "tail_bowl")]
     for sg in (1, -1):
         slab(g, sg * .300, sg * .822, .672, .886, -.062, .03, bk, True, n=20, edge=.004)
-        slab(g, sg * .643, sg * .657, .670, .888, .012, .055, M("taxi_red"), True, n=2, edge=.002)
+        slab(g, sg * .643, sg * .657, .670, .888, .012, .055, M("cab_red"), True, n=2, edge=.002)
         for a, b in ((.300, .306), (.470, .476), (.638, .643), (.657, .662), (.816, .822)):      # bulkheads
             slab(g, sg * a, sg * b, .674, .884, .008, .050, bk, True, n=2, edge=.001)
         for z in (.675, .779, .883):
@@ -1899,7 +1916,7 @@ def interior(g):
         g.grid([[(x, y + .0165 * math.cos(q) * (1 + .35 * (.176 - abs(x)) / .136), z + .0055 * math.sin(q)) for q in np.linspace(0, 2 * math.pi, 17)] for x, y, z in L], bk, M=hub, flip=sg > 0)
     g.box((.205, 0, 1.375), (.05, .24, .06), bk, bev=.01, **R_)      # interior mirror
     g.box((.50, .02, .985), (.10, .17, .055), bk, bev=.008, **R_); g.quad((.449, .09, .965), (.449, -.05, .965), (.449, -.05, 1.002), (.449, .09, 1.002), M("cab_meter"))      # fare meter
-    g.quad((-1.30, -.52, 1.512), (-1.30, .52, 1.512), (.10, .46, 1.512), (.10, -.46, 1.512), ln)      # headlining
+    g.quad((-1.27, -.45, 1.512), (-1.27, .45, 1.512), (.10, .46, 1.512), (.10, -.46, 1.512), ln)      # headlining; its back corners keep under the fall of the roof
     g.box((-.02, -.10, 1.500), (.075, .15, .012), M("cab_dome"), bev=.003)      # the dome lamp between the front seats, left on low
     g.quad((.4872, -.47, .893), (.4872, -.25, .893), (.4872, -.25, .954), (.4872, -.47, .954), bk); g.quad((.4885, -.25, .893), (.4885, -.47, .893), (.4885, -.47, .954), (.4885, -.25, .954), bk)      # instruments: a black panel, dark from outside
     lit = M("cab_dash")
