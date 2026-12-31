@@ -213,6 +213,42 @@ def drain_apron(coll):
     film("ROAD_water_apron", coll, xs, ys, z, np.full(z.shape, -.0130), t + .22 * wander(65, n, m, st, .035) < .34)
 
 
+SPALL = ((-1.012, .023, .7), (-.925, .013, 1.0), (-.846, .029, .6), (-.804, .015, .9))      # where the nose of the first stone past the casting has been knocked off by wheels: x, radius (m), and how far along the stone the bite is drawn out. None within a hand of his boots, and all on the edge over the gutter
+
+
+def spalled(P, bites, y, z):
+    """The face P of a stone with `bites` broken out of its nose, the edge at (y, z). Each is a shallow scoop with a ragged rim. Returns the points and which cells of the grid are broken concrete."""
+    from mathutils import noise
+    P = np.array(P, float); hit = np.zeros(P.shape[:2])
+    for x, r, k in bites:
+        c = np.array((x, y + .30 * r, z + .30 * r))
+        q = (P - c) * (k, 1, 1); l = np.linalg.norm(q, axis=2)
+        n = np.array([[noise.noise(Vector(p) * 95) + .5 * noise.noise(Vector(p) * 240) for p in row] if (l_ < 2.2 * r).any() else [0.0] * P.shape[1] for row, l_ in zip(P, l)])
+        R = r * (1.0 + .30 * n)
+        deep = np.clip(R - l, 0, None)
+        P -= deep[..., None] * np.array((0, .72, .70))        # broken inwards and down, never past the face
+        hit = np.maximum(hit, deep)
+    m = hit > .0010
+    return P, m[:-1, :-1] & m[1:, 1:] | m[1:, :-1] & m[:-1, 1:]
+
+
+def cast_letters(g, text, at, h, w, up, mat, worn):
+    """`text` standing `up` metres proud of a plate at `at` (middle, on its face), `h` tall and at most `w` wide, its walls drawn in a little as a pattern-maker has to: real relief, in the metal of the plate (`mat`), its faces rubbed bright by forty years of soles (`worn`)."""
+    f = bpy.data.fonts.load(paths.FONTS + "/sans.otf", check_existing=True)
+    c = bpy.data.curves.new("cast", "FONT")
+    c.body, c.font, c.align_x, c.align_y, c.size, c.resolution_u = text, f, "CENTER", "CENTER", 1.0, 3
+    c.extrude, c.bevel_depth, c.bevel_resolution, c.offset = .5, .012, 1, -.004
+    o = bpy.data.objects.new("cast", c); bpy.context.scene.collection.objects.link(o); bpy.context.view_layer.update()
+    me = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+    v = np.empty(len(me.vertices) * 3); me.vertices.foreach_get("co", v); v = v.reshape(-1, 3); q = [tuple(p.vertices) for p in me.polygons]
+    lo, hi = v.min(0), v.max(0); k = min(h / (hi[1] - lo[1]), w / (hi[0] - lo[0]))
+    v = (v - (lo + hi) / 2) * (k, k, (up + .003) / (hi[2] - lo[2])); v[:, 2] += (up - .003) / 2
+    o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh_clear(); bpy.data.objects.remove(o); bpy.data.curves.remove(c); bpy.data.fonts.remove(f)
+    top = [min(v[list(f_)][:, 2]) > up - .0006 for f_ in q]
+    for on, mt in ((True, worn), (False, mat)):
+        g.add(v + np.array(at), [f_ for f_, t in zip(q, top) if t == on], mt)
+
+
 def build(coll):
     r = random.Random(5)
     # road sheet, exactly the one the tyres roll on
@@ -323,7 +359,11 @@ def build(coll):
             yaw = T((a + c) / 2, 4.226, 0) @ Rz(r.gauss(0, .22)) @ Rx(r.gauss(0, .5)) @ T(-(a + c) / 2, -4.226, 0)
             q = ((a + c) / 2, 4.226, -.092 + wear), (c - a - .008, .146, .19)
             if -3 < (a + c) / 2 < 2:                          # hero kerb: genuinely broken arrises
-                hero += [(P, m, None, fl, None) for P, fl in Geo.worn_faces(*q, int(x * 10) % 97, .008, .032, .009)]
+                for P, fl in Geo.worn_faces(*q, int(x * 10) % 97, .008, .032, .009):
+                    bites = [b for b in SPALL if a < b[0] < c]
+                    if bites:
+                        P, broken = spalled(P, bites, q[0][1] + q[1][1] / 2, q[0][2] + q[1][2] / 2)
+                    hero.append((P, (m, M("kerb"), broken) if bites and broken.any() else m, None, fl, None))
             else:
                 g.box(*q, m, yaw, bev=.013)
         g.box((x + L / 2, 10.70, -.092 + r.uniform(-.004, .004) + path_z(x + L / 2, 10.75)), (L - .008, .2, .19), M("kerb"), bev=.013)
@@ -342,8 +382,15 @@ def build(coll):
     g.box(((x0 + x1) / 2, (y0 + y1) / 2, -.42), (x1 - x0, y1 - y0, .02), M("pit"))
     for c, s in ((((x0 + x1) / 2, y1 + .01, -.29), (x1 - x0 + .04, .02, .30)), (((x0 + x1) / 2, y0 - .01, -.29), (x1 - x0 + .04, .02, .30)), ((x0 - .01, (y0 + y1) / 2, -.29), (.02, y1 - y0, .30)), ((x1 + .01, (y0 + y1) / 2, -.29), (.02, y1 - y0, .30))):
         g.box(c, s, M("pit"))
-    g.quad((x0 + .06, y0 + .042, zt + .0014), (x1 - .06, y0 + .042, zt + .0014), (x1 - .06, y0 + .11, zt + .0014), (x0 + .06, y0 + .11, zt + .0014), M("sg_dsd"))
-    for a in range(12):                                   # relief dimples
+    # the name plate is one casting with the frame: iron runs on from its near edge into the rail at the kerb, so no slot is left open under it. A raised bead goes round it, and in it stand the letters, two millimetres of iron
+    g.box(((x0 + x1) / 2, y0 + .033, zt - .0215), (x1 - x0 - .040, .034, .037), ci, bev=.002)
+    xa, xb, ya, yb = x0 + .040, x1 - .040, y0 + .0435, y0 + .1085
+    c_ = np.radians(np.linspace(0, 90, 5)); rc = .007
+    ring = [(sx * (xb - xa) / 2 + (xa + xb) / 2 + rc * (math.cos(t + q) - sx), sy * (yb - ya) / 2 + (ya + yb) / 2 + rc * (math.sin(t + q) - sy), zt + .0002) for sx, sy, q in ((1, 1, 0), (-1, 1, math.pi / 2), (-1, -1, math.pi), (1, -1, 3 * math.pi / 2)) for t in c_]
+    g.tube(ring, .0017, ci, 8, closed=True)
+    g.add([(x, y, zt + .0003) for x, y, _ in ring], [tuple(range(len(ring)))], M("cast_iron"))      # the field between them holds the wet and the soot: smoother and blacker than the bars
+    cast_letters(g, "渠務署 DSD", ((x0 + x1) / 2, (ya + yb) / 2, zt), .0470, .350, .0026, ci, M("alu"))
+    for a in range(12):                                       # relief dimples
         g.lathe([(.006, 0), (.004, .002), (.0001, .0025)], ci, 8, T(x0 + .035 + a * .041, y1 - .014, zt))
     g.obj("DRAIN_dsd", coll, crease=30)
     drain_apron(coll)

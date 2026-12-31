@@ -760,6 +760,10 @@ export const glossaryMessages = [
         text: "distance-clamped canyon rain mist, tamed Shot 02 puddle strips",
         terms: { "Mist": "mist" },
       },
+      {
+        text: "continuous rain-poncho hoods & collared hair replacing egg-heads",
+        terms: { "Hood": "hoods" },
+      },
     ],
   },
   {
@@ -3290,6 +3294,10 @@ export const glossaryMessages = [
         text: "H.264 MP4 […] -crf 17",
         terms: { "Constant rate factor": "-crf 17" },
       },
+      {
+        text: "mux the synced Film Noir + CC0 Hong Kong soundtrack, and export the final H.264 MP4!",
+        terms: { "Multiplexing": "mux" },
+      },
     ],
   },
   {
@@ -3362,6 +3370,10 @@ export const glossaryMessages = [
         text: "I measured the actual diffuse scans after sRGB decoding. These are approximate linear luminance percentiles.",
         terms: { "sRGB": "sRGB" },
       },
+      {
+        text: "Restrict any chalky deposits to a sparse perimeter mask within 8–20 mm of the putty.",
+        terms: { "Glazing putty": "putty" },
+      },
     ],
   },
   {
@@ -3385,6 +3397,10 @@ export const glossaryMessages = [
       {
         text: "siu mai bamboo/steel steamer trays filled with yellow dumplings, egg-waffle iron & stacked golden bubble waffles (雞蛋仔), tongs & paper skewer cups",
         terms: { "Steamer tray": "steamer trays", "Waffle iron": "egg-waffle iron" },
+      },
+      {
+        text: "Sculpted dished metallic-silver 6-slot hubcaps with center Toyota-style hub boss inside deep dark wheel wells!",
+        terms: { "Boss": "hub boss" },
       },
     ],
   },
@@ -3870,6 +3886,10 @@ export const glossaryMessages = [
         text: "Generate the glyph boundary with its enclosed counters. […] Place one tube along each opposing stroke boundary.",
         terms: { "Counter": "counters" },
       },
+      {
+        text: "The bus currently uses primarily emissive beveled boxes and lathed discs.",
+        terms: { "Surface of revolution": null },
+      },
     ],
   },
   {
@@ -3926,6 +3946,10 @@ export const glossaryMessages = [
         text: "physically translucent pleated silk / fluted milk glass showing soft warm internal bulb falloff",
         terms: { "Silk": "silk", "Milk glass": "milk glass" },
       },
+      {
+        text: "raindrop beading on wet crimson paint & transparent glass, road spatter on lower rockers!",
+        terms: { "Spatter": "road spatter" },
+      },
     ],
   },
   {
@@ -3953,6 +3977,10 @@ export const glossaryMessages = [
       {
         text: "curved roof cantrails, gently sloped upper/lower windshields, sculpted bumper & wheel arches",
         terms: { "Cantrail": "cantrails" },
+      },
+      {
+        text: "knee breaks, cargo-pocket flap seams, and fabric stacking creases above the boot collars",
+        terms: { "Trouser break": null },
       },
     ],
   },
@@ -4260,6 +4288,10 @@ export const glossaryMessages = [
       {
         text: "Warm, natural spectral tilt (cinema/documentary pink-to-brown rolloff)",
         terms: { "Spectral tilt": "spectral tilt" },
+      },
+      {
+        text: "4 representative 10-second .mp3 inspection clips",
+        terms: { "MP3": ".mp3" },
       },
     ],
   },
@@ -4837,7 +4869,7 @@ export const glossaryMessages = [
     excerpts: [
       {
         text: "Brass backplate […] Ours is a narrow vertical oval […] instead of Gold's larger, broad turned circular brass rosette […] and wider stepped brass shade fitter.",
-        terms: { "Backplate": "backplate", "Shade fitter": "shade fitter" },
+        terms: { "Backplate": "backplate", "Shade fitter": "shade fitter", "Turning": "turned" },
       },
       {
         text: "Ours starts too narrow and flares into pointed lily-like petals, whereas Gold has a fuller, broader-shouldered upright fluted bell with ~10–12 soft rounded vertical ribs and a gently scalloped thickened glass rim.",
@@ -4921,6 +4953,177 @@ export const glossaryMessages = [
       {
         text: "Add substantial aged brass kickplate, mortise deadbolt plate, and weathered brass hinges on the door frame/leaf",
         terms: { "Mortise lock": "mortise deadbolt" },
+      },
+    ],
+  },
+  {
+    position: 10035,
+    date: "2026-12-31",
+    role: "user",
+    excerpts: [
+      {
+        text: "in the kitchenette I noticed what looked like a black teapot sitting on the bench top in front of the blue pot.",
+        terms: { "Clay pot": null },
+      },
+    ],
+  },
+  {
+    source: "Lamp and kitchen studies",
+    position: 205,
+    date: "2026-12-31",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "Turned urn with rings, 72 segments, on a two-step base.",
+        terms: { "Knop": null },
+      },
+    ],
+  },
+  {
+    source: "Golden Dragon border",
+    position: 0,
+    date: "2026-12-31",
+    role: "brief",
+    excerpts: [
+      {
+        text: "double green neon Chinese corner fretwork (Huiwen key-pattern)",
+        terms: { "Huiwen 回紋": "Huiwen key-pattern" },
+      },
+    ],
+  },
+  {
+    source: "Scene reconstruction",
+    position: 1701,
+    date: "2026-12-25",
+    role: "brief",
+    excerpts: [
+      {
+        text: "worn satin-gloss antique rosewood lacquer with fine micro-varnish crazing/scratches",
+        terms: { "Crazing": "crazing" },
+      },
+      {
+        text: "realistic grease/enamel patina & chunkier Bakelite knobs",
+        terms: { "Bakelite": "Bakelite knobs" },
+      },
+    ],
+  },
+  {
+    source: "Taxi and rainwear study",
+    position: 383,
+    date: "2026-12-31",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "Capes: they now have welded seams, a taut shoulder, an elbow break and uneven free-hanging folds.",
+        terms: { "Welded seam": "welded seams" },
+      },
+    ],
+  },
+  {
+    source: "Pawnshop design",
+    position: 0,
+    date: "2026-12-23",
+    role: "brief",
+    excerpts: [
+      {
+        text: "a hammered metallic-gold circular coin medallion (with square center hole) overlaid with a glowing red-orange neon bat silhouette",
+        terms: { "Planishing": null, "Hammered finish": "hammered metallic-gold" },
+      },
+    ],
+  },
+  {
+    source: "Apartment reference brief",
+    position: 0,
+    date: "2026-12-25",
+    role: "brief",
+    excerpts: [
+      {
+        text: "solid dark timber cabinetry & coffee table with antique brass corner mounts and ring pulls.",
+        terms: { "Antique brass": "antique brass" },
+      },
+    ],
+  },
+  {
+    source: "Street surfaces and lighting",
+    position: 0,
+    date: "2026-12-31",
+    role: "brief",
+    excerpts: [
+      {
+        text: "sharpen metallic contrast between rubbed silver spokes and darker brake-dust-soiled ventilation recesses.",
+        terms: { "Brake dust": "brake-dust" },
+      },
+    ],
+  },
+  {
+    source: "Door paint study",
+    position: 0,
+    date: "2026-12-31",
+    role: "brief",
+    excerpts: [
+      {
+        text: "Add subtle pale primer rings (.45–.55) around paint chips",
+        terms: { "Primer": "primer" },
+      },
+    ],
+  },
+  {
+    source: "Trouser fitting",
+    position: 182,
+    date: "2026-12-31",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "both legs now hang as flat canvas planes with a few sharp creases.",
+        terms: { "Constrained Delaunay triangulation": null },
+      },
+    ],
+  },
+  {
+    source: "Stereo effects study",
+    position: 267,
+    date: "2026-12-31",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "forced IDR keyframes on each hero frame and its returning Workbench frame",
+        terms: { "IDR frame": "IDR keyframes" },
+      },
+    ],
+  },
+  {
+    source: "Soundtrack transitions",
+    position: 122,
+    date: "2026-12-31",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "160 ms equal-power crossfade as he steps out of the doorway",
+        terms: { "Equal-power crossfade": "equal-power crossfade" },
+      },
+    ],
+  },
+  {
+    source: "Stereo effects study",
+    position: 253,
+    date: "2026-12-31",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "full-bandwidth 512 kbps 20 kHz AAC stereo",
+        terms: { "Bit rate": "512 kbps" },
+      },
+    ],
+  },
+  {
+    source: "Narrator performance",
+    position: 213,
+    date: "2026-12-28",
+    role: "user",
+    excerpts: [
+      {
+        text: "In the splice you did, the voice that said everybody on this block was kind of cool, but it was a little too breathy.",
+        terms: { "Splice": "splice" },
       },
     ],
   },

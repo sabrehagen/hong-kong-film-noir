@@ -32,12 +32,15 @@ def head_frame(z, tilt=0.0, turn=0.0, lean=0.0):
 SKIN_OF = (0, 1, 2, 3, 1, 4)                                 # which photographed face each of MIX wears
 
 
-def head(g, z, hair="short", who=0, tilt=0.0, turn=0.0, lean=0.0, locks=True, neat=False, strands=None, damp=False):
+def head(g, z, hair="short", who=0, tilt=0.0, turn=0.0, lean=0.0, locks=True, neat=False, strands=None, damp=False, open_neck=False):
     """MakeHuman head facing +X, chin near height z, with a photographed face, brows, eyes and a hair cap. Returns the cap (head space).
     `strands` collects real hairs (arrays of points) for a Curves object instead of modelled locks. `damp`: the cap stops short of the forehead and
     only hairs, thinning out, make the hairline; what falls over the brow hangs in a few wet locks with skin between them."""
     m = head_frame(z, tilt, turn, lean)
     (v, f, uv), (ev, ef, _) = heads.head(MIX[who % len(MIX)])
+    if open_neck:                                             # inside a hood thrown back the neck goes straight down: what the scan has of the shoulders would stand out through the film
+        o_ = v[:, :2] - (-.024, 0); l_ = np.hypot(*o_.T); k_ = np.clip((.004 - v[:, 2]) / .022, 0, 1)
+        v = v.copy(); v[:, :2] = (-.024, 0) + o_ * (1 - k_ + k_ * np.minimum(1, .049 / np.maximum(l_, 1e-6)))[:, None]
     g.add(v, f, M(f"skin_{SKIN_OF[who % len(MIX)]}"), uv, True, M=m)
     ec = np.array([ev[list(q)].mean(0) for q in ef])
     side = np.sign(ec[:, 1])
@@ -85,7 +88,7 @@ def head(g, z, hair="short", who=0, tilt=0.0, turn=0.0, lean=0.0, locks=True, ne
     rr = random.Random(who * 31 + 7)                         # rain-soaked locks lying over the cap, some escaping the hairline
     n_u, n_v = cap.shape[:2]
     lk = M("hair")
-    for q in range(0 if not locks else 760 if hair != "short" else 620):      # none under a hood
+    for q in range(0 if not locks else locks if locks is not True else 760 if hair != "short" else 620):      # none under a hood
         i0, dr = rr.uniform(0, n_u - 1), rr.uniform(-2.2, 2.2)
         j0, j1 = rr.uniform(0, 5), n_v - 1 + rr.uniform(-3, .0)
         out_, ph = rr.choice((.0012, .003, .005, .008, .011)) * rr.uniform(.7, 1.2), rr.uniform(0, 6.28)
@@ -123,7 +126,7 @@ def forelocks(cap, c0, who, damp, K, skull):
     from mathutils.bvhtree import BVHTree
     r = np.random.default_rng(who + 92)
     nu, nv = cap.shape[:2]
-    n, side = (1150 if damp else 1500), -1 if who % 2 else 1
+    n, side = (1700 if damp else 1500), -1 if who % 2 else 1
     tree = BVHTree.FromPolygons((skull[0] - c0).tolist(), [tuple(q) for q in skull[1]])
     A, Z = np.linspace(-1.6, 1.6, 65), np.linspace(.0, .125, 51)      # how far the skin stands from the middle of the skull, by bearing and height
     R = np.array([[next((.3 - h[3] for h in [tree.ray_cast(Vector((.3 * math.cos(a), .3 * math.sin(a), z)), Vector((-math.cos(a), -math.sin(a), 0)))] if h[0]), .0) for z in Z] for a in A])
@@ -139,11 +142,20 @@ def forelocks(cap, c0, who, damp, K, skull):
     line = cap[i, -1, 2] * (1 - fi[:, 0]) + cap[i + 1, -1, 2] * fi[:, 0]      # the hairline under each root
     lk = np.round(a0 * 7.5 + r.normal(0, .20, n)).astype(int) + 32
     at, long_, lean = r.uniform(-.42, .42, 64)[lk], r.uniform(.45, 1.20, 64)[lk] ** 2, r.uniform(-.3, 2.6, 64)[lk]
+    goal = (lk - 32 + at) / 7.5
+    if damp:                                                  # hair that has been steamed all evening parts into strings, a match to a finger wide, each split again towards its tip; every one ends where it likes, and between them single hairs hang by themselves
+        e = np.r_[-1.4, -1.4 + np.cumsum(r.uniform(.030, .150, 60))]
+        lk = np.clip(np.searchsorted(e, a0 + r.normal(0, .012, n)) - 1, 0, 58)
+        fork = lk * 3 + r.integers(0, 3, n)
+        long_ = (r.choice((.10, .30, .55, .85, 1.20), 60) * r.uniform(.8, 1.2, 60))[lk] * r.uniform(.55, 1.10, 180)[fork]
+        goal = ((e[:-1] + e[1:]) / 2)[lk] + r.uniform(-.030, .030, 180)[fork]; lean = r.uniform(-.6, 2.4, 60)[lk] + r.uniform(-.5, .5, 180)[fork]
+        lone = r.random(n) < .16
+        goal, long_, lean = np.where(lone, a0 + r.normal(0, .06, n), goal), np.where(lone, r.uniform(0, 1.35, n), long_), np.where(lone, r.uniform(-1.5, 3, n), lean)
     t = np.clip((np.abs(a0) - .55) / .55, 0, 1); t = 1 - .75 * t * t * (3 - 2 * t)
-    ln = (.005 + (.030 if damp else .018) * long_) * t * r.uniform(.45, 1.15, n)
+    ln = ((.003 + .038 * long_) if damp else (.005 + .018 * long_)) * t * (r.uniform(.72, 1.06, n) if damp else r.uniform(.45, 1.15, n))
     s = np.linspace(0, 1, K)[None]
     a = np.arctan2(root[:, 1], root[:, 0])[:, None]
-    a = a + ((lk - 32 + at) / 7.5 - a0)[:, None] * r.uniform(.45, .92, (n, 1)) * s ** 1.2 + side * .11 * (lean * t * r.uniform(.5, 1.3, n))[:, None] * s ** 2
+    a = a + (goal - a0)[:, None] * r.uniform(.45, .92, (n, 1)) * s ** 1.2 + side * .11 * (lean * t * r.uniform(.5, 1.3, n))[:, None] * s ** 2
     z = root[:, 2:] - (root[:, 2] - line + ln)[:, None] * (s * .80 + .20 * s ** 2)
     k = np.clip(s * 1.6, 0, 1); k = k * k * (3 - 2 * k)
     on = skin(a, z)
@@ -209,6 +221,43 @@ def hairs(cap, c0, X, who, style, neat, damp=False, skull=None):
     F_ = np.stack([x, y, z], -1) + r.normal(0, .0004, (m_, K, 3)) * s_[..., None]
     P = np.concatenate([P, F_]) + c0
     return P @ X[:3, :3].T + X[:3, 3]
+
+
+def hat(g, kind, mt, cap, m, seed):
+    """Something on a bare head, sitting on the hair and not in it (`cap`: the hair cap in head space, `m`: the head's frame): a "cap" of six panels with a curved peak, a "flat" cap pulled forward on to its short stiff one, a "bucket" of
+    waxed cotton with its brim turned down against the rain."""
+    mt, bk = M(mt), M("trim_black")
+    c = np.array((-.010, 0, .104)); ax = np.array((.1165, .0965, .136))
+    q = cap[cap[:, 2] > .150] - c; ax = ax * max(1, np.linalg.norm(q / ax, axis=1).max()) + .0045
+    r = random.Random(seed * 7 + 1); p1 = r.uniform(0, 6.28); n = 48
+    A = np.linspace(0, 2 * math.pi, n, endpoint=False)
+    low = lambda a: .152 + .010 * math.cos(a) - c[2]          # its band: above the brows, a finger lower at the nape
+    P = []
+    for a in A:
+        row = []
+        for t in np.linspace(0, 1, 15):
+            h = low(a) + (ax[2] - low(a)) * math.sin(t * math.pi / 2); w = math.sqrt(max(0, 1 - (h / ax[2]) ** 2))
+            if kind == "bucket":                              # straight sides and a flat lid, a little sunk
+                w0 = math.sqrt(max(0, 1 - (low(a) / ax[2]) ** 2)); w = w0 * (1 - .13 * min(1, t / .62)) * (1 if t < .62 else math.sqrt(max(0, 1 - ((t - .62) / .38) ** 2.4))); h = low(a) + (ax[2] - .016 - low(a)) * min(1, t / .62) ** .9 + .014 * max(0, (t - .62) / .38) ** .6
+            if kind == "flat":                                # full at the sides, pulled down forward
+                w = w * (1 + .13 * math.sin(math.pi * min(1, t * 1.25)) ** .8); h -= .012 * t + .016 * t * max(0, math.cos(a)) * w
+            e = 1 + (.012 * abs(math.sin(3 * a)) ** .5 - .008) * math.sin(math.pi * t) * (kind == "cap") + .010 * math.sin(3 * a + p1 + 4 * t) * t * (kind != "cap")
+            row.append(c + (ax[0] * w * math.cos(a) * e, ax[1] * w * math.sin(a) * e, h))
+        P.append(row)
+    P = np.array(P); g.grid(P, mt, closed_u=True, M=m, flip=False)
+    g.tube([tuple(p) for p in P[:, 0]], .0024, mt if kind != "cap" else bk, 6, closed=True, M=m)
+    if kind == "cap":
+        g.lathe([(.007, -.002), (.006, .003), (.0001, .005)], mt, 10, m @ T(*(c + (0, 0, ax[2]))))
+    reach, arc = {"cap": (.072, 62), "flat": (.040, 66), "bucket": (.050, 180)}[kind]
+    B = np.radians(np.linspace(-arc, arc, 33 if kind != "bucket" else 49)); Q = []
+    for a in B:
+        o = c + np.array((ax[0] * math.cos(a), ax[1] * math.sin(a), 0)) * math.sqrt(1 - (low(a) / ax[2]) ** 2) + (0, 0, low(a) + .002)
+        k = reach * (math.cos(a / math.radians(arc) * math.pi / 2) ** .55 if kind != "bucket" else 1 + .10 * math.sin(2 * a + p1))
+        w = np.array((math.cos(a) if kind == "bucket" else 1.0, math.sin(a) * (1 if kind == "bucket" else .10), 0))
+        drop = (lambda t: -(.75 * t + .10 * math.sin(3 * a + p1) * t * t)) if kind == "bucket" else (lambda t: -.22 * t - .30 * t * t - (.35 * math.sin(a) ** 2) * t)
+        Q.append([o + w * (-.004 + (k + .004) * t) + (0, 0, k * drop(t)) for t in np.linspace(0, 1, 8)])
+    Q = np.array(Q); g.grid(Q, mt, M=m, flip=True); g.grid(Q - (0, 0, .0028), bk if kind != "bucket" else mt, M=m)
+    g.tube([tuple(p) for p in Q[:, -1] - (0, 0, .0014)], .0022, mt, 6, M=m)
 
 
 def at_ease(g, seed, k=1.0, way=None):
@@ -460,6 +509,104 @@ def crisp(P, seed, pack, amp=.55):
     return P + N * d[..., None]
 
 
+def tailored(P, fall):
+    """What the solver leaves out of a cape seen from close by. It holds film off the body all round like a bell; wet PVC lies on the shoulders, is drawn tight from there to the elbow that carries it, breaks over that elbow and hangs from
+    it plumb, in a few folds that begin where it is held. `fall`: slim (how close it comes to the body, 1 as the shoulders are wide), elbows (bearing deg, height, reach m), folds (bearing and height where one begins, where it ends, half its
+    width in m at either end, how proud) and nips (short creases: bearing, height, slope, length, depth)."""
+    P = P.astype(float)
+    P[..., 2] = .15 * P[..., 2] + .85 * np.minimum.accumulate(P[..., 2], axis=1)      # where the solver left the film doubled up on itself like a blister, it lies down
+    z = P[..., 2]; R = np.hypot(P[..., 0], P[..., 1]); a = np.arctan2(P[..., 1], P[..., 0])
+    away = lambda b: np.remainder(a - np.radians(b) + math.pi, 2 * math.pi) - math.pi
+    H = (.25, .45, .70, .95, 1.10, 1.22, 1.32, 1.38, 1.42, 1.45, 1.475)
+    side, front = (np.interp(z, H, v) * fall["slim"] for v in ((.330, .310, .285, .270, .268, .262, .240, .205, .160, .105, .075), (.315, .290, .258, .235, .228, .215, .185, .150, .120, .090, .072)))
+    room = np.sqrt((side * np.sin(a)) ** 2 + (front * np.cos(a)) ** 2)
+    for b, ze, reach in fall["elbows"]:
+        up = np.exp(-(np.clip(z - ze, 0, 9) / .092) ** 1.30)      # taut from the shoulder: next to straight, a little hollow
+        room = room + reach * np.exp(-(away(b) / .44) ** 2) * np.where(z > ze, up, 1 - .50 * np.clip((ze - z) / .24, 0, 1) ** .85)
+    over = R - room
+    R2 = room + np.where(over > 0, .16 * over, over)          # what stands further out than that comes in, all but a sixth of it
+    k = .010; R2 = np.where(np.abs(over) < k, room + over - .84 * (over + k) ** 2 / (4 * k), R2)      # (and eases into it: no edge where it begins)
+    d = np.zeros_like(R)
+    for b0, z0, b1, z1, w0, w1, proud in fall["folds"]:       # a ridge with a rounded crest and a wider hollow on one side of it: film folds over, it does not ripple
+        t = np.clip((z0 - z) / (z0 - z1), 0, 1)
+        u = away(b0 + (b1 - b0) * t ** .85) * R2 / (w0 + (w1 - w0) * t)
+        on = np.clip((z0 + .03 - z) / .16, 0, 1); on = on * on * (3 - 2 * on) * (1 - .35 * np.clip((z1 + .12 - z) / .12, 0, 1))
+        d += proud * on * (np.exp(-np.abs(u) ** 1.7) - .62 * np.exp(-((u - 1.75) / .85) ** 2) - .30 * np.exp(-((u + 1.9) / 1.1) ** 2))
+    for b, ze, slope, l, h in fall["nips"]:
+        u, v = away(b) * R2, z - ze
+        c, q = math.cos(math.radians(slope)), math.sin(math.radians(slope)); u, v = u * c + v * q, -u * q + v * c
+        v = v - .9 * u * u / l
+        d += h * np.exp(-(u / (.5 * l)) ** 4) * (np.exp(-np.abs(v / .009) ** 1.4) - .8 * np.exp(-((v + .020) / .012) ** 2))
+    R2 = np.maximum(R2 + d * np.clip((1.45 - z) / .07, 0, 1), np.minimum(R, .060))
+    P[..., :2] *= (R2 / np.maximum(R, 1e-6))[..., None]
+    l = np.concatenate([np.zeros((len(P), 1)), np.cumsum(np.linalg.norm(np.diff(P, axis=1), axis=2), axis=1)], 1)      # the rows it had, spread evenly over what is left
+    l = l * .85 + .15 * l[:, -1:] * np.linspace(0, 1, P.shape[1])[None]
+    for i in range(len(P)):
+        t = np.linspace(0, l[i, -1], P.shape[1])
+        P[i] = np.stack([np.interp(t, l[i], P[i, :, q]) for q in range(3)], 1)
+    for _ in range(2):
+        P[:, 1:-1] = .5 * P[:, 1:-1] + .25 * (P[:, :-2] + P[:, 2:]); P = .5 * P + .25 * (np.roll(P, 1, 0) + np.roll(P, -1, 0))
+    return P
+
+
+def welted(g, P, mt, cols):
+    """Where a cape is welded: a flat lap a finger wide from the collar over the shoulder to the hem down each of the columns `cols`, and the turned hem itself."""
+    n = P * (1, 1, 0) + (0, 0, .08); n /= np.maximum(np.linalg.norm(n, axis=2, keepdims=True), 1e-6)
+    two = [(9.0, 9.0)]
+    for i in cols:
+        Q = np.array([P[(i + k) % len(P), 5:] + n[(i + k) % len(P), 5:] * h for k, h in ((-2, -.001), (-1, .0014), (0, .0018), (1, .0014), (2, -.001))])
+        g.grid(Q, mt, uv=[two * Q.shape[1]] * len(Q))
+    Q = np.array([P[:, j] + n[:, j] * h for j, h in ((-4, -.0008), (-4, .0012), (-2, .0016), (-1, .0012), (-1, -.0010))])
+    g.grid(Q, mt, closed_v=True, uv=[two * (Q.shape[1] + 1)] * len(Q))
+
+
+def thrown_back(g, mt, over, seed, long_):
+    """A hood nobody wears: an empty bag of film. It stands a finger high round the neck, folds over and lies flat where it falls, on the shoulders and down between them (`over`: what it lies on), two layers of it, slack in a few swags that
+    hang from one side of the neck to the other, its rim turned under. `long_`: how far down the back its tip comes."""
+    r = random.Random(seed * 41 + 5); p1, p2, p3 = (r.uniform(0, 6.28) for _ in range(3)); lop = r.uniform(-.25, .25)
+    n, m = 121, 44
+    A = np.radians(np.linspace(40, 320, n)); D = np.stack([np.cos(A), np.sin(A), 0 * A], 1)
+    bk = np.clip(-np.cos(A - lop), 0, 1)
+    L = .034 + .030 * np.sin(A) ** 2 + (long_ - .034) * bk ** 1.5
+    q = np.array([over.find_nearest(Vector((.082 * d[0] - .006, .086 * d[1], 1.470)))[0] for d in D])
+    rows, ways_ = [q], []
+    for _ in range(m):                                        # down over the shoulders, a step at a time
+        N = np.array([over.find_nearest(Vector(p))[1] for p in q]); N *= np.sign((N * (D + (0, 0, .6))).sum(1, keepdims=True))
+        for _ in range(10):
+            N[1:-1] = (N[:-2] + 2 * N[1:-1] + N[2:]) / 4
+        N /= np.linalg.norm(N, axis=1, keepdims=True); ways_.append(N)
+        t = D * .55 + (0, 0, -1.0); t = t - (t * N).sum(1, keepdims=True) * N; t /= np.linalg.norm(t, axis=1, keepdims=True)
+        q = q + t * (L / m)[:, None]
+        q = np.array([over.find_nearest(Vector(p))[0] for p in q])
+        for _ in range(2):
+            q[1:-1] = (q[:-2] + 2 * q[1:-1] + q[2:]) / 4
+        rows.append(q)
+    ways_.append(ways_[-1]); S_, N = np.array(rows), np.array(ways_)      # (m + 1, n, 3)
+    t = np.linspace(0, 1, m + 1)[:, None]; b_, a_ = bk[None], A[None]
+    sag = t * (1.15 - .55 * b_ ** 1.2) + .10 * np.sin(a_ * 2 + p1)      # one swag is one value of this: low in the middle of the back, high at the sides of the neck
+    ridge = lambda c, w: np.exp(-np.abs((sag - c) / w) ** 1.25)
+    h = .0105 + .0045 * np.sin(np.pi * t) + b_ * (.0105 * ridge(.22, .050) + .0085 * ridge(.41 + .03 * math.sin(p2), .040) + .0065 * ridge(.60, .055) - .0050 * ridge(.31, .040) - .0045 * ridge(.51, .035))
+    h = h + .0040 * np.sin(5 * a_ + 4 * t + p3) * t * (1 - t) * 2 + .0026 * np.exp(-((a_ - math.pi - lop) / .030) ** 2) * (t > .02)      # and the seam down the middle of it
+    h = h * (1 - .30 * t ** 4)
+    top = S_ + N * h[..., None]
+    f = np.linspace(0, math.pi, 7)[1:]                        # its rim: folded round, and a hand's breadth of the layer below
+    w, dn = N[-1], S_[-1] - S_[-3]; dn /= np.linalg.norm(dn, axis=1, keepdims=True); hh = h[-1][:, None] / 2 - .0006
+    rim = [S_[-1] + w * (hh + .0006) + w * hh * math.cos(x) + dn * hh * math.sin(x) for x in f]
+    neck = []
+    for rr, zz in ((.054, 1.448), (.058, 1.474), (.0615, 1.497), (.0660, 1.5065), (.0715, 1.5035), (.0765, 1.4920)):      # from inside the collar up and over the stand
+        zz = zz - .012 * (1 - bk)
+        neck.append(np.stack([rr * np.cos(A) * 1.10 - .012, rr * np.sin(A) * 1.06, zz + .0035 * np.sin(4 * A + p2)], 1))
+    G = np.array([*neck, *top[2:], *rim])
+    for _ in range(2):
+        G[1:-1] = .5 * G[1:-1] + .25 * (G[:-2] + G[2:])
+    G = G.transpose(1, 0, 2)
+    g.grid(G, mt, uv=[[(9.0, 9.0)] * G.shape[1]] * len(G))
+    for e in (G[0], G[-1]):
+        g.tube([tuple(p) for p in e[:-2]], .0026, mt, 6)
+        c = e[9]; o = c * (1, 1, 0); o = o / np.linalg.norm(o)      # drawcord ends
+        g.tube([tuple(c + o * .004), tuple(c + o * .012 + (0, 0, -.030)), tuple(c + o * .016 + (0, 0, -.078))], .0018, M("lace"), 5)
+
+
 def wear(g, C, side, mat, seed, let_out=1.0):
     """One leg of the scanned jeans (core/garments.py) on a posed leg: C runs from hip to ankle. Same vertices for every pose, so strides can be shape keys."""
     V, F, U = garments.leg(side, MIX[seed % len(MIX)], levels=1)
@@ -582,7 +729,7 @@ def rained_on(g, P, seed, n, up=.25):
 
 # daypacks by figure (seed): width, height and depth against the pattern, how far what is in it has slumped to the bottom, how much higher (m) it is worn. Nobody in the far queue bought the same one;
 # all of them grow away from the back they hang on, never into it
-BAGS = {3: (1.07, .92, 1.10, 1.8, -.012), 5: (.86, .86, .90, .6, .058), 7: (.98, 1.12, 1.10, 2.3, -.052)}
+BAGS = {3: (1.07, .92, 1.10, 1.8, -.012), 5: (.86, .86, .90, .6, .058), 7: (.98, 1.08, 1.04, 1.9, .004)}
 
 
 def satchel(g, mat, tree, seed, at=112, z=.845):
@@ -634,14 +781,17 @@ def figure(seed, mat, pack=None, hood_up=False, hair="short", shoes="shoe_dark",
     legs = (stand or {}).get("legs") or {s: (*pose[s], leg_pose(phase + (.5 if s > 0 else 0), stride)[2]) for s in (-1, 1)}
     bob = -.012 * math.cos(4 * math.pi * phase) if stride else 0.0
     g.M = T(0, 0, bob)
-    P = sheet if sheet is not None else straps(crisp(loosened(ironed(drapes(seed, hem, pack, stride, grid, stand)[0], 10 if grid == HERO else 7)), seed, bool(pack), .70 if grid == HERO else .80), pack)
+    P = sheet if sheet is not None else straps(crisp(loosened(ironed(drapes(seed, hem, pack, stride, grid, stand)[0], 10 if grid == HERO else 7)), seed, bool(pack), .70 if grid == HERO else .80), pack and "fall" not in (stand or {}))
     if "cut" in (stand or {}):
         P = cut(P, stand["cut"])
+    if "fall" in (stand or {}):
+        P = straps(tailored(P, stand["fall"]), pack)
     look = look or (r.uniform(-3, 13), r.uniform(-24, 24) * (not stride), r.uniform(-6, 6))      # chin down against the rain, heads turned
     mt = M(mat)
     g.grid(P, mt, closed_u=True, flip=True)
     if grid == HERO:
         rained_on(g, P[:, 6:], seed, 1200)
+        welted(g, P, mt, [int(len(P) * q) for q in (.27, .74)])
     # clothes under the sheet: seen through the wet PVC
     from mathutils.bvhtree import BVHTree
     nu, nv = P.shape[:2]
@@ -660,29 +810,18 @@ def figure(seed, mat, pack=None, hood_up=False, hair="short", shoes="shoe_dark",
     g.grid(J_, M("jumper"))
     if yoke:                                                 # shoulder yoke: a second layer over the shoulders with a welted, scalloped edge
         nu_, nv_ = P.shape[:2]
-        jy = [int(np.argmax(np.cumsum(np.r_[0, np.linalg.norm(np.diff(P[i_], axis=0), axis=1)]) > .335 + .030 * math.cos(2 * 2 * math.pi * i_ / nu_))) for i_ in range(nu_)]
+        jy = np.array([np.interp(.335 + .030 * math.cos(2 * 2 * math.pi * i_ / nu_), np.cumsum(np.r_[0, np.linalg.norm(np.diff(P[i_], axis=0), axis=1)]), np.arange(nv_)) for i_ in range(nu_)])
+        at_ = lambda A, i, q: A[i, int(q)] * (1 - q % 1) + A[i, min(int(q) + 1, nv_ - 1)] * (q % 1)
         n_ = P * (1, 1, 0); n_ = n_ / np.maximum(np.linalg.norm(n_, axis=2, keepdims=True), 1e-6)
-        Y_ = np.array([[P[i_, int(round(q))] + (n_[i_, int(round(q))] * .8 + np.array((0, 0, .6))) * (.0030 + .0045 * (q / jy[i_]) ** 3) for q in np.linspace(2, jy[i_], 56)] for i_ in range(nu_)])
+        Y_ = np.array([[at_(P, i_, q) + (at_(n_, i_, q) * .8 + np.array((0, 0, .6))) * (.0030 + .0045 * (q / jy[i_]) ** 3) for q in np.linspace(2, jy[i_], 56)] for i_ in range(nu_)])
         g.grid(Y_, mt, closed_u=True, flip=True)
         g.tube([tuple(p) for p in Y_[:, -1]], .0026, mt, 6, closed=True)
     if hood_up:
         hood(g, mt, head(g, 1.490, "short", seed, *look, locks=False), look, seed, tree)      # long hair is tucked down the collar
-    else:                                                    # hood thrown back: a soft roll round the neck that hangs down between the shoulders
-        Q = []
-        for i in range(73):
-            a = math.radians(48 + 264 * i / 72)
-            bk_ = max(0, -math.cos(a)) ** 1.4
-            row = []
-            for t in np.linspace(0, 1, 25):
-                dn = (.040 + .135 * bk_) * t ** 1.25
-                rr = .064 + .046 * math.sin(min(1, t * 1.9) * math.pi / 2) + .030 * math.sin(t * math.pi) * (.4 + bk_) + .020 * t * bk_
-                rr += .0050 * math.sin(4 * a + ph[1] + 3 * t) * t + .0035 * math.sin(9 * a - 5 * t + ph[2]) * t * (1 - .5 * t)
-                row.append((rr * math.cos(a) * 1.12 - .014, rr * math.sin(a), 1.490 + .020 * math.sin(min(1, t * 3) * math.pi) - dn + .004 * math.sin(6 * a + ph[3]) * t))
-            Q.append(row)
-        g.grid(Q, mt)
-        g.tube([p_[-1] for p_ in Q], .0036, mt, 6)
+    else:
+        thrown_back(g, mt, tree if not yoke else BVHTree.FromPolygons(Y_.reshape(-1, 3).tolist(), [(i * 56 + j, (i + 1) % nu * 56 + j, (i + 1) % nu * 56 + j + 1, i * 56 + j + 1) for i in range(nu) for j in range(55)]), seed, .120 if pack else .185)
         g.hair = [] if not stride else None                   # whoever stands still is near enough to count hairs
-        head(g, 1.500, hair, seed, *look, strands=g.hair)
+        head(g, 1.500, hair, seed, *look, strands=g.hair, open_neck=True)
     shod(g, pose, seed, trousers, shoes, r, legs, stride, bob)
     if sling:
         satchel(g, sling, tree, seed)
@@ -731,10 +870,10 @@ def figure(seed, mat, pack=None, hood_up=False, hair="short", shoes="shoe_dark",
             Pn = np.array(Pn); tn = np.gradient(Pn, axis=0); tn /= np.linalg.norm(tn, axis=1, keepdims=True)      # flat padded webbing, tucked under the cape's arm fold
             nn = Pn - np.array((-.02, 0, 0)); nn[:, 2] = 0; nn /= np.linalg.norm(nn, axis=1, keepdims=True); sd = np.cross(tn, nn)
             Wb = np.array([[p + n_ * .006 + q * w for w in (-.021, -.018, .018, .021)] for p, n_, q in zip(Pn, nn, sd)])
-            for i in range(2, len(Wb)):                       # and it lies on the film, all of its width, over the shoulder and down: it is not a hoop that comes up through it here and there
+            for i in range(len(Wb)):                          # and it lies on the film, all of its width, over the shoulder and down: it is not a hoop that comes up through it here and there
                 for j in range(4):
                     at, n_, _, far = tree.find_nearest(Vector(Wb[i, j]))
-                    if far < .045:
+                    if far < .095:
                         n_ = np.array(n_); Wb[i, j] = np.array(at) + n_ * math.copysign(.0045, n_ @ (np.array(at) - (-.02, 0, 1.20)))
             for _ in range(2):
                 Wb[1:-1] = .5 * Wb[1:-1] + .25 * (Wb[:-2] + Wb[2:])
@@ -749,7 +888,7 @@ def figure(seed, mat, pack=None, hood_up=False, hair="short", shoes="shoe_dark",
 IN_POCKETS = (((-.10, .26, -.96), (.30, -.34, -.89)), ((-.12, -.25, -.96), (.32, .33, -.89)))      # (upper arm, forearm), left and right: elbows out a little, cuffs down in the coat's own pockets
 
 
-def coat(seed, mat, hood_up=False, hair="short", shoes="shoe_dark", trousers="trouser", look=None):
+def coat(seed, mat, hood_up=False, hair="short", shoes="shoe_dark", trousers="trouser", look=None, on=None):
     """Somebody in a long waterproof coat: the scanned field jacket let down to the thigh, hands deep in its pockets (the sleeves end inside
     them and nothing is modelled past the cuff), jeans and shoes below. Facing +X."""
     r = random.Random(seed)
@@ -796,7 +935,9 @@ def coat(seed, mat, hood_up=False, hair="short", shoes="shoe_dark", trousers="tr
         from mathutils.bvhtree import BVHTree
         hood(g, mt, head(g, 1.490, "short", seed, *look, locks=False), look, seed, BVHTree.FromPolygons([me @ Vector(q) for q in V], [tuple(q) for q in F]))
     else:
-        head(g, 1.500, hair, seed, *look, strands=g.hair)
+        c = head(g, 1.500, hair, seed, *look, strands=g.hair)
+        if on:
+            hat(g, *on, c, head_frame(1.500, *look), seed)
     if "shirt" in parts:                                      # what he wears underneath stays 12 mm inside the coat wherever the coat is; it shows at the collar
         from mathutils.bvhtree import BVHTree
         v, f, u = parts["shirt"]
@@ -980,6 +1121,36 @@ STANDS = {
 }
 
 
+# and how their capes hang on them (tailored): where an elbow holds the film up, and the folds that fall from there. Each has its own; nothing goes round at one spacing
+FALLS = {
+    "dark_pack": dict(slim=.96, elbows=((-60, 1.09, .070), (-24, 1.19, .082), (72, 1.08, .040)),
+                      folds=((-56, 1.09, -62, .30, .020, .060, .032), (-27, 1.17, -14, .30, .018, .075, .030), (-74, 1.10, -92, .30, .016, .044, .022), (-101, 1.37, -119, .30, .018, .060, .020), (-150, 1.00, -141, .30, .030, .050, .022),
+                             (72, 1.06, 60, .30, .02, .07, .028), (96, 1.24, 116, .30, .02, .05, .022), (18, 1.22, 24, .30, .03, .05, .018)),
+                      nips=((-78, 1.135, 38, .110, .007), (-86, 1.070, 22, .080, .005), (-42, 1.150, -34, .120, .007), (-92, 1.300, 52, .130, .006))),
+    "olive": dict(slim=1.0, elbows=((-58, 1.07, .040), (44, 1.10, .066)),
+                  folds=((-58, 1.05, -44, .28, .020, .066, .030), (-74, 1.11, -96, .28, .016, .046, .024), (-112, 1.34, -122, .28, .020, .070, .022), (-150, 1.18, -162, .28, .024, .050, .020), (-25, 1.24, -14, .28, .022, .060, .022),
+                         (44, 1.08, 36, .28, .02, .07, .030), (66, 1.10, 92, .28, .018, .045, .022), (150, 1.26, 138, .28, .03, .06, .020)),
+                  nips=((-84, 1.110, 40, .100, .005), (-94, 1.170, 52, .090, .004), (-40, 1.110, -38, .110, .007), (62, 1.13, -20, .12, .007))),
+    "black_pack": dict(slim=.96, elbows=((-64, 1.09, .064), (-22, 1.20, .086), (78, 1.07, .036)),
+                       folds=((-60, 1.08, -56, .33, .020, .070, .032), (-22, 1.18, -8, .33, .018, .055, .028), (-78, 1.10, -84, .33, .016, .050, .022), (-92, 1.38, -104, .33, .018, .046, .018), (-126, 1.12, -136, .33, .026, .066, .024),
+                              (78, 1.05, 66, .33, .02, .07, .028), (104, 1.20, 122, .33, .02, .05, .020), (30, 1.20, 34, .33, .03, .05, .018)),
+                       nips=((-88, 1.300, 56, .120, .005), (-42, 1.150, -36, .120, .006))),
+    "olive_pack": dict(slim=.97, elbows=((-72, 1.07, .036), (42, 1.11, .070)),
+                       folds=((-72, 1.05, -60, .28, .020, .060, .030), (-88, 1.12, -110, .28, .016, .050, .026), (-120, 1.36, -138, .28, .020, .075, .026), (-160, .98, -170, .28, .030, .050, .022), (-45, 1.22, -36, .28, .022, .050, .020),
+                              (42, 1.09, 34, .28, .02, .07, .030), (70, 1.16, 96, .28, .018, .06, .026), (120, 1.30, 134, .28, .02, .05, .022)),
+                       nips=((-98, 1.090, 24, .110, .007), (-106, 1.170, 42, .110, .006), (-56, 1.110, -26, .110, .007), (64, 1.14, -20, .12, .007))),
+    "clear_pack": dict(slim=.95, elbows=((34, 1.12, .076), (-76, 1.07, .036)),
+                       folds=((-128, 1.02, -182, .20, .026, .070, .034), (-76, 1.05, -92, .20, .020, .056, .028), (150, .96, 142, .20, .028, .050, .026), (100, 1.30, 118, .20, .018, .066, .024), (34, 1.10, 26, .20, .02, .07, .030),
+                              (62, 1.14, 84, .20, .018, .05, .026), (-50, 1.20, -40, .20, .024, .05, .020), (-172, .62, -146, .20, .020, .055, .024)),
+                       nips=((-104, 1.100, 26, .110, .006), (-146, .560, -26, .150, .009), (-156, .500, -14, .110, .006), (62, 1.14, -24, .11, .006))),
+    "black_sling": dict(slim=.96, elbows=((-62, 1.07, .036), (46, 1.10, .060)),
+                        folds=((-62, 1.05, -50, .50, .020, .050, .026), (-90, 1.14, -112, .50, .018, .050, .024), (-150, 1.10, -160, .50, .024, .050, .022), (142, 1.28, 128, .50, .022, .060, .024), (46, 1.08, 38, .50, .02, .06, .026), (172, 1.05, 166, .50, .028, .045, .020)),
+                        nips=((-84, 1.090, 24, .120, .009), (64, 1.13, -20, .12, .009))),
+}
+for k_, v_ in FALLS.items():
+    STANDS[k_]["fall"] = v_
+
+
 def keep_shared():
     """assets/cloth is not only ours: modules/interior.py lets its lace fall with the same solver, often at the same moment. Our own settled sheets are hoods
     (81 x 51, see hood()); any other, and whatever a live process is still writing, is marked as used so that cloth.prune() leaves it alone."""
@@ -993,22 +1164,36 @@ def keep_shared():
             cloth.USED.add(f)
 
 
+CAST = {
+    "dark_pack": lambda: figure(1, "pon_dark", "bag_black", False, "long", "shoe_white", hem=.31, look=(15, -30, -7), grid=HERO, stand=STANDS["dark_pack"]),
+    "olive": lambda: figure(2, "pon_olive", None, False, "short", "shoe_white", "trouser", .26, look=(13, -21, 6), grid=HERO, yoke=True, stand=STANDS["olive"]),
+    "black_pack": lambda: figure(3, "pon_black", "bag_black", True, "short", "shoe_dark", hem=.35, look=(9, 13, 5), grid=HERO, stand=STANDS["black_pack"]),
+    "clear": lambda: figure(4, "pon_clear", None, True, "long", "shoe_dark", "trouser_b", .22),
+    "clear_pack": lambda: figure(5, "pon_clear", "bag_black", False, "long", "shoe_white", hem=.20, look=(11, -22, -6), grid=HERO, stand=STANDS["clear_pack"]),
+    "navy": lambda: coat(6, "canvas_navy", True, "short", "shoe_dark", "trouser", look=(8, 6, -3)),
+    "olive_pack": lambda: figure(7, "pon_olive", "bag_grey", True, "bob", "shoe_dark", "trouser", .30, look=(12, -17, -5), grid=HERO, stand=STANDS["olive_pack"]),
+    "dark": lambda: coat(10, "canvas_dark", False, "short", "shoe_dark", "trouser_b"),
+    "coat_olive": lambda: coat(8, "canvas_olive", False, "short", "shoe_white", "trouser", look=(12, 14, 4)),
+    "black_sling": lambda: figure(14, "pon_black", None, False, "short", "shoe_white", "trouser_b", .26, look=(13, 15, -5), grid=HERO, stand=STANDS["black_sling"], sling="bag_grey"),
+    # bare heads in a row under the lanterns of the Golden Dragon looked like one man five times over: three of them have come out in something
+    "coat_flat": lambda: coat(9, "canvas_dark", False, "crop", "shoe_dark", "trouser", look=(10, 12, 3), on=("flat", "bag_grey")),
+    "coat_cap": lambda: coat(12, "canvas_navy", False, "short", "shoe_white", "trouser_b", look=(8, -16, -4), on=("cap", "canvas_navy")),
+    "coat_bucket": lambda: coat(11, "canvas_olive", False, "crop", "shoe_dark", "trouser", look=(6, 10, 2), on=("bucket", "canvas_olive")),
+}
+
+
+def cast(only=None):
+    """Everybody who stands still, as geometry, each settled on the hip he rests on."""
+    F = {}
+    for i, k in enumerate(CAST):                              # (the shoulder of whoever carries a pack drops furthest)
+        if only is None or k in only:
+            F[k] = at_ease(CAST[k](), i + 1, 1.25 if "pack" in k else 1.0, STANDS.get(k, {}).get("way"))
+    return F
+
+
 def build(coll):
     r = random.Random(8)
-    F = {
-        "dark_pack": figure(1, "pon_dark", "bag_black", False, "long", "shoe_white", hem=.31, look=(15, -30, -7), grid=HERO, stand=STANDS["dark_pack"]),
-        "olive": figure(2, "pon_olive", None, False, "short", "shoe_white", "trouser", .26, look=(13, -21, 6), grid=HERO, yoke=True, stand=STANDS["olive"]),
-        "black_pack": figure(3, "pon_black", "bag_black", True, "short", "shoe_dark", hem=.35, look=(9, 13, 5), grid=HERO, stand=STANDS["black_pack"]),
-        "clear": figure(4, "pon_clear", None, True, "long", "shoe_dark", "trouser_b", .22),
-        "clear_pack": figure(5, "pon_clear", "bag_black", False, "long", "shoe_white", hem=.20, look=(11, -22, -6), grid=HERO, stand=STANDS["clear_pack"]),
-        "navy": coat(6, "canvas_navy", True, "short", "shoe_dark", "trouser", look=(8, 6, -3)),
-        "olive_pack": figure(7, "pon_olive", "bag_grey", True, "bob", "shoe_dark", "trouser", .30, look=(12, -17, -5), grid=HERO, stand=STANDS["olive_pack"]),
-        "dark": coat(10, "canvas_dark", False, "short", "shoe_dark", "trouser_b"),
-        "coat_olive": coat(8, "canvas_olive", False, "short", "shoe_white", "trouser", look=(12, 14, 4)),
-        "black_sling": figure(14, "pon_black", None, False, "short", "shoe_white", "trouser_b", .26, look=(13, 15, -5), grid=HERO, stand=STANDS["black_sling"], sling="bag_grey"),
-    }
-    for i, k in enumerate(F):                                 # (the shoulder of whoever carries a pack drops furthest)
-        at_ease(F[k], i + 1, 1.25 if "pack" in k else 1.0, STANDS.get(k, {}).get("way"))
+    F = cast()
     HAIR = {k: hair_curves("hair_" + k, g.hair) for k, g in F.items() if getattr(g, "hair", None)}
     F = {k: g.mesh("person_" + k, 50) for k, g in F.items()}
     HOODED = {"black_pack": 3, "clear": 4, "navy": 6, "olive_pack": 7}
@@ -1072,7 +1257,7 @@ def build(coll):
     fixed("clear", 11.08, 3.08, -80); fixed("dark", 12.18, 3.10, -104)
     # far stall queue: a hood clear of the menu board, then a bare head turned to the cook and an umbrella at the far end of the counter, three loads at three heights. Shots 01 and 04 look through the gap between them at the hawker's face, his baskets
     # and a pan of fish balls, and through it the stall mirrors in the road
-    fixed("olive_pack", -5.92, 10.80, 66, None, .97); fixed("black_sling", -4.98, 10.76, 142, nudge=(.48, .0)); fixed("clear_pack", -4.02, 10.84, 126, "umb_plaid_b", .98, nudge=(.40, -.01), tilt=(.07, -.09), lift=-.05, grip=GRIP)
+    fixed("olive_pack", -5.92, 10.80, 92, None, .97); fixed("black_sling", -4.98, 10.76, 142, nudge=(.48, .0)); fixed("clear_pack", -4.02, 10.84, 126, "umb_plaid_b", .98, nudge=(.40, -.01), tilt=(.07, -.09), lift=-.05, grip=GRIP)
     fixed("navy", -8.32, 11.02, 38, "umb_black", 1.02, False, (.057, -.047), tilt=(-.02, .09), spin=.5, grip=(.150, .150))      # tipped to the shops, inside the kerb, a flat of its hem to the next canopy; `room` and `spin` leave the dice for the crowd below as they were
     # far-side foot traffic: one file at one pace, so spacing never changes
     x = -30.0
@@ -1119,10 +1304,11 @@ def build(coll):
     ks = ("navy", "olive_pack", "clear", "clear_pack", "dark", "coat_olive", "black_pack")
     us = ("umb_black", None, "umb_clear", None, "umb_plaid_b", None, "umb_plaid")
 
-    # five at the dispensary, by number. The dice put five hooded backs in a row there: two of them now talk, face to face, two stand half behind each other, and there are a plaid canopy and a clear one, held out towards the kerb where
+    # five at the dispensary (and two under the lanterns next door, who only wear something else), by number. The dice put five hooded backs in a row there: two of them now talk, face to face, two stand half behind each other, and there are a plaid canopy and a clear one, held out towards the kerb where
     # the file along the shops passes clear of them. Changed after their places were drawn, so nobody else moves: who, turned to, stepped aside, canopy and how it is held
-    INSTEAD = {57: dict(kind="dark", h=24), 58: dict(h=187, nudge=(.05, -.10)), 59: dict(h=122, nudge=(-.36, .10)),
-               60: dict(h=152, umb="umb_plaid", nudge=(-.10, -.26), tilt=(-.03, -.10), spin=12.0, lift=.02, grip=GRIP), 61: dict(kind="coat_olive", h=216, umb="umb_clear", nudge=(.02, -.18), tilt=(.05, -.07), spin=27.0, grip=(.168, .168))}
+    INSTEAD = {57: dict(kind="dark", h=24), 58: dict(h=190, umb="umb_clear", nudge=(.20, -.28), tilt=(-.02, .16), spin=21.0, lift=.03, grip=(.168, .168)), 59: dict(h=152, nudge=(-.36, .13)),      # she half before his shoulder, 38 degrees between them, under a clear canopy tipped back to the shop: tipped to the road it held up a mirror to every sign over it
+               60: dict(h=152, umb="umb_plaid", nudge=(-.10, -.26), tilt=(-.03, -.10), spin=12.0, lift=.02, grip=GRIP), 61: dict(kind="coat_olive", h=216, umb="umb_clear", nudge=(.02, -.18), tilt=(.05, -.07), spin=27.0, grip=(.168, .168)),
+               102: dict(kind="coat_cap"), 104: dict(kind="coat_bucket")}
 
     def crowd(x, y, h, jx=.5, jy=.35):
         k, u = ks[r.randrange(7)], us[r.randrange(7)]
@@ -1165,7 +1351,7 @@ def build(coll):
     for x, y, h in ((8.2, 3.1, 0), (9.5, 2.6, 6), (14.8, 3.1, 0), (15.7, 2.1, 180), (17.1, 3.1, 170), (18.5, 2.1, 0), (22.4, 3.0, 180), (24, 2.2, 0), (26, 3.1, 0), (28, 2.6, 180), (31, 2.8, 0), (33, 2.4, 0)):
         crowd(x, y, h)
     # and the three under their canopies before the Golden Dragon, in the slot kept free above. They come last, so nobody else moves
-    for k, x, h, u, tl, sp in (("coat_olive", 8.50, 268, "umb_black", (.02, -.08), 9), ("clear", 9.38, 92, None, None, None), ("dark", 10.24, 272, "umb_clear", (-.02, -.08), 31)):
+    for k, x, h, u, tl, sp in (("coat_flat", 8.50, 268, "umb_black", (.02, -.08), 9), ("clear", 9.38, 92, None, None, None), ("dark", 10.24, 272, "umb_clear", (-.02, -.08), 31)):
         fixed(k, x, 11.32, h, u, .98, tilt=tl, spin=sp)
     keep_shared()
     cloth.prune()

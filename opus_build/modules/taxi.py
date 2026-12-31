@@ -542,6 +542,44 @@ XK0 = np.array([None, .660, -.275, -.350, -1.045, -1.068, -1.335, None], object)
 XK1 = np.array([None, .155, -.312, -.382, -1.030, -1.050, -1.205, None], object)
 
 
+def perimeter(skin, ring, d, n=560):
+    """A closed line on a skin (a BVH), `d` metres up from the closed line `ring`, measured over the metal itself. Returns its points, evenly spaced, the way out of the skin at each and the way up over it."""
+    q = rim_curve(ring, True, 3)
+    walk = lambda q: np.array([skin.find_nearest(Vector(p))[0] for p in q])
+
+    def ways(q):
+        t = unit(np.roll(q, -1, 0) - np.roll(q, 1, 0)); m = np.array([skin.find_nearest(Vector(p))[1] for p in q]); m *= np.sign((m * (q - (-.5, 0, .9))).sum(1, keepdims=True))
+        for _ in range(12):
+            m = (np.roll(m, 1, 0) + 2 * m + np.roll(m, -1, 0)) / 4
+        m = unit(m - (m * t).sum(1, keepdims=True) * t); u = np.cross(m, t)
+        return m, u * np.sign(u[:, 2:])
+
+    def even(q, n):
+        c = np.r_[q, q[:1]]; l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))]
+        return np.stack([np.interp(np.linspace(0, l[-1], n, endpoint=False), l, c[:, k]) for k in range(3)], 1)
+    q = walk(even(q, n))
+    for _ in range(round(d / .002)):
+        q = walk(q + ways(q)[1] * .002)
+    for _ in range(3):                                        # its corners are bent round a former, not mitred
+        q = even(q, n)
+        for _ in range(4):
+            q = (np.roll(q, 1, 0) + 2 * q + np.roll(q, -1, 0)) / 4
+        q = walk(q)
+    return (q, *ways(q))
+
+
+def seated(skin, q, n, w, prof):
+    """The section `prof` = (across, height) swept along the line q on a skin. Every single point of it is felt for on the metal and stands its own height over the place it was found at, so it follows the crown of the roof without
+    a gap under it and nothing of the roof comes up through it."""
+    out = []
+    for a, h in prof:
+        p = np.array([skin.find_nearest(Vector(x))[0] for x in q + w * a])
+        for _ in range(2):                                    # the skin is flats a finger wide: a highlight along the rail must not see them
+            p = (np.roll(p, 1, 0) + 2 * p + np.roll(p, -1, 0)) / 4
+        out.append(p + n * h)
+    return np.array(out).transpose(1, 0, 2)
+
+
 def cabin(g, skin):
     sil, bk, ch, gl = M("taxi_silver"), M("trim_black"), M("chrome"), M("car_glass")
     nf, nc, ns = 7, 3, 28
@@ -650,10 +688,20 @@ def cabin(g, skin):
             loops = [(None, lp), (None, [p * (1, -1, 1) for p in lp])]
         for shut, open_ in loops:
             for path, off, r, m in ((shut or open_, -.001, .0085, bk), (open_, .0065, .0040, ch)):
-                q = rim_curve(path, path is shut, 2)
+                q = rim_curve(path, path is shut, 4 if shut else 2)
                 o = q - ctr
                 o[:, 2] = 0
                 o /= np.linalg.norm(o, axis=1, keepdims=True)
+                if shut:                                      # over a screen the metal lies back at forty-five degrees: pushed straight out, the trim stood 17 mm clear of it there, and from the side the back of the roof ended in a hook. It goes down into the edge of the
+                    k = np.clip((q[:, 2] - Z0) / (P[0, v1, 2] - Z0) * 2.2 - 1.15, 0, 1)[:, None]; k = k * k * (3 - 2 * k)      # roof instead, square to the skin, two millimetres of it left standing
+                    nn = np.array([pillars.find_nearest(Vector(p))[1] for p in q]); nn *= np.sign((nn * o).sum(1, keepdims=True))
+                    for _ in range(24):
+                        nn = (np.roll(nn, 1, 0) + 2 * nn + np.roll(nn, -1, 0)) / 4
+                    o = o * (1 - k) * off + nn / np.linalg.norm(nn, axis=1, keepdims=True) * k * (-.0066 if m is bk else -.0006)
+                    if m is ch:                               # and the bright bead moves up on to the paint, clear of the rubber
+                        o += k * .0062 * unit(np.cross(np.cross(nn, (0, 0, 1.0)), nn))
+                    g.tube(q + o, r, m, 10, closed=path is shut)
+                    continue
                 g.tube(q + o * off, r, m, 10, closed=path is shut)
     # the belt: from the front edge of the front light to the rear edge of the quarter light, and no further. A bright strip that sits down on the shoulder of the doors, and over it the rubber that wipes the glass; frames and bars stand in it.
     # Its two ends are cut along the pillars: the outer edge of the frame that comes down there runs on through rubber and bright strip to the paint in one straight line, and there they sink into the skin of the pillar
@@ -682,18 +730,11 @@ def cabin(g, skin):
                     ring.append((x, sg * (y + (o * e if o > 0 else o)), z))
                 Q.append(ring)
             g.grid(Q, m, closed_v=True, flip=sg > 0)
-    # the rain gutters: one over the doors on either side, from the top of the front post to the back post, and nothing over the screens. Each is felt for on the finished skin, a painted half round let into it with a bright bead along its edge; at both
-    # ends it droops with the frame of the door, grows thinner and goes down into the face of the post
-    for sg in (1, -1):
-        xs = np.linspace(.162, -1.262, 120)
-        e = np.clip(np.minimum(xs[0] - xs, xs - xs[-1]) / .130, 0, 1); e = e * e * (3 - 2 * e)
-        hit = [pillars.ray_cast(Vector((x, sg * 1.2, ZR - .0040 - .0065 * (1 - k))), Vector((0, -sg, 0)))[:2] for x, k in zip(xs, e)]
-        q, n = np.array([h[0] for h in hit]), np.array([h[1] for h in hit]); n *= np.sign(n[:, 1:2]) * sg
-        for _ in range(8):
-            n[1:-1] = (n[:-2] + 2 * n[1:-1] + n[2:]) / 4
-        n /= np.linalg.norm(n, axis=1, keepdims=True)
-        g.tube(q + n * (-.0060 + .0085 * e)[:, None], .0022 + .0040 * e, sil, 12)
-        g.tube(q + n * (-.0060 + .0140 * e)[:, None] - np.outer(.0018 * e, (0, 0, 1)), .0010 + .0013 * e, ch, 8)
+    # the rain gutter: one closed length right round the roof, over the doors, the windscreen and the back screen, as far from the lights below it on every side as it is over the doors
+    rail, n_, up_ = perimeter(pillars, P[:, v1], .0515)
+    g.grid(seated(pillars, rail, n_, -up_, [(-.0105, -.0022), (-.0096, .0003), (-.0082, .0019), (-.0058, .0032), (-.0028, .0039), (.0002, .0041), (.0028, .0037), (.0046, .0027), (.0056, .0009), (.0060, -.0022)]), sil, closed_u=True, flip=True)      # a painted half round, both its feet let into the skin
+    a_ = np.radians(np.linspace(0, 360, 10, endpoint=False))
+    g.grid(seated(pillars, rail, n_, -up_, [(.0060 + .0024 * math.cos(t), .0024 + .0024 * math.sin(t)) for t in a_]), ch, closed_u=True, closed_v=True, flip=True)      # and a bright bead along its outer edge
     for z in np.linspace(.16, .76, 9):                        # rear screen heater wires
         i = np.linspace(-.44, .44, 9)
         lv = [outline(z)[-1][0] + .060 * ((q / .62) ** 2) * .9 + .014 for q in i]

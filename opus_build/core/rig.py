@@ -26,7 +26,7 @@ LIGHTS = [
     ("pharm_in", "AREA", (4.72, 14.55, 2.40), (4.72, 15.2, .8), 135, (.93, 1, .97), (6.2, .8), dict(spread=165)),      # leans well in to the lower shelf fronts (y 15.9): tipped towards the pavement, not a ray of it ever reached them, and what it is given goes to the boxes instead of the street
     ("dragon_in", "AREA", (11.6, 14.8, 2.7), (11.6, 14.1, 0), 420, (1, .78, .58), (6.0, .8), dict(spread=96)),
     ("shops_far", "AREA", (22, 14.4, 2.7), (22, 13.7, 0), 460, (1, .82, .58), (9.0, .7), dict(spread=96)),
-    ("alley_a", "POINT", (-1.9, 18.5, 3.3), None, 230, TUNG, .45, dict(fog=False)),
+    ("alley_a", "POINT", (-1.9, 18.5, 3.3), None, 325, TUNG, .45, dict(fog=False)),
     ("alley_b", "POINT", (-.6, 25.5, 3.6), None, 390, (1, .74, .48), .60, dict(fog=False)),
     ("alley_c", "POINT", (-1.6, 35, 4), None, 420, (1, .62, .52), .80, dict(fog=False)),
     ("alley_d", "POINT", (-1.3, 70, 4.8), None, 450, (1, .60, .32), 1.2, dict(fog=False)),      # these four light the walls of the alley and not the rain in it: seen end on, that is a white slot
@@ -36,7 +36,7 @@ LIGHTS = [
     # hawker stalls (one emitter per stall: bulbs are co-planar with it)
     ("stall_near", "AREA", (3.05, 2.10, 2.27), (3.05, 2.2, 0), 114, TUNG, (1.7, .5), dict(spread=117)),
     ("stall_near_back", "AREA", (3.45, 1.80, 2.00), (4.44, 1.14, 1.50), 16, TUNG, (1.4, .22), {}),      # on the hawker's face, through the steam
-    ("stall_far", "AREA", (-5.52, 11.22, 2.02), (-5.52, 11.18, 0), 104, TUNG, (1.7, .5), dict(spread=112)),
+    ("stall_far", "AREA", (-5.52, 11.22, 2.02), (-5.52, 11.18, 0), 110, TUNG, (1.7, .5), dict(spread=112)),
     ("stall_far_back", "AREA", (-5.45, 12.45, 1.62), (-5.45, 11.45, .5), 11, TUNG, (1.6, .35), dict(spread=112)),      # low: with the queue standing apart the wet road sees straight into the stall, and at twice this it mirrors a lamp that has no fitting
     ("chestnut", "AREA", (11.6, 2.1, 1.92), (11.6, 2.2, 0), 60, TUNG, (.9, .4), {}),
     # corridor tube over #408's balcony: the source the wet kerbside pavement mirrors
@@ -51,20 +51,20 @@ LIGHTS = [
     ("neon_seafood", "AREA", (1.98, 11.62, 4.36), (.6, 8.2, 0), 46, (1, .045, .030), (3.6, .9), dict(spread=165, diffuse_only=True)),
     ("neon_mingwah", "AREA", D(.38, .42, 3.10), D(.36, .0, 3.16), 2.0, (1, .012, .008), (.80, .24), dict(spread=128)),      # what the sign throws back on the wet tiles behind its bracket, wide enough to die away down the wall instead of stopping at a line. It hangs behind the board, square to the wall and clear of the slanting case, and over the lintel: nothing of it reaches the cheek of the porch or the doorway
     # #408
-    ("goose", "POINT", D(.68, .36, 2.254), None, 36, (1, .47, .145), .05, dict(glass="HOME_gooseneck_bulb")),      # in its gooseneck shade over the brass 408, beside the door: it burns round its own lamp glass
+    ("goose", "SPOT", D(.68, .36, 2.254), D(.68, .30, 0), 36, (1, .47, .145), .05, dict(cone=158, blend=.42, glass="HOME_gooseneck_bulb")),      # in its gooseneck shade over the brass 408, beside the door: it burns round its own lamp glass. The shade lets none of it up the wall
     ("lantern", "POINT", D(.22, -.12, 2.32), None, 10, TUNG, .05, {}),      # caged lamp on the right cheek of the porch
     # inside #408: every lamp has its fixture in modules/interior.py
-    ("foyer_sconce", "POINT", H(W.HALL_X[1] - .225, 1.81, 1.605), None, 14, (1, .57, .235), .105, {}),
-    ("foyer_bowl", "POINT", H(.36, 1.95, 2.16), None, 44, (1, .575, .215), .11, {}),      # it lights the papered wall that Shot 06 sees through the open door: no more of it than i03 needs
+    ("foyer_sconce", "POINT", H(W.HALL_X[1] - .225, 1.81, 1.605), None, 20, (1, .57, .235), .105, {}),
+    ("foyer_bowl", "POINT", H(.36, 1.95, 2.16), None, 45, (1, .575, .215), .11, {}),      # it lights the papered wall that Shot 06 sees through the open door: no more of it than i03 needs
     ("rear_bowl", "POINT", H(.90, 5.20, 2.40), None, 100, (1, .58, .235), .08, {}),
     ("kitchen_strip", "AREA", H(W.REAR[0] + .270, 4.43, 1.643), H(W.REAR[0] + .235, 4.43, 0), 40, (1, .60, .24), (.05, 1.18), dict(spread=165)),
     ("living_sconce", "POINT", H(4.80, 3.345, 1.585), None, 34, (1, .56, .215), .035, {}),
     ("lamp_window", "POINT", H(1.90, .56, 1.34), None, 135, (1, .56, .215), .06, {}),
-    ("lamp_chair", "POINT", H(3.88, .52, 1.12), None, 30, (1, .56, .215), .06, {}),
+    ("lamp_chair", "POINT", H(3.88, .52, 1.04), None, 30, (1, .56, .215), .06, {}),
     ("living_bowl", "POINT", H(3.25, 1.95, 2.40), None, 110, (1, .60, .25), .10, {}),
-    ("nook_pendant", "POINT", H(6.57, 3.08, 1.585), None, 13, (1, .56, .215), .035, dict(glass="INT_nook_bulb")),      # the bulb inside its fluted amber globe: unshadowed & diffuse-invisible so direct/MIS light washes cleanly without noise or blowout
-    ("nook_spot", "SPOT", H(6.57, 3.08, 1.37), H(6.57, 3.08, 0), 14, (1, .56, .215), .035, dict(cone=125, blend=1.0)),      # and what falls out of the open mouth of the globe, straight down on the table: a hand below the bulb, over the blossom
-    ("nook_picture", "AREA", H(7.205, 3.315, 1.672), H(6.20, 3.06, 1.02), 2.2, (1, .60, .26), (.05, .34), dict(spread=118)),      # the brass lamp over the painting: a rim on the blossom, the chair backs and the table
+    ("nook_pendant", "POINT", H(6.57, 3.08, 1.585), None, 11, (1, .56, .215), .035, dict(glass="INT_nook_bulb")),      # the bulb inside its fluted amber globe: unshadowed & diffuse-invisible so direct/MIS light washes cleanly without noise or blowout
+    ("nook_spot", "SPOT", H(6.57, 3.08, 1.37), H(6.57, 3.08, 0), 12, (1, .56, .215), .035, dict(cone=125, blend=1.0)),      # and what falls out of the open mouth of the globe, straight down on the table: a hand below the bulb, over the blossom
+    ("nook_picture", "AREA", H(7.205, 3.315, 1.672), H(6.20, 3.06, 1.02), 1.85, (1, .60, .26), (.05, .34), dict(spread=118)),      # the brass lamp over the painting: a rim on the blossom, the chair backs and the table
     # traffic
     ("kf_beam_l", "SPOT", (2.42, .55, .76), (6.3, .74, -.05), 185, (1, .73, .40), .07, dict(cone=66, blend=.90, parent="TAXI_KF3627")),
     ("kf_beam_r", "SPOT", (2.42, -.55, .76), (6.5, -.92, -.04), 185, (1, .73, .40), .07, dict(cone=66, blend=.90, parent="TAXI_KF3627")),
@@ -75,10 +75,10 @@ LIGHTS = [
     ("kf_dome", "AREA", (-.02, -.10, 1.485), (.04, -.36, 1.10), .8, (1, .74, .46), (.075, .15), dict(spread=165, parent="TAXI_KF3627")),
     ("ld_dome", "AREA", (-.02, -.10, 1.485), (.04, -.36, 1.10), .8, (1, .74, .46), (.075, .15), dict(spread=165, parent="TAXI_LD7281")),
     # diffuse-only skylight bounce off low cloud, the street's humid ambience
-    ("sky_fill_0", "AREA", (0, 7.2, 17), (0, 7.2, 0), 640, (.58, .79, 1.0), (18, 6), dict(diffuse_only=True)),
-    ("sky_fill_1", "AREA", (22, 7.2, 17), (22, 7.2, 0), 760, (.62, .80, 1.0), (20, 6), dict(diffuse_only=True)),
+    ("sky_fill_0", "AREA", (0, 7.2, 17), (0, 7.2, 0), 605, (.58, .79, 1.0), (18, 6), dict(diffuse_only=True)),
+    ("sky_fill_1", "AREA", (22, 7.2, 17), (22, 7.2, 0), 720, (.62, .80, 1.0), (20, 6), dict(diffuse_only=True)),
     ("sky_fill_2", "AREA", (50, 7.2, 17), (50, 7.2, 0), 1150, (.66, .82, 1.0), (24, 6), dict(diffuse_only=True)),
-    ("facade_far", "AREA", (3.8, 4.6, 7.65), (3.8, 14.0, 7.0), 560, (1, .66, .40), (26.0, 2.0), dict(diffuse_only=True, spread=78)),      # aimed at the masonry over the signs (z 8.5 to 12), which Shot 03 looks up at; long enough to take in the storeys over the cafe (x -9..-3) as well as the dispensary's
+    ("facade_far", "AREA", (3.8, 4.6, 7.65), (3.8, 14.0, 7.0), 350, (1, .70, .46), (26.0, 2.0), dict(diffuse_only=True, spread=78)),      # aimed at the masonry over the signs (z 8.5 to 12), which Shot 03 looks up at; long enough to take in the storeys over the cafe (x -9..-3) as well as the dispensary's
     ("facade_near", "AREA", (-3.2, 4.6, 4.8), (-2.3, -.4, .70), 42, (1, .58, .30), (3.2, 1.4), dict(diffuse_only=True, spread=48)),      # focused on the spalled brick under #408's window (x -2.8..-1.6): clear of the doorway, and little of it on the mosaic round about
 ]
 
