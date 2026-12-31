@@ -102,7 +102,7 @@ export const chapters = [
     'The seafood sign finally burned crimson. Stitches defined the boots and a cook went to work behind the hawker counter.',
     'The sign had too much green in its brightest red strokes. A new colour balance brought it closer to the reference. A separate inspection of the frames raised eight more concerns. All three judges confirmed every one, prompting a check of the whole scene.',
     7.93,
-    9.18,
+    8.97,
     2,
   ],
   [
@@ -226,6 +226,8 @@ export const chapters = [
 ].map(([day, title, summary, story, visual, technical, shot, checks], r) => ({
   r,
   day,
+  // The original journal records December 2026 as day numbers. New entries can use ISO dates.
+  date: typeof day === 'number' ? '2026-12-' + pad(day) : day,
   title,
   summary,
   story,
