@@ -122,6 +122,9 @@ for (const [dir, group] of [
 }
 manifest.figures = collectFigures(copy)
 const approved = 'mix_noir_stern2_close_r17.wav'
+// Only the R17 mix set belongs to the public cut. A later work print can
+// share the mix_noir_ prefix while its effects are still under review.
+const publicMix = /^mix_noir_(elevenlabs|local_clone|local_final|opus|stern1|stern2|stern2_close)_r17\.wav$/
 for (const [dir, group] of [
   ['', 'Mixes'],
   ['auditions_elevenlabs/', 'ElevenLabs'],
@@ -135,7 +138,7 @@ for (const [dir, group] of [
       : [n],
   )
   for (const name of paths.filter(
-    (n) => /\.(mp3|wav)$/.test(n) && local && (dir || n.startsWith('mix_noir_')),
+    (n) => /\.(mp3|wav)$/.test(n) && local && (dir || publicMix.test(n)),
   )) {
     const title = basename(name, extname(name))
       .replace(/^mix_noir_|_r17$|^local_/g, '')

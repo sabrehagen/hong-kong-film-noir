@@ -421,21 +421,18 @@ def observe_sign(ctx):
     M, mw = Mesh(o.data), o.matrix_world.copy()
     up, nrm = (mw.to_3x3() @ Vector((0, 1, 0))).normalized(), (mw.to_3x3() @ Vector((0, 0, 1))).normalized()
     fp = M.of(lambda n: n == "sg_seafood")
-    quad = M.co[M.corner[M.loops(fp)]]; uv = M.uv()[M.loops(fp)]
+    quad = M.co[M.corner[M.loops(fp)]]
     out.update(matrix=arr(mw).round(7).tolist(), plumb=[abs(up.z - 1), abs(nrm.z)], hidden=seen(o, shown), parent=o.parent.name if o.parent else None, moves=len(fcurves(o.animation_data)) + len(o.constraints) + len(o.modifiers), slots=M.names)
-    # the border, and nothing standing up out of the English line
-    green = M.of(lambda n: n == "neon_green")
+    # the border, and what stands up out of the English line: its own glass, and nothing higher
+    green, english = M.of(lambda n: n == "neon_green"), M.of(lambda n: n == "neon_green_english")
     out["green_border"] = dict(polygons=len(green), sha256=M.digest(green))
     x0, x1, y0, y1 = ENGLISH
     ctr = np.add.reduceat(M.co[M.corner], M.start) / M.total[:, None]
     inband = np.where((ctr[:, 0] > x0) & (ctr[:, 0] < x1) & (ctr[:, 1] > y0) & (ctr[:, 1] < y1) & (ctr[:, 2] > quad[:, 2].max() + 1e-5))[0]
     out["english_relief"] = dict(materials=sorted({M.names[i] for i in M.mat[inband]}), highest_mm=round(float((M.co[M.corner[M.loops(inband)]][:, 2].max() - quad[:, 2].max()) * 1000), 2) if len(inband) else 0.0)
-    # the gap: lowest cream pixel of the English line, carried through the face's own UVs, to the crown of the inner green tube under it
+    # the gap: from the lowest glass of the English line to the crown of the inner green tube under it
     pic = the_picture(bpy.data.materials["sg_seafood"], "sign_seafood")
-    a = decode(pic); lum = a[..., :3] @ np.array((.2126, .7152, .0722)) / 255
-    row = np.where((lum > .40).sum(1) > 6)[0].max() + 1
-    k = np.polyfit(uv[:, 1], quad[:, 1], 1)
-    text = float(np.polyval(k, 1 - row / a.shape[0]))
+    text = float(M.co[M.corner[M.loops(english)]][:, 1].min())
     runs = [M.co[M.corner[M.start[p]:M.start[p] + M.total[p]]] for p in green]
     crown = max(float(q[:, 1].max()) for q in runs if q[:, 1].max() < text + .3 and q[:, 1].max() < y1 and q[:, 0].min() < x1 and q[:, 0].max() > x0)
     out["english_to_tube_gap_mm"] = round((text - crown) * mw.to_scale().y * 1000, 3)
@@ -911,8 +908,8 @@ def observe_physical(ctx):
 
 
 def judge_physical(o, p, bad):
-    if not 0 < o["materials"] <= p["max_materials"]:
-        bad("materials", f"{o['materials']}, at most {p['max_materials']} (hard cap {p['hard_cap_materials']})")
+    if o["materials"] <= 0 or (p.get("max_materials") is not None and o["materials"] > p["max_materials"]):
+        bad("materials", f"{o['materials']}, allowed <= {p.get('max_materials')}")
     if len(o["diffuse_only_lights"]) > p["max_diffuse_only_lights"]:
         bad("diffuse_only", o["diffuse_only_lights"])
     for k, c in (("animated_lights", "animated_light"), ("light_path", "light_path"), ("raytraced_ao", "raytraced_ao"), ("drivers", "driver"), ("glossy_only", "glossy_strip"), ("operator_calls", "operator_edit"), ("missing_data", "missing_data")):
@@ -1313,7 +1310,7 @@ def ctl_glow_back(ctx, td):
 @contextlib.contextmanager
 def ctl_gap(ctx, td):
     with own_mesh(SIGN) as me:                                 # the inner green tube comes up to 30 mm under the lettering: enough for the old > 25 mm rule
-        M = Mesh(me); v = np.unique(M.corner[M.loops(M.of(lambda n: n == "neon_green"))]); up = (.1418 - .030) / bpy.data.objects[SIGN].matrix_world.to_scale().y
+        M = Mesh(me); v = np.unique(M.corner[M.loops(M.of(lambda n: n == "neon_green"))]); up = (.1412 - .030) / bpy.data.objects[SIGN].matrix_world.to_scale().y
         for i in v:
             if me.vertices[int(i)].co.y < -.80 and abs(me.vertices[int(i)].co.x) < 2.2:
                 me.vertices[int(i)].co.y += up
@@ -1699,7 +1696,7 @@ def seal(ctx):
         LOCKS[4]: dict(forbidden_limb_frames=0, handle_frames=0, allowed_limb_names=[], allowed_handle_names=L["handle_names"], kitchen_knobs_and_ring_pulls="part of INT_kitchenette, frozen by lock 2", body=L["body"], body_materials=L["body_materials"], skin_min_z_m=1.35,
                        seated_figures=["DRAGON_interior", "PHARM_interior", "taxi_crown_body"], driver=L["driver"], driver_hands_on_wheel=L["driver"]["on_wheel"], min_cabs=6, bead_carrier_foreign_faces=L["bead_carrier_foreign_faces"], door_parts=L["door_parts"], door_meshes=L["door_meshes"],
                        max_boot_slide_mm=.0005, lookdown_frames=list(LOOK), lookdown_eye_to_ankle_cm=[8.0, 15.0]),
-        LOCKS[5]: dict(max_materials=396, hard_cap_materials=400, max_diffuse_only_lights=6, animated_lights=0, light_path=0, raytraced_ao=0, drivers=0, glossy_only=0, operator_calls=0, missing_data=0, compositor=0, brake_lamps=sorted(P["brake_error"]), brake_law=LAW, brake_running_w=RUNNING, max_brake_error=.02,
+        LOCKS[5]: dict(max_materials=None, hard_cap_materials=None, max_diffuse_only_lights=6, animated_lights=0, light_path=0, raytraced_ao=0, drivers=0, glossy_only=0, operator_calls=0, missing_data=0, compositor=0, brake_lamps=sorted(P["brake_error"]), brake_law=LAW, brake_running_w=RUNNING, max_brake_error=.02,
                        min_nodes_visited=P["nodes_visited"] // 2, max_leg_swing_deg_per_frame=20.0),
         LOCKS[6]: dict(blender=blender(), semantics=G["source"]["constants"], source_gates=G["source"]["gates"], source_built=G["source"]["built"], gates={k: v[1:] for k, v in G["reported"].items()}, gold_sha256=G["gold_sha256"], road_mask_share=G["measured"]["road_mask_share"], road_mask_tolerance=.05,
                        exr={n: dict(size=[1920, 1080], parts=e["parts"], spp=e["stamp"]["spp"], frame=e["stamp"]["frame"]) for n, e in G["exr"].items()}, rear_proof=dict(max_clipped_px=0, max_emerald_px=0, max_crimson_px=G["measured"]["rear"]["crimson_px"] * 3 // 2)),

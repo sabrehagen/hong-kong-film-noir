@@ -8,6 +8,7 @@ from mathutils.geometry import tessellate_polygon
 from . import paths
 from .geo import Geo, T, Rx, Ry, Rz, frame, inst
 from .mats import M
+from .signs_data import ART_K                                # artwork quad inside its tray
 
 _signs = None
 
@@ -63,7 +64,7 @@ def border_runs(P, run=4.5, gap=.017, start=.37):
     return lit, [(l[-1], m[0]) for l, m in zip(lit, lit[1:] + lit[:1])]
 
 
-ART_K, TUBE_R = (.985, .97), .0118                          # artwork quad inside its tray, border tube radius (checks/audit.py measures with these)
+TUBE_R = .0118                                              # border tube radius
 
 
 def shapes(L):
@@ -143,6 +144,31 @@ def letter_backs(g, name, z0, lift, floor, k=1.0, at=(0, 0), step=.26):
             g.lathe([(.013, .0), (.012, .005), (.006, .008)], foot, 8, T(x, y, floor - .001))
 
 
+def bent_letters(g, q, z=.040, floor=.002, lit_to=58, step=.17):
+    """A line written in single tubes on the open board (`bent` in signs.json, core/art.py bent_line), in one plane with the glass of the border. Every length comes up out of the board, turns, follows its strokes, turns
+    and goes back in; from part of the way round the bend down to its grommet it has been dipped in black. It rests in small glass saddles on pegs with steel feet. Nothing is behind it but wet enamel."""
+    glass, dark, post, foot = M("neon_" + q["c"]), M("silicone"), M("glass_post"), M("alu")
+    r, e = q["r"], q["e"]
+    for p in q["p"]:
+        P = np.array(p, float)
+        ends = [(P[i], (P[i] - P[j]) / np.hypot(*(P[i] - P[j]))) for i, j in ((0, 1), (-1, -2))]
+        bend = lambda c, u, a: [(*(c + u * e * math.sin(t)), z - e + e * math.cos(t)) for t in np.radians(a)]
+        a = np.linspace(0, lit_to, 6)
+        g.tube(bend(*ends[0], a[::-1]) + [(x, y, z) for x, y in P[1:-1]] + bend(*ends[1], a), r, glass, 14)
+        for c, u in ends:
+            b = bend(c, u, np.linspace(lit_to - 6, 90, 5))
+            x, y, _ = b[-1]
+            g.tube(b + [(x, y, floor + .004)], [r * 1.03] + [r * 1.10] * len(b), dark, 12)
+            g.lathe([(r * 1.9, .0), (r * 1.8, .004), (r * 1.25, .009), (r * 1.05, .010)], dark, 12, T(x, y, floor))
+        s = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]
+        n = max(1, round(s[-1] / step))
+        for t in (np.arange(n) + .4) * s[-1] / n:
+            x, y = np.interp(t, s, P[:, 0]), np.interp(t, s, P[:, 1])
+            g.cyl((x, y, floor), (x, y, z - r), .0036, post, 6, caps=False)
+            g.lathe([(.0095, .0), (.0088, .004), (.0045, .006)], foot, 8, T(x, y, floor - .001))
+            g.lathe([(.0036, -.004), (r * .85, .0), (r * .95, r * .45)], post, 8, T(x, y, z - r))
+
+
 FLOAT = {"seafood": (.056, .119)}                             # signs whose letters float: (back, face) over the enamel, in metres of the sign. The hero hangs at .87: 45 mm of air, then 55 of acrylic
 
 
@@ -206,6 +232,8 @@ def sign(name, depth=.26, double=False, casing="steel_case", tubes=True, back=Tr
             letter_backs(g, name, -.002, lift, .002)
         if name in ("seafood", "gdragon", "mingwah"):
             glasswork(g, s, w, h, lift or .050)
+        for q in s.get("bent", ()):                           # last: the glass of the English line is the last of the hero's materials, the order of those before it is sealed (fidelity/lock_pins.json)
+            bent_letters(g, q)
     return g
 
 

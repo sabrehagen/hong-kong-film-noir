@@ -241,8 +241,8 @@ GRATE = (-1.56, 4.20, -1.04, 4.53)                            # the drain in the
 _zt = -.098                                                   # top of the iron
 IRON = [(((GRATE[0] + GRATE[2]) / 2, GRATE[1] + .014, _zt - .02), (GRATE[2] - GRATE[0], .028, .04), .004, None), (((GRATE[0] + GRATE[2]) / 2, GRATE[3] - .014, _zt - .02), (GRATE[2] - GRATE[0], .028, .04), .004, None),
         ((GRATE[0] + .014, (GRATE[1] + GRATE[3]) / 2, _zt - .02), (.028, GRATE[3] - GRATE[1], .04), .004, None), ((GRATE[2] - .014, (GRATE[1] + GRATE[3]) / 2, _zt - .02), (.028, GRATE[3] - GRATE[1], .04), .004, None)] \
-    + [((q + .001, GRATE[1] + .205, _zt - .022), (.024, .19, .034), .005, (q, GRATE[1] + .2)) for i in range(9) for q in (GRATE[0] + .028 + (i + .5) * (GRATE[2] - GRATE[0] - .056) / 9,)] \
-    + [(((GRATE[0] + GRATE[2]) / 2, GRATE[1] + .076, _zt - .018), (GRATE[2] - GRATE[0] - .05, .076, .036), .005, None)]      # frame, nine bars turned -4 degrees about a point, name plate: middle, size, chamfer, that point
+    + [((q + .001, GRATE[1] + .208, _zt - .022), (.024, .216, .034), .005, (q, GRATE[1] + .2)) for i in range(9) for q in (GRATE[0] + .028 + (i + .5) * (GRATE[2] - GRATE[0] - .056) / 9,)] \
+    + [(((GRATE[0] + GRATE[2]) / 2, GRATE[1] + .076, _zt - .018), (GRATE[2] - GRATE[0] - .05, .076, .036), .005, None)]      # frame, nine bars turned -4 degrees about a point, name plate: middle, size, chamfer, that point. The bars are cast in one piece with the frame: they run on into it at the road and in under the plate at the kerb, chamfers and all, so no slot ends in a black line
 COVERS = ((-3.4, 5.5, .33), (1.4, 5.75, .30), (6.4, 7.9, .33), (12, 5.6, .33))      # manholes: middle, radius
 RIM = lambda r: [(r, -.02), (r, .004), (r - .02, .006), (r - .024, -.001), (r - .034, -.001), (r - .038, .005), (.0001, .005)]      # their section, over a point 3 mm above the road in the middle
 LUG = (.045, .028, .012, .0085)                               # the pattern on them: pitch, length, breadth, top; every second one turned the other way, 45 degrees

@@ -21,7 +21,7 @@ LIGHTS = [
     ("street_4", "SPOT", (45, 8.8, 8.8), (45, 7, 0), 680, WARM, .35, dict(cone=135)),
     ("street_5", "SPOT", (66, 8.8, 8.8), (66, 7, 0), 680, WARM, .35, dict(cone=135)),
     # far side shopfronts
-    ("cafe_in", "AREA", (-7.0, 15.0, 2.7), (-7.0, 14.35, 0), 315, TUNG, (4.2, .7), dict(spread=124)),
+    ("cafe_in", "AREA", (-7.0, 15.0, 2.7), (-7.0, 14.35, 0), 285, TUNG, (4.2, .7), dict(spread=124)),
     ("siumei_in", "AREA", (-3.72, 13.70, 2.50), (-3.72, 14.10, 1.85), 45, (1, .58, .24), (1.25, .14), dict(spread=130)),
     ("pharm_in", "AREA", (4.72, 14.55, 2.40), (4.72, 15.2, .8), 135, (.93, 1, .97), (6.2, .8), dict(spread=165)),      # leans well in to the lower shelf fronts (y 15.9): tipped towards the pavement, not a ray of it ever reached them, and what it is given goes to the boxes instead of the street
     ("dragon_in", "AREA", (11.6, 14.8, 2.7), (11.6, 14.1, 0), 420, (1, .78, .58), (6.0, .8), dict(spread=96)),

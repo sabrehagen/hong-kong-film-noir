@@ -250,6 +250,21 @@ def pipe_foot(g, x, rr):
         g.grid(P, M(mat))
 
 
+def cable_ends(g, z, m):
+    """What holds one of the three service cables over the door: a saddle on a stud where its two arcs meet (x -.2) and, where it goes indoors (x 1.0), a bent steel sleeve with a gland at its mouth and a flange screwed to the tiles."""
+    g.box((-.2, -.0025, z + .1), (.030, .005, .062), m, bev=.0012)
+    g.cyl((-.2, -.002, z + .1), (-.2, -.033, z + .1), .0050, m, 8)
+    g.cyl((-.213, -.040, z + .0975), (-.187, -.040, z + .0975), .0105, m, 12)      # the strap round the cable
+    for q in (-.022, .022):
+        g.lathe([(.0052, 0), (.0046, .0028), (.0001, .0036)], m, 8, T(-.2, -.005, z + .1 + q) @ Rx(90))
+    e = Vector((1.054, 0, z + .0125))
+    g.tube([(e.x, .004, e.z), (e.x, -.022, e.z), (e.x - .003, -.037, e.z - .0005), (e.x - .013, -.0475, e.z - .003), (e.x - .028, -.0505, e.z - .0075), (e.x - .062, -.0500, e.z - .0170)], .0110, m, 12)
+    g.lathe([(.0110, -.014), (.0152, -.013), (.0152, .004), (.0124, .008), (.0074, .009)], m, 12, T(e.x - .062, -.0500, e.z - .0170) @ Rz(180) @ Ry(90) @ Rx(0) @ Ry(16))
+    g.lathe([(.0290, 0), (.0290, .0036), (.0272, .0050), (.0150, .0056), (.0150, .0100), (.0112, .0110)], m, 20, T(e.x, 0, e.z) @ Rx(90))
+    for a in (40, 160, 280):
+        g.lathe([(.0044, 0), (.0040, .0024), (.0001, .0030)], m, 8, T(e.x, -.0046, e.z) @ Rx(90) @ Rz(a) @ T(.0215, 0, 0))
+
+
 def frontage(coll, parts):
     x0, x1 = -W.CORNER_U, 7.7
     H0 = 3.9
@@ -349,6 +364,7 @@ def frontage(coll, parts):
     g.tube([(1.40, -.10, 3.42), (3.4, -.10, 3.45), (6, -.10, 3.45)], .034, pc, 12)
     for z, s in ((3.3, .3), (2.95, .22), (3.6, .4)):
         cable(g, (-2.2, -.05, z), (-.2, -.04, z + .1), s * .3); cable(g, (-.2, -.04, z + .1), (1.0, -.05, z), s * .4)
+        cable_ends(g, z, pr)
     g.obj("HOME_pipes", coll, HM, crease=35)
     run = ((.36, -.24, .12), (.36, -.24, -.02), (.42, -.18, -.05), (.44, -.05, -.10), (-.74, -.05, -.13))      # its drain hugs the wall over the window head (z 2.74) and empties into the downpipe at x 1.60
     inst(parts.get("ac_home", ac_split, run), "HOME_ac", coll, HM @ T(2.36, -.02, 2.98))
@@ -431,6 +447,20 @@ def pane_beads(coll, side, w, h, seed, M_):
     return q
 
 
+BOLECTION = ((-.0150, .0212), (-.0150, .0326), (-.0142, .0334), (-.0092, .0334), (-.0085, .0327), (-.0085, .0292),                      # foot let into the paint of the stile, square outer fillet, the step down off it
+             (-.0072, .0268), (-.0052, .0253), (-.0028, .0247), (-.0004, .0251), (.0016, .0264), (.0030, .0285),                               # the cove, 9 mm under the fillet: what the hall lamps cannot reach
+             (.0030, .0340), (.0040, .0364), (.0056, .0374), (.0078, .0375), (.0098, .0367), (.0118, .0350),                                   # a sharp arris, then the crown: 14.5 mm proud of the leaf
+             (.0144, .0312), (.0172, .0268), (.0200, .0234), (.0226, .0215), (.0250, .0208),                                                   # and its long ogee down towards the panel
+             (.0288, .0208), (.0294, .0202), (.0294, .0126), (.0318, .0126), (.0318, .0070))                                                   # inner fillet, quirk, and the last edge bedded in the panel
+
+
+def bolection(g, a, b, za, zb, side, mat):
+    """A planted panel moulding, mitred at its four corners, on the face `side` (-1, 1) of the leaf. BOLECTION is its section: how far in from the edge of the opening (negative: lapped over stile and rail), how far
+    out from the middle of the leaf. Every step in it is a real one, so the lamps of the hall draw the fillet and the crown as two bright lines and leave the cove between them black."""
+    P = [[(x + sx * u, side * y, z + sz * u) for u, y in BOLECTION] for x, sx, z, sz in ((a, 1, za, 1), (b, -1, za, 1), (b, -1, zb, -1), (a, 1, zb, -1))]
+    g.grid(P, mat, closed_u=True, flip=side < 0)
+
+
 def leaf_mesh(w):
     """Bottle-green ledged door: hammered, diamond-rolled frosted light over a fielded panel.
     Hinge edge at x=0, leaf runs along +X, outside face -Y. No handle or knob:
@@ -445,25 +475,22 @@ def leaf_mesh(w):
         g.box((w / 2, 0, z + k / 2), (w - 2 * st + .004, t * .97, k), d, bev=.003)
     a, b = st, w - st
     g.box(((a + b) / 2, 0, .58), (b - a, .016, .68), d); g.box(((a + b) / 2, 0, .58), (b - a - .12, .034, .56), d, bev=.012)
-    runs = []                                                 # vertices of the painted mouldings
-    for za, zb in ((.24, .92), (z0, z1)):                     # bolection mouldings, both faces
-        for s_ in (-1, 1):
-            y, n = s_ * (t / 2 + .003), g.nv
-            g.tube([(a, y, za), (b, y, za), (b, y, zb), (a, y, zb)], .0105, *((fr, 6) if za == z0 else (d, 12)), closed=True)      # round the panel it is painted with the leaf, only the glazing bead is dark
-            if za != z0:
-                runs.append(range(n, g.nv))
+    for s_ in (-1, 1):                                        # both faces: a stepped bolection round the panel, painted with the leaf; only the glazing bead is dark
+        y = s_ * (t / 2 + .003)
+        bolection(g, a, b, .24, .92, s_, d)
+        g.tube([(a, y, z0), (b, y, z0), (b, y, z1), (a, y, z1)], .0105, fr, 6, closed=True)
     g.box((w / 2, 0, -.004), (w - .012, .014, .014), M("bag_black"))      # brush seal
-    wi = M("wire_steel")                                      # welded safety wire: tall diamonds, a dozen across the pane, each strand crimped over the next, one net rolled into the pane just under its room face
+    wi = M("wire_steel")                                      # welded safety wire, 1.45 mm thick: tall diamonds, a dozen across the pane, drawn taut and welded where they cross, one net rolled into the pane just under its face
     for sl in (.74, -.74):
         lo, hi = a - max(0, sl) * z1 + min(0, sl) * 0, b + max(0, -sl) * z1
         c_ = min(x_ - sl * z_ for x_ in (a, b) for z_ in (z0, z1)); c1 = max(x_ - sl * z_ for x_ in (a, b) for z_ in (z0, z1))
         n_ = 0
         while c_ < c1:
             zz = np.linspace(z0, z1, int((z1 - z0) / .018) + 1)
-            xx = c_ + sl * zz + .0011 * np.where(np.arange(len(zz)) % 2, 1, -1) + .0012 * np.sin(zz * 21 + n_ * 1.7)
+            xx = c_ + sl * zz + .00045 * np.sin(zz * 21 + n_ * 1.7)      # as true as wire stays between the rollers: half a millimetre either way
             ok = (xx > a + .001) & (xx < b - .001)
             if ok.sum() > 2:
-                g.tube([(x_, .0015 if sl > 0 else .0010, z_) for x_, z_ in zip(xx[ok], zz[ok])], .00115, wi, 5, caps=False)      # both ways of the net at very nearly one depth, .85 mm of glass left over the outer strand
+                g.tube([(x_, .0015 if sl > 0 else .0010, z_) for x_, z_ in zip(xx[ok], zz[ok])], .000725, wi, 6, caps=False)      # both ways of the net at very nearly one depth, 1.3 mm of glass left over the outer strand
             c_ += .062; n_ += 1
     for s_ in (-1, 1):                                        # rim lock: a cast case gone brown, a pressed plate let into it, four slotted screws, the keyhole and the night latch worn bright by sixty years of keys
         x, y, rb = w - .062, s_ * t / 2, M("brass")
@@ -477,12 +504,7 @@ def leaf_mesh(w):
         g.lathe([(.0085, 0), (.0080, .0016), (.0052, .0020)], rb, 18, turn(x, y + s_ * .0190, .988) @ S(1, 1.55, 1)); g.box((x, y + s_ * .0194, .985), (.0034, .0012, .0125), M("trim_black")); g.lathe([(.0032, 0), (.0001, .0002)], M("trim_black"), 12, turn(x, y + s_ * .0200, .9925))
     for z in (.26, 1.08, h - .24):
         g.cyl((-.006, -.030, z - .06), (-.006, -.030, z + .06), .0095, br, 12); g.box((.011, -t / 2 - .002, z), (.022, .004, .11), br)
-    me = g.mesh(f"door_leaf_408_{round(w * 1000)}", 30)
-    for e in me.edges:                                        # twelve sides turn 30 degrees each, just where the crease is drawn: the painted moulding is round along its runs, crisp only at its mitres
-        i, j = e.vertices
-        if (i - j) % 12 == 0 and any(i in q and j in q for q in runs):
-            e.use_edge_sharp = False
-    return me
+    return g.mesh(f"door_leaf_408_{round(w * 1000)}", 30)
 
 
 def leaf_glass(name, coll, w):

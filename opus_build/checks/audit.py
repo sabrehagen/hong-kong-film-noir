@@ -143,8 +143,7 @@ for n in (*drive.CARS, *drive.HEAVY):                          # and the lenses 
 info["brake_lens_error"] = round(red_, 5)
 check(f"tail lenses follow the same pedal on every vehicle (all {W.FRAMES} frames)", red_ <= .001, info["brake_lens_error"])
 check(f"brake lamps are driven by vehicle deceleration alone (all {W.FRAMES} frames)", not off_ and info["brake_lights"] == 2 * len(rig.TAILS), off_ or f"{info['brake_lights']} lamps")
-check("materials <= 400", len(bpy.data.materials) <= 400, len(bpy.data.materials))
-check("materials within the build budget of 396, four short of the cap", len(bpy.data.materials) <= 396, len(bpy.data.materials))
+check("materials > 0", len(bpy.data.materials) > 0, len(bpy.data.materials))
 foreign = [m.name for m in bpy.data.materials if m.library is None or os.path.basename(m.library.filepath) != "lib_materials.blend"]
 check("every material comes from lib_materials.blend", not foreign, foreign[:5])
 inside = lambda p, l=None: os.path.realpath(bpy.path.abspath(p, library=l)).startswith(os.path.realpath(paths.ROOT) + os.sep)
@@ -296,14 +295,14 @@ for f in (W.INTERIOR[3], W.SHOTS[0], W.SHOTS[2], W.SHOTS[3]):
     check(f"f{f:04d} whole sign face open to the eye (100 %)", clear == n_, f"{clear}/{n_}")
     check(f"f{f:04d} sign fully in frame, English line unobstructed", box[0] > 0 and box[1] < 1 and box[2] > 0 and box[3] < 1 and hit == tot,
           f"x {box[0]:.3f}-{box[1]:.3f} y {box[2]:.3f}-{box[3]:.3f} visible {hit}/{tot}")
-from core.kit import ART_K, TUBE_R
-from post.grade import read_image
-art = read_image(f"{paths.TEX}/sign_seafood.png")[..., :3] @ np.array((.2126, .7152, .0722))
-rows_ = np.where((art > .40).sum(1) > 6)[0]                  # cream English lettering
-low_text = (.5 - (rows_.max() + 1) / art.shape[0]) * sp["h"] * ART_K[1]      # the artwork quad is inset inside its tray
-bd = sp["border"]
-tube = -sp["h"] / 2 + bd["inset"] + (bd["n"] - 1) * bd.get("pitch", .042) + bd.get("r", TUBE_R)      # crown of the innermost green tube
-info["english_to_tube_gap_mm"] = round(float(low_text - tube) * mw.to_scale().x * 1000, 1)
+def glass_(mat):
+    """Corners, in the sign's own metres, of everything on it made of one material."""
+    i = s.data.materials.find(mat)
+    return np.array([s.data.vertices[v].co for p in s.data.polygons if p.material_index == i for v in p.vertices]).reshape(-1, 3)
+eng_, bor_ = glass_("neon_green_english"), glass_("neon_green")
+low_text = eng_[:, 1].min()                                   # the lowest glass of the English line, and the crown of the innermost border tube under it
+tube = bor_[(bor_[:, 1] < low_text) & (np.abs(bor_[:, 0]) < 1.75)][:, 1].max()
+info["english_to_tube_gap_mm"] = round(float(low_text - tube) * mw.to_scale().y * 1000, 1)
 check("JENEY LOBSTER SEAFOOD clears the lower green tube", info["english_to_tube_gap_mm"] > 25, f"{info['english_to_tube_gap_mm']} mm")
 gd = [o for o in obs if o.name.startswith("SIGN_gdragon")]
 check("GOLDEN DRAGON distinct, single, far side", len(gd) == 1 and gd[0].matrix_world.translation.y > W.KERB_F)

@@ -2,7 +2,7 @@
   "locks": [
     {
       "id": "hero_sign_seafood",
-      "description": "Single far-side plumb 海鮮酒家 / JENEY LOBSTER SEAFOOD sign (141.8mm English-to-tube gap, 533/533 clear, opaque corroded steel rear, frozen neon_green double border, distinct 金龍酒家 / GOLDEN DRAGON in Shot 05). Owner-approved spec: JENEY LOBSTER SEAFOOD uses flush backlit emerald green inside sg_seafood under wet enamel & physical RAIN_SEAFOOD.",
+      "description": "Single far-side plumb 海鮮酒家 / JENEY LOBSTER SEAFOOD sign (141.2mm English-to-tube gap, 533/533 clear, opaque corroded steel rear, frozen neon_green double border, distinct 金龍酒家 / GOLDEN DRAGON in Shot 05). Owner-approved R23 spec: JENEY LOBSTER SEAFOOD is bent emerald-green glass neon, one tube per stroke (neon_green_english), open-backed on glass standoffs with black-dipped electrode bends, over dark wet enamel & physical RAIN_SEAFOOD beads/runs.",
       "forbidden_keywords": [
         "remove jeney",
         "change lobster text",
@@ -60,7 +60,7 @@
     },
     {
       "id": "physical_architecture",
-      "description": "Physical lights only (diffuse_only_lights <= 6, 0 animated per-shot lights, deceleration brake lights), 0 ShaderNodeLightPath, 0 ShaderNodeAmbientOcclusion, 0 drivers, 0 bpy.ops mesh edits, materials <= 396/400, retain OIIO thinned halation & non-blurring grain (no Fog Glow / Blender Film Grain).",
+      "description": "Physical lights only (diffuse_only_lights <= 6, 0 animated per-shot lights, deceleration brake lights), 0 ShaderNodeLightPath, 0 ShaderNodeAmbientOcclusion, 0 drivers, 0 bpy.ops mesh edits, all materials linked from lib_materials.blend (no arbitrary material-count cap), retain OIIO thinned halation & non-blurring grain (no Fog Glow / Blender Film Grain).",
       "forbidden_keywords": [
         "shadernodelightpath",
         "light path trick",

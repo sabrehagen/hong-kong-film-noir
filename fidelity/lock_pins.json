@@ -80,7 +80,8 @@
     "alu",
     "rivet",
     "ht_cable",
-    "porcelain_knob"
+    "porcelain_knob",
+    "neon_green_english"
    ],
    "green_border": {
     "polygons": 472,
@@ -88,11 +89,15 @@
    },
    "english_relief": {
     "materials": [
-     "rivet"
+     "alu",
+     "glass_post",
+     "neon_green_english",
+     "rivet",
+     "silicone"
     ],
-    "highest_mm": 6.6
+    "highest_mm": 45.31
    },
-   "english_to_tube_gap_mm": 141.8,
+   "english_to_tube_gap_mm": 141.2,
    "gap_tolerance_mm": 0.1,
    "artwork": {
     "size": [
@@ -100,8 +105,8 @@
      763
     ],
     "channels": 4,
-    "rgb8_sha256": "449b48d3c454660fe438a3e69e8b1a7ab886ed6578c64c75da23a64c4a9c4909",
-    "alpha_sha256": "137749d17eda9b02ac1ef63e34d348a18a8e71b8a8a61880560815907a10af3b"
+    "rgb8_sha256": "474e7ea6ad33d265851421ef4328ea0b2ee433b9b2bda90e93415a6f2406cb3a",
+    "alpha_sha256": "6fb5d7f721d5ca0cfab699ede5b803a253a2e76a311ff111332edcdaaf8bd2f2"
    },
    "rain": {
     "matrix": [
@@ -1504,7 +1509,7 @@
     "DOOR_paint"
    ],
    "door_meshes": {
-    "DOOR_main": "ae94d08b7f01984cba55581eb9d50c50ffe079afd7c81102f0769c11720bcda2",
+    "DOOR_main": "92538c44a988711234db136302e4b95faed12a3b314797896f500163abb966cd",
     "DOOR_paint": "2751dd3330d61c8c353d9f46d157e68e0a40469c29a3ca2d0ba36ae6dc9330ec",
     "DOOR_glass": "a3a8a762c5e1997dc25426b52ab5d54cfe5aa590775998d8770959ce05650aa0"
    },
@@ -1519,8 +1524,8 @@
    ]
   },
   "physical_architecture": {
-   "max_materials": 396,
-   "hard_cap_materials": 400,
+   "max_materials": null,
+   "hard_cap_materials": null,
    "max_diffuse_only_lights": 6,
    "animated_lights": 0,
    "light_path": 0,

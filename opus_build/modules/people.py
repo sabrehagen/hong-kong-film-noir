@@ -248,9 +248,31 @@ def hair_curves(name, strands, M_=None):
     return h
 
 
-def hood(g, mt, cap, look, seed):
+def seated(W_, over, rows=11):
+    """The foot of a raised hood, run out into the cape it is sewn to: its lowest rows leave the neck, flare and come down on the shoulders (`over`: the cape or coat as a BVH), the last one a hair under the
+    film. No rim stands free, from behind or from the side; under the chin the two edges come together. Rows from `rows` up, all that lies over hair, stay where the cloth solver left them."""
+    n = W_.shape[0]
+    A = [math.radians(47 + 266 * i / (n - 1)) for i in range(n)]
+    down = lambda x, y: over.ray_cast(Vector((x, y, 1.64)), Vector((0, 0, -1)))[0]
+    foot = lambda b, k: np.array((.146 * k * math.cos(b) - .022, .158 * k * math.sin(b)))
+    reach = np.array([next((k for k in np.linspace(1, .38, 32) if (h := down(*foot(a, k))) and h.z > 1.392), .38) for a in A])      # as wide as the shoulders carry it: past the nape the cape falls away, and a wider rim would stand out over nothing
+    reach = np.array([reach[max(0, i - 4):i + 5].min() for i in range(n)])
+    reach = np.convolve(np.pad(reach, 4, "edge"), np.ones(9) / 9, "valid")
+    for i, a in enumerate(A):
+        side = 1 if a < math.pi else -1
+        for j in range(rows):
+            q = (1 - j / rows) ** 1.7
+            b = a - side * math.radians(30) * max(0, 1 - abs(math.degrees(a if side > 0 else 2 * math.pi - a) - 47) / 50) * q * q      # only the edges of the opening, and only at their foot
+            x, y = W_[i, j, :2] * (1 - q) + foot(b, reach[i]) * q
+            h = down(x, y)
+            z = h.z if h and h.z > 1.28 else 1.40
+            W_[i, j] = x, y, max(W_[i, j, 2] * (1 - q) + (z + .002) * q, z + .0035) if j else z - .0025
+    return W_
+
+
+def hood(g, mt, cap, look, seed, over):
     """Hood worn up: it is cut round the hair (14 mm of air everywhere) in the head's own frame, so it turns, nods and
-    tips with the head; only its hem stays with the collar. The face opening is hemmed with a drawcord."""
+    tips with the head; only its hem stays with the collar, let into the shoulders of what it belongs to (`over`). The face opening is hemmed with a drawcord."""
     m = head_frame(1.490, *look)
     c0 = np.array((-.010, 0, .104))
     d = cap - c0
@@ -313,7 +335,7 @@ def hood(g, mt, cap, look, seed):
         near = u[i] @ uc.T > .985
         need = np.where(near.any(1), (np.where(near, rc[None], 0)).max(1) + .0105, 0)
         rs[i] = np.where(np.arange(u.shape[1]) > 10, np.maximum(rs[i], need), rs[i])
-    W_ = np.where(np.arange(u.shape[1])[None, :, None] > 10, (u * rs[..., None] + c0) @ X[:3, :3].T + X[:3, 3], soft)
+    W_ = seated(np.where(np.arange(u.shape[1])[None, :, None] > 10, (u * rs[..., None] + c0) @ X[:3, :3].T + X[:3, 3], soft), over)
     lined = [[(9.0, 9.0)] * W_.shape[1]] * W_.shape[0]        # two layers and a hem: the shader lets next to no light through it (core/mats.py poncho)
     g.grid(W_, mt, uv=lined)
     rim = [tuple(p) for p in W_[0]] + [tuple(p) for p in W_[-1][::-1]]
@@ -352,6 +374,7 @@ def drapes(seed, hem, pack, stride=0.0, grid=STILL, stand=None):
     """Simulated poncho grids for a figure: one, or POSES of them round the stride. `stand` poses the body under the sheet: feet, which forearm is carried
     high (lean, -1 the right, +1 the left), how far the shoulders turn, how much lower the left one hangs, how stiff the film is."""
     if stand:
+        stand = STANDS[stand["cloth"]] if "cloth" in stand else stand      # somebody else's cape, cut to another length and worn over other legs
         return cloth.drape([stand["feet"]], hem, stand["lean"], stand["turn"], stand["drop"], bool(pack), stand["stiff"], GAIT // POSES, grid=grid)
     r = random.Random(seed * 13 + 5)
     poses = [stance(seed, stride, q / GAIT) for q in range(GAIT)] if stride else [stance(seed, 0, 0)]
@@ -371,9 +394,31 @@ def ironed(P, n):
     return P
 
 
+def loosened(P):
+    """The solver gathers three metres of film into a collar a hand wide, and it hangs from there in thirty close pipes, like a curtain. Wet PVC is too stiff for that: it bridges them and falls from the shoulders in a few
+    broad folds. Round the figure everything narrower than a dozenth of the way fades out, all but a thirtieth of it at the shoulders and a tenth at the hem; the broad folds, the elbows and the hang of the hem stay the solver's."""
+    F = np.fft.rfft(P.astype(float), axis=0)
+    n, t = np.arange(len(F))[:, None], np.linspace(0, 1, P.shape[1])[None]
+    k = np.clip((n - (5.5 + 2.5 * t)) / (6.5 + 3.0 * t), 0, 1); k = k * k * (3 - 2 * k)
+    return np.fft.irfft(F * (1 - (.97 - .07 * t) * k)[..., None], P.shape[0], axis=0)
+
+
+def cut(P, z):
+    """The same cape cut off at height z, a hand's breadth of play in it: the rows it had are spread over what is left."""
+    out = np.empty_like(P)
+    for i, c in enumerate(P):
+        a = 2 * math.pi * i / len(P)
+        h = z + .018 * math.sin(a + .7) + .009 * math.sin(3 * a + 2.0)
+        low = np.nonzero(c[:, 2] < h)[0]
+        e = P.shape[1] - 1.0 if not len(low) or not low[0] else low[0] - (h - c[low[0], 2]) / (c[low[0] - 1, 2] - c[low[0], 2])
+        j = np.linspace(0, e, P.shape[1])
+        out[i] = np.stack([np.interp(j, np.arange(P.shape[1]), c[:, q]) for q in range(3)], 1)
+    return out
+
+
 def crisp(P, seed, pack, amp=.55):
-    """A closer look at a simulated sheet: twice the grid, then what the solver was too coarse for. Folds fan out under
-    tension from the shoulder points, the lifted elbow and the pack straps, and the film keeps the creases it was packed with."""
+    """A closer look at a simulated sheet: twice the grid, then what the solver was too coarse for. A few long soft folds hang from
+    the shoulder points, the lifted elbow and the pack straps, and the film keeps, faintly, the creases it was packed with. Nothing here is sharp or evenly spaced: narrow ridges side by side read as pleated foil."""
     def fine(A, closed):                                      # Catmull-Rom midpoints along axis 0
         a, b, c, d = (np.roll(A, 1, 0), A, np.roll(A, -1, 0), np.roll(A, -2, 0))
         mid = (-a + 9 * b + 9 * c - d) / 16
@@ -388,24 +433,29 @@ def crisp(P, seed, pack, amp=.55):
     N *= np.sign((N[..., :2] * P[..., :2]).sum(-1, keepdims=True) + 1e-9)
     r = random.Random(seed * 5 + 2)
     d = np.zeros(P.shape[:2])
-    pts = [(.02, s * .185, 1.375, r.randint(9, 12), 1.0, .30) for s in (-1, 1)] + [(.09, r.choice((-1, 1)) * .235, 1.09, 11, .9, .22)]
+    pts = [(.02, s * .185, 1.375, r.randint(3, 5), 1.0, .46) for s in (-1, 1)] + [(.09, r.choice((-1, 1)) * .235, 1.09, 4, .9, .34)]
     if pack:
-        pts += [(x, s * .108, z, 13, .75, .15) for s in (-1, 1) for x, z in ((.13, 1.32), (-.11, 1.41))] + [(-.20, s * .15, .94, 10, .9, .20) for s in (-1, 1)]
+        pts += [(x, s * .108, z, 5, .60, .20) for s in (-1, 1) for x, z in ((.13, 1.32), (-.11, 1.41))] + [(-.20, s * .15, .94, 4, .9, .30) for s in (-1, 1)]
     a_ = np.arctan2(P[..., 1], P[..., 0])
     for x, y, z, n, k, L in pts:
         du = np.remainder(a_ - math.atan2(y, x) + math.pi, 2 * math.pi) - math.pi
         u, v = du * .24, P[..., 2] - z
         q = np.hypot(u, v); th = np.arctan2(v, u)
         fan = np.sin(n * th + r.uniform(0, 6.3) + 1.2 * np.sin(2 * th + r.uniform(0, 6.3)))
-        d += k * .0062 * (np.maximum(fan, -.35) ** 3 + .30 * fan) * np.minimum(q / .05, 1) * np.exp(-(q / L) ** 1.6)
+        d += k * .0085 * fan * np.minimum(q / .12, 1) ** 1.5 * np.exp(-(q / L) ** 1.6)
+    hang = [(r.uniform(-math.pi, math.pi), r.uniform(.16, .30), r.uniform(.55, 1.0), r.uniform(-.35, .35), r.uniform(.72, 1.25)) for _ in range(8)]      # where the sheet hangs free it falls in a handful of soft folds, no two as wide, as deep or as long, none quite upright
+    for a0, w, k, lean, z0 in hang:
+        t = np.clip((z0 - P[..., 2]) / .75, 0, 1); t = t * t * (3 - 2 * t)
+        du = np.remainder(a_ - a0 - lean * (z0 - P[..., 2]) + math.pi, 2 * math.pi) - math.pi
+        d += k * .036 * t * (np.exp(-(du / w) ** 2) - .45 * np.exp(-((np.abs(du) - 1.7 * w) / (.8 * w)) ** 2))
     s1, s2 = r.uniform(0, 50), r.uniform(0, 50)
     from mathutils import noise
     for i in range(P.shape[0]):
         for j in range(4, P.shape[1]):
             x, y, z = P[i, j]
-            n1 = noise.noise(Vector((x * 7 + s1, y * 7, z * 1.7 + 2.1 * math.sin(x * 4 + s2))))
-            n2 = noise.noise(Vector((x * 13 + 1.3 * z, y * 13 + s2, z * 5.5 + s1)))
-            d[i, j] += .0060 * (.32 - abs(n1) * 1.7) + .0032 * (.30 - abs(n2) * 1.7)
+            n1 = noise.noise(Vector((x * 3.4 + s1, y * 3.4, z * 1.1 + 1.3 * math.sin(x * 3 + s2))))
+            n2 = noise.noise(Vector((x * 9 + 1.3 * z, y * 9 + s2, z * 5.5 + s1)))
+            d[i, j] += .0130 * n1 + .0020 * (.30 - abs(n2) * 1.7)
     d *= amp * np.clip((np.arange(P.shape[1]) - 3) / 8, 0, 1)
     return P + N * d[..., None]
 
@@ -422,7 +472,8 @@ def wear(g, C, side, mat, seed, let_out=1.0):
     t = -np.stack([np.interp(q, s, tan[:, i]) for i in range(3)], 1); t /= np.linalg.norm(t, axis=1, keepdims=True)
     f = np.array((1.0, 0, 0)) - t * t[:, :1]; f /= np.linalg.norm(f, axis=1, keepdims=True)
     l = np.cross(t, f)
-    g.add(P + (f * V[:, :1] + l * V[:, 1:2]) * let_out, F, mat, U, True)
+    k = np.clip((q / s[-1] - .45) / .40, 0, 1)[:, None]       # wet cuffs hang wide and heavy, down over the heel of the shoe: a fifth more cloth from the calf on
+    g.add(P + (f * V[:, :1] + l * V[:, 1:2]) * (let_out + .21 * k * k * (3 - 2 * k)), F, mat, U, True)
 
 
 STRAP = ((-.13, .095, 1.33), (-.06, .110, 1.448), (.06, .112, 1.425), (.150, .112, 1.30), (.166, .108, 1.22), (.12, .150, 1.06), (.0, .185, .99), (-.12, .160, .985))      # left shoulder strap of a daypack and its webbing back round the ribs
@@ -446,39 +497,66 @@ def straps(P, pack):
     return (Q + n * (k * up)[:, None]).reshape(P.shape)
 
 
+# a trainer in slices, from the welt to the collar: height, its heel and its toe (m along the foot, ankle at 0), how wide against the sole. The heel counter stands all but upright, the vamp runs down from the tongue to a low toe box
+UPPER = np.array(((.018, -.0855, .1800, 1.00), (.026, -.0880, .1810, 1.01), (.034, -.0890, .1780, 1.00), (.041, -.0888, .1690, .975), (.046, -.0880, .1540, .945), (.050, -.0872, .1350, .925), (.054, -.0864, .1140, .905), (.059, -.0855, .0920, .895),
+                  (.063, -.0840, .0770, .900), (.067, -.0825, .0650, .915), (.071, -.0812, .0560, .940), (.075, -.0808, .0490, .965), (.0775, -.0800, .0460, .955), (.0785, -.0775, .0430, .905), (.0750, -.0745, .0400, .850), (.0620, -.0735, .0390, .830)))
+LINING = 13                                                   # from this slice on it is the inside of the collar
+TRIM = {"shoe_white": ("shoe_dark", "trim_black", "shoe_dark", "lace")}      # by upper: midsole, tread, heel tab and stripes, laces. A pale shoe on a pale sole is a lump of clay at three metres
+
+
 def shod(g, pose, seed, trousers, shoes, r, legs=None, stride=0.0, bob=0.0):
-    """Jeans and shoes on both legs of a stance."""
+    """Jeans and shoes on both legs of a stance. A leg is (dx, lift, pitch) and, for those who stand at their ease, how far out it is set (m) and how far its toes are turned out (degrees)."""
     legs = legs or {s: (*pose[s], 0.0) for s in (-1, 1)}
     tm, sm = M(trousers), M(shoes)
+    mid, tread, tab, lace = (M(n) for n in TRIM.get(shoes, ("trim_black", "trim_black", "trim_black", "lace")))
     for s in (-1, 1):
-        dx, lift, pit = legs[s]
-        toe = r.uniform(-9, 9)
-        knee = (dx * .45 + (.05 + .7 * lift if stride else 0), s * .080, .50 + .5 * lift)
-        ankle = (dx - .02 * (lift > 0), s * .085, .075 + lift)
+        dx, lift, pit, *more = legs[s]
+        out_, turn = more or (0.0, 0.0)
+        toe = r.uniform(-9, 9) + s * turn
+        knee = (dx * .45 + (.05 + .7 * lift if stride or lift else 0), s * (.080 + .6 * out_), .50 + .5 * lift)
+        ankle = (dx - .020 - .012 * (lift > 0), s * (.085 + out_), .075 + lift)
         ts = np.linspace(0, 1, 14)
         C = np.array([np.array((0, s * .075, .86)) * (1 - t) ** 2 + 2 * np.array(knee) * t * (1 - t) + np.array(ankle) * t * t for t in ts])
         wear(g, C, s, tm, seed)
-        m = T(dx, s * .085, .012 + lift - bob) @ Ry(pit) @ Rz(toe)
-        def last(t, inner):                                   # half width of the sole, heel to toe, straighter on the inside
-            h_ = .033 * math.sqrt(max(0, 1 - max(0, (.12 - t) / .12) ** 2)) + (.0150 - .006 * inner) * math.sin(math.pi * min(1, max(0, (t - .22) / .88)) ** .9)
-            return max(.0008, h_ * math.sqrt(max(0, 1 - max(0, (t - .80) / .20) ** 2.4)))
-        top_ = lambda t: float(np.interp(t, (0, .06, .22, .34, .50, .66, .82, .94, 1), (.040, .060, .078, .080, .066, .052, .044, .034, .020)))
-        L, X_ = [], lambda t: -.088 + .272 * t
-        ts_ = np.r_[np.linspace(0, .12, 6), np.linspace(.18, .80, 12), np.linspace(.84, 1, 8)]
-        for t in ts_:
-            a_, b_ = last(t, s < 0), last(t, s > 0)          # +Y side, -Y side
-            L.append([(X_(t), (a_ if math.cos(b) > 0 else b_) * math.copysign(abs(math.cos(b)) ** .62, math.cos(b)) * (1 if math.sin(b) < 0 else 1 - .42 * math.sin(b) ** 2), .016 + (top_(t) - .016) * max(0, math.sin(b)) ** .80) for b in np.linspace(-.35, math.pi + .35, 17)])
-        g.grid(L, sm, M=m, flip=False)
-        rim_ = [(X_(t), last(t, s < 0) + .0035) for t in ts_] + [(X_(t), -last(t, s > 0) - .0035) for t in ts_[::-1]]
-        g.prism([p_ for q_, p_ in enumerate(rim_) if q_ == 0 or math.dist(p_, rim_[q_ - 1]) > .0015][::-1], .026, M("shoe_white" if shoes == "shoe_white" else "trim_black"), m @ T(0, 0, -.004))
-        for q_ in range(5):                                   # laces over the tongue
-            x_ = .012 + q_ * .017
-            z_ = top_((x_ + .088) / .272) + .002
-            g.tube([(x_ - .004, -.024, z_ - .010), (x_, 0, z_), (x_ + .004, .024, z_ - .010)], .0022, M("shoe_white" if shoes == "shoe_white" else "lace"), 5, M=m)
+        m = T(dx, s * (.085 + out_), .012 + lift - bob) @ Ry(pit) @ Rz(toe)
+
+        def ring(x0, x1, k, n=44):                            # one closed outline, heel to toe and back: half round behind, fullest at the ball and there straighter on the inside, a blunt toe
+            P = []
+            for b in np.linspace(0, 2 * math.pi, n, endpoint=False):
+                t, side = .5 - .5 * math.cos(b), 1 if b < math.pi else -1
+                x = x0 + (x1 - x0) * t
+                w = .0335 + (.0150 - .006 * (s * side < 0)) * math.sin(math.pi * min(1, max(0, ((x + .088) / .272 - .22) / .88)) ** .9)
+                he, to = .034 / (x1 - x0), .056 / (x1 - x0)
+                e = math.sqrt(max(0, 1 - max(0, (he - t) / he) ** 2)) * math.sqrt(max(0, 1 - max(0, (t - 1 + to) / to) ** 2.3))
+                P.append((x, side * w * e * k))
+            return np.array(P)
+        L = np.array([np.c_[ring(x0, x1, k), np.full(44, z)] for z, x0, x1, k in UPPER])
+        g.grid(L[:LINING + 1], sm, closed_v=True, M=m, flip=False)
+        g.grid(L[LINING:], M("trim_black"), closed_v=True, M=m, flip=False)
+        for z0, z1, o0, o1, mt in ((-.0085, .0030, .0010, .0024, tread), (.0030, .0215, .0040, .0034, mid)):      # tread, then the wall of the midsole, a welt's breadth proud of the upper; its top edge rolls in to it
+            R = [np.c_[ring(-.0885 - o, .1825 + o, 1 + o / .036), np.full(44, z)] for z, o in ((z0, o0 - .006), (z0, o0), (z1, o1), (z1 + .0008, o1 - .0012), (z1 + .0008, -.006))]
+            g.grid(R, mt, closed_v=True, M=m, flip=False)
+        g.add(np.c_[ring(-.0885 + .005, .1825 - .005, .86), np.full(44, -.0085)], [tuple(range(44))], tread, None, False, m)
+
+        def on(b, z, off):                                    # a point of the upper: how far round (0 heel, 22 toe), how high, how proud
+            i = np.interp(z, UPPER[:LINING, 0], np.arange(LINING)); a_, f_ = min(int(i), LINING - 2), i - min(int(i), LINING - 2)
+            c = lambda q: L[a_, int(q) % 44] * (1 - f_) + L[a_ + 1, int(q) % 44] * f_
+            w = b - math.floor(b); q = c(math.floor(b)) * (1 - w) + c(math.floor(b) + 1) * w
+            u = c(math.floor(b) + 1) - c(math.floor(b)); u = np.array((u[1], -u[0], 0)); u /= max(np.linalg.norm(u), 1e-9)
+            return q + u * off * (1 if u @ (q * (1, 1, 0) - (.03, 0, 0)) > 0 else -1)
+        g.grid([[on(b, z, .0012) for z in np.linspace(.022, .0770, 9)] for b in np.linspace(-3.4, 3.4, 9)], tab, M=m, flip=True)      # heel tab
+        for side in (1, -1):
+            for b0 in (12.2, 14.0, 15.8):                     # three stripes from the laces down and back to the welt
+                g.grid([[on(side * (b0 - 2.6 * (1 - t) + e), .0215 + .0345 * t, .0009) for t in np.linspace(0, 1, 6)] for e in (-.40, .40)], tab, M=m, flip=side < 0)
+        zt = lambda x: float(np.interp(-x, -UPPER[1:LINING - 1, 2], UPPER[1:LINING - 1, 0]))      # the ridge of the vamp
+        g.grid([[(x, y, zt(x) + .0018 - 6.0 * y * y) for y in np.linspace(-.0165, .0165, 7)] for x in np.linspace(.046, .128, 9)], M("trim_black") if tab is not mid or shoes != "shoe_white" else sm, M=m)      # tongue
+        for q_ in range(6):                                   # laces across it
+            x_ = .052 + q_ * .0135
+            g.tube([(x_ - .003, -.0215, zt(x_) - .0045), (x_, -.010, zt(x_) + .0030), (x_ + .001, 0, zt(x_) + .0040), (x_, .010, zt(x_) + .0030), (x_ + .003, .0215, zt(x_) - .0045)], .0021, lace, 5, M=m)
 
 
 def rained_on(g, P, seed, n, up=.25):
-    """Drops standing on a sheet or a bag where it faces the sky: n domes 2 to 6 mm across, thickest on the shoulders, the bigger ones drawn out down the slope."""
+    """Drops standing on a sheet or a bag where it faces the sky: n domes 2 to 5 mm across, thickest on the shoulders, the bigger ones drawn out down the slope."""
     r = np.random.default_rng(seed * 101 + 9)
     P = np.asarray(P, float)
     a, b, c = P[:-1, :-1], P[1:, :-1], P[:-1, 1:]
@@ -493,7 +571,7 @@ def rained_on(g, P, seed, n, up=.25):
     dn = np.array((0, 0, -1.0)) + nn * nn[:, 2:]; l = np.linalg.norm(dn, axis=1, keepdims=True)
     dn = np.where(l > .05, dn / np.maximum(l, 1e-9), np.cross(nn, (1.0, 0, 0))); dn /= np.linalg.norm(dn, axis=1, keepdims=True)
     sd = np.cross(nn, dn)
-    k = .0010 + .0021 * r.random((n, 1)) ** 2.4
+    k = .0009 + .0016 * r.random((n, 1)) ** 2.4
     long = 1 + 1.1 * np.clip(l, 0, 1) * (k > .0018)
     ph = np.linspace(0, 2 * math.pi, 7, endpoint=False)
     V = [o[:, None] + k[:, None] * rr * (np.cos(ph)[None, :, None] * dn[:, None] * long[:, None] + np.sin(ph)[None, :, None] * sd[:, None]) + (k * h)[:, None] * nn[:, None] for rr, h in ((1.03, -.25), (.84, .38), (.44, .62))]
@@ -504,25 +582,66 @@ def rained_on(g, P, seed, n, up=.25):
 
 # daypacks by figure (seed): width, height and depth against the pattern, how far what is in it has slumped to the bottom, how much higher (m) it is worn. Nobody in the far queue bought the same one;
 # all of them grow away from the back they hang on, never into it
-BAGS = {3: (1.07, .92, 1.10, 1.8, -.012), 5: (.94, .96, .95, 1.2, .012), 7: (.92, 1.10, 1.02, .5, .012)}
+BAGS = {3: (1.07, .92, 1.10, 1.8, -.012), 5: (.86, .86, .90, .6, .058), 7: (.98, 1.12, 1.10, 2.3, -.052)}
 
 
-def figure(seed, mat, pack=None, hood_up=False, hair="short", shoes="shoe_dark", trousers="trouser", hem=.42, stride=0.0, phase=0.0, sheet=None, look=None, yoke=False, grid=STILL, stand=None):
+def satchel(g, mat, tree, seed, at=112, z=.845):
+    """A shoulder bag instead of a pack, over the cape (`tree`): it hangs at the left hip, `at` degrees round from the front, its one strap drawn across back and chest to the other shoulder. A flap with two straps over a soft body."""
+    b, bk, wb = M(mat), M("trim_black"), M("webbing")
+    way = lambda a: Vector((math.cos(math.radians(a)), math.sin(math.radians(a)), 0))
+    out_ = lambda a, h: (lambda q: q[3] if q[0] else .20)(tree.ray_cast(Vector((0, 0, h)), way(a)))
+    r0 = float(np.mean([out_(at + da, z + dz) for da in (-22, 0, 22) for dz in (-.08, 0, .08)]))
+    m = T(*(way(at) * (r0 + .042)).xy, z) @ Rz(at) @ Rx(-5) @ Ry(3)      # +X out of the hip, +Y towards his back
+    hx, hy, hz = .052, .176, .132
+    pw = lambda v, k: math.copysign(abs(v) ** k, v)
+    def skin(a, v, grow=0.0):                                 # sagging, squarer at the foot than at the top
+        c, q = math.cos(v), math.sin(v)
+        k = 1 + .10 * -q
+        return ((hx + grow) * pw(c, .55) * pw(math.cos(a), .55) * (1 + .18 * -q) + .0035 * math.sin(4 * a + 3 * v), (hy + grow) * pw(c, .34) * pw(math.sin(a), .42) * k, (hz + grow) * pw(q, .42) - .010 * (1 - (math.sin(a)) ** 2) * (q > 0))
+    g.grid([[skin(a, v) for v in np.linspace(-math.pi / 2, math.pi / 2, 21)] for a in np.linspace(0, 2 * math.pi, 41)], b, M=m)
+    top = [(-hx * .7, hz - .004), (-hx * .2, hz + .0035), (hx * .45, hz + .001), (hx + .003, hz * .72), (hx + .0085, hz * .30), (hx + .0100, -.030), (hx + .0095, -.052)]      # the flap: from the back edge over the top and two thirds down the front
+    P = [[(x + .0025 * math.sin(9 * y + i), y * (1 + .02 * i / 6), h + (.012 * (abs(y) / hy) ** 3 if i == 6 else 0)) for i, (x, h) in enumerate(top)] for y in np.linspace(-hy * .985, hy * .985, 25)]
+    g.grid(P, b, M=m, flip=True); g.tube([p[-1] for p in P], .0028, bk, 6, M=m)
+    for y in (-.095, .095):
+        g.grid([[(x + .0022, y + d, h) for x, h in top[3:] + [(hx + .0085, -.088)]] for d in (-.011, .011)], wb, M=m, flip=True)
+        g.box((hx + .0125, y, -.040), (.006, .030, .022), M("alu"), m, bev=.0018)
+    way_ = np.array(((at + 34, z + .118), (at + 48, z + .20), (at + 76, z + .335), (at + 104, z + .455), (at + 128, z + .545), (at + 148, z + .588), (at + 172, z + .588), (at + 200, z + .520), (at + 228, z + .400), (at + 262, z + .270), (at + 300, z + .165), (at + 324, z + .118)))
+    t = np.linspace(0, len(way_) - 1, 78)
+    A, H = (np.interp(t, np.arange(len(way_)), way_[:, k]) for k in (0, 1))
+    for _ in range(6):
+        A[1:-1], H[1:-1] = (A[:-2] + 2 * A[1:-1] + A[2:]) / 4, (H[:-2] + 2 * H[1:-1] + H[2:]) / 4
+    P = np.array([way(a) * (out_(a, h) + .004) + Vector((0, 0, h)) for a, h in zip(A, H)])
+    P[0], P[-1] = m @ Vector((-.004, hy * .93, hz * .72)), m @ Vector((-.004, -hy * .93, hz * .72))
+    for _ in range(30):                                       # under load it spans every hollow
+        Q = (P[:-2] + P[2:]) / 2
+        far = np.linalg.norm(Q[:, :2], axis=1) > np.linalg.norm(P[1:-1, :2], axis=1)
+        P[1:-1] = np.where(far[:, None], P[1:-1] * .4 + Q * .6, P[1:-1])
+    tn = np.gradient(P, axis=0); tn /= np.linalg.norm(tn, axis=1, keepdims=True)
+    n = P * (1, 1, 0) + (0, 0, .10) * np.clip((P[:, 2:] - 1.30) / .12, 0, 1); n /= np.linalg.norm(n, axis=1, keepdims=True)
+    sd = np.cross(tn, n); sd /= np.linalg.norm(sd, axis=1, keepdims=True); n = np.cross(sd, tn)
+    g.grid([[p + q * w + k * h for w, h in ((-.019, -.002), (-.018, .0022), (.018, .0022), (.019, -.002))] for p, q, k in zip(P, sd, n)], wb)
+    i = 60
+    g.box((0, 0, 0), (.030, .046, .007), M("alu"), Matrix.Translation(P[i] + n[i] * .004) @ Matrix((tn[i], sd[i], np.cross(tn[i], sd[i]))).transposed().to_4x4(), bev=.002)      # slider
+
+
+def figure(seed, mat, pack=None, hood_up=False, hair="short", shoes="shoe_dark", trousers="trouser", hem=.42, stride=0.0, phase=0.0, sheet=None, look=None, yoke=False, grid=STILL, stand=None, sling=None):
     """Poncho figure facing +X, ~1.70 m tall: cloth-simulated PVC over real clothes.
     Topology is identical for every phase, so walk poses stack as shape keys."""
     r = random.Random(seed)
     g = Geo()
     ph = [r.uniform(0, 6.283) for _ in range(6)]
     pose = stand["feet"] if stand else stance(seed, stride, phase)
-    legs = {s: (*pose[s], leg_pose(phase + (.5 if s > 0 else 0), stride)[2]) for s in (-1, 1)}
+    legs = (stand or {}).get("legs") or {s: (*pose[s], leg_pose(phase + (.5 if s > 0 else 0), stride)[2]) for s in (-1, 1)}
     bob = -.012 * math.cos(4 * math.pi * phase) if stride else 0.0
     g.M = T(0, 0, bob)
-    P = sheet if sheet is not None else straps(crisp(ironed(drapes(seed, hem, pack, stride, grid, stand)[0], 10 if grid == HERO else 7), seed, bool(pack), .24 if grid == HERO else .38), pack)
+    P = sheet if sheet is not None else straps(crisp(loosened(ironed(drapes(seed, hem, pack, stride, grid, stand)[0], 10 if grid == HERO else 7)), seed, bool(pack), .70 if grid == HERO else .80), pack)
+    if "cut" in (stand or {}):
+        P = cut(P, stand["cut"])
     look = look or (r.uniform(-3, 13), r.uniform(-24, 24) * (not stride), r.uniform(-6, 6))      # chin down against the rain, heads turned
     mt = M(mat)
     g.grid(P, mt, closed_u=True, flip=True)
     if grid == HERO:
-        rained_on(g, P[:, 6:], seed, 1500)
+        rained_on(g, P[:, 6:], seed, 1200)
     # clothes under the sheet: seen through the wet PVC
     from mathutils.bvhtree import BVHTree
     nu, nv = P.shape[:2]
@@ -547,7 +666,7 @@ def figure(seed, mat, pack=None, hood_up=False, hair="short", shoes="shoe_dark",
         g.grid(Y_, mt, closed_u=True, flip=True)
         g.tube([tuple(p) for p in Y_[:, -1]], .0026, mt, 6, closed=True)
     if hood_up:
-        hood(g, mt, head(g, 1.490, "short", seed, *look, locks=False), look, seed)      # long hair is tucked down the collar
+        hood(g, mt, head(g, 1.490, "short", seed, *look, locks=False), look, seed, tree)      # long hair is tucked down the collar
     else:                                                    # hood thrown back: a soft roll round the neck that hangs down between the shoulders
         Q = []
         for i in range(73):
@@ -565,6 +684,8 @@ def figure(seed, mat, pack=None, hood_up=False, hair="short", shoes="shoe_dark",
         g.hair = [] if not stride else None                   # whoever stands still is near enough to count hairs
         head(g, 1.500, hair, seed, *look, strands=g.hair)
     shod(g, pose, seed, trousers, shoes, r, legs, stride, bob)
+    if sling:
+        satchel(g, sling, tree, seed)
     if pack:                                                 # daypack over the poncho
         b = M(pack)
         rp = random.Random(seed * 23 + 11)
@@ -609,7 +730,17 @@ def figure(seed, mat, pack=None, hood_up=False, hair="short", shoes="shoe_dark",
                     Pn.append(tuple(np.array(W_[i]) * (1 - t) + np.array(W_[i + 1]) * t))
             Pn = np.array(Pn); tn = np.gradient(Pn, axis=0); tn /= np.linalg.norm(tn, axis=1, keepdims=True)      # flat padded webbing, tucked under the cape's arm fold
             nn = Pn - np.array((-.02, 0, 0)); nn[:, 2] = 0; nn /= np.linalg.norm(nn, axis=1, keepdims=True); sd = np.cross(tn, nn)
-            g.grid([[p + n_ * .006 + q * w for w in (-.021, -.018, .018, .021)] for p, n_, q in zip(Pn, nn, sd)], b); g.tube(Pn + nn * .0062 + sd * .017, .0016, M("trim_black"), 4); g.tube(Pn + nn * .0062 - sd * .017, .0016, M("trim_black"), 4)
+            Wb = np.array([[p + n_ * .006 + q * w for w in (-.021, -.018, .018, .021)] for p, n_, q in zip(Pn, nn, sd)])
+            for i in range(2, len(Wb)):                       # and it lies on the film, all of its width, over the shoulder and down: it is not a hoop that comes up through it here and there
+                for j in range(4):
+                    at, n_, _, far = tree.find_nearest(Vector(Wb[i, j]))
+                    if far < .045:
+                        n_ = np.array(n_); Wb[i, j] = np.array(at) + n_ * math.copysign(.0045, n_ @ (np.array(at) - (-.02, 0, 1.20)))
+            for _ in range(2):
+                Wb[1:-1] = .5 * Wb[1:-1] + .25 * (Wb[:-2] + Wb[2:])
+            g.grid(Wb, b)
+            for j in (1, 2):
+                g.tube(Wb[:, j], .0016, M("trim_black"), 4)
     return g
 
 
@@ -662,7 +793,8 @@ def coat(seed, mat, hood_up=False, hair="short", shoes="shoe_dark", trousers="tr
         g.lathe([(.0075, 0), (.0068, .0022), (.0001, .0030)], M("rivet"), 12, Matrix.Translation(Vector(Q[3][3 + k * 5]) + Vector((.001, 0, 0))) @ Ry(90))
     g.hair = [] if not hood_up else None
     if hood_up:
-        hood(g, mt, head(g, 1.490, "short", seed, *look, locks=False), look, seed)
+        from mathutils.bvhtree import BVHTree
+        hood(g, mt, head(g, 1.490, "short", seed, *look, locks=False), look, seed, BVHTree.FromPolygons([me @ Vector(q) for q in V], [tuple(q) for q in F]))
     else:
         head(g, 1.500, hair, seed, *look, strands=g.hair)
     if "shirt" in parts:                                      # what he wears underneath stays 12 mm inside the coat wherever the coat is; it shows at the collar
@@ -840,8 +972,10 @@ STANDS = {
     "dark_pack": dict(feet={-1: (-.015, 0.0), 1: (.115, 0.0)}, lean=-.80, turn=-7.0, drop=.020, stiff=.48, way=(-.040, -.060, -9.0, .034)),
     "olive": dict(feet={-1: (.125, 0.0), 1: (-.020, 0.0)}, lean=.55, turn=8.0, drop=.026, stiff=.62, way=(.046, -.150, 8.0, .022)),
     "black_pack": dict(feet={-1: (.020, 0.0), 1: (-.095, 0.0)}, lean=-.62, turn=6.0, drop=.018, stiff=.42, way=(-.034, -.050, 7.0, .042)),
-    "olive_pack": dict(feet={-1: (.100, 0.0), 1: (-.030, 0.0)}, lean=.72, turn=-5.0, drop=.022, stiff=.55, way=(.038, -.120, -7.0, .030)),
-    "clear_pack": dict(feet={-1: (-.020, 0.0), 1: (.105, 0.0)}, lean=.68, turn=6.0, drop=-.018, stiff=.50, way=(.036, .050, -8.0, .010)),
+    "olive_pack": dict(feet={-1: (.100, 0.0), 1: (-.030, 0.0)}, legs={-1: (.125, 0.0, 0.0, .012, 14.0), 1: (-.030, 0.0, 0.0, .0, 6.0)}, lean=.72, turn=-5.0, drop=.022, stiff=.55, way=(.038, -.120, -7.0, .030)),
+    "clear_pack": dict(feet={-1: (-.020, 0.0), 1: (.105, 0.0)}, legs={-1: (-.020, 0.0, 0.0, -.022, 4.0), 1: (.075, 0.0, 0.0, .030, 26.0)}, lean=.68, turn=6.0, drop=-.018, stiff=.50, way=(.036, .050, -8.0, .010)),
+    # the one between those two at the far stall is nobody's twin: a knee-length cape over the same body as "olive", all his weight on the right leg, the left foot drawn back on its toe, the trunk come round to the pans, a shoulder bag low on the hip
+    "black_sling": dict(cloth="olive", cut=.515, feet={-1: (.020, 0.0), 1: (-.150, .058)}, legs={-1: (.020, 0.0, 0.0, -.020, 9.0), 1: (-.150, .0585, 19.0, .018, 12.0)}, way=(-.052, .150, 13.0, .050)),
     "coat_olive": dict(way=(-.036, .110, 9.0, .026)), "dark": dict(way=(.034, -.110, -8.0, .018)), "navy": dict(way=(.032, -.100, 7.0, .028)),
 }
 
@@ -871,6 +1005,7 @@ def build(coll):
         "olive_pack": figure(7, "pon_olive", "bag_grey", True, "bob", "shoe_dark", "trouser", .30, look=(12, -17, -5), grid=HERO, stand=STANDS["olive_pack"]),
         "dark": coat(10, "canvas_dark", False, "short", "shoe_dark", "trouser_b"),
         "coat_olive": coat(8, "canvas_olive", False, "short", "shoe_white", "trouser", look=(12, 14, 4)),
+        "black_sling": figure(14, "pon_black", None, False, "short", "shoe_white", "trouser_b", .26, look=(13, 15, -5), grid=HERO, stand=STANDS["black_sling"], sling="bag_grey"),
     }
     for i, k in enumerate(F):                                 # (the shoulder of whoever carries a pack drops furthest)
         at_ease(F[k], i + 1, 1.25 if "pack" in k else 1.0, STANDS.get(k, {}).get("way"))
@@ -935,9 +1070,9 @@ def build(coll):
         inst(vm, "VENDOR_" + nm, coll, T(x, y, .0) @ Rz(h))
         hr_ = bpy.data.objects.new(f"VENDOR_{nm}_hair", vhr[nm]); coll.objects.link(hr_); hr_.matrix_world = T(x, y, .0) @ Rz(h)
     fixed("clear", 11.08, 3.08, -80); fixed("dark", 12.18, 3.10, -104)
-    # far stall queue: a hood clear of the menu board, then a hood and an umbrella at the far end of the counter. Shots 01 and 04 look through the gap between them at the hawker's face, his baskets
+    # far stall queue: a hood clear of the menu board, then a bare head turned to the cook and an umbrella at the far end of the counter, three loads at three heights. Shots 01 and 04 look through the gap between them at the hawker's face, his baskets
     # and a pan of fish balls, and through it the stall mirrors in the road
-    fixed("olive_pack", -5.92, 10.80, 66, None, .97); fixed("black_pack", -4.98, 10.76, 112, nudge=(.48, .0)); fixed("clear_pack", -4.02, 10.84, 126, "umb_plaid_b", .98, nudge=(.40, -.01), tilt=(.07, -.09), lift=-.05, grip=GRIP)
+    fixed("olive_pack", -5.92, 10.80, 66, None, .97); fixed("black_sling", -4.98, 10.76, 142, nudge=(.48, .0)); fixed("clear_pack", -4.02, 10.84, 126, "umb_plaid_b", .98, nudge=(.40, -.01), tilt=(.07, -.09), lift=-.05, grip=GRIP)
     fixed("navy", -8.32, 11.02, 38, "umb_black", 1.02, False, (.057, -.047), tilt=(-.02, .09), spin=.5, grip=(.150, .150))      # tipped to the shops, inside the kerb, a flat of its hem to the next canopy; `room` and `spin` leave the dice for the crowd below as they were
     # far-side foot traffic: one file at one pace, so spacing never changes
     x = -30.0
@@ -984,6 +1119,11 @@ def build(coll):
     ks = ("navy", "olive_pack", "clear", "clear_pack", "dark", "coat_olive", "black_pack")
     us = ("umb_black", None, "umb_clear", None, "umb_plaid_b", None, "umb_plaid")
 
+    # five at the dispensary, by number. The dice put five hooded backs in a row there: two of them now talk, face to face, two stand half behind each other, and there are a plaid canopy and a clear one, held out towards the kerb where
+    # the file along the shops passes clear of them. Changed after their places were drawn, so nobody else moves: who, turned to, stepped aside, canopy and how it is held
+    INSTEAD = {57: dict(kind="dark", h=24), 58: dict(h=187, nudge=(.05, -.10)), 59: dict(h=122, nudge=(-.36, .10)),
+               60: dict(h=152, umb="umb_plaid", nudge=(-.10, -.26), tilt=(-.03, -.10), spin=12.0, lift=.02, grip=GRIP), 61: dict(kind="coat_olive", h=216, umb="umb_clear", nudge=(.02, -.18), tilt=(.05, -.07), spin=27.0, grip=(.168, .168))}
+
     def crowd(x, y, h, jx=.5, jy=.35):
         k, u = ks[r.randrange(7)], us[r.randrange(7)]
         for n_ in range(500):
@@ -992,7 +1132,8 @@ def build(coll):
             if n_ == 250:
                 u = None
             if clear(still(px, py), bool(u)):
-                return fixed(k, px, py, h + r.uniform(-14, 14), u, r.uniform(.94, 1.04))
+                q = dict(kind=k, h=h + r.uniform(-14, 14), umb=u, s=r.uniform(.94, 1.04), room=bool(u)) | INSTEAD.get(n[0], {})
+                return fixed(q.pop("kind"), px, py, q.pop("h"), **q)
     for i in range(9):                                       # waiting along the far kerb and at the dispensary
         crowd(1.2 + i * .85, 11.35, r.choice((86, 94, 170, 10)), .4, .30)
     for x, y, h in ((-7.9, 11.3, 60), (-9.0, 11.6, 100), (-10.3, 11.4, 84), (-12.0, 11.6, 95), (-13.6, 11.5, 90)):
@@ -1002,13 +1143,13 @@ def build(coll):
     # (9735 words further on) and the numbering just as the file of 36 who used to stand here left them, so not one of it moves
     dice, r, n_ = r, random.Random(36), n[0]
     for k, x, y, h, u in (
-            ("coat_olive", -2.40, 15.64, 278, None), ("black_pack", -2.27, 16.80, 264, "umb_plaid_b"), ("olive_pack", -2.24, 18.08, 262, "umb_plaid_b"),      # left wall
+            ("coat_olive", -2.40, 15.64, 278, None), ("black_pack", -2.27, 16.80, 264, "umb_plaid_b"), ("olive", -2.24, 18.08, 262, "umb_plaid_b"),      # left wall
             ("clear", -1.58, 22.45, 318, None), ("olive_pack", -1.22, 23.40, 262, "umb_plaid"),
             ("clear_pack", -1.95, 27.40, 273, None),
             ("navy", -2.20, 30.95, 250, None), ("black_pack", -1.75, 32.00, 285, "umb_plaid_b"),
             ("coat_olive", -2.10, 36.30, 283, None), ("navy", -1.55, 37.20, 230, None),
             ("olive_pack", -1.90, 41.00, 283, None),
-            ("clear_pack", -.33, 14.90, 98, "umb_clear"), ("clear_pack", -.20, 16.02, 101, None),      # right wall
+            ("clear_pack", -.33, 14.90, 66, "umb_clear"), ("dark", -.20, 16.02, 214, None),      # right wall: she looks up the street, he in under her canopy at her
             ("navy", -.30, 19.40, 86, "umb_clear"), ("clear", -.22, 20.45, 205, None),
             ("olive_pack", -.55, 24.90, 99, "umb_clear"),
             ("dark", -.50, 28.60, 79, "umb_plaid"), ("black_pack", -.95, 29.65, 40, None),

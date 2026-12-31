@@ -332,9 +332,10 @@ function App({ archive, latest }) {
                 {current.checks && (
                   <div className="stats">
                     <span>Sealed at {current.checks.revision}</span>
-                    <span>Blind A/B {current.checks.blind} (wins, ties, losses)</span>
+                    <span>Blind A/B {current.checks.blind} ({current.checks.order})</span>
                     <span>Audit {current.checks.audit}</span>
                     <span>Executable owner locks {current.checks.locks}</span>
+                    {current.checks.details?.map((detail) => <span key={detail}>{detail}</span>)}
                   </div>
                 )}
                 {row?.stats && (
