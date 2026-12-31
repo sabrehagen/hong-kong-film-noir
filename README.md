@@ -2,17 +2,17 @@
 
 A 60-second first-person film of a rainy night in Mong Kok, built entirely from Python scripts and rendered in Blender Cycles. There is no camera footage, no AI video model, and nothing was edited by hand in the Blender interface.
 
-<img src="docs/rounds/opus-r23/f0540_dev.jpg" alt="A red taxi passes the glowing seafood sign on a rain-soaked street in Mong Kok." width="880">
+<img src="docs/rounds/opus-r24/f0540_dev.jpg" alt="A red taxi passes the glowing seafood sign on a rain-soaked street in Mong Kok." width="880">
 
-<sub>Frame 540 of 1,800 from the latest round (R23), looking out from the doorway of apartment 408.</sub>
+<sub>Frame 540 of 1,800 from the latest round (R24), looking out from the doorway of apartment 408.</sub>
 
 A private detective gets up from his armchair in an old Kowloon flat, walks down the hall and opens the door onto a wet neon street full of red taxis, hawker stalls and umbrellas. He looks down at his boots, up at the signs, and goes back inside. It is one unbroken shot through his eyes.
 
-The project tests how far AI models can improve a 3D scene together. One writes the code and three others judge the renders. Their findings become the brief for the next round. There have been 24 rounds so far, R0 to R23.
+The project tests how far AI models can improve a 3D scene together. One writes the code and three others judge the renders. Their findings become the brief for the next round. There have been 25 rounds so far, R0 to R24.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/scorecard_r23-dark.png">
-  <img src="docs/diagrams/scorecard_r23-light.png" alt="R23 scored 9.24 for visual realism and 9.66 for technical quality. All ten shots improved." width="840">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/scorecard_r24-dark.png">
+  <img src="docs/diagrams/scorecard_r24-light.png" alt="R24 scored 9.30 for visual realism and 9.62 for technical quality. All ten shots improved." width="840">
 </picture>
 
 **Jump to:** [Watch it](#watch-it) · [What it is](#what-it-is) · [How it got better](#how-it-got-better) · [How it works](#how-it-works) · [How a round is judged](#how-a-round-is-judged) · [Run it yourself](#run-it-yourself) · [Start your own project](#start-your-own-project) · [More detail](#more-detail)
@@ -81,14 +81,14 @@ Every round is scored out of 10 on two things: how real the frames look, and how
 
 The dips in the chart came when the judging got stricter. From R4, the judges looked at each shot at full size. After R8, the same three model families [scored the same build again](#cheaper-judges-were-too-kind) at higher reasoning settings.
 
-| R23 judges (all XHigh) | Visual | Technical |
-| :--- | :---: | :---: |
-| GPT-6.3-Astra | 9.39 | 9.56 |
-| Claude Opus 5.6 | 8.89 | 9.52 |
-| Gemini Neon | 9.42 | 9.90 |
-| **Panel average** | **9.24 (+0.07)** | **9.66** |
+| R24 judges (all XHigh) | Visual | Technical | Blind A/B (wins–losses–ties) |
+| :--- | :---: | :---: | :---: |
+| GPT-6.3-Astra | 9.45 | 9.52 | 9–1–0 |
+| Claude Opus 5.6 | 8.96 | 9.47 | 9–1–0 |
+| Gemini Neon | 9.50 | 9.88 | 6–4–0 |
+| **Panel** | **9.30 (+0.07)** | **9.62** | **24–6–0** |
 
-[Compare all ten shots with R22](docs/prs/pr_61_opus_r23.md) and see how each judge scored them.
+[Compare all ten shots with R23](docs/prs/pr_63_opus_r24.md) and see how each judge scored them.
 
 ## How it works
 
