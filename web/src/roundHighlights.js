@@ -100,6 +100,10 @@ const highlights = {
     '2026-12-31T11:18+11:00', '2026-12-31T18:53+11:00',
     'It took 28 pieces of green glass to spell out the restaurant name. In the hall, you could see the bulb through the fluted shade.', 'estimated',
   ],
+  24: [
+    '2026-12-31T20:54+11:00', '2027-01-01T04:30+11:00',
+    'Follow the green tubes around Golden Dragon. A loop dips behind itself at every corner. All three judges chose the new border in a separate test.', 'estimated',
+  ],
 }
 
 const clock = new Intl.DateTimeFormat('en-GB', {

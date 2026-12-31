@@ -12,7 +12,7 @@ export const frames = [540, 744, 906, 1060, 1150, 1260, 78, 355, 420, 470]
 const home = ['i01_living', 'i02_kitchenette', 'i03_hallway', 'i04_threshold']
 const frameName = (f) => 'f' + String(f).padStart(4, '0')
 
-// Both series use 16 px margins and 10 px column gutters. The new plates
+// All series use 16 px margins and 10 px column gutters. The new plates
 // put a caption above each row and move the reference to the right.
 const spotlights = {
   22: {
@@ -33,6 +33,16 @@ const spotlights = {
       ['r23_taxi_cpillar_roof', 'Rear pillar, taxi paint and bonnet', 640, [264, 225, 305]],
       ['r23_shot02_canvas_gutter', 'Canvas, grate and gutter', 640, [274, 360, 240]],
       ['r23_i03_sconce_i01_chair', 'Wall lamp, door, table and chair', 530, [248, 457, 173, 501]],
+    ],
+  },
+  24: {
+    order: 'Round 23, Round 24, Reference',
+    top: 142, gap: 30,
+    plates: [
+      ['r24_golden_dragon_neon', 'Golden Dragon, lettering and pawnshop · corner reference from Street Panorama', 560, [264, 317, 282, 287, 287]],
+      ['r24_taxi_gutter_steam', 'Roof gutter, driver, wheel and food stall', 640, [183, 366, 240, 360]],
+      ['r24_shot06_wet_forecourt', 'Forecourt, lamp, sill, trousers and drain', 640, [192, 320, 320, 231, 284]],
+      ['r24_interior_sconce_chair_pot', 'Wall lamp, stand, chair, table lamp, pots and floor · no matching pot in the reference', 520, [244, 295, 335, 312, 289, 186]],
     ],
   },
 }

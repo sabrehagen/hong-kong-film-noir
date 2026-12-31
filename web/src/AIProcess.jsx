@@ -391,6 +391,48 @@ export default function AIProcess({ archive, find, enlarge, read, explore, sign 
           Follow the glass tests <ArrowUpRight size={15} />
         </button>
       </Exchange>
+      <Exchange
+        number={11}
+        when="31 Dec · 06:55–10:30"
+        title="A vote on four corners"
+        quote="In the next round, can you have the golden dragon sign's green neon lights remodeled to match this reference from the gold hero image? If the judges unanimously vote it better than incorporate it into the scene."
+        views={[
+          ['The test', archive.studies.dragon.find((s) => s.full.endsWith('dragon-lens.webp')), 'The old rounded border on the left and square loops on the right.'],
+          ['Reference', gold[3], 'The corner detail came from the view across the street. Look high on the right.'],
+          ['Round 24', frame(24, 4), 'Follow the green border above the taxi on the left.'],
+        ]}
+        enlarge={enlarge}
+      >
+        <p>
+          The team showed the same two designs to three judges. One saw them in reverse
+          order. All three picked the square corners, even at street scale. One judge
+          noticed the upper bend came close to 家 in the enlargement.
+        </p>
+        <button className="process-link" onClick={() => quest('dragon')}>
+          Inspect the four corners <ArrowUpRight size={15} />
+        </button>
+      </Exchange>
+      <Exchange
+        number={12}
+        when="31 Dec · 15:46"
+        title="When the filmmaker disagreed"
+        quote="The chinese drop shadow work in the last round was a regression to my human eye. R22 was better."
+        views={[
+          ['Three shadows', archive.studies.shadow.find((s) => s.full.endsWith('neon-throw.webp')), 'Rounds 22, 23 and 24 from left to right. Look under 家.'],
+          ['Round 22', frame(22, 2), 'The filmmaker preferred the natural shadow on the wet board.'],
+          ['Round 24', frame(24, 2), 'The shorter shadow now has a hard edge.'],
+        ]}
+        enlarge={enlarge}
+      >
+        <p>
+          The whole view won all three votes. One voter still found the shadow heavy.
+          The filmmaker wanted to go back two rounds and try just a little less distance
+          between the light and its shadow. That request belongs to Round 25.
+        </p>
+        <button className="process-link" onClick={() => quest('shadow')}>
+          Compare the three shadows <ArrowUpRight size={15} />
+        </button>
+      </Exchange>
       <StarterBrief heading={brief} />
     </article>
   )

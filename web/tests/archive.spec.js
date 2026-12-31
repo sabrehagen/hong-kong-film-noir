@@ -202,7 +202,7 @@ test('all archive links resolve to files and the ten shots stay aligned', async 
   expect(data.refs).toHaveLength(10)
   const ids = data.rounds.map((r) => r.r)
   expect(ids).toEqual([...new Set(ids)].sort((a, b) => a - b))
-  for (const r of [20, 21, 22, 23]) {
+  for (const r of [20, 21, 22, 23, 24]) {
     const row = data.rounds.find((row) => row.r === r)
     expect(row.shots.every((s) => s.source === 'Production still')).toBeTruthy()
     expect(row.shots.map((s) => s.frame)).toEqual([540, 744, 906, 1060, 1150, 1260, 78, 355, 420, 470])
@@ -720,7 +720,7 @@ test('AI Process connects the opening prompts, reference sheets and review round
   await choose(page, 'Read the original prompts')
   await expect(page).toHaveURL(/page=AI\+Process/)
   await expect(page.locator('h1')).toHaveText('AI Process')
-  await expect(page.locator('.exchange blockquote')).toHaveCount(10)
+  await expect(page.locator('.exchange blockquote')).toHaveCount(12)
   await page.getByText('The opening prompt', { exact: true }).click()
   await expect(page.locator('details[open]')).toContainText('until the input reference images are a 9/10')
   await page.locator('summary').last().click()
@@ -751,7 +751,7 @@ test('AI Process works on a phone, including every image and the reusable brief'
   await expect(button(page, 'AI Process')).toBeInViewport({ ratio: 1 })
   await choose(page, 'AI Process')
   await page.reload()
-  await expect(page.locator('.exchange figure')).toHaveCount(10)
+  await expect(page.locator('.exchange figure')).toHaveCount(12)
   for (const figure of await page.locator('.exchange figure').all()) {
     for (const view of await figure.locator('.process-views button').all()) {
       await view.click()
@@ -780,9 +780,14 @@ for (const [roundNumber, plates, topOffset, rowGap] of [
     ['hero_neon', 560, [282, 299, 300]], ['taxi_cpillar_roof', 640, [264, 225, 305]],
     ['shot02_canvas_gutter', 640, [274, 360, 240]], ['i03_sconce_i01_chair', 530, [248, 457, 173, 501]],
   ], 142, 30],
+  [24, [
+    ['golden_dragon_neon', 560, [264, 317, 282, 287, 287]], ['taxi_gutter_steam', 640, [183, 366, 240, 360]],
+    ['shot06_wet_forecourt', 640, [192, 320, 320, 231, 284]],
+    ['interior_sconce_chair_pot', 520, [244, 295, 335, 312, 289, 186]],
+  ], 142, 30],
 ]) {
   test('Round ' + roundNumber + ' joins the original comparison panels without gutters or lost pixels', async () => {
-    const prefix = roundNumber === 23 ? 'r23_' : ''
+    const prefix = roundNumber >= 23 ? 'r' + roundNumber + '_' : ''
     for (const [id, width, heights] of plates) {
       const original = 'docs/rounds/opus-r' + roundNumber + '/spotlight_' + prefix + id + '.jpg'
       const joined = 'web/dist/media/r' + roundNumber + '-' + id + '.webp'
@@ -807,6 +812,7 @@ for (const [roundNumber, plates, topOffset, rowGap] of [
   test('Round ' + roundNumber + ' opens the sealed comparisons and preserves the earlier motion proof', async ({ page, request }) => {
     const data = await (await request.get('/media/archive.json')).json()
     const round = data.rounds.find((row) => row.r === roundNumber)
+    expect(chapters[24]).toMatchObject({ visual: 9.30, technical: 9.62, date: '2027-01-01', shot: 4 })
     expect(chapters[23]).toMatchObject({ visual: 9.24, technical: 9.66, date: '2026-12-31', shot: 2 })
     expect(chapters[22]).toMatchObject({ visual: 9.16, technical: 9.66, day: 31, shot: 2 })
     const names = [
@@ -833,9 +839,11 @@ for (const [roundNumber, plates, topOffset, rowGap] of [
       'Camera views',
       'Related Side Quests',
     ])
-    const facts = roundNumber === 22
-      ? ['9.16', '9.66', '1bca7ce', '29–0–1 (wins, ties, losses)', '102/102', '8/8']
-      : ['9.24', '9.66', 'ce02037', '28–2–0 (wins, losses, ties)', '101/101', '8/8', '24/24', '33/33', '164 verdicts']
+    const facts = {
+      22: ['9.16', '9.66', '1bca7ce', '29–0–1 (wins, ties, losses)', '102/102', '8/8'],
+      23: ['9.24', '9.66', 'ce02037', '28–2–0 (wins, losses, ties)', '101/101', '8/8', '24/24', '33/33', '164 verdicts'],
+      24: ['9.30', '9.62', 'f8e6f61', '23336be', '24–6–0 (wins, losses, ties)', '101/101', '8/8', '24/24', '33/33', '152 verdicts', '22 further observations'],
+    }[roundNumber]
     for (const phrase of facts)
       await expect(page.locator('.feature')).toContainText(phrase)
     const comparisons = round.extras.filter((item) => item.title.includes('from left to right'))
@@ -850,7 +858,7 @@ for (const [roundNumber, plates, topOffset, rowGap] of [
     await expect(page.getByLabel('Version A')).toHaveValue(String(roundNumber - 1))
     await expect(page.getByLabel('Version B')).toHaveValue(String(roundNumber))
     await expect(page.locator('.side1.layer img')).toHaveAttribute('src', './media/r' + roundNumber + '-2.jpg')
-    const related = roundNumber === 22 ? 'shadow' : 'english'
+    const related = { 22: 'shadow', 23: 'english', 24: 'pawn' }[roundNumber]
     await page.locator('.quick .quest-card.' + related).click()
     await expect(page.locator('h1')).toHaveText(quests.find((q) => q.id === related).title)
   })
@@ -951,7 +959,7 @@ test('Round 23 studies preserve the working tests, original links and cover deta
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   }
   expect(studies.english.find((s) => s.cover).coverThumb).toMatch(/glass-macro-cover.webp$/)
-  expect(studies.pillar.find((s) => s.cover).coverThumb).toMatch(/pillar-side-cover.webp$/)
+  expect(studies.pillar.find((s) => s.cover).coverThumb).toMatch(/pillar-check-cover.webp$/)
   await page.goto('/?page=AI+Process')
   const entry = page.getByRole('region', { name: 'Reading the green line' })
   await expect(entry.locator('blockquote')).toContainText('1 bulb or 2 bulb')
@@ -1016,4 +1024,87 @@ test('Round 23 Timeline opens the same neon still in the gallery and Compare', a
   await expect(page.getByLabel('Version A')).toHaveValue('22')
   await expect(page.getByLabel('Version B')).toHaveValue('23')
   await expect(page.locator('.side1.layer img')).toHaveAttribute('src', './media/r23-2.jpg')
+})
+
+test('Round 24 studies show the trials, full-size originals and outstanding decisions', async ({ page, request }) => {
+  test.setTimeout(90000)
+  const { studies } = await (await request.get('/media/archive.json')).json()
+  const subjects = {
+    dragon: '4 mm', pawn: 'crimson', breaks: '56%', bootrain: '1,000', reflection: 'Black blades',
+    capes: 'hoods', pots: '96 segments', brass: 'polish', wear: 'too smooth', forecourt: 'white flecks',
+    shadow: 'Round 25', pillar: 'Round 25', road: 'yellow and black', door: 'streaks',
+  }
+  for (const [id, phrase] of Object.entries(subjects)) {
+    const quest = quests.find((q) => q.id === id)
+    expect(quest.rounds).toContain(24)
+    if (id === 'capes') await page.setViewportSize({ width: 320, height: 740 })
+    await page.goto('/?page=Side+Quests&quest=' + id)
+    await page.reload()
+    await expect(page.locator('h1')).toHaveText(quest.title)
+    await expect(page.locator('article > p').first()).toContainText(phrase)
+    for (const study of studies[id]) {
+      await choose(page.locator('.study-strip'), study.title)
+      await expect(page.locator('figcaption p').first()).toHaveText(study.caption)
+      await expect(page.locator('figcaption a')).toHaveAttribute('href', './media/' + study.full)
+      await page.locator('.study-image img').evaluate((image) => image.decode())
+    }
+    const last = studies[id].at(-1)
+    await choose(page, 'Enlarge ' + last.title)
+    await choose(page, 'Toggle original size')
+    await expect(page.locator('dialog img')).toHaveAttribute('src', './media/' + last.full)
+    await choose(page, 'Close')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  }
+})
+
+test('the two Round 24 sign decisions open their own evidence', async ({ page }) => {
+  for (const [name, quote, shot, action, id] of [
+    ['A vote on four corners', 'unanimously', 4, 'Inspect the four corners', 'dragon'],
+    ['When the filmmaker disagreed', 'R22 was better', 2, 'Compare the three shadows', 'shadow'],
+  ]) {
+    await page.goto('/?page=AI+Process')
+    const entry = page.getByRole('region', { name })
+    await expect(entry.locator('blockquote')).toContainText(quote)
+    await choose(entry, 'Round 24')
+    await expect(entry.locator('img')).toHaveAttribute('src', './media/r24-' + shot + '.jpg')
+    await choose(entry, action)
+    await expect(page).toHaveURL(new RegExp('quest=' + id + '$'))
+  }
+})
+
+test('Round 24 glossary and taxonomy keep the speaker, craft and project detail together', async ({ page }) => {
+  await page.goto('/?page=Glossary')
+  const search = page.getByRole('searchbox')
+  for (const [query, term] of [
+    ['flat plane heavy cotton', 'Canvas'], ['yellow black handrail', 'Guardrail'],
+    ['welded seams', 'Welded seam'], ['brake dust', 'Brake dust'], ['louvred lamp', 'Louvres'],
+    ['knop turned brass', 'Knop'], ['constant power', 'Equal-power crossfade'],
+    ['IDR', 'IDR frame'], ['mux', 'Multiplexing'], ['glazing putty', 'Glazing putty'],
+    ['回紋', 'Huiwen 回紋'], ['huiwen', 'Huiwen 回紋'],
+  ]) {
+    await search.fill(query)
+    await expect(page.locator('dt').first()).toHaveText(term)
+    await expect(button(page, 'View message for ' + term)).toBeVisible()
+  }
+  await choose(page, 'View message for Huiwen 回紋')
+  await page.reload()
+  await expect(page.locator('dialog small')).toHaveText('Golden Dragon border')
+  await expect(page.locator('.message-byline')).toHaveText('Design brief · 31 Dec 2026 · Message #0')
+  await expect(page.locator('dialog mark')).toHaveText('Huiwen key-pattern')
+  await choose(page, 'Close')
+  await expect(search).toHaveValue('huiwen')
+  await choose(page, 'Explore Huiwen 回紋 in Taxonomy')
+  await expect(page.locator('.tax-path')).toContainText('Decorative motifs')
+  await page.locator('.tax-also button').filter({ hasText: 'Symbols & emblems' }).click()
+  await expect(page.locator('.tax-entry > p')).toHaveText(entries.get('Huiwen 回紋').definition)
+  await page.getByRole('link', { name: /^Double tube / }).click()
+  await expect(page.locator('#tax-name')).toHaveText('Double tube')
+  await page.setViewportSize({ width: 320, height: 720 })
+  await page.goto('/?page=Glossary&q=clay+pot&example=Clay+pot')
+  await expect(page.locator('dialog blockquote')).toContainText('black teapot')
+  await expect(page.locator('.message-byline')).toHaveText('User · 31 Dec 2026 · Message #10035')
+  await expect(page.locator('dialog mark')).toHaveCount(0)
+  await expect(page.locator('dialog a')).toHaveAttribute('href', /f8e6f61.*interior.py#L392/)
+  await choose(page, 'Close')
+  await expect(page.locator('dt').first()).toHaveText('Clay pot')
 })

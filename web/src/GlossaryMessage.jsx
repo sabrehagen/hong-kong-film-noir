@@ -39,6 +39,18 @@ const round23Notes = {
   Ogee: 'modules/home.py#L450-L460',
   Midrib: 'modules/interior.py#L433-L453',
 }
+const round24Notes = {
+  'Clay pot': 'modules/interior.py#L392-L394',
+  'Huiwen 回紋': 'core/kit.py#L72-L116',
+  'Trouser break': 'modules/body.py#L288-L307',
+  'Welded seam': 'modules/people.py#L552-L569',
+  Knop: 'modules/interior.py#L406-L421',
+  'Surface of revolution': 'modules/interior.py#L406-L421',
+  'Constrained Delaunay triangulation': 'modules/body.py#L288-L307',
+  Planishing: 'core/mats.py#L1329-L1337',
+  'Brake dust': 'core/mats.py#L1710-L1719',
+  Louvres: 'modules/stalls.py#L463-L468',
+}
 const build = 'https://github.com/sabrehagen/hong-kong-film-noir/blob/'
 const date = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' })
 
@@ -57,8 +69,10 @@ function Passage({ text, phrase }) {
 export default function GlossaryMessage({ term }) {
   const { message, excerpt, phrase } = sources.get(term)
   const others = message.excerpts.filter((item) => item !== excerpt)
-  const note = round23Notes[term] ?? round22Notes[term] ?? projectNotes[term]
-  const revision = round23Notes[term] ? 'ce02037' : round22Notes[term] ? '1bca7ce' : '52b70a1'
+  const note = round24Notes[term] ?? round23Notes[term] ?? round22Notes[term] ?? projectNotes[term]
+  const revision = round24Notes[term] ? 'f8e6f61'
+    : round23Notes[term] ? 'ce02037'
+    : round22Notes[term] ? '1bca7ce' : '52b70a1'
   return (
     <div className="glossary-message">
       <small>{message.source ?? 'Production conversation'}</small>
