@@ -220,6 +220,8 @@ def scooter(fairing="car_dark", leans=-1):
 PLATES = {"KF3627": "kf", "LD7281": "ld", "TX3": "jn", "TX4": "gt", "TX5": "hl", "TX7": "ev", "MINIBUS": "mk", "DECKER": "jf",
           "SCOOTER_0": "vb", "SCOOTER_1": "tr", "SCOOTER_2": "wb", "SCOOTER_3": "ud", "SCOOTER_4": "rc"}
 SCOOTERS = ((5.82, 3.77, 0, 1), (7.0, 11.28, 0, 3), (-1.15, 11.30, 0, 6), (20.5, 3.6, 0, 6), (39.5, 11.3, 0, -4))      # the last stands well down the street: the kerb before the Golden Dragon belongs to the queue (modules/people.py)
+STANDS = {2: (.48, 10.98, 0, -4)}                             # where one of them really stands. The third was left across the mouth of the alley, before the only lit wet ground one sees from the door of #408 (f0470): it has been pushed along to the kerb of the
+# dispensary, a hand from the traffic and a hand from the man in dark (x 1.04). Its old slot above stays reserved while the crowd is drawn, so nobody in it moves
 
 
 def knots(v, tol):
@@ -414,6 +416,6 @@ def build(coll):
             for ax, y in four:
                 turn(child(wh, f"FARCAR_{nm}_{i:02d}_wheel{'F' if ax > 0 else 'R'}{'L' if y > 0 else 'R'}", o, T(ax, y, WH)), who, ax, y)
     sc, sv = scooter(), scooter("scooter_silver", 1)
-    for i, (x, y, z, h) in enumerate(SCOOTERS):
+    for i, (x, y, z, h) in enumerate(STANDS.get(i, q) for i, q in enumerate(SCOOTERS)):
         o = inst(sc if i else sv, f"SCOOTER_{i}", coll, T(x, y, z) @ Rz(h) @ Rx(-5 if i == 0 else 4))
         child(pl[PLATES[f"SCOOTER_{i}"], "r"], f"SCOOTER_{i}_plateR", o, frame(Vector((-.842, 0, .545)), Vector((0, -1, 0)), Vector((0, 0, 1)), Vector((-1, 0, 0))))

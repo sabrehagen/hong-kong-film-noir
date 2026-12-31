@@ -22,8 +22,57 @@ def wall(g, a, b, z0, z1, mat, seed):
     g.quad((*a, z0), (*b, z0), (*b, z1), (*a, z1), M(mat), ((u, v + z0), (u + L, v + z0), (u + L, v + z1), (u, v + z1)))
 
 
-def block(g, x0, y0, x1, y1, h, mat, seed, z0=0.0, faces="snwe"):
-    """Four-sided volume with roof, parapet, water tanks and aerials."""
+CELLS = {"lod_tower": (2.35, 2.95, .34, .32), "lod_tower_b": (1.75, 2.95, .34, .32)}      # core/mats.py: how wide and high one window's piece of the facade is, and what part of it is glass
+
+
+def casements(g, x0, x1, y, z0, h, mat, seed):
+    """The south face of a tower one looks straight at, up the lane: what the facade shader paints as lit squares gets a sill and a hood, a transom, and in two flats of three a blind let down some way or a curtain half drawn, so that no two
+    of them are lit alike. Bars and blinds stand before the wall, on the very windows the shader draws (its cells, from the wall's own UV)."""
+    cw, ch, ww, wh = CELLS[mat]; r = random.Random(seed * 7 + 5); rd, bl = M("render_dark"), M("cage_far")
+    u0, v0 = (seed % 61) * 128.0, (seed // 61 % 7) * 256.0
+    w, k = ww * cw, wh * ch
+    for i in range(math.ceil(u0 / cw - .5 + w / cw / 2), int((u0 + x1 - x0) / cw - .5 - w / cw / 2) + 1):
+        for j in range(math.ceil((v0 + z0) / ch), int((v0 + h) / ch - 1) + 1):
+            x, z, q = x0 + (i + .5) * cw - u0, (j + .56) * ch - v0, r.random()
+            g.box((x, y - .11, z - k / 2 - .06), (w + .34, .22, .09), rd); g.box((x, y - .15, z + k / 2 + .07), (w + .42, .30, .07), rd)
+            g.box((x, y - .03, z + k * r.uniform(.12, .22)), (w, .05, .055), bl); g.box((x + w * r.choice((-1, 1)) / 6, y - .03, z), (.050, .05, k), bl)
+            if q < .42:                                       # a blind, let down this far, one corner lower than the other
+                d, t = k * r.uniform(.18, .62), r.uniform(-.05, .05)
+                g.quad((x - w / 2, y - .015, z + k / 2 - d - t), (x + w / 2, y - .015, z + k / 2 - d + t), (x + w / 2, y - .015, z + k / 2), (x - w / 2, y - .015, z + k / 2), bl)
+            elif q < .66:                                     # or a curtain across one side of it
+                a = r.choice((-1, 1)); d = w * r.uniform(.22, .52)
+                xa, xb = sorted((x + a * w / 2, x + a * (w / 2 - d))); g.quad((xa, y - .015, z - k / 2), (xb, y - .015, z - k / 2), (xb, y - .015, z + k / 2), (xa, y - .015, z + k / 2), bl)
+
+
+def bay(g, x, y, z, w, h, r, lit):
+    """A window bay of the slab at the end of the lane: a frame that stands out of the wall round two or three casements with a fanlight over them, and behind each its own bit of somebody's evening. `lit`: for every casement (which cloth of the
+    curtain picture, how far the blind is down 0..1 or None for a dark one). Returns the light it gives, m2 of picture at full white."""
+    rd, fr = M("render_dark"), M("cage_far"); n, glow = len(lit), 0.0
+    tone = lambda c: ((c % 4) / 4, 1 - (c // 4 + 1) / 4)      # sixteen cloths, from the top left
+    BR = (70, 78, 86, 91, 105, 85, 109, 120, 49, 113, 95, 68, 72, 89, 74, 119)
+    for cx, cz, sx, sz, d in ((x - w / 2 - .06, z + h / 2, .12, h + .24, .34), (x + w / 2 + .06, z + h / 2, .12, h + .24, .34), (x, z + h + .07, w + .30, .14, .46), (x, z - .06, w + .36, .12, .42)):
+        g.box((cx, y - d / 2, cz), (sx, d, sz), rd)
+    top = z + h * .74
+    for i, q in enumerate(lit):
+        xa, xb = x - w / 2 + w * i / n, x - w / 2 + w * (i + 1) / n
+        g.box((xb if i < n - 1 else xa, y - .06, z + h / 2), (.075, .10, h), fr)
+        if q is None:
+            continue
+        c, down = q; u, v = tone(c); dim = r.choice((8, 11, 0, 12))
+        for z0, z1, cl, v0, v1 in ((z, z + (top - z) * (1 - down), c, 0, .19), (z + (top - z) * (1 - down), top, dim, .02, .14), (top, z + h, c if down < .5 else dim, .19, .24)):
+            if z1 - z0 < .03:
+                continue
+            u, v = tone(cl); e = r.uniform(-.05, .05) if cl == dim and down else 0
+            g.quad((xa, y - .02 - .03 * (cl == dim), z0 + e), (xb, y - .02 - .03 * (cl == dim), z0 - e), (xb, y - .02, z1), (xa, y - .02, z1), M("win_dim"), ((u + .01, v + v0), (u + .20, v + v0), (u + .20, v + v1), (u + .01, v + v1)))
+            glow += (xb - xa) * (z1 - z0) * BR[cl] / 255
+    g.box((x, y - .06, top), (w, .10, .075), fr)
+    return glow
+
+
+def block(g, x0, y0, x1, y1, h, mat, seed, z0=0.0, faces="snwe", near=False):
+    """Four-sided volume with roof, parapet, water tanks and aerials. `near`: its south face is looked at through the slot of the lane (casements)."""
+    if near:
+        casements(g, x0, x1, y0, z0, h, mat, seed * 5)
     F = {"s": ((x0, y0), (x1, y0)), "n": ((x1, y1), (x0, y1)), "w": ((x0, y1), (x0, y0)), "e": ((x1, y0), (x1, y1))}
     for i, k in enumerate(faces):
         wall(g, *F[k], z0, h, mat, seed * 5 + i)
@@ -46,11 +95,11 @@ def block(g, x0, y0, x1, y1, h, mat, seed, z0=0.0, faces="snwe"):
             g.cyl((a - .7 + .1 * q, b, h + k - .3 - .45 * q), (a + .7 - .1 * q, b, h + k - .3 - .45 * q), .03, M("steel_dark"), 4)
 
 
-def tower(g, r, x, y, w, d, h, mat, seed):
+def tower(g, r, x, y, w, d, h, mat, seed, near=False):
     """High-rise with setbacks and full-height re-entrant bays."""
-    block(g, x, y, x + w, y + d, h * r.uniform(.72, .92), mat, seed)
+    block(g, x, y, x + w, y + d, h * r.uniform(.72, .92), mat, seed, near=near)
     k = r.uniform(.10, .22)
-    block(g, x + w * k, y + d * k, x + w * (1 - k), y + d * (1 - k), h, mat, seed + 300)
+    block(g, x + w * k, y + d * k, x + w * (1 - k), y + d * (1 - k), h, mat, seed + 300, near=near)
     n = max(2, int(w / 4.5))
     for i in range(n + 1):                                    # fins between the bays, on the two faces that matter
         for yy in (y - .35, y + d + .35):
@@ -225,12 +274,17 @@ def skyline(coll):
                     seed += 1
             x += w + r.uniform(2, 9 + 6 * t)
     for x, y, w, h in ((-10.5, 142, 9, 118), (-1.2, 176, 12, 176), (-14, 236, 14, 168), (3.4, 128, 10, 92)):      # seen through the lane's own slot
-        tower(g, r, x, y, w, w, h, r.choice(("lod_tower", "lod_tower_b")), seed); seed += 1
+        tower(g, r, x, y, w, w, h, r.choice(("lod_tower", "lod_tower_b")), seed, near=True); seed += 1
     q = random.Random(1999)                                   # between them, in front of the palest: a dark tenement slab with next to nobody up. Without it a quarter of the slot reads as open, glowing sky in Shot 04
     block(g, -3.5, 153, 8.0, 161, 78, "render_dark", 1999, faces="swe")
-    for a, b in q.sample([(i, j) for i in range(6) for j in range(8, 25)], 11):
-        xx, zz, u, v = -2.9 + a * 1.9, b * 3.05 + .9, q.randrange(4) / 4, q.randrange(4) / 4
-        g.quad((xx, 152.94, zz), (xx + 1.1, 152.94, zz), (xx + 1.1, 152.94, zz + 1.3), (xx, 152.94, zz + 1.3), M("win_dim"), ((u, v), (u + .25, v), (u + .25, v + .25), (u, v + .25)))
+    # eleven flats are up, where eleven bare squares used to hang in the dark: bays of two or three casements behind their bars, some of them neighbours, hardly any lit from edge to edge. All together they give the light the squares gave
+    UP = {(1, 12): ((9, .0), (9, .42)), (1, 16): ((6, .45), None), (2, 19): ((5, .0), (5, .0), None), (0, 22): ((3, .15), (12, .30)), (3, 20): ((13, .10), (13, .55)), (1, 23): ((1, .0), (12, .0)), (4, 16): (None, (6, .35)), (4, 19): ((11, .3), (14, .0)),
+          (4, 12): ((7, .5), None), (1, 9): ((10, .15), None), (5, 15): ((9, .35), None)}
+    glow = 0.0
+    for (a, b), lit in UP.items():
+        w = (1.34, 1.62)[len(lit) > 2] + q.uniform(-.06, .06)
+        glow += bay(g, -2.9 + a * 1.9 + .55, 153.0, b * 3.05 + .85, w, 1.42 + q.uniform(-.08, .10), q, lit)
+    print(f"[distance] slab: {len(UP)} bays give {glow:.2f} m2 of picture (the eleven squares gave 4.88)")
     for i in range(16):                                       # and straight ahead, over the junction
         w = r.uniform(18, 30)
         tower(g, r, r.uniform(XE + 52, XE + 165), -95 + i * 13, w, w, r.uniform(90, 180), r.choice(("lod_tower", "lod_tower_b")), seed); seed += 1

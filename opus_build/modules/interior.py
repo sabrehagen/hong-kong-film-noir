@@ -529,22 +529,50 @@ def pot(g, x, y, z, r, h):
     g.lathe([(.0001, 0), (r * .66, 0), (r * .70, h * .08), (r * .94, h * .55), (r * .98, h * .86), (r * 1.10, h * .90), (r * 1.10, h), (r * .96, h), (r * .94, h * .84), (.0001, h * .82)], M("porcelain"), 40, T(x, y, z))
 
 
-def twigs(g, x, y, z, seed, n=9, L=.34, wide=1.0):
+def spray(g, x, y, z, seed, stems=10, L=.250, spread=.215):
+    """Winter plum in a narrow neck: a few crooked stems that fan out and fork, thinner at every fork, with buds sitting singly on the wood and here and there one that has opened. The wood and the air between
+    them are what one sees across a room; the flowers are points on it, and the further out the smaller."""
     r = random.Random(seed)
-    for i in range(n):
-        a, b = r.uniform(0, 6.283), r.uniform(.15, .62) * wide
-        P = [(x + math.cos(a) * b * L * t + r.uniform(-.008, .008), y + math.sin(a) * b * L * t + r.uniform(-.008, .008), z + L * t * r.uniform(.94, 1.06)) for t in np.linspace(0, 1, 7)]
-        g.tube(P, .0016, M("twig"), 4)
-        for p in P[2:]:
-            for _ in range(3):
-                k = r.uniform(.0028, .0062)                   # plum blossom: mostly round buds, some of them open into five cupped petals
-                m = T(p[0] + r.uniform(-.012, .012), p[1] + r.uniform(-.012, .012), p[2] + r.uniform(-.008, .008)) @ Rz(r.uniform(0, 360)) @ Rx(r.uniform(-70, 70)) @ S(1, 1, 1.15)
-                g.lathe([(.0001, -k), (k * .70, -k * .70), (k, 0), (k * .74, k * .66), (.0001, k)], M("blossom_dry"), 8, m)
-                if r.random() < .42:
-                    e = k * 1.9
-                    for q in range(5):
-                        t_ = q * 1.2566
-                        g.grid([[((e * u * math.cos(w) * .95) * math.cos(t_) - (e * u * math.sin(w)) * math.sin(t_), (e * u * math.cos(w) * .95) * math.sin(t_) + (e * u * math.sin(w)) * math.cos(t_), k * .6 + e * .42 * u * u) for w in (-.55, -.28, 0, .28, .55)] for u in (.15, .5, .82, 1.0)], M("blossom_dry"), M=m)
+    tw = M("twig")
+
+    def bloom(p, k, lit):
+        m = T(*p) @ Rz(r.uniform(0, 360)) @ Rx(r.uniform(-75, 75)) @ S(1, 1, 1.18)
+        mt = M("blossom_dry" if lit else "cotton_towel")      # some have dried a shade darker than their neighbours
+        g.lathe([(.0001, -k), (k * .70, -k * .70), (k, 0), (k * .74, k * .66), (.0001, k)], mt, 8, m)
+        if k > .0028 and r.random() < .38:                    # open: five cupped petals
+            e = k * 1.85
+            for q in range(5):
+                c_, s_ = math.cos(q * 1.2566), math.sin(q * 1.2566)
+                g.grid([[(e * u * (.95 * math.cos(w) * c_ - math.sin(w) * s_), e * u * (.95 * math.cos(w) * s_ + math.sin(w) * c_), k * .6 + e * .42 * u * u) for w in (-.52, -.26, 0, .26, .52)] for u in (.15, .5, .82, 1.0)], mt, M=m)
+
+    def shoot(p, d, l, r0, r1, gap, bare):
+        """One length of wood from p along d: it changes its mind at every node, and always turns up again towards the light."""
+        p, d, P = Vector(p), Vector(d).normalized(), [Vector(p)]
+        n = max(4, round(l / .020))
+        for i in range(n):
+            d = (d + Vector((r.uniform(-.24, .24), r.uniform(-.24, .24), r.uniform(-.06, .16)))).normalized()
+            p = p + d * (l / n); P.append(p.copy())
+        Q = sp(P, 3)
+        g.tube(Q, np.linspace(r0, r1, len(Q)), tw, 5)
+        s_ = l * bare + r.uniform(0, gap)
+        while s_ < l:
+            t = s_ / l
+            q = Vector(Q[min(len(Q) - 1, int(t * (len(Q) - 1)))])
+            k = r.uniform(.0024, .0046) * (1.12 - .40 * t)
+            o = Vector((r.gauss(0, 1), r.gauss(0, 1), r.gauss(0, 1))).normalized() * (k * .9 + r0 * .5)
+            bloom(q + o, k, r.random() < .68)
+            s_ += gap * r.uniform(.55, 1.6)
+        bloom(Q[-1], .0021, True)
+        return P, d
+    for i in range(stems):
+        a = 2 * math.pi * (i + r.uniform(-.32, .32)) / stems
+        out = spread * r.uniform(.30, 1.0)
+        l = L * r.uniform(.72, 1.0)
+        P, d = shoot((x + .006 * math.cos(a), y + .006 * math.sin(a), z), (out * math.cos(a), out * math.sin(a), l), math.hypot(out, l), .0026, .0012, .018, .44)
+        for j in range(r.choice((1, 2, 2, 3))):               # forks, by turns to either side
+            k = min(len(P) - 2, max(3, int(len(P) * r.uniform(.38, .82))))
+            b = a + (1 if j % 2 else -1) * r.uniform(.5, 1.3)
+            shoot(P[k], Vector((math.cos(b), math.sin(b), r.uniform(.5, 1.3))), r.uniform(.035, .078), .0015, .0009, .014, .18)
 
 
 def radio(g, m):
@@ -1322,25 +1350,29 @@ def window_room(coll):
     for by, a in ((3.32, -38), (2.68, 38)):                   # two bentwood chairs, bows towards whoever looks in, seats turned 38 degrees to the table
         c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
         bent_chair(g, T(6.02 + .2 * c, by + .2 * s, 0) @ Rz(a + 90) @ S(.93))
-    vase(g, x, y, .746, .20); twigs(g, x, y, .905, 5, 19, .24, 1.35)
+    vase(g, x, y, .746, .20); spray(g, x, y, .900, 11)
     scroll(g, frame(Vector((7.346, 3.32, 1.38)), Vector((0, -1, 0)), Vector((1, 0, 0)), Vector((0, 0, 1))), .88, .40, "landscape_nook", hung=False)
-    zl = 1.585                                               # the lamp hangs low over the table, in front of the top of the painting
-    g.cyl((x, y, zl + .16), (x, y, CL), .0036, M("cable"), 6); g.lathe([(.05, CL - .03), (.045, CL)], M("brass"), 20, T(x, y, 0))
-    g.lathe([(.0001, .172), (.010, .170), (.013, .140), (.024, .134), (.026, .116), (.036, .110), (.052, .092), (.054, .084), (.050, .080)], M("brass_dull"), 32, T(x, y, zl)); d_ = geo(); d_.lathe([(.0001, -.056), (.020, -.058), (.022, -.062), (.020, -.066), (.012, -.072), (.009, -.082), (.004, -.088), (.0001, -.096)], M("brass_dull"), 32, T(x, y, zl))
+    zl, kl = 1.585, .83                                      # the lamp hangs low over the table. A small one for a small nook: cap and cord stand free under the lintel of the screen, and less of the painting is behind it. Its middle is that of L_nook_pendant (core/rig.py) and stays so: a centimetre off, and the walls take a third of a stop more light
+    LM = T(x, y, zl) @ S(kl)
+    g.cyl((x, y, zl + .168 * kl), (x, y, CL), .0036, M("cable"), 6); g.lathe([(.05, CL - .03), (.045, CL)], M("brass"), 20, T(x, y, 0))
+    g.lathe([(.0480, .074), (.0600, .078), (.0625, .084), (.0600, .090), (.0535, .093), (.0520, .104), (.0500, .110), (.0405, .114), (.0385, .127), (.0365, .133), (.0245, .137), (.0225, .153), (.0200, .159), (.0085, .162), (.0070, .168), (.0050, .171), (.0001, .172)], M("brass_sconce"), 48, LM)      # the gallery: three steps of old brass gone brown, a finger wider than the neck of the globe
+    for r_, z_, k_ in ((.0618, .084, .0022), (.0512, .110, .0017), (.0375, .133, .0014)):      # each with a bead turned on its edge, rubbed bright
+        g.lathe([(r_ + k_ * math.cos(a), z_ + k_ * math.sin(a)) for a in np.linspace(-2.2, 2.2, 9)], M("brass_dull"), 40, LM)
+    d_ = geo(); d_.lathe([(.0001, -.056), (.020, -.058), (.022, -.062), (.020, -.066), (.012, -.072), (.009, -.082), (.004, -.088), (.0001, -.096)], M("brass_dull"), 32, LM)
     d_.obj("INT_nook_finial", coll, HM).visible_shadow = False      # a finial under the globe, small: the lamplight falls past it onto the blossom and the table
-    lamp_ = geo(); lamp_.lathe([(.0001, -.030), (.022, -.022), (.029, .004), (.022, .032), (.012, .050)], M("lamp_core"), 20, T(x, y, zl))
+    lamp_ = geo(); lamp_.lathe([(.0001, -.030), (.022, -.022), (.029, .004), (.022, .032), (.012, .050)], M("lamp_core"), 20, LM)
     o_nb = lamp_.obj("INT_nook_bulb", coll, HM)
     o_nb.visible_shadow = o_nb.visible_diffuse = False        # L_nook_pendant sits in the middle of it: the lamp must not stand in its own light
-    n = 168                                                  # fourteen-lobed blown globe, amber glass, squat as a pumpkin
+    n = 224                                                  # fourteen-lobed blown globe, amber glass, squat as a pumpkin, the lobes drawn in sharply where the ribs of the mould stood
     P = []
     for i in range(n):
         a, row = 2 * math.pi * i / n, []
         for t in np.linspace(0, 1, 26):
             b_ = math.sin(math.pi * t)
-            rr = (.050 + .056 * max(b_, 0) ** .62 - .036 * t ** 5) * (1 + .055 * abs(math.sin(7 * a)) ** .8 * b_)
+            rr = (.050 + .056 * max(b_, 0) ** .62 - .036 * t ** 5) * (1 + .085 * abs(math.sin(7 * a)) ** .7 * b_ - .025 * b_)
             row.append((rr * math.cos(a), rr * math.sin(a), .086 - .150 * t))
         P.append(row)
-    q_ = geo(); q_.grid(P, M("shade_amber"), closed_u=True, M=T(x, y, zl), uv=[[(i / n, t) for t in np.linspace(0, 1, 26)] for i in range(n + 1)])
+    q_ = geo(); q_.grid(P, M("shade_amber"), closed_u=True, M=LM, uv=[[(i / n, t) for t in np.linspace(0, 1, 26)] for i in range(n + 1)])
     q_.obj("INT_nook_shade", coll, HM).visible_shadow = False      # thin glass: it glows, it does not hold the light back
     yp, zp = 3.315, 1.742                                    # picture lamp: a short half-round brass trough tucked against the wall over the frame, where the pendant hides it from the armchair
     g.lathe([(.013, 0), (.011, .006), (.0001, .007)], M("brass"), 16, T(7.349, yp, zp + .008) @ Ry(-90)); g.cyl((7.346, yp, zp + .008), (7.334, yp, zp + .008), .0045, M("brass"), 8)
