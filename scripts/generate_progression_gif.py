@@ -4,11 +4,11 @@
 Every GIF holds the exact same scene and camera angle steady while stepping chronologically
 through each hill-climbing round (0.70 s per frame, 1.4 s start / 2.8 s hold on the latest round):
 
-  1. docs/diagrams/evolution_01_doorway_reveal.gif   (Shot 01: Doorway Reveal, Opus-R0 -> R23)
-  2. docs/diagrams/evolution_03_overhead_canopy.gif  (Shot 03: Overhead Neon Canopy, Opus-R0 -> R23)
-  3. docs/diagrams/evolution_05_street_corridor.gif  (Shot 05: Street Corridor & Hawker Stalls, Opus-R0 -> R23)
-  4. docs/diagrams/evolution_02_pavement_boots.gif   (Shot 02: Pavement & Boots Look-Down, Opus-R0 -> R23)
-  5. docs/diagrams/evolution_i01_living_room.gif     (i01: Apartment #408 Living Room, Opus-R4 -> R23)
+  1. docs/diagrams/evolution_01_doorway_reveal.gif   (Shot 01: Doorway Reveal, Opus-R0 -> R24)
+  2. docs/diagrams/evolution_03_overhead_canopy.gif  (Shot 03: Overhead Neon Canopy, Opus-R0 -> R24)
+  3. docs/diagrams/evolution_05_street_corridor.gif  (Shot 05: Street Corridor & Hawker Stalls, Opus-R0 -> R24)
+  4. docs/diagrams/evolution_02_pavement_boots.gif   (Shot 02: Pavement & Boots Look-Down, Opus-R0 -> R24)
+  5. docs/diagrams/evolution_i01_living_room.gif     (i01: Apartment #408 Living Room, Opus-R4 -> R24)
 
 100% self-contained: reads directly from the archived contact sheets and native hero stills
 under docs/rounds/, using ffmpeg per-frame 256-color palettes to keep every GIF crisp and
@@ -62,7 +62,8 @@ OPUS_ROUNDS = [
     ("opus-r20", "Opus-R20", "Blender 5.3.1", "10/10 ≥ 9.00 · 1,800f motion · wrap bumpers", "10/10 ≥ 9.00 · i04 +0.12 · smooth door glass", "Blind 9.10 · Tech 9.60", "Int 9.05 · Tech 9.60", EMERALD),
     ("opus-r21", "Opus-R21", "Blender 5.3.1", "Ext 9.15 high · Driver 9.43 · Cut 7 · ZigTech · TX3x2", "Cut 7 splayed knees · connected paper + grime · 99/99", "Blind 9.10 · Tech 9.59", "Int 9.02 · Tech 9.59", EMERALD),
     ("opus-r22", "Opus-R22", "Blender 5.3.1", "Crown nose · trail boots · neon shadows · 102/102", "Bentwood chair · corduroy pillow · 102/102", "Blind 9.16 · Tech 9.66", "Int 9.12 · Tech 9.66", EMERALD),
-    ("opus-r23", "Opus-R23 (Latest)", "Blender 5.3.1", "Bent-glass neon · canvas · taxi roof · 101/101", "Frosted sconce · stepped door · damask · 101/101", "Blind 9.24 · Tech 9.66", "Int 9.19 · Tech 9.66", EMERALD),
+    ("opus-r23", "Opus-R23", "Blender 5.3.1", "Bent-glass neon · canvas · taxi roof · 101/101", "Frosted sconce · stepped door · damask · 101/101", "Blind 9.24 · Tech 9.66", "Int 9.19 · Tech 9.66", EMERALD),
+    ("opus-r24", "Opus-R24 (Latest)", "Blender 5.3.1", "Neon fretwork · wet forecourt · steam · 101/101", "Aged-brass sconce · turned lamp · 101/101", "Blind 9.30 · Tech 9.62", "Int 9.26 · Tech 9.62", EMERALD),
 ]
 
 
