@@ -4,7 +4,7 @@ Use **GPT-6.3-Astra at extra high reasoning** (`gpt-6.3-astra`, `xhigh`). Run th
 
 ## Prompt for the next agent
 
-> Update the production archive following `docs/WEBSITE.md` and `docs/GLOSSARY.md` with GPT-6.3-Astra on xhigh. Read the shared checkpoints and open work first. Follow every new filmmaker observation through the replies, separate reviews, code and media. Inventory the unique assets in the working threads, check for duplicates and publish the majority of meaningful iterations, up to eight per quest. Prefer the newest clear image for each cover and show A/B panels edge to edge. Update existing stories or add Side Quests, update the Timeline alongside the round journal and comparison frames, and review sound, AI Process, Glossary and Taxonomy. Test what a visitor can actually open. Record the ranges covered, outstanding evidence and where to resume.
+> Update the production archive following `docs/WEBSITE.md` and `docs/GLOSSARY.md` with GPT-6.3-Astra on xhigh. Read the shared checkpoints and open work first. Follow every new filmmaker observation through the replies, separate reviews, code and media. Inventory the unique assets in the working threads, check for duplicates and publish the majority of meaningful iterations, up to eight per quest. Prefer the newest clear image for each cover and show A/B panels edge to edge. Update existing stories or add Side Quests, update the Timeline with each round’s start and finish alongside the round journal and comparison frames, and review sound, AI Process, Glossary and Taxonomy. Test what a visitor can actually open. Record the ranges covered, outstanding evidence and where to resume.
 
 ## Where to resume
 
@@ -133,10 +133,25 @@ The eight new WebPs keep the selected panels at their original scale. The four i
 ### Update the Timeline
 
 1. **Start with the journal.** Check the dated entry in [story.js](../web/src/story.js) against [the history](HISTORY.md), the archived review and its scorecard. Keep one entry per round, including diagnostics and unchanged scores. Use the calibrated result when a panel repeats a review. The Timeline takes its order, dates, titles, scores and featured shot from this list. Counts, date groups and the latest-round link follow automatically.
-2. **Write the short version.** In [roundHighlights.js](../web/src/roundHighlights.js) add or revise the `highlights` entry keyed by round number. Use one or two conversational sentences, up to 32 words. Say what changed and why someone watching the shot would notice. Include a verified number when it clarifies the change. The two scores already appear beneath the text. Leave the detailed explanation to Rounds. The journal summary fills a missing entry while drafting.
-3. **Mark the chart.** Use one or more of `Street`, `Taxi`, `Apartment`, `Motion` and `Sound` for significant work in that round. Check the full round report for changes beyond the featured shot. Adjacent marks join into bars. Each column represents a round, so its width says nothing about elapsed time. For example, Round 10 links Street and Apartment because both the reflections outside and the lighting inside changed.
+2. **Write the short version.** Give the journal entry a short, factual title naming the object and change. For example, “A 285-metre street” tells readers what grew. In [roundHighlights.js](../web/src/roundHighlights.js) add or revise the `highlights` entry keyed by round number. Use one or two conversational sentences, up to 32 words. Say what changed and why someone watching the shot would notice. Include a verified number when it clarifies the change. The two scores already appear beneath the text. Leave the detailed explanation to Rounds. The journal summary fills a missing entry while drafting.
+3. **Measure each round.** The Gantt chart has one row and one elapsed-time bar per round. Use `[start, finish, text]` in [roundHighlights.js](../web/src/roundHighlights.js). Supply full ISO timestamps with the local UTC offset at each end, for example `2026-12-26T22:01+11:00` and `2026-12-27T09:16+11:00`. Keep the journal date separate. The bar runs across midnight and includes pauses. Use the recorded production window from [History](HISTORY.md), with the initial review included when recorded. Exclude follow-up rescoring and publication. A render time alone cannot measure a whole round. When the record is incomplete, check the timestamped kickoff and final review, add `'estimated'` as the fourth field and cite both sources below. If either endpoint is unknown, use `null` for both. Keep the row and omit the bar until the missing evidence is found.
 4. **Check the image.** Use the journal’s zero-based shot index. Inspect the still, its full-size view and the same view in Compare. Preserve historical versions when adding a newer round. An unscored diagnostic gets no scores. If its still is missing in a build, keep the notes and omit the image and comparison there.
-5. **Test the path through the site.** Run the [Timeline tests](../web/tests/timeline.spec.js) with the suites below. Open `?page=Timeline&round=10` and the newest entry. Check the pinned chart as you scroll in both directions, the three-round phone window at each end, the round picker, zoom, notes, Compare and browser Back. Include the range covered and any missing stills in the handoff.
+5. **Test the path through the site.** Run the [Timeline tests](../web/tests/timeline.spec.js) with the suites below. Open `?page=Timeline&round=10` and the newest entry. Check the pinned chart as you scroll in both directions, relative bar lengths, overnight spans, gaps, the three-round phone window at each end, the round picker, zoom, notes, Compare and browser Back. Include the range covered and any missing stills in the handoff.
+
+#### Timing sources
+
+[History](HISTORY.md#complete-hill-climbing-history-scores--timings) records the start and finish of Rounds 00–14 and 17–19 in Sydney time. Use the original Round 08 window for the bar and its calibrated scores for the entry. Round 00 includes a pause, so the bar spans 3 h 06 min even though active work took about 89 minutes.
+
+The remaining estimates use positions in [Recreate Neon City Blender Render](t3-thread://v2/2231f02a-3db4-48ce-ae10-9dfa58fcc713/03a92a53-ae3a-40c6-88e1-7a5ab706e979). The visible ≈ marks elapsed time between reports. A status report can arrive after the event.
+
+| Round | Kickoff | End of initial review |
+| --- | --- | --- |
+| 15 | 6052, builder underway | 6249, diagnostic review handed to Round 16 |
+| 16 | 6249, implementation team underway | 6380, three judges finished |
+| 20 | 7496, four workers launched | 8024, last blind comparison finished (activity view) |
+| 21 | 8142, new round underway | 8514, all six cross-reviews finished |
+| 22 | 8566, first workers launched | 9559, all twelve evaluations finished |
+| 23 | 9668, five packages running | 10082, review finished before archiving |
 
 ### Refresh current images
 
