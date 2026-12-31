@@ -1,12 +1,12 @@
 # Hong Kong Film Noir — Repository Instructions (`AGENTS.md`)
 
-## Glossary review at the end of every hill-climbing round
+## Glossary review after every hill-climbing round (Async Archiving)
 
-After judging and feedback, **before finishing each hill-climbing round**, run the [glossary review](docs/GLOSSARY.md) with **GPT-6.3-Astra at extra high reasoning** (`gpt-6.3-astra`, `xhigh`). Do this for every round, including rounds with no score improvement, without waiting for a separate glossary request.
+After judging and filmmaker feedback for each hill-climbing round, run the [glossary review](docs/GLOSSARY.md) with **GPT-6.3-Astra at extra high reasoning** (`gpt-6.3-astra`, `xhigh`) inside the round's **independent asynchronous archiving pipeline** (see [Asynchronous, Non-Blocking Round Archiving](#asynchronous-non-blocking-round-archiving-mandatory) below). Do this for every round — including rounds with no score improvement or rejected/held code — without waiting for a separate glossary request and **without blocking the next round (`Opus-R<N+1>`)**.
 
-- Inventory **all project threads and descendants** with `t3_thread_list` (`includeSubagents: true`, active and archived, all pages). Include forks, nested and read-only subagents, earlier attempts and parallel work. Use the [collector](scripts/glossary-review.mjs) and [per-thread ledger](docs/glossary-sources.json) to read every new message, including design briefs and reviews. Start new and retry sources at `-1`. Reread all histories from `-1` when the method changes or a missed category surfaces. Check scene comments and docstrings too. Repeat discovery before finishing.
+- Inventory **all project threads and descendants** with `t3_thread_list` (`includeSubagents: true`, active and archived, all pages). Include forks, nested and read-only subagents, earlier attempts and parallel work. Use the [collector](scripts/glossary-review.mjs) and [per-thread ledger](docs/glossary-sources.json) to read every new message, including design briefs and reviews. Start new and retry sources at `-1`. Reread all histories from `-1` when the method changes or a missed category surfaces. Inspect scene comments and docstrings at the round's sealed production commit (`git show <R_N_PROD_SHA>:...`), not a live `Opus-R<N+1>` working tree. Repeat discovery before finishing, recording a review cutoff for any active `Opus-R<N+1>` threads.
 - Review compound descriptions and open leads. Add verified terms, aliases and examples to the website. Classify each term in the [taxonomy](web/src/taxonomyData.js) and check its related terms. Prefer the earliest message that shows the term’s meaning in context. Preserve a clearer existing example over a routine status update.
-- Test the changes and include them with the updated ledger in the round PR. Report coverage and gaps even when no terms were added. Only advance through messages actually reviewed. If a source is unavailable, record the gap for the next pass and keep its last confirmed position.
+- Test the changes inside the isolated archive worktree and include them with the updated ledger in the round's async archive PR. Report coverage and gaps even when no terms were added. Only advance through messages actually reviewed. If a source is unavailable, record the gap for the next pass and keep its last confirmed position.
 
 ## GPU Priority & Zero-Contention Policy (Mandatory)
 
@@ -76,17 +76,58 @@ Always release the `llmctl` reservation as soon as rendering finishes (before CP
 
 Every agent working on a visual or sound decision must preserve the useful evidence **before cleaning up scratch files or replacing an earlier attempt**. Save each materially different iteration under a distinct name, including measurements, overlays, reference comparisons, intermediate and rejected attempts, and the final check. Pass the originals to the archivist before files are reused. Record the source thread, position, version, what each panel or colour means and any publication limits. For Side Quest A/B comparisons, place the panels edge to edge without a divider. Use the caption to identify A on the left and B on the right, or the top and bottom for a stacked pair. Keep private or unverified material out of public folders. See [how to select pictures](docs/WEBSITE.md#select-the-pictures).
 
-## Update the production website at the end of every round
+## Update the production website after every round (Async Archiving)
 
-After judging and filmmaker feedback, **before closing each hill-climbing round**, use **GPT-6.3-Astra with extra high reasoning** (`gpt-6.3-astra`, `xhigh`) to follow the [website update guide](docs/WEBSITE.md). Run it alongside the glossary and taxonomy review, even when scores are unchanged. Use the same guide for an on-demand site refresh.
+After judging and filmmaker feedback for each hill-climbing round, use **GPT-6.3-Astra with extra high reasoning** (`gpt-6.3-astra`, `xhigh`) to follow the [website update guide](docs/WEBSITE.md) inside the round's **independent asynchronous archiving worktree**. Run it alongside the glossary and taxonomy review, even when scores are unchanged, **without blocking `Opus-R<N+1>`**. Use the same guide for an on-demand site refresh.
 
 - Read the [shared checkpoints](docs/glossary-sources.json) and [glossary procedure](docs/GLOSSARY.md#where-to-resume) before changing them. Include the [website catch-up and open work](docs/WEBSITE.md#where-to-resume), later replies and relevant separate threads. A glossary-only pass can leave stories outstanding.
-- Trace each human observation through the experiments, reviews and subsequent corrections. Update **Side Quests**, round notes, comparisons and affected media or process pages. Keep unconfirmed studies distinct from archived renders.
+- Trace each human observation through the experiments, reviews and subsequent corrections. Update **Side Quests**, round notes, comparisons and affected media or process pages. Keep unconfirmed studies and concurrent `Opus-R<N+1>` work-in-progress distinct from sealed Round `N` renders.
 - For each new or revised quest, open the originating threads and their working and review threads. Collect the majority of distinct, relevant, publishable iterations, up to eight featured studies per quest. Check image content for repeats across threads, including renamed, resized and re-encoded versions. Keep subtle but meaningful changes and explain what changed. **Publish the sequence with the story** using [the picture guide](docs/WEBSITE.md#select-the-pictures). Show the filmmaker’s decision even when it reverses an automated review. Document missing evidence and follow it up.
 - Choose the **Side Quest cover** separately from the gallery order. Prefer the latest relevant image in the thread. If an earlier view makes the decision clearer at thumbnail size, choose it and record why. Revisit the choice on each update and respect the filmmaker’s editorial removals.
 - Update the [**Timeline**](docs/WEBSITE.md#update-the-timeline) with the journal. Give each round a short factual title and a brief, conversational account of what changed. Plot one bar per round from its start to its finish, label estimates and preserve pauses. Verify its own dated still, scores, links and the three-round phone view in both builds.
 - Refresh **current illustrations** with the latest scored hill-climb result for each matching shot. Archive the stills, metrics, rear sign proof and scorecard, then add the verified scores to the round journal. Check Glossary and Taxonomy headers, full-size views, the final Hero milestone, both sides of the restaurant sign and the judging diagrams in local and Pages builds. Keep historical examples, dated tests and reference images tied to their own versions. See [how the site chooses current images](docs/WEBSITE.md#refresh-current-images).
-- Test both the stories and their links. Include the update, source ranges, remaining work and test results in the round PR. Advance the shared position only through completed reviews. Preserve any gaps for the next pass.
+- Test both the stories and their links in the isolated archive worktree (using `ARCHIVE_MEDIA_ROOT=<production-checkout>` and an isolated `ARCHIVE_PORT` so local tests never touch the active production checkout or collide with port `4188`). Include the update, source ranges, remaining work and test results in the round's async archive PR. Advance the shared position only through completed reviews. Preserve any gaps and any unreviewed `Opus-R<N+1>` tail for the next pass.
+
+---
+
+## Asynchronous, Non-Blocking Round Archiving (Mandatory)
+
+Round archiving — sealing `docs/rounds/opus-r<N>/`, generating spotlights/scorecards/diagrams/GIFs, updating `fidelity/ledger.jsonl` and engineering docs, running the `GPT-6.3-Astra XHigh` glossary/taxonomy/website pass, running the `GPT-6.3-Astra High` `README.md`/PR body pass, opening/merging the round PR, and publishing any GitHub Releases — **MUST run independently and asynchronously**. It **MUST NEVER** delay or block starting the next hill-climbing round (`Opus-R<N+1>`).
+
+### 1. Immediate Production Handoff (Zero Wait for `Opus-R<N+1>`)
+
+As soon as Round `N` judging, blind A/B, and cross-review finish (and any owner acceptance decision/directives are logged):
+
+1. **Seal Round `N` production commits:** Commit all Round `N` production files (`opus_build/**`, `fidelity/{locks.md,locks.json,lock_pins.json,pairs.json}`, metered `opus_build/post/exposure.json`, and `audio/**` if changed) cleanly on `opus-r<N>` at an immutable SHA `<R_N_PROD_SHA>`, keeping the branch ref intact (and pushed to `origin` when practical).
+2. **Freeze round-scoped local artifacts:** Keep `<PROD_ROOT>/opus_build/stills/r<N>/`, `<PROD_ROOT>/fidelity/rounds/r<N>/`, and preserved working studies (e.g., `<scratch>/r<N>_previews/`) strictly read-only until Round `N`'s archive PR merges into `main`.
+3. **Dispatch independent async archiving immediately:** While the production checkout HEAD is at `<R_N_PROD_SHA>`, launch an asynchronous **Round `N` Archive Coordinator** in an **isolated git worktree** (`delegate_task` with `mode: "async"`, `isolation: "worktree"` — explicitly authorized in its brief to invoke the required `GPT-6.3-Astra XHigh` glossary/website subagent and `GPT-6.3-Astra High` `README.md`/PR-body subagent with `isolation: "shared"` inside its own isolated archive worktree). Supply a self-contained handoff brief with:
+   - Round number `N`, `<R_N_PROD_SHA>`, base commit SHA, acceptance status (`accepted` vs `rejected/held`), and `<PROD_ROOT>` (`ARCHIVE_MEDIA_ROOT`).
+   - Exact read-only paths to `opus_build/stills/r<N>/`, `fidelity/rounds/r<N>/`, and preserved working studies (`<scratch>/r<N>_previews/`).
+   - Verified 3-family calibrated scores, blind A/B tallies, cross-review stats, human escapes / owner directives, round kickoff/finish timestamps, main-thread review cutoff position, and whether any non-git media/binary assets need a GitHub Release.
+4. **Launch `Opus-R<N+1>` immediately:** Without waiting for archiving, glossary/website updates, or PR merge, branch `opus-r<N+1>` directly from `<R_N_PROD_SHA>` (if Round `N` was accepted; otherwise from the last accepted production commit) in `<PROD_ROOT>` and immediately start `Opus-R<N+1>` Wave 1 and GPU work.
+
+### 2. Strict Disjoint Ownership & Zero Contention
+
+Concurrent production and async archiving never conflict because their file sets and hardware resources are strictly disjoint:
+
+- **Production (`opus-r<N+1>` in `<PROD_ROOT>`):**
+  - Owns the dual RTX 4090 GPUs, `opus_build/publish/`, and `.final.lock`.
+  - Edits **only** production files (`opus_build/**`, `fidelity/{pairs.json,locks.md,locks.json,lock_pins.json,simulation_baseline.json}`, `audio/**`) and writes local outputs **only** to `r<N+1>` paths (`opus_build/stills/r<N+1>/`, `fidelity/rounds/r<N+1>/`, `<scratch>/r<N+1>_previews/`).
+  - **Never** edits `docs/**`, `web/**`, `README.md`, `fidelity/ledger.jsonl`, or `scripts/generate_{diagrams,progression_gif}.py` during a production round, and **never** modifies or deletes `r<N>`'s stills, judging outputs, or preserved studies before Round `N`'s archive PR merges.
+- **Async Archiving (`archive/opus-r<N>` in an isolated git worktree):**
+  - **100% CPU/docs/web only:** **Never** reserves GPUs (`llmctl`), invokes Blender, or writes to `<PROD_ROOT>`.
+  - Reads `<PROD_ROOT>/opus_build/stills/r<N>/`, `<PROD_ROOT>/fidelity/rounds/r<N>/`, and `<scratch>/r<N>_previews/` **strictly read-only**, and inspects Round `N` source code strictly at `<R_N_PROD_SHA>` (`git show <R_N_PROD_SHA>:...`).
+  - Edits **only** archive/docs/web files (`docs/**`, `web/**`, `README.md`, `fidelity/ledger.jsonl`, `scripts/generate_{diagrams,progression_gif}.py`).
+  - Runs website builds and Playwright suites inside the archive worktree using `ARCHIVE_MEDIA_ROOT=<PROD_ROOT>` (for the full local build) and an isolated `ARCHIVE_PORT` (e.g. `4189+`) so it never collides with port `4188` or the production checkout.
+
+### 3. FIFO Archive Serialization & Zero-Conflict Branch Topology
+
+- **Serialize only archive PRs — never production:** Cumulative archive files (`fidelity/ledger.jsonl`, `docs/HISTORY.md`, `docs/GLOSSARY.md`, `docs/WEBSITE.md`, `docs/glossary-sources.json`, `docs/diagrams/`, `web/**`, `README.md`) must advance chronologically. If Round `N-1`'s archive PR is still running or open when Round `N` finishes judging, **`Opus-R<N+1>` production still starts immediately**, while Round `N`'s Archive Coordinator waits for Round `N-1`'s archive PR to merge into `main` before syncing `origin/main` and running its archive/glossary/website edits.
+- **Archive branch setup & true merge commits:**
+  - Fetch `origin/main` inside the archive worktree once any prior archive PR has merged.
+  - If Round `N` was **accepted**: create `archive/opus-r<N>` from `<R_N_PROD_SHA>` and run `git merge origin/main`. Because `<R_N_PROD_SHA>` only changed production files and `origin/main` only advanced with prior archive/docs/web commits, the merge is conflict-free and `pr/opus-r<N>` delivers one complete, auditable round PR (Round `N` code diff + sealed archive + scorecard + glossary/website + `README.md` + Astra High PR body).
+  - If Round `N` was **rejected / held**: create `archive/opus-r<N>` directly from `origin/main` (keeping rejected `opus_build/` commits out of `main`) and still archive the round's stills, scores, `accepted: false` ledger record, glossary, website, and PR notes.
+  - **Always merge round archive PRs with a true merge commit (`--merge`, NEVER `--squash` or `--rebase`)** so `<R_N_PROD_SHA>` remains a true Git ancestor of `main` and Round `N+1`'s archive branch merges `origin/main` with zero conflicts. `scripts/create_round_pr.sh --auto-merge` enforces `--merge` and handles linked worktrees safely without locking local `main`.
 
 ---
 
@@ -128,8 +169,9 @@ Every hill-climbing round PR (`Opus-R<N>`) and every PR that adds a binary, vide
 
 ### 4. Round Archivist & PR Body Authorship (Mandatory)
 
-- **Write every PR body with `GPT-6.3-Astra` on `high`:** When archiving a hill-climbing round (`Opus-R<N>`) or preparing a round pull request, the round Archivist/coordinator MUST delegate drafting the PR body (both the GitHub PR description and its archived copy in `docs/prs/`) — as well as any human-facing `README.md` prose edits — to a **`GPT-6.3-Astra` subagent on `high` reasoning effort** (`providerInstanceId: "codex"`, `model: "gpt-6.3-astra"`, `options: {"reasoningEffort": "high"}`).
-- **Brief Astra High with tone + required assets:** Supply the verified round scores, visual gallery image URLs, and concise bullet facts, and instruct Astra High to write clear, conversational, human-readable prose (no bloated AI jargon walls) while embedding the mandatory `<picture>` scorecard graphic, full Visual Inspection Gallery (all raw GitHub URLs verified `HTTP 200`), judge/Blind A-B summary table, and verification highlights.
+- **Run archiving asynchronously in an isolated worktree:** The Round `N` Archive Coordinator executes all archiving stages (sealed stills/scorecards/diagrams/GIFs/ledger, `GPT-6.3-Astra XHigh` glossary/website pass, `GPT-6.3-Astra High` `README.md`/PR body pass, and PR creation/merge) inside an isolated git worktree (`archive/opus-r<N>`) so `Opus-R<N+1>` starts immediately without waiting.
+- **Write every PR body with `GPT-6.3-Astra` on `high`:** When archiving a hill-climbing round (`Opus-R<N>`) or preparing a round pull request, the Archive Coordinator MUST delegate drafting the PR body (both the GitHub PR description and its archived copy in `docs/prs/`) — as well as any human-facing `README.md` prose edits — to a **`GPT-6.3-Astra` subagent on `high` reasoning effort** (`providerInstanceId: "codex"`, `model: "gpt-6.3-astra"`, `options: {"reasoningEffort": "high"}`, using `isolation: "shared"` inside the Archive Coordinator's isolated worktree).
+- **Brief Astra High with tone + required assets:** Supply the verified round scores, visual gallery image URLs (pinned to the immutable archive commit SHA), and concise bullet facts, and instruct Astra High to write clear, conversational, human-readable prose (no bloated AI jargon walls) while embedding the mandatory `<picture>` scorecard graphic, full Visual Inspection Gallery (all raw GitHub URLs verified `HTTP 200`), judge/Blind A-B summary table, and verification highlights.
 
 ---
 

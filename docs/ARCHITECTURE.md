@@ -114,9 +114,11 @@ flowchart LR
     J2 --> GATE
     J3 --> GATE
 
-    GATE -->|"FAIL: Synthesize Ranked Visual + Axis B Deficits"| SPEC
-    GATE -->|"PASS"| FULLGATE["Release Verification: final.sh --gate (1,800f INTER_CUBIC Motion & Blink QA)"]
-    FULLGATE --> PR["Auto-Merged GitHub PR Artifact (scripts/create_round_pr.sh)"]
+    GATE -->|"FAIL: Immediately branch next round from sealed prod SHA"| SPEC
+    GATE -->|"Async (Isolated Worktree, CPU-only, Non-Blocking)"| ARCHIVE["Async Archive Coordinator: Sealed Stills, Scorecards, GIFs, Ledger + Astra XHigh Glossary/Website + Astra High README/PR"]
+    ARCHIVE --> PR["FIFO-Serialized True-Merge GitHub PR (scripts/create_round_pr.sh --auto-merge)"]
+    GATE -->|"PASS (Visual >= 9.50 AND Tech >= 9.50)"| FULLGATE["Release Verification: final.sh --gate (1,800f INTER_CUBIC Motion & Blink QA)"]
+    FULLGATE --> ARCHIVE
 ```
 
 ### Diagram 3 — Why Linked `.blend` Libraries & AST Provenance Make Iteration 18x Faster

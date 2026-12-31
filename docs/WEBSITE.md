@@ -1,16 +1,16 @@
 # Update the production archive
 
-Use **GPT-6.3-Astra at extra high reasoning** (`gpt-6.3-astra`, `xhigh`). Run this after judging and filmmaker feedback, before the round PR closes, or whenever someone asks to refresh the site. The original brief in [Film development documentary app](t3-thread://v2/2231f02a-3db4-48ce-ae10-9dfa58fcc713/da7b6f4b-f3c5-46d0-8777-2660c95581ee) asks for a documentary. Start with the ten reference images, let people compare the same view across rounds and show how individual creative decisions were made.
+Use **GPT-6.3-Astra at extra high reasoning** (`gpt-6.3-astra`, `xhigh`). Run this after judging and filmmaker feedback inside the round’s **independent asynchronous archiving worktree** (without blocking `Opus-R<N+1>` — see [Asynchronous, Non-Blocking Round Archiving](../AGENTS.md#asynchronous-non-blocking-round-archiving-mandatory)), or whenever someone asks to refresh the site. The original brief in [Film development documentary app](t3-thread://v2/2231f02a-3db4-48ce-ae10-9dfa58fcc713/da7b6f4b-f3c5-46d0-8777-2660c95581ee) asks for a documentary. Start with the ten reference images, let people compare the same view across rounds and show how individual creative decisions were made.
 
 ## Prompt for the next agent
 
-> Update the production archive following `docs/WEBSITE.md` and `docs/GLOSSARY.md` with GPT-6.3-Astra on xhigh. Read the shared checkpoints and open work first. Follow every new filmmaker observation through the replies, separate reviews, code and media. Inventory the unique assets in the working threads, check for duplicates and publish the majority of meaningful iterations, up to eight per quest. Prefer the newest clear image for each cover and show A/B panels edge to edge. Update existing stories or add Side Quests, update the Timeline with each round’s start and finish alongside the round journal and comparison frames, and review sound, AI Process, Glossary and Taxonomy. Test what a visitor can actually open. Record the ranges covered, outstanding evidence and where to resume.
+> Update the production archive following `docs/WEBSITE.md` and `docs/GLOSSARY.md` with GPT-6.3-Astra on xhigh inside the round’s isolated archive worktree. Read the shared checkpoints and open work first, and pin Round `N` code checks to its sealed production commit (`<R_N_PROD_SHA>`) so concurrent `Opus-R<N+1>` work stays separate. Follow every new filmmaker observation through the replies, separate reviews, code and media. Inventory the unique assets in the working threads, check for duplicates and publish the majority of meaningful iterations, up to eight per quest. Prefer the newest clear image for each cover and show A/B panels edge to edge. Update existing stories or add Side Quests, update the Timeline with each round’s start and finish alongside the round journal and comparison frames, and review sound, AI Process, Glossary and Taxonomy. Test what a visitor can actually open (using `ARCHIVE_MEDIA_ROOT` and an isolated `ARCHIVE_PORT` inside the worktree). Record the ranges covered, review cutoff for active threads, outstanding evidence and where to resume.
 
 ## Where to resume
 
 Use the [per-thread ledger](glossary-sources.json) and [collector](../scripts/glossary-review.mjs) described in [Where to resume](GLOSSARY.md#where-to-resume). Read the same starting positions for both reviews before either advances them. The primary source is [Recreate Neon City Blender Render](t3-thread://v2/2231f02a-3db4-48ce-ae10-9dfa58fcc713/03a92a53-ae3a-40c6-88e1-7a5ab706e979). [Film craft glossary](t3-thread://v2/2231f02a-3db4-48ce-ae10-9dfa58fcc713/e08ed392-da8b-4dc6-b622-25cdaa57fe88) explains the method.
 
-Start with the latest integrated site. A long-running render branch may predate website changes. Compare with `origin/main`, keep unrelated production edits intact and test the combined changes. Find the previous website handoff with `git log -p -- docs/WEBSITE.md`. If a vocabulary-only update moved the ledger, start the website review from the ledger at the last joint handoff. Include any intervening messages and the open leads below.
+Start with the latest integrated site on `origin/main` inside an isolated archive worktree (`archive/opus-r<N>`). If the previous round’s archive PR is still in flight, wait for it to merge into `main` first (only archiving serializes; production never waits), then merge `origin/main` cleanly into the archive worktree so all prior website, glossary and ledger updates are present. Compare with `origin/main`, inspect Round `N` scene files at its sealed production commit (`<R_N_PROD_SHA>`), keep concurrent `Opus-R<N+1>` work-in-progress separate from sealed Round `N` stills, and test the combined changes. Find the previous website handoff with `git log -p -- docs/WEBSITE.md`. If a vocabulary-only update moved the ledger, start the website review from the ledger at the last joint handoff. Include any intervening messages and the open leads below.
 
 ### Website handoff · 1 January 2027
 
@@ -369,21 +369,21 @@ For new release-only media update the release index, [verified source map](../we
 
 ## Test and hand off
 
-Use Node 22.12 or later and Bash from the root. See the [build guide](../web/README.md) for media requirements.
+Use Node 22.12 or later and Bash from the archive worktree root. See the [build guide](../web/README.md) for media requirements. When running inside an isolated archive worktree while `Opus-R<N+1>` runs in the main production checkout, pass `ARCHIVE_MEDIA_ROOT=<production-checkout>` (read-only access to local `opus_build/stills` and `audio`) and a free `ARCHIVE_PORT` (e.g. `4189`) so tests never touch the live checkout or collide with an existing preview on port `4188`.
 
 ```bash
 npm ci
 npx playwright install chromium
-ARCHIVE_DOCS_ONLY=1 npm test
-npm test
-ARCHIVE_PAGES=1 npm test
+ARCHIVE_DOCS_ONLY=1 ARCHIVE_PORT=4189 npm test
+ARCHIVE_MEDIA_ROOT=/home/erika/.t3/projects/hong-kong-film-noir ARCHIVE_PORT=4189 npm test
+ARCHIVE_PAGES=1 ARCHIVE_PORT=4189 npm test
 node scripts/check-studies.mjs
-npm run preview
+npm run preview -- --port 4189
 ```
 
-The first suite works from checked-in files. The second uses local production media when present. Playback can be skipped if media is absent. The third runs `npm run build:pages` and tests that edition. It needs curl, tar and access to the release assets. Set `ARCHIVE_CACHE` to reuse verified downloads. Run it last so the preview serves the Pages edition. Compare `web/dist/media/archive.json` with the expected shots, sources, audio and clips. Report exactly which editions and tests ran.
+The first suite works from checked-in files. The second uses local production media (read-only from `ARCHIVE_MEDIA_ROOT`, or the current checkout when unset) without reading rounds newer than the latest chapter in `web/src/story.js`. Playback can be skipped if media is absent. The third runs `npm run build:pages` and tests that edition. It needs curl, tar and access to the release assets. Set `ARCHIVE_CACHE` to reuse verified downloads. Run it last so the preview serves the Pages edition. Compare `web/dist/media/archive.json` with the expected shots, sources, audio and clips. Report exactly which editions and tests ran.
 
 1. Extend [archive.spec.js](../web/tests/archive.spec.js). Check the new cards on desktop and mobile, reload a deep link such as `?page=Side+quests&quest=armchair`, step through its evidence and open the full-size images. Test that the older lowercase links still work and that **Hero Shots** and **Side Quests** use title case. The URL uses one-based shots. Verify the oldest and newest rounds, the reference wipe, full-size sources, extras, audio, film and affected glossary or process links.
-2. Recheck each source for late arrivals. Include changes in the same round PR. In the handoff report the old and new positions per thread, revision and rounds covered, quests added or extended, other sections changed, tests, deferred leads and publication status. Record a no-change pass too.
+2. Recheck each source for late arrivals, recording a review cutoff for any active `Opus-R<N+1>` threads. Include changes in the round’s async archive PR. In the handoff report the old and new positions per thread, revision and rounds covered, quests added or extended, other sections changed, tests, deferred leads and publication status. Record a no-change pass too.
 3. Update the [shared ledger](glossary-sources.json) once, through the last fully read and processed message for both reviews. If only one review finished, leave the shared marker in place and record the outstanding range here. If another pass already moved it, recover the gap from the previous value in Git history. Never skip unread messages or move another review backwards. Keep unresolved leads here until resolved, even after advancing.
 4. After an authorised merge, check the [Pages workflow](../.github/workflows/pages.yml) and verify changed links at the [public archive](https://jacksondelahunt.com/hong-kong-film-noir/). Pushes to `main` touching `web/**`, `docs/rounds/opus-r*/**`, `docs/diagrams/**`, package manifests or the workflow trigger deployment. Editing only the guides leaves the deployment unchanged. Distinguish local verification from publication.

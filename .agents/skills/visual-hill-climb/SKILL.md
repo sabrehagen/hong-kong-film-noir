@@ -244,6 +244,13 @@ cannot anchor structural judgment:
 5. **Honest Ledger & Human-Escape Tracking:** Append to `fidelity/ledger.jsonl` recording
    `integration_accepted`, `blind_ab_passed`, `form_gate_passed`, `owner_override`, `policy_hash`,
    and any `human_escapes[]` (with failed stage) so the skill continuously self-corrects.
+6. **Non-Blocking Asynchronous Archiving (Phase 5d):** Never let post-round archiving (sealed
+   stills, scorecards, diagrams, `fidelity/ledger.jsonl`, docs/glossary/website updates, or PR
+   publication) stall Round `N+1`. Once judging, cross-review, and acceptance decisions finish,
+   freeze Round `N`'s sealed production commit and immutable round-scoped artifacts, dispatch an
+   independent asynchronous Archive Coordinator in an **isolated git worktree** (strictly disjoint
+   archive/docs/web file ownership, zero GPU usage, FIFO-serialized behind any earlier open archive
+   PR), and **immediately launch Round `N+1`** from the sealed production commit.
 
 ## Reference & Script Index (Read On Demand)
 
