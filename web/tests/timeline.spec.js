@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { chapters, pad, shots } from '../src/story.js'
-import { timeline, tracks } from '../src/roundHighlights.js'
+import { timeline } from '../src/roundHighlights.js'
 
 const last = chapters.at(-1).r
 const current = (page) => page.locator('.round-log li[aria-current="step"]')
@@ -14,15 +14,13 @@ test('Timeline covers every journal entry, including the diagnostic pass', async
   await expect(page.locator('h1')).toHaveText('Timeline')
   await expect(page.locator('.round-log li')).toHaveCount(chapters.length)
   await expect(roundPicker(page).locator('option')).toHaveCount(chapters.length)
-  await expect(page.locator('.chart-labels span')).toHaveText(tracks)
-  for (const { r, title, text, date, changes, shot, visual, technical } of timeline) {
+  for (const { r, title, text, date, period, shot, visual, technical } of timeline) {
     const row = page.locator('.round-log li').nth(r)
     await expect(row.locator('h2')).toHaveText(title)
     await expect(row.locator('time')).toHaveAttribute('datetime', date)
     await expect(row.locator('p')).toHaveText(text)
     expect(text.split(/\s+/).length, title).toBeLessThanOrEqual(32)
-    expect(changes.length, title).toBeGreaterThan(0)
-    for (const track of changes) expect(tracks).toContain(track)
+    if (period) await expect(row.locator('.round-range')).toHaveText(period.range + ' · ' + period.duration)
     const marks = row.locator('.round-marks')
     if (visual == null) await expect(marks).toHaveText('Diagnostic · Unscored')
     else await expect(marks.locator('b')).toHaveText([visual.toFixed(2), technical.toFixed(2)])
@@ -41,6 +39,8 @@ test('Timeline covers every journal entry, including the diagnostic pass', async
 test('chart jumps, round notes, zoom and comparison keep the right round and shot', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/?page=Timeline')
+  await expect(chart(page).locator('b')).toHaveText(['00', '01', '02', '03', '04'])
+  await roundPicker(page).selectOption('9')
   const button = chart(page).getByRole('button', { name: 'Round 10 · ' + chapters[10].title })
   await button.click()
   await expect(button).toHaveAttribute('aria-current', 'step')
@@ -60,6 +60,24 @@ test('chart jumps, round notes, zoom and comparison keep the right round and sho
   await expect(page.getByLabel('Version A')).toHaveValue('9')
   await expect(page.getByLabel('Version B')).toHaveValue('10')
   await expect(page).toHaveURL(/shot=5&/)
+})
+
+test('each bar represents the elapsed time for one round on a shared clock', async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 })
+  await page.goto('/?page=Timeline&round=2')
+  const bars = chart(page).locator('.chart-time i')
+  await expect(bars).toHaveCount(5)
+  await expect(chart(page).locator('.chart-duration')).toHaveText(['3h 6m', '1h 5m', '2h 19m', '4h 27m', '5h 33m'])
+  const [first, second] = await Promise.all([bars.nth(0).boundingBox(), bars.nth(1).boundingBox()])
+  expect(first.width / second.width).toBeCloseTo(186 / 65, 2)
+  expect(first.x + first.width).toBeCloseTo(second.x, 1)
+  await roundPicker(page).selectOption('12')
+  await expect(current(page).locator('.round-range')).toHaveText('26 Dec 22:01 – 27 Dec 09:16 · 11h 15m')
+  const beforeGap = await bars.nth(1).boundingBox()
+  const afterGap = await bars.nth(2).boundingBox()
+  expect(afterGap.x).toBeGreaterThan(beforeGap.x + beforeGap.width)
+  await roundPicker(page).selectOption('22')
+  await expect(current(page).locator('.round-range')).toContainText('≈ 18h 39m')
 })
 
 test('the phone chart follows scrolling and keeps a three-round window at both ends', async ({ page }) => {
@@ -98,5 +116,10 @@ test('the phone chart follows scrolling and keeps a three-round window at both e
     await page.setViewportSize({ width, height: 812 })
     await expect(page.getByRole('button', { name: 'Timeline', exact: true })).toBeInViewport({ ratio: 1 })
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+    const ticks = chart(page).locator('button')
+    await expect(ticks).toHaveCount(width < 780 ? 3 : 5)
+    const labels = page.locator('.chart-axis span:visible')
+    expect(await labels.evaluateAll((items) => items.every((item, i) => !i ||
+      items[i - 1].getBoundingClientRect().right < item.getBoundingClientRect().left))).toBe(true)
   }
 })

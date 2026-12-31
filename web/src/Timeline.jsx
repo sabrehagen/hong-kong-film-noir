@@ -2,23 +2,25 @@ import React, { useLayoutEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, ArrowUpRight, ChevronDown, Columns2, Maximize } from 'lucide-react'
 import { media, pad, shots } from './story'
 import { isScored } from './roundAssets'
-import { dateRange, roundDate, timeline, tracks } from './roundHighlights'
+import { dateRange, roundDate, tickLabel, timeline } from './roundHighlights'
 import './timeline.css'
 
 const last = timeline.at(-1).r
 
 function RoundChart({ active, jump, capacity }) {
-  // Keep the playhead centred until the first or last round is in sight.
-  const start = Math.max(0, Math.min(active - Math.floor(capacity / 2), timeline.length - capacity))
-  const visible = timeline.slice(start, start + capacity)
-  const days = []
-  for (const entry of visible) {
-    if (entry.date !== days.at(-1)?.date) days.push({ date: entry.date, count: 0 })
-    days.at(-1).count++
-  }
+  const first = Math.max(0, Math.min(active - Math.floor(capacity / 2), timeline.length - capacity))
+  const visible = timeline.slice(first, first + capacity)
+  const periods = visible.map((entry) => entry.period).filter(Boolean)
+  // Round out the axis to whole hours. Keep each bar on its recorded minute.
+  const hour = 3600000
+  const origin = Math.floor(Math.min(...periods.map((p) => p.from)) / hour) * hour
+  const span = Math.max(...periods.map((p) => p.to)) - origin
+  const end = origin + Math.ceil(span / (4 * hour)) * 4 * hour
+  const percent = (time) => 100 * time / (end - origin) + '%'
+
   return (
-    <div className="round-chart" role="group" aria-label="Changes by round">
-      <div className="chart-labels">
+    <div className="round-chart" role="group" aria-label="Round durations in Sydney time">
+      <div className="chart-heading">
         <label>
           Round {pad(active)} <ChevronDown size={14} />
           <select aria-label="Jump to round" value={active} onChange={(event) => jump(+event.target.value)}>
@@ -27,37 +29,36 @@ function RoundChart({ active, jump, capacity }) {
             ))}
           </select>
         </label>
-        {tracks.map((track) => <span key={track} data-track={track}>{track}</span>)}
-      </div>
-      <div className="chart-grid" style={{ '--columns': visible.length }}>
-        {days.map(({ date, count }) => (
-          <time key={date} dateTime={date} style={{ gridColumn: 'span ' + count }}>
-            {roundDate({ date })}
-          </time>
-        ))}
-        {visible.map(({ r, title, changes }) => (
-          <button
-            key={r}
-            type="button"
-            aria-label={'Round ' + pad(r) + ' · ' + title}
-            aria-current={active === r ? 'step' : undefined}
-            aria-description={changes.join(', ')}
-            title={'Round ' + pad(r) + ' · ' + title}
-            onClick={() => jump(r)}
-          >
-            <b>{pad(r)}</b>
-            {tracks.map((track) => (
-              <span key={track} data-track={track}>
-                {changes.includes(track) && (
-                  <i
-                    className={[
-                      !timeline[r - 1]?.changes.includes(track) || r === start ? 'begins' : '',
-                      !timeline[r + 1]?.changes.includes(track) || r === visible.at(-1).r ? 'ends' : '',
-                    ].join(' ')}
-                  />
-                )}
+        {periods.length > 0 ? (
+          <div className="chart-axis">
+            <span>{tickLabel(origin)}</span>
+            {[1, 2, 3].map((tick) => (
+              <span key={tick} style={{ left: tick * 25 + '%' }}>
+                {tickLabel(origin + (end - origin) * tick / 4)}
               </span>
             ))}
+            <span>{tickLabel(end)}</span>
+          </div>
+        ) : <span>Times unavailable</span>}
+        <span>Elapsed</span>
+      </div>
+      <div className="chart-grid">
+        {visible.map(({ r, title, period }) => (
+          <button
+            key={r}
+            aria-label={'Round ' + pad(r) + ' · ' + title}
+            aria-current={active === r ? 'step' : undefined}
+            aria-description={period ? period.range + ', ' + period.duration : 'Time unavailable'}
+            title={title + (period ? ' · ' + period.range : '')}
+            onClick={() => jump(r)}
+          >
+            <span className="chart-name"><b>{pad(r)}</b><span>{title}</span></span>
+            <span className="chart-time">
+              {period && (
+                <i style={{ left: percent(period.from - origin), width: percent(period.to - period.from) }} />
+              )}
+            </span>
+            <span className="chart-duration">{period?.duration ?? '—'}</span>
           </button>
         ))}
       </div>
@@ -92,8 +93,8 @@ export default function Timeline({ active, onChange, find, read, compare, enlarg
     // Leave just enough room below the last entry to align it under the chart.
     function measure() {
       rail.parentElement.style.setProperty('--last-height', entries[last].offsetHeight + 'px')
-      const width = rail.clientWidth
-      setCapacity(width < 640 ? 3 : Math.floor((width - 120) / 40))
+      rail.parentElement.style.setProperty('--rail', rail.offsetHeight + 'px')
+      setCapacity(rail.clientWidth < 720 || window.innerHeight < 600 ? 3 : 5)
     }
     measure()
     const observer = new ResizeObserver(() => {
@@ -112,11 +113,11 @@ export default function Timeline({ active, onChange, find, read, compare, enlarg
       })
     }
     window.addEventListener('scroll', trackScroll, { passive: true })
-    window.addEventListener('resize', trackScroll)
+    window.addEventListener('resize', measure)
     return () => {
       observer.disconnect()
       window.removeEventListener('scroll', trackScroll)
-      window.removeEventListener('resize', trackScroll)
+      window.removeEventListener('resize', measure)
     }
   }, [onChange])
 
@@ -130,6 +131,7 @@ export default function Timeline({ active, onChange, find, read, compare, enlarg
         <div>
           <small>{timeline.length} rounds <span>/</span> {dateRange}</small>
           <h1>Timeline</h1>
+          <p>Sydney time, including breaks. ≈ means estimated.</p>
         </div>
         <button className="origin" onClick={() => jump(last)}>
           Latest round <ArrowDown size={16} />
@@ -152,6 +154,9 @@ export default function Timeline({ active, onChange, find, read, compare, enlarg
                 <time dateTime={date}>{roundDate(entry)}</time>
               </div>
               <div className="round-copy">
+                {entry.period && (
+                  <div className="round-range">{entry.period.range} · {entry.period.duration}</div>
+                )}
                 <h2>{title}</h2>
                 <p>{text}</p>
                 <div className="round-marks" title="Panel scores out of 10">
