@@ -4,11 +4,11 @@
 Every GIF holds the exact same scene and camera angle steady while stepping chronologically
 through each hill-climbing round (0.70 s per frame, 1.4 s start / 2.8 s hold on the latest round):
 
-  1. docs/diagrams/evolution_01_doorway_reveal.gif   (Shot 01: Doorway Reveal, Opus-R0 -> R24)
-  2. docs/diagrams/evolution_03_overhead_canopy.gif  (Shot 03: Overhead Neon Canopy, Opus-R0 -> R24)
-  3. docs/diagrams/evolution_05_street_corridor.gif  (Shot 05: Street Corridor & Hawker Stalls, Opus-R0 -> R24)
-  4. docs/diagrams/evolution_02_pavement_boots.gif   (Shot 02: Pavement & Boots Look-Down, Opus-R0 -> R24)
-  5. docs/diagrams/evolution_i01_living_room.gif     (i01: Apartment #408 Living Room, Opus-R4 -> R24)
+  1. docs/diagrams/evolution_01_doorway_reveal.gif   (Shot 01: Doorway Reveal, Opus-R0 -> R26)
+  2. docs/diagrams/evolution_03_overhead_canopy.gif  (Shot 03: Overhead Neon Canopy, Opus-R0 -> R26)
+  3. docs/diagrams/evolution_05_street_corridor.gif  (Shot 05: Street Corridor & Hawker Stalls, Opus-R0 -> R26)
+  4. docs/diagrams/evolution_02_pavement_boots.gif   (Shot 02: Pavement & Boots Look-Down, Opus-R0 -> R26)
+  5. docs/diagrams/evolution_i01_living_room.gif     (i01: Apartment #408 Living Room, Opus-R4 -> R26)
 
 100% self-contained: reads directly from the archived contact sheets and native hero stills
 under docs/rounds/, using ffmpeg per-frame 256-color palettes to keep every GIF crisp and
@@ -63,7 +63,9 @@ OPUS_ROUNDS = [
     ("opus-r21", "Opus-R21", "Blender 5.3.1", "Ext 9.15 high · Driver 9.43 · Cut 7 · ZigTech · TX3x2", "Cut 7 splayed knees · connected paper + grime · 99/99", "Blind 9.10 · Tech 9.59", "Int 9.02 · Tech 9.59", EMERALD),
     ("opus-r22", "Opus-R22", "Blender 5.3.1", "Crown nose · trail boots · neon shadows · 102/102", "Bentwood chair · corduroy pillow · 102/102", "Blind 9.16 · Tech 9.66", "Int 9.12 · Tech 9.66", EMERALD),
     ("opus-r23", "Opus-R23", "Blender 5.3.1", "Bent-glass neon · canvas · taxi roof · 101/101", "Frosted sconce · stepped door · damask · 101/101", "Blind 9.24 · Tech 9.66", "Int 9.19 · Tech 9.66", EMERALD),
-    ("opus-r24", "Opus-R24 (Latest)", "Blender 5.3.1", "Neon fretwork · wet forecourt · steam · 101/101", "Aged-brass sconce · turned lamp · 101/101", "Blind 9.30 · Tech 9.62", "Int 9.26 · Tech 9.62", EMERALD),
+    ("opus-r24", "Opus-R24", "Blender 5.3.1", "Neon fretwork · wet forecourt · steam · 101/101", "Aged-brass sconce · turned lamp · 101/101", "Blind 9.30 · Tech 9.62", "Int 9.26 · Tech 9.62", EMERALD),
+    ("opus-r25", "Opus-R25", "Blender 5.3.1", "Soft sign shadow · smooth pillar · open alley · 101/101", "Worn chair arms · small lantern · 101/101", "Blind 9.35 · Tech 9.68", "Int 9.30 · Tech 9.68", EMERALD),
+    ("opus-r26", "Opus-R26 (Latest)", "Blender 5.3.1", "Wet brick · stamped taxi roof · gilt coin · 101/101", "Real raindrops on glass · satin chair arms · 101/101", "Blind 9.39 · Tech 9.71", "Int 9.33 · Tech 9.71", EMERALD),
 ]
 
 
@@ -207,6 +209,7 @@ def encode_gif(frames_meta: list[tuple[Path, float]], out_path: Path) -> None:
             ]
             subprocess.run(cmd, check=True)
             if out_path.stat().st_size <= MAX_GIF_BYTES:
+                print(f"{out_path.name}: {max_colors} colours, {dither}")
                 return
         raise RuntimeError(f"{out_path.name}: no preset stays under {MAX_GIF_BYTES} bytes ({out_path.stat().st_size})")
 
@@ -257,9 +260,10 @@ def build_scene_gif(
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     specs = [
-        # Flagship full-width Hero GIFs (embedded at width=880 in README.md; kept < 6 MB for camo proxy)
-        ("evolution_01_doorway_reveal.gif", "Shot 01 · Doorway Reveal", 0, "contact_sheet.jpg", 3, 2, 0, "f0540_dev.jpg", False, 800, 450, False),
-        ("evolution_05_street_corridor.gif", "Shot 05 · Street Corridor & Hawkers", 0, "contact_sheet.jpg", 3, 2, 4, "f1150_dev.jpg", False, 800, 450, False),
+        # Flagship full-width Hero GIFs (embedded at width=880 in README.md; kept < 6 MB for camo proxy,
+        # 720 px wide since R25: twenty-five rounds at 800 px only fit with 96 colours or fewer)
+        ("evolution_01_doorway_reveal.gif", "Shot 01 · Doorway Reveal", 0, "contact_sheet.jpg", 3, 2, 0, "f0540_dev.jpg", False, 720, 405, False),
+        ("evolution_05_street_corridor.gif", "Shot 05 · Street Corridor & Hawkers", 0, "contact_sheet.jpg", 3, 2, 4, "f1150_dev.jpg", False, 720, 405, False),
         # Gallery Major Scenes Grid (all locked identical camera framing)
         ("evolution_03_overhead_canopy.gif", "Shot 03 · Overhead Neon Canopy", 0, "contact_sheet.jpg", 3, 2, 2, "f0906_dev.jpg", False, 640, 360, True),
         ("evolution_02_pavement_boots.gif", "Shot 02 · Pavement & Boots Look-Down", 0, "contact_sheet.jpg", 3, 2, 1, "f0744_dev.jpg", False, 640, 360, True),

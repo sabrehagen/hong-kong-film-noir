@@ -45,10 +45,31 @@ const spotlights = {
       ['r24_interior_sconce_chair_pot', 'Wall lamp, stand, chair, table lamp, pots and floor · no matching pot in the reference', 520, [244, 295, 335, 312, 289, 186]],
     ],
   },
+  25: {
+    order: 'Round 23, Round 24, Round 25, Reference',
+    top: 142, gap: 30, columns: 4,
+    plates: [
+      ['r25_seafood_r22shadow_guardrail', 'Seafood lettering, pawnshop and rail · rail reference from Apartment Lookback', 484, [255, 264, 403, 387],
+        'Round 22, Round 24, Round 25, Reference'],
+      ['r25_taxi_cpillar_wingon', 'Silver pillar, dispensary shelves and roast meats', 484, [302, 194, 292, 225, 323]],
+      ['r25_shot02_tactile_dsd_shot06_reveals', 'Yellow tiles, drain, reflections, brickwork and lamp', 484, [173, 167, 227, 403, 372, 387]],
+      ['r25_i03_glass_i04_alley_i01_arms', 'Wired glass, alley, chair arms and dining nook', 484, [440, 359, 255, 255, 372]],
+    ],
+  },
+  26: {
+    order: 'Round 25, Round 26, Reference',
+    top: 142, gap: 32,
+    plates: [
+      ['r26_i01_rain_teapot_chair', 'Window rain, teapot and armchair', 648, [628, 413, 384]],
+      ['r26_taxi_roof_lamps_splash', 'Roof trim, tail lamps and front wheel spray', 648, [227, 256, 198, 332]],
+      ['r26_shot03_coin_bat_signs', 'Pawn coin, bat and Wing On lettering', 648, [521, 518, 633]],
+      ['r26_wet_footways_people', 'Wet paving, raincoats and the cook', 648, [200, 157, 359, 305, 392]],
+    ],
+  },
 }
 
 async function joinSpotlight(src, target, width, heights, series) {
-  const columns = [0, 1, 2].map((col) => [16 + col * (width + 10), width])
+  const columns = Array.from({ length: series.columns ?? 3 }, (_, col) => [16 + col * (width + 10), width])
   let y = series.top
   const rows = heights.map((height) => {
     const top = y
@@ -100,9 +121,9 @@ export async function readRound(r, source, photo) {
   }
   const series = spotlights[r]
   if (series) {
-    for (const [name, subject, width, heights] of series.plates) {
+    for (const [name, subject, width, heights, order = series.order] of series.plates) {
       const src = source('spotlight_' + name + '.jpg')
-      const title = subject + ' · ' + series.order + ' from left to right'
+      const title = subject + ' · ' + order + ' from left to right'
       const id = 'r' + r + '-' + name.replace(/^r\d+_/, '')
       const image = await photo(src, id, (target) => joinSpotlight(src, target, width, heights, series), '.webp')
       row.extras.push({ title, ...image })

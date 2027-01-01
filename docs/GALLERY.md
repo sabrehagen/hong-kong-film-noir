@@ -1,20 +1,20 @@
 # Gallery
 
-Stills and comparisons from the latest round (**Opus-R24**, sealed commit `f8e6f61`, **Combined Visual `9.30`** and **Axis B Technical `9.62`**, `10/10` shots improved and `≥ 9.23`, **Shot 03 `9.46`** all-time high shot, `24–6–0` (win–loss–tie) blind A/B against R23, `101/101` checks, `8/8` executable owner locks, `2,412` static architecture objects / `0` flown rigs, `--fast` owner-directed; last 1,800-frame motion proof `@ R20 056b98e`), next to the reference images the scene is judged against and previous milestone rounds. Back to the [README](../README.md).
+Stills and comparisons from the latest round (**Opus-R26**, sealed commit `c0b805d`, **Combined Visual `9.39`** and **Axis B Technical `9.71`**, both new highs, `10/10` shots improved and `≥ 9.30`, **Shot 03 `9.527`** all-time high shot and the first panel mean above `9.50`, `24–5–1` (win–loss–tie) blind A/B against R25, `101/101` checks, `8/8` executable owner locks, `2,413` static architecture objects / `0` flown rigs, `--fast` owner-directed; last 1,800-frame motion proof `@ R20 056b98e`), next to the reference images the scene is judged against and previous milestone rounds. Back to the [README](../README.md).
 
 ## The same camera, round by round
 
-Same camera framing across each hill-climbing round (`Opus-R0` → `Opus-R24`), generated via [`scripts/generate_progression_gif.py`](../scripts/generate_progression_gif.py):
+Same camera framing across each hill-climbing round (`Opus-R0` → `Opus-R26`), generated via [`scripts/generate_progression_gif.py`](../scripts/generate_progression_gif.py):
 
 <p align="center">
-  <img src="diagrams/evolution_01_doorway_reveal.gif" alt="Shot 01 (Doorway Reveal) Evolution Opus-R0 to Opus-R24" width="880" />
+  <img src="diagrams/evolution_01_doorway_reveal.gif" alt="Shot 01 (Doorway Reveal) Evolution Opus-R0 to Opus-R26" width="880" />
 </p>
 
-| **Shot 03 (Overhead Neon Canopy)** (`Opus-R0` → `R24`) | **Shot 05 (Street Corridor & Hawker Stalls)** (`Opus-R0` → `R24`) |
+| **Shot 03 (Overhead Neon Canopy)** (`Opus-R0` → `R26`) | **Shot 05 (Street Corridor & Hawker Stalls)** (`Opus-R0` → `R26`) |
 | :---: | :---: |
 | ![Shot 03 Overhead Neon Canopy Evolution](diagrams/evolution_03_overhead_canopy.gif) | ![Shot 05 Street Corridor Evolution](diagrams/evolution_05_street_corridor.gif) |
 
-| **Shot 02 (Pavement & Boots Look-Down)** (`Opus-R0` → `R24`) | **i01 (Apartment #408 Living Room)** (`Opus-R4` → `R24`) |
+| **Shot 02 (Pavement & Boots Look-Down)** (`Opus-R0` → `R26`) | **i01 (Apartment #408 Living Room)** (`Opus-R4` → `R26`) |
 | :---: | :---: |
 | ![Shot 02 Pavement and Boots Evolution](diagrams/evolution_02_pavement_boots.gif) | ![i01 Apartment 408 Living Room Evolution](diagrams/evolution_i01_living_room.gif) |
 
@@ -22,63 +22,89 @@ Same camera framing across each hill-climbing round (`Opus-R0` → `Opus-R24`), 
 
 ## Reference images against the latest build
 
-### Exterior Mong Kok Street (6 Hero Shots — New All-Time `9.33` High, `6/6` Improved)
-| Locked Exterior Gold Reference (`GPT-6.3-Astra medium`, `hk_v2`) | Latest Calibrated Build (`Opus-R24`, Blender 5.3.1, `1920×1080`, `4:4:4`, Ext `9.33`↑) |
+### Exterior Mong Kok Street (6 Hero Shots — New All-Time `9.42` High, `6/6` Improved)
+| Locked Exterior Gold Reference (`GPT-6.3-Astra medium`, `hk_v2`) | Latest Calibrated Build (`Opus-R26`, Blender 5.3.1, `1920×1080`, `4:4:4`, Ext `9.42`↑) |
 | :---: | :---: |
-| ![Exterior Gold Reference](references/hk_v2/contact_sheet.jpg) | ![Opus-R24 Exterior Contact Sheet](rounds/opus-r24/contact_sheet.jpg) |
+| ![Exterior Gold Reference](references/hk_v2/contact_sheet.jpg) | ![Opus-R26 Exterior Contact Sheet](rounds/opus-r26/contact_sheet.jpg) |
 
-### Oriental Heritage `#408` Interior (4 Hero Shots — New All-Time `9.26` High, `4/4` Improved)
-| Locked Interior Gold Reference (`GPT-6.3-Astra medium`, `hk_interior_v1`) | Latest Calibrated Build (`Opus-R24`, Blender 5.3.1, `1920×1080`, `768 spp`, `4:4:4`, Int `9.26`↑) |
+### Oriental Heritage `#408` Interior (4 Hero Shots — New All-Time `9.33` High, `4/4` Improved)
+| Locked Interior Gold Reference (`GPT-6.3-Astra medium`, `hk_interior_v1`) | Latest Calibrated Build (`Opus-R26`, Blender 5.3.1, `1920×1080`, `768 spp`, `4:4:4`, Int `9.33`↑) |
 | :---: | :---: |
-| ![Interior Gold Reference](references/hk_interior_v1/contact_sheet.jpg) | ![Opus-R24 Interior Contact Sheet](rounds/opus-r24/interior_contact_sheet.jpg) |
+| ![Interior Gold Reference](references/hk_interior_v1/contact_sheet.jpg) | ![Opus-R26 Interior Contact Sheet](rounds/opus-r26/interior_contact_sheet.jpg) |
 
-### `Opus-R24` Spotlights (R23 · R24 · Gold)
+### `Opus-R26` Spotlights (R25 · R26 · Gold)
 
-Each plate crops the same part of the sealed R23 still (`ce02037`), the sealed R24 still (`f8e6f61`) and the reference.
+Each plate crops the same part of the sealed R25 still (`4699b7b`), the sealed R26 still (`c0b805d`) and the reference.
 
-**Shots 05 and 03 · Neon signs and coin.** `金龍酒家 / GOLDEN DRAGON` has interlocking corner fretwork in double green neon, which all three judges preferred in a blind side test. The red letters of `海鮮酒家` sit closer to the board and hang a little lower, with a dark shadow beside the glow. The owner finds that shadow too hard and prefers R22's, so it goes back in R25. The pawn sign `押` now glows on its dark board, and the coin has hammered facets, though it still looks blotchier than the reference.
+**Shots 01, 04, 05 and 06 · Wet footways and people.** R25 had black rectangles in the wet bricks outside 408. They came from the way the water shader trapped light, and they are gone. The pale flesh-coloured hood linings are dark now, and necks and hair have more shape. The bricks are close to Gold in brightness, but the left side of Shot 06 still looks dry.
 
-![Opus-R24 neon sign, pawn sign and coin spotlight, R23 against R24 and Gold](rounds/opus-r24/spotlight_r24_golden_dragon_neon.jpg)
+![Opus-R26 wet footways, customers and cook spotlight, R25 against R26 and Gold](rounds/opus-r26/spotlight_r26_wet_footways_people.jpg)
 
-**Shots 04 and 05 · Taxi and hawker steam.** A flush rain gutter runs right round the roof, the reflection no longer covers the driver's hair, and the hubcaps and sill carry road dirt. The steam breaks up as it rises, without the flat top. The owner has asked for a check of the C-pillar, which may show ripples since this change.
+**Shots 04, 05 and 01 · Taxi roof, tail lamps and wheel.** The owner said the trim round the taxi roof looked overcooked. The raised rail is now a low pressed channel over the doors. The tail lamps have ribbed lenses, and the front wheel throws up a little water.
 
-![Opus-R24 taxi roof, driver, wheel and steam spotlight, R23 against R24 and Gold](rounds/opus-r24/spotlight_r24_taxi_gutter_steam.jpg)
+![Opus-R26 taxi roof, tail lamp and front wheel spotlight, R25 against R26 and Gold](rounds/opus-r26/spotlight_r26_taxi_roof_lamps_splash.jpg)
 
-**Shots 06 and 02 · Forecourt, porch and pavement.** The paving in front of `#408` finally reflects the street, the porch lamp shines down on the number, and dark runoff starts at the window sill. The trousers have flatter cotton folds, and the `渠務署 DSD` lettering is raised from the grate. Water still stops at the edges of some bricks. In the blind vote, all three judges preferred R23's wetter tiles and fuller trouser folds in Shot 02.
+**Shot 03 · Pawn coin, bat and `永安藥房`.** The coin has a beaten gold surface and a bevelled square hole. The ribs in the bat's wings are thicker. `永` at the top of the pharmacy sign sits lower, so its first stroke is out of the soot.
 
-![Opus-R24 forecourt, porch lamp, sill, trousers and grate spotlight, R23 against R24 and Gold](rounds/opus-r24/spotlight_r24_shot06_wet_forecourt.jpg)
+![Opus-R26 pawn coin, bat and pharmacy sign spotlight, R25 against R26 and Gold](rounds/opus-r26/spotlight_r26_shot03_coin_bat_signs.jpg)
 
-**i03, i01 and i02 · Hallway, living room and kitchenette.** The sconce has a larger wall plate in aged brass, and the flutes in its glass are easier to see. The umbrella stand now looks like blue-and-white porcelain. The damask is quieter and the table lamp is turned brass. The chair arms have lost their gouges, but the owner now finds them too smooth and wants some dents back in R25. Two dark clay pots have round outlines, and the hall floor has a whole tile border.
+**i01 · Window rain, teapot and chair.** Every drop on the window is now a small lens, so the red flecks have gone. The teapot has a smooth round handle. The dents that lost R25 the blind vote became satin arms with rubbed edges, and R26 won this view `2–1`.
 
-![Opus-R24 sconce, umbrella stand, chair, lamp, pots and floor spotlight, R23 against R24 and Gold](rounds/opus-r24/spotlight_r24_interior_sconce_chair_pot.jpg)
+![Opus-R26 window rain, teapot and armchair spotlight, R25 against R26 and Gold](rounds/opus-r26/spotlight_r26_i01_rain_teapot_chair.jpg)
 
-### `Opus-R24` Calibrated `1920×1080` Hero Stills (`f8e6f61`, 3-Family XHigh Panel Means — `10/10` Up)
-| **Shot 03 · Overhead Neon Canopy** (`9.46`, `+0.06`, **All-Time High Shot**) | **Shot 01 · Doorway Reveal** (`9.36`, `+0.04`, Closed Roof Gutter) |
+### `Opus-R26` Calibrated `1920×1080` Hero Stills (`c0b805d`, 3-Family XHigh Panel Means — `10/10` Up)
+| **Shot 03 · Overhead Neon Canopy** (`9.527`, `+0.030`, **All-Time High Shot**) | **Shot 04 · Street Panorama** (`9.440`, `+0.037`, Low Roof Trim & Reshaped Customers) |
 | :---: | :---: |
-| ![Opus-R24 Shot 03 Overhead Neon Canopy](rounds/opus-r24/f0906_dev.jpg) | ![Opus-R24 Shot 01 Doorway Reveal](rounds/opus-r24/f0540_dev.jpg) |
+| ![Opus-R26 Shot 03 Overhead Neon Canopy](rounds/opus-r26/f0906_dev.jpg) | ![Opus-R26 Shot 04 Street Panorama](rounds/opus-r26/f1060_dev.jpg) |
 
-| **Shot 04 · Street Panorama** (`9.35`, `+0.07`, Clear Driver & Dusty Wheels) | **Shot 05 · Street Corridor & Hawker Stalls** (`9.31`, `+0.02`, Corner Fretwork & Rising Steam) |
+| **Shot 01 · Doorway Reveal** (`9.417`, `+0.034`, Lighter Footway & Wheel Splash) | **Shot 05 · Street Corridor & Hawker Stalls** (`9.410`, `+0.080`, **Joint Largest Gain**, Wet Brick & Tail Lamps) |
 | :---: | :---: |
-| ![Opus-R24 Shot 04 Street Panorama](rounds/opus-r24/f1060_dev.jpg) | ![Opus-R24 Shot 05 Street Corridor](rounds/opus-r24/f1150_dev.jpg) |
+| ![Opus-R26 Shot 01 Doorway Reveal](rounds/opus-r26/f0540_dev.jpg) | ![Opus-R26 Shot 05 Street Corridor](rounds/opus-r26/f1150_dev.jpg) |
 
-| **i01 · Apartment #408 Living Room** (`9.30`, `+0.05`, Turned Lamp & Smooth Chair Arms) | **Shot 02 · Pavement & Boots Look-Down** (`9.27`, `+0.05`, Cotton Drape & Raised Lettering) |
+| **Shot 06 · Apartment #408 Lookback** (`9.383`, `+0.080`, **Joint Largest Gain**, Clear Forecourt) | **i01 · Apartment #408 Living Room** (`9.383`, `+0.046`, Lens Raindrops & Satin Chair Arms) |
 | :---: | :---: |
-| ![Opus-R24 i01 Living Room](rounds/opus-r24/i01_living.jpg) | ![Opus-R24 Shot 02 Pavement and Boots](rounds/opus-r24/f0744_dev.jpg) |
+| ![Opus-R26 Shot 06 Apartment 408 Lookback](rounds/opus-r26/f1260_dev.jpg) | ![Opus-R26 i01 Living Room](rounds/opus-r26/i01_living.jpg) |
 
-| **i03 · Apartment #408 Hallway** (`9.26`, `+0.10`, Aged-Brass Sconce & Porcelain Stand) | **Shot 06 · Apartment #408 Lookback** (`9.24`, `+0.16`, **Largest Gain**) |
+| **Shot 02 · Pavement & Boots Look-Down** (`9.370`, `+0.037`, Rain Rings in the Gutter) | **i02 · Apartment #408 Kitchenette** (`9.323`, `+0.023`, Brighter Hall Floor) |
 | :---: | :---: |
-| ![Opus-R24 i03 Hallway](rounds/opus-r24/i03_hallway.jpg) | ![Opus-R24 Shot 06 Apartment 408 Lookback](rounds/opus-r24/f1260_dev.jpg) |
+| ![Opus-R26 Shot 02 Pavement and Boots](rounds/opus-r26/f0744_dev.jpg) | ![Opus-R26 i02 Kitchenette](rounds/opus-r26/i02_kitchenette.jpg) |
 
-| **i02 · Apartment #408 Kitchenette** (`9.23`, `+0.05`, Smooth Pots & Floor Border) | **i04 · Apartment #408 Doorway Threshold** (`9.23`, `+0.07`, Rain on the Near Glass) |
+| **i04 · Apartment #408 Doorway Threshold** (`9.320`, `+0.033`, Lighter Paving & Near Glass) | **i03 · Apartment #408 Hallway** (`9.300`, `+0.013`, Less Striped Door Wear) |
 | :---: | :---: |
-| ![Opus-R24 i02 Kitchenette](rounds/opus-r24/i02_kitchenette.jpg) | ![Opus-R24 i04 Doorway Threshold](rounds/opus-r24/i04_threshold.jpg) |
+| ![Opus-R26 i04 Doorway Threshold](rounds/opus-r26/i04_threshold.jpg) | ![Opus-R26 i03 Hallway](rounds/opus-r26/i03_hallway.jpg) |
 
-### 1:1 100%-Zoom Surface Realism Crops (`Gold` Left vs. `Opus-R24` Right)
-![Opus-R24 1:1 Surface Realism Crops](rounds/opus-r24/surface_crops_1to1.jpg)
+### 1:1 100%-Zoom Surface Realism Crops (`Gold` Left vs. `Opus-R26` Right)
+![Opus-R26 1:1 Surface Realism Crops](rounds/opus-r26/surface_crops_1to1.jpg)
 
 ---
 
 ## Previous milestone snapshots
+
+### `Opus-R25` Spotlights (Earlier Rounds · R25 · Gold)
+| Shots 03 and 01 · Sign Shadow & Kerb Rail | Shots 04 and 05 · Taxi Pillar & Shops |
+| :---: | :---: |
+| ![Opus-R25 sign shadow, pawn sign and kerb rail spotlight, R22 and R24 against R25 and Gold](rounds/opus-r25/spotlight_r25_seafood_r22shadow_guardrail.jpg) | ![Opus-R25 taxi pillar, pharmacy shelves and roast-meat window spotlight, R23 and R24 against R25 and Gold](rounds/opus-r25/spotlight_r25_taxi_cpillar_wingon.jpg) |
+
+| Shots 02 and 06 · Tiles, Lettering & Brick | i03, i04 and i01 · Glass, Alley & Chair |
+| :---: | :---: |
+| ![Opus-R25 tactile tiles, drain lettering, gutter and broken mosaic spotlight, R23 and R24 against R25 and Gold](rounds/opus-r25/spotlight_r25_shot02_tactile_dsd_shot06_reveals.jpg) | ![Opus-R25 door glass, alley, chair arms and dining nook spotlight, R23 and R24 against R25 and Gold](rounds/opus-r25/spotlight_r25_i03_glass_i04_alley_i01_arms.jpg) |
+
+| `Opus-R25` (`9.35` / `9.68` — `26–4–0` Win–Loss–Tie A/B) | `Opus-R25` Interior `#408` (`9.30`) |
+| :---: | :---: |
+| ![Opus-R25 Exterior Contact Sheet](rounds/opus-r25/contact_sheet.jpg) | ![Opus-R25 Interior Contact Sheet](rounds/opus-r25/interior_contact_sheet.jpg) |
+
+### `Opus-R24` Spotlights (R23 · R24 · Gold)
+| Shots 05 and 03 · Corner Fretwork, Pawn Glow & Coin | Shots 04 and 05 · Roof Gutter & Steam |
+| :---: | :---: |
+| ![Opus-R24 neon sign, pawn sign and coin spotlight, R23 against R24 and Gold](rounds/opus-r24/spotlight_r24_golden_dragon_neon.jpg) | ![Opus-R24 taxi roof, driver, wheel and steam spotlight, R23 against R24 and Gold](rounds/opus-r24/spotlight_r24_taxi_gutter_steam.jpg) |
+
+| Shots 06 and 02 · Wet Forecourt & Grate | i03, i01 and i02 · Sconce, Chair & Pots |
+| :---: | :---: |
+| ![Opus-R24 forecourt, porch lamp, sill, trousers and grate spotlight, R23 against R24 and Gold](rounds/opus-r24/spotlight_r24_shot06_wet_forecourt.jpg) | ![Opus-R24 sconce, umbrella stand, chair, lamp, pots and floor spotlight, R23 against R24 and Gold](rounds/opus-r24/spotlight_r24_interior_sconce_chair_pot.jpg) |
+
+| `Opus-R24` (`9.30` / `9.62` — `24–6–0` Win–Loss–Tie A/B) | `Opus-R24` Interior `#408` (`9.26`) |
+| :---: | :---: |
+| ![Opus-R24 Exterior Contact Sheet](rounds/opus-r24/contact_sheet.jpg) | ![Opus-R24 Interior Contact Sheet](rounds/opus-r24/interior_contact_sheet.jpg) |
 
 ### `Opus-R23` Spotlights (R22 · R23 · Gold)
 | Shot 03 · Bent-Glass Lettering & Pawn Bat | Shots 04 and 01 · Taxi C-Pillar & Roof |
@@ -128,11 +154,11 @@ Each plate crops the same part of the sealed R23 still (`ce02037`), the sealed R
 
 ---
 
-## Optics & motion benchmarks (`Opus-R24` Glare/Grain A/B & `Opus-R10` 6s Walking Stride + `OpenDRT` A/B)
-| `Opus-R24` Optics A/B (`Thinned OIIO` vs. `Fog Glow` vs. `Film Grain`, CPU only) | 6s Dual-RTX-4090 Walking Stride Strip (`Opus-R10`) |
+## Optics & motion benchmarks (`Opus-R26` Glare/Grain A/B & `Opus-R10` 6s Walking Stride + `OpenDRT` A/B)
+| `Opus-R26` Optics A/B (`Thinned OIIO` vs. `Fog Glow` vs. `Film Grain`, CPU only) | 6s Dual-RTX-4090 Walking Stride Strip (`Opus-R10`) |
 | :---: | :---: |
-| ![Opus-R24 Optics A/B](rounds/opus-r24/ab_optics_glare_grain.jpg) | ![6s Walking Stride Strip](rounds/opus-r10/walk_stride_strip.jpg) |
+| ![Opus-R26 Optics A/B](rounds/opus-r26/ab_optics_glare_grain.jpg) | ![6s Walking Stride Strip](rounds/opus-r10/walk_stride_strip.jpg) |
 
-| `OpenDRT v1.0.0 Umbra` vs. `AgX Punchy` vs. `R10 Custom` | `Opus-R24` Rear Neon Corroded Steel Proof |
+| `OpenDRT v1.0.0 Umbra` vs. `AgX Punchy` vs. `R10 Custom` | `Opus-R26` Rear Neon Corroded Steel Proof |
 | :---: | :---: |
-| ![OpenDRT vs AgX A/B](rounds/opus-r10/opendrt_vs_agx_r10_ab.jpg) | ![Opus-R24 Rear Neon Steel Proof](rounds/opus-r24/proof_seafood_rear.jpg) |
+| ![OpenDRT vs AgX A/B](rounds/opus-r10/opendrt_vs_agx_r10_ab.jpg) | ![Opus-R26 Rear Neon Steel Proof](rounds/opus-r26/proof_seafood_rear.jpg) |

@@ -27,6 +27,7 @@ effort options, and auth status.
 | **4b** | Integrator & Render | Single Integrator | Serial merge, deterministic audits, render Round `N+1` |
 | **5a–b** | Fail-Closed Diff & Blind A/B | `compare_rounds.py --plan plan.json` + **3-family odd-numbered XHigh panel** (`Neon`, `Opus`, `Astra`) | Sanitized blind packs (`shutil.copyfile` + uniform `os.utime` + stripped EXIF); skip A/B if Axis F has an open P0 |
 | **5c** | Milestone Sign-Off *(release/gate only)* | **3-family XHigh** (`Astra`, `Opus`, `Neon`) | Parallel read-only Axis B provenance/delivery + Axis F 100% coverage + Holistic check |
+| **5d** | **Async Round Archiving** *(non-blocking)* | Independent Archive Coordinator (`isolation: "worktree"`) + project-required doc/web models | Runs completely in background after judging; zero GPU usage; disjoint docs/web/ledger ownership; FIFO-serialized per round while Round `N+1` starts immediately |
 
 ### Routine Job Budget Comparison
 | Stage | Legacy Heavy Round (All-In-One) | Upgraded Risk-Based Routine Round |
@@ -137,6 +138,14 @@ fail-closed blast-radius checks.
 | Disjoint Python/code/shader/CSS source files, central build at end | `isolation: "shared"` with strict exclusive file lists | Zero merge overhead; fast iteration |
 | Concurrent headless builds, publishes, or preview renders | `isolation: "worktree"` (one per worker) | Prevents temp-file/lock-file races |
 | Binary assets (`.blend`, `.psd`, `.png`) | **Strictly 1 owner per binary file** | Git cannot 3-way merge binaries |
+| Post-round archiving, scorecards, docs, website, PRs | Dedicated async Archive Coordinator (`isolation: "worktree"`) | Decouples archiving from Round `N+1`; zero file or GPU contention |
+
+### Asynchronous Non-Blocking Round Archiving (Zero-Wait Cutover)
+Never block Round `N+1` waiting for Round `N`'s scorecards, ledger, docs, website, or PR merge:
+1. **Seal & freeze:** Commit Round `N`'s production files (`<R_N_PROD_SHA>`) and keep Round `N`'s local renders, judging outputs, and working studies in immutable round-numbered directories until Round `N`'s archive PR merges.
+2. **Dispatch asynchronously:** Launch an independent Archive Coordinator (`mode: "async"`, `isolation: "worktree"` from `<R_N_PROD_SHA>`) carrying a self-contained handoff brief (sealed SHA, read-only local artifact paths, scores, blind A/B tallies, cross-review summary, owner directives, and active-thread cutoff). Authorize it to run any project-mandated doc/web subagents with `isolation: "shared"` inside its own archive worktree.
+3. **Launch Round `N+1` immediately:** Branch Round `N+1` from `<R_N_PROD_SHA>` (or the last accepted base if rejected) in the production checkout and begin Wave 1 right away.
+4. **Disjoint ownership & FIFO archive queue:** Production edits ONLY scene/code/lock/pair files and writes ONLY to `r<N+1>` paths; Archiving uses ZERO GPUs, reads Round `N` artifacts read-only, edits ONLY archive/docs/web/ledger files, serializes strictly behind any earlier in-flight archive PR (`origin/main` merge before editing), and merges into `main` with a true merge commit (`--merge`) so `<R_N_PROD_SHA>` stays a common Git ancestor for conflict-free future rounds.
 
 ### Candidate Verification Chain (With Selective Invalidation)
 ```text
