@@ -66,6 +66,16 @@ const spotlights = {
       ['r26_wet_footways_people', 'Wet paving, raincoats and the cook', 648, [200, 157, 359, 305, 392]],
     ],
   },
+  27: {
+    order: 'Round 26, Round 27, Reference',
+    top: 144, gap: 32,
+    plates: [
+      ['r27_wet_ground', 'Road, doorway paving, gutter and footway', 648, [583, 154, 153, 260]],
+      ['r27_shot03_bat_coin_trusses', 'Bat, coin, trusses and bank lamp', 648, [561, 477, 729]],
+      ['r27_street_details', 'Pharmacy, awning, kerb, mirrors and wheel', 648, [310, 316, 202, 384, 446]],
+      ['r27_apartment_408', 'Window, tabletop, screen, hall floor, door and glass', 648, [503, 238, 423, 413, 480, 427]],
+    ],
+  },
 }
 
 async function joinSpotlight(src, target, width, heights, series) {

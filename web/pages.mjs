@@ -86,10 +86,13 @@ async function restore() {
       const source = originals.get(full)
       const data = source && readFileSync(source)
       let copy
-      if (data?.length >= 120_000 && full.endsWith('.webp') && data.toString('ascii', 12, 16) === 'VP8L')
-        copy = await sharp(data).webp({ quality: 77, effort: 4, smartSubsample: true }).toBuffer()
+      if (data?.length >= 120_000 && full.endsWith('.webp') && data.toString('ascii', 12, 16) === 'VP8L') {
+        // Keep the previous setting on small details like the bat ribs and lace.
+        const quality = data.length < 500_000 ? 77 : 70
+        copy = await sharp(data).webp({ quality, effort: 5, smartSubsample: true }).toBuffer()
+      }
       if (data?.length >= 250_000 && full.endsWith('.jpg'))
-        copy = await sharp(data).jpeg({ quality: 84, mozjpeg: true }).toBuffer()
+        copy = await sharp(data).jpeg({ quality: 82, mozjpeg: true }).toBuffer()
       if (copy && copy.length < data.length) {
         writeFileSync(join(output, full), copy)
         image.original = 'https://github.com/sabrehagen/hong-kong-film-noir/blob/' + revision + '/' + source
@@ -97,7 +100,7 @@ async function restore() {
       if (thumb !== full) {
         // Match local thumbnails for every measured join, including round plates.
         const joined = full.includes('-joined.') || /^r\d+-.*\.webp$/.test(full)
-        await sharp(join(stage, full)).resize(460).webp({ quality: joined ? 83 : 70 }).toFile(join(output, thumb))
+        await sharp(join(stage, full)).resize(460).webp({ quality: joined ? 83 : 64 }).toFile(join(output, thumb))
       }
     }
     // Bound decoded image memory while keeping the encoders busy.

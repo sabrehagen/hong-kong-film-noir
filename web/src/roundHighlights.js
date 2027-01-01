@@ -112,6 +112,10 @@ const highlights = {
     '2027-01-01T13:19:31+11:00', '2027-01-01T21:47:24+11:00',
     'The drops on the window caught the orange light inside 408. Giving each one a flat back let the street show through again.',
   ],
+  27: [
+    '2027-01-01T21:50+11:00', '2027-01-02T03:31:42+11:00',
+    'The café sign used to leave a solid yellow patch beside the taxi. Breaking it into streaks brought back the wet shine but left the road too dark.', 'estimated',
+  ],
 }
 
 const clock = new Intl.DateTimeFormat('en-GB', {
