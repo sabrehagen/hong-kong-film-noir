@@ -91,7 +91,7 @@ fi
 # --- What may be committed ---------------------------------------------------
 # Files named one by one, and folders whose new files are wanted as a whole.
 ALLOWED_PATHS=(
-  .gitignore README.md AGENTS.md CLAUDE.md .github docs scripts
+  .gitignore README.md AGENTS.md CLAUDE.md .github docs scripts web
   fidelity/pairs.json fidelity/locks.md fidelity/locks.json fidelity/lock_pins.json
   fidelity/simulation_baseline.json fidelity/ledger.jsonl
   audio/build_noir_audio.py
@@ -99,8 +99,8 @@ ALLOWED_PATHS=(
 # opus_build/: every tracked file, and of the new ones only sources in these folders.
 OPUS_SOURCE_DIRS=(opus_build/checks opus_build/core opus_build/modules opus_build/post opus_build/render)
 OPUS_SOURCE_RE='\.(py|sh|json|md)$'
-# Never committed, whoever asks: generation staging, texture stores, caches, scene binaries, float images, secrets, personal voice sources.
-FORBIDDEN_RE='(^|/)(\.gen_[^/]*|\.tx_store|\.tx|__pycache__|\.cache|node_modules)(/|$)|\.(blend[0-9]*|exr|tx|vdb|npz|pyc|pyo|tmp|lock|log|pem|key|token)$|(^|/)\.env([./]|$)|(^|/)(credentials[^/]*\.json|settings\.local\.json)$|^audio/(voice_[^/]*|auditions_[^/]*|\.cache)(/|$)|^opus_build/(publish|stills)/|^opus_build/assets/(cloth|vdb_steam|cc0_[^/]*)/'
+# Never committed, whoever asks: generation staging, texture stores, caches, scene binaries, float images, secrets, personal voice sources, generated web builds.
+FORBIDDEN_RE='(^|/)(\.gen_[^/]*|\.tx_store|\.tx|__pycache__|\.cache|node_modules)(/|$)|\.(blend[0-9]*|exr|tx|vdb|npz|pyc|pyo|tmp|lock|log|pem|key|token)$|(^|/)\.env([./]|$)|(^|/)(credentials[^/]*\.json|settings\.local\.json)$|^audio/(voice_[^/]*|auditions_[^/]*|\.cache)(/|$)|^opus_build/(publish|stills)/|^opus_build/assets/(cloth|vdb_steam|cc0_[^/]*)/|^web/(public/media|dist)(/|$)'
 
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
@@ -225,8 +225,27 @@ echo "Opened PR: $PR_URL"
 
 if [[ "$AUTO_MERGE" == "1" ]]; then
   PR_ID="${PR_URL##*/}"
-  gh pr merge "$PR_ID" --repo "$FULL_REPO" --merge --delete-branch
-  git checkout main
-  git_auth pull --ff-only origin main
+  GIT_DIR_REAL="$(cd "$(git rev-parse --git-dir)" && pwd -P)"
+  GIT_COMMON_REAL="$(cd "$(git rev-parse --git-common-dir)" && pwd -P)"
+  MAIN_IN_WORKTREE=0
+  if git worktree list --porcelain | grep -qx 'branch refs/heads/main'; then
+    MAIN_IN_WORKTREE=1
+  fi
+  if [[ "$GIT_DIR_REAL" != "$GIT_COMMON_REAL" || "$MAIN_IN_WORKTREE" == "1" ]]; then
+    # Linked worktree (or `main` checked out in another worktree): merge with a true
+    # merge commit on GitHub without checking out or locking local `main`.
+    gh pr merge "$PR_ID" --repo "$FULL_REPO" --merge
+    git_auth push origin --delete "$BRANCH" >/dev/null 2>&1 || true
+    git_auth fetch origin main
+    git checkout --detach origin/main
+    git branch -D "$BRANCH" >/dev/null 2>&1 || true
+    if [[ "$MAIN_IN_WORKTREE" == "0" ]]; then
+      git_auth fetch origin main:main >/dev/null 2>&1 || true
+    fi
+  else
+    gh pr merge "$PR_ID" --repo "$FULL_REPO" --merge --delete-branch
+    git checkout main
+    git_auth pull --ff-only origin main
+  fi
   echo "Auto-merged PR #${PR_ID} into main!"
 fi

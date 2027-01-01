@@ -2,17 +2,17 @@
 
 A 60-second first-person film of a rainy night in Mong Kok, built entirely from Python scripts and rendered in Blender Cycles. There is no camera footage, no AI video model, and nothing was edited by hand in the Blender interface.
 
-<img src="docs/rounds/opus-r24/f0540_dev.jpg" alt="A red taxi passes the glowing seafood sign on a rain-soaked street in Mong Kok." width="880">
+<img src="docs/rounds/opus-r25/f0540_dev.jpg" alt="A red taxi passes the glowing seafood sign on a rain-soaked street in Mong Kok." width="880">
 
-<sub>Frame 540 of 1,800 from the latest round (R24), looking out from the doorway of apartment 408.</sub>
+<sub>Frame 540 of 1,800 from the latest round (R25), looking out from the doorway of apartment 408.</sub>
 
 A private detective gets up from his armchair in an old Kowloon flat, walks down the hall and opens the door onto a wet neon street full of red taxis, hawker stalls and umbrellas. He looks down at his boots, up at the signs, and goes back inside. It is one unbroken shot through his eyes.
 
-The project tests how far AI models can improve a 3D scene together. One writes the code and three others judge the renders. Their findings become the brief for the next round. There have been 25 rounds so far, R0 to R24.
+The project tests how far AI models can improve a 3D scene together. One writes the code and three others judge the renders. Their findings become the brief for the next round. There have been 26 rounds so far, R0 to R25.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/scorecard_r24-dark.png">
-  <img src="docs/diagrams/scorecard_r24-light.png" alt="R24 scored 9.30 for visual realism and 9.62 for technical quality. All ten shots improved." width="840">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/scorecard_r25-dark.png">
+  <img src="docs/diagrams/scorecard_r25-light.png" alt="R25 scored 9.35 for visual realism and 9.68 for technical quality. All ten shots improved." width="840">
 </picture>
 
 **Jump to:** [Watch it](#watch-it) · [What it is](#what-it-is) · [How it got better](#how-it-got-better) · [How it works](#how-it-works) · [How a round is judged](#how-a-round-is-judged) · [Run it yourself](#run-it-yourself) · [Start your own project](#start-your-own-project) · [More detail](#more-detail)
@@ -58,17 +58,17 @@ Every round has to keep four things true. The original team contract is in [CONT
 
 ## How it got better
 
-We render each round from the same camera positions. Watch the view from the doorway change from R0 to R22.
+We render each round from the same camera positions. Watch the view from the doorway change from R0 to R25.
 
-<img src="docs/diagrams/evolution_01_doorway_reveal.gif" alt="Animation stepping through the doorway shot from round R0 to round R22" width="880">
+<img src="docs/diagrams/evolution_01_doorway_reveal.gif" alt="Animation stepping through the doorway shot from round R0 to round R25" width="880">
 
-Here’s how the street and hawker stalls changed from R0 to R22.
+Here’s how the street and hawker stalls changed from R0 to R25.
 
-<img src="docs/diagrams/evolution_05_street_corridor.gif" alt="Animation stepping through the street corridor and hawker stalls shot from round R0 to round R22" width="880">
+<img src="docs/diagrams/evolution_05_street_corridor.gif" alt="Animation stepping through the street corridor and hawker stalls shot from round R0 to round R25" width="880">
 
-| R22 · Six views of Mong Kok | R22 · Four views inside apartment 408 |
+| R25 · Six views of Mong Kok | R25 · Four views inside apartment 408 |
 | :---: | :---: |
-| <img src="docs/rounds/opus-r22/contact_sheet.jpg" alt="Opus-R22 exterior contact sheet showing six 1080p Mong Kok shots" width="430"> | <img src="docs/rounds/opus-r22/interior_contact_sheet.jpg" alt="Opus-R22 interior contact sheet showing four 1080p Apartment 408 shots" width="430"> |
+| <img src="docs/rounds/opus-r25/contact_sheet.jpg" alt="Opus-R25 exterior contact sheet showing six 1080p Mong Kok shots" width="430"> | <img src="docs/rounds/opus-r25/interior_contact_sheet.jpg" alt="Opus-R25 interior contact sheet showing four 1080p Apartment 408 shots" width="430"> |
 
 More animations, reference-against-build comparisons and 1:1 crops are in the [gallery](docs/GALLERY.md).
 
@@ -76,19 +76,19 @@ Every round is scored out of 10 on two things: how real the frames look, and how
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/scores-dark.svg">
-  <img src="docs/diagrams/scores-light.svg" alt="Scores dip when the judges get stricter at R4 and after R8, then climb to 9.16 visual and 9.66 technical at R22." width="880">
+  <img src="docs/diagrams/scores-light.svg" alt="Scores dip when the judges get stricter at R4 and after R8, then climb to 9.35 visual and 9.68 technical at R25." width="880">
 </picture>
 
 The dips in the chart came when the judging got stricter. From R4, the judges looked at each shot at full size. After R8, the same three model families [scored the same build again](#cheaper-judges-were-too-kind) at higher reasoning settings.
 
-| R24 judges (all XHigh) | Visual | Technical | Blind A/B (wins–losses–ties) |
+| R25 judges (all XHigh) | Visual | Technical | Blind A/B (wins–losses–ties) |
 | :--- | :---: | :---: | :---: |
-| GPT-6.3-Astra | 9.45 | 9.52 | 9–1–0 |
-| Claude Opus 5.6 | 8.96 | 9.47 | 9–1–0 |
-| Gemini Neon | 9.50 | 9.88 | 6–4–0 |
-| **Panel** | **9.30 (+0.07)** | **9.62** | **24–6–0** |
+| GPT-6.3-Astra | 9.49 | 9.59 | 9–1–0 |
+| Claude Opus 5.6 | 8.99 | 9.52 | 9–1–0 |
+| Gemini Neon | 9.56 | 9.92 | 8–2–0 |
+| **Panel** | **9.35 (+0.045)** | **9.68** | **26–4–0** |
 
-[Compare all ten shots with R23](docs/prs/pr_63_opus_r24.md) and see how each judge scored them.
+[Compare all ten shots with R24](docs/prs/pr_65_opus_r25.md) and see how each judge scored them.
 
 ## How it works
 
@@ -189,23 +189,23 @@ export HOST_PY=python3
 python3 scripts/fetch_assets.py
 
 # Build the scene and run the audit, without rendering
-opus_build/render/final.sh r22 --cpu
+opus_build/render/final.sh r25 --cpu
 
 # Build, render ten 1080p stills, grade them and run every check
-opus_build/render/final.sh r22 --fast
+opus_build/render/final.sh r25 --fast
 
 # Everything above, plus all 1,800 frames and the motion checks
-opus_build/render/final.sh r22 --gate
+opus_build/render/final.sh r25 --gate
 ```
 
-Output goes to `opus_build/stills/r22/`. A second run reuses whatever is still up to date.
+Output goes to `opus_build/stills/r25/`. A second run reuses whatever is still up to date.
 
 To build the soundtrack from a round's camera timeline (after `scripts/fetch_assets.py` downloads the 36 field recordings into `audio/cc0_library/`):
 
 ```bash
 python3 audio/build_noir_audio.py \
-  --timeline docs/rounds/opus-r22/camera_timeline.json \
-  --out audio/mix_noir_opus_r22.wav
+  --timeline docs/rounds/opus-r25/camera_timeline.json \
+  --out audio/mix_noir_opus_r25.wav
 ```
 
 The approved voiceover is the ElevenLabs “Stern 2” reading. The voice reference stays local in `audio/voice_reference/`. By default, the soundtrack builder uses Qwen3-TTS on your machine. Use `--vo-engine kokoro` for a lighter option. The [recording credits](audio/cc0_library/SOURCES_LICENSE.json) list the sources of all 36 street sounds.
@@ -253,7 +253,7 @@ core/ work/ post/ render/   The earlier Neon-track build, kept for history
 - [docs/GALLERY.md](docs/GALLERY.md): more animations, reference comparisons and 1:1 crops
 - [Expand the glossary](docs/GLOSSARY.md) with new vocabulary from production discussions, reviews and later rounds.
 - [docs/reports/](docs/reports/): the calibration study, the human review, and the plan that shaped R12 onward
-- [Pull requests #1 to #58](https://github.com/sabrehagen/hong-kong-film-noir/pulls?q=is%3Apr) include the round scorecards and screenshots.
+- [Pull requests #1 to #65](https://github.com/sabrehagen/hong-kong-film-noir/pulls?q=is%3Apr) include the round scorecards and screenshots.
 
 Each new round is archived the same way, with [`scripts/create_round_pr.sh`](scripts/create_round_pr.sh). The figures on this page are drawn by [`scripts/generate_diagrams.py`](scripts/generate_diagrams.py) and the animations by [`scripts/generate_progression_gif.py`](scripts/generate_progression_gif.py).
 

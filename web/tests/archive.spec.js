@@ -1,7 +1,7 @@
 import { chapters, quests, shots, pad } from '../src/story.js'
 import { currentAssets } from '../src/roundAssets.js'
 import { test, expect } from '@playwright/test'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import sharp from 'sharp'
 import { glossary } from '../src/terms.js'
 import { glossaryMessages } from '../src/glossaryMessages.js'
@@ -202,7 +202,7 @@ test('all archive links resolve to files and the ten shots stay aligned', async 
   expect(data.refs).toHaveLength(10)
   const ids = data.rounds.map((r) => r.r)
   expect(ids).toEqual([...new Set(ids)].sort((a, b) => a - b))
-  for (const r of [20, 21, 22, 23, 24]) {
+  for (const r of [20, 21, 22, 23, 24, 25]) {
     const row = data.rounds.find((row) => row.r === r)
     expect(row.shots.every((s) => s.source === 'Production still')).toBeTruthy()
     expect(row.shots.map((s) => s.frame)).toEqual([540, 744, 906, 1060, 1150, 1260, 78, 355, 420, 470])
@@ -214,6 +214,12 @@ test('all archive links resolve to files and the ten shots stay aligned', async 
   if (data.audio.length) {
     expect(data.audio.filter((track) => track.approved).map((track) => track.title)).toEqual(['stern2 close'])
   }
+  const pages = process.env.ARCHIVE_PAGES === '1'
+  if (pages) {
+    const bytes = readdirSync('web/dist', { recursive: true })
+      .reduce((size, file) => size + statSync('web/dist/' + file).size, 0)
+    expect(bytes, 'GitHub Pages published site size').toBeLessThan(1_000_000_000)
+  }
   const seen = new Set()
   for (const [id, items] of Object.entries(data.studies)) {
     expect(items.length, id).toBeGreaterThan(0)
@@ -222,6 +228,14 @@ test('all archive links resolve to files and the ten shots stay aligned', async 
       expect(item.title && item.caption, id).toBeTruthy()
       expect(seen.has(item.full), item.full).toBe(false)
       seen.add(item.full)
+      if (item.original) {
+        expect(pages).toBe(true)
+        const path = new URL(item.original).pathname.split('/web/studies/')[1]
+        expect(item.full).toBe('study-' + id + '-' + path)
+        const original = await sharp('web/studies/' + path).metadata()
+        const published = await sharp('web/dist/media/' + item.full).metadata()
+        expect([published.width, published.height]).toEqual([original.width, original.height])
+      }
       if (item.recording && data.audio.length)
         expect(data.audio.some(t => t.file === item.audio && t.title === item.recording)).toBeTruthy()
     }
@@ -720,7 +734,7 @@ test('AI Process connects the opening prompts, reference sheets and review round
   await choose(page, 'Read the original prompts')
   await expect(page).toHaveURL(/page=AI\+Process/)
   await expect(page.locator('h1')).toHaveText('AI Process')
-  await expect(page.locator('.exchange blockquote')).toHaveCount(12)
+  await expect(page.locator('.exchange blockquote')).toHaveCount(14)
   await page.getByText('The opening prompt', { exact: true }).click()
   await expect(page.locator('details[open]')).toContainText('until the input reference images are a 9/10')
   await page.locator('summary').last().click()
@@ -751,7 +765,7 @@ test('AI Process works on a phone, including every image and the reusable brief'
   await expect(button(page, 'AI Process')).toBeInViewport({ ratio: 1 })
   await choose(page, 'AI Process')
   await page.reload()
-  await expect(page.locator('.exchange figure')).toHaveCount(12)
+  await expect(page.locator('.exchange figure')).toHaveCount(14)
   for (const figure of await page.locator('.exchange figure').all()) {
     for (const view of await figure.locator('.process-views button').all()) {
       await view.click()
@@ -771,7 +785,7 @@ test('AI Process works on a phone, including every image and the reusable brief'
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('wait for approval')
 })
 
-for (const [roundNumber, plates, topOffset, rowGap] of [
+for (const [roundNumber, plates, topOffset, rowGap, columns = 3] of [
   [22, [
     ['taxi_front', 720, [575]], ['shot02_boots', 720, [454]],
     ['shot03_neon', 620, [312, 338]], ['i01_armchair', 640, [520, 220]],
@@ -785,6 +799,12 @@ for (const [roundNumber, plates, topOffset, rowGap] of [
     ['shot06_wet_forecourt', 640, [192, 320, 320, 231, 284]],
     ['interior_sconce_chair_pot', 520, [244, 295, 335, 312, 289, 186]],
   ], 142, 30],
+  [25, [
+    ['seafood_r22shadow_guardrail', 484, [255, 264, 403, 387]],
+    ['taxi_cpillar_wingon', 484, [302, 194, 292, 225, 323]],
+    ['shot02_tactile_dsd_shot06_reveals', 484, [173, 167, 227, 403, 372, 387]],
+    ['i03_glass_i04_alley_i01_arms', 484, [440, 359, 255, 255, 372]],
+  ], 142, 30, 4],
 ]) {
   test('Round ' + roundNumber + ' joins the original comparison panels without gutters or lost pixels', async () => {
     const prefix = roundNumber >= 23 ? 'r' + roundNumber + '_' : ''
@@ -792,10 +812,10 @@ for (const [roundNumber, plates, topOffset, rowGap] of [
       const original = 'docs/rounds/opus-r' + roundNumber + '/spotlight_' + prefix + id + '.jpg'
       const joined = 'web/dist/media/r' + roundNumber + '-' + id + '.webp'
       const { data, info } = await sharp(joined).removeAlpha().raw().toBuffer({ resolveWithObject: true })
-      expect(info.width).toBe(3 * width)
+      expect(info.width).toBe(columns * width)
       let top = 0
       for (const [row, height] of heights.entries()) {
-        for (let col = 0; col < 3; col++) {
+        for (let col = 0; col < columns; col++) {
           const panel = await sharp(original).extract({
             left: 16 + col * (width + 10), top: topOffset + top + row * rowGap, width, height,
           }).raw().toBuffer()
@@ -812,6 +832,7 @@ for (const [roundNumber, plates, topOffset, rowGap] of [
   test('Round ' + roundNumber + ' opens the sealed comparisons and preserves the earlier motion proof', async ({ page, request }) => {
     const data = await (await request.get('/media/archive.json')).json()
     const round = data.rounds.find((row) => row.r === roundNumber)
+    expect(chapters[25]).toMatchObject({ visual: 9.35, technical: 9.68, date: '2027-01-01', shot: 2 })
     expect(chapters[24]).toMatchObject({ visual: 9.30, technical: 9.62, date: '2027-01-01', shot: 4 })
     expect(chapters[23]).toMatchObject({ visual: 9.24, technical: 9.66, date: '2026-12-31', shot: 2 })
     expect(chapters[22]).toMatchObject({ visual: 9.16, technical: 9.66, day: 31, shot: 2 })
@@ -843,11 +864,17 @@ for (const [roundNumber, plates, topOffset, rowGap] of [
       22: ['9.16', '9.66', '1bca7ce', '29–0–1 (wins, ties, losses)', '102/102', '8/8'],
       23: ['9.24', '9.66', 'ce02037', '28–2–0 (wins, losses, ties)', '101/101', '8/8', '24/24', '33/33', '164 verdicts'],
       24: ['9.30', '9.62', 'f8e6f61', '23336be', '24–6–0 (wins, losses, ties)', '101/101', '8/8', '24/24', '33/33', '152 verdicts', '22 further observations'],
+      25: ['9.35', '9.68', '4699b7b', '26–4–0 (wins, losses, ties)', '101/101', '8/8', '24/24', '33/33', '118 verdicts', '24 further observations'],
     }[roundNumber]
     for (const phrase of facts)
       await expect(page.locator('.feature')).toContainText(phrase)
     const comparisons = round.extras.filter((item) => item.title.includes('from left to right'))
     expect(comparisons).toHaveLength(4)
+    if (roundNumber === 25) {
+      expect(comparisons[0].title).toContain('Round 22, Round 24, Round 25, Reference')
+      for (const plate of comparisons.slice(1))
+        expect(plate.title).toContain('Round 23, Round 24, Round 25, Reference')
+    }
     for (const item of comparisons) {
       await choose(page, item.title)
       await expect(page.locator('dialog img')).toHaveAttribute('src', './media/' + item.full)
@@ -858,7 +885,7 @@ for (const [roundNumber, plates, topOffset, rowGap] of [
     await expect(page.getByLabel('Version A')).toHaveValue(String(roundNumber - 1))
     await expect(page.getByLabel('Version B')).toHaveValue(String(roundNumber))
     await expect(page.locator('.side1.layer img')).toHaveAttribute('src', './media/r' + roundNumber + '-2.jpg')
-    const related = { 22: 'shadow', 23: 'english', 24: 'pawn' }[roundNumber]
+    const related = { 22: 'shadow', 23: 'english', 24: 'pawn', 25: 'throw' }[roundNumber]
     await page.locator('.quick .quest-card.' + related).click()
     await expect(page.locator('h1')).toHaveText(quests.find((q) => q.id === related).title)
   })
@@ -884,7 +911,7 @@ test('Round 22 study sequences preserve the decisions, captions, links and full-
     for (const study of studies[id]) {
       await choose(page.locator('.study-strip'), study.title)
       await expect(page.locator('figcaption p').first()).toHaveText(study.caption)
-      await expect(page.locator('figcaption a')).toHaveAttribute('href', './media/' + study.full)
+      await expect(page.getByRole('link', { name: 'Open full size' })).toHaveAttribute('href', './media/' + study.full)
       await page.locator('.study-image img').evaluate((img) => img.decode())
     }
     const last = studies[id].at(-1)
@@ -948,7 +975,7 @@ test('Round 23 studies preserve the working tests, original links and cover deta
     for (const study of studies[id]) {
       await choose(page.locator('.study-strip'), study.title)
       await expect(page.locator('figcaption p').first()).toHaveText(study.caption)
-      await expect(page.locator('figcaption a')).toHaveAttribute('href', './media/' + study.full)
+      await expect(page.getByRole('link', { name: 'Open full size' })).toHaveAttribute('href', './media/' + study.full)
       await page.locator('.study-image img').evaluate((img) => img.decode())
     }
     const last = studies[id].at(-1)
@@ -1045,7 +1072,9 @@ test('Round 24 studies show the trials, full-size originals and outstanding deci
     for (const study of studies[id]) {
       await choose(page.locator('.study-strip'), study.title)
       await expect(page.locator('figcaption p').first()).toHaveText(study.caption)
-      await expect(page.locator('figcaption a')).toHaveAttribute('href', './media/' + study.full)
+      await expect(page.getByRole('link', { name: 'Open full size' })).toHaveAttribute('href', './media/' + study.full)
+      if (study.original)
+        await expect(page.getByRole('link', { name: 'Lossless original' })).toHaveAttribute('href', study.original)
       await page.locator('.study-image img').evaluate((image) => image.decode())
     }
     const last = studies[id].at(-1)
@@ -1107,4 +1136,96 @@ test('Round 24 glossary and taxonomy keep the speaker, craft and project detail 
   await expect(page.locator('dialog a')).toHaveAttribute('href', /f8e6f61.*interior.py#L392/)
   await choose(page, 'Close')
   await expect(page.locator('dt').first()).toHaveText('Clay pot')
+})
+
+test('Round 25 keeps the blind vote, open notes and separate film studies with their pictures', async ({ page, request }) => {
+  test.setTimeout(120000)
+  const { studies, movies } = await (await request.get('/media/archive.json')).json()
+  const subjects = {
+    throw: 'wet enamel', silver: 'uniform', guardrail: 'No reply', wear: 'all three voters',
+    drain: 'yellow tiles', water: 'straight sides', bricks: 'whole tiles', scooter: 'between two coats',
+    stock: 'window cards', roast: 'wood grain', pane: 'too dark', nook: '11 mm', collar: 'towel',
+    roof: 'still open', mist: 'yet to choose', snapshot: 'two thirds',
+  }
+  for (const [id, phrase] of Object.entries(subjects)) {
+    const quest = quests.find((q) => q.id === id)
+    const separate = id === 'mist' || id === 'snapshot'
+    expect(quest.rounds.includes(25), id).toBe(!separate)
+    await page.setViewportSize({ width: ['guardrail', 'scooter', 'collar', 'snapshot'].includes(id) ? 320 : 1280, height: 800 })
+    await page.goto('/?page=Side+Quests&quest=' + id)
+    await page.reload()
+    await expect(page.locator('h1')).toHaveText(quest.title)
+    await expect(page.locator('article > p').first()).toContainText(phrase)
+    for (const study of studies[id]) {
+      await choose(page.locator('.study-strip'), study.title)
+      await expect(page.locator('figcaption p').first()).toHaveText(study.caption)
+      await expect(page.getByRole('link', { name: 'Open full size' })).toHaveAttribute('href', './media/' + study.full)
+      await page.locator('.study-image img').evaluate((image) => image.decode())
+    }
+    const last = studies[id].at(-1)
+    await choose(page, 'Enlarge ' + last.title)
+    await choose(page, 'Toggle original size')
+    await expect(page.locator('dialog img')).toHaveAttribute('src', './media/' + last.full)
+    await choose(page, 'Close')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  }
+  if (process.env.ARCHIVE_PAGES === '1') {
+    const source = studies.snapshot.at(-1).original
+    expect(source).toMatch(/^https:\/\/github\.com\/sabrehagen\/hong-kong-film-noir\/blob\/(?:main|[a-f0-9]{40})\/web\/studies\/snap-print\.webp$/)
+    await expect(page.getByRole('link', { name: 'Lossless original' })).toHaveAttribute('href', source)
+  }
+  expect(movies.every((m) => !/snapshot|haze/.test(m.file))).toBe(true)
+  expect(studies.wear.find((s) => s.cover).full).toContain('arm-light')
+  expect(studies.throw.find((s) => s.cover).full).toContain('throw-pick')
+})
+
+test('the Round 25 process follows the filmmaker’s correction and the vote', async ({ page }) => {
+  for (const [name, quote, shot, action, id] of [
+    ['When smoother went too far', 'too smooth', 6, 'Inspect both arms', 'wear'],
+    ['How far should a fix go?', 'I see they made improvements', 3, 'Follow the silver paint tests', 'silver'],
+  ]) {
+    await page.goto('/?page=AI+Process')
+    const entry = page.getByRole('region', { name })
+    await expect(entry.locator('blockquote')).toContainText(quote)
+    await choose(entry, 'Round 25')
+    await expect(entry.locator('img')).toHaveAttribute('src', './media/r25-' + shot + '.jpg')
+    await choose(entry, action)
+    await expect(page).toHaveURL(new RegExp('quest=' + id + '$'))
+  }
+})
+
+test('Round 25 glossary searches distinguish the studies from the scored scene', async ({ page }) => {
+  await page.goto('/?page=Glossary')
+  const search = page.getByRole('searchbox')
+  for (const [query, term] of [
+    ['silver paint noise', 'C-pillar'], ['handrail gauge', 'Guardrail'], ['gondolas', 'Gondola shelving'],
+    ['daypacks', 'Daypack'], ['wire frame', 'Wireframe'], ['bracket strips', 'Bracketing'],
+    ['pinchweld', 'Pinch weld'], ['UDIM', 'UDIM'], ['hanging birds', 'Siu mei 燒味'],
+    ['lap dissolve', 'Dissolve'], ['35mm SLR', 'Single-lens reflex camera'], ['C41', 'C-41'],
+    ['flash recharging', 'Flash recycling time'], ['dream haze', 'Haze'], ['tee fitting', 'Pipe tee'],
+  ]) {
+    await search.fill(query)
+    await expect(page.locator('dt').first()).toHaveText(term)
+    await expect(button(page, 'View message for ' + term)).toBeVisible()
+  }
+  await choose(page, 'View message for Pipe tee')
+  await page.reload()
+  await expect(page.locator('dialog small')).toHaveText('Entrance masonry and pipes')
+  await expect(page.locator('.message-byline')).toHaveText('Design brief · 31 Dec 2026 · Message #0')
+  await expect(page.locator('dialog mark')).toHaveText('cast tee socket collars')
+  await expect(page.locator('dialog a')).toHaveAttribute('href', /4699b7b\/opus_build\/modules\/home.py#L352-L364/)
+  await choose(page, 'Close')
+  await expect(search).toHaveValue('tee fitting')
+  await choose(page, 'Explore Pipe tee in Taxonomy')
+  await expect(page.locator('.tax-path')).toContainText('Street fittings')
+  await page.getByRole('link', { name: /^Pipe clamp / }).click()
+  await expect(page.locator('#tax-name')).toHaveText('Pipe clamp')
+  await page.setViewportSize({ width: 350, height: 760 })
+  await page.goto('/?page=Glossary&q=flash+recharging')
+  await choose(page, 'View message for Flash recycling time')
+  await expect(page.locator('dialog small')).toHaveText('Detective snapshot')
+  await expect(page.locator('.message-byline')).toHaveText('User · 31 Dec 2026 · Message #0')
+  await expect(page.locator('dialog mark')).toHaveText('flash recharging')
+  await choose(page, 'Close')
+  await expect(search).toHaveValue('flash recharging')
 })

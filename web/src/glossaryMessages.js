@@ -3089,6 +3089,10 @@ export const glossaryMessages = [
         text: "shopfront and laundromat/convenience window",
         terms: { "Shopfront": "shopfront" },
       },
+      {
+        text: "parked wet car/scooter reflecting neon",
+        terms: { "Motor scooter": "scooter" },
+      },
     ],
   },
   {
@@ -3402,6 +3406,10 @@ export const glossaryMessages = [
         text: "Sculpted dished metallic-silver 6-slot hubcaps with center Toyota-style hub boss inside deep dark wheel wells!",
         terms: { "Boss": "hub boss" },
       },
+      {
+        text: "Aproned hawker vendor silhouette leaning behind the steaming vats […] dark apron",
+        terms: { "Bib apron": "dark apron" },
+      },
     ],
   },
   {
@@ -3477,6 +3485,10 @@ export const glossaryMessages = [
       {
         text: "PSNR | 7/10 | +0.11 […] SSIM | 3/10 | −0.64 […] MS-SSIM | 1/10 (chance) | −0.46",
         terms: { "PSNR": "PSNR", "SSIM": "SSIM" },
+      },
+      {
+        text: "waveforms side by side, quantile curve with toe, middle and shoulder marked.",
+        terms: { "Tone curve toe": "toe", "Tone curve shoulder": "shoulder" },
       },
     ],
   },
@@ -4073,6 +4085,10 @@ export const glossaryMessages = [
       {
         text: "Straight-alpha images contain premultiplied RGB",
         terms: { "Premultiplied alpha": "premultiplied RGB" },
+      },
+      {
+        text: "Use tiled metric atlases or appropriate UDIM regions with explicit channel semantics.",
+        terms: { "UDIM": "UDIM" },
       },
     ],
   },
@@ -4954,6 +4970,10 @@ export const glossaryMessages = [
         text: "Add substantial aged brass kickplate, mortise deadbolt plate, and weathered brass hinges on the door frame/leaf",
         terms: { "Mortise lock": "mortise deadbolt" },
       },
+      {
+        text: "vertical dark rust/water runoff streaks strictly underneath AC brackets, rusted pipe clamps, sign anchor plates, and window sills!",
+        terms: { "Pipe clamp": "pipe clamps" },
+      },
     ],
   },
   {
@@ -5124,6 +5144,208 @@ export const glossaryMessages = [
       {
         text: "In the splice you did, the voice that said everybody on this block was kind of cool, but it was a little too breathy.",
         terms: { "Splice": "splice" },
+      },
+    ],
+  },
+  {
+    source: "Scooter design",
+    position: 0,
+    date: "2026-12-23",
+    role: "brief",
+    excerpts: [
+      {
+        text: "metallic wet fairing, round headlight, chrome handlebars & circular mirrors, dark wet quilted seat, front & rear wheels, kickstand",
+        terms: { "Fairing": "fairing", "Kickstand": "kickstand" },
+      },
+    ],
+  },
+  {
+    source: "Street costume study",
+    position: 0,
+    date: "2026-12-23",
+    role: "brief",
+    excerpts: [
+      {
+        text: "slimmer, realistic rectangular matte-nylon daypacks […] flat front zip pocket, shoulder straps",
+        terms: { "Daypack": "daypacks" },
+      },
+    ],
+  },
+  {
+    source: "Entrance paintwork",
+    position: 0,
+    date: "2026-12-24",
+    role: "brief",
+    excerpts: [
+      {
+        text: "pharmacy cartons, white medicine bottles, and hanging blister-pack strips",
+        terms: { "Blister pack": "blister-pack" },
+      },
+    ],
+  },
+  {
+    source: "Night grain study",
+    position: 0,
+    date: "2026-12-24",
+    role: "brief",
+    excerpts: [
+      {
+        text: "fine organic ISO 800 photographic luminance grain […] to replace any residual denoiser smoothness",
+        terms: { "Film speed": "ISO 800" },
+      },
+    ],
+  },
+  {
+    source: "Image processing notes",
+    position: 92,
+    date: "2026-12-26",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "multi-scale neon/wet-air halation, guided-filter local tone adaptation, highlight-safe Naka-Rushton cone response, linear-light eyelid blinks, and deterministic SFC64 ISO 800 silver-halide grain.",
+        terms: { "Silver halide": "silver-halide" },
+      },
+    ],
+  },
+  {
+    position: 10402,
+    date: "2026-12-31",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "Audit the Crown Comfort C-pillar in wireframe, studio clay, and zebra reflection stripes comparing R23 vs R24 to locate and eliminate any conflicting/overlapping geometry or surface ripples/dents",
+        terms: { "Wireframe": "wireframe" },
+      },
+    ],
+  },
+  {
+    source: "Entrance masonry and pipes",
+    position: 0,
+    date: "2026-12-31",
+    role: "brief",
+    excerpts: [
+      {
+        text: "Add proper cast tee socket collars at each branch-to-riser junction",
+        terms: { "Pipe tee": "cast tee socket collars" },
+      },
+    ],
+  },
+  {
+    source: "Shop window study",
+    position: 153,
+    date: "2026-12-31",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "brands now stand in blocks of different height and depth, with flat piles, askew boxes, darker packaging and a brown shelf back. The flat window strips are now real stocked gondolas.",
+        terms: { "Gondola shelving": "stocked gondolas" },
+      },
+    ],
+  },
+  {
+    source: "Raincoat and stall studies",
+    position: 244,
+    date: "2026-12-31",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "the cape speckle appears only in the supersampled close-ups, not at native resolution.",
+        terms: { "Supersampling": "supersampled" },
+      },
+    ],
+  },
+  {
+    position: 10633,
+    date: "2026-12-31",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "A true Class-A SubD/NURBS automotive body with stamped door shutlines, real recessed rubber window gaskets, a molded drip rail seated on a real pinch-weld flange, multi-layer optical reflector headlamps/tail-lamps, wheel wells/calipers",
+        terms: { "Pinch weld": "pinch-weld flange", "NURBS": "NURBS", "Brake caliper": "calipers" },
+      },
+      {
+        text: "Photogrammetry-scanned faces with pore-level displacement and 3-layer SSS",
+        terms: { "Photogrammetry": "Photogrammetry-scanned faces" },
+      },
+      {
+        text: "Bracket strips before merging any owner note […] Earlier Best | Subtle | Medium | Strong | Gold",
+        terms: { "Bracketing": "Bracket strips" },
+      },
+      {
+        text: "real optical film-stock halation and organic grain without harsh sharpening",
+        terms: { "Film stock": "film-stock" },
+      },
+    ],
+  },
+  {
+    source: "Street design overview",
+    position: 52,
+    date: "2026-12-31",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "Multi-casement apartment bays with blinds and curtains replacing bare lit squares in the distant skyline",
+        terms: { "Casement": "Multi-casement" },
+      },
+    ],
+  },
+  {
+    source: "Detective snapshot",
+    position: 0,
+    date: "2026-12-31",
+    role: "user",
+    excerpts: [
+      {
+        text: "It would hold there in its film grain, and fade from view, you'd hear the click of a shutter and the sound of a flash recharging after.",
+        terms: { "Freeze frame": "hold there in its film grain", "Flash recycling time": "flash recharging" },
+      },
+    ],
+  },
+  {
+    source: "Detective snapshot",
+    position: 126,
+    date: "2026-12-31",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "pushed 35mm color + pushed Tri-X 1600 B&W",
+        terms: { "Push processing": "pushed 35mm color" },
+      },
+    ],
+  },
+  {
+    source: "Detective snapshot",
+    position: 140,
+    date: "2026-12-31",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "Close-mic mechanical 35mm SLR shutter click",
+        terms: { "Single-lens reflex camera": "35mm SLR" },
+      },
+      {
+        text: "depth-weighted xenon flash optics",
+        terms: { "Xenon flash": "xenon flash" },
+      },
+      {
+        text: "locked to a fixed emulsion seed so grain stays frozen inside the print",
+        terms: { "Film emulsion": "emulsion" },
+      },
+    ],
+  },
+  {
+    source: "Detective snapshot",
+    position: 165,
+    date: "2026-12-31",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "direct distant-memory dissolve straight back into live motion",
+        terms: { "Dissolve": "dissolve" },
+      },
+      {
+        text: "Kodak Portra 400 / Ultramax 400 C-41",
+        terms: { "C-41": "C-41" },
       },
     ],
   },

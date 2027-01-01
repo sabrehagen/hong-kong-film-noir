@@ -421,16 +421,66 @@ export default function AIProcess({ archive, find, enlarge, read, explore, sign 
           ['Three shadows', archive.studies.shadow.find((s) => s.full.endsWith('neon-throw.webp')), 'Rounds 22, 23 and 24 from left to right. Look under 家.'],
           ['Round 22', frame(22, 2), 'The filmmaker preferred the natural shadow on the wet board.'],
           ['Round 24', frame(24, 2), 'The shorter shadow now has a hard edge.'],
+          ['Round 25', frame(25, 2), 'A narrower glow leaves room for the softer shadow under 家.'],
         ]}
         enlarge={enlarge}
       >
         <p>
           The whole view won all three votes. One voter still found the shadow heavy.
           The filmmaker wanted to go back two rounds and try just a little less distance
-          between the light and its shadow. That request belongs to Round 25.
+          between the light and its shadow. In Round 25 the shadow reached 74 mm across
+          the board, about 15 mm less than in Round 22.
         </p>
         <button className="process-link" onClick={() => quest('shadow')}>
           Compare the three shadows <ArrowUpRight size={15} />
+        </button>
+      </Exchange>
+      <Exchange
+        number={13}
+        when="31 Dec · 17:40"
+        title="When smoother went too far"
+        quote="I feel like the chair arms need more dents like last round, this round they got too smooth. Fix that next round."
+        views={[
+          ['The first swing', archive.studies.wear.find((s) => s.full.endsWith('arm-finish.webp')), 'Round 23 on the left and Round 24 on the right. Follow the bend.'],
+          ['The second try', archive.studies.wear.find((s) => s.full.endsWith('arm-reject.webp')), 'The deep pits in the middle test broke up the highlight.'],
+          ['The vote', archive.studies.wear.find((s) => s.full.endsWith('arm-light.webp')), 'Round 24 left, Round 25 right. All three voters preferred the left.'],
+          ['Round 25', frame(25, 6), 'The score for the room went up even as it lost the comparison.'],
+        ]}
+        enlarge={enlarge}
+      >
+        <p>
+          The team rejected two deeper finishes and kept a few shallow dents in the lacquer.
+          The filmmaker wanted signs of use. The voters liked the way light ran in a clean
+          line along the older arm. They also weighed the lamp and flowers across the room.
+        </p>
+        <button className="process-link" onClick={() => quest('wear')}>
+          Inspect both arms <ArrowUpRight size={15} />
+        </button>
+      </Exchange>
+      <Exchange
+        number={14}
+        when="31 Dec · 20:46–21:03"
+        title="How far should a fix go?"
+        quote="I think I might have jumped in too soon saying the last two rounds were detrimental, I see they made improvements, but certain previously worked issues now seem overcooked, e.g. the c pillar structure. And the wire around the roof of the car."
+        views={[
+          ['The roof', archive.studies.roof.find((s) => s.full.endsWith('rail-model.webp')), 'Round 24 carried the bright strip all the way around the roof.'],
+          ['The pillar', archive.studies.silver.find((s) => s.full.endsWith('silver-paint.webp')), 'From left to right, Round 24, revised metal, then revised paint.'],
+          ['Round 25', frame(25, 3), 'The pillar is smoother. The trim around the roof stayed as it was.'],
+        ]}
+        enlarge={enlarge}
+      >
+        <p>
+          At first the filmmaker thought the last two rounds had made the film worse.
+          Looking again, they narrowed the criticism to details they had directed closely.
+          Earlier versions looked more natural. The team proposed showing subtle, medium
+          and strong changes side by side. The roof trim remains open.
+        </p>
+        <p>
+          The filmmaker wanted Round 25 to finish, then raised the aim to a perfect ten.
+          That left the release test for this round at 9.50 on both scores.
+        </p>
+        <button className="process-link" onClick={() => quest('silver')}>
+          Follow the silver paint tests <ArrowUpRight size={15} />
         </button>
       </Exchange>
       <StarterBrief heading={brief} />

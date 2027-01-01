@@ -45,7 +45,7 @@ npx playwright install chromium
 npm test
 ```
 
-Playwright builds and serves the production app on loopback port 4188. Run `ARCHIVE_DOCS_ONLY=1 npm test` with tracked images only, or `ARCHIVE_PAGES=1 npm test` to build and test the GitHub Pages edition with its published media. Playback requires audio and video.
+Playwright builds and serves the production app on loopback port `4188` (override with `ARCHIVE_PORT=<port>` to avoid port collisions in parallel worktrees). Run `ARCHIVE_DOCS_ONLY=1 npm test` with tracked images only, `ARCHIVE_MEDIA_ROOT=<production-checkout> npm test` from an isolated archive worktree to read local stills and audio without touching the active production checkout, or `ARCHIVE_PAGES=1 npm test` to build and test the GitHub Pages edition with its published media. Playback requires audio and video.
 
 ## GitHub Pages
 

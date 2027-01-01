@@ -142,6 +142,11 @@ function StudyViewer({ items, enlarge }) {
         <a href={media(item.full)} target="_blank" rel="noreferrer">
           {item.recording ? 'Open waveform' : 'Open full size'} <ArrowUpRight size={16} />
         </a>
+        {item.original && (
+          <a href={item.original} target="_blank" rel="noreferrer">
+            Lossless original <ArrowUpRight size={16} />
+          </a>
+        )}
       </figcaption>
     </figure>
   )

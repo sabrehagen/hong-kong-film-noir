@@ -489,6 +489,11 @@ article > h2 {
 .feature > div {
   flex: 1;
 }
+.feature h1,
+.note h2 {
+  word-break: keep-all;
+  text-wrap: balance;
+}
 .feature h1 {
   font-size: clamp(38px, 3.5vw, 72px);
 }
