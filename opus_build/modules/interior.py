@@ -214,13 +214,21 @@ def screen_bars(nx, nz):
 
 
 def keyed_screen(g, m, w, h, nx, nz, r=.0095, mat="fretwork"):
-    """The lattice of an old flat (screen_bars) in local XZ, origin lower left, with a strip of rice paper behind the middle course of its head."""
-    cx, cz, mt = w / nx, h / nz, M(mat)
+    """The lattice of an old flat (screen_bars) in local XZ, origin lower left, with a strip of rice paper behind the middle course of its head. A bar is one stick from end to end, however many cells it passes: laid cell by cell the
+    pieces overlapped face in face, and every joint was a dark square in a lit bar. Its arrises are rounded over, so that the lamps of the room run along them as hairlines."""
+    cx, cz, mt, n0 = w / nx, h / nz, M(mat), g.boards
     bars, _ = screen_bars(nx, nz)
     for i, j, hor in sorted(bars):
-        k = 1.5 if bars[i, j, hor] else 1.0
-        c = ((i + .5) * cx, 0, j * cz) if hor else (i * cx, 0, (j + .5) * cz)
-        g.box(c, (cx + 2 * r * k, .036 * k, 2 * r * k) if hor else (2 * r * k, .036 * k - .0016, cz + 2 * r * k), mt, m, bev=.003)
+        rim, step = bars[i, j, hor], (1, 0) if hor else (0, 1)
+        if bars.get((i - step[0], j - step[1], hor)) is rim:
+            continue                                          # not the first cell of its stick
+        n = 1
+        while bars.get((i + n * step[0], j + n * step[1], hor)) is rim:
+            n += 1
+        k = 1.5 if rim else 1.0
+        c = ((i + n / 2) * cx, 0, j * cz) if hor else (i * cx, 0, (j + n / 2) * cz)
+        g.box(c, (n * cx + 2 * r * k, .036 * k, 2 * r * k) if hor else (2 * r * k, .036 * k - .0016, n * cz + 2 * r * k), mt, m, bev=.0058 if rim else .0044, seg=3)
+    g.boards = n0 + len(bars)                                 # every other board of the room is cut where it always was
     g.box((w / 2, .004, (nz - 1.5) * cz), ((nx - 6) * cx, .002, cz), M("rice_paper"), m)      # one sheet, its four edges let into the bars: no light comes round it
 
 
@@ -846,10 +854,14 @@ def marked(o, strip=None, g=None):
     return o
 
 
-def antimacassar(tree, w=.436, tuck=.100, drop=.158, fan=.046, n=6, a=97, k=46, b=62):
-    """A crocheted cloth laid over the crest of a chair back (`tree`, front -Y): caught behind it, stretched over whatever stands proud there, hanging down the front in soft flutes that open towards the hem. Two panels
-    side by side, and along the foot a border of `n` rounded fans joined on at row k, a rosette in each. Worked out, not simulated: the same cloth on every machine. Returns points[a][b], k, UVs above and below the join."""
-    ray, m, hang = lambda o, d: tree.ray_cast(Vector(o), Vector(d))[0], 121, np.linspace(-tuck, drop + fan + .012, 121)
+FLUTES = (-.52, .34, .0120, -.10), (.12, .40, .0190, .08), (.74, .36, .0150, .06)      # the folds of the cloth on the easy chair: where across it (-1, 1), how wide, how deep at the hem (m), how far they wander on the way down. No two alike
+
+
+def antimacassar(tree, w=.436, tuck=.100, drop=.158, fan=.046, n=6, a=97, k=46, b=62, flutes=FLUTES, askew=.0080):
+    """A crocheted cloth laid over the crest of a chair back (`tree`, front -Y): caught behind it, stretched over whatever stands proud there, hanging down the front in a few soft `flutes` that begin in the slack on the crest and open
+    towards the hem, one end `askew` metres lower than the middle and the other as much higher. Two panels side by side, and along the foot a border of `n` rounded fans joined on at row k, a rosette in each. Worked out, not simulated:
+    the same cloth on every machine. Returns points[a][b], k, UVs above and below the join."""
+    ray, m, hang = lambda o, d: tree.ray_cast(Vector(o), Vector(d))[0], 121, np.linspace(-tuck - .016, drop + fan + .024, 121)
     P, x = np.empty((a, m, 3)), np.linspace(-1, 1, a)
     for i, u in enumerate(x):
         x_ = u * w / 2
@@ -869,15 +881,26 @@ def antimacassar(tree, w=.436, tuck=.100, drop=.158, fan=.046, n=6, a=97, k=46, 
         P[1:-1, 1:-1] = .5 * P[1:-1, 1:-1] + .125 * (P[:-2, 1:-1] + P[2:, 1:-1] + P[1:-1, :-2] + P[1:-1, 2:])
     N = np.cross(np.gradient(P, axis=1), np.gradient(P, axis=0)); N /= np.linalg.norm(N, axis=2, keepdims=True)
     N *= -np.sign(N[..., 1].mean())
-    f, x = np.clip((hang - .03) / (drop + fan - .03), 0, 1)[None] ** 1.3, x[:, None]
-    P += (N * (.0025 + f * (.0115 * (.5 + .5 * np.sin(13.5 * x + 1.1 * np.sin(3.1 * x + .6) + .5 * f)) ** 1.6 + .0022 * (.5 + .5 * np.sin(31 * x + 2 * f))))[..., None])
-    P[..., 0] += .0035 * f * np.sin(9 * x) - .006 * f         # nobody has straightened it lately
+    f, x = np.clip((hang + .012) / (drop + fan + .012), 0, 1)[None], x[:, None]
+    fold = np.zeros(P.shape[:2])
+    for c, wide, deep, off in flutes:                         # a round back and a slack flank to one side of it; on the crest itself it is no more than a pucker
+        q = (x - c - off * f) / (wide * (.72 + .28 * f)); q = np.where(q < 0, q / 1.28, q / .72)
+        fold += deep * (.20 + .80 * f ** .85) * np.clip(np.cos(np.pi / 2 * np.clip(q, -1, 1)), 0, 1) ** 1.7
+    fold *= np.clip((hang + .030) / .030, 0, 1)[None]
+    d = w / (a - 1); give = np.sqrt(np.maximum(d * d - .6 * np.diff(fold, axis=0) ** 2, (.6 * d) ** 2))      # what goes into the folds is missing from the width; the mesh of the crochet makes up for some of it
+    u = np.concatenate([np.zeros((1, m)), np.cumsum(give, 0)]); u -= u[a // 2]
+    at = np.linspace(-w / 2, w / 2, a)
+    for j in range(m):
+        P[:, j], N[:, j] = (np.stack([np.interp(u[:, j], at, X[:, j, c]) for c in range(3)], -1) for X in (P, N))
+    P += N * (.0025 + fold + .0014 * f * (.5 + .5 * np.sin(23 * x + 2.6 * f + 1.1 * np.sin(5 * x))))[..., None]
+    P[..., 0] += .0030 * f * np.sin(7 * x + .8) - .004 * f    # nobody has straightened it lately
     t = x[:, 0] / 2 + .5
     q = n * t + .16 * np.sin(5.1 * t + .7)                    # which fan, and how far across it: the measure scalloped() draws the hem out by
     deep, r = .44 + .56 * (1 - np.abs(2 * (q % 1) - 1) ** 2.3) ** .62, np.linspace(0, 1, b - k)
     q = .5 - np.abs(q / n % 1 - .5)                           # the photograph has three rosettes side by side: there and back again
     S_ = np.concatenate([np.tile(np.linspace(-tuck, drop, k + 1), (a, 1)), drop + fan * r[None, 1:] * deep[:, None]], 1)
-    Q = np.stack([np.stack([np.interp(S_[i], hang, P[i, :, c]) for c in range(3)], -1) for i in range(a)])
+    low = askew * x[:, 0] + .0030 * np.sin(4.3 * x[:, 0] + 1.9)      # it was thrown over the back, not measured
+    Q = np.stack([np.stack([np.interp(S_[i] + low[i], hang, P[i, :, c]) for c in range(3)], -1) for i in range(a)])
     over = [[(.012 + .953 * (1 - abs(2 * u - 1)), .965 - .68 * abs(s) / drop) for s in S_[i, :k + 1]] for i, u in enumerate(t)]
     return Q, k, over, [[(.045 + 1.85 * q[i], .752 + .222 * v * deep[i]) for v in r] for i in range(a)]
 
@@ -1055,11 +1078,14 @@ def easy_chair(coll, m):
     for sheet in (Q, Q + off * (.0008 + .0007 * (1 - hem))[..., None]):      # crochet cotton is a millimetre thick, and thicker where the edging was worked: a second face to every thread
         g.grid(sheet[:, :k + 1], lace, uv=over); g.grid(sheet[:, k:], lace, uv=under)
     n_ = len(g.uv)
-    for path, r_, lift in ((np.concatenate([Q[0, 8:], Q[1:, -1], Q[-1, -2:7:-1]]), .0011, .0016), (Q[1:-1, k], .0007, .0012)):      # the picot round it, loop by loop, and the row of chain stitch the border hangs from
-        o_ = np.concatenate([off[0, 8:], off[1:, -1], off[-1, -2:7:-1]]) if lift > .0014 else off[1:-1, k]
-        t_ = np.linspace(0, len(path) - 1, 3 * len(path))
-        cord = np.stack([np.interp(t_, range(len(path)), (path + lift * o_)[:, q]) for q in range(3)], -1)
-        g.tube(cord, r_ * (1 + .45 * np.abs(np.sin(t_ * 1.9))), lace, 6)
+    for path, o_, r_, lift, picot in ((np.concatenate([Q[0, 8:], Q[1:, -1], Q[-1, -2:7:-1]]), np.concatenate([off[0, 8:], off[1:, -1], off[-1, -2:7:-1]]), .00055, .0008, .0062), (Q[1:-1, k], off[1:-1, k], .0006, .0010, 0)):
+        l_ = np.r_[0, np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]      # the edging, a fine thread thrown out into a small knotted loop every 6 mm, and the row of chain stitch the border hangs from
+        t_ = np.linspace(0, l_[-1], int(l_[-1] / .00075))
+        cord, o_ = (np.stack([np.interp(t_, l_, X[:, q]) for q in range(3)], -1) for X in (path + lift * o_, o_))
+        knot = np.sin(np.pi * t_ / picot + .9 * np.sin(t_ * 31)) ** 4 if picot else np.zeros(len(t_))
+        out = np.cross(np.gradient(cord, axis=0), o_); out /= np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-9)
+        out *= np.sign(((cord - cord.mean(0)) * out).sum(1).mean())
+        g.tube(cord + out * (.0013 * knot)[:, None], r_ * (1 + 1.1 * knot + (0 if picot else .5 * np.abs(np.sin(t_ * 900)))), lace, 6)
     g.uv[n_:] = [LACE_SOLID] * (len(g.uv) - n_)
     g.obj("INT_easychair_lace", coll, at)
     v_ = [np.concatenate(q.v) for q in (seat, back)]; inv = PILLOW.inverted()
@@ -1079,7 +1105,7 @@ def bent_chair(g, m):
     for a in (45, 135, 225, 315):
         c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
         g.tube([(c * .15, s * .15, .43), (c * .19, s * .19, 0)], .0125, f, 8, M=m)
-    g.tube(sp([(-.17, .10, .45), (-.185, .17, .70), (-.13, .20, .88), (0, .21, .93), (.13, .20, .88), (.185, .17, .70), (.17, .10, .45)]), .0135, f, 8, M=m); g.tube(sp([(-.10, .14, .45), (-.11, .18, .68), (0, .195, .80), (.11, .18, .68), (.10, .14, .45)]), .0095, f, 8, M=m)
+    g.tube(sp([(-.17, .10, .45), (-.185, .17, .70), (-.13, .20, .88), (0, .21, .93), (.13, .20, .88), (.185, .17, .70), (.17, .10, .45)], 12), .0135, f, 18, M=m); g.tube(sp([(-.10, .14, .45), (-.11, .18, .68), (0, .195, .80), (.11, .18, .68), (.10, .14, .45)], 12), .0095, f, 14, M=m)      # the two hoops of the back, turned round enough for a lamp to run along them unbroken
     g.tube([(.155 * math.cos(a), .155 * math.sin(a), .24) for a in np.linspace(0, 6.283, 24, endpoint=False)], .008, f, 6, closed=True, M=m)
 
 

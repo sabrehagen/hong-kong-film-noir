@@ -71,10 +71,21 @@ def wander(seed, nx, ny, step, size):
     return (q(0, 0) * (1 - fu) + q(1, 0) * fu) * (1 - fv) + (q(0, 1) * (1 - fu) + q(1, 1) * fu) * fv
 
 
+STUD = .0076, .0104, .0021, math.radians(66), .0012, .0003     # a blister of the tactile strip: how high it stands, radius of its flat crown, radius of the shoulder (m), how steep its flank is, the fillet round its foot, and how much the crown is domed
+
+
+def stud(q):
+    """Height of a blister at `q` metres from its middle: a crown that is all but flat, a tight shoulder, a steep flank and a small fillet where it grows out of the tile. It is the shoulder that draws the wet rim and the flank that throws the dark crescent."""
+    h, top, r, lean, foot, dome = STUD
+    soft = lambda a, b, k: np.minimum(a, b) - np.maximum(k - np.abs(a - b), 0) ** 2 / (4 * k)
+    crown, flank = h - dome * (q / top) ** 2, h - (q - top - r * math.tan(lean / 2)) * math.tan(lean)
+    return np.maximum(-soft(-soft(crown, flank, 2 * r), 0 * q, 2 * foot), 0)
+
+
 def paver_mesh(name, L, B, mat, seed, chips=1, blister=None):
-    """One cast block as it lies in the street after twenty years: its face is the scan's own relief at 1.4 mm pitch, the arris
+    """One cast block as it lies in the street after twenty years: its face is the scan's own relief at 1.4 mm pitch (a tactile tile's at 1.0, or its studs would have no shoulder), the arris
     has worn round and wanders, bites are missing from edges and corners. All of it is geometry."""
-    st = .0014
+    st = .0010 if blister else .0014
     nx, ny = int(L / st) | 1, int(B / st) | 1
     x, y = np.linspace(-L / 2, L / 2, nx), np.linspace(-B / 2, B / 2, ny)
     X, Y = np.meshgrid(x, y, indexing="ij")
@@ -87,7 +98,8 @@ def paver_mesh(name, L, B, mat, seed, chips=1, blister=None):
     Z = -.0052 * (1 - np.sqrt(np.clip(1 - (1 - t) ** 2, 0, 1)))
     bite = np.clip((.0105 * chips * (wander(seed + 7, nx, ny, st, .020) - .75) - d) / .004, 0, 1) if chips else 0.0      # broken arrises
     grain = scan("gravel_concrete_03", 2.1 * .55, seed, nx, ny, st)
-    Z = Z - .0060 * bite + np.clip(grain, -2.6, 2.6) * .00042 * (.35 + .65 * t) + .00055 * wander(seed + 90, nx, ny, st, .045)
+    rough = np.clip(grain, -2.6, 2.6) * .00042 * (.35 + .65 * t)
+    Z = Z - .0060 * bite + rough + .00055 * wander(seed + 90, nx, ny, st, .045)
     if blister:
         bx, by = blister
         r = random.Random(seed)
@@ -95,8 +107,9 @@ def paver_mesh(name, L, B, mat, seed, chips=1, blister=None):
             for j in range(by):
                 q = np.hypot(X - ((i + .5) / bx * L - L / 2), Y - ((j + .5) / by * B - B / 2))
                 k = 1 if r.random() > .06 else .4
-                worn = 1 + .10 * wander(seed + 11 * i + j, nx, ny, st, .012)
-                Z = Z + .0064 * k * worn * (1 - np.clip((q - .0095) / .0092, 0, 1) ** 2 * (3 - 2 * np.clip((q - .0095) / .0092, 0, 1)))
+                worn = 1 + .05 * wander(seed + 11 * i + j, nx, ny, st, .012)
+                up = stud(q)
+                Z = Z + up * k * worn - .55 * rough * np.clip(up / STUD[0], 0, 1)      # soles have rubbed the grain off the crowns
     g = Geo()
     g.grid(np.stack([X, Y, Z], -1), mat)
     rim = [(i, 0) for i in range(nx)] + [(nx - 1, j) for j in range(1, ny)] + [(i, ny - 1) for i in range(nx - 2, -1, -1)] + [(0, j) for j in range(ny - 2, 0, -1)]
@@ -233,6 +246,43 @@ def spalled(P, bites, y, z):
     return P, m[:-1, :-1] & m[1:, 1:] | m[1:, :-1] & m[:-1, 1:]
 
 
+# What sixty years of trolleys, tyres and boots have broken off the stones one looks down on: x of the middle, half its length along the kerb, how far it reaches in over the top and how far down the face (m). First the edge the tactile tiles lie
+# against, worst beside the casting and at the joints, where a stone has no neighbour to lean on; then the nose over the gutter, which only loses its corners: SPALL has the rest of it. All of it takes away and nothing stands out, so the tiles,
+# the iron and the water keep the room they had; none goes deeper than 36 mm, a hand above the gutter's water
+CHIPS = {-1: ((-2.43, .060, .024, .018), (-2.20, .045, .016, .013), (-1.97, .070, .022, .017), (-1.69, .065, .029, .022),
+              (-1.012, .050, .034, .026), (-.930, .046, .023, .019), (-.846, .038, .015, .013), (-.765, .030, .021, .018), (-.690, .042, .029, .023), (-.575, .036, .013, .012), (-.480, .058, .025, .019), (-.392, .024, .012, .011),
+              (-.285, .052, .021, .017), (-.168, .030, .014, .012), (-.060, .050, .026, .020), (.052, .026, .013, .012), (.175, .048, .030, .024), (.262, .038, .017, .014), (.372, .056, .023, .018), (.505, .032, .014, .012),
+              (.640, .060, .024, .018), (.820, .040, .018, .014), (1.085, .055, .029, .023), (1.32, .060, .020, .016), (1.58, .045, .023, .017), (1.90, .065, .021, .016)),
+         1: ((-2.10, .055, .018, .022), (-.705, .036, .021, .026), (-.560, .032, .012, .014), (-.408, .050, .016, .020), (-.235, .028, .011, .013), (-.020, .056, .019, .024), (.120, .024, .012, .014), (.205, .034, .023, .028), (.345, .048, .016, .019),
+             (.560, .060, .018, .022), (.880, .050, .016, .020), (1.105, .040, .022, .027), (1.48, .055, .017, .021))}
+
+
+def crumbled(P, near, far, z):
+    """The face P of a stone whose top is at z and whose long sides stand at y = near and far, as the street has left it: both arrises eaten away by a few millimetres all along, unevenly, and CHIPS broken out of them with steep ends and a rough floor.
+    A point moves by where it is and nothing else, so faces that share an edge go on sharing it. Returns the points and which cells of the grid are broken concrete."""
+    from mathutils import noise
+    P = np.array(P, float); hit = np.zeros(P.shape[:2])
+    nz = lambda p, f, o=0.0: noise.noise(Vector((p[0] * f + o, p[1] * f - o, p[2] * f + 2 * o)))
+    for sg, y in ((-1, near), (1, far)):
+        for i, j in np.argwhere(((y - P[..., 1]) * sg < .050) & (z - P[..., 2] < .050)):
+            p = P[i, j].copy(); u, w = (y - p[1]) * sg, z - p[2]
+            a, b, c = nz(p, 26, sg * 3.1), nz(p, 78, 5.7), nz(p, 210, 9.3)
+            worn = max(.0008, .0042 + .0046 * noise.noise(Vector((p[0] * 8.3, sg * 4.0, 1.7))) + .0030 * a + .0024 * b)      # the arris as a whole
+            A, B = worn, worn * 1.15
+            x = p[0] + .013 * a + .009 * b + .004 * c         # no bite ends in a straight line
+            for xc, half, deep, down in CHIPS[sg]:
+                e = 1 - (abs(x - xc) / half) ** 3
+                if e > 0:
+                    e = e ** .6 * (1 + .42 * a + .46 * b + .30 * c); A, B = max(A, deep * e), max(B, down * e)
+            s = 1 - u / A - w / B                             # 1 on the old edge, 0 where the break comes out on a sound face
+            if s > 0:
+                t = s * (.5 + .16 * (1 - s) + .24 * b + .22 * c)
+                P[i, j] = p[0], p[1] - sg * t * A, p[2] - t * B
+                hit[i, j] = max(hit[i, j], t * max(A, B))
+    m = hit > .0012                                           # paint does not outlive the edge it sat on
+    return P, m[:-1, :-1] & m[1:, 1:] | m[1:, :-1] & m[:-1, 1:]
+
+
 def cast_letters(g, text, at, h, w, up, mat, worn):
     """`text` standing `up` metres proud of a plate at `at` (middle, on its face), `h` tall and at most `w` wide, in the metal of the plate (`mat`). Sand will not hold an edge: every stroke comes out of the mould with a round shoulder, half as wide as
     the stroke itself, that runs down into the plate, and that is what finds the lamps. Only the narrow crown between two shoulders has been under forty years of soles (`worn`)."""
@@ -347,6 +397,7 @@ def build(coll):
     scatter("PAVE_tactile", coll, tree, tv, pts, rot, tone, var)
     # kerb stones
     g, hero = Geo(), []
+    raw = M("kerb_broken" if "kerb_broken" in mats._linked else "kerb")      # the inside of a stone and the mortar at its foot: open, sandy, warmer than its skin (core/mats.py kerb_broken); the skin's own until the library has it
     x = W.X0
     while x < W.X1:
         L = .9
@@ -362,17 +413,29 @@ def build(coll):
             yaw = T((a + c) / 2, 4.226, 0) @ Rz(r.gauss(0, .22)) @ Rx(r.gauss(0, .5)) @ T(-(a + c) / 2, -4.226, 0)
             q = ((a + c) / 2, 4.226, -.092 + wear), (c - a - .008, .146, .19)
             if -3 < (a + c) / 2 < 2:                          # hero kerb: genuinely broken arrises
-                for P, fl in Geo.worn_faces(*q, int(x * 10) % 97, .008, .032, .009):
+                top, near_, far_ = q[0][2] + q[1][2] / 2, q[0][1] - q[1][1] / 2, q[0][1] + q[1][1] / 2
+                for P, fl in Geo.worn_faces(*q, int(x * 10) % 97, .008, .032, .004):
+                    P, broken = crumbled(P, near_, far_, top)
                     bites = [b for b in SPALL if a < b[0] < c]
                     if bites:
-                        P, broken = spalled(P, bites, q[0][1] + q[1][1] / 2, q[0][2] + q[1][2] / 2)
-                    hero.append((P, (m, M("kerb"), broken) if bites and broken.any() else m, None, fl, None))
+                        P, more = spalled(P, bites, far_, top)
+                        broken = broken | more
+                    hero.append((P, (m, raw, broken) if broken.any() else m, None, fl, None))
+                if c == x + L and not GRATE[0] - .1 < c < GRATE[2]:                                # what is left of the mortar between two stones, a finger's nail under their tops
+                    g.worn_block((c, 4.226, -.0985), (.0092, .134, .187), M("paver_bed"), seed=int(c * 10) % 89, r0=.0015, r1=.0036, step=.006)
             else:
                 g.box(*q, m, yaw, bev=.013)
         g.box((x + L / 2, 10.70, -.092 + r.uniform(-.004, .004) + path_z(x + L / 2, 10.75)), (L - .008, .2, .19), M("kerb"), bev=.013)
         x += L
     for xa, xb in ((W.X0, GRATE[0] - .002), (GRATE[2] + .002, W.X1)):      # concrete haunch the stones are bedded in, wholly under the road: nobody looks through an open joint into the void
         g.box(((xa + xb) / 2, 4.230, -.167), (xb - xa, .150, .086), M("paver_bed"))
+    # the mortar the tiles were run up against the kerb with: a pale, sandy ledge that lies bare wherever the stone over it has gone. It ends short of the drain, where drain_apron has its own
+    for xa, xb in ((-3.0, GRATE[0] - .045), (GRATE[2] + .003, 2.0)):
+        n, m = int((xb - xa) / .006) + 1, 8
+        xs_, ys_ = np.linspace(xa, xb, n), np.linspace(4.1500, 4.1920, m)
+        X_, Y_ = np.meshgrid(xs_, ys_, indexing="ij"); k_ = int(xa * 7) % 31
+        Y_ = Y_ + .0042 * np.abs(wander(70 + k_, n, m, .006, .028)[:, :1]).clip(0, 1.5) * np.linspace(1, 0, m)      # no trowel ever drew its edge along a line
+        g.grid(np.stack([X_, Y_, paved_z(X_, Y_) - .0062 + .0020 * wander(71 + k_, n, m, .006, .055).clip(-1.6, 1.2) + .0009 * wander(72 + k_, n, m, .006, .017)], -1), raw)
     g.obj("KERB_stones", coll, crease=30)
     relief("KERB_hero", coll, hero, 1.5)                      # the stones at his feet, their chipped paint and pitted concrete really in relief
     # DSD drain: real slotted casting over a pit

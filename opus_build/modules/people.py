@@ -16,7 +16,7 @@ def hairline(a, style):
     f = lambda x, p, q: max(0, min(1, (x - p) / (q - p))) ** 2 * (3 - 2 * max(0, min(1, (x - p) / (q - p))))
     if style == "crop":                                       # a barber's cut follows the stubble in the photographed scalps: up a little to the corners of the brow, then down over the temples to the sideburns in one long curve, and round behind the ears; nowhere level
         d = t * 180
-        return .600 + .050 * f(d, 6, 40) - .570 * f(d, 46, 86) + (lo - .080) * f(d, 86, 110) + (.010 * math.sin(3 * a + .9) + .007 * math.sin(8 * a + 2.1)) * (1 - f(d, 66, 90))
+        return .600 + .050 * f(d, 6, 40) + .060 * math.exp(-((d - 33) / 10) ** 2) - .570 * f(d, 46, 86) + (lo - .080) * f(d, 86, 110) + (.010 * math.sin(3 * a + .9) + .007 * math.sin(8 * a + 2.1)) * (1 - f(d, 66, 90))
     side = {"short": .02}.get(style, lo * .75)
     return .50 + (side - .50) * f(t, .27, .37) + (lo - side) * f(t, .47, .60)
 
@@ -65,6 +65,30 @@ def own_neck(who, v, f, uv):
     return _neck[who]
 
 
+# a face as a lamp overhead finds it: (middle on the left half: x, y, z), (half size along x, y, z), how proud (m, negative: a hollow). The base head is as good as flat between its brow and its mouth, and core/heads.py only gives it its bones
+LINES = (((.087, .0300, .1232), (.020, .0165, .0052), -.0036),      # between lid and brow: the eye lies under the edge of its socket
+         ((.083, .0150, .1140), (.016, .0052, .0095), -.0036),      # its inner corner, beside the bridge of the nose
+         ((.088, .0270, .1350), (.018, .0190, .0050), .0022),       # the edge itself
+         ((.091, .0000, .1180), (.012, .0060, .0130), .0016),       # the bridge
+         ((.081, .0290, .1010), (.016, .0120, .0030), .0010),       # the bag under the eye
+         ((.081, .0250, .0955), (.016, .0140, .0036), -.0024),      # and the trough under that
+         ((.088, .0185, .0665), (.016, .0036, .0065), -.0026),      # where the wing of the nose meets the cheek
+         ((.081, .0225, .0590), (.016, .0036, .0070), -.0022),      # the line from there to the corner of the mouth
+         ((.079, .0265, .0500), (.016, .0038, .0065), -.0015),
+         ((.080, .0300, .0610), (.016, .0060, .0100), .0016),       # the cheek that hangs over it
+         ((.083, .0245, .0435), (.014, .0045, .0040), -.0013),      # the corner of the mouth
+         ((.090, .0000, .0345), (.014, .0130, .0036), -.0018))      # under the lower lip
+
+
+def lined(v, f, k=1.0):
+    """LINES laid on a head that is seen from near by, along its normals."""
+    n, d = heads.normals(v, f), np.zeros(len(v))
+    for (x, y, z), (a, b, c), h in LINES:
+        for s_ in (1, -1) if y else (1,):
+            d += h * np.exp(-((v[:, 0] - x) / a) ** 2 - ((v[:, 1] - s_ * y) / b) ** 2 - ((v[:, 2] - z) / c) ** 2)
+    return v + n * (k * d)[:, None]
+
+
 def head(g, z, hair="short", who=0, tilt=0.0, turn=0.0, lean=0.0, locks=True, neat=False, strands=None, damp=False, open_neck=0.0):
     """MakeHuman head facing +X, chin near height z, with a photographed face, brows, eyes and a hair cap. Returns the cap (head space).
     `strands` collects real hairs (arrays of points) for a Curves object instead of modelled locks. `damp`: the cap stops short of the forehead and
@@ -77,6 +101,8 @@ def head(g, z, hair="short", who=0, tilt=0.0, turn=0.0, lean=0.0, locks=True, ne
     if bare:                                                  # near enough to see the cage in the line of a cheek and a jaw: rounded off, and then what is under the skin comes through again
         v, f, uv = garments.smooth(v, f, uv, 1 if not damp else 2)
         v = heads.sculpt(v, f, 1.0 if strands is not None else .8)
+        if strands is not None:                               # no two lived in alike: the old ones carry all of it
+            v = lined(v, f, (.85, .55, 1.0, .80, .60, 1.15)[who % len(MIX)])
     skin_ = M(f"skin_{SKIN_OF[who % len(MIX)]}")
     if open_neck:                                             # inside a collar the neck goes straight down, as thick as `open_neck` (radius, m) by the time it gets there: what the scan has of the shoulders would stand out through the film
         o_ = v[:, :2] - (-.024, 0); l_ = np.hypot(*o_.T)
@@ -932,6 +958,37 @@ def hemmed(P, seed, k=1.0, still=True):
     return P
 
 
+def drawn(P, pulls, presses=(), a=None):
+    """Weight, drawn into a cape. `pulls`: folds that begin where the film is held and die where nothing holds it any more, each (bearing deg and height of its one end, of its other, how far it bows to the left of that way in m, half its width in m
+    at either end, how proud it stands): a crest no thicker than the film folded on itself, a hollow close under it on one side and a shallow one on the other, fading out at both ends. They may lie aslant, cross one another and hang between two points
+    like a swag. `presses`: where something under or on the film holds it out or lets it fall in (bearing deg, height, half width deg, half height m, how far out). `a`: the bearing of every column, for those who walk: then a fold stays on its piece of
+    film from stride to stride."""
+    P = P.astype(float); z, R = P[..., 2], np.hypot(P[..., 0], P[..., 1]); a = np.arctan2(P[..., 1], P[..., 0]) if a is None else a; d = np.zeros_like(R)
+    away = lambda b: np.remainder(a - math.radians(b) + math.pi, 2 * math.pi) - math.pi
+    for b, h, wb, wh, k in presses:
+        d = d + k * np.exp(-(away(b) / math.radians(wb)) ** 2 - ((z - h) / wh) ** 2)
+    for b0, z0, b1, z1, bow, w0, w1, k in pulls:
+        x, y = math.radians(b1 - b0) * .30, z1 - z0; l = math.hypot(x, y); x, y = x / l, y / l
+        u, v = away(b0) * .30, z - z0; t = (u * x + v * y) / l; e = -u * y + v * x - bow * 4 * np.clip(t, 0, 1) * (1 - np.clip(t, 0, 1)); w = w0 + (w1 - w0) * np.clip(t, 0, 1); q = np.abs(e) / w
+        on = np.clip((t + .04) / .16, 0, 1); off = np.clip((1.04 - t) / .34, 0, 1); on = on * on * (3 - 2 * on) * off * off * (3 - 2 * off)
+        d = d + k * on * (np.exp(-np.sqrt(q * q + .10) ** 1.45 + .19) - .50 * np.exp(-((e / w - 1.9) / .95) ** 2) - .24 * np.exp(-((e / w + 2.1) / 1.15) ** 2))
+    d = d * np.clip((1.40 - z) / .10, 0, 1)
+    P[..., :2] *= (np.maximum(R + d, np.minimum(R, .070)) / np.maximum(R, 1e-6))[..., None]
+    return ironed(P, 4)                                       # no fold runs along the grid: what its steps leave on a slanting one goes, the fold stays
+
+
+def strained(seed, n=7):
+    """Pulls for one of the crowd, out of his own dice: from the points of the shoulders, an elbow and the hips aslant to the hem, two across where a knee stops them. Nothing is repeated round him."""
+    r, out = random.Random(seed * 37 + 11), []
+    b = r.uniform(-180, 180)
+    for i in range(n):
+        b += r.uniform(36, 66); z0 = r.choice((1.36, 1.22, 1.04, .92)) + r.uniform(-.05, .05); l = r.uniform(.34, .62)
+        out.append((b, z0, b + r.choice((-1, 1)) * r.uniform(12, 46), z0 - l, r.uniform(-.045, .045), r.uniform(.017, .023), r.uniform(.026, .040), r.uniform(.013, .022)))
+    for i in range(3):
+        b0, z0 = r.uniform(-180, 180), r.uniform(.44, .72); out.append((b0, z0, b0 + r.choice((-1, 1)) * r.uniform(30, 52), z0 + r.uniform(-.09, .09), r.uniform(.015, .045) * r.choice((-1, 1)), .018, .026, r.uniform(.009, .014)))
+    return out
+
+
 def welted(g, P, mt, cols):
     """Where a cape is welded: a flat lap a finger wide from the collar over the shoulder to the hem down each of the columns `cols`, and the turned hem itself."""
     n = P * (1, 1, 0) + (0, 0, .08); n /= np.maximum(np.linalg.norm(n, axis=2, keepdims=True), 1e-6)
@@ -1034,7 +1091,8 @@ def straps(P, pack, wide=0.0):
         q = Q[a:a + 20000]
         d[a:a + 20000] = np.sqrt(((q[:, None] - pts[None]) ** 2).sum(-1)).min(1)
     n = Q * (1, 1, 0); n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-6)
-    k = -.015 * np.exp(-(d / .023) ** 2) + .0085 * np.exp(-((d - .046) / .014) ** 2)
+    slack = .5 + .5 * np.sin(41 * Q[:, 2] + 9 * Q[:, 1] + 3.0 * np.sin(17 * Q[:, 2] + 5 * Q[:, 0]))      # the film is gathered under the webbing by handfuls, not rolled like a seam
+    k = -.0215 * np.exp(-(d / .0235) ** 2) + (.0085 + (.0105 * slack - .0025) * np.clip((1.36 - Q[:, 2]) / .07, 0, 1)) * np.exp(-((d - .047) / .0145) ** 2)      # (none of it up where a hood lies over the strap)
     up = np.clip((Q[:, 2] - .9) / .1, 0, 1)
     return (Q + n * (k * up)[:, None]).reshape(P.shape)
 
@@ -1186,6 +1244,10 @@ def figure(seed, mat, pack=None, hood_up=False, hair="short", shoes="shoe_dark",
     if "fall" in (stand or {}):
         P = straps(tailored(P, stand["fall"]), pack, wide)
     P = hemmed(P, seed, (stand or {}).get("hem", 1.0), not stride)
+    if "load" in (stand or {}):
+        P = drawn(P, *stand["load"])
+    else:                                                     # columns keep their bearings from stride to stride (hemmed), and so do the folds
+        a_ = 2 * math.pi * np.arange(len(P))[:, None] / len(P) + math.atan2(P[0, -1, 1], P[0, -1, 0]); P = drawn(P, strained(seed), a=a_ if np.cross(P[0, -1, :2], P[len(P) // 8, -1, :2]) > 0 else 2 * a_[0] - a_)
     look = look or (r.uniform(-3, 13), r.uniform(-24, 24) * (not stride), r.uniform(-6, 6))      # chin down against the rain, heads turned
     mt = M(mat)
     g.grid(P, mt, closed_u=True, flip=True)
@@ -1552,6 +1614,23 @@ def creased(v, f, J, up, fo, s_):
             n1 = noise.noise(Vector((x * 1.35 + h, y * 1.35 + c * 7.5, z * 1.35 + c * 5.0))); n2 = noise.noise(Vector((x * 2.2 - c * 10, y * 2.2 + h, z * 2.2 + c * 17)))
             a[i] += w[i] * min(1, max(0, (c - .02) / .09)) * (.0074 * n1 + .0046 * (.25 - math.sqrt(n1 * n1 + .004)) + (.0034 * n2 + .0022 * (.25 - math.sqrt(n2 * n2 + .006))) * (.45 + .55 * math.exp(-((c - la) / .09) ** 2)))
         sag = np.maximum(sag, w * np.exp(-((t - la) / .11) ** 2) * np.clip(-q[:, 2], 0, 1)); arm = np.maximum(arm, w)
+    dice = random.Random(int(s_ * 10) + 77)
+    def ridge(x, y, x0, y0, x1, y1, w, h):                    # one crease of a shirt that has been slept in and steamed since: a crest with a hollow close under it, drawn out at both ends
+        l = math.hypot(x1 - x0, y1 - y0); c, q = (x1 - x0) / l, (y1 - y0) / l; t = ((x - x0) * c + (y - y0) * q) / l; e = (-(x - x0) * q + (y - y0) * c) / w; on = np.clip(t / .22, 0, 1) * np.clip((1 - t) / .35, 0, 1)
+        return h * on * on * (3 - 2 * on) * (np.exp(-np.abs(e) ** 1.5) - .60 * np.exp(-((e - 1.7) / .85) ** 2) - .20 * np.exp(-((e + 1.9) / 1.0) ** 2))
+    for sg, s, u_, f_ in ((1, "l", up[0], fo[0]), (-1, "r", up[1], fo[1])):
+        u_, f_ = (np.asarray(x, float) / np.linalg.norm(x) for x in (u_, f_)); S0 = J[f"{s}-shoulder"] + (.030, 0, 0); la = np.linalg.norm(J[f"{s}-elbow"] - J[f"{s}-shoulder"]); E = S0 + u_ * la
+        ta, tb = (v - S0) @ u_, (v - E) @ f_; ra, rb = np.linalg.norm(v - S0 - np.clip(ta, 0, la)[:, None] * u_, axis=1), np.linalg.norm(v - E - np.clip(tb, 0, .26)[:, None] * f_, axis=1); low = rb < ra
+        on = np.clip((.118 - np.minimum(ra, rb)) / .035, 0, 1) * np.clip((v[:, 1] * sg - .095) / .05, 0, 1); t = np.where(low, la + np.clip(tb, 0, .3), np.clip(ta, -.06, la)); o = np.where(low[:, None], E + np.clip(tb, 0, .3)[:, None] * f_, S0 + np.clip(ta, 0, la)[:, None] * u_)
+        x = np.array((1.0, 0, 0)); x = x - (x @ u_) * u_; x /= np.linalg.norm(x); y = np.cross(u_, x); ph = np.arctan2((v - o) @ y, (v - o) @ x)
+        for i in range(13):                                   # down the sleeve and round it, short ones crowding at the elbow
+            t0 = la * dice.uniform(.10, .75) if i < 5 else la + dice.uniform(-.075, .060) if i < 10 else la + dice.uniform(.06, .17); p0 = dice.uniform(-math.pi, math.pi); turn = dice.choice((-1, 1)) * (dice.uniform(.5, 1.1) if i < 5 else dice.uniform(1.1, 2.0))
+            a = a + on * ridge(np.remainder(ph - p0 + math.pi, 2 * math.pi) - math.pi, (t - t0) / .058, -turn / 2, -dice.uniform(.5, .9), turn / 2, dice.uniform(.3, .9), dice.uniform(.17, .25), dice.uniform(.0045, .0075))
+    bear, rn = np.arctan2(v[:, 1], v[:, 0] - .012), np.hypot(v[:, 0] - .012, v[:, 1]); neck = np.clip((v[:, 2] + .115) / .030, 0, 1) * np.clip((.118 - rn) / .030, 0, 1)      # the collar: limp, buckled where the towel and the apron string have lain on it, each point of it dog-eared its own way
+    for i in range(9):
+        b0, h0 = dice.uniform(-math.pi, math.pi), dice.uniform(-.085, -.040); a = a + neck * ridge((np.remainder(bear - b0 + math.pi, 2 * math.pi) - math.pi) * 1.4, (v[:, 2] - h0) / .055, -dice.uniform(.1, .5), -.55, dice.uniform(.1, .5), .6, dice.uniform(.10, .16), dice.uniform(.0035, .0060))
+    for i in range(7):                                        # and across the front and the shoulders of it, from the seams
+        sg = dice.choice((-1, 1)); y0, z0 = sg * dice.uniform(.06, .17), dice.uniform(-.20, -.075); a = a + (1 - arm) * (1 - neck) * (n[:, 0] > -.2) * ridge(v[:, 1] / .058, v[:, 2] / .058, y0 / .058, z0 / .058, (y0 - sg * dice.uniform(.02, .07)) / .058, (z0 - dice.uniform(.07, .13)) / .058, dice.uniform(.13, .20), dice.uniform(.0040, .0070))
     for i in np.nonzero((arm < .99) & (n[:, 2] < .9))[0]:     # over the chest and the back it only hangs
         x, y, z = v[i]; a[i] += (1 - arm[i]) * .0052 * noise.noise(Vector((x * 9 + s_, y * 9 + .9 * z, z * 3.0))) * np.clip((-.02 - z) / .06, 0, 1)
     return v + n * (d + a)[:, None] - np.c_[0 * sag, 0 * sag, .014 * sag]
@@ -1717,6 +1796,37 @@ for k_, v_ in FALLS.items():
     STANDS[k_]["fall"] = v_
 
 
+# and what each of them carries does to it (drawn): pulls, then presses. Under the foot of a pack the film is pushed out and hangs between its two lower corners in a swag or two; from the corner that bears the most the long folds run aslant to the
+# hem, others cross them from the strap under the arm; lower down a knee or a calf stops them, never at one height
+LOADS = {
+    "dark_pack": (((-151, .905, -94, .36, .055, .0170, .0340, .0250), (-160, .890, -130, .40, -.030, .0150, .0300, .0200), (-176, .885, -183, .37, .018, .0170, .0340, .0220), (163, .890, 142, .36, -.045, .0160, .0320, .0220),
+                   (-149, .880, -207, .895, .110, .0170, .0170, .0150), (-94, 1.030, -143, .640, -.055, .0150, .0240, .0150), (-84, .860, -118, .480, .045, .0150, .0280, .0150),
+                   (-114, 1.370, -72, 1.110, -.030, .0150, .0240, .0130), (-92, 1.370, -54, 1.180, .030, .0140, .0220, .0100),
+                   (-136, .490, -82, .575, .040, .0180, .0260, .0150), (-70, .650, -34, .560, -.030, .0180, .0260, .0130)),
+                  ((180, .825, 34, .050, .0240), (-122, .530, 20, .070, -.0160), (-166, .480, 17, .060, .0140), (-88, .600, 16, .080, .0120))),
+    "olive": (((-108, 1.330, -150, .860, .050, .0160, .0300, .0190), (-82, 1.120, -128, .480, -.055, .0160, .0340, .0200), (-60, 1.080, -92, .380, .045, .0170, .0340, .0190), (-152, 1.200, -110, .700, .040, .0160, .0280, .0160), (-172, 1.000, -142, .400, -.030, .0170, .0340, .0200),
+               (-130, .600, -82, .520, -.040, .0180, .0270, .0150), (-166, .460, -124, .530, .030, .0170, .0260, .0130), (52, 1.120, 88, .560, .040, .0160, .0320, .0180)),
+              ((-118, .560, 18, .070, .0150), (-152, .500, 18, .070, -.0150), (-82, .480, 16, .060, -.0110))),
+    "black_pack": (((-150, .905, -90, .480, .050, .0190, .0368, .0150), (-162, .890, -128, .440, -.030, .0172, .0345, .0129), (178, .885, 172, .440, .018, .0196, .0379, .0143), (-148, .880, -208, .890, .100, .0196, .0196, .0095),
+                    (-64, 1.060, -114, .600, -.050, .0178, .0310, .0116), (-92, 1.090, -56, .560, .045, .0184, .0345, .0122), (-106, 1.370, -68, 1.120, -.025, .0167, .0264, .0082), (-38, 1.150, -70, .680, .040, .0184, .0345, .0109),
+                    (-128, .550, -78, .490, -.040, .0207, .0299, .0102), (-76, .640, -38, .690, .030, .0196, .0287, .0082)),
+                   ((180, .825, 33, .050, .0220), (-110, .540, 19, .070, -.0150), (-72, .520, 17, .070, .0140))),
+    "olive_pack": (((-150, .935, -98, .400, .055, .0190, .0390, .0290), (-162, .920, -134, .420, -.035, .0180, .0360, .0240), (-176, .920, -188, .440, .020, .0190, .0380, .0240), (164, .925, 146, .440, -.040, .0180, .0360, .0230), (-148, .905, -208, .915, .105, .0190, .0190, .0160),
+                    (-88, 1.050, -140, .620, -.055, .0180, .0310, .0190), (-112, 1.360, -80, 1.040, -.030, .0170, .0280, .0160), (-70, 1.060, -106, .600, .045, .0180, .0330, .0190),
+                    (-138, .550, -90, .630, .040, .0200, .0290, .0180), (-184, .490, -146, .470, -.030, .0190, .0280, .0140)),
+                   ((180, .860, 32, .052, .0250), (-126, .570, 20, .075, -.0190), (-160, .530, 17, .065, .0170), (-96, .560, 16, .080, .0150))),
+    "clear_pack": (((-150, .965, -110, .380, .050, .0180, .0370, .0240), (154, .965, 126, .400, -.045, .0180, .0370, .0240), (-168, .950, -180, .360, .022, .0180, .0350, .0220), (170, .950, 157, .480, .020, .0170, .0320, .0180), (-152, .935, -206, .945, .095, .0190, .0190, .0150),
+                    (110, 1.040, 152, .600, .050, .0170, .0300, .0170), (-102, 1.060, -148, .620, -.045, .0170, .0300, .0170), (126, 1.330, 102, 1.050, .025, .0160, .0260, .0140), (-126, 1.330, -98, 1.060, .022, .0160, .0260, .0140),
+                    (140, .540, 188, .470, -.040, .0190, .0280, .0160), (-176, .420, -134, .500, .030, .0180, .0270, .0140)),
+                   ((180, .905, 30, .050, .0210), (150, .500, 18, .070, -.0160), (-158, .480, 18, .065, .0150))),
+    "black_sling": (((112, .760, 84, .520, .022, .0190, .0330, .0230), (134, .770, 142, .520, -.016, .0190, .0330, .0220), (190, 1.300, 166, .540, -.060, .0210, .0460, .0400), (172, 1.180, 150, .760, .050, .0180, .0330, .0220), (214, 1.180, 190, .530, .050, .0210, .0450, .0400), (230, 1.060, 214, .540, -.030, .0190, .0380, .0260),
+                     (154, 1.370, 112, 1.090, -.035, .0170, .0280, .0160), (98, 1.350, 66, 1.000, .035, .0170, .0290, .0170), (188, .860, 150, .690, .030, .0180, .0240, .0170)),
+                    ((112, .655, 30, .045, .0180), (178, .640, 18, .080, -.0140))),
+}
+for k_, v_ in LOADS.items():
+    STANDS[k_]["load"] = v_
+
+
 def keep_shared():
     """assets/cloth is not only ours: modules/interior.py lets its lace fall with the same solver, often at the same moment. Our own settled sheets are hoods
     (81 x 51, see hood()); any other, and whatever a live process is still writing, is marked as used so that cloth.prune() leaves it alone."""
@@ -1740,7 +1850,7 @@ CAST = {
     "olive_pack": lambda: figure(7, "pon_olive", "bag_grey", True, "bob", "shoe_dark", "trouser", .30, look=(12, -17, -5), grid=HERO, stand=STANDS["olive_pack"]),
     "dark": lambda **k: coat(10, "canvas_dark", False, "short", "shoe_dark", "trouser_b", **k),
     "coat_olive": lambda **k: coat(8, "canvas_olive", False, "short", "shoe_white", "trouser", look=(12, 14, 4), **k),
-    "black_sling": lambda: figure(14, "pon_black", None, False, "short", "shoe_white", "trouser_b", .26, look=(13, 15, -5), grid=HERO, stand=STANDS["black_sling"], sling="bag_grey"),
+    "black_sling": lambda: figure(14, "pon_black", None, False, "crop", "shoe_white", "trouser_b", .26, look=(13, 15, -5), grid=HERO, stand=STANDS["black_sling"], sling="bag_grey"),
     # bare heads in a row under the lanterns of the Golden Dragon looked like one man five times over: three of them have come out in something
     "coat_flat": lambda **k: coat(9, "canvas_dark", False, "crop", "shoe_dark", "trouser", look=(10, 12, 3), on=("flat", "bag_grey"), **k),
     "coat_cap": lambda **k: coat(12, "canvas_navy", False, "short", "shoe_white", "trouser_b", look=(8, -16, -4), on=("cap", "canvas_navy"), **k),

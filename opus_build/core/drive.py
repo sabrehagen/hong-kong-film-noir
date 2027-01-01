@@ -88,7 +88,18 @@ CARS = {
 }
 HEAVY = {"MINIBUS": (8.92, [(1, -30), (530, -30), (572, -29.1), (620, -24.5), (680, -10), (740, 5), (795, 12.3), (850, 13.9), (1014, 14.0), (1150, 14.3), (1260, 17.5), (1500, 27.0), (1800, 40)]),
          "DECKER": (8.98, [(1, 36.8), (1014, 38.4), (1150, 39.4), (1260, 43.8), (1500, 51.6), (1800, 65)])}
+# What stands in the queue west of #408 when he opens his door has only just joined it: (the frame it sets off, the frame it stands, whole turns of its wheels it has still to come, their radius). Until he is out of his chair they wait
+# further back along the same lane, behind the lamp on the window sill, and the lower pane shows the wet street and its shops instead of the flank of a bus (i01). They close up while he walks down the hall and are at a stand before the
+# leaf opens. Whole turns, so that from then on every wheel stands and rolls as it always has: the last frame of the run and all after it are those of the plain track, to the bit
+COMES = {"MINIBUS": (150, 418, 12, .355), "LD7281": (158, 424, 14, WR)}
 _c = {}
+
+
+def short(who):
+    """How far (m) a vehicle still is from its place in the queue, per frame: 0 from the moment it stands there, and always 0 for those that do not come (COMES)."""
+    a, b, n, r = COMES.get(who, (0, 1, 0, 0))
+    t = np.clip((np.arange(1, N + 1) - a) / (b - a), 0, 1)
+    return 2 * math.pi * r * n * (1 - t ** 3 * (10 + t * (6 * t - 15)))
 
 
 def track(who):
@@ -135,6 +146,9 @@ def track(who):
             st = st * (1 - w) + gauss(st, 7) * w
         x, y, h, k = (np.interp(st, s, v) for v in (X, Y, hd, kap))
         o = dict(x=x - CAR_REAR * np.cos(h), y=y - CAR_REAR * np.sin(h), h=h, kap=k, steer=np.arctan(WHEELBASE * k), travel=st - st[0], rear=np.stack([x, y], 1))
+    if who in COMES:                                          # straight back along its own heading: it stands still wherever this is not nought, so nothing slips sideways
+        g, c, s = short(who), np.cos(o["h"]), np.sin(o["h"])
+        o.update(x=o["x"] - g * c, y=o["y"] - g * s, rear=o["rear"] - np.stack([g * c, g * s], 1), travel=o["travel"] + (g[0] - g))
     v = np.gradient(o["rear"], axis=0) * W.FPS
     o["speed"] = np.hypot(*v.T)
     o["accel"] = np.hypot(*(np.gradient(v, axis=0) * W.FPS).T)
@@ -231,7 +245,11 @@ def wheel(who, ax, y, shoe=CAB):
     mid = (fwd[1:] + fwd[:-1]) / 2
     d = np.diff(X) * np.cos(mid) + np.diff(Y) * np.sin(mid)
     d = np.where(np.abs(d) < 1e-6, 0, np.sign(d) * np.hypot(d, np.diff(high)))
-    _c[who, ax, y] = lift, steer, np.r_[0, np.cumsum(d)] / shoe[0]
+    spin = np.r_[0, np.cumsum(d)] / shoe[0]
+    if who in COMES:                                          # the bumps of the run add a few millimetres to the way round: taken back along it, so that it is whole turns and no more
+        m, e, n, _ = COMES[who]; g = short(who)
+        spin = spin + (2 * math.pi * n - (spin[e - 1] - spin[m - 1])) * (1 - g / g[0])
+    _c[who, ax, y] = lift, steer, spin
     return _c[who, ax, y]
 
 

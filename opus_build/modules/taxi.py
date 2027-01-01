@@ -819,12 +819,12 @@ def loft(g, rings, spans, M=None):
     g.add(R[0], [tuple(range(n))[::-s]], spans[0][2], None, False, M); g.add(R[-1], [tuple(range(n))[::s]], spans[-1][2], None, False, M)
 
 
-SHELL = "chrome_dull"
+SHELL, BEZEL = "chrome_dull", "car_chrome"
 
 
 def fender_mirror(g, skin, sg):
-    """A mirror on the wing itself, a thumb's breadth outboard of the bonnet's shut line: a black rubber boot round the foot and no higher, a flat stalk leaning back and out of it, stout at the root and drawn in towards the neck, and a boxy shell, wider than it is tall, square at the back with
-    every edge turned, a flat rim round the glass. Stalk and shell were chrome once and have gone dull in the rain."""
+    """A mirror on the wing itself, a thumb's breadth outboard of the bonnet's shut line: a black rubber boot round the foot and no higher, a flat stalk leaning back and out of it, stout at the root and drawn in towards the neck, and a hood, wider than it is tall, round at the back
+    like a cup, with a bright rolled bezel round its mouth and a convex glass in it. Stalk and shell were chrome once and have gone dull in the rain; the bezel gets wiped with the glass."""
     sh, bk = M(SHELL), M("trim_black")
     q, n = skin.ray_cast(Vector((1.70, sg * .7920, 2)), Vector((0, 0, -1)))[:2]
     n = n if n.z > 0 else -n
@@ -855,17 +855,24 @@ def fender_mirror(g, skin, sg):
         A = np.radians(np.linspace(0, 90, 11)); C = [(hw - r + r * math.cos(a), hh - r + r * math.sin(a)) for a in A]
         half = C + [(x, hh) for x in np.linspace(hw - r, r - hw, 8)[1:-1]] + [(-x, y) for x, y in C[::-1]] + [(-hw, y) for y in np.linspace(hh - r, 0, 4)[1:]]
         return np.concatenate([half, -np.array(half)])
-    HW, HH, RC_, D, RB = .0905, .064, .031, .0660, .0280      # half its width and height, the radius of its corners; its depth, and the radius of the edge round its back
-    prof = [(D, None, k) for k in (.10, .30, .50, .70, .86, .97)]      # the back: all but flat
-    prof += [(D - RB + RB * math.sin(f), .0030 + RB * (1 - math.cos(f)), None) for f in np.radians((84, 72, 59, 45, 30, 15))] + [(.0400, .0029, None), (.0290, .0013, None), (.0160, .0003, None), (.0040, 0, None), (.0014, .0003, None), (.0003, .0012, None), (0, .0024, None), (0, .0062, None), (.0005, .0068, None), (.0034, .0070, None), (.0034, .0086, None), (.0030, .0088, None)]
+    HW, HH, RC_, D, RB = .0885, .0625, .033, .0860, .0460      # half the width and height of the hood, the radius of its corners; its depth, and the radius over which its back comes round: a cup, and from the side as deep as it is half high. The bezel stands 2 mm outside it, so the whole is no wider than it ever was
+    prof = [(D, None, k) for k in (.10, .30, .50, .70, .86, .95)]      # the back: a shallow dome
+    prof += [(D - RB + RB * math.sin(f), .0030 + RB * (1 - math.cos(f)), None) for f in np.radians((84, 76, 68, 60, 52, 44, 36, 28, 20, 12))] + [(.0330, .0031, None), (.0240, .0030, None), (.0170, .0030, None), (.0158, .0036, None)]
+    hood = len(prof)
+    prof += [(.0150, .0030, None), (.0140, .0008, None), (.0122, -.0010, None), (.0098, -.0020, None), (.0072, -.0020, None), (.0046, -.0011, None), (.0024, .0006, None), (.0010, .0026, None), (.0004, .0044, None), (.0008, .0060, None), (.0022, .0070, None)]      # the bezel: a bright rolled bead round the mouth, with a groove behind it where the hood goes in. Its crest has been polished through to the brass and nickel by forty years of wiping: a hair line that is light from wherever one looks
+    rim = len(prof)
+    prof += [(.0040, .0072, None), (.0042, .0090, None), (.0036, .0092, None)]      # a thread of black rubber, and the glass in it
+    seat = len(prof)
+    prof += [(.0036, .0092, k) for k in (.90, .76, .60, .42, .24, .08)]      # the glass is convex, as they are out on a wing
     rings = []
-    for d, i, k in prof:
-        w = i if k is None else .0030 + .86 * RB
+    for n_, (d, i, k) in enumerate(prof):
+        w = i if i is not None else .0030 + .895 * RB
         P = rr(HW - w, HH - w, RC_ - .42 * w) * (k or 1)
-        u = (d / D) ** 2; P = P * np.stack([np.ones(len(P)), np.where(P[:, 1] < 0, 1 - .19 * u, 1 - .05 * u)], 1)      # a little chin: underneath it draws up towards the back
-        d = d - .0065 * ((P[:, 0] / HW) ** 2 + (P[:, 1] / HH) ** 2) * sm((d - .040) / .024)      # a little crowned, one easy curve over the whole of it
-        rings.append(c + P[:, :1] * X_ + P[:, 1:] * Y_ - np.outer(d, Z_))
-    m = len(rings); loft(g, rings, [(0, m - 3, sh), (m - 3, m - 2, bk), (m - 2, m - 1, M("mirror"))])
+        u = (max(d, 0) / D) ** 2; P = P * np.stack([np.ones(len(P)), np.where(P[:, 1] < 0, 1 - .19 * u, 1 - .05 * u)], 1)      # a little chin: underneath it draws up towards the back
+        r2 = (P[:, 0] / HW) ** 2 + (P[:, 1] / HH) ** 2
+        d = d - .0070 * r2 * sm((d - .044) / .040) if n_ < seat else d - .0046 * np.maximum(1 - r2 / 1.62, 0)      # the back is crowned, one easy curve over the whole of it; the glass swells by 4 mm
+        rings.append(c + P[:, :1] * X_ + P[:, 1:] * Y_ - np.multiply.outer(d * np.ones(len(P)), Z_))
+    m = len(rings); loft(g, rings, [(0, hood - 1, sh), (hood - 1, hood + 4, M(BEZEL)), (hood + 4, rim - 3, M("chrome_satin")), (rim - 3, rim - 1, M(BEZEL)), (rim - 1, seat - 1, bk), (seat - 1, m - 1, M("mirror"))])
 
 
 def seats_badge(where):
