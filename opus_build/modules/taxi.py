@@ -599,7 +599,7 @@ def cabin(g, skin):
     # and a round one behind it, mixed in other shares, and what is reflected in it runs up it in one straight line
     turn = np.radians(np.linspace(90.8, 172.0, 813))          # which way it faces: 90 straight out, 180 straight back. It leaves the doors and meets the screen in their own directions
     way = lambda r: np.r_[[(0.0, 0.0)], np.cumsum((r[1:] + r[:-1])[:, None] / 2 * np.stack([np.diff(np.cos(turn)), np.diff(np.sin(turn))], 1), axis=0)]      # the plan of a curve of radius r(turn)
-    slow, full = way(np.exp((turn[0] - turn) / math.radians(4.0))), way(np.ones(len(turn)))
+    slow, full = way((1 + (turn - turn[0]) / math.radians(3.0)) ** -2), way(np.ones(len(turn)))      # the slow one tightens at an even rate all the way into the round one. When it died away as an exponential the metal went from flat to round within a hand, and a crease of light stood there
     shares = lambda d: np.linalg.solve(np.stack([slow[-1], full[-1]], 1), d)      # so much of either brings one from the light to the screen, d further on
     run = np.r_[0, np.cumsum(np.linalg.norm(np.diff(np.tensordot(shares((-.365, -.130)), np.stack([slow, full]), 1), axis=0), axis=1))]
     posts = [int(np.abs(run - q).argmin()) for q in np.linspace(0, run[int(np.abs(turn - math.radians(144)).argmin())], 9)[1:]]      # eight columns, evenly spaced at half height; the back screen begins at the last
@@ -654,7 +654,7 @@ def cabin(g, skin):
     P = np.stack(roof, 1)
     mk = np.ones((N, P.shape[1] - 1), bool)
     mk[:, :len(vs) - 1] = ~is_glass
-    v, f = subd(P, mk, 2, closed_u=True)
+    v, f = subd(P, mk, 3, closed_u=True)                      # flats a finger wide showed as upright streaks where the back post turns tightest, 0.4 degrees from one to the next: a step finer they are gone
     g.add(v, f, sil, None, True)
     pillars = BVHTree.FromPolygons(v.tolist(), f)
     ctr = np.array((-.5, 0, 0))
@@ -687,8 +687,8 @@ def cabin(g, skin):
             lp = [P[b, j] for j in range(v0, v1 + 1)] + [P[c, v1] for c in range(b - 1, a - 1, -1)] + [P[a, j] for j in range(v1 - 1, v0 - 1, -1)]
             loops = [(None, lp), (None, [p * (1, -1, 1) for p in lp])]
         for shut, open_ in loops:
-            for path, off, r, m in ((shut or open_, -.001, .0085, bk), (open_, .0065, .0040, ch)):
-                q = rim_curve(path, path is shut, 4 if shut else 2)
+            for path, off, r, m in ((shut or open_, -.001, .0085, bk), (open_, .0070, .0040, ch)):      # the bead rides 8 mm over the middle of the rubber. At 7.5 its two flanks lay exactly in the face of the rubber, and all along the back post one cut in and out of the other
+                q = rim_curve(path, path is shut, 4)
                 o = q - ctr
                 o[:, 2] = 0
                 o /= np.linalg.norm(o, axis=1, keepdims=True)
@@ -700,9 +700,9 @@ def cabin(g, skin):
                     o = o * (1 - k) * off + nn / np.linalg.norm(nn, axis=1, keepdims=True) * k * (-.0066 if m is bk else -.0006)
                     if m is ch:                               # and the bright bead moves up on to the paint, clear of the rubber
                         o += k * .0062 * unit(np.cross(np.cross(nn, (0, 0, 1.0)), nn))
-                    g.tube(q + o, r, m, 10, closed=path is shut)
+                    g.tube(q + o, r, m, 14, closed=path is shut)
                     continue
-                g.tube(q + o * off, r, m, 10, closed=path is shut)
+                g.tube(q + o * off, r, m, 14, closed=path is shut)
     # the belt: from the front edge of the front light to the rear edge of the quarter light, and no further. A bright strip that sits down on the shoulder of the doors, and over it the rubber that wipes the glass; frames and bars stand in it.
     # Its two ends are cut along the pillars: the outer edge of the frame that comes down there runs on through rubber and bright strip to the paint in one straight line, and there they sink into the skin of the pillar
     row, zb = half[c0:c0 + ns + 1, v0][::-1], half[c0, v0, 2]      # the wall at the foot of the glass, from the back forwards

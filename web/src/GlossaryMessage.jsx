@@ -51,6 +51,17 @@ const round24Notes = {
   'Brake dust': 'core/mats.py#L1710-L1719',
   Louvres: 'modules/stalls.py#L463-L468',
 }
+const round25Notes = {
+  Casement: 'modules/distance.py#L28-L72',
+  'Pipe tee': 'modules/home.py#L352-L364',
+  'Pipe clamp': 'modules/home.py#L365-L376',
+  'Gondola shelving': 'core/kit.py#L816-L824',
+  'Motor scooter': 'modules/vehicles.py#L222-L224',
+  'Bib apron': 'modules/people.py#L1315-L1339',
+  Daypack: 'modules/people.py#L775-L794',
+  Clearcoat: 'core/mats.py#L1654-L1676',
+  Guardrail: 'modules/ground.py#L449-L464',
+}
 const build = 'https://github.com/sabrehagen/hong-kong-film-noir/blob/'
 const date = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' })
 
@@ -69,8 +80,9 @@ function Passage({ text, phrase }) {
 export default function GlossaryMessage({ term }) {
   const { message, excerpt, phrase } = sources.get(term)
   const others = message.excerpts.filter((item) => item !== excerpt)
-  const note = round24Notes[term] ?? round23Notes[term] ?? round22Notes[term] ?? projectNotes[term]
-  const revision = round24Notes[term] ? 'f8e6f61'
+  const note = round25Notes[term] ?? round24Notes[term] ?? round23Notes[term] ?? round22Notes[term] ?? projectNotes[term]
+  const revision = round25Notes[term] ? '4699b7b'
+    : round24Notes[term] ? 'f8e6f61'
     : round23Notes[term] ? 'ce02037'
     : round22Notes[term] ? '1bca7ce' : '52b70a1'
   return (

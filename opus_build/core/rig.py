@@ -23,13 +23,13 @@ LIGHTS = [
     # far side shopfronts
     ("cafe_in", "AREA", (-7.0, 15.0, 2.7), (-7.0, 14.35, 0), 285, TUNG, (4.2, .7), dict(spread=124)),
     ("siumei_in", "AREA", (-3.72, 13.70, 2.50), (-3.72, 14.10, 1.85), 45, (1, .58, .24), (1.25, .14), dict(spread=130)),
-    ("pharm_in", "AREA", (4.72, 14.55, 2.40), (4.72, 15.2, .8), 135, (.93, 1, .97), (6.2, .8), dict(spread=165)),      # leans well in to the lower shelf fronts (y 15.9): tipped towards the pavement, not a ray of it ever reached them, and what it is given goes to the boxes instead of the street
+    ("pharm_in", "AREA", (4.72, 14.55, 2.40), (4.72, 15.2, .8), 95, (1, .91, .77), (6.2, .8), dict(spread=165)),      # leans well in to the lower shelf fronts (y 15.9): tipped towards the pavement, not a ray of it ever reached them, and what it is given goes to the boxes instead of the street
     ("dragon_in", "AREA", (11.6, 14.8, 2.7), (11.6, 14.1, 0), 420, (1, .78, .58), (6.0, .8), dict(spread=96)),
     ("shops_far", "AREA", (22, 14.4, 2.7), (22, 13.7, 0), 460, (1, .82, .58), (9.0, .7), dict(spread=96)),
-    ("alley_a", "POINT", (-1.9, 18.5, 3.3), None, 325, TUNG, .45, dict(fog=False)),
+    ("alley_a", "SPOT", (-1.7, 18.6, 3.5), (-1.35, 16.1, 0), 420, TUNG, .45, dict(cone=92, blend=.55, fog=False)),      # hooded: it lies on the wet ground at the mouth of the alley and on the feet of its walls, and none of it reaches the cabs in the street
     ("alley_b", "POINT", (-.6, 25.5, 3.6), None, 390, (1, .74, .48), .60, dict(fog=False)),
     ("alley_c", "POINT", (-1.6, 35, 4), None, 420, (1, .62, .52), .80, dict(fog=False)),
-    ("alley_d", "POINT", (-1.3, 70, 4.8), None, 450, (1, .60, .32), 1.2, dict(fog=False)),      # these four light the walls of the alley and not the rain in it: seen end on, that is a white slot
+    ("alley_d", "POINT", (-1.3, 70, 6.4), None, 260, (1, .60, .32), 2.6, dict(fog=False)),      # these four light the walls of the alley and not the rain in it: seen end on, that is a white slot
     # near side shopfronts past the stall
     ("near_shop", "AREA", (10.2, .2, 2.6), (10.2, .9, 0), 280, TUNG, (6.0, .7), dict(spread=96)),
     ("near_shop2", "AREA", (22, .2, 2.6), (22, .9, 0), 360, (1, .84, .62), (8.0, .7), dict(spread=96)),
@@ -54,8 +54,8 @@ LIGHTS = [
     ("goose", "SPOT", D(.68, .36, 2.254), D(.68, .30, 0), 36, (1, .47, .145), .05, dict(cone=158, blend=.42, glass="HOME_gooseneck_bulb")),      # in its gooseneck shade over the brass 408, beside the door: it burns round its own lamp glass. The shade lets none of it up the wall
     ("lantern", "POINT", D(.22, -.12, 2.32), None, 10, TUNG, .05, {}),      # caged lamp on the right cheek of the porch
     # inside #408: every lamp has its fixture in modules/interior.py
-    ("foyer_sconce", "POINT", H(W.HALL_X[1] - .225, 1.81, 1.605), None, 20, (1, .57, .235), .105, {}),
-    ("foyer_bowl", "POINT", H(.36, 1.95, 2.16), None, 45, (1, .575, .215), .11, {}),      # it lights the papered wall that Shot 06 sees through the open door: no more of it than i03 needs
+    ("foyer_sconce", "POINT", H(W.HALL_X[1] - .225, 1.81, 1.605), None, 18.5, (1, .57, .235), .105, {}),
+    ("foyer_bowl", "POINT", H(.36, 1.95, 2.16), None, 39, (1, .575, .215), .11, {}),      # it lights the papered wall that Shot 06 sees through the open door: no more of it than i03 needs
     ("rear_bowl", "POINT", H(.90, 5.20, 2.40), None, 100, (1, .58, .235), .08, {}),
     ("kitchen_strip", "AREA", H(W.REAR[0] + .270, 4.43, 1.643), H(W.REAR[0] + .235, 4.43, 0), 40, (1, .60, .24), (.05, 1.18), dict(spread=165)),
     ("living_sconce", "POINT", H(4.80, 3.345, 1.585), None, 34, (1, .56, .215), .035, {}),

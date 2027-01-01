@@ -367,43 +367,6 @@ def outrigger(g, side, a, q):
     g.cyl((a.x, y, a.z - e), (a.x, y, s.z + e), .015, M("steel_rust"), 6)
 
 
-def tears(name, k, n, seed, tails=(7.0, 11.0), reach=.10, low=-.36, z=.0026):
-    """Drops about to run, on the enamel round the floating letters of a sign: heads 2.5 to 5.5 mm in radius, each hanging from the thin tail it has slid out of. (verts, faces) in the sign's own frame.
-    They crowd along the strokes, right through the shadows the letters throw, and thin out within a hand's breadth; none hangs below `low`, where the English line begins. `tails`: how long, in heights of the
-    head. The longer, the gentler the upper slope: about nine, and it mirrors the lamp that rakes the sign down to the kerb; under four it finds nothing but the red glass over it."""
-    r, s = np.random.default_rng(seed), spec(name)
-    w, h = s["w"] / 2 - .30, s["h"] / 2 - .245                # a hand inside the border: what hangs closer to it turns green
-    L = [np.array(t, float) for t in s["tray"]]
-    a, b = np.concatenate(L), np.concatenate([np.roll(q, -1, 0) for q in L])
-    P = np.column_stack([r.uniform(-w, w, n * 14), r.uniform(low, h, n * 14)])
-    d, odd = np.empty(len(P)), np.zeros(len(P), bool)
-    for i in range(0, len(P), 512):
-        p = P[i:i + 512, None]
-        t = np.clip(((p - a) * (b - a)).sum(-1) / np.maximum(((b - a) ** 2).sum(-1), 1e-12), 0, 1)
-        d[i:i + 512] = np.sqrt(((p - a - t[..., None] * (b - a)) ** 2).sum(-1).min(1))
-        up = (a[:, 1] > p[..., 1]) != (b[:, 1] > p[..., 1])
-        odd[i:i + 512] = (up & (p[..., 0] < a[:, 0] + (b - a)[:, 0] * (p[..., 1] - a[:, 1]) / np.where(up, b[:, 1] - a[:, 1], 1))).sum(1) % 2 == 1
-    keep = np.where(odd, .30 * (d < .05), .06 + .94 * np.exp(-(d / reach) ** 2)) > r.random(len(P))      # under a letter only its rim is ever seen
-    V, F, taken = [], [], {}
-    for x, y in P[keep]:
-        if len(V) == n:
-            break
-        R = float(np.clip(.0046 * np.exp(r.normal(0, .30)), .0025, .0055)) / k
-        c = (int(x // .02), int(y // .02))
-        if any((x - q[0]) ** 2 + (y - q[1]) ** 2 < (R + q[2] + .002) ** 2 for i in (-1, 0, 1) for j in (-1, 0, 1) for q in taken.get((c[0] + i, c[1] + j), ())):
-            continue
-        taken.setdefault(c, []).append((x, y, R))
-        dome = r.uniform(.60, .82)                            # height over radius
-        tail, lean = R * max(dome * r.uniform(*tails), 1.1), r.normal(0, .06)
-        at = np.r_[tail * np.array((1, .75, .5, .25)), R * np.array((.35, -.10, -.55, -.85, -1.0))]      # over the middle of the head
-        half, up = R * np.array((.04, .30, .54, .78, .97, 1.0, .84, .52, .04)), R * dome * np.array((.0, .28, .54, .78, .95, 1.0, .87, .54, .0))
-        q = np.linspace(0, math.pi, 7)
-        ring = np.stack([x + lean * np.maximum(at, 0)[:, None] + half[:, None] * np.cos(q), np.repeat(y + at[:, None], 7, 1), z + up[:, None] * np.sin(q)], -1)
-        o = len(V) * 63
-        V.append(ring.reshape(-1, 3)); F += [(o + i * 7 + j, o + i * 7 + 1 + j, o + i * 7 + 8 + j, o + i * 7 + 7 + j) for i in range(8) for j in range(6)]
-    return np.concatenate(V), F
-
-
 def solve(frame_no, px, py, axis, v):
     return W.unproject(frame_no, px, py, axis, v)[0]
 
@@ -417,8 +380,6 @@ def build(coll):
     o = hang(coll, "SEAFOOD_JENEY_LOBSTER", me("seafood", .34), SEAFOOD["loc"], SEAFOOD["face"], YF, 4.6, 1.95, k=SEAFOOD["k"])
     g = Geo()                                                 # the rain on it is an object of its own (water.on_face), nothing of the sign: what the shower left everywhere, and the drops that hang about the strokes
     g.add(*water.rain_mesh(4.6, 1.95, "enamel", 7, .05, SEAFOOD["k"])[:2], M("rain_bead"), None, True)
-    g.add(*tears("seafood", SEAFOOD["k"], 3200, 23), M("rain_bead"), None, True)
-    g.add(*tears("seafood", SEAFOOD["k"], 2000, 24, (1.8, 4.4)), M("splash"), None, True)      # and rounder ones of the lively water of modules/atmos.py: it throws back enough of the red glass for a pinpoint to be seen from the kerb
     g.obj("RAIN_SEAFOOD", coll, o.matrix_world.copy(), crease=180).visible_shadow = False
     # --- Shot 03 canyon, far side buildings -------------------------------------
     for n, px, py, y, face, dy in (("kamwah_big", 270, 300, 11.6, -55, 0), ("siumei_v", 455, 112, 12.3, -50, 0), ("wingon_v", 588, 366, 12.0, -66, 0),

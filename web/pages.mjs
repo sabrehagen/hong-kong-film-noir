@@ -40,10 +40,14 @@ async function restore() {
 
     // Only publish files explicitly referenced in this edition's index.
     const manifest = JSON.parse(readFileSync(join(stage, 'archive.json')))
+    const originals = new Map()
     const photo = async (src, id, render, extension = extname(src)) => {
       const full = id + extension
       if (render) await render(join(stage, full))
-      else copyFileSync(src, join(stage, full))
+      else {
+        copyFileSync(src, join(stage, full))
+        if (src.startsWith('web/studies/') && extension === '.webp') originals.set(full, src)
+      }
       return { full, thumb: id + '-sm.webp' }
     }
     const proof = manifest.rounds.find((row) => row.r === 20)
@@ -73,12 +77,26 @@ async function restore() {
     for (const item of Object.values(manifest.studies).flat()) {
       if (!known.has(item.full)) images.push(item)
     }
-    for (const { full, thumb } of images) {
-      publish(full)
+    // Keep the Pages site below 1 GB. Only large, lossless working studies
+    // get a lighter copy at native dimensions. Stills, proof plates and
+    // measured joins stay exact. Thumbnails still use the lossless sources.
+    const revision = process.env.GITHUB_SHA || 'main'
+    async function publishImage(image) {
+      const { full, thumb } = image
+      const source = originals.get(full)
+      const data = source && readFileSync(source)
+      if (data?.length >= 400_000 && data.toString('ascii', 12, 16) === 'VP8L') {
+        await sharp(data).webp({ quality: 95, effort: 3, smartSubsample: true }).toFile(join(output, full))
+        image.original = 'https://github.com/sabrehagen/hong-kong-film-noir/blob/' + revision + '/' + source
+      } else publish(full)
       if (thumb !== full)
         await sharp(join(stage, full)).resize(460).webp({ quality: 83 }).toFile(join(output, thumb))
     }
-    await makeStudyCovers(output, manifest.studies)
+    // Bound decoded image memory while keeping the encoders busy.
+    for (let i = 0; i < images.length; i += 4) {
+      await Promise.all(images.slice(i, i + 4).map(publishImage))
+    }
+    for (const cover of await makeStudyCovers(stage, manifest.studies)) publish(cover)
     for (const { file } of [...manifest.movies, ...manifest.audio]) publish(file)
     writeFileSync(join(output, 'archive.json'), JSON.stringify(manifest))
     console.log(

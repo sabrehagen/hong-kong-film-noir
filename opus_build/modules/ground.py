@@ -5,6 +5,7 @@ import numpy as np
 from mathutils import Vector
 from core import paths, world as W
 from core.geo import Geo, T, Rz, Rx, micro, relief
+from core import mats
 from core.mats import M
 from core.nt import NT
 
@@ -233,18 +234,20 @@ def spalled(P, bites, y, z):
 
 
 def cast_letters(g, text, at, h, w, up, mat, worn):
-    """`text` standing `up` metres proud of a plate at `at` (middle, on its face), `h` tall and at most `w` wide, its walls drawn in a little as a pattern-maker has to: real relief, in the metal of the plate (`mat`), its faces rubbed bright by forty years of soles (`worn`)."""
+    """`text` standing `up` metres proud of a plate at `at` (middle, on its face), `h` tall and at most `w` wide, in the metal of the plate (`mat`). Sand will not hold an edge: every stroke comes out of the mould with a round shoulder, half as wide as
+    the stroke itself, that runs down into the plate, and that is what finds the lamps. Only the narrow crown between two shoulders has been under forty years of soles (`worn`)."""
+    R, B = .0019, .032                                        # the shoulder: how far it comes down (m), and how wide it is in heights of the type
     f = bpy.data.fonts.load(paths.FONTS + "/sans.otf", check_existing=True)
     c = bpy.data.curves.new("cast", "FONT")
     c.body, c.font, c.align_x, c.align_y, c.size, c.resolution_u = text, f, "CENTER", "CENTER", 1.0, 3
-    c.extrude, c.bevel_depth, c.bevel_resolution, c.offset = .5, .012, 1, -.004
+    c.extrude, c.bevel_depth, c.bevel_resolution, c.offset = .5, B, 4, -.025      # drawn in by most of what the shoulder adds: the strokes keep their weight
     o = bpy.data.objects.new("cast", c); bpy.context.scene.collection.objects.link(o); bpy.context.view_layer.update()
     me = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
     v = np.empty(len(me.vertices) * 3); me.vertices.foreach_get("co", v); v = v.reshape(-1, 3); q = [tuple(p.vertices) for p in me.polygons]
     lo, hi = v.min(0), v.max(0); k = min(h / (hi[1] - lo[1]), w / (hi[0] - lo[0]))
-    v = (v - (lo + hi) / 2) * (k, k, (up + .003) / (hi[2] - lo[2])); v[:, 2] += (up - .003) / 2
+    v = (v - (lo + hi) / 2) * (k, k, 1); v[:, 2] = np.where(v[:, 2] > 0, up - R + R * (v[:, 2] - .5) / B, -.003)
     o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh_clear(); bpy.data.objects.remove(o); bpy.data.curves.remove(c); bpy.data.fonts.remove(f)
-    top = [min(v[list(f_)][:, 2]) > up - .0006 for f_ in q]
+    top = [min(v[list(f_)][:, 2]) > up - .00004 for f_ in q]
     for on, mt in ((True, worn), (False, mat)):
         g.add(v + np.array(at), [f_ for f_, t in zip(q, top) if t == on], mt)
 
@@ -389,7 +392,7 @@ def build(coll):
     ring = [(sx * (xb - xa) / 2 + (xa + xb) / 2 + rc * (math.cos(t + q) - sx), sy * (yb - ya) / 2 + (ya + yb) / 2 + rc * (math.sin(t + q) - sy), zt + .0002) for sx, sy, q in ((1, 1, 0), (-1, 1, math.pi / 2), (-1, -1, math.pi), (1, -1, 3 * math.pi / 2)) for t in c_]
     g.tube(ring, .0017, ci, 8, closed=True)
     g.add([(x, y, zt + .0003) for x, y, _ in ring], [tuple(range(len(ring)))], M("cast_iron"))      # the field between them holds the wet and the soot: smoother and blacker than the bars
-    cast_letters(g, "渠務署 DSD", ((x0 + x1) / 2, (ya + yb) / 2, zt), .0470, .350, .0026, ci, M("alu"))
+    cast_letters(g, "渠務署 DSD", ((x0 + x1) / 2, (ya + yb) / 2, zt), .0470, .350, .0026, ci, M("iron_worn" if "iron_worn" in mats._linked else "alu"))      # the crowns: the same pitted iron rubbed grey (core/mats.py iron_worn); bare metal until the library has it
     for a in range(12):                                       # relief dimples
         g.lathe([(.006, 0), (.004, .002), (.0001, .0025)], ci, 8, T(x0 + .035 + a * .041, y1 - .014, zt))
     g.obj("DRAIN_dsd", coll, crease=30)
@@ -448,14 +451,14 @@ def build(coll):
         for i in range(n):
             x = x0 + (x1 - x0) * i / (n - 1)
             for q in range(6):
-                g.cyl((x, yr, .19 * q), (x, yr, .19 * (q + 1)), post, (ye, bk)[(q + i) % 2], 14)
-            g.lathe([(post + .004, 1.13), (post, 1.155), (.0001, 1.165)], (ye, bk)[i % 2], 14, T(x, yr, 0))
+                g.cyl((x, yr, .19 * q), (x, yr, .19 * (q + 1)), post, (ye, bk)[(q + i) % 2], 24)
+            g.lathe([(post + .003, 1.128), (post + .003, 1.142), (post, 1.153), (post * .62, 1.162), (.0001, 1.165)], (ye, bk)[i % 2], 24, T(x, yr, 0))
             g.lathe([(.075, 0), (.072, .010), (post + .004, .016)], bk, 18, T(x, yr, 0))
             if i < n - 1:
                 xa = x + (x1 - x0) / (n - 1)
                 for zz, rad, k in ((1.08, top, 6), (.60, mid, 4), (.17, mid, 4)):
                     for q in range(k):
-                        g.cyl((x + (xa - x) * q / k, yr, zz), (x + (xa - x) * (q + 1) / k, yr, zz), rad, (ye, bk)[(q + i) % 2], 12)
+                        g.cyl((x + (xa - x) * q / k, yr, zz), (x + (xa - x) * (q + 1) / k, yr, zz), rad, (ye, bk)[(q + i) % 2], 20)
     g = Geo()
-    railing(g, *W.RAIL_X, 8, W.RAIL_Y, .022, .020, .015)      # one length, seven bays of 1.11 m, bolted down for good: slim tube, for it stands close to the lens in Shot 06
+    railing(g, *W.RAIL_X, 8, W.RAIL_Y, .032, .029, .023)      # one length, seven bays of 1.11 m, bolted down for good. Gauge read off Gold Shot 06, whose posts are .061 to .077 as thick as they are high: 64 mm tube on the posts, 58 on the rail one leans on, 46 on the two below (44, 40 and 30 up to R24: too spindly by a third)
     g.obj("GUARDRAIL", coll, crease=30)

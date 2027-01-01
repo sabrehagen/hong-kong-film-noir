@@ -400,7 +400,9 @@ def back_wall(coll):
         x = xa + .09
         while x < xb - .10:                                   # sauces, tins, stacked bowls
             q, h = r.random(), r.uniform(.09, .15)
-            if q < .45:
+            if x > 6.7:                                       # the last bottle stood exactly on the line of the cook's shoulder in Shot 05, as if it leant on him: that place is empty, whoever had it put it down on the counter
+                r.choice(range(4))
+            elif q < .45:
                 g.lathe([(.0001, 0), (.032, 0), (.032, h), (.012, h + .035), (.012, h + .06), (.0001, h + .06)], M(r.choice(("curry", "bucket_red", "food_white", "black_plastic"))), 14, T(x, y0 + .095, 1.337))
             elif q < .75:
                 g.lathe([(.0001, 0), (.042, 0), (.042, h), (.044, h + .004), (.040, h + .008), (.0001, h + .008)], st if q < .60 else M("steel_rust"), 18, T(x, y0 + .095, 1.337))

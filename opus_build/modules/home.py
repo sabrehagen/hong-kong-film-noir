@@ -80,7 +80,9 @@ def gooseneck():
     g, lamp = Geo(), Geo()
     m = M("bronze_dark")
     g.lathe([(.05, 0), (.045, .014), (.02, .02)], m, 18, T(0, 0, .16) @ Rx(90))
-    g.tube([(0, 0, .16), (0, -.12, .20), (0, -.22, .18), (0, -.26, .10), (0, -.26, .05)], .010, m, 8)
+    t = np.linspace(0, 1, 41)[:, None]                         # the arm: one length of tube drawn cold round a former, never tighter than 82 mm, from the rose straight down into the neck of the shade
+    arm = (1 - t) ** 3 * (0, 0, .160) + 3 * t * (1 - t) ** 2 * (0, -.110, .215) + 3 * t ** 2 * (1 - t) * (0, -.260, .235) + t ** 3 * (0, -.260, .088)
+    g.tube([*arm, (0, -.26, .05)], .010, m, 16)
     g.lathe([(.0088, .0835), (.020, .078), (.035, .063), (.05, .040), (.112, .003), (.119, -.008), (.121, -.019), (.1225, -.032), (.1155, -.0295), (.113, -.016), (.108, -.004), (.045, .031)], m, 30, T(0, -.26, 0))      # its skirt comes down just far enough to keep the lamp off the tiles over it: the light runs down over the number and pools on the wall and the steps under it
     filament_bulb(lamp, T(0, -.26, -.0435) @ S(1.26))
     return g, lamp
@@ -88,15 +90,56 @@ def gooseneck():
 
 TILE = .0225
 SPALL = (1.665, .18, 2.97, 1.215)                             # on the 22.5 mm tile grid
+BLOWN = tuple((a, b, .74 * rx, .74 * rz) for a, b, rx, rz in ((.41, .68, .30, .23), (.76, .40, .34, .19), (.63, .56, .20, .20)))      # about one per cent of the Shot 06 frame
+# the small reveals, a brick or two each, drawn as they broke: one letter a tile, x where it has gone, the corner of the drawing in tiles from the door's own zero
+NICKS = ((-66, 56, ("....xxxx....",      # left of the number, at the height of a man's chest
+                    "..xxxxxxx...",
+                    "..xxxxxxxxx.",
+                    ".xxxxxxxxxxx",
+                    "xxxxxxxxxxxx",
+                    "xxxxxxxxxx..",
+                    ".xxxxxxxxx..",
+                    "...xxxxx....",
+                    "...xxx......")),
+         (-90, 31, ("..xxxx....",        # by the downpipe at the corner
+                    ".xxxxxxx..",
+                    ".xxxxxxxx.",
+                    "xxxxxxxxx.",
+                    "xxxxxxxxxx",
+                    "..xxxxxxxx",
+                    "..xxxxxxxx",
+                    "....xxxxx.",
+                    ".....xxx..")),
+         (-73, 22, ("......xxxx...",     # low down behind the handrail
+                    "..xxxxxxxxx..",
+                    "xxxxxxxxxxxx.",
+                    "xxxxxxxxxxxxx",
+                    ".xxxxxxxxxxxx",
+                    ".xxxxxxxx....",
+                    "...xxxxx.....")),
+         (51, 81, ("..xxx....",          # between the door and the pipes
+                   ".xxxxxx..",
+                   "xxxxxxxx.",
+                   "xxxxxxxxx",
+                   "..xxxxxxx",
+                   "..xxxxx..",
+                   "...xx....")))
 
 
-def spall_panel(g):
+def nick_box(q):
+    """Such a patch as SPALL is written: x0, z0, x1, z1. The drawing and one course of sound tiles all round it."""
+    i, j, rows = q
+    return (i - 1) * TILE, (j - 1) * TILE, (i + len(rows[0]) + 1) * TILE, (j + len(rows) + 1) * TILE
+
+
+def spall_panel(g, box=SPALL, rows=None):
     """Facade patch where the mosaic has blown. Tiles go one by one, some only in
     half; a crumbling skirt of render and mortar slopes back to the brickwork, which
     is a 3.5 mm height field: worn bricks each set at its own depth and tilt, some with the face
-    blown off, joints raked half a dozen millimetres deep, smeared cement."""
+    blown off, joints raked half a dozen millimetres deep, smeared cement. `rows`: the drawing of a small one (NICKS): whole
+    tiles only, none snapped, none missing on its own, and the render broken back to a rim a finger wide along its steps."""
     from mathutils import noise
-    x0, z0, x1, z1 = SPALL
+    x0, z0, x1, z1 = box
     nx, nz = round((x1 - x0) / TILE), round((z1 - z0) / TILE)
     ms, ed, bk = M("mosaic"), M("spall_edge"), M("brick_solid")
     nn = lambda x, z, k, s: noise.noise(Vector((x * k, z * k, s)))
@@ -117,6 +160,8 @@ def spall_panel(g):
         if 0 <= i < nx and 0 <= j < nz and K[i, j] and not held[i, j]:
             held[i, j] = True; todo += [(i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)]
     K = held
+    if rows:
+        K = np.pad(np.array([[c != "x" for c in q] for q in rows[::-1]]).T, 1, constant_values=True)
     gone = lambda i, j: 0 <= i < nx and 0 <= j < nz and not K[i, j]
     for i in range(nx):
         for j in range(nz):
@@ -126,7 +171,7 @@ def spall_panel(g):
                 g.quad((a, 0, c), (b, 0, c), (b, 0, d), (a, 0, d), ms, ((a, c), (b, c), (b, d), (a, d)))
                 sides = [((b, c), (b, d)) if gone(i + 1, j) else None, ((a, d), (a, c)) if gone(i - 1, j) else None, ((b, d), (a, d)) if gone(i, j + 1) else None, ((a, c), (b, c)) if gone(i, j - 1) else None]
                 T_ = [q for q in sides if q]
-            elif grip and dice(i, j, 11) < .10:               # one in ten along the rim is snapped across instead: a triangle of it, its whole long side still bedded against the tile next door
+            elif grip and not rows and dice(i, j, 11) < .10:               # one in ten along the rim is snapped across instead: a triangle of it, its whole long side still bedded against the tile next door
                 s_ = grip[int(dice(i, j, 12) * len(grip)) % len(grip)]
                 P_ = [(a, c), (b, c), (b, d), (a, d)]
                 P_ = [P_[s_], P_[(s_ + 1) % 4], P_[(s_ + 3) % 4]]
@@ -139,7 +184,13 @@ def spall_panel(g):
     st = .0035
     mx, mz = int((x1 - x0) / st), int((z1 - z0) / st)
     X, Z = [x0 + (x1 - x0) * i / mx for i in range(mx + 1)], [z0 + (z1 - z0) * j / mz for j in range(mz + 1)]
-    F = np.array([[field(x, z) for z in Z] for x in X])
+    if rows:                                                  # how far one is from the nearest tile that stands, written as field() would have it
+        a, b = np.nonzero(K)
+        out = lambda q, lo: np.maximum(np.maximum(lo - q[..., None], q[..., None] - lo - TILE), 0)
+        F = np.array([np.hypot(out(np.full(len(Z), x), x0 + a * TILE), out(np.array(Z), z0 + b * TILE)).min(1) for x in X])
+        F = np.where(F > 0, .95 - 13.0 * F, 1.2)
+    else:
+        F = np.array([[field(x, z) for z in Z] for x in X])
     Y, B = np.zeros_like(F), np.zeros_like(F)
     for i, x in enumerate(X):
         for j, z in enumerate(Z):
@@ -161,7 +212,7 @@ def spall_panel(g):
             y_b = rake + (face - rake) * brick
             y_r = .0095 + .0035 * nn(x, z, 26, 8) + .0014 * nn(x, z, 90, 9)
             t = min(1, max(0, (.90 + .16 * nn(x, z, 24, 21) - F[i, j]) / .13))      # ragged render line
-            t = t * t * (3 - 2 * t) * (1 - .55 * smear)
+            t = t * t * (3 - 2 * t) * (1 - (.25 if rows else .55) * smear)
             Y[i, j], B[i, j] = y_r * (1 - t) + y_b * t, brick * (t > .62)
     P = np.stack([np.repeat(np.array(X)[:, None], mz + 1, 1), Y, np.repeat(np.array(Z)[None], mx + 1, 0)], 2)
     uv = [[(x, z) for z in Z] for x in X]
@@ -170,26 +221,74 @@ def spall_panel(g):
     return [(P, (bk, ed, ~mk), uv, False, need)]              # one unbroken sheet facing the street, laid as micropolygon relief by frontage()
 
 
-def foot(g, run, h, w, seed, M_=None, z0=0.0, lost=False, cement=True):
-    """Where an upright face stands on the ground, `run` metres along local X, outside -Y: a trowelled cement fillet of no constant height, black silt and moss washed up against it. `lost`: along a mosaic
-    the lowest courses have let go tile by tile, on the facade's own grid."""
+def fillet(x, h, seed):
+    """How high the cement at the foot of a face reaches, x metres along it."""
+    from mathutils import noise
+    nn = lambda k, s_: noise.noise(Vector((x * k + seed * 3.7, s_ * 5.3, seed)))
+    return h * min(2.1, max(.30, 1 + 1.15 * nn(1.9, 1) + .75 * nn(7.3, 3) + .40 * nn(31, 5)))
+
+
+FEET = ((1.388, 4.10, .034, .024, 3, 4), (1.18, .208, .034, .024, 6, 0), (-2.298, 1.798, .030, .020, 5, 7))      # the three stretches where the mosaic itself stands on the pavement: from x, metres, height and width of the fillet, its seed and that of the tiles lost over it
+
+
+def courses(g, beds, x0, run, h, seed, luck, rows=6):
+    """The lowest courses of the mosaic along one of FEET, down to the ground. Here and there a cluster that climbs from the cement tile by tile has let go, and there one looks into the beds: nine
+    millimetres back, sodden mortar with the edge of the clay all round it. No tile is missing on its own, and nothing stands in front of the glaze. Returns the tiled rectangle, a hole to be left in the wall."""
+    from mathutils import noise
+    ms, ed = M("mosaic"), M("spall_edge")
+    i0, i1 = math.ceil(x0 / TILE - 1e-6), math.floor((x0 + run) / TILE + 1e-6)
+    nn = lambda x, k, s_: noise.noise(Vector((x * k + luck * 1.9 + .7, s_ * 3.1, luck + .5)))
+    n = [min(3, round(-1.15 + 4.6 * nn(i * TILE, 2.6, 1) + 2.6 * nn(i * TILE, 9.0, 2) + 1.3 * nn(i * TILE, 27, 3))) for i in range(i0, i1)]      # courses gone over the cement
+    n = [min(rows - 1, q + math.ceil(fillet(min(run, max(0, (i0 + k + .5) * TILE - x0)), h, seed) / TILE)) if q > 0 else 0 for k, q in enumerate(n)]
+    gone = lambda i, j: i0 <= i < i1 and j < n[i - i0]
+    for j in range(rows):
+        i = i0
+        while i < i1:                                         # what still stands, in runs: one quad each, in the plane of the wall
+            if gone(i, j):
+                i += 1; continue
+            k = i
+            while k < i1 and not gone(k, j):
+                k += 1
+            a, b, c, d = i * TILE, k * TILE, j * TILE, (j + 1) * TILE
+            g.quad((a, 0, c), (b, 0, c), (b, 0, d), (a, 0, d), ms, ((a, c), (b, c), (b, d), (a, d)))
+            i = k
+    for i in range(i0, i1):                                   # the broken edge: ten millimetres of biscuit
+        for j in range(n[i - i0]):
+            a, b, c, d = i * TILE, (i + 1) * TILE, j * TILE, (j + 1) * TILE
+            for p, q in [((b, c), (b, d))] * (not gone(i + 1, j)) + [((a, d), (a, c))] * (not gone(i - 1, j)) + [((b, d), (a, d))] * (not gone(i, j + 1)):
+                g.quad((p[0], 0, p[1]), (q[0], 0, q[1]), (q[0], .010, q[1]), (p[0], .010, p[1]), ed); g.quad((q[0], .0002, q[1]), (p[0], .0002, p[1]), (p[0], .010, p[1]), (q[0], .010, q[1]), ed)
+    X, Z = np.arange((i1 - i0) * 5 + 1) * TILE / 5 + i0 * TILE, np.arange(rows * 5 + 1) * TILE / 5
+    P = np.empty((len(X), len(Z), 3))
+    for a, x in enumerate(X):
+        top = fillet(min(run, max(0, x - x0)), h, seed)
+        for b, z in enumerate(Z):
+            y = .0088 + .0022 * noise.noise(Vector((x * 34, z * 34, seed))) + .0013 * noise.noise(Vector((x * 105, z * 105, seed + 4)))
+            t = min(1, max(0, (z - .72 * top) / .014))
+            P[a, b] = x, .0042 + (y - .0042) * t * t * (3 - 2 * t), z      # and shelves out to the cement at its foot
+    open_ = np.array([[gone(i0 + a // 5, b // 5) for b in range(len(Z) - 1)] for a in range(len(X) - 1)])
+    beds.grid(P, M("step_stone"), mask=open_)
+    return i0 * TILE, 0, i1 * TILE, rows * TILE
+
+
+def foot(g, run, h, w, seed, M_=None, z0=0.0, wall=False, cement=True):
+    """Where an upright face stands on the ground, `run` metres along local X, outside -Y: a trowelled cement fillet of no constant height, black silt and moss washed up against it. `wall`: under the mosaic,
+    where the fillet starts behind the face of the tiles and what lies against it is dull crumbled dirt: a wet lip a finger wide, lying at one slope for metres, mirrors every sign in the street as one white line."""
     from mathutils import noise
     nn = lambda x, k, s_: noise.noise(Vector((x * k + seed * 3.7, s_ * 5.3, seed)))
-    X = np.linspace(0, run, max(3, int(run / .011)))
-    T_ = np.linspace(0, 1, 7)
+    X = np.linspace(0, run, max(3, int(run / (.0055 if wall else .011))))
+    T_ = np.linspace(0, 1, 11 if wall else 7)
     M_ = T() if M_ is None else M_
-    H = [h * min(2.1, max(.30, 1 + 1.15 * nn(x, 1.9, 1) + .75 * nn(x, 7.3, 3) + .40 * nn(x, 31, 5))) for x in X]
+    H = [fillet(x, h, seed) for x in X]
     W_ = [w * min(1.9, max(.25, 1 + .95 * nn(x, 2.7, 7) + .60 * nn(x, 13, 9))) for x in X]
+    if wall:
+        crumb = lambda x, t, k: .0020 * noise.noise(Vector((x * 95, t * 5.5, seed + k))) + .0013 * noise.noise(Vector((x * 210, t * 11, seed + k + 7)))
+        g.grid([[(x, .0042 - (min(ww, .70 * hh) + .005) * t ** 1.3, hh * (1 - t) ** 1.3 - .014 * t + (.06 * hh * noise.noise(Vector((x * 45, t * 3 + 1, seed))) + .35 * crumb(x, t, 0)) * (t > 0)) for t in T_] for x, hh, ww in zip(X, H, W_)], M("step_stone"), M=M_, flip=True)
+        out = [1.22 + .34 * nn(x, 11, 21) + .30 * nn(x, 43, 23) for x in X]      # how far it has been washed out, never twice the same
+        g.grid([[(x, -.0022 - min(ww, .70 * hh) * o_ * t ** 1.1, max(.009, hh * (.30 + .14 * nn(x, 17, 25))) * (1 - t) ** 1.1 - .012 * t + crumb(x, t, 3)) for t in T_] for x, hh, ww, o_ in zip(X, H, W_, out)], M("throat"), M=M_, flip=True)      # `throat`: any flat black
+        return
     for mat, up, out in (("step_stone", 1.0, 1.0), ("joint_silt", .74, 1.42)):      # the silt lies on the lower half of the fillet, a little further out
         if cement or mat == "joint_silt":
             g.grid([[(x, -.0008 - ww * out * t ** 1.5, z0 + hh * up * (1 - t) ** 1.8 - .010 * t + .06 * hh * noise.noise(Vector((x * 45, t * 3 + up, seed)))) for t in T_] for x, hh, ww in zip(X, H, W_)], M(mat), M=M_, flip=True)
-    if lost:
-        e = .0009
-        for i in range(math.ceil(M_.translation.x / TILE), int((M_.translation.x + run) / TILE)):
-            for j in range(6):
-                a, c = i * TILE - M_.translation.x, j * TILE
-                if .5 + .5 * noise.cell(Vector((i + .5, j + .5, seed))) < (.56, .32, .16, .08, .03, .01)[j] * (1 + 2.0 * nn(a, 1.3, 11)):
-                    g.quad((a + e, -.0011, c + e), (a + TILE - e, -.0011, c + e), (a + TILE - e, -.0011, c + TILE - e), (a + e, -.0011, c + TILE - e), M("spall_edge" if (i * 7 + j * 3) % 5 < 2 else "joint_silt"), M=M_)
 
 
 def worn_top(g, x0, x1, y0, y1, z, seed, deep, step=.012, tracks=(), cracks=()):
@@ -250,6 +349,31 @@ def pipe_foot(g, x, rr):
         g.grid(P, M(mat))
 
 
+def tee(g, x, z, rr, br, ways):
+    """Where a branch of radius br leaves an upright pipe of radius rr: a cast tee (or a cross, `ways` (-1, 1)) with the collars and the rust of the sockets on the uprights, leaded on at every mouth."""
+    pc, pr = M("pipe_cream"), M("steel_rust")
+    up, l = max(br * 1.42 + .016, .050), rr * 1.26 + .024
+    g.cyl((x, -.10, z - up), (x, -.10, z + up), rr * 1.26, pc, 24)
+    for s_ in (-1, 1):
+        g.lathe([(rr * 1.02, -.004), (rr * 1.30, -.002), (rr * 1.36, .003), (rr * 1.36, .013), (rr * 1.30, .018), (rr * 1.01, .021)], pr, 24, T(x, -.10, z + s_ * up) @ (Rx(0) if s_ > 0 else Rx(180)))
+    for w_ in ways:
+        q = T(x, -.10, z) @ Ry(90 * w_)
+        g.lathe([(br * 1.62, rr * .70), (br * 1.44, rr * 1.12), (br * 1.32, rr * 1.40), (br * 1.32, l)], pc, 22, q)      # the boss, swelling into the body it was cast with
+        g.lathe([(br * 1.30, l - .002), (br * 1.44, l), (br * 1.46, l + .003), (br * 1.46, l + .011), (br * 1.38, l + .015), (br * 1.01, l + .018)], pr, 22, q)
+
+
+def pipe_clamp(g, x, z, br):
+    """What carries a branch: a two-part strap round it, bolted through its ears, on a stud from a plate on the tiles."""
+    pr = M("steel_rust")
+    g.lathe([(br * 1.01, -.0125), (br + .0045, -.0115), (br + .0045, .0115), (br * 1.01, .0125)], pr, 22, T(x, -.10, z) @ Ry(90))
+    for s_ in (-1, 1):
+        g.box((x, -.10, z + s_ * (br + .011)), (.020, .010, .020), pr, bev=.0015); g.cyl((x, -.112, z + s_ * (br + .012)), (x, -.088, z + s_ * (br + .012)), .0042, pr, 6, smooth=False)
+    g.cyl((x, -.10 + br, z), (x, -.004, z), .0065, pr, 10)
+    g.box((x, -.0030, z), (.046, .006, .080), pr, bev=.0015)
+    for s_ in (-1, 1):
+        g.lathe([(.0062, 0), (.0056, .0032), (.0001, .0042)], pr, 8, T(x, -.006, z + s_ * .028) @ Rx(90))
+
+
 def cable_ends(g, z, m):
     """What holds one of the three service cables over the door: a saddle on a stud where its two arcs meet (x -.2) and, where it goes indoors (x 1.0), a bent steel sleeve with a gland at its mouth and a flange screwed to the tiles."""
     g.box((-.2, -.0025, z + .1), (.030, .005, .062), m, bev=.0012)
@@ -272,9 +396,14 @@ def frontage(coll, parts):
     hole_d = (XR - x0, 0, XL - x0, HZ + DH)
     holes_w = [tuple(a - (x0 if i % 2 == 0 else 0) for i, a in enumerate(q)) for q in W.WINDOWS]
     ms = M("mosaic")
-    hole_s = tuple(a - (x0 if i % 2 == 0 else 0) for i, a in enumerate(SPALL))
-    g.rect_wall(x1 - x0, H0, [hole_d, *holes_w, hole_s], ms, T(x0, 0, 0))
+    small = Geo()                                             # what one sees in the small reveals and in the empty beds along the pavement: close-grained as it is, it needs no micropolygons
+    shy = [SPALL, *map(nick_box, NICKS), *(courses(g, small, x, run, h, seed, luck) for x, run, h, _, seed, luck in FEET)]
+    g.rect_wall(x1 - x0, H0, [hole_d, *holes_w, *(tuple(a - (x0 if i % 2 == 0 else 0) for i, a in enumerate(q)) for q in shy)], ms, T(x0, 0, 0))
     relief("HOME_spall", coll, spall_panel(g), 1.8, HM)
+    for q in NICKS:
+        for P, (bk, ed, raw), uv, _, need in spall_panel(g, nick_box(q), q[2]):
+            small.grid(P, bk, uv=uv, mask=need & ~raw); small.grid(P, ed, uv=uv, mask=need & raw)
+    small.compact().obj("HOME_reveals", coll, HM)
     # porch reveal: mosaic both cheeks, rendered soffit
     p5, pw = .02, 5 * TILE                                   # how proud the piers stand, and their width: five courses, so the number beside the door clears them
     g.quad((XR, -p5, 0), (XR, PD, 0), (XR, PD, HZ + DH), (XR, -p5, HZ + DH), M("mosaic_porch"))
@@ -343,7 +472,8 @@ def frontage(coll, parts):
     g.obj("HOME_steps", coll, HM)
     g = Geo(); rail(g, xa + .075); rail(g, xb - .075); g.obj("HOME_handrails", coll, HM)
     g = Geo()                                                 # where stone and mosaic meet the pavement, and every step the next: nowhere a ruled line
-    foot(g, 4.10, .034, .024, 3, T(1.388, 0, 0), lost=True); foot(g, 1.388 - xb, .034, .024, 6, T(xb, 0, 0), lost=True); foot(g, 2.298 + xa, .030, .020, 5, T(-2.298, 0, 0), lost=True)
+    for x, run, h, w, seed, _ in FEET:
+        foot(g, run, h, w, seed, T(x, 0, 0), wall=True)
     foot(g, xb - xa, .012, .016, 11, T(xa, -.894, 0)); foot(g, xb - xa, .007, .010, 12, T(xa, -.594, 0), HZ / 3 - .004, cement=False); foot(g, xb - xa, .007, .010, 13, T(xa, -.294, 0), HZ * 2 / 3 - .004, cement=False)
     foot(g, .92, .014, .016, 14, T(xa, .0, 0) @ Rz(-90)); foot(g, .870, .026, .020, 26, T(xb, -.920, 0) @ Rz(90))
     g.obj("HOME_foot", coll, HM)
@@ -362,6 +492,10 @@ def frontage(coll, parts):
             g.lathe([(rr * 1.01, 0), (rr * 1.02, .07), (rr, .08)], pr, 18, T(x, -.10, z - .075))
     g.tube([(1.60, -.10, 3.10), (2.0, -.10, 3.10), (3.6, -.10, 3.12), (6, -.10, 3.12)], .022, pc, 10)
     g.tube([(1.40, -.10, 3.42), (3.4, -.10, 3.45), (6, -.10, 3.45)], .034, pc, 12)
+    tee(g, 1.40, 3.42, .058, .034, (1,)); tee(g, 1.60, 3.423, .034, .034, (-1, 1)); tee(g, 1.60, 3.10, .034, .022, (1,))      # both branches come off the uprights by the window
+    g.lathe([(.0345, -.022), (.0385, -.020), (.0385, .020), (.0345, .022)], pr, 22, T(1.60, -.10, 2.85)); g.cyl((1.600, -.074, 2.8495), (1.664, -.070, 2.8511), .0185, pr, 16)      # and a strapped saddle takes the drain of the air conditioner into the narrow one
+    for x in (1.722, 3.05, 4.30, 5.50):
+        pipe_clamp(g, x, 3.42 + .015 * min(2.0, x - 1.40), .034); pipe_clamp(g, x + .058, 3.10 + .0125 * min(1.6, max(0, x + .058 - 2.0)), .022)
     for z, s in ((3.3, .3), (2.95, .22), (3.6, .4)):
         cable(g, (-2.2, -.05, z), (-.2, -.04, z + .1), s * .3); cable(g, (-.2, -.04, z + .1), (1.0, -.05, z), s * .4)
         cable_ends(g, z, pr)
@@ -413,9 +547,12 @@ def frontage(coll, parts):
 water.SURF["pane"] = dict(water.SURF["glass"], n=1700, r50=.00135, rmax=.0030, dome=.40, runs=120.0, rw=(.0007, .0017))
 
 
+THREADS = 215                                                 # rivulets to the metre of pane
+
+
 def pane_beads(coll, side, w, h, seed, M_):
     """The finer rain between the drops of core/water.py: pinheads that drift into loose swarms, none of them in a drop or a run that is already there, and the threads the last runs have left: hair-thin
-    rivulets straight down the pane, torn here and there."""
+    rivulets down the pane, torn here and there. Rather more than one in four ends in a tear a couple of millimetres across, and beads no bigger than a pinhead are strung along some of them: that is where the neon catches."""
     r = np.random.default_rng(seed + 400)
     v, _, info = water.rain_mesh(w, h, "pane", seed)          # the very mesh on_face has just laid: 25 points a drop, crown last
     n = info["drops"]
@@ -446,16 +583,41 @@ def pane_beads(coll, side, w, h, seed, M_):
         P.append(np.array([(x[i], y[i] - rad[i] * sag_ * .3, .0004 + rad[i] * dome)]))
         F += [(o + j, o + (j + 1) % 6, o + 6 + (j + 1) % 6, o + 6 + j) for j in range(6)] + [(o + 6 + j, o + 6 + (j + 1) % 6, o + 12) for j in range(6)]
         o += 13
-    for _ in range(int(110 * w)):                              # threads
-        x0, top = r.uniform(-w / 2 + .055, w / 2 - .055), r.uniform(-h / 2 + .20, h / 2 - .055)
-        l = min(.08 + r.exponential(.26), top + h / 2 - .055)
-        n_ = max(6, int(l / .010))
+    ring = np.linspace(0, 2 * math.pi, 9)[:-1]
+
+    def lens(px, py, q, dome, tall):
+        """One standing drop: round below, drawn out `tall` times as far above, its belly low."""
+        nonlocal o
+        cs, sn = np.cos(ring), np.sin(ring)
+        for k, z in ((1.0, .0), (.86, .50), (.50, .87)):
+            P.append(np.stack([px + q * k * cs * (1 - .16 * (tall - 1) * np.maximum(sn, 0) ** 2), py + q * k * sn * np.where(sn > 0, tall, 1) - q * .16 * z * (tall > 1.2), np.full(8, .0004 + q * dome * z)], -1))
+        P.append(np.array([(px, py - q * .16 * (tall > 1.2), .0004 + q * dome)]))
+        F.extend([(o + 8 * l + j, o + 8 * l + (j + 1) % 8, o + 8 * l + 8 + (j + 1) % 8, o + 8 * l + 8 + j) for l in (0, 1) for j in range(8)] + [(o + 16 + j, o + 16 + (j + 1) % 8, o + 24) for j in range(8)])
+        o += 25
+    r = np.random.default_rng(seed + 900)
+    foot_, tall_ = -h / 2 + .055, h - .11
+    for _ in range(int(THREADS * w)):                          # threads: no two of a length, and hardly two that stop at one height
+        x0, top, u = r.uniform(-w / 2 + .055, w / 2 - .055), foot_ + tall_ * r.uniform(.10, 1.0), r.random()
+        l = r.uniform(.05, .15) if u < .30 else .10 + r.exponential(.22) if u < .84 else r.uniform(.45, .95)
+        if l > top - foot_:
+            l = (top - foot_) * r.uniform(.45, 1.0)
+        n_ = max(6, int(l / .008))
         t = np.linspace(0, 1, n_)
-        half = r.uniform(.00030, .00075) * np.clip(1 + .45 * np.interp(t, np.linspace(0, 1, n_ // 3 + 2), r.normal(0, 1, n_ // 3 + 2)), .15, 1.8) * np.minimum(1, np.minimum(t, 1 - t) * 9 + .02)
-        c = x0 + np.cumsum(r.normal(0, .00022, n_))
-        P.append(np.stack([c[:, None] + half[:, None] * np.array((-1, -.55, .55, 1)), np.repeat((top - l * t)[:, None], 4, 1), .0003 + half[:, None] * np.array((0, .42, .42, 0))], -1).reshape(-1, 3))
+        fat = r.uniform(.00095, .00125) if r.random() < .20 else r.uniform(.00034, .00085)      # one in five still carries water
+        half = fat * (.62 + .38 * t) * np.clip(1 + .45 * np.interp(t, np.linspace(0, 1, n_ // 4 + 2), r.normal(0, 1, n_ // 4 + 2)), .15, 1.7) * np.minimum(1, np.minimum(t * 5, (1 - t) * 14) + .02)
+        c = x0 + np.cumsum(r.normal(0, .00024, n_)) + .0011 * np.sin(np.cumsum(r.normal(0, .22, n_)))
+        P.append(np.stack([c[:, None] + half[:, None] * np.array((-1, -.55, .55, 1)), np.repeat((top - l * t)[:, None], 4, 1), .0003 + half[:, None] * np.array((0, .46, .46, 0))], -1).reshape(-1, 3))
         F += [(o + 4 * i + k, o + 4 * i + k + 4, o + 4 * i + k + 5, o + 4 * i + k + 1) for i in range(n_ - 1) for k in range(3)]
         o += 4 * n_
+        if r.random() < .28:                                  # it has stopped, and hangs there as a small heavy tear
+            lens(c[-1], top - l, r.uniform(.0011, .0018), r.uniform(.46, .60), r.uniform(1.7, 2.5))
+        if r.random() < .50:                                  # and what it left behind has drawn together into beads, a hand's breadth apart
+            z = r.exponential(.05)
+            while z < l - .012:
+                lens(np.interp(z / l, t, c) + r.normal(0, .0002), top - z, r.uniform(.0006, .0010), r.uniform(.40, .56), r.uniform(1.0, 1.35)); z += .012 + r.exponential(.048)
+    line = runs_[3::7]                                        # the middle of every run of core/water.py, top to bottom
+    for i in np.nonzero(r.random(len(line)) < .020)[0]:
+        lens(*line[i], r.uniform(.0007, .0010), r.uniform(.55, .75), r.uniform(1.0, 1.3))
     g = Geo(); g.add(np.concatenate(P), F, M("rain_on_glass"), None, True)
     q = g.obj(f"RAIN_beads_{side}", coll, M_, crease=180)
     q.visible_shadow = False

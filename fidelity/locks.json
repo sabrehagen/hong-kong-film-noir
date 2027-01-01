@@ -2,7 +2,7 @@
   "locks": [
     {
       "id": "hero_sign_seafood",
-      "description": "Single far-side plumb 海鮮酒家 / JENEY LOBSTER SEAFOOD sign (141.2mm English-to-tube gap, 533/533 clear, opaque corroded steel rear, frozen neon_green double border, distinct 金龍酒家 / GOLDEN DRAGON in Shot 05 with unanimously judge-approved R24 Chinese corner fretwork double green neon border). Owner-approved R23/R24 spec: JENEY LOBSTER SEAFOOD is bent emerald-green glass neon, one tube per stroke (neon_green_english), open-backed on glass standoffs with black-dipped electrode bends, over dark wet enamel & physical RAIN_SEAFOOD beads/runs; floating Chinese letters at ~20% tighter standoff + 30mm kit.SINK drop with directional shadow-respecting crimson glow.",
+      "description": "Single far-side plumb 海鮮酒家 / JENEY LOBSTER SEAFOOD sign (141.2mm English-to-tube gap, 533/533 clear, opaque corroded steel rear, frozen neon_green double border, distinct 金龍酒家 / GOLDEN DRAGON in Shot 05 with unanimously judge-approved R24 Chinese corner fretwork double green neon border). Owner-approved R23/R25 spec: JENEY LOBSTER SEAFOOD is bent emerald-green glass neon, one tube per stroke (neon_green_english), open-backed on glass standoffs with black-dipped electrode bends, over dark wet enamel & physical RAIN_SEAFOOD beads/runs; floating Chinese letters reverted to R22 soft organic Cycles cast shadow & subtle crimson aura (aura=0.48, reach=0.061) at 17% tighter standoff kit.FLOAT['seafood']=(0.046,0.099) + 30mm kit.SINK drop.",
       "forbidden_keywords": [
         "remove jeney",
         "change lobster text",

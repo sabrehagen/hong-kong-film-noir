@@ -11,7 +11,7 @@ from .mats import M
 from .signs_data import ART_K                                # artwork quad inside its tray
 
 _signs = None
-FLOAT = {"seafood": (.045, .095)}                             # signs whose letters float: (back, face) over the enamel, in metres of the sign. The hero hangs at .87: 39 mm of air, then 43 of acrylic. A fifth less than in R23, and so is the throw of the shadow under them
+FLOAT = {"seafood": (.046, .099)}                             # signs whose letters float: (back, face) over the enamel, in metres of the sign. The hero hangs at .87: 40 mm of air, then 46 of acrylic. A sixth less than in R22, and so is the throw of the shadow under them: 74 mm on the board, not 89
 SINK = {"seafood": .030}                                      # how much lower the red glass of a sign hangs than the artwork behind it was drawn: seen from the kerb, letters that float climb towards the top border. The painting, the English line and the border stay where they are (sealed: fidelity/lock_pins.json)
 
 
@@ -706,6 +706,74 @@ def cha_wall(g, m, L, r):
                 card(x + q * w * .56, 1.90 + r.uniform(-.02, .02), w * .42, .30, -.004)
 
 
+# the goods sheet, cell by cell: d a deep ground (red, green, navy, brown), m a middling one, p pale card, b a bottle on black
+SHEET = ("dppmmdbdbddbddpd", "pbdpdddpdpdpbdmd", "bpdbddppbddpmpbp", "pbppdpmpbdbdpmdm", "dpbpdmmmmmpppdpb", "dpppdmbdmmbdddmb", "dddddddmdpddpbdb", "mbddmdmppbbdpdbd")
+CELLS = {q: [(i, j) for j, row in enumerate(SHEET) for i, c in enumerate(row) if c == q] for q in "dmpb"}
+
+
+def carton(g, x, y, z, w, d, h, turn, cell, flat=False):
+    """A printed box standing at z, x and y the middle of its foot, turned about the plumb line. Its ends and its lid have the colour of its card, not the white of the board it is folded from. `flat`: it lies on its side, and so does its lettering."""
+    e, (u, v) = .0012, (cell[0] / 16, 1 - (cell[1] + 1) / 8)
+    at = lambda a, b: (u + e + a * (1 / 16 - 2 * e), v + e + b * (1 / 8 - 2 * e))
+    front = [at(0, 1), at(0, 0), at(1, 0), at(1, 1)] if flat else [at(0, 0), at(1, 0), at(1, 1), at(0, 1)]
+    end, lid = [at(.10, 0), at(.24, 0), at(.24, 1), at(.10, 1)], [at(.30, .88), at(.70, .88), at(.70, .94), at(.30, .94)]
+    a, b = w / 2, d / 2
+    P = [(-a, -b, 0), (a, -b, 0), (a, b, 0), (-a, b, 0), (-a, -b, h), (a, -b, h), (a, b, h), (-a, b, h)]
+    g.add(P, [(0, 1, 5, 4), (1, 2, 6, 5), (3, 0, 4, 7), (4, 5, 6, 7), (2, 3, 7, 6)], M("goods_lit"), [front, end, end, lid, end], M=T(x, y, z) @ Rz(turn))
+
+
+def stock(g, r, xa, xb, y, z, room, deep=.27):
+    """Loads one board from xa to xb: y its front edge, z its top, `room` the air over it, `deep` how far back it goes. As in any crowded dispensary each brand has a block of its own height, some pushed in and some out over the edge, a few
+    facings already sold; between them lie piles of flat packets, and here and there a display box stands askew. Most of the cards are dark ones: two pale blocks never meet."""
+    x, last = xa + r.uniform(0, .02), "p"
+    pick = lambda q: r.choice(CELLS[q])
+    while xb - x > .045:
+        kind = r.random()
+        if kind < .05:                                        # somebody bought the last one
+            x += r.uniform(.03, .08); continue
+        q = r.choices("dmpb", (.60, .20, 0 if last == "p" else .09, .11))[0]
+        cell, last = pick(q), q
+        if kind < .33 and q != "b":                           # a pile of flat packets
+            w, h, d = min(xb - x, r.uniform(.10, .19)), r.uniform(.026, .056), r.uniform(.11, .17)
+            e = min(w + .012, xb - x)
+            yy, n = y + d / 2 + r.choice((-.012, .010, .045, .080)), r.randrange(2, 8)
+            for i in range(n):
+                if (i + 1) * (h + .0008) > room:
+                    break
+                c = cell if r.random() < .72 else pick("dm"[r.random() < .35])
+                k = 1 if c == cell else r.uniform(.80, .97)
+                carton(g, x + e / 2 + r.uniform(-.004, .004), yy + r.uniform(-.008, .012), z + i * (h + .0008), (w - .010) * k, d * k, h, r.uniform(-4, 4), c, True)
+            x += e + r.uniform(.002, .014)
+        elif kind < .47:                                      # one big box askew, its corner out over the edge
+            t = r.choice((-1, 1)) * r.uniform(11, 27)
+            w, d, h = r.uniform(.07, .15), r.uniform(.05, .10), min(room, r.uniform(.12, .30))
+            c_, s_ = math.cos(math.radians(t)), abs(math.sin(math.radians(t)))
+            e = w * c_ + d * s_
+            if e > xb - x:
+                w, d, e = w * (xb - x) / e, d * (xb - x) / e, xb - x
+            carton(g, x + e / 2, y + (w * s_ + d * c_) / 2 + r.uniform(-.026, .030), z, w, d, h, t, cell)
+            x += e + r.uniform(.002, .012)
+        else:                                                 # a block of one brand
+            w, h = r.uniform(.030, .058) if r.random() < .45 else r.uniform(.055, .115), min(room, r.uniform(.07, .30))
+            d, n = min(deep - .02, r.uniform(.07, .16)), r.choice((1, 2, 2, 3, 3, 4, 5))
+            yy = y + d / 2 + min(deep - d, r.choice((-.014, .004, .022, .050, .085, .120)))
+            up = max(1, min(int(room / (h + .001)), r.choice((1, 1, 2, 3)))) if h < .14 else 1
+            x0_ = x
+            for i in range(n):
+                if x + w > xb:
+                    break
+                for j in range(up - (r.random() < .30 and up > 1)):
+                    if i and n > 2 and up == 1 and r.random() < .10:
+                        continue
+                    carton(g, x + w / 2, yy + r.uniform(-.004, .010), z + j * (h + .0008), w, d, h, r.uniform(-2.2, 2.2), cell)
+                x += w + r.uniform(.0015, .006)
+            left, wide = room - up * (h + .0008), x - x0_
+            if left > .035 and wide > .09 and up == 1 and n > 1 and r.random() < .55:      # what did not fit in front lies on top
+                hh = min(left, r.uniform(.028, .055))
+                carton(g, x0_ + wide / 2, yy + .006, z + h + .0008, min(wide * .92, r.uniform(.09, .19)), min(d, .13), hh, r.uniform(-6, 6), pick("dm"[r.random() < .35]), True)
+            x += r.uniform(.002, .016)
+
+
 def shopfront(name, coll, Mw, w, h=2.75, depth=2.2, style="goods", seed=0, wall="win_warm", glazed=True, fill=1.0):
     """Lit ground-floor unit: recessed interior, shelving stocked from the goods
     atlas, steel-framed glazing. Local: opening spans x 0..w at y=0."""
@@ -726,14 +794,15 @@ def shopfront(name, coll, Mw, w, h=2.75, depth=2.2, style="goods", seed=0, wall=
         x = w * (i + .5) / n
         g.box((x, depth * .45, h - .06), (1.1, .07, .05), M("tube_cool" if style in ("goods", "phone") else "tube_warm"))
     if style in ("goods", "phone"):
-        gd = M("goods_lit")
         y0 = depth - .32
         edges = [.02]
         while edges[-1] < w - .6:                             # bays of different width, each shelved to its own heights
             edges.append(edges[-1] + r.choice((.72, .84, .96, 1.10)))
         edges[-1] = w - .02
+        s = random.Random(seed * 31 + 4)                      # the hand that fills the shelves
         for xa, xb in zip(edges, edges[1:]):
             g.box((xa, y0 + .11, h / 2), (.028, .30, h), M("alu"))
+            g.quad((xa, y0 + .274, .02), (xb, y0 + .274, .02), (xb, y0 + .274, h - .02), (xa, y0 + .274, h - .02), M("cardboard"))      # hardboard closes the case behind: what shows between two boxes is brown shade, not a white wall
             z = r.uniform(.12, .30)
             while z < h - .30:
                 gap = r.choice((.24, .28, .33, .38, .46))
@@ -742,35 +811,17 @@ def shopfront(name, coll, Mw, w, h=2.75, depth=2.2, style="goods", seed=0, wall=
                     if r.random() < .7:
                         tx = xa + .05 + q * .16 + r.uniform(0, .05)
                         g.box((tx + .02, y0 - .034, z - .002), (.045, .004, .026), M("food_white"))
-                x = xa + .03
-                while x < xb - .05:
-                    if r.random() < .10:                      # somebody bought the last one
-                        x += r.uniform(.05, .16); continue
-                    left, u, v = r.choice((1, 1, 2, 2, 3, 4)), r.randrange(16) / 16, r.randrange(8) / 8
-                    bw, bh, yq = r.uniform(.045, .15), min(gap - .05, r.uniform(.07, .30)), y0 + r.uniform(0, .07)
-                    st = r.choice((1, 1, 1, 2, 3)) if bh < gap * .42 else 1
-                    for _ in range(left):
-                        if x + bw > xb - .02:
-                            break
-                        for lv in range(st):
-                            zb, dy = z + .013 + lv * (bh + .001), yq + r.uniform(0, .012)
-                            if zb + bh > z + gap - .02:
-                                break
-                            g.box((x + bw / 2, dy + .08, zb + bh / 2), (bw, .13, bh), cw)
-                            g.quad((x, dy + .012, zb), (x + bw, dy + .012, zb), (x + bw, dy + .012, zb + bh), (x, dy + .012, zb + bh), gd, ((u, v), (u + 1 / 16, v), (u + 1 / 16, v + 1 / 8), (u, v + 1 / 8)))
-                        x += bw + r.uniform(.001, .005)
-                    x += r.uniform(.004, .030)
+                stock(g, s, xa + .018, xb - .018, y0 - .03, z + .0112, gap - .036)
                 z += gap
-        for k in range(int(w / 1.4)):                        # counters / gondolas behind the glass
+        for k in range(int(w / 1.4)):                        # low gondolas behind the glass: a closed back, two open boards and a top, all of them loaded
             x0 = .15 + k * 1.4
-            g.box((x0 + .55, .62, .45), (1.1, .42, .86), M("alu"), bev=.01)
-            for z in (.30, .60, .90):
-                x = x0 + .05
-                while x < x0 + 1.0:
-                    bw, bh = r.uniform(.07, .15), r.uniform(.12, .22)
-                    u, v = r.randrange(16) / 16, r.randrange(8) / 8
-                    g.quad((x, .398, z), (x + bw, .398, z), (x + bw, .398, z + bh), (x, .398, z + bh), gd, ((u, v), (u + 1 / 16, v), (u + 1 / 16, v + 1 / 8), (u, v + 1 / 8)))
-                    x += bw + .012
+            g.box((x0 + .55, .735, .45), (1.1, .19, .86), M("alu"), bev=.01); g.box((x0 + .55, .52, .06), (1.1, .24, .08), M("trim_black")); g.box((x0 + .55, .615, .885), (1.12, .43, .022), M("alu"))
+            for x in (x0 + .008, x0 + 1.092):
+                g.box((x, .52, .48), (.016, .24, .80), M("alu"))
+            for z, room in ((.108, .24), (.375, .22), (.622, .22), (.8962, .26)):
+                if .3 < z < .8:
+                    g.box((x0 + .55, .52, z - .009), (1.068, .24, .016), M("alu"))
+                stock(g, s, x0 + .03, x0 + 1.07, .405, z, room, .20)
     else:
         for k in range(int(w / 1.5)):                        # booths, framed prints, menu slips
             x = .75 + k * 1.5
@@ -790,7 +841,7 @@ def shopfront(name, coll, Mw, w, h=2.75, depth=2.2, style="goods", seed=0, wall=
         g.quad((0, .035, .2), (w, .035, .2), (w, .035, h), (0, .035, h), M("win_shop"))
         for _ in range(int(w * 1.3)):                        # bills stuck on the glass
             x, z = r.uniform(.1, w - .4), r.choice((r.uniform(.3, .7), r.uniform(1.6, 2.2)))
-            s = r.uniform(.16, .30)
+            s = r.uniform(.12, .20) if style == "goods" else r.uniform(.16, .30)      # a dispensary has cards in its window, not posters: they must not hide the shelves
             u, v = r.randrange(16) / 16, r.randrange(8) / 8
             g.quad((x, .028, z), (x + s, .028, z), (x + s, .028, z + s * 1.3), (x, .028, z + s * 1.3), M("goods_lit"), ((u, v), (u + 1 / 16, v), (u + 1 / 16, v + 1 / 8), (u, v + 1 / 8)))
     g.obj(name, coll, Mw)

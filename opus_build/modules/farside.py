@@ -69,6 +69,62 @@ def cafe(coll, parts):
     o.matrix_world = o.matrix_world @ S(k_)
 
 
+BIRDS = {  # height below the hook, half its width, how far the breast stands out, the back; then: wing root, thigh, how thick its legs are, how deep the cleft of the breast (minus: a keel)
+    "duck": ((0, -.03, -.09, -.15, -.20, -.27, -.35, -.42, -.48, -.53, -.555), (.011, .021, .018, .020, .040, .064, .074, .072, .056, .030, .010), (.011, .020, .017, .024, .050, .074, .078, .064, .044, .022, .008), (.011, .019, .016, .018, .030, .043, .048, .050, .045, .030, .010), -.215, -.400, .85, -.05),
+    "goose": ((0, -.03, -.10, -.18, -.25, -.33, -.42, -.50, -.57, -.62, -.65), (.012, .024, .020, .021, .048, .078, .090, .086, .066, .036, .012), (.012, .022, .019, .026, .058, .090, .094, .078, .054, .028, .010), (.012, .021, .018, .020, .036, .052, .058, .060, .054, .036, .012), -.265, -.475, 1.05, -.04),
+    "chicken": ((0, -.025, -.06, -.09, -.13, -.18, -.24, -.30, -.35, -.39, -.41), (.010, .019, .020, .030, .062, .084, .088, .080, .062, .034, .012), (.010, .018, .020, .034, .066, .084, .078, .060, .042, .024, .010), (.010, .018, .018, .022, .038, .050, .054, .054, .046, .030, .010), -.135, -.275, 1.10, .13)}
+
+
+def limb(g, P, R, mt, m=T(), n=26, sides=14):
+    """A tube through P with radii R that bends where flesh bends: no corner at the points it was drawn with."""
+    P, R = np.asarray(P, float), np.asarray(R, float); l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; t = np.linspace(0, l[-1], n)
+    Q = np.stack([np.interp(t, l, P[:, i]) for i in range(3)] + [np.interp(t, l, R)], 1)
+    for _ in range(max(2, n // 6)):
+        Q[1:-1] = .25 * Q[:-2] + .5 * Q[1:-1] + .25 * Q[2:]
+    g.tube(Q[:, :3], list(Q[:, 3]), mt, sides, M=m)
+
+
+def bird(g, m, kind, mt, dark, r, k=1.0):
+    """One bird on its hook, neck up, breast to -Y: two lobes or a keel, folds of loose skin under the wings and where the thighs begin, wings folded against it, legs tucked in or hanging as they please. Its colour (`mt`) is its cook's; the tips
+    and the neck are darker (`dark`)."""
+    Z_, W_, F_, B_, wing, thigh, leg, cleft = BIRDS[kind]
+    p = [r.uniform(0, 6.28) for _ in range(5)]; lean = r.uniform(-.05, .05); fat = r.uniform(.92, 1.08)
+    P = []
+    t = np.linspace(0, len(Z_) - 1, 45)
+    for z, w, f, b in zip(*(np.interp(t, np.arange(len(Z_)), v) for v in (Z_, W_, F_, B_))):
+        row, on = [], math.exp(-((z - wing * 1.45) / (.30 * abs(Z_[-1]))) ** 2)
+        for a in np.linspace(0, 2 * math.pi, 33):
+            c, q = math.cos(a), math.sin(a)
+            d = -cleft * on * math.exp(-((a - math.pi / 2) / .24) ** 2) + .045 * on * math.sin(3 * a + p[0] + 9 * z) + .028 * on * math.sin(5 * a - 22 * z + p[1])      # lobes
+            d += .035 * math.sin(150 * z + 2.5 * math.sin(2 * a + p[2])) * math.exp(-((z - thigh) / .05) ** 2) * abs(c)      # loose skin over the thigh
+            row.append(((w * c * fat + lean * z * .4) * (1 + d), -(f if q > 0 else b) * q * fat * (1 + d), z + .006 * math.sin(a + p[3]) * on))
+        P.append(row)
+    P = np.array(P) * k; i = 14
+    g.grid(P[:i + 1], dark if kind != "chicken" else mt, M=m); g.grid(P[i:], mt, M=m)
+    w0 = float(np.interp(-wing, [-v for v in Z_], W_)) * fat
+    for s_ in (-1, 1):
+        o = r.uniform(.0, .016)
+        limb(g, np.array([(s_ * w0 * .92, .004, wing), (s_ * (w0 + .026 + o), .008, wing - .052), (s_ * (w0 + .030 + o), -.010, wing - .105), (s_ * (w0 + .012 + o), -.026, wing - .150), (s_ * (w0 - .004 + o), -.030, wing - .185)]) * k, [q * k for q in (.017, .023, .018, .013, .004)], mt, m)
+        w1 = float(np.interp(-thigh, [-v for v in Z_], W_)) * fat; o, l = r.uniform(-.012, .014), r.uniform(.90, 1.08)
+        L = np.array([(s_ * w1 * .55, -.012, thigh), (s_ * (w1 * .80 + o), -.022, thigh - .058 * l), (s_ * (w1 * .72 + o), -.022, thigh - .118 * l), (s_ * (w1 * .56 + o * 1.4), -.016, thigh - .178 * l), (s_ * (w1 * .50 + o * 1.8), -.012, thigh - .206 * l)]) * k
+        limb(g, L[:4], [q * leg * k for q in (.028, .038, .024, .0100)], mt, m); limb(g, L[3:], [.0098 * leg * k, .0125 * leg * k], dark, m, 6, 8)
+    if kind != "chicken":                                     # the head, bent over the hook
+        limb(g, np.array([(0, 0, -.022), (.012, -.014, .016), (.034, -.026, .024), (.058, -.034, .012), (.078, -.038, .002)]) * k, [q * k for q in (.020, .018, .019, .010, .004)], dark, m, 14, 10)
+
+
+def strips(g, x, y, z, r, k=1.0):
+    """Char siu on one hook: three or four strips of shoulder, thick and thin where the muscle was, each twisted its own way, glazed, the thin end burnt."""
+    for q in range(n := r.choice((3, 3, 4))):
+        l, w, tw, p = r.uniform(.30, .47) * k, r.uniform(.019, .029) * k, r.uniform(-1.6, 1.6), [r.uniform(0, 6.28) for _ in range(4)]
+        x_ = x + (q - (n - 1) / 2) * r.uniform(.036, .046); P, mt = [], M(r.choice(("charsiu", "charsiu", "roast_dark")))
+        for t in np.linspace(0, 1, 27):
+            a = w * (.42 + .58 * math.sin(math.pi * min(1, t * .92 + .10)) ** .6) * (1 + .11 * math.sin(6.5 * t + p[0]) + .09 * math.sin(17 * t + p[1]) + .06 * math.sin(41 * t + p[3])); b = a * (.44 + .08 * math.sin(6 * t + p[2]))
+            c = np.array((x_ + .012 * math.sin(4.5 * t + p[3]), y + .010 * math.cos(5 * t + p[0]), z - l * t)); e = .5 * tw * t + p[2]
+            P.append([c + np.array((math.cos(e) * a * math.cos(v) - math.sin(e) * b * math.sin(v), math.sin(e) * a * math.cos(v) + math.cos(e) * b * math.sin(v), .004 * math.sin(3 * v + 9 * t))) for v in np.linspace(0, 2 * math.pi, 15)])
+        P = np.array(P); i = 22
+        g.grid(P[:4], M("rail_wood")); g.grid(P[3:i + 1], mt); g.grid(P[i:], M("rail_wood"))
+
+
 def siumei(coll, parts):
     x0, x1 = -4.42, -3.02
     g = Geo()
@@ -92,22 +148,24 @@ def siumei(coll, parts):
     g.quad((x0, Y + .52, 1.0), (x1, Y + .52, 1.0), (x1, Y + .52, 2.6), (x0, Y + .52, 2.6), wt, ((0, 0), (1.4, 0), (1.4, 1.6), (0, 1.6)))
     ro, ck = M("roast"), M("roast_dark")
     yy = Y + .10
-    for ks, xa, step, g.M, r_ in (("gcgpgcg", .13, .19, T(), r), ("cgcgpcgc", .10, .172, T(0, .21, -.13), random.Random(5))):      # a second rail hangs behind the first, a hand lower, and fills its gaps
-        for i, k in enumerate(ks):                            # geese, char siu, crispy pork: every hanger distinct
-            x = x0 + xa + i * step
-            g.tube([(x, yy, 2.45), (x + .012, yy, 2.37), (x - .012, yy, 2.31)], .005, st, 5)
-            if k == "g":
-                m = T(x, yy, 2.31) @ Rz(r_.uniform(-30, 30)) @ S(1.0, .82, 1)
-                g.lathe([(.0001, .01), (.026, -.02), (.021, -.09), (.024, -.16), (.058, -.22), (.090, -.33), (.092, -.42), (.070, -.52), (.030, -.58), (.0001, -.59)], ro if i % 4 else ck, 18, m)
-                for sx in (-1, 1):                               # wings and drumsticks
-                    g.tube([(sx * .070, 0, -.27), (sx * .108, -.01, -.33), (sx * .094, -.02, -.41)], [.017, .021, .008], ro, 8, M=m); g.tube([(sx * .045, -.01, -.50), (sx * .066, -.01, -.60), (sx * .052, -.01, -.69)], [.034, .021, .008], ro, 8, M=m)
-                g.tube([(0, 0, -.02), (.015, -.02, .03), (.045, -.03, .03)], [.020, .019, .006], ck, 8, M=m)
+    c_ = random.Random(77)                                    # dice of its own; no two on a rail alike in kind, size, height or colour next to each other
+    LOOK = {"d": ("duck", "rail_wood", "rail_wood"), "D": ("duck", "roast_dark", "rail_wood"), "g": ("goose", "roast", "rail_wood"), "k": ("chicken", "cab_lining", "border_ochre"), "y": ("chicken", "border_ochre", "roast")}
+    for ks, xa, step, g.M, r_ in (("dcgpkcD", .13, .19, T(), r), ("cycdpcgc", .10, .172, T(0, .21, -.13), random.Random(5))):      # a second rail hangs behind the first, a hand lower, and fills its gaps
+        for i, k in enumerate(ks):                            # ducks, geese, poached and soy chicken, char siu, crispy pork
+            x, turn, lo = x0 + xa + i * step, r_.uniform(-30, 30) if k in "dDgky" else 0, c_.uniform(0, .045)
+            g.tube([(x, yy, 2.45), (x + .012, yy, 2.37), (x - .012, yy, 2.31 - lo)], .005, st, 5)
+            if k in LOOK:
+                kind, a, b = LOOK[k]
+                bird(g, T(x, yy, 2.30 - lo) @ Rz(turn) @ Rx(c_.uniform(-4, 4)), kind, M(a), M(b), c_, c_.uniform(.88, 1.04))
             elif k == "c":
-                for q, (dx, l) in enumerate(((-.052, .40), (0, .48), (.052, .36))):
-                    P_ = [(x + dx + .008 * math.sin(t * 7 + q), yy + .010 * math.cos(t * 6 + q), 2.30 - l * t) for t in np.linspace(0, 1, 9)]
-                    g.tube(P_, [.010 + .016 * math.sin(math.pi * min(1, t * 1.05 + .08)) ** .6 for t in np.linspace(0, 1, 9)], M("charsiu"), 9)
-            else:
-                g.box((x, yy, 2.05), (.155, .055, .46), M("charsiu"), bev=.018); g.box((x, yy - .030, 2.05), (.150, .014, .45), M("waffle"), bev=.006)
+                strips(g, x, yy, 2.30 - lo, c_)
+            else:                                             # a slab of belly, blistered skin to the street, its lower edge as the knife left it
+                p, w, l = [c_.uniform(0, 6.28) for _ in range(3)], .074, c_.uniform(.36, .46)
+                U, V = np.linspace(-1, 1, 25), np.linspace(0, 1, 41)
+                low = lambda u: l + .016 * math.sin(3 * u + p[0]) + .008 * math.sin(9 * u + p[1])
+                edge = lambda u, v: max(0, 1 - abs(u) ** 7) ** .5 * max(0, 1 - abs(2 * v - 1) ** 13) ** .5
+                g.grid([[(x + w * u * (1 + .035 * math.sin(6 * v + p[2])), yy - .026 * edge(u, v) - .0045 * abs(math.sin(23 * u + 5 * math.sin(9 * v)) * math.sin(31 * v + 4 * math.sin(5 * u))) * edge(u, v), 2.29 - lo - low(u) * v) for v in V] for u in U], M("steamer_rim"), flip=True)
+                g.grid([[(x + w * u * (1 + .035 * math.sin(6 * v + p[2])), yy + .030 * edge(u, v) * (1 + .10 * math.sin(26 * v)), 2.29 - lo - low(u) * v) for v in V] for u in U], M("charsiu"))
     g.M = T()
     for i in range(5):
         g.lathe([(.0001, 0), (.13, 0), (.15, .045), (.14, .045), (.12, .01)], st, 20, T(x0 + .15 + i * .28, Y - .0, 1.04))
@@ -138,6 +196,60 @@ def indoors(g, x, y, h, shirt="shirt_driver", seated=False, who=0, k=1.0, look=(
     g.M = keep
 
 
+def carton(g, x, y, z, w, d, h, turn, u, v):
+    """A printed packet standing at x, y, z: its front and both its sides carry the picture at u, v of the atlas, the rest is white card."""
+    m = T(x, y, z) @ Rz(turn); gd = M("goods_lit")
+    for face, l in ((m, w), (m @ Rz(90), d), (m @ Rz(-90), d)):
+        o = -(d if l == w else w) / 2 - .0006
+        g.quad((-l / 2, o, 0), (l / 2, o, 0), (l / 2, o, h), (-l / 2, o, h), gd, ((u, v), (u + 1 / 16, v), (u + 1 / 16, v + 1 / 8), (u, v + 1 / 8)), M=face)
+    g.box((0, 0, h / 2), (w, d, h), M("plaster_white"), m)
+
+
+def tin(g, r, x, y, z, a, h):
+    mt, lid = M(r.choice(("stainless", "enamel_cream", "taxi_red", "tarp_green", "gold_leaf"))), M(r.choice(("brass_aged", "stainless", "trim_black")))
+    g.lathe([(.0001, 0), (a, 0), (a, h * .82)], mt, 18, T(x, y, z)); g.lathe([(a, h * .82), (a + .0016, h * .82), (a + .0016, h * .97), (a - .002, h), (.0001, h)], lid, 18, T(x, y, z))
+
+
+def bottle(g, r, x, y, z, a, h):
+    mt, lid = M(r.choice(("teak_bent", "teak_bent", "bakelite", "jade_glass", "rosewood_red"))), M(r.choice(("trim_black", "brass_aged", "food_white", "taxi_red")))
+    g.lathe([(.0001, 0), (a, 0), (a, h * .60), (a * .86, h * .70), (a * .40, h * .78), (a * .36, h * .88)], mt, 16, T(x, y, z)); g.lathe([(a * .44, h * .87), (a * .44, h * .99), (.0001, h)], lid, 12, T(x, y, z))
+    g.lathe([(a + .0008, h * .14), (a + .0008, h * .48)], M(r.choice(("food_white", "rice_paper", "enamel_cream"))), 16, T(x, y, z))
+
+
+def display(g, r, xa, xb, y0, z, room, deep=.13, full=.80):
+    """One shelf of a counter as a shopkeeper fills it: from `xa` to `xb`, the front edge at y0, `room` m to the next one. Groups of the same packet, two or three deep and not quite in line, some lying in a stack, tins, bottles, jars with a
+    lid as wide as they are; a gap wherever something has been sold."""
+    x = xa + r.uniform(0, .04)
+    while x < xb - .05:
+        q, y = r.random(), y0 + r.uniform(.028, .055)
+        if q > full:
+            x += r.uniform(.04, .11); continue
+        if q < .40 * full:                                    # a group of packets
+            w, h, u, v = r.uniform(.040, .085), min(room - .03, r.uniform(.075, .185)), r.randrange(16) / 16, r.randrange(8) / 8
+            for _ in range(r.choice((1, 2, 2, 3))):
+                if x + w > xb:
+                    break
+                t = r.uniform(-7, 7) + (r.random() < .16) * r.choice((-1, 1)) * r.uniform(16, 30)
+                carton(g, x + w / 2, y + r.uniform(-.008, .022), z, w, w * .62, h, t, u, v)
+                if r.random() < .55:
+                    carton(g, x + w / 2 + r.uniform(-.006, .006), y + .072, z, w, w * .5, h, r.uniform(-3, 3), u, v)
+                x += w + r.uniform(.003, .014)
+        elif q < .56 * full:                                  # some laid flat, one on the other
+            w, h, u, v = r.uniform(.090, .140), r.uniform(.022, .036), r.randrange(16) / 16, r.randrange(8) / 8
+            if x + w < xb:
+                for i in range(min(int((room - .04) / h), r.choice((2, 3, 4)))):
+                    carton(g, x + w / 2 + r.uniform(-.006, .006), y + .030, z + i * (h + .0008), w, .078, h, r.uniform(-8, 8), u, v)
+            x += w + r.uniform(.006, .02)
+        elif q < .74 * full:
+            a = r.uniform(.020, .034); tin(g, r, x + a, y + .01, z, a, min(room - .03, r.uniform(.06, .13))); x += 2 * a + r.uniform(.004, .016)
+        elif q < .90 * full:
+            a = r.uniform(.017, .027); bottle(g, r, x + a, y + .01, z, a, min(room - .02, r.uniform(.12, .20))); x += 2 * a + r.uniform(.004, .016)
+        else:                                                 # a squat jar: dried peel, ginseng, sweets
+            a, h, sw = r.uniform(.040, .055), min(room - .03, r.uniform(.11, .16)), M(r.choice(("roast_dark", "siumai", "teak_bent", "waffle")))
+            g.lathe([(.0001, 0), (a, .004), (a * 1.03, h * .30), (a, h * .74), (a * .84, h * .80)], sw, 18, T(x + a, y + .02, z)); g.lathe([(a * .92, h * .79), (a * .94, h * .97), (a * .80, h), (.0001, h)], M(r.choice(("taxi_red", "brass_aged", "stainless"))), 18, T(x + a, y + .02, z))
+            x += 2 * a + r.uniform(.006, .02)
+
+
 def stocked(g, front, seed):
     """A second hand along the shelves of a shop (`front`: what kit.shopfront built): it feels where a board carries nothing, and where the white back of the case looks out over what stands there, and fills both with what a dispensary
     has besides its big cartons: small ones, some turned half round, tins with a lid, brown and black bottles with a paper label. No two next to each other are as tall or stand as far back."""
@@ -155,25 +267,7 @@ def stocked(g, front, seed):
                 boards.append((q[:, 0].min(), q[:, 0].max(), q[:, 1].min(), q[0, 2]))
     boards = sorted({tuple(round(float(v), 4) for v in b) for b in boards}, key=lambda b: (b[0], b[3]))
     boards = [b for b in boards if not any(a[0] == b[0] and 0 < a[3] - b[3] < .03 for a in boards)]      # not their undersides
-    gd, card = M("goods_lit"), M("plaster_white")
     n = 0
-
-    def carton(x, y, z, w, d, h, turn):
-        m = T(x, y, z) @ Rz(turn)
-        for face, l in ((m, w), (m @ Rz(90), d), (m @ Rz(-90), d)):      # its front and both its sides are printed
-            u, v = u0, v0
-            o = -(d if l == w else w) / 2 - .0006
-            g.quad((-l / 2, o, 0), (l / 2, o, 0), (l / 2, o, h), (-l / 2, o, h), gd, ((u, v), (u + 1 / 16, v), (u + 1 / 16, v + 1 / 8), (u, v + 1 / 8)), M=face)
-        g.box((0, 0, h / 2), (w, d, h), card, m)
-
-    def tin(x, y, z, a, h):
-        mt, lid = M(r.choice(("stainless", "enamel_cream", "taxi_red", "tarp_green", "gold_leaf"))), M(r.choice(("brass_aged", "stainless", "trim_black")))
-        g.lathe([(.0001, 0), (a, 0), (a, h * .82)], mt, 18, T(x, y, z)); g.lathe([(a, h * .82), (a + .0016, h * .82), (a + .0016, h * .97), (a - .002, h), (.0001, h)], lid, 18, T(x, y, z))
-
-    def bottle(x, y, z, a, h):
-        mt, lid = M(r.choice(("teak_bent", "teak_bent", "bakelite", "jade_glass", "rosewood_red"))), M(r.choice(("trim_black", "brass_aged", "food_white", "taxi_red")))
-        g.lathe([(.0001, 0), (a, 0), (a, h * .60), (a * .86, h * .70), (a * .40, h * .78), (a * .36, h * .88)], mt, 16, T(x, y, z)); g.lathe([(a * .44, h * .87), (a * .44, h * .99), (.0001, h)], lid, 12, T(x, y, z))
-        g.lathe([(a + .0008, h * .14), (a + .0008, h * .48)], M(r.choice(("food_white", "rice_paper", "enamel_cream"))), 16, T(x, y, z))
     for xa, xb, y0, z in boards:
         up = tree.ray_cast(Vector(((xa + xb) / 2, y0 + .27, z + .01)), Vector((0, 0, 1)))[3]
         room = min(.42, (up or .40) - .015)
@@ -191,11 +285,11 @@ def stocked(g, front, seed):
             gap = (j - i) * .010; kind = r.random(); y = y0 + r.uniform(.045, .130); u0, v0 = r.randrange(16) / 16, r.randrange(8) / 8
             if kind < .40:
                 w = min(gap - .006, r.uniform(.045, .085)); h = min(room, r.uniform(.07, .19)); turn = r.choice((0, 0, r.uniform(-9, 9), r.uniform(16, 34), -r.uniform(16, 34)))
-                e = w * (abs(math.cos(math.radians(turn))) + .7 * abs(math.sin(math.radians(turn)))); w *= min(1, (gap - .004) / e); carton(x + e / 2, y + .02, z, w, w * .7, h, turn); x += e
+                e = w * (abs(math.cos(math.radians(turn))) + .7 * abs(math.sin(math.radians(turn)))); w *= min(1, (gap - .004) / e); carton(g, x + e / 2, y + .02, z, w, w * .7, h, turn, u0, v0); x += e
             elif kind < .66:
-                a = min(gap / 2 - .003, r.uniform(.022, .036)); tin(x + a, y, z, a, min(room, r.uniform(.07, .14))); x += 2 * a
+                a = min(gap / 2 - .003, r.uniform(.022, .036)); tin(g, r, x + a, y, z, a, min(room, r.uniform(.07, .14))); x += 2 * a
             else:
-                a = min(gap / 2 - .003, r.uniform(.018, .030)); bottle(x + a, y, z, a, min(room, r.uniform(.13, .23))); x += 2 * a
+                a = min(gap / 2 - .003, r.uniform(.018, .030)); bottle(g, r, x + a, y, z, a, min(room, r.uniform(.13, .23))); x += 2 * a
             n += 1; x += r.uniform(.003, .022)
         x = xs[0] + r.uniform(0, .04)
         while x < xs[-1] - .06:                               # and the row behind, looking over the shoulders of the first
@@ -205,11 +299,11 @@ def stocked(g, front, seed):
                 u0, v0 = r.randrange(16) / 16, r.randrange(8) / 8; h = r.uniform(max(.10, tall[i:j].max() + .05), max(.12, room)); y = y0 + .235
                 if r.random() < .62 or h > .27:
                     if h > .24 and r.random() < .6:           # two on top of each other
-                        k = r.uniform(.42, .58); carton(x + w / 2, y, z, w, .060, h * k, r.uniform(-4, 4)); u0, v0 = r.randrange(16) / 16, r.randrange(8) / 8; carton(x + w / 2 + r.uniform(-.008, .008), y, z + h * k + .0008, w * r.uniform(.8, 1), .056, h * (1 - k), r.uniform(-7, 7)); n += 1
+                        k = r.uniform(.42, .58); carton(g, x + w / 2, y, z, w, .060, h * k, r.uniform(-4, 4), u0, v0); u0, v0 = r.randrange(16) / 16, r.randrange(8) / 8; carton(g, x + w / 2 + r.uniform(-.008, .008), y, z + h * k + .0008, w * r.uniform(.8, 1), .056, h * (1 - k), r.uniform(-7, 7), u0, v0); n += 1
                     else:
-                        carton(x + w / 2, y, z, w, .060, min(h, .28), r.uniform(-5, 5))
+                        carton(g, x + w / 2, y, z, w, .060, min(h, .28), r.uniform(-5, 5), u0, v0)
                 else:
-                    a = min(w / 2, .031); (bottle if r.random() < .7 else tin)(x + w / 2, y, z, a, h)
+                    a = min(w / 2, .031); (bottle if r.random() < .7 else tin)(g, r, x + w / 2, y, z, a, h)
                 n += 1
             x += w + r.uniform(.002, .035)
     return n
@@ -234,17 +328,34 @@ def pharmacy(coll, parts):
     g.obj("PHARM_dressing", coll)
     g = Geo()                                                 # the shop itself: a counter with its till and lamp, two in white coats, a lit weighing machine, posters on the glass
     gd = M("goods_lit")
-    g.box((4.75, Y + 1.12, .50), (3.7, .46, 1.0), M("wood_dark"), bev=.012); g.box((4.75, Y + 1.12, 1.015), (3.8, .52, .03), M("alu"))
-    for i in range(3):                                        # glass-fronted counter, three shelves of tins and boxes
-        for q in range(26):
-            u, v = r_.randrange(16) / 16, r_.randrange(8) / 8
-            bw, bh = r_.uniform(.06, .12), r_.uniform(.12, .22)
-            x = 2.98 + q * .137
-            g.quad((x, Y + .885, .10 + i * .30), (x + bw, Y + .885, .10 + i * .30), (x + bw, Y + .885, .10 + i * .30 + bh), (x, Y + .885, .10 + i * .30 + bh), gd, ((u, v), (u + 1 / 16, v), (u + 1 / 16, v + 1 / 8), (u, v + 1 / 8)))
+    wd, al, c_ = M("wood_dark"), M("alu"), random.Random(4080)      # dice of its own
+    g.box((4.75, Y + 1.32, .50), (3.7, .06, 1.0), wd); g.box((4.75, Y + 1.12, .045), (3.7, .46, .09), wd, bev=.008); g.box((4.75, Y + 1.12, 1.015), (3.8, .52, .03), al)      # its counter: open to the shop, a plinth, a back, three shelves between posts
+    bays = (2.90, 3.78, 4.94, 5.76, 6.60)
+    for x in bays:
+        g.box((x, Y + 1.11, .545), (.030, .44, .91), wd)
+    for k, (xa, xb) in enumerate(zip(bays, bays[1:])):
+        zs = ((.095, .40, .70), (.095, .36, .68), (.095, .43, .73), (.095, .38, .69))[k]      # no two bays shelved to the same heights
+        for z, up in zip(zs, (*zs[1:], .99)):
+            if z > .1:
+                g.box(((xa + xb) / 2, Y + 1.10, z - .008), (xb - xa - .030, .36, .014), al)
+            display(g, c_, xa + .025, xb - .025, Y + .925, z, up - z - .012)
+    display(g, c_, 3.70, 4.28, Y + .93, 1.031, .26, full=.92); display(g, c_, 4.46, 5.06, Y + .95, 1.031, .20, full=.70); display(g, c_, 5.34, 5.70, Y + .93, 1.031, .24, full=.9); display(g, c_, 6.12, 6.58, Y + .94, 1.031, .30, full=.92)      # and what stands on it
+    for k in range(4):                                        # the cases behind the window have printed fronts (core/kit.py): wire ledges are hooked over them, and what is on offer stands out from them, one thing before the other
+        xa = x0 + .15 + k * 1.4 + .02; xb = xa + 1.06
+        for z, up in ((.292, .28), (.592, .28), (.892, .30)):
+            if c_.random() < .86:
+                a, b = xa + c_.choice((0, 0, .22, .36)), xb - c_.choice((0, 0, .20, .34))
+                g.box(((a + b) / 2, Y + .345, z - .005), (b - a, .150, .006), al); g.box(((a + b) / 2, Y + .272, z + .008), (b - a, .004, .020), al)
+                display(g, c_, a + .01, b - .01, Y + .275, z, up, full=.74)
+    r_.seed(4081)
     g.box((5.9, Y + 1.10, 1.17), (.34, .34, .24), M("steel_case"), bev=.02); g.box((5.9, Y + .96, 1.34), (.26, .04, .12), M("dial"), bev=.006)      # till
-    for x, w_ in ((3.35, .5), (4.2, .34)):                    # cough-sweet stand, card of combs
-        g.box((x, Y + 1.0, 1.20), (w_, .20, .34), M("taxi_red" if w_ > .4 else "food_white"), T(x, Y + 1.0, 1.2) @ Rz(8) @ T(-x, -Y - 1.0, -1.2), bev=.008)
-        g.quad((x - w_ * .42, Y + .885, 1.06), (x + w_ * .42, Y + .885, 1.06), (x + w_ * .42, Y + .885, 1.34), (x - w_ * .42, Y + .885, 1.34), gd, ((.1, .1), (.4, .1), (.4, .35), (.1, .35)))
+    m = T(3.35, Y + 1.02, 1.03) @ Rz(8)                       # cough-sweet stand: three steps, a printed back, packets on every step
+    g.box((0, .085, .17), (.50, .020, .34), M("taxi_red"), m, bev=.004); g.quad((-.21, .0735, .205), (.21, .0735, .205), (.21, .0735, .325), (-.21, .0735, .325), gd, ((.1, .1), (.4, .1), (.4, .2), (.1, .2)), M=m)
+    for i in range(3):
+        g.box((0, -.060 + .050 * i, .022 + .028 * i), (.48, .050, .044 + .056 * i), M("taxi_red"), m)
+        for q in range(7):
+            if c_.random() < .84:
+                u, v = c_.randrange(16) / 16, c_.randrange(8) / 8; p = m @ T(-.205 + .068 * q + c_.uniform(-.004, .004), -.062 + .050 * i, .0445 + .056 * i); g_ = g.M.copy(); g.M = g_ @ p; carton(g, 0, 0, 0, .046, .026, c_.uniform(.055, .078), c_.uniform(-9, 9), u, v); g.M = g_
     g.cyl((5.2, Y + 1.0, 1.03), (5.2, Y + 1.0, 1.42), .012, M("brass"), 8); g.lathe([(.11, 1.40), (.06, 1.50), (.02, 1.52)], M("tarp_green"), 18, T(5.2, Y + 1.0, 0))      # green-shaded counter lamp, warm underneath
     indoors(g, 4.62, Y + 1.62, -92, "coat_white", who=0, look=(14, -8, 3)); indoors(g, 6.45, Y + 1.60, -60, "coat_white", who=1, k=.95, look=(4, 16, -2))      # white coats, long washed
     g.box((7.35, Y + .75, .85), (.34, .40, 1.7), M("steel_case"), bev=.03); g.lathe([(.0001, 0), (.16, 0), (.17, .02), (.16, .035)], M("dial"), 24, T(7.35, Y + .54, 1.50) @ Rx(90))
