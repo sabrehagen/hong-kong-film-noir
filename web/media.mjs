@@ -10,13 +10,16 @@ import {
   rmSync,
 } from 'node:fs'
 import { spawnSync } from 'node:child_process'
-import { basename, extname } from 'node:path'
+import { basename, extname, join } from 'node:path'
 import sharp from 'sharp'
 import { frames, latestRound, readRound, proofGallery, collectFigures } from './rounds.mjs'
 import { collectStudies, makeStudyCovers } from './studies.mjs'
 
 const out = 'web/public/media/'
-const stills = 'opus_build/stills'
+const mediaRoot = process.env.ARCHIVE_MEDIA_ROOT
+const mediaPath = (rel) => (mediaRoot ? join(mediaRoot, rel) : rel)
+const stills = mediaPath('opus_build/stills')
+const audioRoot = mediaPath('audio')
 const local = !process.env.ARCHIVE_DOCS_ONLY
 const files = (dir) => (existsSync(dir) ? readdirSync(dir).sort() : [])
 const present = (path) => existsSync(path) && (local || path.startsWith('docs/') || path.startsWith('web/studies/'))
@@ -49,26 +52,27 @@ async function photo(src, id, render, extension = extname(src)) {
 }
 for (let r = 0; r <= latestRound; r++) {
   const docs = 'docs/rounds/opus-r' + r
-  const source = (name) => [stills + '/r' + r + '/' + name, docs + '/' + name].find(present)
+  const source = (name) =>
+    [local && join(stills, 'r' + r, name), docs + '/' + name].filter(Boolean).find(present)
   if (!source('metrics.json') && r === 15) continue // local diagnostic pass
   const row = await readRound(r, source, photo)
-  const cpu = stills + '/r' + r + '/cpu_preview/'
+  const cpu = join(stills, 'r' + r, 'cpu_preview')
   for (const name of files(cpu).filter((n) => /^f\d+.jpg$/.test(n) && local))
     row.extras.push({
       title: 'CPU preview · ' + name.slice(0, 5),
-      ...(await photo(cpu + name, 'r' + r + '-cpu-' + name)),
+      ...(await photo(join(cpu, name), 'r' + r + '-cpu-' + name)),
     })
   manifest.rounds.push(row)
 }
 for (const r of [20, 4, 3, 2]) {
-  const dir = stills + (r === 20 ? '/r20_gate_056b98e' : '/r' + r)
+  const dir = join(stills, r === 20 ? 'r20_gate_056b98e' : 'r' + r)
   for (const name of files(dir).filter((n) => n.endsWith('.mp4') && local)) {
     const title = name.includes('film')
       ? 'Full film'
       : name.includes('doorway')
         ? 'Doorway'
         : 'Looking down'
-    manifest.movies.push({ r, title, file: copy(dir + '/' + name, 'r' + r + '-' + name) })
+    manifest.movies.push({ r, title, file: copy(join(dir, name), 'r' + r + '-' + name) })
   }
 }
 // The earlier R20 film predates the scored stills. Keep its frames separate.
@@ -131,10 +135,10 @@ for (const [dir, group] of [
   ['auditions_local/', 'Local takes'],
   ['cc0_library/', 'Field recordings'],
 ]) {
-  const folder = 'audio/' + dir
+  const folder = dir ? join(audioRoot, dir) : audioRoot
   const paths = files(folder).flatMap((n) =>
     group === 'ElevenLabs' && !n.includes('.') && n !== 'raw'
-      ? files(folder + n).map((child) => n + '/' + child)
+      ? files(join(folder, n)).map((child) => n + '/' + child)
       : [n],
   )
   for (const name of paths.filter(
@@ -147,12 +151,13 @@ for (const [dir, group] of [
       group,
       title,
       approved: name === approved,
-      file: copy(folder + name, (dir + name).replaceAll('/', '-')),
+      file: copy(join(folder, name), (dir + name).replaceAll('/', '-')),
     })
   }
 }
-if (present('audio/' + approved)) {
-  const wav = readFileSync('audio/' + approved)
+const approvedPath = join(audioRoot, approved)
+if (local && present(approvedPath)) {
+  const wav = readFileSync(approvedPath)
   const start = wav.indexOf('data') + 8
   // The mix is 24-bit stereo PCM. Sample peak levels across the minute.
   const block = Math.floor((wav.length - start) / 6 / 80)
