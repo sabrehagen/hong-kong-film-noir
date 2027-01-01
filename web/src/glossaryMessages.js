@@ -3097,6 +3097,14 @@ export const glossaryMessages = [
         text: "parked wet car/scooter reflecting neon",
         terms: { "Motor scooter": "scooter" },
       },
+      {
+        text: "warm amber floor/table lamp, coffee table with mug/books/remote, textured rug",
+        terms: { "Coffee table": "coffee table" },
+      },
+      {
+        text: "fire escapes, AC condenser units, overhead power lines, steam drifting into a misty dark blue-violet night sky",
+        terms: { "AC condenser": "AC condenser units" },
+      },
     ],
   },
   {
@@ -3338,6 +3346,10 @@ export const glossaryMessages = [
         text: "Aluminum mullions | 30–55 mm wide, 40–75 mm deep",
         terms: { "Aluminium": "Aluminum" },
       },
+      {
+        text: "Use individual instanced cartons with 12–20 package designs, uneven facing directions and empty spaces.",
+        terms: { "Carton": "cartons" },
+      },
     ],
   },
   {
@@ -3349,6 +3361,10 @@ export const glossaryMessages = [
       {
         text: "Distinct per-block slight height settlement variation […] + crisp beveled chamfer edges + gritty concrete surface pitting",
         terms: { "Settlement": "settlement", "Chamfer": "chamfer", "Concrete": "concrete" },
+      },
+      {
+        text: "Each tile has a 6×6 grid of real 3D raised truncated-cone/flattened-dome tactile blisters",
+        terms: { "Warning dome": "flattened-dome tactile blisters" },
       },
     ],
   },
@@ -3974,6 +3990,10 @@ export const glossaryMessages = [
         text: "raindrop beading on wet crimson paint & transparent glass, road spatter on lower rockers!",
         terms: { "Spatter": "road spatter" },
       },
+      {
+        text: "draped crochet lace antimacassar & soft terracotta pillow",
+        terms: { "Lace": "lace" },
+      },
     ],
   },
   {
@@ -4005,6 +4025,10 @@ export const glossaryMessages = [
       {
         text: "knee breaks, cargo-pocket flap seams, and fabric stacking creases above the boot collars",
         terms: { "Trouser break": null },
+      },
+      {
+        text: "real wood-pore bump, subtle scratches, smudges, worn matte arrises",
+        terms: { "Wood pore": "wood-pore" },
       },
     ],
   },
@@ -4288,6 +4312,10 @@ export const glossaryMessages = [
       {
         text: "Rotate the curb diagonal approximately 10–13° clockwise in screen space.",
         terms: { "Screen space": "screen space" },
+      },
+      {
+        text: "The oversized, defocused wooden jamb occupies approximately one-quarter of the frame.",
+        terms: { "Defocus": "defocused" },
       },
     ],
   },
@@ -4612,6 +4640,10 @@ export const glossaryMessages = [
       {
         text: "wet black nylon umbrellas tilted naturally at varied angles",
         terms: { "Nylon": "nylon" },
+      },
+      {
+        text: "multi-lobe displaced metaball/cloud envelopes with 3D procedural Noise density",
+        terms: { "Metaball": "metaball" },
       },
     ],
   },
@@ -5201,6 +5233,10 @@ export const glossaryMessages = [
         text: "metallic wet fairing, round headlight, chrome handlebars & circular mirrors, dark wet quilted seat, front & rear wheels, kickstand",
         terms: { "Fairing": "fairing", "Kickstand": "kickstand" },
       },
+      {
+        text: "heavy weathered steel sidewalk bollards along near curb",
+        terms: { "Bollard": "bollards" },
+      },
     ],
   },
   {
@@ -5471,6 +5507,14 @@ export const glossaryMessages = [
         text: "subdivided smooth organic haircut with parted front bangs/sideburns",
         terms: { "Fringe": "front bangs", "Sideburns": "sideburns" },
       },
+      {
+        text: "gentle brow ridge, sculpted nose bridge, cheekbones, tapered jaw/chin",
+        terms: { "Brow ridge": "brow ridge", "Cheekbone": "cheekbones", "Nose bridge": "nose bridge" },
+      },
+      {
+        text: "subtle eye sockets, dark eyebrows, soft lip/cheek shading",
+        terms: { "Eye socket": "eye sockets" },
+      },
     ],
   },
   {
@@ -5569,6 +5613,162 @@ export const glossaryMessages = [
       {
         text: "fixed single-sided standing-water TIR […] on Backfacing […] that trapped light on bricks",
         terms: { "Back face": "Backfacing" },
+      },
+    ],
+  },
+  {
+    source: "Chair cover and lattice",
+    position: 0,
+    date: "2027-01-01",
+    role: "brief",
+    excerpts: [
+      {
+        text: "the dining nook wooden lattice fretwork screen and dining chair bentwood hoops",
+        terms: { "Hoop back": "dining chair bentwood hoops" },
+      },
+    ],
+  },
+  {
+    source: "Chair cover and lattice",
+    position: 139,
+    date: "2027-01-01",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "The thick piping cord that made the edge look rigid is now a fine thread with small picot loops. The scalloped hem is kept.",
+        terms: { "Chain stitch": null },
+      },
+    ],
+  },
+  {
+    source: "Stall and rain studies",
+    position: 214,
+    date: "2027-01-01",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "The strap groove is deeper (15 → 21.5 mm), with swags under the pack.",
+        terms: { "Swag": "swags" },
+      },
+      {
+        text: "shelves now hold mostly white, cream and pastel cartons of mixed sizes.",
+        terms: { "Shelf facing": null },
+      },
+      {
+        text: "The ridge pole is trimmed, and the bulb wires start below the cloth.",
+        terms: { "Ridge pole": "ridge pole" },
+      },
+      {
+        text: "darker eye sockets and mouth folds, stubble, and stronger pore and roughness contrast.",
+        terms: { "Nasolabial fold": null, "Stubble": "stubble" },
+      },
+      {
+        text: "streaks now match the 12 ms shutter (1/83 s), so they are 28% shorter (5–11 cm) and 16% wider.",
+        terms: { "Terminal velocity": null },
+      },
+    ],
+  },
+  {
+    source: "Road and room finishes",
+    position: 0,
+    date: "2027-01-01",
+    role: "brief",
+    excerpts: [
+      {
+        text: "the French-polished varnish flows glassy-smooth over the timber and pools long warm lamp highlights",
+        terms: { "French polishing": "French-polished" },
+      },
+      {
+        text: "keep rich wood grain in base Normal",
+        terms: { "Bookmatching": null },
+      },
+      {
+        text: "preserving the warm yellow stock & crisp red title",
+        terms: { "Paper stock": "yellow stock" },
+      },
+    ],
+  },
+  {
+    source: "Apartment props review",
+    position: 93,
+    date: "2026-12-26",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "A photographed, worn Chinese paperback with individual page blocks.",
+        terms: { "Paperback": "paperback", "Book block": "page blocks" },
+      },
+    ],
+  },
+  {
+    source: "Paperbacks and furniture",
+    position: 199,
+    date: "2026-12-28",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "The paperback has a creased spine, fanned pages and a dog-ear.",
+        terms: { "Dog-ear": "dog-ear" },
+      },
+    ],
+  },
+  {
+    source: "Pawnshop lighting and steelwork",
+    position: 152,
+    date: "2027-01-01",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "there are three behind the coin and gourd, plus two hanger rods and a strut.",
+        terms: { "Hanger rod": "hanger rods" },
+      },
+    ],
+  },
+  {
+    source: "Paving and mirrors",
+    position: 169,
+    date: "2027-01-01",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "the head is now a rounded hood 86 mm deep (was 66 mm), with a bright bezel and convex glass.",
+        terms: { "Convex mirror": "convex glass" },
+      },
+    ],
+  },
+  {
+    source: "Puddle reflections",
+    position: 0,
+    date: "2026-12-24",
+    role: "brief",
+    excerpts: [
+      {
+        text: "at grazing street angles (Shots 01, 04, 05, 06), Fresnel smoothly rises to rich mirror reflections!",
+        terms: { "Grazing angle": "grazing street angles" },
+      },
+    ],
+  },
+  {
+    source: "Camera motion review",
+    position: 41,
+    date: "2026-12-29",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "The new moving-door check uses the current camera matrix for future projected points and only samples one side of the shutter.",
+        terms: { "Camera projection": "camera matrix" },
+      },
+    ],
+  },
+  {
+    source: "Scene reconstruction",
+    position: 4159,
+    date: "2026-12-27",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "The coin now reads as struck brass.",
+        terms: { "Coin striking": "struck brass" },
       },
     ],
   },

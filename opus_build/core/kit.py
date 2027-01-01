@@ -774,9 +774,9 @@ def stock(g, r, xa, xb, y, z, room, deep=.27):
             x += r.uniform(.002, .016)
 
 
-def shopfront(name, coll, Mw, w, h=2.75, depth=2.2, style="goods", seed=0, wall="win_warm", glazed=True, fill=1.0):
+def shopfront(name, coll, Mw, w, h=2.75, depth=2.2, style="goods", seed=0, wall="win_warm", glazed=True, fill=1.0, loads=stock):
     """Lit ground-floor unit: recessed interior, shelving stocked from the goods
-    atlas, steel-framed glazing. Local: opening spans x 0..w at y=0."""
+    atlas, steel-framed glazing. Local: opening spans x 0..w at y=0. `loads`: who fills its boards, for a shop with a trade of its own (arguments of stock)."""
     r = random.Random(seed)
     g = Geo()
     cw = M("plaster_white")
@@ -811,7 +811,7 @@ def shopfront(name, coll, Mw, w, h=2.75, depth=2.2, style="goods", seed=0, wall=
                     if r.random() < .7:
                         tx = xa + .05 + q * .16 + r.uniform(0, .05)
                         g.box((tx + .02, y0 - .034, z - .002), (.045, .004, .026), M("food_white"))
-                stock(g, s, xa + .018, xb - .018, y0 - .03, z + .0112, gap - .036)
+                loads(g, s, xa + .018, xb - .018, y0 - .03, z + .0112, gap - .036)
                 z += gap
         for k in range(int(w / 1.4)):                        # low gondolas behind the glass: a closed back, two open boards and a top, all of them loaded
             x0 = .15 + k * 1.4
@@ -821,7 +821,7 @@ def shopfront(name, coll, Mw, w, h=2.75, depth=2.2, style="goods", seed=0, wall=
             for z, room in ((.108, .24), (.375, .22), (.622, .22), (.8962, .26)):
                 if .3 < z < .8:
                     g.box((x0 + .55, .52, z - .009), (1.068, .24, .016), M("alu"))
-                stock(g, s, x0 + .03, x0 + 1.07, .405, z, room, .20)
+                loads(g, s, x0 + .03, x0 + 1.07, .405, z, room, .20)
     else:
         for k in range(int(w / 1.5)):                        # booths, framed prints, menu slips
             x = .75 + k * 1.5

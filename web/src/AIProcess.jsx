@@ -98,7 +98,7 @@ export default function AIProcess({ archive, find, enlarge, read, explore, sign 
 
   return (
     <article className="ai-process">
-      <small>Production log · 23–31 Dec 2026 · UTC</small>
+      <small>Production log · 23 Dec 2026 – 1 Jan 2027 · UTC</small>
       <h1>AI Process</h1>
       <div className="process-intro">
         <p>
@@ -321,6 +321,9 @@ export default function AIProcess({ archive, find, enlarge, read, explore, sign 
           ['Close-ups', extra(8, 'Surface details at 1:1'), 'Open at original size to inspect the surfaces.'],
           ['Round 08', frame(8, 2), 'Look at the colour inside the red neon strokes.'],
           ['Gold', gold[2], 'The target kept more crimson in the lettering.'],
+          ['Hide a layer', archive.studies.ribbons.find((s) => s.full.endsWith('lane-clear.webp')), 'Round 27 trial. Asphalt hidden on the left, water hidden on the right.'],
+          ['Street vote', frame(27, 4), 'All three voters preferred this street. The road beside the taxi came out too dark.'],
+          ['Four checks', archive.studies.balance.at(-1), 'Round 26, Round 27 and the reference from left to right. Compare the road in the first row with the paving in the second.'],
         ]}
         enlarge={enlarge}
       >
@@ -335,6 +338,16 @@ export default function AIProcess({ archive, find, enlarge, read, explore, sign 
           from 9.64 to 8.78. Reviewers found washed-out red neon and lost detail in the dark
           hall. The same pictures had exposed a weakness in the review itself.
         </p>
+        <p>
+          In Round 27 the team traced a patch of yellow to the water above the asphalt.
+          Breaking up the reflection won the street vote. Both image checks still failed
+          the two views along the road and the view through the open door. The plans
+          allowed changes across every picture, so a count of zero changes outside the
+          plan told the team very little.
+        </p>
+        <button className="process-link" onClick={() => quest('balance')}>
+          Inspect the wet ground <ArrowUpRight size={15} />
+        </button>
         <button className="process-link" onClick={() => quest('review')}>
           See what the scores missed <ArrowUpRight size={15} />
         </button>
@@ -475,6 +488,8 @@ export default function AIProcess({ archive, find, enlarge, read, explore, sign 
           ['Round 25', frame(25, 3), 'The pillar is smoother. The trim around the roof stayed as it was.'],
           ['Roof trials', archive.studies.roof.find((s) => s.full.endsWith('flange-paint.webp')), 'Round 22, Round 25, a low lip, a narrow bead and the reference from left to right.'],
           ['Round 26', frame(26, 3), 'Follow the dark line over the doors. The silver post kept its shape.'],
+          ['Mirror trials', archive.studies.mirrors.find((s) => s.full.endsWith('mirror-rims.webp')), 'Chrome on the left and satin on the right. The team kept satin only along the ridge.'],
+          ['Round 27', frame(27, 3), 'The deeper wing mirror sits on the same foot. The roof lip and silver pillar are unchanged.'],
         ]}
         enlarge={enlarge}
       >
@@ -488,8 +503,17 @@ export default function AIProcess({ archive, find, enlarge, read, explore, sign 
         </p>
         <p>
           The filmmaker wanted Round 25 to finish, then raised the aim to a perfect ten.
-          That left the release test for this round at 9.50 on both scores.
+          The release test stayed at 9.50 on both scores. Round 27 tried a similar
+          comparison on the wing mirror. A satin rim looked like white plastic, so
+          the team kept just a hairline of it. That was a workshop decision.
         </p>
+        <p>
+          The three judges gave the pictures 9.425 and the build 9.683. Two voted
+          to release. The team kept the work and held the film.
+        </p>
+        <button className="process-link" onClick={() => quest('mirrors')}>
+          Look along the mirror rim <ArrowUpRight size={15} />
+        </button>
         <button className="process-link" onClick={() => quest('silver')}>
           Follow the silver paint tests <ArrowUpRight size={15} />
         </button>

@@ -59,7 +59,7 @@ SIGNS = {
         row("KAM WAH CAFE", "latin", 0.27, 0, -0.52, DG, 0.075)]),
     "wingon_v": sign(0.95, 2.95, IV, [row("永安藥房", "kai", 0.47, 0, 0.27, R, 0.545, True)], cross=(0, -1.09, 0.42)),      # Gold's margin: the dot of 永 a hand clear of the top rail and its soot, or it reads 水
     "ice_l": sign(1.75, 1.00, IV, [row("冰室", "kai", 0.66, 0, 0, NV, 0.80)]),
-    "bank_v": sign(1.10, 2.10, "ivory_cool", [row("銀行", "kai", 0.72, 0, 0, DG, 0.86, True)]),
+    "bank_v": sign(1.10, 2.10, "ivory_cool", [row("銀行", "kai", 0.72, 0, -0.055, DG, 0.86, True)]),      # Gold's margin: a clean hand of lit acrylic between the lamp bar (modules/canopy.py STRIPS) and the roof of 銀
     "mingwah_l": sign(2.6, 0.95, IVW, [row("明華賓館", "kai", 0.52, 0, 0, R, 0.60)]),
     "clock_l": sign(2.9, 0.92, "board_green", [row("鐘錶", "kai", 0.60, -0.42, 0, GD, 0.86)], clock=(1.02, 0, 0.34)),
     "wingon05": sign(3.5, 1.55, IVW, [

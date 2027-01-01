@@ -196,22 +196,91 @@ def indoors(g, x, y, h, shirt="shirt_driver", seated=False, who=0, k=1.0, look=(
     g.M = keep
 
 
-def carton(g, x, y, z, w, d, h, turn, u, v):
-    """A printed packet standing at x, y, z: its front and both its sides carry the picture at u, v of the atlas, the rest is white card."""
-    m = T(x, y, z) @ Rz(turn); gd = M("goods_lit")
-    for face, l in ((m, w), (m @ Rz(90), d), (m @ Rz(-90), d)):
-        o = -(d if l == w else w) / 2 - .0006
-        g.quad((-l / 2, o, 0), (l / 2, o, 0), (l / 2, o, h), (-l / 2, o, h), gd, ((u, v), (u + 1 / 16, v), (u + 1 / 16, v + 1 / 8), (u, v + 1 / 8)), M=face)
-    g.box((0, 0, h / 2), (w, d, h), M("plaster_white"), m)
+# what a Hong Kong dispensary sells comes in white card. Cells of the goods sheet (column, row from the top) by how they read across the road: white and cream with a little print, a pale or a middling ground, and the few deep ones
+CARDS = dict(white=((7, 1), (9, 1), (7, 2), (11, 2), (15, 2), (2, 3), (7, 3), (12, 3), (1, 4), (14, 4), (2, 5), (9, 6), (12, 6), (7, 7), (8, 7), (12, 7), (14, 0)), band=((3, 1), (0, 3), (5, 3), (6, 3), (10, 4), (11, 4), (1, 5), (3, 5), (8, 5), (6, 7)),
+             soft=((6, 2), (11, 1), (1, 0), (2, 0), (0, 1), (3, 3), (7, 4), (9, 4), (12, 4), (7, 6)), deep=((8, 0), (10, 1), (9, 2), (11, 3), (5, 6), (0, 5), (8, 1), (10, 5), (15, 7), (8, 6)))
+
+
+def brand(r):
+    """One maker's packet: where its picture lies on the sheet (u, v of the lower left corner). Six in ten are white, one in ten deep. The whole number in u is the tint of the card (core/mats.py goods_med: 1 green, 2 blue, 3 rose, 4 straw, all pale);
+    the sheet repeats, so to any other material it is the same picture."""
+    k = r.choices(("white", "band", "soft", "deep"), (.50, .22, .17, .11))[0]
+    i, j = r.choice(CARDS[k])
+    return i / 16 + (r.choices((0, 1, 2, 3, 4), (.46, .19, .16, .07, .12))[0] if k in ("white", "band") else 0), 1 - (j + 1) / 8
+
+
+def card():
+    """The stock of this shop is seen by cold tubes and has not been there for forty years: a sheet of its own if the library has one, else everybody's."""
+    try:
+        return M("goods_med")
+    except KeyError:
+        return M("goods_lit")
+
+
+def carton(g, x, y, z, w, d, h, turn, u, v, flat=False):
+    """A printed packet standing at x, y, z: its front carries the picture at u, v of the atlas, its ends and its lid the plain card beside the print. `flat`: it lies on its side, and so does its lettering."""
+    e = .0012; at = lambda a, b: (u + e + a * (1 / 16 - 2 * e), v + e + b * (1 / 8 - 2 * e))
+    front = [at(0, 1), at(0, 0), at(1, 0), at(1, 1)] if flat else [at(0, 0), at(1, 0), at(1, 1), at(0, 1)]
+    end, lid = [at(.70, .30), at(.92, .30), at(.92, .70), at(.70, .70)], [at(.30, .88), at(.70, .88), at(.70, .94), at(.30, .94)]
+    a, b = w / 2, d / 2
+    P = [(-a, -b, 0), (a, -b, 0), (a, b, 0), (-a, b, 0), (-a, -b, h), (a, -b, h), (a, b, h), (-a, b, h)]
+    g.add(P, [(0, 1, 5, 4), (1, 2, 6, 5), (3, 0, 4, 7), (4, 5, 6, 7), (2, 3, 7, 6)], card(), [front, end, end, lid, end], M=T(x, y, z) @ Rz(turn))
+
+
+def medicines(g, r, xa, xb, y, z, room, deep=.27):
+    """Loads one board of the dispensary (arguments of core/kit.py stock, which fills every other shop). Nothing here stands like a book: boxes as wide as they are high or wider, a brand in two to five facings and often two or three courses,
+    each block to a height of its own; between them flat packets in a pile, a row of little ones with something looking over them from behind, white tubs, and the gap where a thing has just been sold."""
+    x = xa + r.uniform(0, .015)
+    while xb - x > .050:
+        kind, left = r.random(), xb - x
+        if kind < .045:
+            x += r.uniform(.03, .07); continue
+        u, v = brand(r)
+        if kind < .19:                                        # a pile of flat packets
+            w, h, d, n = min(left, r.uniform(.11, .20)), r.uniform(.022, .048), r.uniform(.09, .15), r.randrange(2, 7); yy = y + d / 2 + r.choice((-.006, .010, .040))
+            for i in range(n):
+                if (i + 1) * (h + .0008) > room:
+                    break
+                c = (u, v) if r.random() < .75 else brand(r)
+                carton(g, x + w / 2 + r.uniform(-.004, .004), yy + r.uniform(-.006, .010), z + i * (h + .0008), (w - .008) * (1 if c == (u, v) else r.uniform(.78, .97)), d, h, r.uniform(-5, 5), *c, flat=r.random() < .4)
+            x += w + r.uniform(.003, .014)
+        elif kind < .30 and left > .12:                       # tubs: white plastic, a label round each, a coloured lid
+            a, h, n = r.uniform(.024, .038), min(room - .01, r.uniform(.07, .14)), r.choice((2, 3, 3, 4)); lab, cap = M(r.choice(("jade_glass", "food_white", "enamel_cream", "enamel_cream"))), M(r.choice(("food_white", "food_white", "taxi_red", "stainless")))
+            for i in range(n):
+                if x + 2 * a > xb:
+                    break
+                o = T(x + a, y + .045 + r.uniform(-.008, .012), z)
+                g.lathe([(.0001, 0), (a, .002), (a, h * .74), (a * .90, h * .80)], M("food_white"), 16, o); g.lathe([(a + .0008, h * .16), (a + .0008, h * .58)], lab, 16, o); g.lathe([(a * .96, h * .79), (a * .96, h * .98), (.0001, h)], cap, 16, o)
+                x += 2 * a + r.uniform(.002, .008)
+            x += r.uniform(.002, .012)
+        elif kind < .40:                                      # a display carton askew, its corner out over the edge
+            t = r.choice((-1, 1)) * r.uniform(9, 22); w, d, h = r.uniform(.11, .18), r.uniform(.06, .10), min(room, r.uniform(.10, .22)); c_, s_ = math.cos(math.radians(t)), abs(math.sin(math.radians(t)))
+            e = w * c_ + d * s_; k = min(1, left / e); w, d, e = w * k, d * k, e * k
+            carton(g, x + e / 2, y + (w * s_ + d * c_) / 2 + r.uniform(-.016, .030), z, w, d, h, t, u, v); x += e + r.uniform(.002, .010)
+        else:                                                 # a block of one brand
+            h = min(room, r.choice((r.uniform(.045, .080), r.uniform(.080, .125), r.uniform(.080, .125), r.uniform(.13, .20)))); w = min(left, .19, h * r.uniform(.85, 1.9)); w = max(w, min(left, .055)); d = min(deep - .02, r.uniform(.05, .12))
+            n, up = r.choice((1, 2, 2, 3, 3, 4, 5)), max(1, min(int(room / (h + .001)), r.choice((1, 2, 2, 3) if h < .10 else (1, 1, 2)))); yy = y + d / 2 + min(deep - d, r.choice((-.010, .004, .018, .040, .070))); x0_ = x
+            for i in range(n):
+                if x + w > xb + .001:
+                    break
+                for j in range(up - (r.random() < .28 and up > 1)):
+                    carton(g, x + w / 2, yy + r.uniform(-.003, .008), z + j * (h + .0008), w, d, h, r.uniform(-2.5, 2.5), u, v)
+                x += w + r.uniform(.0012, .005)
+            over, wide = room - up * (h + .0008), x - x0_
+            if over > .09 and deep - d > .10 and wide > .08 and r.random() < .62:      # taller ones look over them from the back of the board
+                u2, v2 = brand(r); hh = min(room, up * h + r.uniform(.05, over)); q = x0_ + r.uniform(0, .02); w2 = r.uniform(.07, .14)
+                while q + w2 < x:
+                    carton(g, q + w2 / 2, y + deep - .035, z, w2, .055, hh, r.uniform(-3, 3), u2, v2); q += w2 + r.uniform(.002, .012)
+            x += r.uniform(.002, .014)
 
 
 def tin(g, r, x, y, z, a, h):
-    mt, lid = M(r.choice(("stainless", "enamel_cream", "taxi_red", "tarp_green", "gold_leaf"))), M(r.choice(("brass_aged", "stainless", "trim_black")))
+    mt, lid = M(r.choice(("stainless", "enamel_cream", "food_white", "food_white", "taxi_red", "tarp_green", "gold_leaf"))), M(r.choice(("brass_aged", "stainless", "trim_black")))
     g.lathe([(.0001, 0), (a, 0), (a, h * .82)], mt, 18, T(x, y, z)); g.lathe([(a, h * .82), (a + .0016, h * .82), (a + .0016, h * .97), (a - .002, h), (.0001, h)], lid, 18, T(x, y, z))
 
 
 def bottle(g, r, x, y, z, a, h):
-    mt, lid = M(r.choice(("teak_bent", "teak_bent", "bakelite", "jade_glass", "rosewood_red"))), M(r.choice(("trim_black", "brass_aged", "food_white", "taxi_red")))
+    mt, lid = M(r.choice(("teak_bent", "food_white", "food_white", "jade_glass", "enamel_cream", "rosewood_red"))), M(r.choice(("trim_black", "brass_aged", "food_white", "taxi_red")))
     g.lathe([(.0001, 0), (a, 0), (a, h * .60), (a * .86, h * .70), (a * .40, h * .78), (a * .36, h * .88)], mt, 16, T(x, y, z)); g.lathe([(a * .44, h * .87), (a * .44, h * .99), (.0001, h)], lid, 12, T(x, y, z))
     g.lathe([(a + .0008, h * .14), (a + .0008, h * .48)], M(r.choice(("food_white", "rice_paper", "enamel_cream"))), 16, T(x, y, z))
 
@@ -225,7 +294,7 @@ def display(g, r, xa, xb, y0, z, room, deep=.13, full=.80):
         if q > full:
             x += r.uniform(.04, .11); continue
         if q < .40 * full:                                    # a group of packets
-            w, h, u, v = r.uniform(.040, .085), min(room - .03, r.uniform(.075, .185)), r.randrange(16) / 16, r.randrange(8) / 8
+            w, h, (u, v) = r.uniform(.055, .115), min(room - .03, r.uniform(.060, .150)), brand(r)
             for _ in range(r.choice((1, 2, 2, 3))):
                 if x + w > xb:
                     break
@@ -235,7 +304,7 @@ def display(g, r, xa, xb, y0, z, room, deep=.13, full=.80):
                     carton(g, x + w / 2 + r.uniform(-.006, .006), y + .072, z, w, w * .5, h, r.uniform(-3, 3), u, v)
                 x += w + r.uniform(.003, .014)
         elif q < .56 * full:                                  # some laid flat, one on the other
-            w, h, u, v = r.uniform(.090, .140), r.uniform(.022, .036), r.randrange(16) / 16, r.randrange(8) / 8
+            w, h, (u, v) = r.uniform(.090, .140), r.uniform(.022, .036), brand(r)
             if x + w < xb:
                 for i in range(min(int((room - .04) / h), r.choice((2, 3, 4)))):
                     carton(g, x + w / 2 + r.uniform(-.006, .006), y + .030, z + i * (h + .0008), w, .078, h, r.uniform(-8, 8), u, v)
@@ -282,7 +351,7 @@ def stocked(g, front, seed):
                 j += 1
             if j - i < 5:
                 x += .010 * max(1, j - i); continue
-            gap = (j - i) * .010; kind = r.random(); y = y0 + r.uniform(.045, .130); u0, v0 = r.randrange(16) / 16, r.randrange(8) / 8
+            gap = (j - i) * .010; kind = r.random(); y = y0 + r.uniform(.045, .130); u0, v0 = brand(r)
             if kind < .40:
                 w = min(gap - .006, r.uniform(.045, .085)); h = min(room, r.uniform(.07, .19)); turn = r.choice((0, 0, r.uniform(-9, 9), r.uniform(16, 34), -r.uniform(16, 34)))
                 e = w * (abs(math.cos(math.radians(turn))) + .7 * abs(math.sin(math.radians(turn)))); w *= min(1, (gap - .004) / e); carton(g, x + e / 2, y + .02, z, w, w * .7, h, turn, u0, v0); x += e
@@ -296,10 +365,10 @@ def stocked(g, front, seed):
             i = int((x - xs[0]) / .010); w = r.uniform(.05, .11); j = min(len(xs), i + int(w / .010) + 1)
             back = min(deep(q, max(.03, tall[i:j].max() - .01)) for q in xs[i:j]) if j > i else 0
             if tall[i:j].max() < room - .07 and r.random() < .82:
-                u0, v0 = r.randrange(16) / 16, r.randrange(8) / 8; h = r.uniform(max(.10, tall[i:j].max() + .05), max(.12, room)); y = y0 + .235
+                u0, v0 = brand(r); h = r.uniform(max(.10, tall[i:j].max() + .05), max(.12, room)); y = y0 + .235
                 if r.random() < .62 or h > .27:
                     if h > .24 and r.random() < .6:           # two on top of each other
-                        k = r.uniform(.42, .58); carton(g, x + w / 2, y, z, w, .060, h * k, r.uniform(-4, 4), u0, v0); u0, v0 = r.randrange(16) / 16, r.randrange(8) / 8; carton(g, x + w / 2 + r.uniform(-.008, .008), y, z + h * k + .0008, w * r.uniform(.8, 1), .056, h * (1 - k), r.uniform(-7, 7), u0, v0); n += 1
+                        k = r.uniform(.42, .58); carton(g, x + w / 2, y, z, w, .060, h * k, r.uniform(-4, 4), u0, v0); u0, v0 = brand(r); carton(g, x + w / 2 + r.uniform(-.008, .008), y, z + h * k + .0008, w * r.uniform(.8, 1), .056, h * (1 - k), r.uniform(-7, 7), u0, v0); n += 1
                     else:
                         carton(g, x + w / 2, y, z, w, .060, min(h, .28), r.uniform(-5, 5), u0, v0)
                 else:
@@ -312,7 +381,7 @@ def stocked(g, front, seed):
 def pharmacy(coll, parts):
     x0, x1 = 1.55, 7.9
     r_ = random.Random(77)
-    shopfront("PHARM_front", coll, T(x0, Y + .02, 0), x1 - x0, 2.62, 2.4, "goods", 7)
+    shopfront("PHARM_front", coll, T(x0, Y + .02, 0), x1 - x0, 2.62, 2.4, "goods", 7, loads=medicines)
     import bpy
     g = Geo(); print("[farside] Wing On:", stocked(g, bpy.data.objects["PHARM_front"], 408), "more on the shelves"); g.obj("PHARM_stock", coll)
     g = Geo()
@@ -355,7 +424,7 @@ def pharmacy(coll, parts):
         g.box((0, -.060 + .050 * i, .022 + .028 * i), (.48, .050, .044 + .056 * i), M("taxi_red"), m)
         for q in range(7):
             if c_.random() < .84:
-                u, v = c_.randrange(16) / 16, c_.randrange(8) / 8; p = m @ T(-.205 + .068 * q + c_.uniform(-.004, .004), -.062 + .050 * i, .0445 + .056 * i); g_ = g.M.copy(); g.M = g_ @ p; carton(g, 0, 0, 0, .046, .026, c_.uniform(.055, .078), c_.uniform(-9, 9), u, v); g.M = g_
+                u, v = brand(c_); p = m @ T(-.205 + .068 * q + c_.uniform(-.004, .004), -.062 + .050 * i, .0445 + .056 * i); g_ = g.M.copy(); g.M = g_ @ p; carton(g, 0, 0, 0, .046, .026, c_.uniform(.055, .078), c_.uniform(-9, 9), u, v); g.M = g_
     g.cyl((5.2, Y + 1.0, 1.03), (5.2, Y + 1.0, 1.42), .012, M("brass"), 8); g.lathe([(.11, 1.40), (.06, 1.50), (.02, 1.52)], M("tarp_green"), 18, T(5.2, Y + 1.0, 0))      # green-shaded counter lamp, warm underneath
     indoors(g, 4.62, Y + 1.62, -92, "coat_white", who=0, look=(14, -8, 3)); indoors(g, 6.45, Y + 1.60, -60, "coat_white", who=1, k=.95, look=(4, 16, -2))      # white coats, long washed
     g.box((7.35, Y + .75, .85), (.34, .40, 1.7), M("steel_case"), bev=.03); g.lathe([(.0001, 0), (.16, 0), (.17, .02), (.16, .035)], M("dial"), 24, T(7.35, Y + .54, 1.50) @ Rx(90))

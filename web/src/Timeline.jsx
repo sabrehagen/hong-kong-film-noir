@@ -80,7 +80,11 @@ export default function Timeline({ active, onChange, find, read, compare, enlarg
   useLayoutEffect(() => {
     const rail = chart.current
     const entries = list.current.children
+    let width = rail.clientWidth
     function trackScroll() {
+      // A width change reflows the preceding entries. The old scroll offset
+      // can now belong to a different round. Let the resize observer realign it.
+      if (rail.clientWidth !== width) return
       const edge = rail.getBoundingClientRect().bottom
       const line = edge + Math.min(150, Math.max(0, window.innerHeight - edge) / 3)
       let current = 0
@@ -99,6 +103,11 @@ export default function Timeline({ active, onChange, find, read, compare, enlarg
     measure()
     const observer = new ResizeObserver(() => {
       measure()
+      if (rail.clientWidth !== width) {
+        width = rail.clientWidth
+        const selected = Array.from(entries).findIndex((row) => row.hasAttribute('aria-current'))
+        if (selected > 0) return jump(selected)
+      }
       trackScroll()
     })
     observer.observe(rail)

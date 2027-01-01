@@ -23,7 +23,7 @@ LIGHTS = [
     # far side shopfronts
     ("cafe_in", "AREA", (-7.0, 15.0, 2.7), (-7.0, 14.35, 0), 285, TUNG, (4.2, .7), dict(spread=124)),
     ("siumei_in", "AREA", (-3.72, 13.70, 2.50), (-3.72, 14.10, 1.85), 45, (1, .58, .24), (1.25, .14), dict(spread=130)),
-    ("pharm_in", "AREA", (4.72, 14.55, 2.40), (4.72, 15.2, .8), 95, (1, .91, .77), (6.2, .8), dict(spread=165)),      # leans well in to the lower shelf fronts (y 15.9): tipped towards the pavement, not a ray of it ever reached them, and what it is given goes to the boxes instead of the street
+    ("pharm_in", "AREA", (4.72, 14.55, 2.40), (4.72, 15.2, .8), 95, (.91, .97, 1), (6.2, .8), dict(spread=165)),      # fluorescent tubes, cool against all the amber round them; leans well in to the lower shelf fronts (y 15.9): tipped towards the pavement, not a ray of it ever reached them, and what it is given goes to the boxes instead of the street
     ("dragon_in", "AREA", (11.6, 14.8, 2.7), (11.6, 14.1, 0), 420, (1, .78, .58), (6.0, .8), dict(spread=96)),
     ("shops_far", "AREA", (22, 14.4, 2.7), (22, 13.7, 0), 460, (1, .82, .58), (9.0, .7), dict(spread=96)),
     ("alley_a", "SPOT", (-1.7, 18.6, 3.5), (-1.35, 16.1, 0), 420, TUNG, .45, dict(cone=92, blend=.55, fog=False)),      # hooded: it lies on the wet ground at the mouth of the alley and on the feet of its walls, and none of it reaches the cabs in the street
@@ -62,9 +62,9 @@ LIGHTS = [
     ("lamp_window", "POINT", H(1.90, .56, 1.34), None, 135, (1, .56, .215), .06, {}),
     ("lamp_chair", "POINT", H(3.88, .52, 1.04), None, 30, (1, .56, .215), .06, {}),
     ("living_bowl", "POINT", H(3.25, 1.95, 2.40), None, 110, (1, .60, .25), .10, {}),
-    ("nook_pendant", "POINT", H(6.57, 3.08, 1.585), None, 11, (1, .56, .215), .035, dict(glass="INT_nook_bulb")),      # the bulb inside its fluted amber globe: unshadowed & diffuse-invisible so direct/MIS light washes cleanly without noise or blowout
+    ("nook_pendant", "POINT", H(6.57, 3.08, 1.585), None, 8.8, (1, .56, .215), .035, dict(glass="INT_nook_bulb")),      # the bulb inside its fluted amber globe: unshadowed & diffuse-invisible so direct/MIS light washes cleanly without noise or blowout
     ("nook_spot", "SPOT", H(6.57, 3.08, 1.37), H(6.57, 3.08, 0), 12, (1, .56, .215), .035, dict(cone=125, blend=1.0)),      # and what falls out of the open mouth of the globe, straight down on the table: a hand below the bulb, over the blossom
-    ("nook_picture", "AREA", H(7.205, 3.315, 1.672), H(6.20, 3.06, 1.02), 1.85, (1, .60, .26), (.05, .34), dict(spread=118)),      # the brass lamp over the painting: a rim on the blossom, the chair backs and the table
+    ("nook_picture", "AREA", H(7.205, 3.315, 1.672), H(6.20, 3.06, 1.02), 1.50, (1, .60, .26), (.05, .34), dict(spread=118)),      # the brass lamp over the painting: a rim on the blossom, the chair backs and the table
     # traffic
     ("kf_beam_l", "SPOT", (2.42, .55, .76), (6.3, .74, -.05), 185, (1, .73, .40), .07, dict(cone=66, blend=.90, parent="TAXI_KF3627")),
     ("kf_beam_r", "SPOT", (2.42, -.55, .76), (6.5, -.92, -.04), 185, (1, .73, .40), .07, dict(cone=66, blend=.90, parent="TAXI_KF3627")),

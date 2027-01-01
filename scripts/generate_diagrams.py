@@ -80,16 +80,17 @@ LATE = [("R8", 7.73, 8.78), ("R9", 7.93, 8.97), ("R10", 8.08, 9.18), ("R11", 8.1
         ("R12", 8.23, 9.31), ("R13", 8.37, 9.39), ("R14", 8.54, 9.42), ("R16", 8.83, 9.49),
         ("R17", 8.94, 9.55), ("R18", 9.00, 9.47), ("R19", 9.04, 9.57), ("R20", 9.10, 9.60),
         ("R21", 9.10, 9.59), ("R22", 9.16, 9.66), ("R23", 9.24, 9.66),
-        ("R24", 9.30, 9.62), ("R25", 9.35, 9.68), ("R26", 9.39, 9.71)]
+        ("R24", 9.30, 9.62), ("R25", 9.35, 9.68), ("R26", 9.39, 9.71),
+        ("R27", 9.42, 9.68)]
 GATE = 9.50
 
 
 def scores(theme):
     f = Fig(theme, 446, "Judge scores by round",
             "Mean of the judge panel, out of 10. A round can only be released when both lines reach 9.50.",
-            "Line chart of visual and technical judge scores for rounds R0 to R26. Scores rose to 8.78 visual and 9.64 "
+            "Line chart of visual and technical judge scores for rounds R0 to R27. Scores rose to 8.78 visual and 9.64 "
             "technical by R8, fell to 7.73 and 8.78 when the same build was re-scored by stricter judges, and reached "
-            "9.39 visual and 9.71 technical, both new highs for the stricter panel, by R26. The release gate is 9.50 on both.")
+            "9.42 visual, a new high for the stricter panel, and 9.68 technical by R27. The release gate is 9.50 on both.")
     t = f.t
     left, right, top, bottom = 44, 744, 126, 386
     rounds = EARLY + LATE
@@ -125,7 +126,7 @@ def scores(theme):
         for i, r in enumerate(rounds):
             f.dot(x(i), y(r[key + 1]), 4, color, t["surface"])
     last = len(rounds) - 1
-    f.text(right + 10, y(rounds[last][1]) + 10, f"Visual {rounds[last][1]:.2f}", 12.5, weight=600)
+    f.text(right + 10, y(rounds[last][1]) + 14, f"Visual {rounds[last][1]:.2f}", 12.5, weight=600)
     f.text(right + 10, y(rounds[last][2]) - 4, f"Technical {rounds[last][2]:.2f}", 12.5, weight=600)
     peak, reset = len(EARLY) - 1, len(EARLY)
     for i, key, dy in ((peak, 0, -10), (peak, 1, -10), (reset, 0, 20), (reset, 1, 20)):
@@ -217,7 +218,7 @@ def judge_loop(theme):
              ("Builder", ("Claude Opus 5.6", "edits the Python")),
              ("Automated checks", ("101 scene checks,", "24 gates, 0 flown,", "8/8 executable locks")),
              ("Three blind judges", ("Astra, Opus, Neon", "all XHigh · 10 locks", "A/B + cross-review")),
-             ("Release gate", ("Visual and technical", "both at least 9.50", "R26: 9.39 / 9.71")))
+             ("Release gate", ("Visual and technical", "both at least 9.50", "R27: 9.42 / 9.68")))
     bw, bh, by, gap = 152, 92, 112, 18
     cx = [24 + i * (bw + gap) + bw / 2 for i in range(5)]
     for i, (title, lines) in enumerate(boxes):

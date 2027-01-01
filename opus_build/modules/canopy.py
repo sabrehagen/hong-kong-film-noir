@@ -73,6 +73,7 @@ COIN_Y, HOLE, FIELD = -.34, .102, .362                       # cash coin on the 
 BAT_S, BAT_K, BAT_Y = .69, 1.15, .298                         # half its span, how much taller it stands than its outline is drawn (one looks up at it), height of its middle: claws a hand inside the rim, belly 44 mm clear of the boss
 WELL = ((.1370, .0220), (.1350, .0420), (.1290, .0640), (.1265, .0662), (.1170, .0668), (.1140, .0640), (.1010, .0420), (.0985, .0390))      # struck lip round the square hole, from its foot on the field to the edge of the shaft: half its width, height. A ridge with a bevel either way: whatever the lamp under the coin sends up, one of them throws it down into the lane
 WELL_Z = .006                                                 # floor of the shaft, a good 55 mm under the crest: from the kerb its upper cheek hides a quarter of it
+MOAT = .50                                                    # how deep the ground beside a struck stroke has to lie to have kept its black
 BONE_R, BONE_Z = .0092, .006                                  # glass of the finger bones, and how far its middle lies over that of the outline: clear of the enamel, low enough that the lip of the tray still keeps its red off the leaf
 BAT_Z, TRAY = .052, .039                                      # height of its glass over the coin, and of the blackened steel tray it burns in: the lip ends at the back of the tube, so most of its red goes out to the street and a good quarter of it (29 %, measured against no tray at all) lies on the gilt close by the wings
 
@@ -88,8 +89,10 @@ def struck(x, y):
             c = np.cumsum(np.pad(q, ((m + 1, m), (0, 0)), mode="edge"), 0)
             q = ((c[2 * m + 1:] - c[:-2 * m - 1]) / (2 * m + 1)).T
         return q
-    face = soft(a, max(1, round(.0022 / .74 * n)))
-    moat = np.clip(soft(a, max(1, round(.0080 / .74 * n))) * 2.2, 0, 1) * (1 - face)
+    face = np.clip(soft(a, 1) * 1.7 - .62, 0, 1)              # the stroke a hair leaner than it is drawn, so that the counters of 寶 (twenty strokes in a hand's breadth) stay open
+    crown = soft(a, max(1, round(.0040 / .74 * n)))           # and rounded over its back: a flat top is one mirror, and with the lamp under the coin in it 寶 was one glare
+    moat = np.clip(soft(a, max(1, round(.0070 / .74 * n))) * 2.6, 0, 1) * (1 - face)
+    face = face * (.62 + .38 * crown)
     i, j = np.clip((y - COIN_Y + .37) / .74 * n - .5, 0, n - 1.001), np.clip((x + .37) / .74 * n - .5, 0, n - 1.001)
     i0, j0 = i.astype(int), j.astype(int); u, v = i - i0, j - j0
     at = lambda q: (q[i0, j0] * (1 - v) + q[i0, j0 + 1] * v) * (1 - u) + (q[i0 + 1, j0] * (1 - v) + q[i0 + 1, j0 + 1] * v) * u
@@ -140,10 +143,13 @@ def coin():
     cy = COIN_Y
     g.lathe([(.3640, .0310), (.3760, .0265), (.3830, .0130), (.3835, -.0120)], M("bronze_dark"), 96, T(0, cy, 0))      # blackened bevel where boss and coin meet
     well(g, cy)
-    A, Q = np.meshgrid(np.linspace(-.37, .37, 129), np.linspace(cy - .37, cy + .37, 129), indexing="ij")      # the lettered field: 128 x 128 cells of the same gilt, 永興通寶 standing 10 mm out of it in a sunk ground
+    A, Q = np.meshgrid(np.linspace(-.37, .37, 289), np.linspace(cy - .37, cy + .37, 289), indexing="ij")      # the lettered field: cells of 2.6 mm of the same gilt, 永興通寶 standing 10 mm out of a ground sunk 6 mm round every stroke
     face, moat = struck(A, Q)
     ok = (np.maximum(np.abs(A), np.abs(Q - cy)) > HOLE) & (np.hypot(A, Q - cy) <= FIELD)
-    g.grid(np.stack([A, Q, boss(skin(A, Q), A, Q) + .0015 + .010 * face - .0035 * moat], -1), gl, mask=ok[:-1, :-1] & ok[1:, :-1] & ok[:-1, 1:] & ok[1:, 1:])
+    P, ok = np.stack([A, Q, boss(skin(A, Q), A, Q) + .0015 + .010 * face - .0060 * moat], -1), ok[:-1, :-1] & ok[1:, :-1] & ok[:-1, 1:] & ok[1:, 1:]
+    mid = lambda q: (q[:-1, :-1] + q[1:, :-1] + q[:-1, 1:] + q[1:, 1:]) / 4
+    sunk = (mid(moat) > MOAT) & (mid(face) < .30)             # what the punch sank has never been rubbed bright: blackened like the bevel round the boss, a dark edge to every stroke whichever way the lamp lies
+    g.grid(P, gl, mask=ok & ~sunk); g.grid(P, M("bronze_dark"), mask=ok & sunk)
     g.tube([(x, y, BAT_Z) for x, y in bt], .0108, M("neon_bat"), 10, closed=True)
     lip = [offset(bt, d) for d in (.0165, .0205)]             # the tray: a wall of blackened steel right round the glass, standing on the leaf. What burns inside it shows red, what lies outside stays gold
     g.grid(np.stack([np.column_stack([lip[i], np.full(len(bt), z)]) for i, z in ((0, -.012), (0, TRAY), (1, TRAY), (1, -.012))], 1), M("trim_black"), smooth=False, closed_u=True)
@@ -283,6 +289,21 @@ def wall_plate(g, side, x, z, w, bolt=.009):
         g.cyl((u, y, v), (u, y + o * (.010 + bolt), v), bolt, M("steel_rust"), 6)
 
 
+def across(g, z, yl, yr, d=.22, r=.014):
+    """A light lattice girder from cheek to cheek of the alley mouth, yl and yr deep on its left and right: behind every sign of the look-up, in front of nothing but the sky. Both ends run 40 mm into the masonry
+    of the corner pier, through a welded shoe and a bolted plate. Returns the point at t (0 left, 1 right) on its lower front chord."""
+    a, b = Vector((W.ALLEY[0], yl, z)), Vector((W.ALLEY[1], yr, z))
+    u, w = (b - a).normalized(), d + .07
+    truss(g, a - u * .04, b + u * .04, d, None, "steel_rust", r)
+    for p, o in ((a, 1), (b, -1)):
+        shoe(g, p + u * (o * .022), u, d, r)
+        g.box((p.x + o * .004, p.y, z), (.014, w, w), M("steel_rust"), bev=.003)
+        for i, j in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+            q = Vector((p.x, p.y + i * w * .41, z + j * w * .41))
+            g.cyl(q, q + Vector((o * .021, 0, 0)), .009, M("steel_rust"), 6)
+    return lambda t: a + (b - a) * t + Vector((0, -d / 2, -d / 2))
+
+
 def transformers(g, m, w, h, depth):
     """Seats for the two transformer cases on the blank back of a sign and ends for their leads (the cases and the leads are those of core/kit.py sign(), which stand 35 mm off the steel): a pair of channels from rail to rail behind each case,
     an ear with its bolt over and under it on either channel, and a gland box under the lower edge that takes the lead in. m: the sign's own frame; depth: of its case."""
@@ -378,7 +399,8 @@ def strip_lamp(coll, name, o, h, x, y, L=.60):
     return g.obj("LAMP_" + name, coll, o.matrix_world.copy())
 
 
-STRIPS = {"bank_v": (-.02, .865), "mingwah_l": (.03, .425)}      # x and y of the tube on its box, metres from the middle of the face
+TIES = ((12.35, 14.20, 14.20, .22), (9.30, 14.60, 14.20, .22), (7.76, 14.60, 14.20, .16))      # height, how deep in the alley its left and right ends stand, width of the girder
+STRIPS = {"bank_v": (-.02, .885), "mingwah_l": (.03, .425)}      # x and y of the tube on its box, metres from the middle of the face
 FACES = []                                                    # lettered faces the Shot 03 look-up has to read
 
 
@@ -471,6 +493,18 @@ def build(coll):
     g = Geo()
     for sx in (-.3, .3):
         g.cyl((p[0] + sx, p[1] + .1, p[2] - .6), (p[0] + sx, p[1] + .1, p[2] - 1.3), .012, M("steel_dark"), 6)
+    # what ties the two to the street: three girders across the alley mouth behind them, over the coin, where it meets the gourd, and behind the belly of the gourd. Their heights are the ones at which no steel
+    # crosses a lit window of the skyline at f906: found with the matrix of the scene camera, which its sway holds 9 px off W.project(). Two rods carry the frame of the coin from the top one, a strut stays the gourd to the bottom one
+    top, _, low = (across(g, *q) for q in TIES)
+    mc, mg = facing(p, -92), facing(q, GOURD["face"])
+    for x, t in ((-.66, .62), (.66, .93)):
+        a, b = mc @ Vector((x, .85 + .09, -.26)), top(t)
+        g.cyl(a, b, .009, M("steel_dark"), 6)
+        for e in (a, b):
+            g.box(tuple(e), (.050, .050, .030), M("steel_rust"), bev=.003)
+    a, b = mg @ Vector((0, .20, -.165)), low(.80)
+    g.cyl(a, b, .013, M("steel_rust"), 6)
+    g.box((0, .20, -.168), (.110, .110, .016), M("steel_rust"), mg, bev=.003); g.box(tuple(b), (.050, .050, .040), M("steel_rust"), bev=.003)
     # --- the big pawn sign strung across the alley: Shots 01 and 04. It hangs 8 m in, so the
     # Shot 03 look-up (which has its own coin and gourd) passes clean over it.
     px, py, pz, pk = -1.32, 22.0, 3.66, 1.42
@@ -512,6 +546,8 @@ def build(coll):
     # --- cross-street signs slung over the near lane; the kerb look-down catches them in the film
     g = Geo()
     truss(g, (-4.1, 8.40, 10.05), (4.9, 8.40, 10.05), .26, None, "steel_rust", .018)
+    for x in (-4.1, 4.9):                                    # it runs a hand past its outer hangers: both ends are closed like any other
+        shoe(g, (x, 8.40, 10.05), (1, 0, 0), .26, .018)
     for x in (-3.9, .35, 4.7):
         g.cyl((x, 8.40, 10.15), moor("far", x, 12.4), .012, M("steel_dark"), 6); truss(g, (x, 8.40, 10.05), moor("far", x, 10.05), .24, None, "steel_rust", .015)
     g.obj("GANTRY", coll)

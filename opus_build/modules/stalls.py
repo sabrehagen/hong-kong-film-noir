@@ -2,7 +2,7 @@
 rack, menu boards, vendors' shelves, foam boxes and crates."""
 import math, random
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Vector
 from core import world as W
 from core.geo import Geo, T, Rx, Ry, Rz, S, frame, inst
 from core.kit import Parts, place, sign
@@ -13,15 +13,28 @@ from modules.home import filament_bulb
 COLL = [None]
 
 
-def tarp(g, x0, x1, y0, y1, ze, zr, rise, mat="tarp_green", pair=.30, seed=0, drop=.17):
+def over_rails(P, rails, pitch=.95, air=.0035, soft=.0035):
+    """Canvas lies on what carries it. `P`: points of the sheet; `rails`: (from, to, radius) of every pole under it. Over a pole the sheet rides its crown with a hair of air; to either side it leaves it at a slope of `pitch` and is free again
+    where it hangs lower than that of its own accord. So a pole can stretch the sheet and never come through it, and a hand's breadth away the sag is what it was."""
+    for a, b, r in rails:
+        a, b = np.asarray(a, float), np.asarray(b, float); d = (b - a)[:2]; l = np.hypot(*d); t = ((P[..., :2] - a[:2]) @ d) / l ** 2
+        q = np.clip(t, 0, 1); off = np.hypot(*np.moveaxis(P[..., :2] - a[:2] - q[..., None] * d, -1, 0)); R = r + air
+        need = a[2] + (b - a)[2] * q + np.minimum(R + .0015, R * math.hypot(1, pitch) - pitch * off)
+        u = (need - P[..., 2]) / soft; P[..., 2] += soft * np.where(u > 30, u, np.log1p(np.exp(np.minimum(u, 30))))
+    return P
+
+
+def tarp(g, x0, x1, y0, y1, ze, zr, rise, mat="tarp_green", pair=.30, seed=0, drop=.17, rails=()):
     """Hipped tarp: open to +Y and both X ends, eave height ze, ridge height zr.
-    Stripes run eave to ridge and wrap the hips."""
+    Stripes run eave to ridge and wrap the hips. `rails`: the poles it lies on (over_rails)."""
     r = random.Random(seed)
     outer = [(x0, y0), (x0, y1), (x1, y1), (x1, y0)]
     inner = [(x0 + rise, y0), (x0 + rise * 1.05, y1 - rise * 1.05), (x1 - rise * 1.05, y1 - rise * 1.05), (x1 - rise, y0)]
     seg = [math.dist(outer[i], outer[i + 1]) for i in range(3)]
     L = sum(seg)
-    n, m = int(L / .035), 16
+    n = int(L / .035)
+    F_ = np.linspace(0, 1, 17) if not rails else np.unique(np.r_[np.linspace(0, .16, 15), np.linspace(.16, 1, 29)])      # where a pole runs just inside the hem the sheet is finer: it bends round it there
+    m = len(F_) - 1
     ph = r.uniform(0, 6)
     P, uv = [], []
     for i in range(n + 1):
@@ -34,12 +47,14 @@ def tarp(g, x0, x1, y0, y1, ze, zr, rise, mat="tarp_green", pair=.30, seed=0, dr
         q_ = [inner[k][q] + (inner[k + 1][q] - inner[k][q]) * t for q in (0, 1)]
         eave = ze - .050 * math.sin(math.pi * ((t * max(1, round(seg[k] / 1.0))) % 1)) - .012 * math.sin(s * 21 + ph)
         row, ur = [], []
-        for j in range(m + 1):
-            f = j / m
+        for f in F_:
+            f = float(f)
             z = eave + (zr - eave) * f - .115 * math.sin(math.pi * f) + .016 * math.sin(s * 13 + f * 5 + ph) * math.sin(math.pi * f)
             row.append((o[0] + (q_[0] - o[0]) * f, o[1] + (q_[1] - o[1]) * f, z)); ur.append((s / pair, f))
         P.append(row); uv.append(ur)
     P = np.array(P)
+    if rails:
+        P = over_rails(P, rails)
     g.grid(P, M(mat), uv=uv)
     V, uv = [], []                                            # scalloped, wind-ruffled valance
     for i in range(n + 1):
@@ -53,6 +68,19 @@ def tarp(g, x0, x1, y0, y1, ze, zr, rise, mat="tarp_green", pair=.30, seed=0, dr
     a, b, c, d = inner                                        # ridge panel to the wall
     g.quad((*a, zr), (*b, zr), (*c, zr), (*d, zr), M(mat), ((0, 0), (0, 1), (8, 1), (8, 0)))
     return P
+
+
+def canvas(P):
+    """A tarp as something to hang things from: its points as a tree of faces (core: tarp returns them)."""
+    from mathutils.bvhtree import BVHTree
+    n, m = P.shape[:2]
+    return BVHTree.FromPolygons(P.reshape(-1, 3).tolist(), [(i * m + j, (i + 1) * m + j, (i + 1) * m + j + 1, i * m + j + 1) for i in range(n - 1) for j in range(m - 1)])
+
+
+def ceiling(tree, x, y, top):
+    """Where a flex that hangs at x, y begins: `top`, or the underside of the canvas if that is lower. Nothing is hung from a point over the roof."""
+    h = [q[0].z for q in (tree.ray_cast(Vector((x + d, y, 1.9)), Vector((0, 0, 1))) for d in (-.004, .010, .015)) if q[0]]
+    return min([top] + [z - .004 for z in h])
 
 
 def pot(g, x, y, z, r, h, fill, seed, n=60, spread=1.0):
@@ -201,7 +229,7 @@ def bulb(g, x, y, z, top, mat="bulb"):
     filament_bulb(g, T(x, y, z) @ Rx(3.5 * q) @ Ry(2.5 * math.cos(29 * x + 7 * y)), mat)
 
 
-def cart(g, L=2.35, D=.68, H=.92, seed=0, posts=(-1, 1)):
+def cart(g, L=2.35, D=.68, H=.92, seed=0, posts=(-1, 1), head=2.28):
     """Stainless hawker cart on castors: folded worktop with a drip lip, drawers over doors in dished panels, an open
     tray underneath for the gas. Local: centred on x, counter y -D/2..D/2, customers on +Y side."""
     st, al, bk = M("stainless"), M("alu"), M("steel_dark")
@@ -222,7 +250,7 @@ def cart(g, L=2.35, D=.68, H=.92, seed=0, posts=(-1, 1)):
                 g.box((x, y + q, .105), (.040, .004, .10), bk)
             g.box((x, y, .155), (.07, .07, .008), bk)
             if sy < 0 and sx in posts:
-                g.cyl((sx * (L / 2 - .02), sy * (D / 2 - .02), H), (sx * (L / 2 - .02), sy * (D / 2 - .02), 2.28), .013, al, 8)
+                g.cyl((sx * (L / 2 - .02), sy * (D / 2 - .02), H), (sx * (L / 2 - .02), sy * (D / 2 - .02), head), .013, al, 8)
     g.box((0, 0, .185), (L - .06, D - .06, .016), al, bev=.003)
     n = max(2, round(L / .58))
     for i in range(n):                                        # drawer over door in every bay, both long sides
@@ -442,22 +470,24 @@ def near_stall(coll, parts):
     steamers(g, 4.62 - cx, 1.78 - cy, .925 + .012, .150, 3, False)      # dim sum at the far end, clear of the hawker
     g.obj("STALL_near_cart", coll)
     g = Geo()
-    tarp(g, cx - 1.26, cx + 1.75, W.WALL_N + .34, Y1, 2.32, 2.64, .92, "tarp_green", .30, 3, .13)
     al = M("alu")
-    for x in (cx - 1.22, cx + 1.70):
-        for y in (W.WALL_N + .40, Y1 - .06):                  # held off the wall: the lamp over the #408 plate hangs in the gap
-            if x < cx:
-                continue                                       # guyed to the wall and the kerb: counter and menu stay open
-            g.cyl((x, y, 0), (x, y, 2.30), .016, al, 8)
-        g.cyl((x, W.WALL_N + .40, 2.29), (x, Y1 - .06, 2.29), .014, al, 8)
-    g.cyl((cx - 1.22, Y1 - .06, 2.29), (cx + 1.70, Y1 - .06, 2.29), .014, al, 8); g.cyl((cx - .7, Y1 - 1.0, 2.60), (cx + .8, Y1 - 1.0, 2.60), .014, al, 8)
-    g.cyl((cx - 1.22, Y1 - .06, 2.29), (cx - .7, Y1 - 1.0, 2.60), .012, al, 8)
+    xa, xb, yb, yf, zp, rp = cx - 1.20, cx + 1.69, W.WALL_N + .40, Y1 - .065, 2.268, .014      # the frame: a hand's thickness inside the hem and under it, so that the canvas lies on it and hides it from the street
+    hip, top = (cx - .282, Y1 - .992, 2.606), (cx + .775, Y1 - .992, 2.606)      # the ridge pole, no longer than the flat of the roof over it
+    poles = [((xa, yb, zp), (xa, yf, zp), rp), ((xb, yb, zp), (xb, yf, zp), rp), ((xa, yf, zp), (xb, yf, zp), rp), (hip, top, .014), ((xa, yf, zp), hip, .012)]
+    roof = tarp(g, cx - 1.26, cx + 1.75, W.WALL_N + .34, Y1, 2.32, 2.64, .92, "tarp_green", .30, 3, .13, rails=poles)
+    for y in (yb, yf):                                        # two posts at the far end, held off the wall: the lamp over the #408 plate hangs in the gap. The near end is guyed to the wall and the kerb: counter and menu stay open
+        g.cyl((xb, y, 0), (xb, y, zp), .016, al, 8)
+    sheet = canvas(roof)
+    for a, b, r_ in poles:
+        g.cyl(a, b, r_, al, 10)
+    for x in (xa, xb):                                        # elbows at the two front corners: no pole ends in the open
+        g.lathe([(.0001, -.016), (.012, -.011), (.0155, 0), (.012, .011), (.0001, .016)], al, 12, T(x, yf, zp))
     g.obj("STALL_near_tarp", coll)
     g = Geo()                                                 # three bare filament bulbs along the open eave, two over the hob
     for x, y, z in ((1.97, 3.05, 2.12), (1.98, 2.74, 2.10), (2.02, 2.64, 2.12)):      # close under the eave, all of them left of the menu board from both cameras
-        bulb(g, x, y, z, 2.32, "bulb_eave")
+        bulb(g, x, y, z, ceiling(sheet, x, y, 2.32), "bulb_eave")
     for x, y, z in ((cx + .15, cy + .1, 1.98), (cx + .95, cy + .1, 1.96)):
-        bulb(g, x, y, z, 2.32)
+        bulb(g, x, y, z, ceiling(sheet, x, y, 2.32))
     bulb(g, -.28, 1.69, 4.88, 5.36)                           # naked bulb on the end of the balcony batten (L_kerb_bulb)
     for x, k in ((-3.0, 1.0), (-1.05, .8), (1.7, 1.0)):       # opal-bottomed fittings on a catenary across the pavement, above every frame line
         g.box((x, 4.05, 4.87), (.62, 1.9 * k, .07), M("enamel_cream"), bev=.010)
@@ -476,8 +506,12 @@ def near_stall(coll, parts):
     g = Geo()
     top_ = o.matrix_world @ Vector((0, .212 / .52, 0))
     ax_ = (o.matrix_world.to_3x3() @ Vector((1, 0, 0))).normalized()
-    for sx in (-.26, .26):                                    # hung from the ridge pole: one end on wire, twisted off at the eye, the other on a doubled length of red string
+    for sx in (-.26, .26):                                    # hung from eyelets in the canvas: one end on wire, twisted off at the eye, the other on a doubled length of red string
         a, b = top_ + ax_ * sx * .9, Vector((2.32, 2.13 + sx * .84, 2.44))
+        up = sheet.ray_cast(a, (b - a).normalized(), (b - a).length)
+        if up[0]:                                             # the same line as ever, but it ends where it is tied: under the roof, not over it
+            b = up[0] - (b - a).normalized() * .004
+            g.lathe([(.0045, -.0016), (.0100, -.0016), (.0105, 0), (.0100, .0016), (.0045, .0016), (.0045, -.0016)], al, 14, Matrix.Translation(b) @ up[1].to_track_quat("Z", "Y").to_matrix().to_4x4())
         a.z -= .010
         g.lathe([(.0075, -.002), (.0085, 0), (.0075, .002), (.0045, .002), (.0045, -.002), (.0075, -.002)], M("steel_rust"), 12, T(*a) @ Rx(90))
         if sx < 0:
@@ -518,13 +552,13 @@ def far_stall(coll, parts):
     g = Geo(); g.M = L
     cart(g, seed=9); pans(g, 30, -1)
     steamers(g, -.08, -.10, .925 + .185 + .055, .150, 3, False)
-    tarp(g, -1.95, 1.75, -.95, .92, 2.25, 2.50, .80, "tarp_green", .30, 8, .10)
+    sheet = canvas(tarp(g, -1.95, 1.75, -.95, .92, 2.25, 2.50, .80, "tarp_green", .30, 8, .10))
     for x in (-1.90, 1.70):
         for y in (-.9, .88):
             if x > 0 or y < 0:                                # queue corner is guyed, not posted
                 g.cyl((x, y, 0), (x, y, 2.2), .016, M("alu"), 8)
     for x, y, z in ((-1.2, .42, 2.0), (-.45, .50, 1.97), (.35, .45, 2.0), (1.15, .42, 1.96)):
-        bulb(g, x, y, z, 2.32)
+        bulb(g, x, y, z, ceiling(sheet, x, y, 2.32))
     g.obj("STALL_far", coll)
     me = parts.c["menu"]
     o = place(me, "SIGN_menu_far", coll, (cx - 1.30, cy - .72, 1.72), -88); o.matrix_world = o.matrix_world @ S(.86)
@@ -541,18 +575,18 @@ def far_stall(coll, parts):
 def chestnut(coll, parts):
     cx, cy = 11.6, 2.22
     g = Geo(); g.M = T(cx, cy, 0)
-    cart(g, 1.5, .62, .90, 14)
+    cart(g, 1.5, .62, .90, 14, head=2.10)
     g.lathe([(.0001, 0), (.26, .03), (.34, .14), (.35, .15), (.33, .14), (.25, .06)], M("steel_dark"), 28, T(-.35, .02, .92))
     r = random.Random(6)
     for i in range(120):
         a, q = r.uniform(0, 6.283), .29 * math.sqrt(r.random())
         g.lathe([(.0001, .016), (.016, .006), (.0001, -.012)], M("waffle" if i % 3 else "fishball"), 7, T(-.35 + q * math.cos(a), .02 + q * math.sin(a), 1.04 + .06 * (1 - (q / .3) ** 2)))
     pot(g, .30, .05, .92, .18, .08, "ball", 44, 50)
-    tarp(g, -1.05, 1.0, -.95, .85, 2.10, 2.45, .55, "tarp_green", .30, 15, .12)
+    sheet = canvas(tarp(g, -1.05, 1.0, -.95, .85, 2.10, 2.45, .55, "tarp_green", .30, 15, .12))
     for x in (-.98, .95):
-        g.cyl((x, .80, 0), (x, .80, 2.1), .014, M("alu"), 8)
+        g.cyl((x, .80, 0), (x, .80, 2.03), .014, M("alu"), 8)
     for x in (-.55, .1, .6):
-        bulb(g, x, .35, 1.92, 2.3)
+        bulb(g, x, .35, 1.92, ceiling(sheet, x, .35, 2.3))
     g.obj("STALL_chestnut", coll)
     o = place(parts.get("cn", lambda: sign("chestnut", .10, double=True).mesh("sign_chestnut", 35)), "SIGN_chestnut", coll, (cx - 1.02, cy + .92, 2.78), 180); o.matrix_world = o.matrix_world @ S(.95)
 
