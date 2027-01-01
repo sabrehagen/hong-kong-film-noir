@@ -9,7 +9,8 @@ import bpy
 import numpy as np
 from mathutils import Vector
 from core import world as W
-from core.geo import ARRIS, TIMBER, Geo, T, Rx, Ry, Rz, S, frame, relief
+from core import props
+from core.geo import ARRIS, TIMBER, Geo, T, Rx, Ry, Rz, S, frame, inst, relief
 from core.mats import M
 from core.props import prop
 from modules.home import HM, HZ, TIP
@@ -688,7 +689,7 @@ def stave(g, mat, x, P, w, t, r=.0100, crown=.0010, lot=0.0):
     n = len(P)
     tn = np.gradient(P, axis=0); tn /= np.linalg.norm(tn, axis=1, keepdims=True)
     out = np.stack([-tn[:, 1], tn[:, 0]], 1)                  # away from the seat
-    a = np.linspace(0, math.pi / 2, 5)
+    a = np.linspace(0, math.pi / 2, 9)
     ring = []                                                 # (across: which side, how far into the rounding; out: the same)
     for q, (sx, sn) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1))):
         ring += [(sx, sn, *((math.cos(k), math.sin(k)) if q % 2 == 0 else (math.sin(k), math.cos(k)))) for k in a]
@@ -1020,6 +1021,8 @@ def easy_chair(coll, m):
     f, c, at = M("rosewood"), M("fabric"), HM @ FL @ m
     g = Geo()
     P, t = bend([(-.202, 0), (-.225, .536), (.196, .503), (.243, 0)], (.074, .072))
+    ease = np.exp(-.5 * (np.arange(-7, 8) / 2.2) ** 2)        # steamed wood goes into a bend and out of it by degrees: no lamp may break where the straight meets the arc
+    P[7:-7] = np.stack([np.convolve(q, ease / ease.sum(), "valid") for q in P.T], 1)
     way = lambda *k: np.convolve(np.pad(np.interp(t, [q for q, _ in k], [v for _, v in k]), 12, "edge"), np.ones(25) / 25, "valid")
     P[:, 1] -= .0045 * np.sin(np.pi * np.clip((P[:, 0] + .19) / .32, 0, 1)) ** 2 * (P[:, 1] > .45)      # the arm dips a little under the hand
     foot = np.clip(np.minimum(t, 1 - t) * len(t) / 1.5, 0, 1)
@@ -1125,12 +1128,103 @@ def campaign_corner(g, m, br):
         g.lathe([(.0054, -.0001), (.0056, .0003), (.0050, .0004), (.0044, -.0004), (.0041, -.0002), (.0038, .0005), (.0024, .0009), (.0001, .0010)], br, 18, m @ q); g.box((0, 0, .0009), (.0070, .0009, .0004), M("trim_black"), m @ q @ Rz(a))
 
 
+EAR = ((.0560, .0870), (.0690, .0950), (.0815, .1040), (.0955, .1095), (.1095, .1072), (.1200, .0975), (.1245, .0840), (.1222, .0690), (.1140, .0558), (.1010, .0458), (.0865, .0400), (.0720, .0380), (.0560, .0392))      # middle line of the handle in the pot's own frame (out, up), metres: both ends well inside the clay
+PLAIN = (.262, .360)                                          # a place in the photograph of the set (tea_set_01_diff) that is bare glaze for a hand's breadth all round
+
+
+def round_handled(me):
+    """The scanned teapot without the scrolled and spurred handle of its English pattern: that is cut away where it leaves the belly, the belly closed over, and a pulled porcelain ear put in its place, one even strap of
+    clay thumbed on at the shoulder and again low down. Returns the verts, faces and corner UVs of the pot, and those of the ear."""
+    v = np.array([p.co for p in me.vertices]); uv = np.array([q.vector for q in me.uv_layers.active.uv])
+    F = [(list(p.vertices), uv[p.loop_start:p.loop_start + len(p.vertices)].tolist()) for p in me.polygons]
+    z, side = v[:, 2], np.abs(v[:, 1]) < .05
+    w = side & (z > .045) & (z < .080)                        # the belly is thrown: one axis, and one radius to a course of the mesh, both read off its flanks
+    axis = np.linalg.lstsq(np.stack([2 * v[w, 1], *(z[w] ** k for k in range(4))], 1), v[w, 0] ** 2 + v[w, 1] ** 2, rcond=None)[0][0]
+    r, row = np.hypot(v[:, 0], v[:, 1] - axis), {}
+    for i in np.nonzero(side & (z > .018) & (z < .110))[0]:
+        row.setdefault(round(float(z[i]), 3), []).append(r[i])
+    hs = np.array(sorted(row)); R = np.array([max(row[h]) for h in hs])
+    belly = lambda q: np.interp(q, hs, R)
+    off = (v[:, 1] > .0845) | (v[:, 1] > .045) & (np.abs(v[:, 0]) < .0180) & (z > .022) & (r > np.where(z < .106, belly(z) + .0012, .0780))
+    F = [(f, u) for f, u in F if not off[f].any()]
+    near = {}                                                 # crumbs of its roots that lie against the belly go with it
+    for n, (f, _) in enumerate(F):
+        for i in f:
+            near.setdefault(i, []).append(n)
+    keep, todo = set(), [0]
+    while todo:
+        n = todo.pop()
+        if n not in keep:
+            keep.add(n); todo += [q for i in F[n][0] for q in near[i] if q not in keep]
+    F = [q for n, q in enumerate(F) if n in keep]
+    one = {}                                                  # edges that have lost the face on their other side, in the sense in which that face ran along them
+    for f, u in F:
+        for a, b, p in zip(f, f[1:] + f[:1], u[1:] + u[:1]):
+            one[a, b] = p
+    rim = {b: (a, p) for (a, b), p in one.items() if (b, a) not in one and v[a, 1] > .045 and v[b, 1] > .045 and .020 < v[a, 2] < .108}      # each hole, walked round the way its filling will lie
+    V = v.tolist()
+    while rim:                                                # each hole is drawn together in three courses that lie on the belly
+        a = next(iter(rim)); loop = []
+        while a in rim:
+            b, p = rim.pop(a); loop.append((a, p)); a = b
+        ids, us = [i for i, _ in loop], np.array([p for _, p in loop])
+        P = v[ids]; c, n = P.mean(0), len(ids)
+        for t in (.34, .68):
+            q = P * (1 - t) + c * t
+            q[:, :2] = (0, axis) + (q[:, :2] - (0, axis)) * (belly(q[:, 2]) / np.hypot(q[:, 0], q[:, 1] - axis))[:, None]
+            new = list(range(len(V), len(V) + n)); V += q.tolist()
+            F += [([ids[j], ids[(j + 1) % n], new[(j + 1) % n], new[j]], [us[j].tolist()] * 4) for j in range(n)]
+            ids = new
+        c[:2] = (0, axis) + (c[:2] - (0, axis)) * belly(c[2]) / np.hypot(c[0], c[1] - axis); V.append(c.tolist())
+        F += [([ids[j], ids[(j + 1) % n], len(V) - 1], [us[j].tolist()] * 3) for j in range(n)]
+    L = sp([(0, y, h) for y, h in EAR], 9)
+    k, n = len(L), 28
+    tn = np.gradient(L, axis=0); tn /= np.linalg.norm(tn, axis=1, keepdims=True)
+    s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(L, axis=0), axis=1))]
+    root = np.exp(-((s - .0140) / .0085) ** 2) * (s > .0140) + (s <= .0140); root = np.maximum(root, np.exp(-((s[-1] - s - .0155) / .0085) ** 2) * (s[-1] - s > .0155) + (s[-1] - s <= .0155))      # thumbed on: it broadens into the belly
+    wide, thick = .0064 - .0007 * s / s[-1] + .0030 * root, .0050 - .0007 * s / s[-1] + .0023 * root
+    a = np.linspace(0, 2 * math.pi, n, endpoint=False)
+    out = np.cross(tn, (1.0, 0, 0))
+    E = L[:, None] + (wide[:, None] * np.cos(a))[..., None] * np.array((1.0, 0, 0)) + (thick[:, None] * np.sin(a))[..., None] * out[:, None]
+    at = lambda i, j: (PLAIN[0] - s[-1] / 2 + s[i], PLAIN[1] + .034 * (j / n - .5))
+    H = [([i * n + j, (i + 1) * n + j, (i + 1) * n + (j + 1) % n, i * n + (j + 1) % n], [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)]) for i in range(k - 1) for j in range(n)]
+    return (np.array(V), F), (E.reshape(-1, 3), H)
+
+
+def teapot(coll, m, h):
+    """The scanned pot and its lid at m, h high, their facets turned round (a 32-sided belly shows its corners against the dark wood) and the handle made new."""
+    parts, dim = props._load("tea_set_01", ("teapot",))
+    for i, (me, q) in enumerate(parts):
+        body = len(me.vertices) > 3000
+        (V, F), ear = round_handled(me) if body else ((np.array([p.co for p in me.vertices]), [(list(p.vertices), [me.uv_layers.active.uv[c].vector[:] for c in p.loop_indices]) for p in me.polygons]), None)
+
+        def mesh(name, V, F):
+            new = bpy.data.meshes.new(name)
+            new.from_pydata(V.tolist(), [], [f for f, _ in F])
+            new.uv_layers.new(name="UVMap").uv.foreach_set("vector", np.array([p for _, u in F for p in u], np.float32).ravel())
+            new.materials.append(me.materials[0])
+            return new
+        o = bpy.data.objects.new("pot", mesh("pot", V, F)); bpy.context.scene.collection.objects.link(o)
+        sm = o.modifiers.new("Round", "SUBSURF"); sm.levels = sm.render_levels = 2
+        bpy.context.view_layer.update()
+        fine = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+        old = o.data; bpy.data.objects.remove(o); bpy.data.meshes.remove(old)
+        V = np.array([p.co for p in fine.vertices]); uv = np.array([p.vector for p in fine.uv_layers[0].uv]).tolist()
+        F = [(list(p.vertices), uv[p.loop_start:p.loop_start + len(p.vertices)]) for p in fine.polygons]
+        bpy.data.meshes.remove(fine)
+        if ear:
+            F += [([len(V) + j for j in f], u) for f, u in ear[1]]; V = np.concatenate([V, ear[0]])
+        done = mesh("cc_teapot_ear" if body else "cc_teapot_lid", V, F)
+        done.polygons.foreach_set("use_smooth", np.ones(len(F), bool)); done.update()
+        inst(done, f"INT_teapot_{i}", coll, m @ S(h / dim[2]) @ q)
+
+
 def tea_tray(g, coll, x, y, z, M_=None):
     """Turned rosewood tray carrying the scanned tea set, glazed celadon."""
     f = M("rosewood")
     g.lathe([(.0001, 0), (.200, 0), (.218, .010), (.224, .034), (.215, .035), (.206, .013), (.0001, .010)], f, 64, T(x, y, z))
     B = (M_ or HM) @ FL @ T(x, y, z + .0115)
-    prop("tea_set_01", "INT_teapot", coll, B @ T(.040, -.050, 0) @ Rz(200), h=.190, only=("teapot",))
+    teapot(coll, B @ T(.040, -.050, 0) @ Rz(200), .190)
     for i, (dx, dy, a) in enumerate(((-.115, .090, 40), (-.138, -.026, 150))):
         prop("tea_set_01", f"INT_teacup{i}", coll, B @ T(dx, dy, 0) @ Rz(a), h=.064, only=("cup_small_01",))
         g.lathe([(.0001, .0), (.029, .0)], M("curry"), 24, T(x + dx, y + dy, z + .0115 + .049))
