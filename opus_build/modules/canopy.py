@@ -294,7 +294,7 @@ def transformers(g, m, w, h, depth):
             for sy in (-1, 1):
                 v = -.18 * h + sy * .124
                 g.box((u, v, zb - .040), (.044, .052, .009), st, m, bev=.002)
-                g.cyl(m @ Vector((u, v + sy * .010, zb - .040)), m @ Vector((u, v + sy * .010, zb - .054)), .008, M("alu"), 6)
+                g.cyl(m @ Vector((u, v + sy * .010, zb - .040)), m @ Vector((u, v + sy * .010, zb - .054)), .008, M("steel_dark"), 6)
         g.box((x * w + .2, -h * .5 - (.02 * h + .010) / 2 + .003, zb - .018), (.085, .02 * h + .022, .052), M("steel_case"), m, bev=.004)
 
 
