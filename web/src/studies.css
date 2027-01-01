@@ -53,6 +53,10 @@
   text-underline-offset: 4px;
 }
 
+.study-viewer a + a {
+  margin-left: 16px;
+}
+
 .study-controls {
   display: flex;
   align-items: center;
