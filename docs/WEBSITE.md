@@ -14,12 +14,12 @@ Start with the latest integrated site on `origin/main` inside an isolated archiv
 
 ### Website handoff · 1 January 2027
 
-- **Round 25.** The [archive](rounds/opus-r25/) in `34f2fd1` holds the ten scored stills, rear proof, measurements and four comparisons. Production sealed `dbab693` and its matching grade at `4699b7b`. [History](HISTORY.md) records 05:26–13:08 Sydney time, **9.346 Visual (+0.045)** and **9.677 Technical (+0.054)**. The [scorecard](diagrams/scorecard_r25-dark.png) and journal show 9.35 and 9.68. Every view improved. Production accepted the build. The visual average is still under the 9.50 release threshold. Round 20 at `056b98e` remains the last full motion proof.
-- **Judging.** The result against Round 24 was 26 wins, four losses and no ties. Eight shots won all three votes. Pavement & Boots won 2–1. The living room lost 0–3. Both comparison checks failed. The [evidence register](#round-25-evidence) records the limits of the vote, the darker areas and the filmmaker’s correction.
-- **Website.** The journal, Timeline and Compare cover 00–25. The ten current stills, last Hero milestone, Glossary and Taxonomy headers, both sides of the restaurant sign, judging diagrams and scorecard now reach Round 25. The 57 Side Quests have 415 featured studies. Fourteen new stories include two separate film experiments. Nineteen existing stories carry the outcome into Round 25. AI Process adds the chair vote and the conversation about overdoing a fix. Dates there are UTC.
-- **Resume.** Start with the [joint review](GLOSSARY.md#round-25-joint-review--1-january-2027) and [per-thread positions](glossary-sources.json). Production was read through 10768. Stop time for Round 26 was **2027-01-01T13:08:00+11:00**. Read the tail beginning at 10793 next time and start every Round 26 source still at −1 from its first message. Check for later replies on the rail, silver post, roof trim, chair wear, haze and snapshot. The next aim is ten. Confirm what the filmmaker chooses before describing the proposed comparison strips or new modelling techniques as adopted.
-- **Open work.** The two film experiments have picture studies here. Keep their cuts, recordings and replacement mixes private. The seven public mixes, Stern 2 close choice, 83 recordings, nine clips and older v0.12 and v0.14 releases are unchanged. Keep the retired steam story out. The original Round 21 walking plot, movement of individual sign drops and woven cane on the rear chair remain unverified. A new study download, deployment and live links await the authorised publication pass.
-- **Verification.** The documentation build passed 50 tests, skipping only media playback. The full local and Pages builds each passed all 51. All three used port 4189. The documentation edition indexed 1,528 files plus the manifest, with the Round 15 diagnostic unavailable. The full editions each indexed 1,690 plus the manifest. Every file resolved. All 22 originals matched the frozen still folder and all 80 comparison panels matched the archive. All 162 inputs matched the decoded pixels in the 94 new lossless studies. None carried EXIF, IPTC or XMP. The local and documentation builds matched on 872 study, cover, diagram and Round 25 files. Pages kept the dimensions of all 244 lighter study copies and matched the other 628 files byte for byte. All 244 lossless links resolved to tracked originals in the checkout. The Pages output occupied 972.1 MB (972,095,931 bytes of files). Both full editions passed phone and desktop inspection, including the 23–25 chart. The [gallery check](../scripts/check-studies.mjs) found zero repeats and 59 close pairs in 415 pictures. The close matches include shadow throw and glow, two stripe tests, two levels of chair wear, dated shots and optics, earlier fittings and waveform comparisons. The [collector tests](../scripts/glossary-review.test.mjs) and relative documentation links passed. Full builds ran with production media read-only and wrote no files there.
+- **Round 26.** The [archive](rounds/opus-r26/) holds all ten scored stills, measurements, rear proof and four comparison plates. Production built `fef01f8`, replaced the bright bolts in `52feb49` and sealed the grade at `c0b805d`. The [journal](HISTORY.md) runs from 13:19 to 21:47 Sydney time. Visual **9.387 (+0.041)**, Technical **9.713 (+0.036)**. The [scorecard](diagrams/scorecard_r26-dark.png) shows 9.39 and 9.71. The team accepted the build and held release because Visual was under 9.50. Round 20 at `056b98e` remains the last full motion proof.
+- **Judging.** Every shot improved. The comparison with Round 25 was 24 wins, five losses and one tie. All six street views won 3–0. The living room rebounded to 2–1, the threshold won 2–1, the kitchen lost 1–2 and the hall split 1–1–1. See the [evidence register](#round-26-evidence) for the ballot caveat, both image checks and the later contract question.
+- **Website.** Rounds, Timeline and Compare cover 00–26. The ten current stills, final Hero milestone, both sign views, Glossary and Taxonomy headers, judging diagrams and scorecard reach Round 26. The 68 Side Quests show 480 featured studies. Eleven new stories and 26 extensions cover the room, street, rain and review. AI Process follows the earlier chair and roof comments through the trials and the scored stills. Dates there are UTC.
+- **Resume.** Start with the [joint review](GLOSSARY.md#round-26-joint-review--1-january-2027) and [per-thread ledger](glossary-sources.json). The cutoff was **2027-01-01T21:48:00+11:00**. Production ends at 10993. Pick up its next message, including the recap and any new decisions. Begin deferred sources at −1. Recheck the roof, silver post, rail gauge, chair wear, taxi badge, gold reflection and remaining dry footway. Keep the stronger haze and detective photograph as separate experiments pending replies after 260 and 165 respectively. The team’s selected brackets have no later filmmaker endorsement within this review.
+- **Other open work.** Keep the private movies and sound experiments out. The seven public mixes, Stern 2 close choice, 83 recordings, nine clips and v0.12 and v0.14 releases are unchanged. Leave out the retired steam story. The original Round 21 walking plot, movement of individual sign drops and woven cane on the rear chair remain unverified. The live site and original links await publication.
+- **Verification.** The documentation edition passed 56 tests and skipped only playback. The full local and Pages editions passed all 57 each on port 4190. The documentation build has 1,706 indexed files plus the manifest, with the Round 15 diagnostic unavailable. The other builds each have 1,868 plus the manifest. Every file resolved. All 22 frozen originals matched. The 45 comparison panels kept their pixels. All 136 source selections matched the 86 new lossless WebPs, with no EXIF, IPTC, XMP or ICC metadata. The first Pages check caught a changed thumbnail on an older joined pair. Restoring the original thumbnail setting for all 43 measured joins added 430,476 bytes. The local and documentation editions matched on 773 common full images and cover crops. Pages matched 416 byte for byte and kept the format and dimensions of the other 357 (337 WebPs and 20 JPEGs). Every original link resolves in the checkout. Desktop and phone checks included the 24–26 chart, zoom, Compare, the chair and taxi choices and the new glossary paths. The [gallery scan](../scripts/check-studies.mjs) found no repeats and 67 close pairs in 480 pictures. These include the coarse and smooth studs, gold streak trials, earlier fitting tests, dated optics, glaze and waveform comparisons. The [collector tests](../scripts/glossary-review.test.mjs) passed and the local guide links resolved. See the [size audit](#check-both-media-paths) below.
 
 Replace this handoff after each completed review. Record the production revision, latest chapter, available comparisons, media edition and open leads with their source positions.
 
@@ -34,7 +34,7 @@ Run this inventory from the repository root in Bash. Use the production revision
 
 ```bash
 git status --short --branch
-git diff --stat 4699b7b HEAD -- docs web fidelity opus_build audio
+git diff --stat c0b805d HEAD -- docs web fidelity opus_build audio
 node --input-type=module <<'NODE'
 import { readdirSync } from 'node:fs'
 import { chapters, quests, shots } from './web/src/story.js'
@@ -85,6 +85,120 @@ Write in plain language. Give the reader a detail to inspect, the choice it prom
 8. **Check the result.** Inspect the crop on the 16:9 card and the smaller cards in Rounds and Compare. Check that each caption matches the visible subject. Run `node scripts/check-studies.mjs` after a build. Identical decoded pixels fail the check. Review the reported near matches visually. Check for duplicate appearances in supplementary galleries too. Verify original links, all eight slots, zoom, caption changes and phone layout. Report the counts, meaningful near matches retained and missing evidence.
 
 For audio, select distinct public takes or sound sources using the same principle. Add the exact track title as the fourth field of each selection. Generate its waveform with `node scripts/study-waveforms.mjs /path/to/published/media` using the existing archive and FFmpeg. Verify playback and switching. Keep the wider sound library available. Private samples remain outside the archive.
+
+### Round 26 evidence
+
+Compare the [Round 26 stills](rounds/opus-r26/) with [Round 25](rounds/opus-r25/). Production 10793–10993 and the working sources in the [joint review](GLOSSARY.md#round-26-joint-review--1-january-2027) cover the brackets, the failed first render, the clean second render and the votes. Check the scene with `git show c0b805d:<path>`. The 180 preserved files included 111 candidate images, zero pixel repeats and 65 close pairs. The gallery uses 86 new lossless WebPs with 136 inputs. The [captions](../web/studies.mjs) distinguish the working views, the scored stills and the references. The earlier galleries retain their own dates.
+
+| Decision and sources | Sequence, result and cover |
+| --- | --- |
+| **Rain.** [Opus-R26 Wave 1 Pkg 4 (Opus 5.6 XHigh): i01 Window Droplets Bracket, ...](t3-thread://v2/2231f02a-3db4-48ce-ae10-9dfa58fcc713/thread:delegated-task:command%3Amcp%3Ac8472447-49d8-4a9e-ada0-38d1d9b14564%3Adelegate-task%3A04658175-9f14-471d-a450-cc03fdd426ce) 0, 143, 184 and 212. Production 10803. | Open drops reflected the orange room light. See [the flat backs](https://github.com/sabrehagen/hong-kong-film-noir/blob/c0b805d/opus_build/core/water.py#L104-L112) and [the pane](https://github.com/sabrehagen/hong-kong-film-noir/blob/c0b805d/opus_build/modules/home.py#L534-L541). The 3,500, 5,500 and rejected 7,500 trials set the number per square metre before the runs clear a path. Compare the middle setting before and after the underside correction. Runs fell from 120 to 72 per metre and threads from 215 to 130. In the window study the orange spots fell from 31.6 to 2.2 per 10,000 pixels. Fine detail went from 0.672 to 0.862, just below the target of 0.88. The scored window crop makes the drops clearer on the card than the final plate. The separate kitchen “window” file shows a painting. |
+| **Tea and furniture.** Same interior study, plus [Opus-R26 Wave 2 Pkg 5 (Opus 5.6 XHigh): Master Shaders, Footway/Grade...](t3-thread://v2/2231f02a-3db4-48ce-ae10-9dfa58fcc713/thread:delegated-task:command%3Amcp%3Ac8472447-49d8-4a9e-ada0-38d1d9b14564%3Adelegate-task%3A4bde37d4-c094-4430-a12e-036b90794f60) 164 and 339, activity 313. Production 10461–10464, 10744, 10803 and 10855. | The pot study uses the profile, overhead wireframe, enlarged glaze, reference and six tests of the lid edge. Red is the lid and blue the pot. Keep edge aliasing as a possible explanation. The living room lost 0–3 last round. Compare the smooth, faceted and striped arms, the five finishes, the medium and subtle pair and the scored arm. The team chose subtle. The whole room won 2–1, with voters citing rain and the handle too. Use the finished handle and the nearer arm on their cards. Keep earlier chair attempts in Git and the full plates in Rounds. |
+| **Paving and wall.** Interior study 184–212, combined materials 339, preview 78–79, production 10803 and 10855. | Hide the pools to locate the black rectangles. The [water shader](https://github.com/sabrehagen/hong-kong-film-noir/blob/c0b805d/opus_build/core/mats.py#L861-L868) uses the reciprocal refractive index on the underside in the forecourt. The first small test moved from −0.280 to −0.135 EV. The combined tests also changed the wet pavers. The footway moved from −0.81 to −0.28 EV in the corridor and from −0.61 to −0.01 EV looking back. Keep those separate from the wall’s half tiles and the mortar in a texture photograph. All three surface attempts survive. The raw scan contact sheet stays private. The two scored details show the repaired areas better than the full views. |
+| **Roof.** Production 10007–10013, 10397, 10612–10639, 10793 and 10834. [Opus-R26 Wave 1 Pkg 2 (Opus 5.6 XHigh): Stamped Taxi Roof Trim Bracke...](t3-thread://v2/2231f02a-3db4-48ce-ae10-9dfa58fcc713/thread:delegated-task:command%3Amcp%3Ac8472447-49d8-4a9e-ada0-38d1d9b14564%3Adelegate-task%3A98828a5d-d8eb-4c7a-a121-e395d4044b2a) 0 and 224, activities 204–219. | The filmmaker first wanted a complete rim, then felt the roof looked overdone. The team picked A, a stamped flange above the doors. B looked like wire. The complete wrap in the plain model was an option only. Compare Round 22, Round 25, A, B and the reference, with no reference column in the clay test. The post is unchanged. The earlier angle result of 0.0082° was not reproduced with different sampling. The three dark slope maps are omitted in favour of the matched stripe check. Keep the painted post cover and the scored side view for the roof. No filmmaker confirmation arrived. |
+| **Taxi lights and spray.** Same taxi study 178, 190, 224 and activities 81–219. [Opus-R26 Pre-Render Blind Lens F Preview Gate (GPT-6.3-Astra XHigh)](t3-thread://v2/2231f02a-3db4-48ce-ae10-9dfa58fcc713/thread:delegated-task:command%3Amcp%3Ac8472447-49d8-4a9e-ada0-38d1d9b14564%3Adelegate-task%3A72af657e-3495-41b0-9134-3b4b14b3fbcd) 25, 78 and 79. | The original rear lenses were grey-green. Look for the chambers beside the plate and remaining lack of mud along the sill. Use the scored lamp crop on the card. Spray columns run E, G, H, I, then J, K, M, then N and O, with three tests down each. The next six compare P above and Q below. The first test on the lower row won over the rejected haze. At 1.11 m/s the fitted splash reached about 9 cm against 33 cm in the reference. Keep both moving previews and the scored tyre as cover. The separate full previews repeat the plate. |
+| **Coin, signs and fittings.** [Opus-R26 Wave 1 Pkg 3 (Opus 5.6 XHigh): Shot 03 Pawn Bat Wing-Ribs, B...](t3-thread://v2/2231f02a-3db4-48ce-ae10-9dfa58fcc713/thread:delegated-task:command%3Amcp%3Ac8472447-49d8-4a9e-ada0-38d1d9b14564%3Adelegate-task%3A812845fd-a118-43a9-b89d-cd466e63baaf) 0 and 171, activities 160–167. Production 10811 and 10904–10913. | The bat already had two ribs per wing. The glass went from about 13 to 18 mm across. The square recess is about 60 mm deep. Two smoother finishes failed. The creased leaf brought the flank up from 116 to 152 in the test. In the endpoint overlay red marks open ends including two loose rods, green seated members and blue four welded tips. Hidden ends are included. The 22 consisted of 20 girder ends and two rods. Cables were already seated. Compare the two views of bolted channels and the scored rear. The first render clipped two pixels on the bolts. The full rerun passed after the change to steel. The Wing On lettering moved down clear of the soot. The bat, mounted cases and full canopy have separate covers. |
+| **Rainwear.** [Opus-R26 Wave 1 Pkg 1 (Opus 5.6 XHigh): Human Anatomy, Tailored Capes...](t3-thread://v2/2231f02a-3db4-48ce-ae10-9dfa58fcc713/thread:delegated-task:command%3Amcp%3Ac8472447-49d8-4a9e-ada0-38d1d9b14564%3Adelegate-task%3A9313cf01-32ad-4f28-8958-d99b322d24ea) 185–209, 238, 246–258 and 273–284. Production 10821. | The studio and street tests show the cook’s hard temple, the olive hood before and after the round lap, a protruding strap, the customer’s jaw, the dark hood, waving hems and the cuff on the umbrella shaft. Use the enlarged customer profile, scored sleeve, nearest shoulders and doorway queue on the four cards. The round spot at far left is a scooter mirror about a metre in front of the walker. The mirror view predates a strap-only change. The navy coats needed a separate hair check. The preview still found the grip hard to distinguish. Avoid attributing the studio enlargement to a scored shot. |
+| **Gutter, floor, door and reflections.** Combined materials 0, 136, 164, 313 and 339. Production 10855, 10962. | Compare the crumbly, plastic and chosen yellow surfaces and then the scored rings. Keep the two diagonal gold streaks, the narrow test below the road limit and the chosen softer version. The stricter comparison found lost detail there. The hall tile test narrowed a 0.54 stop gap to 0.09. The wide comparison region in the judging pack measures a different area. Two voters missed the wear in the older floor. The kitchen lost 1–2 and the hall split 1–1–1. The threshold won 2–1, with a dissent on the wired pane. Use the scored details of the rings, road, kick rail and pane. |
+| **Judging and follow-up.** Production 10859–10993, voters 113, 108 and 150, judges 144, 179 and 176 and all six cross-reviews in the [joint review](GLOSSARY.md#round-26-joint-review--1-january-2027). | All street views won 3–0. Removing the ballot exposed to branch and commit clues leaves 15–4–1. The seven major initial findings came from Opus. The first three reports had no critical or major shape issue. A later review raised the real taxi badge against the contract. Keep this question, the disputed dryness by 408, the gold patch and the evidence limits open. The local comparison allowed every tile to change. The regional one found 150 undeclared tiles and a loss of detail. Keep both results together. |
+
+The [four plates](../web/rounds.mjs) each have three columns, Round 25, Round 26 and the reference. Each panel is 648 pixels wide. The first begins at x = 16 and y = 142. Skip ten pixels between columns and 32 between rows. The [pixel test](../web/tests/archive.spec.js) checks all 45 panels. The finished sign front and rear, taxi panorama, living room, optics and judging material now use Round 26. Older originals remain in Git. The kitchen and hall tests below are separate from the scored living room. The private cuts, unverified material sources, raw measurements and unlabelled enlargements are outside the site.
+
+<details>
+<summary>Round 26 working originals for the 86 lossless studies</summary>
+
+Read the 136 source selections in panel order. Paths start in the frozen previews unless they begin with `docs/`. Numbers in parentheses are left, top, width and height in pixels. Multi-row sheets read across, then down, except for the explicitly labelled spray columns. For the people and canopy studies the boxes omit baked-in captions, dividers and unused blank space. The original studio sheets and measurements remain in the handoff.
+
+| Study | Original panels |
+| --- | --- |
+| [cash-check](../web/studies/cash-check.webp) | `docs/rounds/opus-r25/f0906_dev.jpg` (747, 178, 314, 254) + `docs/rounds/opus-r26/f0906_dev.jpg` (747, 178, 314, 254) |
+| [cash-face](../web/studies/cash-face.webp) | `pkg3_signs_canopy/shot03_pawn_coin_wingribs_r26.jpg` (0, 44, 3840, 845) |
+| [cash-merged](../web/studies/cash-merged.webp) | `pkg5_merged/comparisons/shot03_coin_shot05_lamps_r26.jpg` (0, 540, 2880, 1067) |
+| [cash-reject](../web/studies/cash-reject.webp) | `pkg3_signs_canopy/coin_mats_lower_roughness_rejected.png` (0, 0, 3000, 880) |
+| [cash-well](../web/studies/cash-well.webp) | `pkg3_signs_canopy/shot03_pawn_coin_wingribs_r26.jpg` (0, 933, 3840, 803) |
+| [drops-density](../web/studies/drops-density.webp) | `pkg4_home_interior/studies/window_R26A_n3500.jpg` + `pkg4_home_interior/studies/window_variantB_before_rivulet_winding_fix.jpg` + `pkg4_home_interior/studies/window_variantC_n7500_r150_rejected_over_brief.jpg` |
+| [drops-final](../web/studies/drops-final.webp) | `docs/rounds/opus-r25/i01_living.jpg` (1500, 82, 360, 408) + `docs/rounds/opus-r26/i01_living.jpg` (1500, 82, 360, 408) |
+| [drops-shell](../web/studies/drops-shell.webp) | `pkg4_home_interior/studies/window_6x_r25_left_closed_lens_first_pass_right.jpg` (0, 0, 1560, 900) |
+| [drops-winding](../web/studies/drops-winding.webp) | `pkg4_home_interior/studies/window_variantB_before_rivulet_winding_fix.jpg` + `pkg4_home_interior/studies/window_R26B_n5500_installed.jpg` |
+| [drops-window](../web/studies/drops-window.webp) | `pkg4_home_interior/i01_window_droplets_bracket_r26.jpg` (0, 0, 3000, 1447) |
+| [ear-done](../web/studies/ear-done.webp) | `docs/rounds/opus-r25/i01_living.jpg` (880, 610, 300, 198) + `docs/rounds/opus-r26/i01_living.jpg` (880, 610, 300, 198) |
+| [ear-grade](../web/studies/ear-grade.webp) | `pkg4_home_interior/studies/teapot_outline_8x_grade_ablation_all_nosharp_nograin_noz_nopunch_nospread.jpg` (0, 0, 1800, 960) |
+| [ear-reference](../web/studies/ear-reference.webp) | `pkg4_home_interior/i01_teapot_armchair_r26.jpg` (0, 0, 3000, 762) |
+| [ear-study](../web/studies/ear-study.webp) | `pkg4_home_interior/studies/teapot_4x_r25.jpg` + `pkg4_home_interior/studies/teapot_4x_r26.jpg` |
+| [ear-wire](../web/studies/ear-wire.webp) | `pkg4_home_interior/studies/teapot_wire_scan_r25.png` + `pkg4_home_interior/studies/teapot_wire_ear_r26.png` |
+| [faces-cook](../web/studies/faces-cook.webp) | `pkg1_humans_garments/shot05_vendor_darkpack_hoods_r26.jpg` (0, 1436, 664, 680) + `pkg1_humans_garments/shot05_vendor_darkpack_hoods_r26.jpg` (672, 1436, 664, 680) |
+| [faces-done](../web/studies/faces-done.webp) | `docs/rounds/opus-r25/f1060_dev.jpg` (145, 428, 516, 362) + `docs/rounds/opus-r26/f1060_dev.jpg` (145, 428, 516, 362) |
+| [faces-hood](../web/studies/faces-hood.webp) | `pkg1_humans_garments/shot04_blacksling_olive_umbrella_r26.jpg` (0, 688, 637, 720) + `pkg1_humans_garments/shot04_blacksling_olive_umbrella_r26.jpg` (645, 688, 637, 720) |
+| [faces-jaw](../web/studies/faces-jaw.webp) | `pkg1_humans_garments/shot04_blacksling_olive_umbrella_r26.jpg` (1290, 688, 506, 720) + `pkg1_humans_garments/shot04_blacksling_olive_umbrella_r26.jpg` (1804, 688, 506, 720) |
+| [faces-stall](../web/studies/faces-stall.webp) | `pkg1_humans_garments/evidence/a1_stall_f1060_k3.jpg` (0, 0, 1470, 1170) |
+| [faces-temple](../web/studies/faces-temple.webp) | `pkg1_humans_garments/evidence/01_vendor_olive_before_final_fix.jpg` (0, 0, 2400, 1200) + `pkg1_humans_garments/evidence/02_vendor_sideburns_hood_round_lap_rejected.jpg` (0, 0, 2400, 800) · 1 column |
+| [faces-trial](../web/studies/faces-trial.webp) | `pkg1_humans_garments/evidence/a2_stall_f1060_k2.jpg` (0, 0, 980, 540) |
+| [flange-clay](../web/studies/flange-clay.webp) | `pkg2_taxi_spray/taxi_roof_gutter_clay_r26.jpg` (0, 34, 3040, 2405) |
+| [flange-done](../web/studies/flange-done.webp) | `docs/rounds/opus-r25/f1060_dev.jpg` (853, 527, 718, 198) + `docs/rounds/opus-r26/f1060_dev.jpg` (853, 527, 718, 198) · 1 column |
+| [flange-option](../web/studies/flange-option.webp) | `pkg2_taxi_spray/evidence/gutter_full_wrap_option_clay.jpg` (0, 34, 1800, 1710) |
+| [flange-paint](../web/studies/flange-paint.webp) | `pkg2_taxi_spray/taxi_roof_gutter_bracket_r26.jpg` (0, 34, 3800, 821) |
+| [flange-post](../web/studies/flange-post.webp) | `pkg2_taxi_spray/taxi_cpillar_recheck_r26.jpg` (0, 34, 2800, 1329) |
+| [floor-long](../web/studies/floor-long.webp) | `docs/rounds/opus-r25/i02_kitchenette.jpg` (585, 562, 625, 518) + `docs/rounds/opus-r26/i02_kitchenette.jpg` (585, 562, 625, 518) |
+| [floor-near](../web/studies/floor-near.webp) | `docs/rounds/opus-r25/i03_hallway.jpg` (710, 572, 511, 508) + `docs/rounds/opus-r26/i03_hallway.jpg` (710, 572, 511, 508) |
+| [floor-rail](../web/studies/floor-rail.webp) | `pkg5_merged/comparisons/i02_i03_corridor_kickrail_r26.jpg` (0, 1230, 2880, 1251) |
+| [floor-study](../web/studies/floor-study.webp) | `pkg5_merged/comparisons/i02_i03_corridor_kickrail_r26.jpg` (0, 0, 2880, 1230) |
+| [folds-bottom](../web/studies/folds-bottom.webp) | `pkg1_humans_garments/shot01_shot04_cape_hems_r26.jpg` (0, 1176, 1607, 720) + `pkg1_humans_garments/shot01_shot04_cape_hems_r26.jpg` (1615, 1176, 1607, 720) · 1 column |
+| [folds-finish](../web/studies/folds-finish.webp) | `docs/rounds/opus-r25/f1060_dev.jpg` (1350, 460, 555, 316) + `docs/rounds/opus-r26/f1060_dev.jpg` (1350, 460, 555, 316) |
+| [folds-first](../web/studies/folds-first.webp) | `pkg1_humans_garments/evidence/a1_disp_f1060_k3.jpg` (0, 0, 1620, 840) |
+| [folds-grip](../web/studies/folds-grip.webp) | `pkg1_humans_garments/evidence/a2_disp_f1060_k3.jpg` (0, 0, 1020, 480) |
+| [folds-haul](../web/studies/folds-haul.webp) | `pkg1_humans_garments/shot05_vendor_darkpack_hoods_r26.jpg` (0, 668, 818, 720) + `pkg1_humans_garments/shot05_vendor_darkpack_hoods_r26.jpg` (826, 668, 818, 720) |
+| [folds-hems](../web/studies/folds-hems.webp) | `docs/rounds/opus-r25/f0540_dev.jpg` (292, 439, 715, 290) + `docs/rounds/opus-r26/f0540_dev.jpg` (292, 439, 715, 290) · 1 column |
+| [folds-lap](../web/studies/folds-lap.webp) | `pkg1_humans_garments/evidence/02_vendor_sideburns_hood_round_lap_rejected.jpg` (0, 800, 2400, 800) + `pkg1_humans_garments/evidence/03_hood_diagonal_folds_kept.jpg` (0, 0, 2400, 800) · 1 column |
+| [folds-mirror](../web/studies/folds-mirror.webp) | `pkg1_humans_garments/shot05_vendor_darkpack_hoods_r26.jpg` (0, 2164, 736, 660) + `pkg1_humans_garments/shot05_vendor_darkpack_hoods_r26.jpg` (744, 2164, 736, 660) |
+| [folds-shaft](../web/studies/folds-shaft.webp) | `pkg1_humans_garments/shot04_blacksling_olive_umbrella_r26.jpg` (0, 1456, 1187, 620) + `pkg1_humans_garments/shot04_blacksling_olive_umbrella_r26.jpg` (1195, 1456, 1187, 620) · 1 column |
+| [folds-stall](../web/studies/folds-stall.webp) | `docs/rounds/opus-r25/f1150_dev.jpg` (1336, 370, 576, 624) + `docs/rounds/opus-r26/f1150_dev.jpg` (1336, 370, 576, 624) |
+| [folds-strap](../web/studies/folds-strap.webp) | `pkg1_humans_garments/evidence/04_strap_dash_defect.jpg` (0, 0, 1600, 800) + `pkg1_humans_garments/evidence/05_strap_dash_fixed.jpg` (0, 0, 1600, 800) · 1 column |
+| [lamp-last](../web/studies/lamp-last.webp) | `docs/rounds/opus-r25/f1150_dev.jpg` (0, 601, 515, 240) + `docs/rounds/opus-r26/f1150_dev.jpg` (0, 601, 515, 240) |
+| [lamp-merged](../web/studies/lamp-merged.webp) | `pkg5_merged/comparisons/shot03_coin_shot05_lamps_r26.jpg` (0, 1607, 2880, 630) |
+| [lamp-ribs](../web/studies/lamp-ribs.webp) | `pkg2_taxi_spray/taxi_tail_lamps_r26.jpg` (0, 34, 3750, 1077) |
+| [lamp-stock](../web/studies/lamp-stock.webp) | `pkg2_taxi_spray/evidence/modules_with_stock_mats.jpg` (0, 0, 1100, 364) |
+| [lane-cab](../web/studies/lane-cab.webp) | `pkg5_merged/evidence/shot04_lane_before_adopted_strongest.jpg` (0, 0, 2013, 165) |
+| [lane-done](../web/studies/lane-done.webp) | `docs/rounds/opus-r25/f1150_dev.jpg` (640, 585, 536, 495) + `docs/rounds/opus-r26/f1150_dev.jpg` (640, 585, 536, 495) |
+| [lane-lean](../web/studies/lane-lean.webp) | `pkg5_merged/evidence/shot05_ribbons_R25_slantedA_slantedB_Gold.jpg` (0, 0, 1488, 322) |
+| [lane-narrow](../web/studies/lane-narrow.webp) | `pkg5_merged/evidence/shot05_ribbons_R25_narrow_adopted_Gold.jpg` (0, 0, 1488, 322) |
+| [pane-graze](../web/studies/pane-graze.webp) | `pkg5_merged/evidence/i04_pane_R25_R26_Gold.jpg` (0, 0, 1728, 648) |
+| [pane-light](../web/studies/pane-light.webp) | `docs/rounds/opus-r25/i04_threshold.jpg` (0, 196, 641, 780) + `docs/rounds/opus-r26/i04_threshold.jpg` (0, 196, 641, 780) |
+| [pool-final](../web/studies/pool-final.webp) | `docs/rounds/opus-r25/f1260_dev.jpg` (126, 866, 940, 214) + `docs/rounds/opus-r26/f1260_dev.jpg` (126, 866, 940, 214) · 1 column |
+| [pool-hide](../web/studies/pool-hide.webp) | `pkg4_home_interior/studies/forecourt_r25.jpg` + `pkg4_home_interior/studies/forecourt_r25_court_pools_hidden.jpg` + `pkg4_home_interior/studies/forecourt_patched_pool_fresnel.jpg` · 1 column |
+| [pool-queue](../web/studies/pool-queue.webp) | `pkg5_merged/comparisons/shot05_shot06_footways_r26.jpg` (0, 0, 2880, 1000) |
+| [pool-step](../web/studies/pool-step.webp) | `pkg5_merged/comparisons/shot05_shot06_footways_r26.jpg` (0, 1000, 2880, 1000) |
+| [pool-study](../web/studies/pool-study.webp) | `pkg4_home_interior/shot06_brick_slivers_forecourt_r26.jpg` (0, 830, 3000, 283) |
+| [ring-wet](../web/studies/ring-wet.webp) | `docs/rounds/opus-r25/f0744_dev.jpg` (1120, 0, 732, 310) + `docs/rounds/opus-r26/f0744_dev.jpg` (1120, 0, 732, 310) · 1 column |
+| [sill-dust](../web/studies/sill-dust.webp) | `pkg2_taxi_spray/taxi_sill_grime_r26.jpg` (0, 34, 3750, 926) |
+| [spray-cloud](../web/studies/spray-cloud.webp) | `pkg2_taxi_spray/evidence/splash_trials/rejected_haze_version.png` (0, 0, 958, 478) |
+| [spray-compare](../web/studies/spray-compare.webp) | `pkg2_taxi_spray/shot01_wheel_splash_r26.jpg` (0, 34, 3750, 1327) |
+| [spray-done](../web/studies/spray-done.webp) | `docs/rounds/opus-r25/f0540_dev.jpg` (1300, 704, 537, 339) + `docs/rounds/opus-r26/f0540_dev.jpg` (1300, 704, 537, 339) |
+| [spray-drops](../web/studies/spray-drops.webp) | `pkg2_taxi_spray/evidence/splash_trials/haze_vs_drops_p1-p3_q1-q3.jpg` (0, 34, 2700, 898) |
+| [spray-early](../web/studies/spray-early.webp) | `pkg2_taxi_spray/evidence/splash_trials/trial_e.jpg` + `pkg2_taxi_spray/evidence/splash_trials/trial_g.jpg` + `pkg2_taxi_spray/evidence/splash_trials/trial_h.jpg` + `pkg2_taxi_spray/evidence/splash_trials/trial_i.jpg` |
+| [spray-fog](../web/studies/spray-fog.webp) | `pkg2_taxi_spray/evidence/splash_trials/trial_n.jpg` + `pkg2_taxi_spray/evidence/splash_trials/trial_o.jpg` |
+| [spray-pass](../web/studies/spray-pass.webp) | `pkg2_taxi_spray/evidence/frames/R26_f0555.png` + `pkg2_taxi_spray/evidence/frames/R26_f0580.png` |
+| [spray-wake](../web/studies/spray-wake.webp) | `pkg2_taxi_spray/evidence/splash_trials/trial_j.jpg` + `pkg2_taxi_spray/evidence/splash_trials/trial_k.jpg` + `pkg2_taxi_spray/evidence/splash_trials/trial_m.jpg` |
+| [steel-arms](../web/studies/steel-arms.webp) | `pkg3_signs_canopy/shot03_cables_wingon_r26.jpg` (0, 1168, 3840, 540) |
+| [steel-back](../web/studies/steel-back.webp) | `pkg3_signs_canopy/shot03_cables_wingon_r26.jpg` (0, 1752, 3840, 540) |
+| [steel-bolts](../web/studies/steel-bolts.webp) | `docs/rounds/opus-r25/proof_seafood_rear.jpg` (398, 534, 944, 327) + `docs/rounds/opus-r26/proof_seafood_rear.jpg` (398, 534, 944, 327) · 1 column |
+| [steel-box](../web/studies/steel-box.webp) | `pkg3_signs_canopy/shot03_cables_wingon_r26.jpg` (0, 2336, 3840, 772) |
+| [steel-ends](../web/studies/steel-ends.webp) | `pkg3_signs_canopy/shot03_cables_wingon_r26.jpg` (0, 44, 3840, 1080) |
+| [steel-letter](../web/studies/steel-letter.webp) | `pkg3_signs_canopy/shot03_cables_wingon_r26.jpg` (1920, 3152, 1920, 610) |
+| [steel-mark](../web/studies/steel-mark.webp) | `docs/rounds/opus-r25/f0906_dev.jpg` (567, 155, 265, 490) + `docs/rounds/opus-r26/f0906_dev.jpg` (567, 155, 265, 490) |
+| [stud-done](../web/studies/stud-done.webp) | `docs/rounds/opus-r25/f0744_dev.jpg` (768, 333, 695, 295) + `docs/rounds/opus-r26/f0744_dev.jpg` (768, 333, 695, 295) · 1 column |
+| [stud-pit](../web/studies/stud-pit.webp) | `pkg5_merged/evidence/shot02_tactile_R25_rejected-coarse_Gold.jpg` (0, 0, 1800, 320) |
+| [stud-rings](../web/studies/stud-rings.webp) | `pkg5_merged/comparisons/shot02_rings_tactile_r26.jpg` (0, 0, 2880, 1470) |
+| [stud-soft](../web/studies/stud-soft.webp) | `pkg5_merged/evidence/shot02_tactile_adopted_softer_Gold.jpg` (0, 0, 1800, 320) |
+| [varnish-curve](../web/studies/varnish-curve.webp) | `pkg4_home_interior/studies/arm_r25_clay_facets_zebra.jpg` + `pkg4_home_interior/studies/arm_r26_clay_facets_zebra.jpg` · 1 column |
+| [varnish-done](../web/studies/varnish-done.webp) | `docs/rounds/opus-r25/i01_living.jpg` (1360, 673, 560, 407) + `docs/rounds/opus-r26/i01_living.jpg` (1360, 673, 560, 407) |
+| [varnish-levels](../web/studies/varnish-levels.webp) | `pkg5_merged/comparisons/i01_armchair_patina_bracket_r26.jpg` (0, 0, 4000, 680) |
+| [varnish-trial](../web/studies/varnish-trial.webp) | `pkg5_merged/evidence/i01_arm_3x_R26-medium.jpg` + `pkg5_merged/evidence/i01_arm_3x_R26-subtle_adopted.jpg` |
+| [wall-bond](../web/studies/wall-bond.webp) | `pkg4_home_interior/shot06_brick_slivers_forecourt_r26.jpg` (0, 0, 3000, 828) |
+| [wall-cut](../web/studies/wall-cut.webp) | `pkg4_home_interior/studies/brick_3x_r25.jpg` + `pkg4_home_interior/studies/brick_3x_r26_geometry_only.jpg` |
+| [wall-done](../web/studies/wall-done.webp) | `docs/rounds/opus-r25/f1260_dev.jpg` (1490, 721, 414, 335) + `docs/rounds/opus-r26/f1260_dev.jpg` (1490, 721, 414, 335) |
+| [wall-grit](../web/studies/wall-grit.webp) | `pkg4_home_interior/studies/brick_3x_patch_try1_LO47_HI66_no_grit.jpg` + `pkg4_home_interior/studies/brick_3x_patch_try2_LO48_HI68_too_dark.jpg` + `pkg4_home_interior/studies/brick_3x_patch_try3_LO45_HI66.jpg` |
+
+</details>
 
 ### Round 25 evidence
 
@@ -475,6 +589,7 @@ Through Round 23 the remaining estimates use positions in [Recreate Neon City Bl
 | 23 | 9668, five packages running | 10082, review finished before archiving |
 | 24 | [Opus-R24 Side-Test A (Opus 5.6 XHigh): Golden Dragon Chinese Fretwork...](t3-thread://v2/2231f02a-3db4-48ce-ae10-9dfa58fcc713/thread:delegated-task:command%3Amcp%3Ac8472447-49d8-4a9e-ada0-38d1d9b14564%3Adelegate-task%3A6f0197ea-8b77-4471-a05a-25c98770c0d1) 0 at 20:53:52 in Sydney, confirmed in production 10210 | [Opus-R24 Cross-Review: Gemini Neon XHigh of Opus 5.6 XHigh](t3-thread://v2/2231f02a-3db4-48ce-ae10-9dfa58fcc713/thread:delegated-task:command%3Amcp%3Ac8472447-49d8-4a9e-ada0-38d1d9b14564%3Adelegate-task%3A0ae88e60-2026-4917-a6d7-6f164266bd9e) 186 at 04:30:02, confirmed at 10459. Rounded to the nearest minute, about 7 h 36 min overnight. |
 | 25 | [History](HISTORY.md) gives 05:26 on 1 January 2027 in Sydney. | 13:08 the same day, 7 h 42 min. The short pause request at 10555 was withdrawn at 10559. Later archiving is outside the bar. |
+| 26 | [Opus-R26 Wave 1 Pkg 1 (Opus 5.6 XHigh): Human Anatomy, Tailored Capes...](t3-thread://v2/2231f02a-3db4-48ce-ae10-9dfa58fcc713/thread:delegated-task:command%3Amcp%3Ac8472447-49d8-4a9e-ada0-38d1d9b14564%3Adelegate-task%3A9313cf01-32ad-4f28-8958-d99b322d24ea) opened at 13:19:31 Sydney time. The other three packages followed within one second. Production 10793 confirms all four. | [Opus-R26 Cross-Review: Gemini Neon XHigh of Astra XHigh](t3-thread://v2/2231f02a-3db4-48ce-ae10-9dfa58fcc713/thread:delegated-task:command%3Amcp%3Ac8472447-49d8-4a9e-ada0-38d1d9b14564%3Adelegate-task%3A826943eb-d229-4a00-8c77-bbf4edf12558) 181 at 21:47:24, 8 h 28 min after kickoff. Round 25 archiving overlapped this window. |
 
 ### Refresh current images
 
@@ -489,7 +604,83 @@ Do this for every completed hill climb, even when the scores stay the same. Reco
 
 [media.mjs](../web/media.mjs) stages local files and [pages.mjs](../web/pages.mjs) restores the checksum-verified release. Both use [rounds.mjs](../web/rounds.mjs) for new rounds and [studies.mjs](../web/studies.mjs) for the selected pictures. The last journal entry sets the end of the media index. There is no separate round number to update. Check the mapping of six exterior shots and four interiors from R03. Keep proof extracts in their own gallery. Check that each new chapter and film points to the correct version.
 
-Keep the published edition below [GitHub’s 1 GB Pages limit](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits). The local and documentation builds retain the checked-in studies. For Pages, the indexer makes a full-dimension WebP at quality 95 from each lossless study WebP of 400,000 bytes or more. This applies only to individual files under `web/studies/` with a VP8L payload. The archive keeps every lossless source in Git. **Open full size** shows the published copy. **Lossless original** opens the repository file at the build revision (`main` in a manual Pages build). Check the [size and image tests](../web/tests/archive.spec.js), compare the dimensions with the linked file and inspect a delicate subject such as the wire diamonds or lacquer wear. Preserve the scored frames, diagrams, reference frames, measured panel joins, comparison plates and covers. On publication verify both links and the workflow’s immutable revision. Recheck the size before adding another large gallery.
+Keep the published edition below [GitHub’s 1 GB Pages limit](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits). Both the [indexer](../web/pages.mjs) and the [size and image tests](../web/tests/archive.spec.js) enforce a lower budget of **940,000,000 bytes**. Count regular files recursively in `web/dist`, including the app and fonts. The deploy workflow runs the indexer before upload.
+
+The local and documentation builds use the original files. Pages only lightens standalone working pictures in `web/studies/`. A lossless VP8L WebP of at least 120,000 bytes gets a trial at quality 77, effort 4 with smart chroma subsampling. A JPEG of at least 250,000 bytes gets a MozJPEG trial at quality 84. Keep the trial only if smaller, with the same format, dimensions and filename. Ordinary 460-pixel thumbnails use quality 70 from the source. Keep the thumbnails for measured joins and the selected cover crops at quality 83 to match the local copies. Scored shots, reference images, proof views, diagrams, contact sheets and measured panel joins stay exact. The surface detail files in the published index are already JPEGs. The larger PNG masters remain in Git. The first inventory found no repeated bytes.
+
+**Open full size** shows the published picture. **Lossless original** or **Original JPEG** opens the untouched file in the repository at the workflow revision (`main` in a manual build). Compare the wire diamonds, arm wear and thin rain trails at 1:1. Small changes in colour and grain are visible in the lighter copies. Use the original for a pixel measurement. Verify the links at the published revision after merge.
+
+**Round 26 size audit.** The Round 25 index rebuilt here used 972,096,243 bytes (972.1 MB, within 312 bytes of its published handoff). Applying the old quality 95 policy to the Round 26 trial would have produced about 1,037.3 MB. That reconstruction keeps the trial app bundle, thumbnails and exact files, substitutes 301 quality 95 copies (178.1 MB) and adjusts the original links. The first Round 26 trial at WebP quality 80 used 928,387,792 bytes. The final edition uses **898,690,079 bytes (898.69 MB)**. That leaves 41.31 MB under the build budget and 101.31 MB under 1 GB. These are decimal MB before packaging. Do not add the file-type or round totals to the source groups.
+
+<details>
+<summary>Pages files by source, format and round</summary>
+
+| Source group | Round 25 MB | Round 26 MB |
+| --- | ---: | ---: |
+| Audio | 90.22 | 90.22 |
+| Cover crops | 1.10 | 1.35 |
+| Diagrams | 0.40 | 0.40 |
+| Early concepts | 13.66 | 13.66 |
+| JPEG study copies | 0.00 | 9.39 |
+| Manifest | 0.20 | 0.24 |
+| Movies | 178.40 | 178.40 |
+| Other round images | 101.69 | 106.48 |
+| Other studies and measured joins | 78.69 | 49.02 |
+| References | 27.49 | 27.49 |
+| Round comparison plates | 42.53 | 55.75 |
+| Round shots | 239.04 | 250.85 |
+| Surface crops (JPEG) | 27.91 | 29.34 |
+| Thumbnails | 21.44 | 16.67 |
+| Web application | 0.96 | 0.99 |
+| WebP study copies | 148.35 | 68.44 |
+
+| Type | Round 25 MB | Round 26 MB |
+| --- | ---: | ---: |
+| .css | 0.05 | 0.05 |
+| .html | 0.00 | 0.00 |
+| .jpg | 407.58 | 412.74 |
+| .js | 0.71 | 0.74 |
+| .json | 0.20 | 0.24 |
+| .mp3 | 90.22 | 90.22 |
+| .mp4 | 178.40 | 178.40 |
+| .png | 38.35 | 38.35 |
+| .svg | 0.03 | 0.03 |
+| .webp | 256.35 | 177.72 |
+| .woff2 | 0.20 | 0.20 |
+
+The following breakdown counts every file with a round prefix, including dated thumbnails, covers and movies. The longer films account for much of Rounds 04 and 20. The separate study files belong to stories that often span several rounds.
+
+| Round | Round 25 edition MB | Round 26 edition MB |
+| --- | ---: | ---: |
+| 00 | 5.71 | 5.63 |
+| 01 | 5.35 | 5.27 |
+| 02 | 21.50 | 21.42 |
+| 03 | 23.74 | 23.63 |
+| 04 | 58.43 | 58.31 |
+| 05 | 12.01 | 11.89 |
+| 06 | 11.80 | 11.68 |
+| 07 | 11.88 | 11.76 |
+| 08 | 11.76 | 11.65 |
+| 09 | 12.35 | 12.23 |
+| 10 | 15.12 | 14.98 |
+| 11 | 12.69 | 12.56 |
+| 12 | 19.54 | 19.31 |
+| 13 | 15.49 | 15.35 |
+| 14 | 15.31 | 15.18 |
+| 15 | 15.72 | 15.58 |
+| 16 | 15.88 | 15.73 |
+| 17 | 19.13 | 18.99 |
+| 18 | 19.25 | 19.11 |
+| 19 | 19.15 | 19.01 |
+| 20 | 123.76 | 123.53 |
+| 21 | 18.70 | 18.56 |
+| 22 | 25.73 | 25.59 |
+| 23 | 28.07 | 27.93 |
+| 24 | 29.88 | 29.74 |
+| 25 | 33.98 | 33.81 |
+| 26 | — | 31.74 |
+
+</details>
 
 For new release-only media update the release index, [verified source map](../web/pages-sources.json) and tag together. Package selected assets in a full published release, verify checksums and downloads, then link it from Watch it and Video releases under the [asset rules](../AGENTS.md). Never edit generated files in `web/public/media` or `web/dist`. A routine site refresh needs no Blender render.
 

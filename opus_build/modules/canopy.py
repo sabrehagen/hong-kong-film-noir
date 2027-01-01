@@ -71,6 +71,9 @@ def ngaap_tubes(g, x, y, k, slim=False, proud=(0, .040)):
 
 COIN_Y, HOLE, FIELD = -.34, .102, .362                       # cash coin on the big one: middle, half its square hole, radius of its lettered field
 BAT_S, BAT_K, BAT_Y = .69, 1.15, .298                         # half its span, how much taller it stands than its outline is drawn (one looks up at it), height of its middle: claws a hand inside the rim, belly 44 mm clear of the boss
+WELL = ((.1370, .0220), (.1350, .0420), (.1290, .0640), (.1265, .0662), (.1170, .0668), (.1140, .0640), (.1010, .0420), (.0985, .0390))      # struck lip round the square hole, from its foot on the field to the edge of the shaft: half its width, height. A ridge with a bevel either way: whatever the lamp under the coin sends up, one of them throws it down into the lane
+WELL_Z = .006                                                 # floor of the shaft, a good 55 mm under the crest: from the kerb its upper cheek hides a quarter of it
+BONE_R, BONE_Z = .0092, .006                                  # glass of the finger bones, and how far its middle lies over that of the outline: clear of the enamel, low enough that the lip of the tray still keeps its red off the leaf
 BAT_Z, TRAY = .052, .039                                      # height of its glass over the coin, and of the blackened steel tray it burns in: the lip ends at the back of the tube, so most of its red goes out to the street and a good quarter of it (29 %, measured against no tray at all) lies on the gilt close by the wings
 
 
@@ -99,7 +102,7 @@ def coin():
     gl = M("gold_leaf")
     R = .82
     from mathutils import noise
-    g.lathe([(R - .05, .010), (R - .01, .014), (R + .02, 0), (R + .02, -.16), (.0001, -.16)], gl, 96)
+    g.lathe([(R - .058, .021), (R - .050, .0265), (R - .004, .0285), (R + .010, .0215), (R + .02, .007), (R + .02, -.16), (.0001, -.16)], gl, 96)      # the rim under the gold tube stands as high as the sheet that runs out on to it: no step for the lamp to throw a black crescent from
     bt = np.array([(x, y * BAT_K + BAT_Y) for x, y in bat(BAT_S)])
     e0, e1 = bt, np.roll(bt, -1, 0)
     na, nr = 560, 150                                          # beaten disc: dents, a raised bat and the cash-coin boss, all one skin
@@ -121,7 +124,8 @@ def coin():
         return .016 * min(1, d1 / .75) ** 2 - .006 * math.exp(-((d2 - d1) / .10) ** 2) + .007 * noise.noise(Vector((x * 3, y * 3, 7)))
     skin = lambda X, Y: np.array([[beaten(x, y) for x, y in zip(u, v)] for u, v in zip(X, Y)])
     Z = skin(X, Y)
-    Z += .012 * rise(Q / (R - .05) * 16 - 15)                   # a low struck rim: it is a flat medallion, not a dish
+    e = rise((Q / (R - .05) - .955) / .045)                     # a low struck rim: it is a flat medallion, not a dish, and the sheet is dressed down on to it all round
+    Z = (Z + .012 * rise(Q / (R - .05) * 16 - 15)) * (1 - e) + .0262 * e
     ribs = .006 * np.abs(np.sin(np.arctan2(Y - BAT_Y - .28 * BAT_K, np.abs(X) + 1e-6) * 9))
     Z += np.where(ins, .026 * rise(dist / .040) - ribs * rise(dist / .05), 0)
     def boss(Z, X, Y):                                         # 28 mm proud of the coin, a raised ring round its edge, the hammering all but polished out of it
@@ -130,13 +134,12 @@ def coin():
         return Z * (1 - .85 * up) + .028 * up + .022 * rise((qc - .300) / .012) * rise((FIELD - qc) / .012)
     Z = boss(Z, X, Y) - .009 * rise((.356 - np.hypot(X, Y - COIN_Y)) / .010)      # the skin sinks away under the lettered field laid on it
     cell = ins[:-1, :-1] & ins[1:, 1:]
-    g.grid(np.stack([X, Y, Z], -1), gl, mask=~cell); g.grid(np.stack([X, Y, Z], -1), M("bat_red"), mask=cell)      # the bat is enamelled over the gilt
+    cut = np.maximum(np.abs(X), np.abs(Y - COIN_Y)) < .118     # nothing behind the square hole but its shaft
+    g.grid(np.stack([X, Y, Z], -1), gl, mask=~cell & ~(cut[:-1, :-1] & cut[1:, :-1] & cut[:-1, 1:] & cut[1:, 1:])); g.grid(np.stack([X, Y, Z], -1), M("bat_red"), mask=cell)      # the bat is enamelled over the gilt
     g.tube([(x, y, .07) for x, y in ring(R - .015, 64)], .010, M("neon_coin"), 7, closed=True)
     cy = COIN_Y
     g.lathe([(.3640, .0310), (.3760, .0265), (.3830, .0130), (.3835, -.0120)], M("bronze_dark"), 96, T(0, cy, 0))      # blackened bevel where boss and coin meet
-    g.box((0, cy, .028), (.20, .20, .05), M("trim_black")); 
-    for q in range(4):
-        g.box((0, .116, .040), (.262, .032, .045), gl, T(0, cy, 0) @ Rz(90 * q))
+    well(g, cy)
     A, Q = np.meshgrid(np.linspace(-.37, .37, 129), np.linspace(cy - .37, cy + .37, 129), indexing="ij")      # the lettered field: 128 x 128 cells of the same gilt, 永興通寶 standing 10 mm out of it in a sunk ground
     face, moat = struck(A, Q)
     ok = (np.maximum(np.abs(A), np.abs(Q - cy)) > HOLE) & (np.hypot(A, Q - cy) <= FIELD)
@@ -145,12 +148,27 @@ def coin():
     lip = [offset(bt, d) for d in (.0165, .0205)]             # the tray: a wall of blackened steel right round the glass, standing on the leaf. What burns inside it shows red, what lies outside stays gold
     g.grid(np.stack([np.column_stack([lip[i], np.full(len(bt), z)]) for i, z in ((0, -.012), (0, TRAY), (1, TRAY), (1, -.012))], 1), M("trim_black"), smooth=False, closed_u=True)
     q = lambda x, y, z=.009: np.array((x * BAT_S, y * BAT_S * BAT_K + BAT_Y, BAT_Z + z))
-    for sx in (-1, 1):                                       # finger bones run from the wrist to the points of the wing
-        for (x, y), bow in zip(CLAWS[:2], (.034, .016)):
-            a, b = q(sx * WRIST[0], WRIST[1]), q(sx * x, y)
-            g.tube([a * (1 - t) + b * t + np.array((sx * bow, 0, .008)) * math.sin(math.pi * t) for t in np.linspace(.03, .97, 8)], .0066, M("neon_bat"), 6)
+    for sx in (-1, 1):                                       # finger bones: glass nearly as stout as that of the outline, fanning out from the wrist to the points of the wing, where it turns down through the enamel. Two a wing, as in Gold
+        for (x, y), bow in zip(CLAWS[:2], (.040, .018)):
+            a, b = q(sx * WRIST[0], WRIST[1], BONE_Z), q(sx * x, y, BONE_Z)
+            P = [a * (1 - t) + b * t + np.array((sx * bow, 0, .004)) * math.sin(math.pi * t) for t in np.linspace(.045, .955, 12)]
+            g.tube([P[0] - (0, 0, .020), P[0] - (0, 0, .004), *P[1:-1], P[-1] - (0, 0, .004), P[-1] - (0, 0, .020)], BONE_R, M("neon_bat"), 10)
         g.tube([q(sx * .046, .096), q(sx * .070, .106), q(sx * .094, .122)], .0066, M("neon_bat"), 6)      # his eyes, two dashes of glass
     return g
+
+
+def well(g, cy):
+    """The square hole of the cash coin: a struck lip of the same gilt with a bevel down into the hole, and the blackened shaft behind it. Every side is beaten by hand: none of its edges runs quite true."""
+    r, n = random.Random(408), 9
+    u = np.linspace(-1, 1, n + 1)[:-1]
+    sq = np.array([(t, -1) for t in u] + [(1, t) for t in u] + [(-t, 1) for t in u] + [(-1, -t) for t in u], float)
+    wob = np.array([[r.uniform(-1, 1) for _ in range(2)] for _ in sq])
+    ring_ = lambda h, z, k: np.column_stack([sq * (h + k * .0010 * wob[:, :1]) + (0, cy), z + k * .0009 * wob[:, 1]])
+    lip = np.stack([ring_(h, z, 0 < i < len(WELL) - 1) for i, (h, z) in enumerate(WELL)])
+    g.grid(lip, M("gold_leaf"), smooth=False, closed_v=True, flip=True)
+    h, z = WELL[-1]
+    g.grid(np.stack([ring_(h, z, 0), ring_(h - .002, WELL_Z, 0)]), M("bronze_dark"), smooth=False, closed_v=True, flip=True)
+    g.quad(*((x * h, cy + y * h, WELL_Z + .0005) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))), M("bronze_dark"))
 
 
 def offset(P, d):
@@ -245,8 +263,43 @@ def moor(side, x, z, slide=True, m=.12):
     return Vector((x, front(side, x) + (.04 if side == "far" else -.04), z))
 
 
-def hang(coll, name, me, loc, face, wall_y=None, w=1.0, h=1.0, dbl=True, k=1.0, slim=False):
-    """Place a sign and carry it on lattice arms back to its own building."""
+def shoe(g, p, along, d, r=.017, up=(0, 0, 1)):
+    """What closes the end of a lattice girder of width d at p: a welded square that ties its four chords to each other and to the post, stanchion or sign that stands between them."""
+    x = Vector(along).normalized()
+    y = Vector(up).cross(x)
+    y = (y if y.length > .05 else Vector((0, 1, 0)).cross(x)).normalized()
+    z, p, q = x.cross(y), Vector(p), d / 2 + r * .6           # the axes of truss() (core/kit.py)
+    for i in (-1, 1):
+        g.cyl(p + y * q + z * (d / 2 * i), p - y * q + z * (d / 2 * i), r * .86, M("steel_rust"), 6, smooth=False)
+        g.cyl(p + z * q + y * (d / 2 * i), p - z * q + y * (d / 2 * i), r * .80, M("steel_rust"), 6, smooth=False)
+
+
+def wall_plate(g, side, x, z, w, bolt=.009):
+    """The steel a girder or a guy rod is bolted to the masonry with: a square w wide on the face of the wall, a bolt by the middle of each side, clear of the chords. No wider than moor() keeps from the windows."""
+    y, o = front(side, x), -1 if side == "far" else 1         # o: out of the wall
+    g.box((x, y + o * .004, z), (w, .012, w), M("steel_rust"), bev=.003)
+    for i, j in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+        u, v = x + i * w * .39, z + j * w * .39
+        g.cyl((u, y, v), (u, y + o * (.010 + bolt), v), bolt, M("steel_rust"), 6)
+
+
+def transformers(g, m, w, h, depth):
+    """Seats for the two transformer cases on the blank back of a sign and ends for their leads (the cases and the leads are those of core/kit.py sign(), which stand 35 mm off the steel): a pair of channels from rail to rail behind each case,
+    an ear with its bolt over and under it on either channel, and a gland box under the lower edge that takes the lead in. m: the sign's own frame; depth: of its case."""
+    st, zb = M("steel_rust"), -depth - .006
+    for x in (-.22, .27):
+        for sx in (-1, 1):
+            u = x * w + sx * .115
+            g.box((u, -.18 * h, zb - .0165), (.038, .36 * h + .020, .041), st, m, bev=.003)
+            for sy in (-1, 1):
+                v = -.18 * h + sy * .124
+                g.box((u, v, zb - .040), (.044, .052, .009), st, m, bev=.002)
+                g.cyl(m @ Vector((u, v + sy * .010, zb - .040)), m @ Vector((u, v + sy * .010, zb - .054)), .008, M("steel_dark"), 6)
+        g.box((x * w + .2, -h * .5 - (.02 * h + .010) / 2 + .003, zb - .018), (.085, .02 * h + .022, .052), M("steel_case"), m, bev=.004)
+
+
+def hang(coll, name, me, loc, face, wall_y=None, w=1.0, h=1.0, dbl=True, k=1.0, slim=False, depth=.30, case=False, disc=0.0):
+    """Place a sign and carry it on lattice arms back to its own building. `depth`: how far behind its face its back lies; `case`: it is one of core/kit.py sign(), with transformers on the back; `disc`: it is round, of this radius, and hangs in a square frame."""
     o = place(me, "SIGN_" + name, coll, loc, face)
     o.matrix_world = o.matrix_world @ S(k)
     if wall_y is None:
@@ -262,29 +315,47 @@ def hang(coll, name, me, loc, face, wall_y=None, w=1.0, h=1.0, dbl=True, k=1.0, 
         return o
     side = "far" if wall_y > W.LANE_Y else "near"
     for zz in ((h * .42, -h * .42) if dbl else (h * .5 + .12,)):
-        A = [m @ Vector((xx, zz, -.30)) for xx in (-w * .38, w * .38)]
+        A = [m @ Vector((xx, zz, -min(.30, depth + .004) if dbl else -.25)) for xx in (-w * .38, w * .38)]      # from the back of the case itself, whatever its depth, or from the rail along its top
         B = [moor(side, a.x, a.z) for a in A]                 # each arm runs back to masonry: over the mouth of the alley to its nearer corner, over a roof down to the parapet
         if abs(B[0].x - B[1].x) < .24:                        # both to one corner: the arm that starts nearer to it lands a hand further in, so they never cross
             i = min((0, 1), key=lambda i: abs(A[i].x - B[i].x))
             B[i].x += math.copysign(.24, B[i].x - A[1 - i].x)
         for a, b in zip(A, B):
             at = [(z0, fh) for x0, wd, z0, fh, n, _ in HOUSES[side] if x0 <= a.x <= x0 + wd and a.z <= z0 + n * fh + .8]
+            post = False
             if at:                                            # where there is a house it runs straight back: aside, it would come round in front of a sign that hangs across the street
                 if a.z > at[0][0] and math.hypot(a.x - b.x, a.z - b.z) > .01:      # to a window: a stanchion stands across the opening there, bolted to the spandrels over and under it
                     z0, fh = at[0]
                     f, y = z0 + (a.z - z0) // fh * fh, front(side, a.x)
                     g.cyl((a.x, y, f + .62), (a.x, y, f + 2.50), .026, M("steel_rust"), 8)
+                    post = True
                 b.x, b.y, b.z = a.x, front(side, a.x) + (.04 if side == "far" else -.04), a.z
-        for a, b in zip(A, B):
-            if abs(wall_y - a.y) > .25:
+            if abs(wall_y - a.y) > .25:                       # both ends of every arm are closed: on the sign, and on the stanchion or the wall
                 truss(g, a, b, .22, None, "steel_rust", .017)
-    a, b = m @ Vector((-w * .5, h * .5 + .10, -.16)), m @ Vector((w * .5, h * .5 + .10, -.16))
+                shoe(g, a, b - a, .22)
+                shoe(g, a + (b - a) * ((front(side, b.x) - a.y) / (b.y - a.y)), b - a, .22)
+                if not post:
+                    wall_plate(g, side, b.x, b.z, .26)
+    zr, zu = (-depth - .10, -depth - .02) if disc else (-.16, -.16)      # the rail along the top, and the uprights under it: in the case of a box, right behind the back of a disc
+    a, b = m @ Vector((-w * .5, h * .5 + .10, zr)), m @ Vector((w * .5, h * .5 + .10, zr))
     truss(g, a, b, .18, None, "steel_rust", .015)
+    shoe(g, a, b - a, .18, .015); shoe(g, b, b - a, .18, .015)
     for xx in (-w * .45, w * .45):                           # guy rods to the wall above
-        a = m @ Vector((xx, h * .5, -.16))
-        g.cyl(a, moor(side, a.x + .3 * (1 if xx < 0 else -1), a.z + abs(wall_y - a.y) * .8 + .4, False), .009, M("steel_dark"), 6)
-        c = m @ Vector((xx, -h * .5, -.16))
-        g.cyl(a, c, .02, M("steel_rust"), 6)
+        a = m @ Vector((xx, h * .5, zu))
+        q = moor(side, a.x + .3 * (1 if xx < 0 else -1), a.z + abs(wall_y - a.y) * .8 + .4, False)
+        g.cyl(a, q, .009, M("steel_dark"), 6)
+        wall_plate(g, side, q.x, q.z, .07, .005)
+        c = m @ Vector((xx, -h * .5, zu))
+        g.cyl(m @ Vector((xx, h * .5 + .20, zu)) if disc else a, c, .02, M("steel_rust"), 6)
+    if disc:                                                  # a round sign does not reach the corners of its frame: a sill closes that, and two bars across its back carry it, cleated on
+        g.cyl(m @ Vector((-w * .45 - .03, -h * .5 + .03, zu)), m @ Vector((w * .45 + .03, -h * .5 + .03, zu)), .02, M("steel_rust"), 6)
+        for yy in (-h * .42, h * .42):
+            g.cyl(m @ Vector((-w * .45 - .03, yy, -depth - .012)), m @ Vector((w * .45 + .03, yy, -depth - .012)), .018, M("steel_rust"), 6)
+            e = math.sqrt(max(disc * disc - yy * yy, 0)) * .72
+            for xx in (-e, 0, e):
+                g.box((xx, yy, -depth - .006), (.060, .090, .016), M("steel_rust"), m, bev=.003)
+    if case:
+        transformers(g, m, w, h, depth)
     g.obj("TRUSS_" + name, coll)
     return o
 
@@ -365,6 +436,8 @@ def outrigger(g, side, a, q):
     g.cyl(s, a + (q - a) * .86, .007, M("steel_rust"), 5)
     y, e = front(side, a.x), math.copysign(.06, s.z - a.z)
     g.cyl((a.x, y, a.z - e), (a.x, y, s.z + e), .015, M("steel_rust"), 6)
+    for z in (a.z, s.z):
+        wall_plate(g, side, a.x, z, .10, .006)
 
 
 def solve(frame_no, px, py, axis, v):
@@ -377,7 +450,7 @@ def build(coll):
     YF = W.WALL_F
     me = lambda n, d=.26, **k: parts.get(("s", n), lambda: sign(n, d, **k).mesh("sign_" + n, 35))
     # --- the hero, once -----------------------------------------------------
-    o = hang(coll, "SEAFOOD_JENEY_LOBSTER", me("seafood", .34), SEAFOOD["loc"], SEAFOOD["face"], YF, 4.6, 1.95, k=SEAFOOD["k"])
+    o = hang(coll, "SEAFOOD_JENEY_LOBSTER", me("seafood", .34), SEAFOOD["loc"], SEAFOOD["face"], YF, 4.6, 1.95, k=SEAFOOD["k"], depth=.34, case=True)
     g = Geo()                                                 # the rain on it is an object of its own (water.on_face), nothing of the sign: what the shower left everywhere, and the drops that hang about the strokes
     g.add(*water.rain_mesh(4.6, 1.95, "enamel", 7, .05, SEAFOOD["k"])[:2], M("rain_bead"), None, True)
     g.obj("RAIN_SEAFOOD", coll, o.matrix_world.copy(), crease=180).visible_shadow = False
@@ -387,12 +460,12 @@ def build(coll):
         p = solve(906, px, py, 1, y)
         s = spec(n)
         k = .88 if n == "kamwah_big" else 1
-        o = lettered(hang(coll, n, me(n, .30), p, face, YF, s["w"], s["h"], dbl=s["h"] < 1.5, k=k), s["w"], s["h"])
+        o = lettered(hang(coll, n, me(n, .30), p, face, YF, s["w"], s["h"], dbl=s["h"] < 1.5, k=k, case=True), s["w"], s["h"])
         if n in STRIPS:
             strip_lamp(coll, n, o, s["h"], *STRIPS[n])
-    hang(coll, "ice_l", me("ice_l", .28), (-4.45, 12.5, 6.68), -68, YF, 1.75, 1.0)      # above the Shot 01/04 frame line
+    hang(coll, "ice_l", me("ice_l", .28), (-4.45, 12.5, 6.68), -68, YF, 1.75, 1.0, depth=.28, case=True)      # above the Shot 01/04 frame line
     p = solve(906, 760, 268, 1, 11.9)
-    lettered(hang(coll, "pawn_coin", coin().mesh("pawn_coin", 35), p, -92, YF, 1.5, 1.5), 1.4, 1.4)
+    lettered(hang(coll, "pawn_coin", coin().mesh("pawn_coin", 35), p, -92, YF, 1.5, 1.5, depth=.16, disc=.84), 1.4, 1.4)
     q = (p[0], p[1], p[2] - GOURD["drop"])
     lettered(place(gourd(GOURD["k"], glass=.84, proud=GOURD["proud"], board="gourd_enamel").mesh("pawn_gourd", 35), "SIGN_pawn_gourd", coll, q, GOURD["face"]), 1.2, 1.3)      # a finer stroke than the other two gourds: beside the coin the full tube bled into one fat green band
     g = Geo()
@@ -414,11 +487,11 @@ def build(coll):
                                           ("ice05", 1150, 1186, 104, 12.0, 180, W.WALL_N, .67), ("siumei05", 1150, 1127, 214, 13.6, 180, W.WALL_N, 1), ("clock05", 1150, 1506, 62, 3.4, 178, W.WALL_N, .52)):
         p = solve(fr, px, py, 0, x)
         s = spec(n)
-        o = hang(coll, n, me(n, .24), p, face, wy, s["w"], s["h"], k=k)
+        o = hang(coll, n, me(n, .24), p, face, wy, s["w"], s["h"], k=k, depth=.24, case=True)
         if n == "gdragon":
             water.on_face(coll, "gdragon", s["w"], s["h"], "enamel", 11, o.matrix_world.copy(), M("rain_bead"), k=k)
     p = solve(1150, 553, 146, 0, 13.0)
-    hang(coll, "pawn_corridor", bat_ring(.78, .60, "gold", "gold").mesh("pawn_corridor", 35), p, 180, YF, 1.0, .6)
+    hang(coll, "pawn_corridor", bat_ring(.78, .60, "gold", "gold").mesh("pawn_corridor", 35), p, 180, YF, 1.0, .6, depth=.13, disc=.66)
     # low cantilever just past the Shot 05 camera: frames Shot 06, stays above Shot 05 and behind the Shot 01 pillar
     hang(coll, "pawn_shield", gourd(1.0, "neon_green").mesh("pawn_shield", 35), (3.00, 3.80, 4.18), 180, W.WALL_N, 1.0, 1.72, k=.37, slim=True)
     # --- west end: what the living-room window looks out on
@@ -468,6 +541,7 @@ def build(coll):
             continue
         for zz in (z, z + .85):
             truss(g, (x, YF + .04, zz), (x, y1, zz), .24, None, "steel_rust", .017)
+            shoe(g, (x, y1, zz), (0, -1, 0), .24); wall_plate(g, "far", x, zz, .28)      # the post at its end is welded in
         for q in range(4):
             ya, yb = YF + (y1 - YF) * q / 4, YF + (y1 - YF) * (q + 1) / 4
             g.cyl((x, ya, z), (x, yb, z + .85), .013, M("steel_rust"), 5); g.cyl((x, ya, z + .85), (x, yb, z), .013, M("steel_rust"), 5)
@@ -484,6 +558,7 @@ def build(coll):
             dx, run = dx * .9, run * .9
         if run > .5:
             truss(g, a, (a.x + dx, YF - run, a.z), .20, None, "steel_rust", .015)
+            shoe(g, (a.x + dx, YF - run, a.z), (dx, -run - .04, 0), .20, .015); wall_plate(g, "far", a.x, a.z, .24)
             e = Vector((dx, -run - .04, 0)).normalized()     # to its lower chord, a hand from the end
             posts.append((a.x + dx - e.y * .10 - e.x * .06, YF - run + e.x * .10 - e.y * .06, a.z - .10, a.z - .10))
 

@@ -56,6 +56,16 @@ const spotlights = {
       ['r25_i03_glass_i04_alley_i01_arms', 'Wired glass, alley, chair arms and dining nook', 484, [440, 359, 255, 255, 372]],
     ],
   },
+  26: {
+    order: 'Round 25, Round 26, Reference',
+    top: 142, gap: 32,
+    plates: [
+      ['r26_i01_rain_teapot_chair', 'Window rain, teapot and armchair', 648, [628, 413, 384]],
+      ['r26_taxi_roof_lamps_splash', 'Roof trim, tail lamps and front wheel spray', 648, [227, 256, 198, 332]],
+      ['r26_shot03_coin_bat_signs', 'Pawn coin, bat and Wing On lettering', 648, [521, 518, 633]],
+      ['r26_wet_footways_people', 'Wet paving, raincoats and the cook', 648, [200, 157, 359, 305, 392]],
+    ],
+  },
 }
 
 async function joinSpotlight(src, target, width, heights, series) {

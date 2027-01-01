@@ -108,6 +108,10 @@ const highlights = {
     '2027-01-01T05:26+11:00', '2027-01-01T13:08+11:00',
     'Look below 家. The soft shadow from Round 22 is back, just a little closer to the letter. Raindrops catch the light along its edge.',
   ],
+  26: [
+    '2027-01-01T13:19:31+11:00', '2027-01-01T21:47:24+11:00',
+    'The drops on the window caught the orange light inside 408. Giving each one a flat back let the street show through again.',
+  ],
 }
 
 const clock = new Intl.DateTimeFormat('en-GB', {

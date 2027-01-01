@@ -133,11 +133,11 @@ def nick_box(q):
 
 
 def spall_panel(g, box=SPALL, rows=None):
-    """Facade patch where the mosaic has blown. Tiles go one by one, some only in
-    half; a crumbling skirt of render and mortar slopes back to the brickwork, which
+    """Facade patch where the mosaic has blown. Tiles go one by one and whole, the way
+    they come off their paper; a crumbling skirt of render and mortar slopes back to the brickwork, which
     is a 3.5 mm height field: worn bricks each set at its own depth and tilt, some with the face
-    blown off, joints raked half a dozen millimetres deep, smeared cement. `rows`: the drawing of a small one (NICKS): whole
-    tiles only, none snapped, none missing on its own, and the render broken back to a rim a finger wide along its steps."""
+    blown off, joints raked half a dozen millimetres deep, smeared cement. `rows`: the drawing of a small one (NICKS):
+    none missing on its own, and the render broken back to a rim a finger wide along its steps."""
     from mathutils import noise
     x0, z0, x1, z1 = box
     nx, nz = round((x1 - x0) / TILE), round((z1 - z0) / TILE)
@@ -165,21 +165,11 @@ def spall_panel(g, box=SPALL, rows=None):
     gone = lambda i, j: 0 <= i < nx and 0 <= j < nz and not K[i, j]
     for i in range(nx):
         for j in range(nz):
-            a, b, c, d = x0 + i * TILE, x0 + (i + 1) * TILE, z0 + j * TILE, z0 + (j + 1) * TILE
-            grip = [q for q, (p_, r_) in enumerate(((0, -1), (1, 0), (0, 1), (-1, 0))) if not K[i, j] and 0 <= i + p_ < nx and 0 <= j + r_ < nz and K[i + p_, j + r_]]      # sides on which a whole tile still stands
-            if K[i, j]:
-                g.quad((a, 0, c), (b, 0, c), (b, 0, d), (a, 0, d), ms, ((a, c), (b, c), (b, d), (a, d)))
-                sides = [((b, c), (b, d)) if gone(i + 1, j) else None, ((a, d), (a, c)) if gone(i - 1, j) else None, ((b, d), (a, d)) if gone(i, j + 1) else None, ((a, c), (b, c)) if gone(i, j - 1) else None]
-                T_ = [q for q in sides if q]
-            elif grip and not rows and dice(i, j, 11) < .10:               # one in ten along the rim is snapped across instead: a triangle of it, its whole long side still bedded against the tile next door
-                s_ = grip[int(dice(i, j, 12) * len(grip)) % len(grip)]
-                P_ = [(a, c), (b, c), (b, d), (a, d)]
-                P_ = [P_[s_], P_[(s_ + 1) % 4], P_[(s_ + 3) % 4]]
-                g.add([(q[0], .0004, q[1]) for q in P_], [(0, 1, 2)], ms, [P_])
-                T_ = [(P_[1], P_[2])]
-            else:
+            if not K[i, j]:
                 continue
-            for p, q in T_:                                   # its thickness: biscuit-coloured clay
+            a, b, c, d = x0 + i * TILE, x0 + (i + 1) * TILE, z0 + j * TILE, z0 + (j + 1) * TILE
+            g.quad((a, 0, c), (b, 0, c), (b, 0, d), (a, 0, d), ms, ((a, c), (b, c), (b, d), (a, d)))
+            for p, q in [((b, c), (b, d))] * gone(i + 1, j) + [((a, d), (a, c))] * gone(i - 1, j) + [((b, d), (a, d))] * gone(i, j + 1) + [((a, c), (b, c))] * gone(i, j - 1):                                   # its thickness: biscuit-coloured clay
                 g.quad((p[0], 0, p[1]), (q[0], 0, q[1]), (q[0], .010, q[1]), (p[0], .010, p[1]), ed); g.quad((q[0], .0002, q[1]), (p[0], .0002, p[1]), (p[0], .010, p[1]), (q[0], .010, q[1]), ed)
     st = .0035
     mx, mz = int((x1 - x0) / st), int((z1 - z0) / st)
@@ -542,12 +532,12 @@ def frontage(coll, parts):
     g.obj("HOME_sign_bracket", coll, UP)
 
 
-# How rain stands on the two windows of the front room (core/water.py SURF, a surface of its own): an hour of it, driven at the glass, no longer sits there in round drops but runs. A third of the drops of "glass" and none
-# over three millimetres, or from the armchair every one of them is a dot of lamplight on a dark street; three times the runs, each two thirds as wide
-water.SURF["pane"] = dict(water.SURF["glass"], n=1700, r50=.00135, rmax=.0030, dome=.40, runs=120.0, rw=(.0007, .0017))
+# How rain stands on the two windows of the front room (core/water.py SURF, a surface of its own): an hour of it, driven at the glass, beads all over it, small and close, and here and there lets go and runs. From the armchair
+# one looks through it 57 to 70 degrees off the square, so every drop is a whole lens (`lens`): what sparkles in it is the street
+water.SURF["pane"] = dict(water.SURF["glass"], n=5500, r50=.00135, rmax=.0032, dome=(.55, .68), runs=72.0, rw=(.0007, .0017), lens=True)
 
 
-THREADS = 215                                                 # rivulets to the metre of pane
+THREADS = 130                                                 # rivulets to the metre of pane
 
 
 def pane_beads(coll, side, w, h, seed, M_):
@@ -568,7 +558,7 @@ def pane_beads(coll, side, w, h, seed, M_):
         put(px, py, q)
     for px, py in runs_[::3]:
         put(px, py, .0018)
-    P, F, o = [], [], 0
+    P, F, o, rims, strips = [], [], 0, {6: [], 8: []}, []
     a = np.linspace(0, 2 * math.pi, 6, endpoint=False)
     for i in np.argsort(-rad):
         if not keep[i]:
@@ -577,10 +567,10 @@ def pane_beads(coll, side, w, h, seed, M_):
         if any((x[i] - u) ** 2 + (y[i] - t) ** 2 < (rad[i] + q) ** 2 for g0 in (-1, 0, 1) for g1 in (-1, 0, 1) for u, t, q in grid.get((c[0] + g0, c[1] + g1), ())):
             continue
         put(x[i], y[i], rad[i])
-        dome, sag_ = r.uniform(.26, .44), min(1.0, rad[i] / .0020) ** 2 * r.uniform(.4, 1.3)      # flat, and the big ones hang
-        for k, z in ((1.0, .0), (.80, .62)):
+        dome, sag_ = r.uniform(.42, .60), min(1.0, rad[i] / .0020) ** 2 * r.uniform(.4, 1.3)      # the big ones hang
+        for k, z in ((1.0, .0), (.66, .64)):
             P.append(np.stack([x[i] + rad[i] * k * np.cos(a), y[i] + rad[i] * k * np.sin(a) * (1 + sag_ * (np.sin(a) > 0)) - rad[i] * sag_ * .3 * z, np.full(6, .0004 + rad[i] * dome * z)], -1))
-        P.append(np.array([(x[i], y[i] - rad[i] * sag_ * .3, .0004 + rad[i] * dome)]))
+        rims[6].append(P[-2]); P.append(np.array([(x[i], y[i] - rad[i] * sag_ * .3, .0004 + rad[i] * dome)]))
         F += [(o + j, o + (j + 1) % 6, o + 6 + (j + 1) % 6, o + 6 + j) for j in range(6)] + [(o + 6 + j, o + 6 + (j + 1) % 6, o + 12) for j in range(6)]
         o += 13
     ring = np.linspace(0, 2 * math.pi, 9)[:-1]
@@ -589,9 +579,9 @@ def pane_beads(coll, side, w, h, seed, M_):
         """One standing drop: round below, drawn out `tall` times as far above, its belly low."""
         nonlocal o
         cs, sn = np.cos(ring), np.sin(ring)
-        for k, z in ((1.0, .0), (.86, .50), (.50, .87)):
+        for k, z in ((1.0, .0), (.77, .49), (.43, .86)):
             P.append(np.stack([px + q * k * cs * (1 - .16 * (tall - 1) * np.maximum(sn, 0) ** 2), py + q * k * sn * np.where(sn > 0, tall, 1) - q * .16 * z * (tall > 1.2), np.full(8, .0004 + q * dome * z)], -1))
-        P.append(np.array([(px, py - q * .16 * (tall > 1.2), .0004 + q * dome)]))
+        rims[8].append(P[-3]); P.append(np.array([(px, py - q * .16 * (tall > 1.2), .0004 + q * dome)]))
         F.extend([(o + 8 * l + j, o + 8 * l + (j + 1) % 8, o + 8 * l + 8 + (j + 1) % 8, o + 8 * l + 8 + j) for l in (0, 1) for j in range(8)] + [(o + 16 + j, o + 16 + (j + 1) % 8, o + 24) for j in range(8)])
         o += 25
     r = np.random.default_rng(seed + 900)
@@ -606,7 +596,8 @@ def pane_beads(coll, side, w, h, seed, M_):
         fat = r.uniform(.00095, .00125) if r.random() < .20 else r.uniform(.00034, .00085)      # one in five still carries water
         half = fat * (.62 + .38 * t) * np.clip(1 + .45 * np.interp(t, np.linspace(0, 1, n_ // 4 + 2), r.normal(0, 1, n_ // 4 + 2)), .15, 1.7) * np.minimum(1, np.minimum(t * 5, (1 - t) * 14) + .02)
         c = x0 + np.cumsum(r.normal(0, .00024, n_)) + .0011 * np.sin(np.cumsum(r.normal(0, .22, n_)))
-        P.append(np.stack([c[:, None] + half[:, None] * np.array((-1, -.55, .55, 1)), np.repeat((top - l * t)[:, None], 4, 1), .0003 + half[:, None] * np.array((0, .46, .46, 0))], -1).reshape(-1, 3))
+        P.append(np.stack([c[:, None] + half[:, None] * np.array((-1, -.55, .55, 1)), np.repeat((top - l * t)[:, None], 4, 1), .0003 + half[:, None] * np.array((0, .46, .46, 0))], -1))
+        strips.append(P[-1][:, (3, 0)]); P[-1] = P[-1].reshape(-1, 3)
         F += [(o + 4 * i + k, o + 4 * i + k + 4, o + 4 * i + k + 5, o + 4 * i + k + 1) for i in range(n_ - 1) for k in range(3)]
         o += 4 * n_
         if r.random() < .28:                                  # it has stopped, and hangs there as a small heavy tear
@@ -619,6 +610,8 @@ def pane_beads(coll, side, w, h, seed, M_):
     for i in np.nonzero(r.random(len(line)) < .020)[0]:
         lens(*line[i], r.uniform(.0007, .0010), r.uniform(.55, .75), r.uniform(1.0, 1.3))
     g = Geo(); g.add(np.concatenate(P), F, M("rain_on_glass"), None, True)
+    for m_, q in rims.items():                                # and under every one of them, where it wets the pane, its flat side
+        g.add(*water.soles(strips if m_ == 8 else [], np.array(q)), M("rain_on_glass"), None, True)
     q = g.obj(f"RAIN_beads_{side}", coll, M_, crease=180)
     q.visible_shadow = False
     return q

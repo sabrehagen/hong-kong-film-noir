@@ -542,41 +542,42 @@ XK0 = np.array([None, .660, -.275, -.350, -1.045, -1.068, -1.335, None], object)
 XK1 = np.array([None, .155, -.312, -.382, -1.030, -1.050, -1.205, None], object)
 
 
-def perimeter(skin, ring, d, n=560):
-    """A closed line on a skin (a BVH), `d` metres up from the closed line `ring`, measured over the metal itself. Returns its points, evenly spaced, the way out of the skin at each and the way up over it."""
-    q = rim_curve(ring, True, 3)
+def doorway(skin, ring, d, n=460):
+    """An open line on a skin, `d` metres outside the open line `ring`, measured over the metal: up one post, along over the doors, down the other. Returns its points, evenly spaced, the way out of the skin at each, the way away from
+    the doors over it, and how far in from its nearer end each lies."""
+    def even(q, n):
+        l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]
+        return np.stack([np.interp(np.linspace(0, l[-1], n), l, q[:, k]) for k in range(3)], 1)
+
+    def soft(a, k):
+        for _ in range(k):
+            a = np.r_[a[:1], (a[:-2] + 2 * a[1:-1] + a[2:]) / 4, a[-1:]]
+        return a
     walk = lambda q: np.array([skin.find_nearest(Vector(p))[0] for p in q])
+    mid = ring.mean(0)
 
     def ways(q):
-        t = unit(np.roll(q, -1, 0) - np.roll(q, 1, 0)); m = np.array([skin.find_nearest(Vector(p))[1] for p in q]); m *= np.sign((m * (q - (-.5, 0, .9))).sum(1, keepdims=True))
-        for _ in range(12):
-            m = (np.roll(m, 1, 0) + 2 * m + np.roll(m, -1, 0)) / 4
-        m = unit(m - (m * t).sum(1, keepdims=True) * t); u = np.cross(m, t)
-        return m, u * np.sign(u[:, 2:])
-
-    def even(q, n):
-        c = np.r_[q, q[:1]]; l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))]
-        return np.stack([np.interp(np.linspace(0, l[-1], n, endpoint=False), l, c[:, k]) for k in range(3)], 1)
-    q = walk(even(q, n))
-    for _ in range(round(d / .002)):
-        q = walk(q + ways(q)[1] * .002)
-    for _ in range(3):                                        # its corners are bent round a former, not mitred
-        q = even(q, n)
-        for _ in range(4):
-            q = (np.roll(q, 1, 0) + 2 * q + np.roll(q, -1, 0)) / 4
-        q = walk(q)
-    return (q, *ways(q))
+        t = unit(np.gradient(q, axis=0)); m = np.array([skin.find_nearest(Vector(p))[1] for p in q]); m *= np.sign(m[:, 1:2])
+        m = unit(soft(m, 12)); m = unit(m - (m * t).sum(1, keepdims=True) * t); u = np.cross(m, t)
+        return m, u * np.sign((u * (q - mid)).sum())
+    q = walk(even(rim_curve(ring, False, 3), n))
+    for _ in range(round(d / .0005)):
+        q = walk(q + ways(q)[1] * .0005)
+    for _ in range(3):
+        q = walk(soft(even(q, n), 6))
+    l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]
+    return (q, *ways(q), np.minimum(l, l[-1] - l))
 
 
-def seated(skin, q, n, w, prof):
+def seated(skin, q, n, w, prof, tip):
     """The section `prof` = (across, height) swept along the line q on a skin. Every single point of it is felt for on the metal and stands its own height over the place it was found at, so it follows the crown of the roof without
-    a gap under it and nothing of the roof comes up through it."""
-    out = []
+    a gap under it and nothing of the roof comes up through it. Over its last finger's breadth (`tip`: how far in from the nearer end) it dips into the paint."""
+    out, e = [], np.sqrt(np.clip(1 - np.clip(1 - tip / .012, 0, 1) ** 2, 0, 1))
     for a, h in prof:
         p = np.array([skin.find_nearest(Vector(x))[0] for x in q + w * a])
-        for _ in range(2):                                    # the skin is flats a finger wide: a highlight along the rail must not see them
-            p = (np.roll(p, 1, 0) + 2 * p + np.roll(p, -1, 0)) / 4
-        out.append(p + n * h)
+        for _ in range(3):                                    # the skin is flats a finger wide: a highlight along the hem must not see them
+            p = np.r_[p[:1], (p[:-2] + 2 * p[1:-1] + p[2:]) / 4, p[-1:]]
+        out.append(p + n * (h * e - .0012 * (1 - e))[:, None])
     return np.array(out).transpose(1, 0, 2)
 
 
@@ -730,11 +731,17 @@ def cabin(g, skin):
                     ring.append((x, sg * (y + (o * e if o > 0 else o)), z))
                 Q.append(ring)
             g.grid(Q, m, closed_v=True, flip=sg > 0)
-    # the rain gutter: one closed length right round the roof, over the doors, the windscreen and the back screen, as far from the lights below it on every side as it is over the doors
-    rail, n_, up_ = perimeter(pillars, P[:, v1], .0515)
-    g.grid(seated(pillars, rail, n_, -up_, [(-.0105, -.0022), (-.0096, .0003), (-.0082, .0019), (-.0058, .0032), (-.0028, .0039), (.0002, .0041), (.0028, .0037), (.0046, .0027), (.0056, .0009), (.0060, -.0022)]), sil, closed_u=True, flip=True)      # a painted half round, both its feet let into the skin
-    a_ = np.radians(np.linspace(0, 360, 10, endpoint=False))
-    g.grid(seated(pillars, rail, n_, -up_, [(.0060 + .0024 * math.cos(t), .0024 + .0024 * math.sin(t)) for t in a_]), ch, closed_u=True, closed_v=True, flip=True)      # and a bright bead along its outer edge
+    # the drip channel. The roof of this car is one pressing that rolls down over the cant rail and ends in a hem: up the front post, along over both doors, down beside the quarter light, a finger's breadth outside their frames all the way, and
+    # under it the dark joint of the doors. Both ends run on down behind the shoulder. Nothing crosses the windscreen or the back screen: there the same skin goes straight into the rubber of the glass. (A rail right round the roof, as it was in
+    # R24 and R25, stands by itself on the smooth metal and is read as a wire.) The hem rises out of the skin so slowly that one cannot say where, and turns under in a small round lip
+    a0, b0 = col(1), col(6)
+    door = [P[a0, j] for j in range(0, v1 + 1)] + [P[c, v1] for c in range(a0 + 1, b0)] + [P[b0, j] for j in range(v1, -1, -1)]
+    rail, n_, up_, tip = doorway(pillars, np.array(door), .0265)
+    hem = [(a, .0044 * ((a + .0230) / .0222) ** 2 - .00025) for a in (-.0230, -.0190, -.0150, -.0115, -.0085, -.0058, -.0036, -.0018)] + [(-.0004, .0041), (.0010, .0043), (.0022, .0038), (.0029, .0028), (.0031, .0014), (.0029, -.0012)]
+    joint = [(.0027, -.0010), (.0028, .0007), (.0042, .0005), (.0060, .0006), (.0066, -.0012)]
+    for sec, m in ((hem, sil), (joint, bk)):
+        Q = seated(pillars, rail, n_, -up_, sec, tip)
+        g.grid(Q, m, flip=True); g.grid(Q * (1, -1, 1), m)
     for z in np.linspace(.16, .76, 9):                        # rear screen heater wires
         i = np.linspace(-.44, .44, 9)
         lv = [outline(z)[-1][0] + .060 * ((q / .62) ** 2) * .9 + .014 for q in i]
@@ -753,6 +760,45 @@ def bowl(g, m, hw, hh, dep, mat, e=2.6):
             row.append((u * hw, v * hh, dep * min(1, rr) ** 2 + .0010 * math.floor(rr * 5))); q.append((u, v))
         rows.append(row); uv.append(q)
     g.grid(rows, M(mat), M=m, uv=uv)
+
+
+PRISM = (.0135, .0120)                                        # pitch of the prisms moulded into a tail lens: across, and up (core/mats.py counts on it)
+
+
+def on_tail(sg, y, z, o):
+    """A point `o` proud of the outline of the tail at half width y."""
+    p, n = at(s_of_y(y, True)); p = p + n * o
+    return p[0], sg * p[1], z
+
+
+def lamp_well(g, sg, a, b, z0, z1, mat):
+    """The reflector behind one lens of a tail lamp. It follows the car round its corner and comes right up to the lens on all four sides, so that from wherever one looks past the edge of the lens one sees a lit wall, never a hole. Its floor is a
+    paraboloid pressed in steps: three chambers across, two up, each with a dish and upright flutes of its own. UV runs from -1 to 1 over the whole of it, as in bowl()."""
+    U, V = np.linspace(-1, 1, 49), np.linspace(-1, 1, 29)
+    Q, uv = [], []
+    for u in U:
+        row, q = [], []
+        for v in V:
+            rr = (abs(u) ** 5 + abs(v) ** 5) ** .2
+            c, r = (u * 1.5) % 1.0 * 2 - 1, (v * 1.0) % 1.0 * 2 - 1      # where in its chamber
+            d = -.0400 + .0235 * rr ** 2 + .0034 * math.floor(rr * 3.999) / 3 + .0052 * (c * c + .8 * r * r) * (1 - rr ** 6) * .5 + .0011 * abs(math.sin(u * 8 * math.pi)) * (1 - rr ** 8)
+            if rr > .985:
+                d = .0052
+            row.append(on_tail(sg, (a + b) / 2 + u * (b - a) / 2, (z0 + z1) / 2 + v * (z1 - z0) / 2, d)); q.append((u * sg, v))
+        Q.append(row); uv.append(q)
+    g.grid(Q, M(mat), uv=uv, flip=sg > 0)
+
+
+def lamp_lens(g, sg, a, b, z0, z1, m):
+    """One pane of a tail lamp: acrylic with prisms moulded into it, upright ribs that stand a good millimetre proud and shallower ones across them, rolled over at its four edges into the seam beside it."""
+    def axis(p, q, pitch):                                    # five points to a rib, and the rolled edge
+        x = np.arange(math.ceil(p / pitch * 5), math.floor(q / pitch * 5) + 1) * pitch / 5
+        return np.r_[p, p + .0008, p + .0020, x[(x > p + .0030) & (x < q - .0030)], q - .0020, q - .0008, q]
+    Y, Z_ = axis(a, b, PRISM[0]), axis(z0, z1, PRISM[1])
+    rib = lambda x, pitch: abs(math.sin(math.pi * x / pitch)) ** .7
+    edge = lambda x, p, q: math.sqrt(max(0.0, 1 - max(0.0, 1 - min(x - p, q - x) / .0026) ** 2))
+    Q = [[on_tail(sg, y, z, .0062 + min(edge(y, a, b), edge(z, z0, z1)) * (.0022 + .0013 * rib(y, PRISM[0]) + .0007 * rib(z, PRISM[1]))) for z in Z_] for y in Y]
+    g.grid(Q, m, flip=sg > 0)
 
 
 def badge(g, m, k=1.0, mt="car_chrome"):
@@ -968,22 +1014,21 @@ def body():
     # --- tail: two blocks a side with a painted bar between them. Outboard, amber over the stop lamp; inboard, red all along
     # the top, over the second tail lamp and the reversing lamp. Each lens has its own bulb in its own well, burning hot in the middle
     # and dying to unlit plastic at the walls
-    CELL = [(.660, .816, .782, .880, "tail_amber", "tail_bowl_dim"), (.660, .816, .678, .776, "tail_lens", "tail_bowl"),
-            (.306, .470, .782, .880, "tail_lens", "tail_bowl_dim"), (.476, .640, .782, .880, "tail_lens", "tail_bowl_dim"), (.306, .470, .678, .776, "clear_lens", "tail_bowl_off"), (.476, .640, .678, .776, "tail_lens", "tail_bowl")]
+    CELL = [(.6590, .8190, .7805, .8820, "tail_amber", "tail_bowl_dim"), (.6590, .8190, .6760, .7775, "tail_lens", "tail_bowl"),
+            (.3030, .4715, .7805, .8820, "tail_lens", "tail_bowl_dim"), (.4745, .6410, .7805, .8820, "tail_lens", "tail_bowl_dim"), (.3030, .4715, .6760, .7775, "clear_lens", "tail_bowl_off"), (.4745, .6410, .6760, .7775, "tail_lens", "tail_bowl")]
     for sg in (1, -1):
-        slab(g, sg * .300, sg * .822, .672, .886, -.062, .03, bk, True, n=20, edge=.004)
-        slab(g, sg * .643, sg * .657, .670, .888, .012, .055, M("cab_red"), True, n=2, edge=.002)
-        for a, b in ((.300, .306), (.470, .476), (.638, .643), (.657, .662), (.816, .822)):      # bulkheads
-            slab(g, sg * a, sg * b, .674, .884, .008, .050, bk, True, n=2, edge=.001)
-        for z in (.675, .779, .883):
-            slab(g, sg * .300, sg * .822, z - .003, z + .003, .008, .050, bk, True, n=20, edge=.001)
+        slab(g, sg * .299, sg * .823, .671, .887, -.062, .03, bk, True, n=20, edge=.004)
+        slab(g, sg * .6435, sg * .6565, .670, .888, .012, .055, M("cab_red"), True, n=2, edge=.002)
+        for a, b in ((.2985, .3030), (.6410, .6440), (.6560, .6590), (.8190, .8235)):      # a slim dark gasket round either block
+            slab(g, sg * a, sg * b, .6720, .8860, .0095, .055, bk, True, n=2, edge=.001)
+        for a, b in ((.2985, .6440), (.6560, .8235)):
+            for z0, z1 in ((.6715, .6760), (.8820, .8865)):
+                slab(g, sg * a, sg * b, z0, z1, .0095, .055, bk, True, n=18, edge=.001)
+            slab(g, sg * a, sg * b, .7775, .7805, .0074, .045, bk, True, n=18, edge=.0006)      # between two lamps of one block no more than a seam: the lens is one moulding, dyed cell by cell
+        slab(g, sg * .4715, sg * .4745, .6760, .8820, .0074, .045, bk, True, n=2, edge=.0006)
         for a, b, z0, z1, lens, back in CELL:
-            p, nn = at(s_of_y((a + b) / 2, True)); p, nn = np.array((p[0], p[1] * sg)), np.array((nn[0], nn[1] * sg))
-            bowl(g, frame(Vector((*(p - nn * .046), (z0 + z1) / 2)), Vector((nn[1], -nn[0], 0)), Vector((0, 0, 1)), Vector((*nn, 0))), (b - a) / 2, (z1 - z0) / 2, .034, back)
-            slab(g, sg * a, sg * b, z0, z1, .009, .003, M(lens), True, n=10, edge=.002)
-            for q in range(1, int((b - a) / .0135)):          # moulded ribs
-                p, nn = at(s_of_y(a + q * .0135, True)); p, nn = np.array((p[0], p[1] * sg)), np.array((nn[0], nn[1] * sg))
-                g.tube([(*(p + nn * .0092), z) for z in (z0 + .004, z1 - .004)], .0015, M(lens), 4)
+            lamp_well(g, sg, a, b, z0, z1, back)
+            lamp_lens(g, sg, a, b, z0, z1, M(lens))
     slab(g, -.280, .280, .660, .896, .0075, .03, bk, True, n=16, edge=.003)
     back_ = lambda y, z, o: (*((at(s_of_y(abs(y), True))[0] + at(s_of_y(abs(y), True))[1] * o) * (1, 1 if y >= 0 else -1)), z)
     P_ = [back_(y, .660, .012) for y in np.linspace(-.272, .272, 13)] + [back_(.280, z, .012) for z in (.670, .778, .886)] + [back_(y, .896, .012) for y in np.linspace(.272, -.272, 13)] + [back_(-.280, z, .012) for z in (.886, .778, .670)]

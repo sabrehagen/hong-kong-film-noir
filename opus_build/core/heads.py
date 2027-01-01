@@ -145,6 +145,49 @@ def head(mix, collar=-.045, whole=False):
     return cut(F["body"], collar), cut(F["helper-l-eye"] + F["helper-r-eye"], None)
 
 
+def normals(v, f):
+    """Smooth vertex normals, pointing out of the head."""
+    n, q = np.zeros_like(v), np.array([(a[0], a[i], a[i + 1]) for a in f for i in range(1, len(a) - 1)])
+    c = np.cross(v[q[:, 1]] - v[q[:, 0]], v[q[:, 2]] - v[q[:, 0]])
+    for i in range(3):
+        np.add.at(n, q[:, i], c)
+    n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+    return n * (1 if (n * (v - v.mean(0))).sum() > 0 else -1)
+
+
+# what lies under the skin and the base mesh only hints at: (x, y, z) of its middle on the left half of the head, its half size along x, y and z, how proud it stands (m, negative: a hollow)
+BONES = (((.046, .056, .088), (.018, .016, .010), .0022),      # cheekbone
+         ((.044, .047, .056), (.016, .014, .015), -.0030),      # the hollow under it
+         ((-.004, .058, .040), (.016, .016, .013), .0026),      # the corner of the jaw
+         ((.034, .044, .020), (.026, .016, .0075), .0016),      # the edge of it, on its way to the chin
+         ((.024, .038, .002), (.026, .018, .0080), -.0042),     # and the soft hollow behind that edge
+         ((.079, .0, .012), (.014, .013, .010), .0014),         # the chin
+         ((.074, .029, .134), (.014, .018, .0060), .0014),      # the ridge the brow sits on
+         ((.052, .060, .138), (.018, .014, .017), -.0024))      # the temple
+CORDS = (((118, .052), (38, -.052), .17, .0034),                # sternomastoid, from behind the ear to the collar bone: bearing and height where it begins and ends, half its width (rad), how proud
+         ((158, .050), (146, -.040), .20, .0022),               # the trapezius, one column either side of the nape
+         ((180, .050), (180, -.006), .13, -.0026),              # and the furrow between the two
+         ((180, -.014), (180, -.034), .20, .0030),              # the last bone of the neck, where the collar lies
+         ((74, .030), (62, -.040), .26, -.0024))                # the hollow before the muscle
+NECK = (-.026, 0.0)                                           # its axis
+
+
+def sculpt(v, f, k=1.0):
+    """The bones of a face and the cords of a neck, laid on the skin of a smooth head along its normals. A tube carries a mannequin's head; a neck has two muscles down its sides, a furrow behind and a jaw hanging over it."""
+    n, d = normals(v, f), np.zeros(len(v))
+    for (x, y, z), (a, b, c), h in BONES:
+        for s in (1, -1) if y else (1,):
+            d += h * np.exp(-((v[:, 0] - x) / a) ** 2 - ((v[:, 1] - s * y) / b) ** 2 - ((v[:, 2] - z) / c) ** 2)
+    a, r = np.arctan2(v[:, 1] - NECK[1], v[:, 0] - NECK[0]), np.hypot(v[:, 0] - NECK[0], v[:, 1] - NECK[1])
+    low = np.clip((.064 - v[:, 2]) / .022, 0, 1) * np.clip((.088 - r) / .016, 0, 1)      # only what belongs to the neck
+    for (b0, z0), (b1, z1), w, h in CORDS:
+        t = np.clip((z0 - v[:, 2]) / (z0 - z1), -.2, 1.2); b = np.radians(b0 + (b1 - b0) * np.clip(t, 0, 1)); on = np.clip((t + .2) / .2, 0, 1) * np.clip((1.2 - t) / .2, 0, 1)
+        for s in (1, -1) if b0 < 180 else (1,):
+            u = np.remainder(a - s * b + np.pi, 2 * np.pi) - np.pi
+            d += h * low * on * np.exp(-(u / w) ** 2)
+    return v + n * (k * d)[:, None]
+
+
 if __name__ == "__main__":
     for m in ({"asian-male-young": 1}, {"asian-female-young": 1}):
         (v, f, u), (e, ef, eu) = head(m)

@@ -1,7 +1,7 @@
 // Rebuild the published edition without access to the production machine.
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, extname } from 'node:path'
 import sharp from 'sharp'
@@ -46,7 +46,7 @@ async function restore() {
       if (render) await render(join(stage, full))
       else {
         copyFileSync(src, join(stage, full))
-        if (src.startsWith('web/studies/') && extension === '.webp') originals.set(full, src)
+        if (src.startsWith('web/studies/') && ['.webp', '.jpg'].includes(extension)) originals.set(full, src)
       }
       return { full, thumb: id + '-sm.webp' }
     }
@@ -77,20 +77,28 @@ async function restore() {
     for (const item of Object.values(manifest.studies).flat()) {
       if (!known.has(item.full)) images.push(item)
     }
-    // Keep the Pages site below 1 GB. Only large, lossless working studies
+    // Only standalone working studies above the size thresholds
     // get a lighter copy at native dimensions. Stills, proof plates and
-    // measured joins stay exact. Thumbnails still use the lossless sources.
+    // measured joins stay exact. Thumbnails still use the original sources.
     const revision = process.env.GITHUB_SHA || 'main'
     async function publishImage(image) {
       const { full, thumb } = image
       const source = originals.get(full)
       const data = source && readFileSync(source)
-      if (data?.length >= 400_000 && data.toString('ascii', 12, 16) === 'VP8L') {
-        await sharp(data).webp({ quality: 95, effort: 3, smartSubsample: true }).toFile(join(output, full))
+      let copy
+      if (data?.length >= 120_000 && full.endsWith('.webp') && data.toString('ascii', 12, 16) === 'VP8L')
+        copy = await sharp(data).webp({ quality: 77, effort: 4, smartSubsample: true }).toBuffer()
+      if (data?.length >= 250_000 && full.endsWith('.jpg'))
+        copy = await sharp(data).jpeg({ quality: 84, mozjpeg: true }).toBuffer()
+      if (copy && copy.length < data.length) {
+        writeFileSync(join(output, full), copy)
         image.original = 'https://github.com/sabrehagen/hong-kong-film-noir/blob/' + revision + '/' + source
       } else publish(full)
-      if (thumb !== full)
-        await sharp(join(stage, full)).resize(460).webp({ quality: 83 }).toFile(join(output, thumb))
+      if (thumb !== full) {
+        // Match local thumbnails for every measured join, including round plates.
+        const joined = full.includes('-joined.') || /^r\d+-.*\.webp$/.test(full)
+        await sharp(join(stage, full)).resize(460).webp({ quality: joined ? 83 : 70 }).toFile(join(output, thumb))
+      }
     }
     // Bound decoded image memory while keeping the encoders busy.
     for (let i = 0; i < images.length; i += 4) {
@@ -114,3 +122,11 @@ async function restore() {
   }
 }
 await restore()
+
+// Check the actual publication, including the app bundle. CI builds the site
+// without running Playwright, so enforce the budget here before the upload.
+const bytes = readdirSync('web/dist', { recursive: true, withFileTypes: true })
+  .filter((entry) => entry.isFile())
+  .reduce((sum, entry) => sum + statSync(join(entry.parentPath, entry.name)).size, 0)
+console.log('Pages site:', bytes, 'bytes')
+if (bytes >= 940_000_000) throw new Error('Pages archive exceeds its 940 MB budget')

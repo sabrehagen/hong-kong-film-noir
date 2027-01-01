@@ -34,6 +34,8 @@ export function ranker(query) {
     if (name === query) return 4
     if (name + 's' === query) return 3
     if (matches(name)) return 2
+    // An exact abbreviation (TIR) should outrank the start of a longer alias (tire).
+    if (words.length === 1 && (' ' + keywords + ' ').includes(' ' + query + ' ')) return 1.5
     if (matches(keywords + ' ' + category)) return 1
     return matches(keywords + ' ' + description) ? 0 : -1
   }

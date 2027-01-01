@@ -202,7 +202,7 @@ test('all archive links resolve to files and the ten shots stay aligned', async 
   expect(data.refs).toHaveLength(10)
   const ids = data.rounds.map((r) => r.r)
   expect(ids).toEqual([...new Set(ids)].sort((a, b) => a - b))
-  for (const r of [20, 21, 22, 23, 24, 25]) {
+  for (const r of [20, 21, 22, 23, 24, 25, 26]) {
     const row = data.rounds.find((row) => row.r === r)
     expect(row.shots.every((s) => s.source === 'Production still')).toBeTruthy()
     expect(row.shots.map((s) => s.frame)).toEqual([540, 744, 906, 1060, 1150, 1260, 78, 355, 420, 470])
@@ -217,8 +217,11 @@ test('all archive links resolve to files and the ten shots stay aligned', async 
   const pages = process.env.ARCHIVE_PAGES === '1'
   if (pages) {
     const bytes = readdirSync('web/dist', { recursive: true })
-      .reduce((size, file) => size + statSync('web/dist/' + file).size, 0)
-    expect(bytes, 'GitHub Pages published site size').toBeLessThan(1_000_000_000)
+      .reduce((size, file) => {
+        const info = statSync('web/dist/' + file)
+        return size + (info.isFile() ? info.size : 0)
+      }, 0)
+    expect(bytes, 'GitHub Pages published site size').toBeLessThan(940_000_000)
   }
   const seen = new Set()
   for (const [id, items] of Object.entries(data.studies)) {
@@ -234,6 +237,8 @@ test('all archive links resolve to files and the ten shots stay aligned', async 
         expect(item.full).toBe('study-' + id + '-' + path)
         const original = await sharp('web/studies/' + path).metadata()
         const published = await sharp('web/dist/media/' + item.full).metadata()
+        expect(published.format).toBe(original.format)
+        expect(published.size ?? statSync('web/dist/media/' + item.full).size).toBeLessThan(statSync('web/studies/' + path).size)
         expect([published.width, published.height]).toEqual([original.width, original.height])
       }
       if (item.recording && data.audio.length)
@@ -805,6 +810,12 @@ for (const [roundNumber, plates, topOffset, rowGap, columns = 3] of [
     ['shot02_tactile_dsd_shot06_reveals', 484, [173, 167, 227, 403, 372, 387]],
     ['i03_glass_i04_alley_i01_arms', 484, [440, 359, 255, 255, 372]],
   ], 142, 30, 4],
+  [26, [
+    ['i01_rain_teapot_chair', 648, [628, 413, 384]],
+    ['taxi_roof_lamps_splash', 648, [227, 256, 198, 332]],
+    ['shot03_coin_bat_signs', 648, [521, 518, 633]],
+    ['wet_footways_people', 648, [200, 157, 359, 305, 392]],
+  ], 142, 32],
 ]) {
   test('Round ' + roundNumber + ' joins the original comparison panels without gutters or lost pixels', async () => {
     const prefix = roundNumber >= 23 ? 'r' + roundNumber + '_' : ''
@@ -832,6 +843,7 @@ for (const [roundNumber, plates, topOffset, rowGap, columns = 3] of [
   test('Round ' + roundNumber + ' opens the sealed comparisons and preserves the earlier motion proof', async ({ page, request }) => {
     const data = await (await request.get('/media/archive.json')).json()
     const round = data.rounds.find((row) => row.r === roundNumber)
+    expect(chapters[26]).toMatchObject({ visual: 9.39, technical: 9.71, date: '2027-01-01', shot: 6 })
     expect(chapters[25]).toMatchObject({ visual: 9.35, technical: 9.68, date: '2027-01-01', shot: 2 })
     expect(chapters[24]).toMatchObject({ visual: 9.30, technical: 9.62, date: '2027-01-01', shot: 4 })
     expect(chapters[23]).toMatchObject({ visual: 9.24, technical: 9.66, date: '2026-12-31', shot: 2 })
@@ -865,11 +877,15 @@ for (const [roundNumber, plates, topOffset, rowGap, columns = 3] of [
       23: ['9.24', '9.66', 'ce02037', '28–2–0 (wins, losses, ties)', '101/101', '8/8', '24/24', '33/33', '164 verdicts'],
       24: ['9.30', '9.62', 'f8e6f61', '23336be', '24–6–0 (wins, losses, ties)', '101/101', '8/8', '24/24', '33/33', '152 verdicts', '22 further observations'],
       25: ['9.35', '9.68', '4699b7b', '26–4–0 (wins, losses, ties)', '101/101', '8/8', '24/24', '33/33', '118 verdicts', '24 further observations'],
+      26: ['9.39', '9.71', 'c0b805d', '24–5–1 (wins, losses, ties)', '101/101', '8/8', '24/24', '33/33', '116 verdicts', '28 further observations', '10/10 passed with every area allowed to change', '2/10 passed the stricter regional check'],
     }[roundNumber]
     for (const phrase of facts)
       await expect(page.locator('.feature')).toContainText(phrase)
     const comparisons = round.extras.filter((item) => item.title.includes('from left to right'))
     expect(comparisons).toHaveLength(4)
+    if (roundNumber === 26) {
+      for (const plate of comparisons) expect(plate.title).toContain('Round 25, Round 26, Reference')
+    }
     if (roundNumber === 25) {
       expect(comparisons[0].title).toContain('Round 22, Round 24, Round 25, Reference')
       for (const plate of comparisons.slice(1))
@@ -885,7 +901,7 @@ for (const [roundNumber, plates, topOffset, rowGap, columns = 3] of [
     await expect(page.getByLabel('Version A')).toHaveValue(String(roundNumber - 1))
     await expect(page.getByLabel('Version B')).toHaveValue(String(roundNumber))
     await expect(page.locator('.side1.layer img')).toHaveAttribute('src', './media/r' + roundNumber + '-2.jpg')
-    const related = { 22: 'shadow', 23: 'english', 24: 'pawn', 25: 'throw' }[roundNumber]
+    const related = { 22: 'shadow', 23: 'english', 24: 'pawn', 25: 'throw', 26: 'coin' }[roundNumber]
     await page.locator('.quick .quest-card.' + related).click()
     await expect(page.locator('h1')).toHaveText(quests.find((q) => q.id === related).title)
   })
@@ -1074,7 +1090,7 @@ test('Round 24 studies show the trials, full-size originals and outstanding deci
       await expect(page.locator('figcaption p').first()).toHaveText(study.caption)
       await expect(page.getByRole('link', { name: 'Open full size' })).toHaveAttribute('href', './media/' + study.full)
       if (study.original)
-        await expect(page.getByRole('link', { name: 'Lossless original' })).toHaveAttribute('href', study.original)
+        await expect(page.getByRole('link', { name: study.full.endsWith('.jpg') ? 'Original JPEG' : 'Lossless original' })).toHaveAttribute('href', study.original)
       await page.locator('.study-image img').evaluate((image) => image.decode())
     }
     const last = studies[id].at(-1)
@@ -1175,7 +1191,7 @@ test('Round 25 keeps the blind vote, open notes and separate film studies with t
     await expect(page.getByRole('link', { name: 'Lossless original' })).toHaveAttribute('href', source)
   }
   expect(movies.every((m) => !/snapshot|haze/.test(m.file))).toBe(true)
-  expect(studies.wear.find((s) => s.cover).full).toContain('arm-light')
+  expect(studies.wear.find((s) => s.cover).full).toContain('varnish-done')
   expect(studies.throw.find((s) => s.cover).full).toContain('throw-pick')
 })
 
@@ -1228,4 +1244,97 @@ test('Round 25 glossary searches distinguish the studies from the scored scene',
   await expect(page.locator('dialog mark')).toHaveText('flash recharging')
   await choose(page, 'Close')
   await expect(search).toHaveValue('flash recharging')
+})
+
+test('Round 26 studies retain the alternatives, the chosen covers and the scored results', async ({ page, request }) => {
+  test.setTimeout(120000)
+  const { studies } = await (await request.get('/media/archive.json')).json()
+  const cases = {
+    window: [6, 'drops-final', '40% fewer'], teapot: [5, 'ear-done', 'scanned pot'],
+    pools: [6, 'pool-final', 'underside'], coin: [6, 'cash-check', 'two ribs'],
+    lamps: [5, 'lamp-last', 'reversing lamps'], spray: [8, 'spray-done', 'nine centimetres'],
+    faces: [7, 'faces-jaw', 'hairline'], umbrella: [5, 'folds-finish', 'scooter mirror'],
+    rings: [5, 'ring-wet', 'crumbly'], hall: [4, 'floor-near', '1–2'],
+    ribbons: [4, 'lane-done', 'brush marks'], roof: [8, 'flange-done', 'still open'],
+    capes: [8, 'folds-stall', 'olive hood'], rigging: [8, 'steel-bolts', 'two loose rods'],
+    bricks: [8, 'wall-done', 'mortar lines'], wear: [8, 'varnish-done', '2–1'],
+    pane: [8, 'pane-light', 'sharper wire'],
+  }
+  for (const [id, [count, cover, phrase]] of Object.entries(cases)) {
+    const quest = quests.find((q) => q.id === id)
+    expect(quest.rounds, id).toContain(26)
+    expect(studies[id]).toHaveLength(count)
+    expect(studies[id].find((s) => s.cover)?.coverThumb).toContain(cover + '-cover.webp')
+    await page.setViewportSize({ width: ['window', 'umbrella', 'rings', 'rigging'].includes(id) ? 320 : 1280, height: 800 })
+    await page.goto('/?page=Side+Quests&quest=' + id)
+    await page.reload()
+    await expect(page.locator('h1')).toHaveText(quest.title)
+    await expect(page.locator('article > p').first()).toContainText(phrase)
+    for (const study of studies[id]) {
+      await choose(page.locator('.study-strip'), study.title)
+      await expect(page.locator('figcaption p').first()).toHaveText(study.caption)
+      await expect(page.getByRole('link', { name: 'Open full size' })).toHaveAttribute('href', './media/' + study.full)
+      if (study.original)
+        await expect(page.getByRole('link', { name: study.full.endsWith('.jpg') ? 'Original JPEG' : 'Lossless original' })).toHaveAttribute('href', study.original)
+      await page.locator('.study-image img').evaluate((img) => img.decode())
+    }
+    const last = studies[id].at(-1)
+    await choose(page, 'Enlarge ' + last.title)
+    await choose(page, 'Toggle original size')
+    await expect(page.locator('dialog img')).toHaveAttribute('src', './media/' + last.full)
+    await choose(page, 'Close')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  }
+  expect(studies.sign.slice(-2).map(s => s.full)).toEqual(['r26-proof_seafood_rear.jpg', 'r26-2.jpg'])
+  expect(studies.taxi.at(-1).full).toBe('r26-3.jpg')
+  expect(studies.home.at(-1).full).toBe('r26-6.jpg')
+  expect(studies.optics.at(-1).full).toBe('r26-ab_optics_glare_grain.jpg')
+})
+
+test('Round 26 adds the two workshop choices to the filmmaker’s earlier comments', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.goto('/?page=AI+Process')
+  for (const [name, label, study, shot] of [
+    ['When smoother went too far', 'Two finishes', 'wear-varnish-trial', 6],
+    ['How far should a fix go?', 'Roof trials', 'roof-flange-paint', 3],
+  ]) {
+    const entry = page.getByRole('region', { name })
+    await choose(entry, label)
+    await expect(entry.locator('img')).toHaveAttribute('src', './media/study-' + study + '.webp')
+    await choose(entry, 'Round 26')
+    await expect(entry.locator('img')).toHaveAttribute('src', './media/r26-' + shot + '.jpg')
+  }
+  await choose(page, 'Compare the roof edges')
+  await expect(page).toHaveURL(/quest=roof$/)
+})
+
+test('Round 26 glossary connects the optics, shapes and surfaces to their earliest useful examples', async ({ page }) => {
+  await page.goto('/?page=Glossary')
+  const search = page.getByRole('searchbox')
+  for (const [query, term] of [
+    ['umbrella pole', 'Umbrella shaft'], ['reverse light', 'Reversing lamp'], ['cash coin', 'Cash coin'],
+    ['ear shaped handle', 'Ear handle'], ['kickrail', 'Kick rail'], ['drag lines', 'Tension fold'],
+    ['front bangs', 'Fringe'], ['clumped hair', 'Hair clumping'], ['coat lining', 'Lining'],
+    ['sessile droplets', 'Sessile drop'], ['back face', 'Back face'], ['TIR', 'Total internal reflection'],
+  ]) {
+    await search.fill(query)
+    await expect(page.locator('dt').first()).toHaveText(term)
+  }
+  await choose(page, 'View message for Total internal reflection')
+  await page.reload()
+  await expect(page.locator('dialog small')).toHaveText('Scene reconstruction')
+  await expect(page.locator('dialog mark')).toHaveText('total internal reflection')
+  await expect(page.locator('dialog a')).toHaveAttribute('href', /c0b805d\/opus_build\/core\/mats.py#L861-L868/)
+  await choose(page, 'Close')
+  await expect(search).toHaveValue('TIR')
+  await choose(page, 'Explore Total internal reflection in Taxonomy')
+  await expect(page.locator('.tax-path')).toContainText('Lens & film effects')
+  await page.getByRole('link', { name: /^Critical angle / }).click()
+  await expect(page.locator('#tax-name')).toHaveText('Critical angle')
+  await page.setViewportSize({ width: 350, height: 760 })
+  await page.goto('/?page=Glossary&q=hair+whorl')
+  await choose(page, 'View message for Hair whorl')
+  await expect(page.locator('dialog small')).toHaveText('Rainwear and hair fitting')
+  await expect(page.locator('dialog mark')).toHaveText('whorl')
+  await expect(page.locator('.message-byline')).toContainText('1 Jan 2027 · Message #201')
 })

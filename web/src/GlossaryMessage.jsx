@@ -62,6 +62,37 @@ const round25Notes = {
   Clearcoat: 'core/mats.py#L1654-L1676',
   Guardrail: 'modules/ground.py#L449-L464',
 }
+const round26Notes = {
+  'Ear handle': 'modules/interior.py#L1135-L1193',
+  'Kick rail': 'core/mats.py#L589-L627',
+  'Lattice girder': 'modules/canopy.py#L266-L284',
+  'Truss chord': 'modules/canopy.py#L266-L284',
+  'Cable gland': 'modules/canopy.py#L285-L299',
+  'Cash coin': 'modules/canopy.py#L160-L171',
+  'Fringe': 'modules/people.py#L303-L331',
+  'Hair clumping': 'modules/people.py#L399-L427',
+  'Hair curves': 'modules/people.py#L303-L347',
+  'Hair whorl': 'modules/people.py#L399-L427',
+  'Hairline': 'modules/people.py#L303-L347',
+  'Nape': 'core/heads.py#L159-L184',
+  'Sideburns': 'modules/people.py#L332-L350',
+  'Lining': 'modules/people.py#L676-L706',
+  'Tension fold': 'modules/people.py#L606-L648',
+  'Umbrella shaft': 'modules/people.py#L1764-L1782',
+  'Badge': 'modules/taxi.py#L1032-L1040',
+  'Direction indicator': 'modules/taxi.py#L1008-L1031',
+  'Reversing lamp': 'modules/taxi.py#L1008-L1031',
+  'Light leak': 'modules/canopy.py#L285-L299',
+  'Sessile drop': 'core/water.py#L57-L73',
+  'Angle of incidence': 'core/mats.py#L1314-L1323',
+  'Critical angle': 'core/water.py#L1-L13',
+  'Fresnel lens': 'modules/taxi.py#L792-L813',
+  'Prism': 'modules/taxi.py#L792-L813',
+  'Total internal reflection': 'core/mats.py#L861-L868',
+  'Reflectance': 'core/mats.py#L864-L868',
+  'Back face': 'core/mats.py#L861-L868',
+  'Winding order': 'core/water.py#L104-L112',
+}
 const build = 'https://github.com/sabrehagen/hong-kong-film-noir/blob/'
 const date = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' })
 
@@ -80,8 +111,9 @@ function Passage({ text, phrase }) {
 export default function GlossaryMessage({ term }) {
   const { message, excerpt, phrase } = sources.get(term)
   const others = message.excerpts.filter((item) => item !== excerpt)
-  const note = round25Notes[term] ?? round24Notes[term] ?? round23Notes[term] ?? round22Notes[term] ?? projectNotes[term]
-  const revision = round25Notes[term] ? '4699b7b'
+  const note = round26Notes[term] ?? round25Notes[term] ?? round24Notes[term] ?? round23Notes[term] ?? round22Notes[term] ?? projectNotes[term]
+  const revision = round26Notes[term] ? 'c0b805d'
+    : round25Notes[term] ? '4699b7b'
     : round24Notes[term] ? 'f8e6f61'
     : round23Notes[term] ? 'ce02037'
     : round22Notes[term] ? '1bca7ce' : '52b70a1'
