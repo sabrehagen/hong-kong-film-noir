@@ -445,6 +445,8 @@ export default function AIProcess({ archive, find, enlarge, read, explore, sign 
           ['The second try', archive.studies.wear.find((s) => s.full.endsWith('arm-reject.webp')), 'The deep pits in the middle test broke up the highlight.'],
           ['The vote', archive.studies.wear.find((s) => s.full.endsWith('arm-light.webp')), 'Round 24 left, Round 25 right. All three voters preferred the left.'],
           ['Round 25', frame(25, 6), 'The score for the room went up even as it lost the comparison.'],
+          ['Two finishes', archive.studies.wear.find((s) => s.full.endsWith('varnish-trial.webp')), 'Medium wear left, subtle wear right. The deeper nicks look like pinholes.'],
+          ['Round 26', frame(26, 6), 'Follow the warm line along the chair arm nearest the lamp.'],
         ]}
         enlarge={enlarge}
       >
@@ -452,6 +454,11 @@ export default function AIProcess({ archive, find, enlarge, read, explore, sign 
           The team rejected two deeper finishes and kept a few shallow dents in the lacquer.
           The filmmaker wanted signs of use. The voters liked the way light ran in a clean
           line along the older arm. They also weighed the lamp and flowers across the room.
+        </p>
+        <p>
+          In Round 26 the team let a warmer colour show through along the edge.
+          The room won two votes to one this time. The drops on the glass and
+          the curve of the teapot handle also helped sway the vote.
         </p>
         <button className="process-link" onClick={() => quest('wear')}>
           Inspect both arms <ArrowUpRight size={15} />
@@ -466,6 +473,8 @@ export default function AIProcess({ archive, find, enlarge, read, explore, sign 
           ['The roof', archive.studies.roof.find((s) => s.full.endsWith('rail-model.webp')), 'Round 24 carried the bright strip all the way around the roof.'],
           ['The pillar', archive.studies.silver.find((s) => s.full.endsWith('silver-paint.webp')), 'From left to right, Round 24, revised metal, then revised paint.'],
           ['Round 25', frame(25, 3), 'The pillar is smoother. The trim around the roof stayed as it was.'],
+          ['Roof trials', archive.studies.roof.find((s) => s.full.endsWith('flange-paint.webp')), 'Round 22, Round 25, a low lip, a narrow bead and the reference from left to right.'],
+          ['Round 26', frame(26, 3), 'Follow the dark line over the doors. The silver post kept its shape.'],
         ]}
         enlarge={enlarge}
       >
@@ -473,7 +482,9 @@ export default function AIProcess({ archive, find, enlarge, read, explore, sign 
           At first the filmmaker thought the last two rounds had made the film worse.
           Looking again, they narrowed the criticism to details they had directed closely.
           Earlier versions looked more natural. The team proposed showing subtle, medium
-          and strong changes side by side. The roof trim remains open.
+          and strong changes side by side. In Round 26 they tried two new roof edges
+          against the old ones. The lower lip won in the workshop. It follows the side
+          windows and leaves the front and rear glass clear. The filmmaker’s verdict is still open.
         </p>
         <p>
           The filmmaker wanted Round 25 to finish, then raised the aim to a perfect ten.
@@ -481,6 +492,9 @@ export default function AIProcess({ archive, find, enlarge, read, explore, sign 
         </p>
         <button className="process-link" onClick={() => quest('silver')}>
           Follow the silver paint tests <ArrowUpRight size={15} />
+        </button>
+        <button className="process-link" onClick={() => quest('roof')}>
+          Compare the roof edges <ArrowUpRight size={15} />
         </button>
       </Exchange>
       <StarterBrief heading={brief} />

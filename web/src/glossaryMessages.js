@@ -829,6 +829,10 @@ export const glossaryMessages = [
         text: "green ceramic mosaic tiles + true 3D spalled-plaster brick cavities",
         terms: { "Render": null },
       },
+      {
+        text: "via direct-emissive multi-chamber ruby/amber Fresnel lenses",
+        terms: { "Fresnel lens": "Fresnel lenses" },
+      },
     ],
   },
   {
@@ -3410,6 +3414,10 @@ export const glossaryMessages = [
         text: "Aproned hawker vendor silhouette leaning behind the steaming vats […] dark apron",
         terms: { "Bib apron": "dark apron" },
       },
+      {
+        text: "vertical-slat chrome grille with small circular center chrome badge",
+        terms: { "Badge": "chrome badge" },
+      },
     ],
   },
   {
@@ -3722,6 +3730,10 @@ export const glossaryMessages = [
         text: "uses object-space noise rather than a true center",
         terms: { "Object space": "object-space" },
       },
+      {
+        text: "There is also a winding issue worth correcting. The angular-first, radial-second grid […] produces downward-facing canopy normals",
+        terms: { "Winding order": "winding" },
+      },
     ],
   },
   {
@@ -4018,6 +4030,10 @@ export const glossaryMessages = [
         text: "stitched leather/mesh panel seams, metal lace hooks/eyelets, chunky Vibram lug sole edges & resting water beads",
         terms: { "Lace hook": "lace hooks" },
       },
+      {
+        text: "give the central 押 cash-coin crisp hammered metallic gold-leaf relief with readable square center hole!",
+        terms: { "Cash coin": "cash-coin" },
+      },
     ],
   },
   {
@@ -4141,6 +4157,14 @@ export const glossaryMessages = [
         text: "inspect GlossyDir vs Emit AOVs",
         terms: { "AOV": "AOVs" },
       },
+      {
+        text: "anchor every cable endpoint directly onto solid wall faces […] or truss chord coordinates",
+        terms: { "Truss chord": "truss chord" },
+      },
+      {
+        text: "refine vendor hair strand clump variation",
+        terms: { "Hair clumping": "hair strand clump" },
+      },
     ],
   },
   {
@@ -4228,6 +4252,10 @@ export const glossaryMessages = [
       {
         text: "Introduce light groups and diagnostic render passes for […] World. […] Practical neon. […] White shop lights.",
         terms: { "Light group": "light groups" },
+      },
+      {
+        text: "Water at normal incidence has approximately 2.04% Fresnel reflectance. Even that small percentage produces an extremely bright reflection when the incident source has enormous radiance.",
+        terms: { "Reflectance": "reflectance", "Angle of incidence": "normal incidence" },
       },
     ],
   },
@@ -4341,6 +4369,10 @@ export const glossaryMessages = [
         text: "break up the continuous near-curb rail […] with a realistic pedestrian crossing gap",
         terms: { "Pedestrian crossing": "pedestrian crossing" },
       },
+      {
+        text: "segmented translucent red outer lens + amber turn-signal corner + white reverse-light inset, internal metallic reflector dish",
+        terms: { "Direction indicator": "turn-signal", "Reversing lamp": "reverse-light" },
+      },
     ],
   },
   {
@@ -4412,6 +4444,10 @@ export const glossaryMessages = [
       {
         text: "softly emissive dashboard/meter/taximeter red-green LED readout",
         terms: { "Taximeter": "taximeter" },
+      },
+      {
+        text: "bent elbow holding the umbrella shaft slightly forward-right",
+        terms: { "Umbrella shaft": "umbrella shaft" },
       },
     ],
   },
@@ -4600,6 +4636,10 @@ export const glossaryMessages = [
       {
         text: "Raise interior Cycles samples / tighten noise threshold (0.008) and ensure OIDN uses Albedo + Normal",
         terms: { "Noise threshold": "noise threshold" },
+      },
+      {
+        text: "deeply saturated ruby-red incandescent tail cluster and crisp prismatic lens ribs.",
+        terms: { "Prism": "prismatic lens ribs" },
       },
     ],
   },
@@ -5073,6 +5113,10 @@ export const glossaryMessages = [
         text: "sharpen metallic contrast between rubbed silver spokes and darker brake-dust-soiled ventilation recesses.",
         terms: { "Brake dust": "brake-dust" },
       },
+      {
+        text: "break up uniform edge-to-edge lower kick-rail chips into natural clustered wear leaving quiet bottle-green patches",
+        terms: { "Kick rail": "kick-rail" },
+      },
     ],
   },
   {
@@ -5346,6 +5390,185 @@ export const glossaryMessages = [
       {
         text: "Kodak Portra 400 / Ultramax 400 C-41",
         terms: { "C-41": "C-41" },
+      },
+    ],
+  },
+  {
+    source: "Scene reconstruction",
+    position: 94,
+    date: "2026-12-25",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "I found a shader bug where closed glass boxes trigger total internal reflection on the exit face, dulling the headlamps.",
+        terms: { "Total internal reflection": "total internal reflection" },
+      },
+    ],
+  },
+  {
+    source: "Pawnshop and sign supports",
+    position: 171,
+    date: "2027-01-01",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "the boxes now sit on bolted channels, and their leads end in small gland boxes.",
+        terms: { "Cable gland": "gland boxes" },
+      },
+      {
+        text: "112 girder ends are seated, and 4 free tips are closed with a welded square.",
+        terms: { "Lattice girder": "girder ends" },
+      },
+    ],
+  },
+  {
+    source: "Window and tea service study",
+    position: 0,
+    date: "2027-01-01",
+    role: "brief",
+    excerpts: [
+      {
+        text: "Replace the pointed Victorian handle spur on the i01 celadon teapot with a smooth, organic curved Chinese porcelain ear handle",
+        terms: { "Ear handle": "ear handle" },
+      },
+      {
+        text: "sessile drop count was cut 3× […] too many long vertical lines and too few sparkling pinpoint beads!",
+        terms: { "Sessile drop": "sessile drop" },
+      },
+    ],
+  },
+  {
+    source: "Raincoat lining review",
+    position: 186,
+    date: "2027-01-01",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "thrown-back hood linings read as flesh-like lumps.",
+        terms: { "Lining": "hood linings" },
+      },
+    ],
+  },
+  {
+    source: "Trouser drape review",
+    position: 52,
+    date: "2026-12-25",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "Simulate or sculpt real folds: diagonal drag lines, knee breaks and stacking at the boot.",
+        terms: { "Tension fold": "diagonal drag lines" },
+      },
+    ],
+  },
+  {
+    source: "Hawker character design",
+    position: 0,
+    date: "2026-12-24",
+    role: "brief",
+    excerpts: [
+      {
+        text: "subdivided smooth organic haircut with parted front bangs/sideburns",
+        terms: { "Fringe": "front bangs", "Sideburns": "sideburns" },
+      },
+    ],
+  },
+  {
+    source: "Rainwear and hair fitting",
+    position: 201,
+    date: "2027-01-01",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "The vendor's temple hair sits proud of the skin as a shelf, with its fine hairs filtered out. […] I'm fixing the sideburns, temple, whorl and hood drape.",
+        terms: { "Hair whorl": "whorl" },
+      },
+    ],
+  },
+  {
+    source: "Raincoat and stall studies",
+    position: 0,
+    date: "2026-12-31",
+    role: "brief",
+    excerpts: [
+      {
+        text: "tapered wet hair strands/clumps along the nape, ears, and crown",
+        terms: { "Nape": "nape" },
+      },
+    ],
+  },
+  {
+    source: "Window and tea service study",
+    position: 212,
+    date: "2027-01-01",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "the pot and lid edges still look slightly serrated at 1080p. The mesh is smooth at 4x, so this looks like edge aliasing.",
+        terms: { "Aliasing": "edge aliasing" },
+      },
+      {
+        text: "Drops were open shells that reflected the warm room […] Drops are now closed lenses.",
+        terms: { "Critical angle": null },
+      },
+    ],
+  },
+  {
+    source: "Character rendering review",
+    position: 122,
+    date: "2026-12-26",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "Use hair curves from Blender's bundled procedural_hair_node_assets.blend.",
+        terms: { "Hair curves": "hair curves" },
+      },
+    ],
+  },
+  {
+    source: "Cabin lighting brief",
+    position: 0,
+    date: "2026-12-24",
+    role: "brief",
+    excerpts: [
+      {
+        text: "Remove/darken any red interior light leak",
+        terms: { "Light leak": "light leak" },
+      },
+    ],
+  },
+  {
+    source: "Scene reconstruction",
+    position: 3103,
+    date: "2026-12-26",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "give the hawker a natural hair-curve fringe instead of a hard cap hairline.",
+        terms: { "Hairline": "hairline" },
+      },
+    ],
+  },
+  {
+    source: "Street and hallway review",
+    position: 181,
+    date: "2027-01-01",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "Optical-axis octagonal hallway floor […] reads chalky/matte",
+        terms: { "Optical axis": "Optical-axis" },
+      },
+    ],
+  },
+  {
+    position: 10803,
+    date: "2027-01-01",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "fixed single-sided standing-water TIR […] on Backfacing […] that trapped light on bricks",
+        terms: { "Back face": "Backfacing" },
       },
     ],
   },

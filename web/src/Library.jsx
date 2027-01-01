@@ -144,7 +144,7 @@ function StudyViewer({ items, enlarge }) {
         </a>
         {item.original && (
           <a href={item.original} target="_blank" rel="noreferrer">
-            Lossless original <ArrowUpRight size={16} />
+            {item.full.endsWith('.jpg') ? 'Original JPEG' : 'Lossless original'} <ArrowUpRight size={16} />
           </a>
         )}
       </figcaption>
