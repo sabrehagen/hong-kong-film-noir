@@ -1,0 +1,44 @@
+[
+  {
+    "file": "old_cam6_shutter_192k.wav",
+    "role": "Primary vintage 192 kHz mechanical 35mm SLR shutter snap (event at 14.132..14.320 s)",
+    "sonniss_bundle": "sonniss-gdc-2020-game-audio-bundle-normalized",
+    "source_file": "Soundholder - Old Cameras 192kHz/camera 6 shutter mechanism mono 192kHz.wav",
+    "url": "https://archive.org/download/sonniss-gdc-2020-game-audio-bundle-normalized/Soundholder%20-%20Old%20Cameras%20192kHz/camera%206%20shutter%20mechanism%20mono%20192kHz.wav",
+    "license": "Sonniss-GDC-Royalty-Free",
+    "remote_bytes": 15553048,
+    "remote_sha256": "3ffc8c251d39c540643760036511ece02bcc5b18c0ea1cf2488ff4c265817029",
+    "pcm48k_bytes": 3888252,
+    "pcm48k_sha256": "65cee8f71f4fc06fb76c333fd2117d5ad5496d1e648c04dfbfb1efaaaf350c68",
+    "sample_rate_hz": 48000,
+    "channels": 1
+  },
+  {
+    "file": "nikon_d5500_shutter.wav",
+    "role": "SLR reflex mirror slap and camera body resonance layer (event at 0.026..0.220 s)",
+    "sonniss_bundle": "sonniss-gdc-2017-game-audio-bundle-normalized",
+    "source_file": "SoundHolder -  Cameras/camera nikon d5500 shutter 1 to 2000s mono.wav",
+    "url": "https://archive.org/download/sonniss-gdc-2017-game-audio-bundle-normalized/SoundHolder%20-%20%20Cameras/camera%20nikon%20d5500%20shutter%201%20to%202000s%20mono.wav",
+    "license": "Sonniss-GDC-Royalty-Free",
+    "remote_bytes": 1258240,
+    "remote_sha256": "dc019ba9233485871aa901cbdb956af85396f6e4ad90423cdf6cc9239987192b",
+    "pcm48k_bytes": 432262,
+    "pcm48k_sha256": "1ea72070217cdb89b53082f0e39768bd32a84c227cec42e471fc7aadd58240d9",
+    "sample_rate_hz": 48000,
+    "channels": 1
+  },
+  {
+    "file": "canon_eos_3000n_flash_charge.wav",
+    "role": "Authentic 35mm xenon flash capacitor recharge whine (0.00..1.71 s, resampled 0.85x -> 2.012 s)",
+    "sonniss_bundle": "sonniss-gdc-2017-game-audio-bundle-normalized",
+    "source_file": "SoundHolder -  Cameras/camera canon eos 3000n flash charging mono.wav",
+    "url": "https://archive.org/download/sonniss-gdc-2017-game-audio-bundle-normalized/SoundHolder%20-%20%20Cameras/camera%20canon%20eos%203000n%20flash%20charging%20mono.wav",
+    "license": "Sonniss-GDC-Royalty-Free",
+    "remote_bytes": 2225660,
+    "remote_sha256": "75e397b2d0c51f28817a286290ee5e66fc0565899499bb3fed4c6b57adb29f53",
+    "pcm48k_bytes": 913426,
+    "pcm48k_sha256": "fb5ec7453df29f74cb92f6e8f317de83a0209202e2c54fff53d02df8d18c6e8e",
+    "sample_rate_hz": 48000,
+    "channels": 1
+  }
+]
