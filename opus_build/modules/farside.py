@@ -3,7 +3,7 @@ Dispensary, Golden Dragon and the receding tenements and towers."""
 import math, random
 import numpy as np
 from core import world as W
-from core.geo import Geo, T, Rx, Rz, S
+from core.geo import Geo, T, Rx, Ry, Rz, S
 from core.kit import Parts, cable, place, shopfront, sign, tenement
 from core.mats import M
 
@@ -177,37 +177,61 @@ def siumei(coll, parts):
     g.obj("SIUMEI_shop", coll)
     place(sign("siumei_shop", .16).mesh("sign_siumei_shop", 35), "SIGN_siumei_shop", coll, ((x0 + x1) / 2 - .02, Y - .24, 2.98), -90)
 
-def indoors(g, x, y, h, shirt="shirt_driver", seated=False, who=0, k=1.0, look=(6, 0, 0), hair=None, on=None):
+def indoors(g, x, y, h, shirt="shirt_driver", seated=False, who=0, k=1.0, look=(6, 0, 0), hair=None, on=None, under=None, stoop=0.0, upper=((-.05, .22, -.97), (-.05, -.22, -.97)), fore=((.36, -.10, -.93), (.36, .10, -.93))):
     """Somebody behind a lit shop window: a photographed face and cropped or bobbed hair (modules/people.py), a real shirt or coat fitted to the body (core/garments.py),
-    forearms down behind the counter or the table. Nothing is modelled past the cuffs."""
-    from core import garments
+    forearms down behind the counter or the table. Nothing is modelled past the cuffs. `stoop`: degrees he bends from the hips over what he is doing. `upper`, `fore`: which way the upper arms and the forearms point, left and right.
+    `under`: what he wears under an open collar, close to the skin. Whoever wears something there has been indoors all day: his hair is dry and has none of the sheen of rain."""
+    from core import garments, heads
     from modules.people import MIX, hat, head, head_frame
     z = 1.44 if not seated else 1.07
     keep = g.M.copy()
-    g.M = keep @ T(x, y, 0) @ Rz(h) @ S(k)
     V, F, U, J = garments.fitted("male_casualsuit01", MIX[who])
-    Q, _, _ = garments.arms(V, J, ((-.05, .22, -.97), (-.05, -.22, -.97)), ((.36, -.10, -.93), (.36, .10, -.93)))
+    hip = z + J["pelvis"][2]
+    g.M = keep @ T(x, y, 0) @ Rz(h) @ S(k) @ T(0, 0, hip) @ Ry(stoop) @ T(0, 0, -hip)
+    Q, _, _ = garments.arms(V, J, upper, fore)
     v, f, u = garments.pick(Q, F, U, V[:, 2] > J["pelvis"][2] - .02)
     v, f, u = garments.smooth(v, f, u, 1)
     g.add(v, f, M(shirt), u, True, M=T(0, 0, z))
+    coat = v, f
+    if under:                                                 # the breast of the body itself, and never nearer to the coat than 8 mm: one looked past the collar into an empty garment
+        from mathutils import Vector
+        from mathutils.bvhtree import BVHTree
+        P, G = heads.head(MIX[who], whole=True); f = [tuple(c[0] for c in q) for q in G["body"]]
+        keep_ = (P[:, 2] < -.018) & (P[:, 2] > -.20) & (np.abs(P[:, 1]) < .072) & (P[:, 0] > -.03)
+        v, f, u = garments.pick(P + .003 * heads.normals(P, f), f, [[(P[i, 1], P[i, 2]) for i in q] for q in f], keep_)
+        v, f, u = garments.smooth(v, f, u, 1); tree = BVHTree.FromPolygons(coat[0].tolist(), coat[1])
+        for q in v:
+            lim = q[0]
+            for a, b in ((a, b) for a in (-.008, 0, .008) for b in (-.008, 0, .008)):
+                x = .5
+                while (h := tree.ray_cast(Vector((x, q[1] + a, q[2] + b)), Vector((-1, 0, 0)), x - q[0] + .05))[0]:      # every layer of it, down to the inner one of the collar
+                    lim, x = min(lim, h[0].x - .008), h[0].x - .0004
+            q[0] = lim
+        g.add(v, f, M(under), u, True, M=T(0, 0, z))
     style, locks = hair or ("bob" if who in (1, 3) else "crop", False)
+    n = len(g.m)
     c = head(g, z, style, who, *look, locks=locks, neat=True)
+    if under:
+        wet, dry = g.slot(M("hair")), g.slot(M("cab_driver_hair")); g.m[n:] = [dry if q == wet else q for q in g.m[n:]]
     if on:
         hat(g, *on, c, head_frame(z, *look), who)
     g.M = keep
 
 
-# what a Hong Kong dispensary sells comes in white card. Cells of the goods sheet (column, row from the top) by how they read across the road: white and cream with a little print, a pale or a middling ground, and the few deep ones
+# what a Hong Kong dispensary sells. Cells of the goods sheet (column, row from the top) by how they read across the road: white and cream with a little print, a pale ground with one broad band, a middling ground (straw, ochre, buff), the deep
+# ones (bottle green, maroon, navy, brown), and the brown bottle on black
 CARDS = dict(white=((7, 1), (9, 1), (7, 2), (11, 2), (15, 2), (2, 3), (7, 3), (12, 3), (1, 4), (14, 4), (2, 5), (9, 6), (12, 6), (7, 7), (8, 7), (12, 7), (14, 0)), band=((3, 1), (0, 3), (5, 3), (6, 3), (10, 4), (11, 4), (1, 5), (3, 5), (8, 5), (6, 7)),
-             soft=((6, 2), (11, 1), (1, 0), (2, 0), (0, 1), (3, 3), (7, 4), (9, 4), (12, 4), (7, 6)), deep=((8, 0), (10, 1), (9, 2), (11, 3), (5, 6), (0, 5), (8, 1), (10, 5), (15, 7), (8, 6)))
+             soft=((11, 1), (1, 0), (2, 0), (3, 0), (4, 0), (14, 1), (13, 2), (15, 3), (8, 4), (5, 5), (4, 7), (9, 4), (7, 6)),
+             deep=((0, 0), (5, 0), (7, 0), (9, 0), (13, 0), (5, 1), (10, 1), (2, 2), (5, 2), (9, 2), (4, 3), (9, 3), (11, 3), (13, 4), (4, 5), (12, 5), (1, 6), (2, 6), (4, 6), (5, 6), (6, 6), (8, 6), (3, 7), (5, 7), (11, 7), (13, 7), (15, 7)),
+             amber=((6, 0), (10, 0), (1, 1), (12, 1), (3, 2), (10, 3), (2, 4), (15, 5), (13, 6), (1, 7), (9, 7), (14, 7)))
 
 
 def brand(r):
-    """One maker's packet: where its picture lies on the sheet (u, v of the lower left corner). Six in ten are white, one in ten deep. The whole number in u is the tint of the card (core/mats.py goods_med: 1 green, 2 blue, 3 rose, 4 straw, all pale);
-    the sheet repeats, so to any other material it is the same picture."""
-    k = r.choices(("white", "band", "soft", "deep"), (.50, .22, .17, .11))[0]
+    """One maker's packet: where its picture lies on the sheet (u, v of the lower left corner). Four in ten are deep or dark, as many white or nearly so: seen over the roof of a cab a shelf is dark wood and coloured card with white boxes in it, not a
+    white wall with a few dark ones. The whole number in u is the tint of the card (core/mats.py goods_med: 1 green, 2 blue, 3 rose, 4 straw, all pale); the sheet repeats, so to any other material it is the same picture."""
+    k = r.choices(("white", "band", "soft", "deep", "amber"), (.25, .16, .17, .35, .07))[0]
     i, j = r.choice(CARDS[k])
-    return i / 16 + (r.choices((0, 1, 2, 3, 4), (.46, .19, .16, .07, .12))[0] if k in ("white", "band") else 0), 1 - (j + 1) / 8
+    return i / 16 + (r.choices((0, 1, 2, 3, 4), (.62, .09, .14, .06, .09))[0] if k in ("white", "band") else 0), 1 - (j + 1) / 8
 
 
 def card():
@@ -228,25 +252,45 @@ def carton(g, x, y, z, w, d, h, turn, u, v, flat=False):
     g.add(P, [(0, 1, 5, 4), (1, 2, 6, 5), (3, 0, 4, 7), (4, 5, 6, 7), (2, 3, 7, 6)], card(), [front, end, end, lid, end], M=T(x, y, z) @ Rz(turn))
 
 
-def medicines(g, r, xa, xb, y, z, room, deep=.27):
+def phials(g, r, x, xb, y, z, room, deep):
+    """A row of one brown medicine bottle, three to seven of them shoulder to shoulder with the same label and the same cap, and now and then a second rank behind. Returns where it ends."""
+    a = r.uniform(.019, .031); h = min(room - .01, a * r.uniform(4.2, 6.4)); n = min(r.randrange(3, 8), int((xb - x) / (2 * a + .003)))
+    mt, lab, cap = M(r.choice(("roast_dark", "roast_dark", "roast_dark", "teak_bent", "rosewood_red"))), M(r.choice(("rice_paper", "enamel_cream", "food_white"))), M(r.choice(("trim_black", "trim_black", "brass_aged", "taxi_red")))
+    y_ = y + a + r.choice((.010, .030, .060))
+    for k in range(r.choice((1, 1, 2))):
+        for i in range(n):
+            if k and r.random() < .3:
+                continue
+            o = T(x + a + i * (2 * a + .003) + r.uniform(-.001, .001), min(y_ + k * (2 * a + .006) + r.uniform(-.004, .004), y + deep - a), z)
+            g.lathe([(.0001, 0), (a, .001), (a, h * .62), (a * .88, h * .71), (a * .42, h * .79), (a * .38, h * .88)], mt, 14, o); g.lathe([(a * .46, h * .87), (a * .46, h * .99), (.0001, h)], cap, 10, o)
+            if not k:
+                g.lathe([(a + .0008, h * .15), (a + .0008, h * .46)], lab, 14, o)
+    return x + n * (2 * a + .003) + r.uniform(.004, .016)
+
+
+def medicines(g, r, xa, xb, y, z, room, deep=.27, sold=None):
     """Loads one board of the dispensary (arguments of core/kit.py stock, which fills every other shop). Nothing here stands like a book: boxes as wide as they are high or wider, a brand in two to five facings and often two or three courses,
-    each block to a height of its own; between them flat packets in a pile, a row of little ones with something looking over them from behind, white tubs, and the gap where a thing has just been sold."""
+    each block to a height of its own; between them flat packets in a pile, brown bottles in a row, a row of little boxes with something looking over them from behind, white tubs. And dark wood wherever a thing has just been sold, a hand or two
+    wide: `sold` collects those places (from x, to x, front edge, height) so that nobody fills them up again."""
     x = xa + r.uniform(0, .015)
     while xb - x > .050:
         kind, left = r.random(), xb - x
-        if kind < .045:
-            x += r.uniform(.03, .07); continue
+        if kind < .12:
+            w = min(left, r.uniform(.075, .180))
+            if sold is not None:
+                sold.append((x, x + w, y, z))
+            x += w; continue
         u, v = brand(r)
-        if kind < .19:                                        # a pile of flat packets
-            w, h, d, n = min(left, r.uniform(.11, .20)), r.uniform(.022, .048), r.uniform(.09, .15), r.randrange(2, 7); yy = y + d / 2 + r.choice((-.006, .010, .040))
+        if kind < .23:                                        # a pile of flat packets
+            w, h, d, n = min(left, r.uniform(.11, .20)), r.uniform(.022, .048), r.uniform(.09, .15), r.randrange(2, 6); yy = y + d / 2 + r.choice((-.006, .010, .040, .080))
             for i in range(n):
                 if (i + 1) * (h + .0008) > room:
                     break
                 c = (u, v) if r.random() < .75 else brand(r)
                 carton(g, x + w / 2 + r.uniform(-.004, .004), yy + r.uniform(-.006, .010), z + i * (h + .0008), (w - .008) * (1 if c == (u, v) else r.uniform(.78, .97)), d, h, r.uniform(-5, 5), *c, flat=r.random() < .4)
             x += w + r.uniform(.003, .014)
-        elif kind < .30 and left > .12:                       # tubs: white plastic, a label round each, a coloured lid
-            a, h, n = r.uniform(.024, .038), min(room - .01, r.uniform(.07, .14)), r.choice((2, 3, 3, 4)); lab, cap = M(r.choice(("jade_glass", "food_white", "enamel_cream", "enamel_cream"))), M(r.choice(("food_white", "food_white", "taxi_red", "stainless")))
+        elif kind < .28 and left > .12:                       # tubs: white plastic, a label round each, a coloured lid
+            a, h, n = r.uniform(.024, .038), min(room - .01, r.uniform(.07, .14)), r.choice((2, 3, 3)); lab, cap = M(r.choice(("jade_glass", "taxi_red", "border_ochre", "enamel_cream"))), M(r.choice(("food_white", "trim_black", "taxi_red", "stainless")))
             for i in range(n):
                 if x + 2 * a > xb:
                     break
@@ -254,21 +298,23 @@ def medicines(g, r, xa, xb, y, z, room, deep=.27):
                 g.lathe([(.0001, 0), (a, .002), (a, h * .74), (a * .90, h * .80)], M("food_white"), 16, o); g.lathe([(a + .0008, h * .16), (a + .0008, h * .58)], lab, 16, o); g.lathe([(a * .96, h * .79), (a * .96, h * .98), (.0001, h)], cap, 16, o)
                 x += 2 * a + r.uniform(.002, .008)
             x += r.uniform(.002, .012)
-        elif kind < .40:                                      # a display carton askew, its corner out over the edge
+        elif kind < .37 and left > .16:
+            x = phials(g, r, x, xb, y, z, room, deep)
+        elif kind < .45:                                      # a display carton askew, its corner out over the edge
             t = r.choice((-1, 1)) * r.uniform(9, 22); w, d, h = r.uniform(.11, .18), r.uniform(.06, .10), min(room, r.uniform(.10, .22)); c_, s_ = math.cos(math.radians(t)), abs(math.sin(math.radians(t)))
             e = w * c_ + d * s_; k = min(1, left / e); w, d, e = w * k, d * k, e * k
             carton(g, x + e / 2, y + (w * s_ + d * c_) / 2 + r.uniform(-.016, .030), z, w, d, h, t, u, v); x += e + r.uniform(.002, .010)
         else:                                                 # a block of one brand
-            h = min(room, r.choice((r.uniform(.045, .080), r.uniform(.080, .125), r.uniform(.080, .125), r.uniform(.13, .20)))); w = min(left, .19, h * r.uniform(.85, 1.9)); w = max(w, min(left, .055)); d = min(deep - .02, r.uniform(.05, .12))
-            n, up = r.choice((1, 2, 2, 3, 3, 4, 5)), max(1, min(int(room / (h + .001)), r.choice((1, 2, 2, 3) if h < .10 else (1, 1, 2)))); yy = y + d / 2 + min(deep - d, r.choice((-.010, .004, .018, .040, .070))); x0_ = x
+            h = min(room, r.choice((r.uniform(.045, .080), r.uniform(.080, .125), r.uniform(.080, .125), r.uniform(.13, .20)))); w = min(left, .17, h * r.uniform(.75, 1.7)); w = max(w, min(left, .050)); d = min(deep - .02, r.uniform(.05, .12))
+            n, up = r.choice((1, 2, 2, 3, 3, 4)), max(1, min(int(room / (h + .001)), r.choice((1, 2, 2, 3) if h < .10 else (1, 1, 2)))); yy = y + d / 2 + min(deep - d, r.choice((-.010, .006, .030, .070, .110, .140))); x0_ = x      # half of them pushed in under the board above, out of the light
             for i in range(n):
                 if x + w > xb + .001:
                     break
                 for j in range(up - (r.random() < .28 and up > 1)):
                     carton(g, x + w / 2, yy + r.uniform(-.003, .008), z + j * (h + .0008), w, d, h, r.uniform(-2.5, 2.5), u, v)
                 x += w + r.uniform(.0012, .005)
-            over, wide = room - up * (h + .0008), x - x0_
-            if over > .09 and deep - d > .10 and wide > .08 and r.random() < .62:      # taller ones look over them from the back of the board
+            over, wide, back = room - up * (h + .0008), x - x0_, y + deep - .0655      # where the front of a box at the very back would be
+            if over > .09 and back > yy + d / 2 + .012 and wide > .08 and r.random() < .40:      # taller ones look over them from the back of the board
                 u2, v2 = brand(r); hh = min(room, up * h + r.uniform(.05, over)); q = x0_ + r.uniform(0, .02); w2 = r.uniform(.07, .14)
                 while q + w2 < x:
                     carton(g, q + w2 / 2, y + deep - .035, z, w2, .055, hh, r.uniform(-3, 3), u2, v2); q += w2 + r.uniform(.002, .012)
@@ -276,12 +322,12 @@ def medicines(g, r, xa, xb, y, z, room, deep=.27):
 
 
 def tin(g, r, x, y, z, a, h):
-    mt, lid = M(r.choice(("stainless", "enamel_cream", "food_white", "food_white", "taxi_red", "tarp_green", "gold_leaf"))), M(r.choice(("brass_aged", "stainless", "trim_black")))
+    mt, lid = M(r.choice(("stainless", "enamel_cream", "food_white", "taxi_red", "taxi_red", "tarp_green", "tarp_green", "gold_leaf", "gold_leaf"))), M(r.choice(("brass_aged", "stainless", "trim_black")))
     g.lathe([(.0001, 0), (a, 0), (a, h * .82)], mt, 18, T(x, y, z)); g.lathe([(a, h * .82), (a + .0016, h * .82), (a + .0016, h * .97), (a - .002, h), (.0001, h)], lid, 18, T(x, y, z))
 
 
 def bottle(g, r, x, y, z, a, h):
-    mt, lid = M(r.choice(("teak_bent", "food_white", "food_white", "jade_glass", "enamel_cream", "rosewood_red"))), M(r.choice(("trim_black", "brass_aged", "food_white", "taxi_red")))
+    mt, lid = M(r.choice(("roast_dark", "roast_dark", "roast_dark", "teak_bent", "food_white", "jade_glass", "jade_glass", "rosewood_red"))), M(r.choice(("trim_black", "trim_black", "brass_aged", "food_white", "taxi_red")))
     g.lathe([(.0001, 0), (a, 0), (a, h * .60), (a * .86, h * .70), (a * .40, h * .78), (a * .36, h * .88)], mt, 16, T(x, y, z)); g.lathe([(a * .44, h * .87), (a * .44, h * .99), (.0001, h)], lid, 12, T(x, y, z))
     g.lathe([(a + .0008, h * .14), (a + .0008, h * .48)], M(r.choice(("food_white", "rice_paper", "enamel_cream"))), 16, T(x, y, z))
 
@@ -320,9 +366,10 @@ def display(g, r, xa, xb, y0, z, room, deep=.13, full=.80):
             x += 2 * a + r.uniform(.006, .02)
 
 
-def stocked(g, front, seed):
-    """A second hand along the shelves of a shop (`front`: what kit.shopfront built): it feels where a board carries nothing, and where the white back of the case looks out over what stands there, and fills both with what a dispensary
-    has besides its big cartons: small ones, some turned half round, tins with a lid, brown and black bottles with a paper label. No two next to each other are as tall or stand as far back."""
+def stocked(g, front, seed, sold=()):
+    """A second hand along the shelves of a shop (`front`: what kit.shopfront built). It lines the case behind them with stained board: what one looks into between two boxes is shade. Then it feels where a board carries nothing and puts a few
+    things there that a dispensary has besides its big cartons: small ones, some turned half round, tins with a lid, brown and black bottles with a paper label. No two next to each other are as tall or stand as far back. It fills half of what it
+    finds and nothing at all where something has been sold (`sold`: what medicines() left open, in the shop's own metres)."""
     from mathutils import Vector
     from mathutils.bvhtree import BVHTree
     r = random.Random(seed); X = np.array(front.matrix_world); me = front.data
@@ -338,7 +385,17 @@ def stocked(g, front, seed):
     boards = sorted({tuple(round(float(v), 4) for v in b) for b in boards}, key=lambda b: (b[0], b[3]))
     boards = [b for b in boards if not any(a[0] == b[0] and 0 < a[3] - b[3] < .03 for a in boards)]      # not their undersides
     n = 0
+    gaps = [(a + X[0, 3], b + X[0, 3], q + X[1, 3], h + X[2, 3]) for a, b, q, h in sold]
+    bay = {}
     for xa, xb, y0, z in boards:
+        bay.setdefault((xa, xb), []).append((y0, z))
+    top = float(co[:, 2].max()) - .022
+    for (xa, xb), q in bay.items():                           # 4 mm in front of the hardboard of the case, from under its lowest board to the ceiling
+        y_, a, b, c = q[0][0] + .300, xa - .002, xb + .002, min(h for _, h in q) - .06
+        g.quad((a, y_, c), (b, y_, c), (b, y_, top), (a, y_, top), M("twig"), ((a, c), (b, c), (b, top), (a, top)))
+    for xa, xb, y0, z in boards:
+        shut = [(a - .004, b + .004) for a, b, q, h in gaps if abs(h - z) < .004 and abs(q - y0) < .01]
+        open_ = lambda a, b: any(a < q and b > p for p, q in shut)
         up = tree.ray_cast(Vector(((xa + xb) / 2, y0 + .27, z + .01)), Vector((0, 0, 1)))[3]
         room = min(.42, (up or .40) - .015)
         xs = np.arange(xa + .012, xb - .012, .010)
@@ -348,10 +405,12 @@ def stocked(g, front, seed):
         x = xs[0] + r.uniform(0, .02)
         while x < xs[-1] - .04:                               # front row, on the bare board
             i = int((x - xs[0]) / .010); j = i
-            while j < len(xs) and free[j] > .24:
+            while j < len(xs) and free[j] > .24 and not open_(xs[j] - .005, xs[j] + .005):
                 j += 1
             if j - i < 5:
                 x += .010 * max(1, j - i); continue
+            if r.random() < .45:                              # left as it is
+                x += r.uniform(.05, .11); continue
             gap = (j - i) * .010; kind = r.random(); y = y0 + r.uniform(.045, .130); u0, v0 = brand(r)
             if kind < .40:
                 w = min(gap - .006, r.uniform(.045, .085)); h = min(room, r.uniform(.07, .19)); turn = r.choice((0, 0, r.uniform(-9, 9), r.uniform(16, 34), -r.uniform(16, 34)))
@@ -365,7 +424,7 @@ def stocked(g, front, seed):
         while x < xs[-1] - .06:                               # and the row behind, looking over the shoulders of the first
             i = int((x - xs[0]) / .010); w = r.uniform(.05, .11); j = min(len(xs), i + int(w / .010) + 1)
             back = min(deep(q, max(.03, tall[i:j].max() - .01)) for q in xs[i:j]) if j > i else 0
-            if tall[i:j].max() < room - .07 and r.random() < .82:
+            if tall[i:j].max() < room - .07 and not open_(x - .004, x + w + .004) and r.random() < .42:
                 u0, v0 = brand(r); h = r.uniform(max(.10, tall[i:j].max() + .05), max(.12, room)); y = y0 + .235
                 if r.random() < .62 or h > .27:
                     if h > .24 and r.random() < .6:           # two on top of each other
@@ -382,9 +441,10 @@ def stocked(g, front, seed):
 def pharmacy(coll, parts):
     x0, x1 = 1.55, 7.9
     r_ = random.Random(77)
-    shopfront("PHARM_front", coll, T(x0, Y + .02, 0), x1 - x0, 2.62, 2.4, "goods", 7, loads=medicines)
+    sold = []
+    shopfront("PHARM_front", coll, T(x0, Y + .02, 0), x1 - x0, 2.62, 2.4, "goods", 7, loads=lambda *a: medicines(*a, sold=sold))
     import bpy
-    g = Geo(); print("[farside] Wing On:", stocked(g, bpy.data.objects["PHARM_front"], 408), "more on the shelves"); g.obj("PHARM_stock", coll)
+    g = Geo(); print("[farside] Wing On:", stocked(g, bpy.data.objects["PHARM_front"], 408, sold), "more on the shelves,", len(sold), "places sold out"); g.obj("PHARM_stock", coll)
     g = Geo()
     pier(g, .35, x0, mat="render_b"); pier(g, x1, x1 + .4, mat="render_b")
     g.box(((x0 + x1) / 2, Y + .1, 3.10), (x1 - x0, .24, .95), M("render_dark"))
@@ -427,7 +487,8 @@ def pharmacy(coll, parts):
             if c_.random() < .84:
                 u, v = brand(c_); p = m @ T(-.205 + .068 * q + c_.uniform(-.004, .004), -.062 + .050 * i, .0445 + .056 * i); g_ = g.M.copy(); g.M = g_ @ p; carton(g, 0, 0, 0, .046, .026, c_.uniform(.055, .078), c_.uniform(-9, 9), u, v); g.M = g_
     g.cyl((5.2, Y + 1.0, 1.03), (5.2, Y + 1.0, 1.42), .012, M("brass"), 8); g.lathe([(.11, 1.40), (.06, 1.50), (.02, 1.52)], M("tarp_green"), 18, T(5.2, Y + 1.0, 0))      # green-shaded counter lamp, warm underneath
-    indoors(g, 4.62, Y + 1.62, -92, "coat_white", who=0, look=(14, -8, 3)); indoors(g, 6.45, Y + 1.60, -60, "coat_white", who=1, k=.95, look=(4, 16, -2))      # white coats, long washed
+    indoors(g, 4.62, Y + 1.63, -72, "coat_white", who=0, look=(20, 13, 4), hair=("short", 420), under="neck_towel", stoop=5, upper=((.10, .20, -.97), (-.12, -.20, -.97)), fore=((.42, -.16, -.89), (.24, .06, -.97)))      # at work between the shelves and the counter, three-quarters to the street, his eyes on the packets beside the till
+    indoors(g, 6.45, Y + 1.60, -60, "coat_white", who=1, k=.95, look=(4, 16, -2), under="neck_towel")      # white coats, long washed
     g.box((7.35, Y + .75, .85), (.34, .40, 1.7), M("steel_case"), bev=.03); g.lathe([(.0001, 0), (.16, 0), (.17, .02), (.16, .035)], M("dial"), 24, T(7.35, Y + .54, 1.50) @ Rx(90))
     for x, z, w_, h_, u in ((1.95, 1.55, .42, .60, .0), (6.95, 1.85, .36, .50, .5), (2.45, 1.95, .30, .42, .75)):      # sun-bleached posters taped inside the pane
         g.quad((x, Y + .06, z - h_ / 2), (x + w_, Y + .06, z - h_ / 2), (x + w_, Y + .06, z + h_ / 2), (x, Y + .06, z + h_ / 2), gd, ((u, .0), (u + .125, .0), (u + .125, .25), (u, .25)))

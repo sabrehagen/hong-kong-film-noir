@@ -821,13 +821,14 @@ def loft(g, rings, spans, M=None):
     g.add(R[0], [tuple(range(n))[::-s]], spans[0][2], None, False, M); g.add(R[-1], [tuple(range(n))[::s]], spans[-1][2], None, False, M)
 
 
-STALK, SHELL, BEZEL = "chrome_satin", "chrome_dull", "chrome_satin"      # all of it satin chrome: the stalk looks down at the dark kerb in Shot 04 and needs the paler of the two not to go black there
+BRUSHED = "chrome_dull"                                       # one metal for the whole mirror and for the door pulls: brushed chrome, so nearly all metal that it has lights and darks of its own. Paint mixed into it (chrome_satin) reads as grey plastic
 
 
 def fender_mirror(g, skin, sg):
     """A mirror on the wing itself, a thumb's breadth outboard of the bonnet's shut line: a black rubber boot round the foot and no higher, a flat stalk leaning back and out of it, stout at the root and drawn in towards the neck, and a hood, wider than it is tall, round at the back
-    like a cup, with a rolled bezel round its mouth and a convex glass in it. Stalk, shell and bezel are brushed chrome, bright but no mirror: only the boot is black."""
-    sh, bk = M(SHELL), M("trim_black")
+    like a cup, with a rolled bezel round its mouth and a convex glass in it. Stalk, shell and bezel are brushed chrome, bright but no mirror: only the boot is black.
+    The stalk goes into the shell a little inboard of its middle and tapers all the way up, so that its outer flank stands upright: leaning out, it had nothing to mirror in Shot 04 but the dark kerb, and was as black as its boot."""
+    sh, bk = M(BRUSHED), M("trim_black")
     q, n = skin.ray_cast(Vector((1.70, sg * .7920, 2)), Vector((0, 0, -1)))[:2]
     n = n if n.z > 0 else -n
     e1 = Vector((1, 0, -n.x / n.z)).normalized(); e2 = n.cross(e1).normalized(); q = np.array(q); n, e1, e2 = np.array(n), np.array(e1), np.array(e2)
@@ -843,16 +844,16 @@ def fender_mirror(g, skin, sg):
     t = math.radians(14 if sg > 0 else 9)
     Z_ = np.array((-math.cos(t), -sg * math.sin(t), -.05)); Z_ /= np.linalg.norm(Z_); X_ = np.array((-math.sin(t), sg * math.cos(t), 0)); Y_ = np.cross(Z_, X_); Y_ *= np.sign(Y_[2])
     c = q + (-.134, sg * .0260, .1445)                       # no further out than this: cabs pass each other with a hand's breadth between them, and the mirrors of both are in it
-    top = c + X_ * .001 - Y_ * .052 - Z_ * .0315
-    root, neck = np.array((.0445, .0208)), np.array((.0250, .0232))      # half the stalk along the car and across it, where it leaves the rubber and where it goes into the shell
-    rings = [q + n * h + oval(*root, 3.0) @ np.stack([e1, e2]) for h in (.0100, .0152)]
+    top = c - X_ * .015 - Y_ * .052 - Z_ * .0315
+    root, neck = np.array((.0360, .0240)), np.array((.0225, .0185))      # half the stalk along the car and across it, where it leaves the rubber and where it goes into the shell
+    rings = [q + n * h + oval(*root, 2.6) @ np.stack([e1, e2]) for h in (.0100, .0152)]
     p0, ex, ey = q + n * .0152, np.array((1.0, 0, 0)), np.array((0, sg * 1.0, 0)) * np.sign(e2[1] * sg)
     for u in np.linspace(0, 1, 21)[1:]:
         w = min(1, u * 2.5)
         fx, fy = e1 * (1 - w) + ex * w, e2 * (1 - w) + ey * w
-        rings.append(p0 + (top - p0) * u + oval(*(neck + (root - neck) * (1 - u) ** 1.3), 3.0) @ np.stack([fx, fy]))
+        rings.append(p0 + (top - p0) * u + oval(*(neck + (root - neck) * (1 - u) ** 1.3), 2.6) @ np.stack([fx, fy]))
     rings.append(rings[-1] + Y_ * .020)                       # and on up inside the shell
-    loft(g, rings, [(0, len(rings) - 1, M(STALK))])
+    loft(g, rings, [(0, len(rings) - 1, sh)])
     def rr(hw, hh, r):
         A = np.radians(np.linspace(0, 90, 11)); C = [(hw - r + r * math.cos(a), hh - r + r * math.sin(a)) for a in A]
         half = C + [(x, hh) for x in np.linspace(hw - r, r - hw, 8)[1:-1]] + [(-x, y) for x, y in C[::-1]] + [(-hw, y) for y in np.linspace(hh - r, 0, 4)[1:]]
@@ -874,7 +875,7 @@ def fender_mirror(g, skin, sg):
         r2 = (P[:, 0] / HW) ** 2 + (P[:, 1] / HH) ** 2
         d = d - .0070 * r2 * sm((d - .044) / .040) if n_ < seat else d - .0046 * np.maximum(1 - r2 / 1.62, 0)      # the back is crowned, one easy curve over the whole of it; the glass swells by 4 mm
         rings.append(c + P[:, :1] * X_ + P[:, 1:] * Y_ - np.multiply.outer(d * np.ones(len(P)), Z_))
-    m = len(rings); loft(g, rings, [(0, hood - 1, sh), (hood - 1, hood + 4, M(BEZEL)), (hood + 4, rim - 3, M("chrome_satin")), (rim - 3, rim - 1, M(BEZEL)), (rim - 1, seat - 1, bk), (seat - 1, m - 1, M("mirror"))])
+    m = len(rings); loft(g, rings, [(0, hood - 1, sh), (hood - 1, hood + 4, M("car_chrome")), (hood + 4, rim - 3, M("chrome_satin")), (rim - 3, rim - 1, M("car_chrome")), (rim - 1, seat - 1, bk), (seat - 1, m - 1, M("mirror"))])
 
 
 def seats_badge(where):
@@ -931,7 +932,7 @@ def pull_bezel(g, flank, xh, sg):
         r = max(rc - d, .004)
         P = [(sx * (hx - d - r) + r * math.cos(q + t), sz * (hz - d - r) + r * math.sin(q + t)) for sx, sz, q in ((1, 1, 0), (-1, 1, math.pi / 2), (-1, -1, math.pi), (1, -1, 3 * math.pi / 2)) for t in np.linspace(0, math.pi / 2, 7)]
         return [(xh + u, sg * (float(ip(u, list(lie), list(lie.values()))) + o), zc + w) for u, w in P]
-    g.grid([ring(d, o) for d, o in ((0, -.0040), (.0003, .0058), (.0016, .0084), (.0034, .0090), (.0052, .0082), (.0064, .0058), (.0068, .0030))], M("chrome_satin"), closed_v=True, flip=sg > 0)
+    g.grid([ring(d, o) for d, o in ((0, -.0040), (.0003, .0058), (.0016, .0084), (.0034, .0090), (.0052, .0082), (.0064, .0058), (.0068, .0030))], M(BRUSHED), closed_v=True, flip=sg > 0)
 
 
 def body():
@@ -976,7 +977,7 @@ def body():
         for sg in (1, -1):
             y, z = side_y(xh, PULL[0]), PULL[0] + .0065
             g.box((xh, sg * (y - .0010), PULL[0]), (2 * PULL[1] - .010, .010, 2 * PULL[2] - .010), M("throat"), bev=.004)
-            g.tube([(xh - .081, sg * (y + .003), z), (xh - .067, sg * (y + .0150), z), (xh + .067, sg * (y + .0150), z), (xh + .081, sg * (y + .003), z)], .0125, M("chrome_satin"), 10)
+            g.tube([(xh - .081, sg * (y + .003), z), (xh - .067, sg * (y + .0150), z), (xh + .067, sg * (y + .0150), z), (xh + .081, sg * (y + .003), z)], .0125, M(BRUSHED), 10)
     for sg in (1, -1):                                        # boot lid gap on the shoulder, side repeaters
         lid = [(x, at(s_of_x(x))[0][1] - .118, 0) for x in np.linspace(-1.80, -2.10, 7)] + [(-2.18, .704, 0), (-2.25, .676, 0), (-2.30, .655, 0), (-2.345, .650, 0)]
         g.tube([down(x, sg * y, -.0014) for x, y, _ in rim_curve(lid)] + [aft(sg * .650, z, -.0014) for z in np.linspace(.955, .886, 7)], .0028, bk, 5)      # the boot shuts from the corner of the screen along the shoulder, over the edge and down to the lamps

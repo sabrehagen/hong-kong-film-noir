@@ -205,6 +205,14 @@ def stout(v, k):
     return v
 
 
+def hollowed(v, deep):
+    """The line of a nape: under the back of the skull it goes in (`deep`, m, at its deepest), and from there out again to the last bone of the neck, where the collar lies. The scan runs from the one to the other in a straight post."""
+    o = v[:, :2] - NECK; r, b = np.hypot(*o.T), np.abs(np.arctan2(o[:, 1], o[:, 0]))
+    on = np.exp(-((v[:, 2] - .008) / np.where(v[:, 2] > .008, .026, .024)) ** 2) * np.clip((b - 1.55) / .95, 0, 1) ** 1.5 * np.clip((.094 - r) / .014, 0, 1)
+    v = v.copy(); v[:, :2] = NECK + o * (1 - deep * on / np.maximum(r, 1e-6))[:, None]
+    return v
+
+
 if __name__ == "__main__":
     for m in ({"asian-male-young": 1}, {"asian-female-young": 1}):
         (v, f, u), (e, ef, eu) = head(m)

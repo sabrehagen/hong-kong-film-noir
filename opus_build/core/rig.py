@@ -51,16 +51,16 @@ LIGHTS = [
     ("neon_seafood", "AREA", (1.98, 11.62, 4.36), (.6, 8.2, 0), 46, (1, .045, .030), (3.6, .9), dict(spread=165, diffuse_only=True)),
     ("neon_mingwah", "AREA", D(.38, .42, 3.10), D(.36, .0, 3.16), 2.0, (1, .012, .008), (.80, .24), dict(spread=128)),      # what the sign throws back on the wet tiles behind its bracket, wide enough to die away down the wall instead of stopping at a line. It hangs behind the board, square to the wall and clear of the slanting case, and over the lintel: nothing of it reaches the cheek of the porch or the doorway
     # #408
-    ("goose", "SPOT", D(.68, .36, 2.254), D(.68, .30, 0), 36, (1, .47, .145), .05, dict(cone=158, blend=.42, glass="HOME_gooseneck_bulb")),      # in its gooseneck shade over the brass 408, beside the door: it burns round its own lamp glass. The shade lets none of it up the wall
+    ("goose", "SPOT", D(.68, .36, 2.254), D(.68, .12, 0), 58, (1, .47, .145), .05, dict(cone=164, blend=.14, glass="HOME_gooseneck_bulb")),      # in its gooseneck shade over the brass 408, beside the door: it burns round its own lamp glass. The shade lets none of it up the wall
     ("lantern", "POINT", D(.22, -.12, 2.32), None, 10, TUNG, .05, {}),      # caged lamp on the right cheek of the porch
     # inside #408: every lamp has its fixture in modules/interior.py
-    ("foyer_sconce", "POINT", H(W.HALL_X[1] - .225, 1.81, 1.605), None, 18.5, (1, .57, .235), .105, {}),
-    ("foyer_bowl", "POINT", H(.36, 1.95, 2.16), None, 39, (1, .575, .215), .11, {}),      # it lights the papered wall that Shot 06 sees through the open door: no more of it than i03 needs
+    ("foyer_sconce", "POINT", H(W.HALL_X[1] - .225, 1.81, 1.605), None, 15.2, (1, .57, .235), .105, {}),
+    ("foyer_bowl", "POINT", H(.36, 1.95, 2.16), None, 31, (1, .575, .215), .11, {}),      # it lights the papered wall that Shot 06 sees through the open door: no more of it than i03 needs
     ("rear_bowl", "POINT", H(.90, 5.20, 2.40), None, 100, (1, .58, .235), .08, {}),
     ("kitchen_strip", "AREA", H(W.REAR[0] + .270, 4.43, 1.643), H(W.REAR[0] + .235, 4.43, 0), 40, (1, .60, .24), (.05, 1.18), dict(spread=165)),
     ("living_sconce", "POINT", H(4.80, 3.345, 1.585), None, 34, (1, .56, .215), .035, {}),
     ("lamp_window", "POINT", H(1.90, .56, 1.34), None, 135, (1, .56, .215), .06, {}),
-    ("lamp_chair", "POINT", H(3.88, .52, 1.04), None, 30, (1, .56, .215), .06, {}),
+    ("lamp_chair", "POINT", H(3.88, .52, 1.04), None, 29, (1, .610, .290), .06, {}),
     ("living_bowl", "POINT", H(3.25, 1.95, 2.40), None, 110, (1, .60, .25), .10, {}),
     ("nook_pendant", "POINT", H(6.57, 3.08, 1.585), None, 7.4, (1, .56, .215), .035, dict(glass="INT_nook_bulb")),      # the bulb inside its fluted amber globe: unshadowed & diffuse-invisible so direct/MIS light washes cleanly without noise or blowout
     ("nook_spot", "SPOT", H(6.57, 3.08, 1.37), H(6.57, 3.08, 0), 12, (1, .56, .215), .035, dict(cone=125, blend=1.0)),      # and what falls out of the open mouth of the globe, straight down on the table: a hand below the bulb, over the blossom
@@ -79,7 +79,7 @@ LIGHTS = [
     ("sky_fill_1", "AREA", (22, 7.2, 17), (22, 7.2, 0), 720, (.62, .80, 1.0), (20, 6), dict(diffuse_only=True)),
     ("sky_fill_2", "AREA", (50, 7.2, 17), (50, 7.2, 0), 1150, (.66, .82, 1.0), (24, 6), dict(diffuse_only=True)),
     ("facade_far", "AREA", (3.8, 4.6, 7.65), (3.8, 14.0, 7.0), 350, (1, .70, .46), (26.0, 2.0), dict(diffuse_only=True, spread=78)),      # aimed at the masonry over the signs (z 8.5 to 12), which Shot 03 looks up at; long enough to take in the storeys over the cafe (x -9..-3) as well as the dispensary's
-    ("facade_near", "AREA", (-3.2, 4.6, 4.8), (-2.3, -.4, .70), 42, (1, .58, .30), (3.2, 1.4), dict(diffuse_only=True, spread=48)),      # focused on the spalled brick under #408's window (x -2.8..-1.6): clear of the doorway, and little of it on the mosaic round about
+    ("facade_near", "AREA", (-3.2, 4.6, 4.8), (-2.3, -.4, .70), 44, (1, .58, .30), (3.2, 1.4), dict(diffuse_only=True, spread=48)),      # focused on the spalled brick under #408's window (x -2.8..-1.6): clear of the doorway, and little of it on the mosaic round about
 ]
 
 

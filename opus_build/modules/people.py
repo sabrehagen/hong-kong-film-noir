@@ -90,10 +90,11 @@ def lined(v, f, k=1.0):
     return v + n * (k * d)[:, None]
 
 
-def head(g, z, hair="short", who=0, tilt=0.0, turn=0.0, lean=0.0, locks=True, neat=False, strands=None, damp=False, open_neck=0.0, neck=1.0):
+def head(g, z, hair="short", who=0, tilt=0.0, turn=0.0, lean=0.0, locks=True, neat=False, strands=None, damp=False, open_neck=0.0, neck=1.0, nape=0.0):
     """MakeHuman head facing +X, chin near height z, with a photographed face, brows, eyes and a hair cap. Returns the cap (head space).
     `strands` collects real hairs (arrays of points) for a Curves object instead of modelled locks. `damp`: the cap stops short of the forehead and
-    only hairs, thinning out, make the hairline; what falls over the brow hangs in a few wet locks with skin between them. `neck`: how much thicker than the scan's."""
+    only hairs, thinning out, make the hairline; what falls over the brow hangs in a few wet locks with skin between them. `neck`: how much thicker than the scan's. `nape`: how much further down (m) the hair goes behind, drawn together
+    towards the middle of it and thinning out, and the neck under it hollows as a neck does below a skull."""
     m = head_frame(z, tilt, turn, lean)
     (v, f, uv), (ev, ef, _) = heads.head(MIX[who % len(MIX)])
     uv = own_neck(who % len(MIX), v, f, uv)
@@ -107,6 +108,8 @@ def head(g, z, hair="short", who=0, tilt=0.0, turn=0.0, lean=0.0, locks=True, ne
     skin_ = M(f"skin_{SKIN_OF[who % len(MIX)]}")
     if neck != 1:
         v = heads.stout(v, neck)
+    if nape:
+        v = heads.hollowed(v, .0095)
     if open_neck:                                             # inside a collar the neck goes straight down, as thick as `open_neck` (radius, m) by the time it gets there: what the scan has of the shoulders would stand out through the film
         o_ = v[:, :2] - (-.024, 0); l_ = np.hypot(*o_.T)
         if damp or neat or hooded:
@@ -153,7 +156,9 @@ def head(g, z, hair="short", who=0, tilt=0.0, turn=0.0, lean=0.0, locks=True, ne
         if bare and hair in ("short", "crop"):                # and at the nape a finger's breadth more, for its longest tips: wet hair reaches for the collar
             lim -= {"short": .235, "crop": .120}[hair] * (1 - float(brow_side(a))) * (.45 + .55 * max(0, -math.cos(a)))
             if hair == "crop":                                # and before the ears it runs down into a sideburn, one a little longer than the other
-                lim -= (.20 if a < math.pi else .16) * math.exp(-((math.degrees(min(a, 2 * math.pi - a)) - 79) / 9.5) ** 2)
+                lim -= (.20 if a < math.pi else .16) * (1.45 if damp else 1) * math.exp(-((math.degrees(min(a, 2 * math.pi - a)) - 79) / 9.5) ** 2)
+            if nape:                                          # no barber leaves it level: lowest beside the middle of the neck, and from there up to the backs of the ears in two long curves
+                b_ = abs(abs(a - math.pi) - .13); lim -= nape / .126 * math.exp(-(b_ / .64) ** 2) * (1 + .16 * math.sin(5 * a + who))
         row = []
         for j in range(16):
             q = 1 - (1 - lim) * j / 15
@@ -166,7 +171,7 @@ def head(g, z, hair="short", who=0, tilt=0.0, turn=0.0, lean=0.0, locks=True, ne
     need = np.array([[rs[np.argsort(-(us @ (h / r)))[:6]].max() + (.0065 if hair != "crop" else .0030) for h, r in zip(a, b)] for a, b in zip(H, rh)])
     cap = H * (np.maximum(rh, need) / rh)[..., None]
     if bare:
-        return rained_through(g, cap, c0, m, who, hair, neat, damp, strands, (v, f))
+        return rained_through(g, cap, c0, m, who, hair, neat, damp, strands, (v, f), nape, (.004, 0, z))
     if hooded:                                                # what the solver laid the hood over (`cap`) is a thick head of hair, and stays as it was. What is under it now lies flat to the skull, wet and pressed by the film, and the nape is free
         whole, cap = cap, nestled(H * (np.minimum(need + .0015, np.maximum(rh, need)) / rh)[..., None], c0, hair, (v, f))
     solid = cap
@@ -265,8 +270,9 @@ class Locks:
         return self.nv - 1 - (a * self.cut[k] + b * np.abs(d) ** 1.4) / st
 
 
-def rained_through(g, cap, c0, m, who, hair, neat, damp, strands, skull):
-    """The hair of a bare head: a dark ground close to the skull, which ends well short of the hairline and nowhere in a straight line, and over it the hairs themselves (`strands`), or modelled strings where nobody will count them."""
+def rained_through(g, cap, c0, m, who, hair, neat, damp, strands, skull, nape=0.0, foot=(0, 0, 0)):
+    """The hair of a bare head: a dark ground close to the skull, which ends well short of the hairline and nowhere in a straight line, and over it the hairs themselves (`strands`), or modelled strings where nobody will count them.
+    `nape`: it goes on down the neck (head), and lies on a neck that bends: `foot` is where that stands."""
     cap = nestled(cap, c0, hair, skull); nu, nv = cap.shape[:2]
     L, st = Locks(nu, nv, who, hair), np.maximum(row_step(cap), .002)
     U, Q = np.linspace(0, nu - 1, 4 * (nu - 1) + 1), np.linspace(0, 1, 40)[None]
@@ -276,17 +282,22 @@ def rained_through(g, cap, c0, m, who, hair, neat, damp, strands, skull):
     end = L.end(U, su) - (b0 + b1 * np.abs(d) ** 1.5) / su
     if strands is not None:                                   # where somebody may count them it ends in teeth, no two as long, and only hairs go on from there: an even edge is the rim of a helmet
         q = np.random.default_rng(who * 23 + 9).random((2, len(U))) ** 1.6; q[:, -1] = q[:, 0]; end = end - ({"crop": .0035, "short": .0020}.get(hair, 0) + .0088 * q[0] + .0035 * q[1] * (np.abs((a + np.pi) % (2 * np.pi) - np.pi) < 2.0)) * {"crop": .85, "short": 1.0, "bob": .7, "long": .6}[hair] / su
+        if nape:                                              # down the neck it is a shadow between the hairs, and that frays further up
+            end = end - .0030 * np.exp(-((np.abs(a - np.pi) - .1) / .8) ** 2) * q[1] / su
     back = (.0085 if damp else .0085) - ((.0050 if damp else .0035) * np.clip((np.abs((a + np.pi) % (2 * np.pi) - np.pi) - .80) / .35, 0, 1) if hair == "crop" else 0)
+    if damp:                                                  # under the lamp of a stall, an arm's length from his face: there the edge of it is single hairs and skin, over the temples more than over the brow
+        t_ = np.random.default_rng(who * 29 + 3).random(len(U)) ** 1.4; t_[-1] = t_[0]; back = back + .0030 + .0085 * t_ * np.clip((np.abs((a + np.pi) % (2 * np.pi) - np.pi) - .45) / .35, .35, 1)
     brow = nv - 1 - (back + .0020 * np.sin(a * 11 + who) + .0015 * np.sin(a * 23)) / su
     v = np.clip((end * (1 - sd) + brow * sd)[:, None] * Q, 0, nv - 1.001); u = np.broadcast_to(np.minimum(U, nu - 1.001)[:, None], v.shape)
     i, j = u.astype(int), v.astype(int); fi, fj = (u - i)[..., None], (v - j)[..., None]
     P = (cap[i, j] * (1 - fi) + cap[i + 1, j] * fi) * (1 - fj) + (cap[i, j + 1] * (1 - fi) + cap[i + 1, j + 1] * fi) * fj
     l = np.maximum(np.linalg.norm(P, axis=2), 1e-6); P = P * (1 + (L.rise(u, v) - (.0034 if strands is not None else 0)) / l)[..., None]; P[-1] = P[0]
-    g.grid(P + c0, M("hair"), M=m)
+    X = np.array(m); lay = (lambda q: q @ X[:3, :3].T + X[:3, 3]) if not nape else (lambda q: (lambda k: (q @ X[:3, :3].T + X[:3, 3]) * k + (q + foot) * (1 - k))((lambda t: t * t * (3 - 2 * t))(np.clip((q[..., 2:] + .045) / .070, 0, 1))))      # where a point of the head comes to lie: low on the neck it follows the skin (head)
+    g.grid(lay(P + c0), M("hair"))
     out = (cap * (1 + .004 / np.linalg.norm(cap, axis=2))[..., None] + c0).reshape(-1, 3)      # what a hat has to clear
     if strands is not None:
         from mathutils.kdtree import KDTree
-        X, G = np.array(m), (P + c0).reshape(-1, 3); S_ = hairs(cap, c0, X, who, hair, neat, damp, skull, L); G = G @ X[:3, :3].T + X[:3, 3]
+        G = lay(P + c0).reshape(-1, 3); S_ = lay(hairs(cap, c0, np.eye(4), who, hair, neat, damp, skull, L, nape))
         kd = KDTree(len(G)); [kd.insert(q, i) for i, q in enumerate(G.tolist())]; kd.balance()
         strands.append(S_[[kd.find(q)[2] < .0105 for q in S_[:, 0].tolist()]])      # a hair grows out of a scalp: none is rooted further off than that
         return out
@@ -384,6 +395,38 @@ def burns(cap, c0, who, K, skull):
     return np.stack([q * np.cos(a), q * np.sin(a), z], -1)
 
 
+def tapered(cap, c0, who, K, skull, L, deep):
+    """The nape of a short cut that has grown out a month, (n, K, 3) about c0: out of the last finger's breadth of the hair some go on down the neck, most of them hardly at all and a few to its foot, lying on the skin and drawn towards the two
+    cords beside the middle of it. So from far off hair turns into neck over the height of a thumb, and nobody can say where."""
+    r, (nu, nv), n = np.random.default_rng(who * 37 + 19), cap.shape[:2], 12500
+    a0 = np.pi + r.choice((-1, 1), n) * np.abs(r.normal(.10, .50, n)); a0 = np.clip(a0, np.pi - 1.22, np.pi + 1.22)
+    u = a0 / (2 * np.pi) * (nu - 1); i = np.minimum(u.astype(int), nu - 2); fi = (u - i)[:, None]; st = np.maximum(row_step(cap), .002)[i]
+    v = np.clip(L.end(u, st) - r.uniform(.000, .0210, n) ** 1.0 / st, 0, nv - 1.001); j = v.astype(int); fj = (v - j)[:, None]
+    P0 = (cap[i, j] * (1 - fi) + cap[i + 1, j] * fi) * (1 - fj) + (cap[i, j + 1] * (1 - fi) + cap[i + 1, j + 1] * fi) * fj
+    off = a0 - np.pi; mid = np.exp(-(off / .72) ** 2); ln = .0090 + (.0200 + .55 * deep) * r.beta(1.05, 2.1, n) * (.25 + .75 * mid) * (1 + .22 * np.sin(off * 13 + who))
+    goal = np.sign(off) * .15; lean = np.clip(goal - off, -.35, .35) * r.uniform(.1, .7, n) + r.normal(0, .035, n); tip = np.round((off + lean) * 24 + r.normal(0, .3, n)) / 24
+    s = np.linspace(0, 1, K)[None]; z = P0[:, 2:] - ln[:, None] * s; a = a0[:, None] + (lean * .6 + (tip - off) * .4)[:, None] * s ** 1.3
+    sk = np.maximum(skin_field(skull, c0)(a, z), .040); q0 = np.hypot(P0[:, 0], P0[:, 1])[:, None]
+    q = sk + .0005 + np.maximum(0, q0 - sk[:, :1]) * (1 - s) ** 1.6 + (.0004 + .0016 * r.random((n, 1)) ** 2) * np.sin(np.pi * np.minimum(1, .08 + .92 * s))
+    P = np.stack([q * np.cos(a), q * np.sin(a), z], -1)
+    return P[P[:, -1, 2] + c0[2] > -.020]
+
+
+def temples(cap, c0, who, K, skull):
+    """What steam leaves of the front of a short cut: fine single hairs all along its edge from temple to temple, each with its own way to lie, half of them stuck to the skin. They fill the gaps between the wet locks with a shade that thins out
+    downwards, so that those no longer stand there like the teeth of a comb. (n, K, 3) about c0."""
+    r, (nu, nv), n = np.random.default_rng(who * 43 + 7), cap.shape[:2], 5200
+    a0 = r.uniform(-1.58, 1.58, n); u = (a0 / (2 * np.pi) * (nu - 1)) % (nu - 1); i = u.astype(int); fi = (u - i)[:, None]; st = np.maximum(row_step(cap), .002)[i]
+    v = np.clip(nv - 1 - (.0025 + .0150 * r.random(n)) / st, 0, nv - 1.001); j = v.astype(int); fj = (v - j)[:, None]
+    P0 = (cap[i, j] * (1 - fi) + cap[i + 1, j] * fi) * (1 - fj) + (cap[i, j + 1] * (1 - fi) + cap[i + 1, j + 1] * fi) * fj
+    out_ = np.clip((np.abs(a0) - .70) / .40, 0, 1); ln = (.0070 + .0210 * r.beta(1.2, 2.6, n)) * (1 - .25 * out_)
+    lean = np.where(out_ > .5, np.sign(a0) * r.uniform(-.10, .75, n), (-1 if who % 2 else 1) * r.uniform(-.25, .95, n)) + r.normal(0, .22, n)
+    s = np.linspace(0, 1, K)[None]; c_ = np.sqrt(1 + lean ** 2); z = P0[:, 2:] - (ln / c_)[:, None] * (s + .15 * s * s); q0 = np.hypot(P0[:, 0], P0[:, 1])[:, None]
+    a = a0[:, None] + (ln * lean / c_)[:, None] * (s + .5 * s * s) / np.maximum(q0, .04)
+    sk = np.maximum(skin_field(skull, c0)(a, z), .040); q = sk + .0006 + np.maximum(0, q0 - sk[:, :1]) * (1 - s) ** 1.5 + (.0004 + .0030 * r.random((n, 1)) ** 2.5) * np.sin(np.pi * np.minimum(1, .08 + .92 * s))
+    return np.stack([q * np.cos(a), q * np.sin(a), z], -1)
+
+
 def wisps(cap, c0, who, style, K, skull, L):
     """What the rain has pulled out of the edge of it: strings of half a dozen to a dozen hairs, as long as a finger is wide or as a finger is long, down the nape, behind the ears, over them and down before them, each run together to a point that
     lies on the skin and with bare skin between it and the next. Seen against a lamp they are what tells a head of hair from a cap. (n, K, 3) about c0."""
@@ -429,12 +472,12 @@ def forelocks(cap, c0, who, damp, K, skull):
     at, long_, lean = r.uniform(-.42, .42, 64)[lk], r.uniform(.45, 1.20, 64)[lk] ** 2, r.uniform(-.3, 2.6, 64)[lk]
     goal = (lk - 32 + at) / 7.5
     if damp:                                                  # hair that has been steamed all evening parts into strings, a match to a finger wide, each split again towards its tip; every one ends where it likes, and between them single hairs hang by themselves
-        e = np.r_[-1.4, -1.4 + np.cumsum(r.uniform(.030, .150, 60))]
-        lk = np.clip(np.searchsorted(e, a0 + r.normal(0, .012, n)) - 1, 0, 58)
+        e = np.r_[-1.4, -1.4 + np.cumsum(r.uniform(.018, .100, 60))]
+        lk = np.clip(np.searchsorted(e, a0 + r.normal(0, .022, n)) - 1, 0, 58)
         fork = lk * 3 + r.integers(0, 3, n)
-        long_ = (r.choice((.10, .30, .55, .85, 1.20), 60) * r.uniform(.8, 1.2, 60))[lk] * r.uniform(.55, 1.10, 180)[fork]
+        long_ = (r.choice((.10, .25, .45, .70, 1.05), 60) * r.uniform(.8, 1.2, 60))[lk] * r.uniform(.45, 1.15, 180)[fork] * r.uniform(.62, 1.0, n)
         goal = ((e[:-1] + e[1:]) / 2)[lk] + r.uniform(-.030, .030, 180)[fork]; lean = r.uniform(-.6, 2.4, 60)[lk] + r.uniform(-.5, .5, 180)[fork]
-        lone = r.random(n) < .16
+        lone = r.random(n) < .30
         goal, long_, lean = np.where(lone, a0 + r.normal(0, .06, n), goal), np.where(lone, r.uniform(0, 1.35, n), long_), np.where(lone, r.uniform(-1.5, 3, n), lean)
     t = np.clip((np.abs(a0) - .55) / .55, 0, 1); t = 1 - .75 * t * t * (3 - 2 * t)
     ln = ((.003 + .038 * long_) if damp else (.005 + .018 * long_)) * t * (r.uniform(.72, 1.06, n) if damp else r.uniform(.45, 1.15, n))
@@ -448,7 +491,7 @@ def forelocks(cap, c0, who, damp, K, skull):
     return np.stack([q * np.cos(a), q * np.sin(a), z], -1) + r.normal(0, .0003, (n, K, 3)) * s[..., None]
 
 
-def hairs(cap, c0, X, who, style, neat, damp, skull, L):
+def hairs(cap, c0, X, who, style, neat, damp, skull, L, nape=0.0):
     """Wet hair, one by one: rooted all over the scalp, combed the way the cap falls, drawn together into clumps towards the tips.
     Returns (n, 14, 3) points in the figure's own space."""
     r = np.random.default_rng(who * 7 + 3)
@@ -491,7 +534,7 @@ def hairs(cap, c0, X, who, style, neat, damp, skull, L):
         P = np.concatenate([P, path(ih, jr, jr + np.minimum(h.uniform(.007, .019, k) / st, (nv - 1 - jr) * h.uniform(.45, 1.0, k)), h.normal(-.7 if who % 2 else .7, .8, k), h.choice((.0006, .0012, .0024), k), h.uniform(0, 6.3, k))])
     wild = np.random.default_rng(who + 93).random(len(P)) < .030      # rain flattens hair, never all of it: here and there one stands off the rest in a bow, or its tip has sprung loose
     b_ = np.random.default_rng(who + 94).uniform(.004, .013, (wild.sum(), 1)); P[wild] *= (1 + b_ * np.sin(np.pi * np.linspace(.05, .95, K))[None] ** 1.2 / np.linalg.norm(P[wild], axis=2))[..., None]
-    P = np.concatenate([P, feathered(cap, c0, who, style, K, skull, damp, L), wisps(cap, c0, who, style, K, skull, L)] + ([burns(cap, c0, who, K, skull)] if style == "crop" else []))
+    P = np.concatenate([P, feathered(cap, c0, who, style, K, skull, damp, L), wisps(cap, c0, who, style, K, skull, L)] + ([burns(cap, c0, who, K, skull)] if style == "crop" else []) + ([tapered(cap, c0, who, K, skull, L, nape)] if nape else []) + ([temples(cap, c0, who, K, skull)] if damp else []))
     if style == "crop":
         P = np.concatenate([P, forelocks(cap, c0, who, damp, K, skull)]) + c0
         return P @ X[:3, :3].T + X[:3, 3]
@@ -913,10 +956,9 @@ def cut(P, z):
     return out
 
 
-def crisp(P, seed, pack, amp=.55):
-    """A closer look at a simulated sheet: twice the grid, then what the solver was too coarse for. A few long soft folds hang from
-    the shoulder points, the lifted elbow and the pack straps, and the film keeps, faintly, the creases it was packed with. Nothing here is sharp or evenly spaced: narrow ridges side by side read as pleated foil."""
-    def fine(A, closed):                                      # Catmull-Rom midpoints along axis 0
+def finer(P):
+    """Twice the grid: Catmull-Rom midpoints round the body and down it."""
+    def fine(A, closed):
         a, b, c, d = (np.roll(A, 1, 0), A, np.roll(A, -1, 0), np.roll(A, -2, 0))
         mid = (-a + 9 * b + 9 * c - d) / 16
         if not closed:
@@ -924,7 +966,13 @@ def crisp(P, seed, pack, amp=.55):
         out = np.empty((len(A) + len(mid), *A.shape[1:]))
         out[::2], out[1::2] = A, mid
         return out
-    P = fine(P.astype(float), True); P = fine(P.transpose(1, 0, 2), False).transpose(1, 0, 2)
+    return fine(fine(P.astype(float), True).transpose(1, 0, 2), False).transpose(1, 0, 2)
+
+
+def crisp(P, seed, pack, amp=.55):
+    """A closer look at a simulated sheet: twice the grid, then what the solver was too coarse for. A few long soft folds hang from
+    the shoulder points, the lifted elbow and the pack straps, and the film keeps, faintly, the creases it was packed with. Nothing here is sharp or evenly spaced: narrow ridges side by side read as pleated foil."""
+    P = finer(P)
     tu, tv = np.roll(P, -1, 0) - np.roll(P, 1, 0), np.gradient(P, axis=1)
     N = np.cross(tu, tv); N /= np.maximum(np.linalg.norm(N, axis=2, keepdims=True), 1e-9)
     N *= np.sign((N[..., :2] * P[..., :2]).sum(-1, keepdims=True) + 1e-9)
@@ -959,7 +1007,7 @@ def crisp(P, seed, pack, amp=.55):
 
 def tailored(P, fall):
     """What the solver leaves out of a cape seen from close by. It holds film off the body all round like a bell; wet PVC lies on the shoulders, is drawn tight from there to the elbow that carries it, breaks over that elbow and hangs from
-    it plumb, in a few folds that begin where it is held. `fall`: slim (how close it comes to the body, 1 as the shoulders are wide), elbows (bearing deg, height, reach m), folds (bearing and height where one begins, where it ends, half its
+    it plumb, in a few folds that begin where it is held. `fall`: slim (how close it comes to the body, 1 as the shoulders are wide), elbows (bearing deg, height, reach m, and how much of that the film keeps below it: half, or next to none where a fist holds it up and it drops in under that), folds (bearing and height where one begins, where it ends, half its
     width in m at either end, how proud) and nips (short creases: bearing, height, slope, length, depth)."""
     P = P.astype(float)
     P[..., 2] = .15 * P[..., 2] + .85 * np.minimum.accumulate(P[..., 2], axis=1)      # where the solver left the film doubled up on itself like a blister, it lies down
@@ -968,9 +1016,9 @@ def tailored(P, fall):
     H = (.25, .45, .70, .95, 1.10, 1.22, 1.32, 1.38, 1.42, 1.45, 1.475)
     side, front = (np.interp(z, H, v) * fall["slim"] for v in ((.330, .310, .285, .270, .268, .262, .240, .205, .160, .105, .075), (.315, .290, .258, .235, .228, .215, .185, .150, .120, .090, .072)))
     room = np.sqrt((side * np.sin(a)) ** 2 + (front * np.cos(a)) ** 2)
-    for b, ze, reach in fall["elbows"]:
+    for b, ze, reach, *keep in fall["elbows"]:
         up = np.exp(-(np.clip(z - ze, 0, 9) / .092) ** 1.30)      # taut from the shoulder: next to straight, a little hollow
-        room = room + reach * np.exp(-(away(b) / .44) ** 2) * np.where(z > ze, up, 1 - .50 * np.clip((ze - z) / .24, 0, 1) ** .85)
+        room = room + reach * np.exp(-(away(b) / .44) ** 2) * np.where(z > ze, up, 1 - (1 - (keep[0] if keep else .50)) * np.clip((ze - z) / .24, 0, 1) ** .85)
     over = R - room
     R2 = room + np.where(over > 0, .16 * over, over)          # what stands further out than that comes in, all but a sixth of it
     k = .010; R2 = np.where(np.abs(over) < k, room + over - .84 * (over + k) ** 2 / (4 * k), R2)      # (and eases into it: no edge where it begins)
@@ -1023,6 +1071,48 @@ def hemmed(P, seed, k=1.0, still=True):
     return P
 
 
+def bearings(P):
+    """The bearing each column of a cape was cut for, whatever the wind and the stride have made of it since: a fold that goes by it stays on its piece of film from pose to pose."""
+    a = 2 * math.pi * np.arange(len(P))[:, None] / len(P) + math.atan2(P[0, -1, 1], P[0, -1, 0])
+    return a if np.cross(P[0, -1, :2], P[len(P) // 8, -1, :2]) > 0 else 2 * a[0] - a
+
+
+def gathered(P, seed, k=1.0, slim=.0):
+    """Three metres of film round a body a metre round have to go somewhere. A cape that only widens to its hem is a cone of sheet metal; wet PVC takes itself up: it falls from the shoulders in a dozen gathers, some from the yoke, some only from the
+    hip, each a blunt crest over a tight hollow, no two as wide, as deep or as upright, two here and there run into one on the way down. Between them it comes in to the body (`slim`: by how much of its breadth at the hem). And because every gather takes
+    up length, the hem goes with them: higher where the film stands out, lower in between, and it hangs down by a hand in the three or four corners the sheet was cut with. `k`: how deep."""
+    r = random.Random(seed * 31 + 17); P = P.astype(float); z, R = P[..., 2], np.hypot(P[..., 0], P[..., 1]); a = bearings(P)
+    away = lambda b: np.remainder(a - b + math.pi, 2 * math.pi) - math.pi; ease = lambda t: np.clip(t, 0, 1) ** 2 * (3 - 2 * np.clip(t, 0, 1))
+    foot = float(z[:, -1].mean()); t = np.clip((1.33 - z) / (1.33 - foot), 0, 1.15); d, b = np.zeros_like(R), r.uniform(0, 6.28); end = b + 2 * math.pi
+    while b < end - .18:
+        w = r.choice((r.uniform(.075, .115), r.uniform(.105, .180))); t0 = r.choice((-.02, .05, .16, .38)) + r.uniform(0, .10); h = r.uniform(.022, .044) * (.66 + 2.6 * w) * k; lean = r.uniform(-.30, .30); bow = r.uniform(-.10, .10)
+        on = np.clip((t - t0) / (1.02 - t0), 0, 1.1); on = on * on / (on + .16) * 1.16; on = on * (1 - r.uniform(0, .35) * ease((t - .80) / .25)); u = away(b + lean * (t - .6) + bow * np.sin(np.pi * t)) / (w * (.78 + .34 * t)); u = u * (1.10 + .26 * np.tanh(1.8 * u) * r.choice((-1, 1)))
+        d = d + h * on * (np.exp(-np.sqrt(u * u + .05) ** 1.45 + .11) - .74 * np.exp(-((u - 1.66) / .70) ** 2) - .56 * np.exp(-((u + 1.68) / .76) ** 2))
+        b += w * r.uniform(2.5, 3.9)
+    d = np.where(d < 0, -.036 * k * np.tanh(-d / (.036 * k)), .070 * np.tanh(d / .070))      # neither a pipe nor a wing
+    p = [r.uniform(0, 6.28) for _ in range(3)]; hem_ = k ** .5; low = hem_ * (.017 * np.sin(a + p[0]) + .012 * np.sin(2 * a + p[1]) + .010 * np.sin(5 * a + p[2])); c = r.uniform(0, 6.28)
+    for i in range(r.choice((3, 4))):
+        c += r.uniform(1.25, 2.05); low = low - hem_ * r.uniform(.020, .046) * np.exp(-np.abs(away(c) / r.uniform(.20, .34)) ** 1.5)
+    P[..., :2] *= (1 + (d - slim * R * ease((t - .15) / .85)) / np.maximum(R, .05))[..., None]
+    P[..., 2] += (low + .80 * d[:, -1:]) * np.clip(1 - (z - z[:, -1:]) / .46, 0, 1) ** 1.5
+    return P
+
+
+def off_the_legs(P, legs, stride, seed, air=.009):
+    """Film lies against a knee and a shin, it is never cut by them: where one of the trouser legs he really wears (shod) comes through the sheet or near it, the sheet goes round it in one soft swell."""
+    from mathutils.bvhtree import BVHTree
+    q = Geo(); P = P.astype(float); R = np.maximum(np.hypot(P[..., 0], P[..., 1]), 1e-6); D = np.zeros_like(R)
+    for s in (-1, 1):
+        wear(q, shank(s, legs[s], stride), s, M("trouser"), seed)
+    tree = BVHTree.FromPolygons(np.concatenate(q.v).tolist(), [tuple(f) for f in q.f])
+    for i, k in zip(*np.nonzero(P[..., 2] < .93)):
+        u = Vector((P[i, k, 0] / R[i, k], P[i, k, 1] / R[i, k], 0)); h = tree.ray_cast(Vector((0, 0, P[i, k, 2])) + u * .7, -u, .7)[3]
+        D[i, k] = .7 - h if h is not None else 0
+    n = 3 if len(P) < 300 else 5; W_ = np.concatenate([D[-3 * n:], D, D[:3 * n]]); W_ = np.maximum(spread_(W_, n), spread_(W_, 1))[3 * n:-3 * n]; want = np.maximum(W_, D) + air
+    P[..., :2] *= (np.where(want > air, want + .006 * np.logaddexp(0, (R - want) / .006), R) / R)[..., None]
+    return P
+
+
 def drawn(P, pulls, presses=(), a=None):
     """Weight, drawn into a cape. `pulls`: folds that begin where the film is held and die where nothing holds it any more, each (bearing deg and height of its one end, of its other, how far it bows to the left of that way in m, half its width in m
     at either end, how proud it stands): a crest no thicker than the film folded on itself, a hollow close under it on one side and a shallow one on the other, fading out at both ends. They may lie aslant, cross one another and hang between two points
@@ -1065,15 +1155,16 @@ def welted(g, P, mt, cols):
     g.grid(Q, mt, closed_v=True, uv=[two * (Q.shape[1] + 1)] * len(Q))
 
 
-def thrown_back(g, mt, over, seed, long_, wide=0.0):
+def thrown_back(g, mt, over, seed, long_, wide=0.0, snug=0.0):
     """A hood nobody wears: an empty bag of film, laid back. It rolls over loosely at the neck and lies down on the shoulders and between them (`over`: what it lies on) in two or three broad flat laps, each a hand's breadth and hung like a
-    swag from one side of the neck to the other, its rim turned under. No crumple: thin film polished by the rain turns every ridge finer than a finger into a white scratch. `long_`: how far down the back its tip comes; `wide`: how much further from the neck its roll stands."""
+    swag from one side of the neck to the other, its rim turned under. No crumple: thin film polished by the rain turns every ridge finer than a finger into a white scratch. `long_`: how far down the back its tip comes; `wide`: how much further from the neck its roll stands; `snug` (0..1): how close it has sunk against the nape,
+    limp and a little lower on one side, so that from there the line of the back goes straight on down. A stiff one stands off it like a horse collar."""
     r = random.Random(seed * 41 + 5); p1, p2, p3 = (r.uniform(0, 6.28) for _ in range(3)); lop = r.uniform(-.25, .25)
     n, m = 121, 44
     A = np.radians(np.linspace(40, 320, n)); D = np.stack([np.cos(A), np.sin(A), 0 * A], 1)
     bk = np.clip(-np.cos(A - lop), 0, 1)
     L = .040 + .030 * np.sin(A) ** 2 + (long_ - .040) * bk ** 1.3
-    q = np.array([over.find_nearest(Vector((.094 * d[0] - .010, .098 * d[1], 1.462)))[0] for d in D])
+    q = np.array([over.find_nearest(Vector(((.094 - .012 * snug) * d[0] - .010, (.098 - .006 * snug) * d[1], 1.462)))[0] for d in D])
     rows, ways_ = [q], []
     for _ in range(m):                                        # down over the shoulders, a step at a time
         N = np.array([over.find_nearest(Vector(p))[1] for p in q]); N *= np.sign((N * (D + (0, 0, .6))).sum(1, keepdims=True))
@@ -1097,7 +1188,7 @@ def thrown_back(g, mt, over, seed, long_, wide=0.0):
     for k in range(4):                                        # and is drawn from either side of the neck to the low point of the bag: two soft pulls on each side, no two alike
         sd = 1 if k % 2 else -1; w0 = math.pi - sd * (1.15 - .42 * (k // 2) + r.uniform(-.10, .10)); u = (a_ - (w0 + sd * (.62 - .14 * (k // 2)) * t ** .8)) / (.110 + .03 * (k // 2))
         h = h + r.uniform(.0030, .0052) * np.clip(t / .12, 0, 1) * np.clip((.92 - t) / .35, 0, 1) * (np.exp(-np.abs(u) ** 1.8) - .6 * np.exp(-((u - sd * 1.7) / .9) ** 2))
-    h = h * (1 - .32 * t ** 4)
+    h = h * (1 - .32 * t ** 4) * (1 - snug * b_ * (.62 * np.exp(-(t / .42) ** 2) + .18))
     top = S_ + N * h[..., None]
     f = np.linspace(0, math.pi, 7)[1:]                        # its rim: folded round, and a hand's breadth of the layer below
     w, dn = N[-1], S_[-1] - S_[-3]; dn /= np.linalg.norm(dn, axis=1, keepdims=True); hh = h[-1][:, None] / 2 - .0006
@@ -1106,6 +1197,8 @@ def thrown_back(g, mt, over, seed, long_, wide=0.0):
     for rr, zz in ((.0610, 1.444), (.0632, 1.462), (.0662, 1.478), (.0705, 1.4885), (.0762, 1.4925), (.0826, 1.4895), (.0885, 1.4815)):      # from inside the collar up and over: a loose roll, not a stand
         o_ = max(0.0, (rr - .0632) / .0253)
         zz = zz - .019 * (1 - bk) - (.0042 * np.sin(A * 2 + p2) + .0026 * np.sin(A * 5 + p1)) * (rr > .064) - .0050 * o_ * bk; rr = rr + wide + .0100 * o_ * bk ** 1.5 + .0016 * np.sin(A * 4 + p3) * o_
+        if snug:
+            rr = .0632 + wide + (rr - .0632 - wide) * (1 - .62 * snug * bk ** .6) if o_ else rr; zz = zz + snug * bk ** .8 * (.0090 - (.0040 * (1 + np.sin(A + p1)) + .0030 * np.sin(3 * A + p2)) * o_ ** .5)
         neck.append(np.stack([rr * np.cos(A) * 1.10 - .014, rr * np.sin(A) * 1.06, zz], 1))
     G = np.array([*neck, *top[2:], *rim])
     for _ in range(3):
@@ -1169,6 +1262,14 @@ LINING = 13                                                   # from this slice 
 TRIM = {"shoe_white": ("shoe_dark", "trim_black", "shoe_dark", "lace")}      # by upper: midsole, tread, heel tab and stripes, laces. A pale shoe on a pale sole is a lump of clay at three metres
 
 
+def shank(s, leg, stride):
+    """The line a trouser leg follows from the hip to the ankle, for one leg of a stance (shod)."""
+    dx, lift, _, *more = leg; out_ = more[0] if more else 0.0
+    knee = (dx * .45 + (.05 + .7 * lift if stride or lift else 0), s * (.080 + .6 * out_), .50 + .5 * lift)
+    ankle = (dx - .020 - .012 * (lift > 0), s * (.085 + out_), .075 + lift)
+    return np.array([np.array((0, s * .075, .86)) * (1 - t) ** 2 + 2 * np.array(knee) * t * (1 - t) + np.array(ankle) * t * t for t in np.linspace(0, 1, 14)])
+
+
 def shod(g, pose, seed, trousers, shoes, r, legs=None, stride=0.0, bob=0.0):
     """Jeans and shoes on both legs of a stance. A leg is (dx, lift, pitch) and, for those who stand at their ease, how far out it is set (m) and how far its toes are turned out (degrees)."""
     legs = legs or {s: (*pose[s], 0.0) for s in (-1, 1)}
@@ -1178,11 +1279,7 @@ def shod(g, pose, seed, trousers, shoes, r, legs=None, stride=0.0, bob=0.0):
         dx, lift, pit, *more = legs[s]
         out_, turn = more or (0.0, 0.0)
         toe = r.uniform(-9, 9) + s * turn
-        knee = (dx * .45 + (.05 + .7 * lift if stride or lift else 0), s * (.080 + .6 * out_), .50 + .5 * lift)
-        ankle = (dx - .020 - .012 * (lift > 0), s * (.085 + out_), .075 + lift)
-        ts = np.linspace(0, 1, 14)
-        C = np.array([np.array((0, s * .075, .86)) * (1 - t) ** 2 + 2 * np.array(knee) * t * (1 - t) + np.array(ankle) * t * t for t in ts])
-        wear(g, C, s, tm, seed)
+        wear(g, shank(s, legs[s], stride), s, tm, seed)
         m = T(dx, s * (.085 + out_), .012 + lift - bob) @ Ry(pit) @ Rz(toe)
 
         def ring(x0, x1, k, n=44):                            # one closed outline, heel to toe and back: half round behind, fullest at the ball and there straighter on the inside, a blunt toe
@@ -1295,7 +1392,7 @@ def satchel(g, mat, tree, seed, at=112, z=.845):
     g.box((0, 0, 0), (.030, .046, .007), M("alu"), Matrix.Translation(P[i] + n[i] * .004) @ Matrix((tn[i], sd[i], np.cross(tn[i], sd[i]))).transposed().to_4x4(), bev=.002)      # slider
 
 
-def figure(seed, mat, pack=None, hood_up=False, hair="short", shoes="shoe_dark", trousers="trouser", hem=.42, stride=0.0, phase=0.0, sheet=None, look=None, yoke=False, grid=STILL, stand=None, sling=None, neck=1.0):
+def figure(seed, mat, pack=None, hood_up=False, hair="short", shoes="shoe_dark", trousers="trouser", hem=.42, stride=0.0, phase=0.0, sheet=None, look=None, yoke=False, grid=STILL, stand=None, sling=None, neck=1.0, nape=0.0, snug=0.0):
     """Poncho figure facing +X, ~1.70 m tall: cloth-simulated PVC over real clothes.
     Topology is identical for every phase, so walk poses stack as shape keys."""
     r = random.Random(seed)
@@ -1313,11 +1410,15 @@ def figure(seed, mat, pack=None, hood_up=False, hair="short", shoes="shoe_dark",
         P = cut(P, stand["hitch"])
     if "fall" in (stand or {}):
         P = straps(tailored(P, stand["fall"]), pack, wide)
+    if stride:                                                # a gather is a hand wide: on the solver's own grid it would be three facets
+        P = finer(P)
     P = hemmed(P, seed, (stand or {}).get("hem", 1.0), not stride)
+    P = gathered(P, seed, *(stand or {}).get("gather", (2.35, .13) if stride else (2.0, .09)))
     if "load" in (stand or {}):
         P = drawn(P, *stand["load"])
     else:                                                     # columns keep their bearings from stride to stride (hemmed), and so do the folds
-        a_ = 2 * math.pi * np.arange(len(P))[:, None] / len(P) + math.atan2(P[0, -1, 1], P[0, -1, 0]); P = drawn(P, strained(seed), a=a_ if np.cross(P[0, -1, :2], P[len(P) // 8, -1, :2]) > 0 else 2 * a_[0] - a_)
+        P = drawn(P, strained(seed), a=bearings(P))
+    P = off_the_legs(P, legs, stride, seed)
     look = look or (r.uniform(-3, 13), r.uniform(-24, 24) * (not stride), r.uniform(-6, 6))      # chin down against the rain, heads turned
     mt = M(mat)
     g.grid(P, mt, closed_u=True, flip=True)
@@ -1351,9 +1452,9 @@ def figure(seed, mat, pack=None, hood_up=False, hair="short", shoes="shoe_dark",
     if hood_up:
         hood_ = hood(g, mt, head(g, 1.490, "short", seed, *look, locks=False, open_neck=.0560), look, seed, tree, bool(pack))      # long hair is tucked down the collar
     else:
-        hood_ = thrown_back(g, mt, tree if not yoke else BVHTree.FromPolygons(Y_.reshape(-1, 3).tolist(), [(i * 56 + j, (i + 1) % nu * 56 + j, (i + 1) % nu * 56 + j + 1, i * 56 + j + 1) for i in range(nu) for j in range(55)]), seed, .120 if pack else .185, BROAD * (neck > 1))
+        hood_ = thrown_back(g, mt, tree if not yoke else BVHTree.FromPolygons(Y_.reshape(-1, 3).tolist(), [(i * 56 + j, (i + 1) % nu * 56 + j, (i + 1) % nu * 56 + j + 1, i * 56 + j + 1) for i in range(nu) for j in range(55)]), seed, .120 if pack else .185, BROAD * (neck > 1), snug)
         g.hair = [] if not stride else None                   # whoever stands still is near enough to count hairs
-        head(g, 1.500, hair, seed, *look, strands=g.hair, open_neck=.0555, neck=neck)
+        head(g, 1.500, hair, seed, *look, strands=g.hair, open_neck=.0555, neck=neck, nape=nape)
     hood_t = BVHTree.FromPolygons(hood_.reshape(-1, 3).tolist(), [(i * hood_.shape[1] + j, (i + 1) * hood_.shape[1] + j, (i + 1) * hood_.shape[1] + j + 1, i * hood_.shape[1] + j + 1) for i in range(hood_.shape[0] - 1) for j in range(hood_.shape[1] - 1)])
     shod(g, pose, seed, trousers, shoes, r, legs, stride, bob)
     if sling:
@@ -1716,6 +1817,16 @@ def limp(v, f, n=14):
     return v
 
 
+def worn_in(v):
+    """And it no longer stands round his neck like a box: after a night over the pans the two fronts of the collar have sunk in against the throat, lower than they were sewn, the left one further than the right, and its points lie down on the chest."""
+    ease = lambda t: np.clip(t, 0, 1) ** 2 * (3 - 2 * np.clip(t, 0, 1))
+    o = v[:, :2] - (-.018, 0); r, b = np.hypot(*o.T), np.arctan2(o[:, 1], o[:, 0]); front = ease((1.75 - np.abs(b)) / .70); left = .5 + .5 * np.tanh(o[:, 1] / .03)
+    w = ease((v[:, 2] + .112) / .062) * ease((.136 - r) / .034) * front; want = .0665 + .0065 * np.sin(3.1 * b + .6) * ease((v[:, 2] + .09) / .05) + .16 * np.clip(-.030 - v[:, 2], 0, .09)
+    v = v.copy(); v[:, :2] = (-.018, 0) + o * (1 - w * (.70 + .12 * left) * np.maximum(0, r - want) / np.maximum(r, 1e-6))[:, None]
+    v[:, 2] -= w * (.0060 + .0075 * left + .0045 * np.sin(2.3 * b + 1.1)) + .0050 * ease((v[:, 2] + .03) / .05) * ease((.11 - r) / .03)
+    return v
+
+
 def vendor(seed=5, look=(24, -14, 5), arms=(((-.16, .20, -.97), (-.42, -.66, -.62)), ((-.20, -.17, -.97), (-.44, .62, -.65))), shirt="smock", hair="short", lean=7, side=3.5, twist=0.0, damp=False):
     """Hawker at work: a washed-out work shirt cut for his body, a size too big, a canvas apron tied over it and a towel round the neck; chin down, watching the pans, one shoulder
     dropped, arms down behind the pots or folded at the back. The sleeves end there, and nothing is modelled past them."""
@@ -1733,6 +1844,8 @@ def vendor(seed=5, look=(24, -14, 5), arms=(((-.16, .20, -.97), (-.42, -.66, -.6
     s_ = seed * 3.7
     v = v + np.array((.030, 0, 0))
     v = limp(creased(v, f, J, up, fo, s_), f)
+    if damp:
+        v = limp(worn_in(v), f, 8)
     g.add(v, f, M(shirt), u, True, M=T(0, 0, Z))
     for l in garments.rims(f):                                # the sleeves are closed a finger inside the cuff: there is nobody in them
         q = v[l]
@@ -1768,14 +1881,19 @@ def vendor(seed=5, look=(24, -14, 5), arms=(((-.16, .20, -.97), (-.42, -.66, -.6
     A_ = np.linspace(0, 2 * math.pi, 41)
     (u0, v0, u1, v1), (cx, cy) = heads.CROP, NAPE[0]
     foot = [(.0555, .052), (.0558, .034), (.0563, .016), (.0575, -.002), (.0600, -.020), (.0640, -.036)]
-    g.grid([[(-.020 + rr * .98 * math.cos(a), rr * math.sin(a), Z - .052 + dz) for rr, dz in foot] for a in A_], M(skin_),
-           uv=[[(u0 + (u1 - u0) * (cx + .028 * math.sin(i * .35)), v0 + (v1 - v0) * (cy + .030 * math.cos(2 * a))) for i in range(len(foot))] for a in A_])
+    if damp:                                                  # his collar is open: between its fronts one sees as far as the round neck of the vest
+        foot += [(.0672, -.046), (.0705, -.056), (.0740, -.066)]
+    g.grid([[(-.020 + rr * .98 * math.cos(a), rr * math.sin(a), Z - .052 + max(dz, -.036 - .030 * max(0, math.cos(a)) ** 2)) for rr, dz in foot] for a in A_], M(skin_),
+           uv=[[(u0 + (u1 - u0) * (THROAT[0][0] + .012 * math.sin(i * .5)), v0 + (v1 - v0) * (THROAT[0][1] + .050 * math.sin(a))) if damp and math.cos(a) > -.35 else (u0 + (u1 - u0) * (cx + .028 * math.sin(i * .35)), v0 + (v1 - v0) * (cy + .030 * math.cos(2 * a))) for i in range(len(foot))] for a in A_])
     a_, z_ = np.radians(np.linspace(-62, 62, 33)), np.linspace(1.408, 1.21, 22)
     wall = np.array([[(lambda h: h[3] if h[0] else .16)(tree.ray_cast(Vector((-.005, 0, z)), Vector((math.cos(a), math.sin(a), 0)))) for z in z_] for a in a_])
     wall = np.array([[wall[max(0, i - 2):i + 3, max(0, j - 2):j + 3].min() - .006 for j in range(22)] for i in range(33)]); wall = np.minimum(wall, np.interp(z_, (1.21, 1.36, 1.395, 1.408), (.150, .112, .084, .074))[None])
     for _ in range(4):
         wall[1:-1] = np.minimum(wall[1:-1], (wall[:-2] + 2 * wall[1:-1] + wall[2:]) / 4); wall[:, 1:-1] = np.minimum(wall[:, 1:-1], (wall[:, :-2] + 2 * wall[:, 1:-1] + wall[:, 2:]) / 4)
-    g.grid([[(-.005 + wall[i, j] * math.cos(a), wall[i, j] * math.sin(a), z - .030 * math.cos(a) ** 6 * (1 - j / 21)) for j, z in enumerate(z_)] for i, a in enumerate(a_)], M("jumper"))
+    brim = (lambda a, t: -.030 * math.cos(a) ** 6 * t) if not damp else (lambda a, t: (-.0190 + .034 * min(1, abs(a + .05) / .95) ** 2.3) * t * t)      # a scooped neck, not a cut across
+    vest = np.array([[(-.005 + wall[i, j] * math.cos(a), wall[i, j] * math.sin(a), z + brim(a, 1 - j / 21)) for j, z in enumerate(z_)] for i, a in enumerate(a_)]); g.grid(vest, M("jumper"))
+    if damp:
+        g.tube([tuple(q) for q in vest[:, 0]], .0026, M("jumper"), 6)      # its ribbed edge
     # a towel round his neck, folded once along its length and soft with use: it lies on the collar behind, comes down over both lapels, one end is tucked in behind the bib, the other hangs over it
     def lie(b, r_):                                           # what a cloth dropped from above comes down on, at this bearing and this far from the middle of the neck
         x, y = -.018 + r_ * math.cos(math.radians(b)), r_ * math.sin(math.radians(b)); h = tree.ray_cast(Vector((x, y, 1.62)), Vector((0, 0, -1)))[0]
@@ -1834,46 +1952,48 @@ def lane_y(x):
 # how the people the lens comes close to stand (drapes, at_ease). The two with a canopy carry it in the right hand: that forearm up under the cape, that shoulder with it, the head leant clear of the
 # pole. The third waits with everything on the left leg; the clear film at the far stall holds hers in the left. The free foot is wherever it is comfortable, never beside the other
 STANDS = {
-    "dark_pack": dict(feet={-1: (-.015, 0.0), 1: (.115, 0.0)}, lean=-.80, turn=-7.0, drop=.020, stiff=.48, way=(-.040, -.060, -9.0, .034)),
-    "olive": dict(feet={-1: (.125, 0.0), 1: (-.020, 0.0)}, lean=.55, turn=8.0, drop=.026, stiff=.62, way=(.046, -.150, 8.0, .022)),
-    "black_pack": dict(feet={-1: (.020, 0.0), 1: (-.095, 0.0)}, lean=-.62, turn=6.0, drop=.018, stiff=.42, way=(-.034, -.050, 7.0, .042)),
-    "olive_pack": dict(feet={-1: (.100, 0.0), 1: (-.030, 0.0)}, legs={-1: (.135, 0.0, 0.0, .014, 15.0), 1: (-.040, 0.0, 0.0, .004, 7.0)}, lean=.72, turn=-5.0, drop=.022, stiff=.55, way=(.042, -.120, -9.0, .046, .044), hitch=((-172, .050, 40), (-60, .020, 30))),      # bowed to the pans to see what is left in them, the bag sunk down into the small of his back; it has taken a little of his cape up with it
-    "clear_pack": dict(feet={-1: (-.020, 0.0), 1: (.105, 0.0)}, legs={-1: (-.020, 0.0, 0.0, -.022, 4.0), 1: (.075, 0.0, 0.0, .030, 26.0)}, lean=.68, turn=6.0, drop=-.018, stiff=.50, way=(.036, .050, -8.0, .010), hitch=((112, .095, 34),)),      # she carries hers on one arm: over that hip the hem hangs a hand higher
+    "dark_pack": dict(feet={-1: (-.015, 0.0), 1: (.115, 0.0)}, lean=-.80, turn=-7.0, drop=.020, stiff=.48, way=(-.040, -.115, -9.0, .034), gather=(.85, .03)),
+    "olive": dict(feet={-1: (.125, 0.0), 1: (-.020, 0.0)}, lean=.55, turn=8.0, drop=.026, stiff=.62, way=(.046, -.150, 8.0, .022), gather=(1.2, .04)),
+    "black_pack": dict(feet={-1: (.020, 0.0), 1: (-.095, 0.0)}, lean=-.62, turn=6.0, drop=.018, stiff=.42, way=(-.034, -.022, 7.0, .042), gather=(1.05, .05)),
+    "olive_pack": dict(feet={-1: (.100, 0.0), 1: (-.030, 0.0)}, legs={-1: (.135, 0.0, 0.0, .014, 15.0), 1: (-.040, 0.0, 0.0, .004, 7.0)}, lean=.72, turn=-5.0, drop=.022, stiff=.55, way=(.042, -.120, -9.0, .046, .044), hitch=((-172, .050, 40), (-60, .020, 30)), gather=(1.7, .06)),      # bowed to the pans to see what is left in them, the bag sunk down into the small of his back; it has taken a little of his cape up with it
+    "clear_pack": dict(feet={-1: (-.020, 0.0), 1: (.105, 0.0)}, legs={-1: (-.020, 0.0, 0.0, -.022, 4.0), 1: (.075, 0.0, 0.0, .030, 26.0)}, lean=.68, turn=6.0, drop=-.018, stiff=.50, way=(.036, .050, -8.0, .010), hitch=((112, .095, 34),), gather=(1.7, .06)),      # she carries hers on one arm: over that hip the hem hangs a hand higher
     # the one between those two at the far stall is nobody's twin: the pattern of "olive" cut off at the knee and hung on a body of his own (rehung). Both soles flat, the left a step out towards the counter and to the side, so that from over the
     # road one sees daylight between two legs; his weight back on the right one, that hip out, the right shoulder down with it, the trunk leant in over the left foot, a shoulder bag low on the hip
-    "black_sling": dict(cloth="olive", cut=.515, feet={-1: (-.050, 0.0), 1: (.085, 0.0)}, legs={-1: (-.050, 0.0, 0.0, .010, 16.0), 1: (.085, 0.0, 0.0, .034, 13.0)}, lean=-.34, turn=11.0, drop=-.026, stiff=.50, way=(-.050, .135, 8.0, .040, .038)),
+    "black_sling": dict(cloth="olive", cut=.515, feet={-1: (-.050, 0.0), 1: (.085, 0.0)}, legs={-1: (-.050, 0.0, 0.0, .010, 16.0), 1: (.085, 0.0, 0.0, .034, 13.0)}, lean=-.34, turn=11.0, drop=-.026, stiff=.50, way=(-.050, .135, 8.0, .040, .038), gather=(1.3, .10)),
     "coat_olive": dict(way=(-.036, .110, 9.0, .026)), "dark": dict(way=(.034, -.110, -8.0, .018)), "navy": dict(way=(.032, -.100, 7.0, .028)),
 }
 
 
-# and how their capes hang on them (tailored): where an elbow holds the film up, and the folds that fall from there. Each has its own; nothing goes round at one spacing
+# and how their capes hang on them (tailored): where an elbow holds the film up, and the folds that fall from there. Each has its own; nothing goes round at one spacing. Side by side before one counter it is the outline that tells two people apart, so no two
+# arms do the same thing: hers hangs heavy from a low elbow, with the fist round the pole a second, smaller corner high in front; he beside the scooter has his fist up under the collar bone and the film drops plumb from there; the one between them
+# keeps his right arm in and has the left one in his pocket, wide; at the far stall one leans a forearm on the counter, one carries hers folded before her, and one has his right hand on the strap
 FALLS = {
-    "dark_pack": dict(slim=.96, elbows=((-60, 1.09, .070), (-24, 1.19, .082), (72, 1.08, .040)),
+    "dark_pack": dict(slim=.93, elbows=((-62, .965, .112, .42), (-14, 1.270, .030, .2), (92, 1.13, .020)),
                       # hers is the back the lens comes closest to, and near black: only a flank that leans to the bulbs or to the signs down the street shows that it is wet film. So the folds are deep, no two alike, and a few long hard creases run across them
-                      folds=((-54, 1.10, -58, .30, .022, .058, .048, 1), (-27, 1.17, -14, .30, .018, .075, .030), (-79, 1.12, -84, .30, .020, .050, .046, 1), (-102, 1.37, -110, .30, .020, .064, .046, 1), (-124, 1.18, -136, .30, .022, .046, .036, 1), (-150, .98, -166, .30, .028, .064, .048, -1),
-                             (177, .94, 168, .30, .024, .050, .042, -1), (72, 1.06, 60, .30, .02, .07, .030), (98, 1.24, 114, .30, .02, .05, .026), (128, 1.30, 142, .30, .02, .05, .028), (18, 1.22, 24, .30, .03, .05, .018)),
-                      nips=((-78, 1.135, 38, .110, .0035), (-86, 1.070, 22, .080, .0025), (-42, 1.150, -34, .120, .0060), (-92, 1.300, 52, .130, .006), (-94, .940, 77, .420, .0060), (-128, .780, -74, .380, .0055), (-148, .660, 68, .300, .0050))),
-    "olive": dict(slim=1.0, elbows=((-58, 1.07, .040), (44, 1.10, .066)),
-                  folds=((-58, 1.05, -44, .28, .020, .066, .030), (-74, 1.11, -96, .28, .016, .046, .024), (-112, 1.34, -122, .28, .020, .070, .022), (-150, 1.18, -162, .28, .024, .050, .020), (-25, 1.24, -14, .28, .022, .060, .022),
-                         (44, 1.08, 36, .28, .02, .07, .030), (66, 1.10, 92, .28, .018, .045, .022), (150, 1.26, 138, .28, .03, .06, .020)),
-                  nips=((-84, 1.110, 40, .100, .005), (-94, 1.170, 52, .090, .004), (-40, 1.110, -38, .110, .007), (62, 1.13, -20, .12, .007))),
+                      folds=((-66, 1.01, -61, .30, .022, .062, .046, 1), (-20, 1.24, -6, .30, .018, .078, .032), (-88, 1.03, -97, .30, .020, .050, .044, 1), (-102, 1.37, -110, .30, .020, .064, .046, 1), (-124, 1.18, -136, .30, .022, .046, .036, 1), (-150, .98, -166, .30, .028, .064, .048, -1),
+                             (177, .94, 168, .30, .024, .050, .042, -1), (86, 1.11, 70, .30, .02, .07, .026), (102, 1.24, 116, .30, .02, .05, .026), (128, 1.30, 142, .30, .02, .05, .028), (18, 1.22, 24, .30, .03, .05, .018)),
+                      nips=((-84, 1.045, 38, .110, .0045), (-94, .975, 22, .080, .0035), (-34, 1.215, -38, .110, .0055), (-92, 1.300, 52, .130, .006), (-94, .940, 77, .420, .0060), (-128, .780, -74, .380, .0055), (-148, .660, 68, .300, .0050))),
+    "olive": dict(slim=.90, elbows=((-46, 1.14, .012, 1.9), (64, 1.030, .100)),
+                  folds=((-50, 1.15, -33, .28, .020, .066, .028), (-72, 1.20, -92, .28, .016, .046, .026), (-112, 1.34, -122, .28, .020, .070, .022), (-150, 1.18, -162, .28, .024, .050, .020), (-25, 1.24, -14, .28, .022, .060, .022),
+                         (60, .99, 50, .28, .02, .07, .034), (80, 1.02, 104, .28, .018, .050, .026), (150, 1.26, 138, .28, .03, .06, .020)),
+                  nips=((-78, 1.195, 40, .100, .005), (-90, 1.250, 52, .090, .004), (-34, 1.190, -38, .110, .006), (76, 1.03, -20, .12, .008))),
     # the one beside the scooter shows its right flank: under the bag nothing holds the film out, so it comes in and falls plumb from there and from the shoulder, in soft pipes of every width, and keeps none of the barrel of what is under it
-    "black_pack": dict(slim=.93, elbows=((-64, 1.09, .046), (-22, 1.20, .072), (78, 1.07, .026)),
+    "black_pack": dict(slim=.83, elbows=((-26, 1.285, .092, .05), (58, .970, .050)),
                        folds=((-160, .92, -163, .33, .020, .040, .034, 1), (-139, .91, -136, .33, .018, .046, .030, -1), (-178, .90, -180, .33, .022, .038, .030), (160, .91, 163, .33, .020, .044, .030, -1), (139, .97, 137, .33, .018, .040, .026, 1),
-                              (-60, 1.08, -57, .33, .020, .058, .034, 1), (-22, 1.18, -11, .33, .018, .055, .028), (-82, 1.13, -85, .33, .016, .040, .028), (-101, 1.38, -106, .33, .018, .044, .030, 1), (-121, 1.16, -122, .33, .020, .036, .026, -1),
-                              (78, 1.05, 70, .33, .02, .060, .028), (104, 1.22, 112, .33, .02, .045, .024), (30, 1.20, 33, .33, .03, .05, .018)),
-                       nips=((-88, 1.300, 56, .120, .005), (-42, 1.150, -36, .120, .006), (-112, .700, -66, .260, .0040))),
-    "olive_pack": dict(slim=.97, elbows=((-72, 1.07, .036), (42, 1.11, .070)),
-                       folds=((-72, 1.05, -60, .28, .020, .060, .030), (-88, 1.12, -110, .28, .016, .050, .026), (-120, 1.36, -138, .28, .020, .075, .026), (-146, .88, -100, .34, .020, .052, .034), (-172, .88, -176, .28, .030, .050, .026), (-45, 1.22, -36, .28, .022, .050, .020),
-                              (42, 1.09, 34, .28, .02, .07, .030), (70, 1.16, 96, .28, .018, .06, .026), (120, 1.30, 134, .28, .02, .05, .022)),
-                       nips=((-98, 1.090, 24, .110, .007), (-106, 1.170, 42, .110, .006), (-56, 1.110, -26, .110, .007), (64, 1.14, -20, .12, .007))),
-    "clear_pack": dict(slim=.95, elbows=((34, 1.12, .076), (-76, 1.07, .036)),
-                       folds=((168, .93, 116, .34, .020, .054, .036), (-128, 1.02, -182, .20, .026, .070, .034), (-76, 1.05, -92, .20, .020, .056, .028), (150, .96, 142, .20, .028, .050, .026), (100, 1.30, 118, .20, .018, .066, .024), (34, 1.10, 26, .20, .02, .07, .030),
+                              (-56, 1.24, -52, .33, .020, .056, .030, 1), (-28, 1.29, -22, .33, .018, .050, .030), (-82, 1.17, -86, .33, .016, .040, .028), (-101, 1.38, -106, .33, .018, .044, .030, 1), (-121, 1.16, -122, .33, .020, .036, .026, -1),
+                              (58, .96, 48, .33, .02, .062, .032), (98, 1.18, 108, .33, .02, .045, .026), (18, 1.20, 15, .33, .03, .05, .020)),
+                       nips=((-88, 1.300, 56, .120, .005), (-44, 1.265, -36, .100, .005), (74, .990, -24, .110, .007), (-112, .700, -66, .260, .0040))),
+    "olive_pack": dict(slim=.95, elbows=((-44, 1.030, .058), (30, 1.215, .050)),
+                       folds=((-46, 1.02, -34, .28, .020, .062, .034), (-66, 1.08, -84, .28, .016, .052, .030), (-120, 1.36, -138, .28, .020, .075, .026), (-146, .88, -100, .34, .020, .052, .034), (-172, .88, -176, .28, .030, .050, .026), (-14, 1.24, -6, .28, .022, .050, .020),
+                              (30, 1.20, 20, .28, .02, .07, .032), (58, 1.22, 86, .28, .018, .06, .028), (120, 1.30, 134, .28, .02, .05, .022)),
+                       nips=((-72, 1.055, 24, .110, .007), (-88, 1.140, 42, .110, .006), (-30, 1.070, -26, .110, .006), (52, 1.24, -20, .12, .007))),
+    "clear_pack": dict(slim=.94, elbows=((24, 1.170, .070), (-100, 1.010, .040), (80, 1.060, .030)),
+                       folds=((168, .93, 116, .34, .020, .054, .036), (-128, 1.02, -182, .20, .026, .070, .034), (-98, 1.00, -112, .20, .020, .056, .032), (150, .96, 142, .20, .028, .050, .026), (100, 1.30, 118, .20, .018, .066, .024), (24, 1.15, 14, .20, .02, .07, .030),
                               (62, 1.14, 84, .20, .018, .05, .026), (-50, 1.20, -40, .20, .024, .05, .020), (-172, .62, -146, .20, .020, .055, .024)),
-                       nips=((-104, 1.100, 26, .110, .006), (-146, .560, -26, .150, .009), (-156, .500, -14, .110, .006), (62, 1.14, -24, .11, .006))),
-    "black_sling": dict(slim=.96, elbows=((-62, 1.07, .036), (46, 1.10, .060)),
-                        folds=((-62, 1.05, -50, .50, .020, .050, .026), (-90, 1.14, -112, .50, .018, .050, .024), (-150, 1.10, -160, .50, .024, .050, .022), (142, 1.28, 128, .50, .022, .060, .024), (46, 1.08, 38, .50, .02, .06, .026), (172, 1.05, 166, .50, .028, .045, .024), (122, 1.33, 116, .50, .018, .040, .022, 1), (-170, 1.28, -164, .50, .020, .044, .026, -1)),
-                        nips=((-84, 1.090, 24, .120, .009), (64, 1.13, -20, .12, .009))),
+                       nips=((-116, 1.045, 26, .110, .007), (-146, .560, -26, .150, .009), (-156, .500, -14, .110, .006), (62, 1.14, -24, .11, .006))),
+    "black_sling": dict(slim=.92, elbows=((-70, 1.185, .030), (38, 1.030, .056)),
+                        folds=((-66, 1.17, -48, .50, .020, .052, .028), (-92, 1.20, -118, .50, .018, .052, .030), (-150, 1.10, -160, .50, .024, .050, .022), (142, 1.28, 128, .50, .022, .060, .024), (38, 1.02, 28, .50, .02, .06, .030), (172, 1.05, 166, .50, .028, .045, .024), (122, 1.33, 116, .50, .018, .040, .022, 1), (-170, 1.28, -164, .50, .020, .044, .026, -1)),
+                        nips=((-90, 1.185, 24, .120, .009), (56, 1.05, -20, .12, .009))),
 }
 for k_, v_ in FALLS.items():
     STANDS[k_]["fall"] = v_
@@ -1885,7 +2005,7 @@ LOADS = {
     "dark_pack": (((-151, .905, -94, .36, .055, .0170, .0340, .0250), (-160, .890, -130, .40, -.030, .0150, .0300, .0200), (-176, .885, -183, .37, .018, .0170, .0340, .0220), (163, .890, 142, .36, -.045, .0160, .0320, .0220),
                    (-149, .880, -207, .895, .110, .0170, .0170, .0150), (-94, 1.030, -143, .640, -.055, .0150, .0240, .0150), (-84, .860, -118, .480, .045, .0150, .0280, .0150),
                    (-114, 1.370, -72, 1.110, -.030, .0150, .0240, .0130), (-92, 1.370, -54, 1.180, .030, .0140, .0220, .0100),
-                   (-136, .490, -82, .575, .040, .0180, .0260, .0150), (-70, .650, -34, .560, -.030, .0180, .0260, .0130)),
+                   (-136, .490, -96, .560, .040, .0180, .0280, .0110), (-30, 1.240, -52, .700, .045, .0160, .0320, .0190), (-58, 1.300, -76, 1.020, -.020, .0150, .0230, .0110)),
                   ((180, .825, 34, .050, .0240), (-122, .530, 20, .070, -.0160), (-166, .480, 17, .060, .0140), (-88, .600, 16, .080, .0120))),
     "olive": (((-108, 1.330, -150, .860, .050, .0160, .0300, .0190), (-82, 1.120, -128, .480, -.055, .0160, .0340, .0200), (-60, 1.080, -92, .380, .045, .0170, .0340, .0190), (-152, 1.200, -110, .700, .040, .0160, .0280, .0160), (-172, 1.000, -142, .400, -.030, .0170, .0340, .0200),
                (-130, .600, -82, .520, -.040, .0180, .0270, .0150), (-166, .460, -124, .530, .030, .0170, .0260, .0130), (52, 1.120, 88, .560, .040, .0160, .0320, .0180)),
@@ -1925,7 +2045,7 @@ def keep_shared():
 
 CAST = {
     "dark_pack": lambda: figure(1, "pon_dark", "bag_black", False, "long", "shoe_white", hem=.31, look=(15, -30, -7), grid=HERO, stand=STANDS["dark_pack"]),
-    "olive": lambda: figure(2, "pon_olive", None, False, "short", "shoe_white", "trouser", .26, look=(13, -21, 6), grid=HERO, yoke=True, stand=STANDS["olive"], neck=1.10),
+    "olive": lambda: figure(2, "pon_olive", None, False, "short", "shoe_white", "trouser", .26, look=(13, -21, 6), grid=HERO, yoke=True, stand=STANDS["olive"], neck=1.04, nape=.012, snug=.55),
     "black_pack": lambda: figure(3, "pon_black", "bag_black", True, "short", "shoe_dark", hem=.35, look=(9, 13, 5), grid=HERO, stand=STANDS["black_pack"]),
     "clear": lambda: figure(4, "pon_clear", None, True, "long", "shoe_dark", "trouser_b", .22),
     "clear_pack": lambda: figure(5, "pon_clear", "bag_black", False, "long", "shoe_white", hem=.20, look=(11, -22, -6), grid=HERO, stand=STANDS["clear_pack"]),
@@ -1933,7 +2053,7 @@ CAST = {
     "olive_pack": lambda: figure(7, "pon_olive", "bag_grey", True, "bob", "shoe_dark", "trouser", .30, look=(12, -17, -5), grid=HERO, stand=STANDS["olive_pack"]),
     "dark": lambda **k: coat(10, "canvas_dark", False, "short", "shoe_dark", "trouser_b", **k),
     "coat_olive": lambda **k: coat(8, "canvas_olive", False, "short", "shoe_white", "trouser", look=(12, 14, 4), **k),
-    "black_sling": lambda: figure(14, "pon_black", None, False, "crop", "shoe_white", "trouser_b", .26, look=(13, 15, -5), grid=HERO, stand=STANDS["black_sling"], sling="bag_grey", neck=1.13),
+    "black_sling": lambda: figure(14, "pon_black", None, False, "crop", "shoe_white", "trouser_b", .26, look=(13, 15, -5), grid=HERO, stand=STANDS["black_sling"], sling="bag_grey", neck=1.03, nape=.030, snug=1.0),
     # bare heads in a row under the lanterns of the Golden Dragon looked like one man five times over: three of them have come out in something
     "coat_flat": lambda **k: coat(9, "canvas_dark", False, "crop", "shoe_dark", "trouser", look=(10, 12, 3), on=("flat", "bag_grey"), **k),
     "coat_cap": lambda **k: coat(12, "canvas_navy", False, "short", "shoe_white", "trouser_b", look=(8, -16, -4), on=("cap", "canvas_navy"), **k),

@@ -132,12 +132,73 @@ def nick_box(q):
     return (i - 1) * TILE, (j - 1) * TILE, (i + len(rows[0]) + 1) * TILE, (j + len(rows) + 1) * TILE
 
 
-def spall_panel(g, box=SPALL, rows=None):
+def rubble(g, X, Z, Y, gone, seed):
+    """What has come off the wall and not fallen all the way: crumbs of render and mortar, a splinter of brick among them, on the two kinds of ledge such a hole has: the upper edges of the tiles that still stand along its foot, and the
+    arris of a course under a joint the rain has raked out. X, Z: the lines of the sheet behind, Y: how deep it lies, gone(i, j): where a tile is missing. Every piece is let down until it bites into the sheet or stands on a tile with its
+    back to the sheet; what would hang over the edge by more than it stands on is left out, and nothing comes out past the glaze. Returns how many lie there."""
+    import bmesh
+    r = random.Random(seed); n, dx, dz = 0, X[1] - X[0], Z[1] - Z[0]
+
+    def at(x, z):                                             # how deep the sheet lies there
+        u, v = min(len(X) - 1.001, max(0, (x - X[0]) / dx)), min(len(Z) - 1.001, max(0, (z - Z[0]) / dz)); i, j = int(u), int(v); u -= i; v -= j
+        return float((Y[i, j] * (1 - u) + Y[i + 1, j] * u) * (1 - v) + (Y[i, j + 1] * (1 - u) + Y[i + 1, j + 1] * u) * v)
+    col = lambda x: math.floor((x - X[0]) / TILE)
+
+    def piece(a, b, c, turn):                                 # broken, not rolled: the hull of a dozen points, longer than it is thick
+        q = []
+        for _ in range(r.randrange(9, 14)):
+            v = Vector([r.gauss(0, 1) for _ in range(3)]).normalized() * r.uniform(.82, 1)
+            q.append(Ry(turn) @ Rx(r.uniform(-9, 9)) @ Vector((v.x * a, v.y * b, v.z * c)))
+        return q
+
+    def lay(q, x, y, z, mat):
+        bm = bmesh.new()
+        for v in q:
+            bm.verts.new((x + v.x, y + v.y, z + v.z))
+        bmesh.ops.convex_hull(bm, input=bm.verts[:])
+        for v in [v for v in bm.verts if not v.link_faces]:
+            bm.verts.remove(v)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); bm.verts.index_update()
+        P, f = [v.co.to_tuple() for v in bm.verts], [[v.index for v in t.verts] for t in bm.faces]
+        bm.free()
+        g.add(P, f, M(mat), [[(P[i][0], P[i][2]) for i in t] for t in f])
+
+    nx, nz = round((X[-1] - X[0]) / TILE), round((Z[-1] - Z[0]) / TILE)
+    for i in range(nx):                                       # along the foot: most in the corners of the steps, where the wind and the water leave them, here and there none for a hand's width
+        for j in range(nz):
+            if gone(i, j) or not gone(i, j + 1):
+                continue
+            z, step = Z[0] + (j + 1) * TILE, (not gone(i - 1, j + 1)) + (not gone(i + 1, j + 1))
+            for _ in range(r.choices((0, 1, 2, 3), (.46, .30, .17, .07) if not step else (.20, .30, .30, .20))[0]):
+                k, mat = r.choices((.0030, .0060, .0115), (.36, .34, .30))[0] * r.uniform(.8, 1.2), r.choices(("spall_edge", "brick_solid", "plaster_white"), (.26, .42, .32))[0]      # mortar, brick, and the white skim that lay under the tiles
+                x = X[0] + (i + r.random()) * TILE
+                for _ in range(6):                            # smaller and smaller, until it has room between the glaze and the wall
+                    q = piece(k * r.uniform(1.0, 1.8), min(.0042, k * r.uniform(.6, .9)), k * r.uniform(.6, 1.0), r.uniform(-24, 24))      # the big ones are flakes of the coat of render, no thicker than it was
+                    lo = min(v.z for v in q); h = z - .0010 - lo
+                    y = min(at(x + v.x, h + v.z) - v.y for v in q) + min(.0018, .30 * k)
+                    if all(gone(col(x + v.x), j + 1) and not gone(col(x + v.x), j) for v in q) and min(y + v.y for v in q) > .0012:
+                        lay(q, x, y, h, mat); n += 1; break
+                    k *= .8
+                    if k < .0022:                             # dust: nobody would see it
+                        break
+    shelf = [(i, j) for i in range(2, len(X) - 2) for j in range(2, len(Z) - 4) if gone(col(X[i]), math.floor((Z[j] - Z[0]) / TILE)) and gone(col(X[i]), math.floor((Z[j + 3] - Z[0]) / TILE)) and Y[i, j + 2] - Y[i, j] > .0040 and Y[i, j] > .0115]
+    for i, j in r.sample(shelf, min(len(shelf), round(len(shelf) * .045))):      # on the courses: small, and few
+        mat = r.choices(("spall_edge", "brick_solid", "plaster_white"), (.44, .24, .32))[0]
+        k = r.choice((.0030, .0045, .0065, .0065 if mat == "plaster_white" else .0090)) * r.uniform(.85, 1.2); q = piece(k * r.uniform(1.0, 1.9), min(.0044, k * .8), k * r.uniform(.6, .9), r.uniform(-20, 20))
+        y, h = Y[i, j] + .50 * (Y[i, j + 2] - Y[i, j]), Z[j + 3]
+        while h > Z[j - 1] and max(y + v.y - at(X[i] + v.x, h + v.z) for v in q) < .0012:
+            h -= .0004
+        if h > Z[j - 1] and all(gone(col(X[i] + v.x), math.floor((h + v.z - Z[0]) / TILE)) for v in q) and min(y + v.y for v in q) > .0015:
+            lay(q, X[i], y, h, mat); n += 1
+    return n
+
+
+def spall_panel(g, box=SPALL, rows=None, loose=None):
     """Facade patch where the mosaic has blown. Tiles go one by one and whole, the way
     they come off their paper; a crumbling skirt of render and mortar slopes back to the brickwork, which
     is a 3.5 mm height field: worn bricks each set at its own depth and tilt, some with the face
     blown off, joints raked half a dozen millimetres deep, smeared cement. `rows`: the drawing of a small one (NICKS):
-    none missing on its own, and the render broken back to a rim a finger wide along its steps."""
+    none missing on its own, and the render broken back to a rim a finger wide along its steps. `loose`: takes the crumbs that lie on its ledges (rubble)."""
     from mathutils import noise
     x0, z0, x1, z1 = box
     nx, nz = round((x1 - x0) / TILE), round((z1 - z0) / TILE)
@@ -204,6 +265,8 @@ def spall_panel(g, box=SPALL, rows=None):
             t = min(1, max(0, (.90 + .16 * nn(x, z, 24, 21) - F[i, j]) / .13))      # ragged render line
             t = t * t * (3 - 2 * t) * (1 - (.25 if rows else .55) * smear)
             Y[i, j], B[i, j] = y_r * (1 - t) + y_b * t, brick * (t > .62)
+    if loose is not None:
+        print(f"[home] {rubble(loose, X, Z, Y, gone, 408 + nx)} crumbs on the ledges of the patch at {x0:.2f}")
     P = np.stack([np.repeat(np.array(X)[:, None], mz + 1, 1), Y, np.repeat(np.array(Z)[None], mx + 1, 0)], 2)
     uv = [[(x, z) for z in Z] for x in X]
     need = F[:-1, :-1] < 1.75
@@ -389,9 +452,9 @@ def frontage(coll, parts):
     small = Geo()                                             # what one sees in the small reveals and in the empty beds along the pavement: close-grained as it is, it needs no micropolygons
     shy = [SPALL, *map(nick_box, NICKS), *(courses(g, small, x, run, h, seed, luck) for x, run, h, _, seed, luck in FEET)]
     g.rect_wall(x1 - x0, H0, [hole_d, *holes_w, *(tuple(a - (x0 if i % 2 == 0 else 0) for i, a in enumerate(q)) for q in shy)], ms, T(x0, 0, 0))
-    relief("HOME_spall", coll, spall_panel(g), 1.8, HM)
+    relief("HOME_spall", coll, spall_panel(g, loose=small), 1.8, HM)
     for q in NICKS:
-        for P, (bk, ed, raw), uv, _, need in spall_panel(g, nick_box(q), q[2]):
+        for P, (bk, ed, raw), uv, _, need in spall_panel(g, nick_box(q), q[2], small):
             small.grid(P, bk, uv=uv, mask=need & ~raw); small.grid(P, ed, uv=uv, mask=need & raw)
     small.compact().obj("HOME_reveals", coll, HM)
     # porch reveal: mosaic both cheeks, rendered soffit
