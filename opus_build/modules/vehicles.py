@@ -282,6 +282,9 @@ WIPED = ((.86, -.50), (.86, .06))                             # foot of each wip
 BOOT = 1.075                                                   # drops to the square metre, boot against bonnet, as counted on the finished skin
 
 
+REAR = 640.0, 200.0                                            # drops to the square metre that the glass behind the driver wears over and above the rest: fine ones, and ones that have run together
+
+
 def bead_nodes():
     """Rain standing on the coachwork, drop by drop: domes on roof, bonnet and boot, hanging tears on the flanks and the side glass, next to
     nothing inside the arc of the wipers. Scattered over the car's own skin, so they ride with it."""
@@ -331,6 +334,14 @@ def bead_nodes():
     dome = k.n("GeometryNodeSetMaterial", {"Geometry": k.n("GeometryNodeSetShadeSmooth", {0: k.n("GeometryNodeMeshIcoSphere", {"Radius": 1.0, "Subdivisions": 3}).outputs[0]}).outputs[0], "Material": M("rain_glint")}).outputs[0]
     turn = k.n("FunctionNodeRotateRotation", {"Rotation": fat.outputs["Rotation"], "Rotate By": k.comb(0.0, 0.0, rnd(0.0, 6.283, 32))}, rotation_space="LOCAL").outputs[0]
     big = k.n("GeometryNodeInstanceOnPoints", {"Points": fat.outputs["Points"], "Instance": dome, "Rotation": turn, "Scale": k.comb(k.mul(r_, rnd(.80, 1.10, 33)), k.mul(r_, rnd(.95, 1.55, 34)), k.mul(r_, .40))}).outputs[0]
+    # the rear door and the quarter light stand in the same rain and have no driver to show (face attribute `rear_glass`, modules/taxi.py door_glass): twice as many fine drops as a door wears, and among them some that have run together. A scatter of
+    # their own: the others keep their numbers, and with them their places and sizes, and the glass before the driver is as clear as it was
+    rear = k.m("GREATER_THAN", k.n("GeometryNodeInputNamedAttribute", {"Name": "rear_glass"}, data_type="FLOAT").outputs["Attribute"], .5)
+    more = []
+    for many, seed, lo, hi, e, sub in ((REAR[0], 47, .0018, .0046, 2.0, ball), (REAR[1], 53, .0036, .0058, 1.4, dome)):
+        q = k.n("GeometryNodeDistributePointsOnFaces", {"Mesh": gi["Geometry"], "Selection": rear, "Density": k.mul(k.step(k.noise(p, 9, 4, .6), .30, .62, .40, 1.0), many), "Seed": seed}, distribute_method="RANDOM")
+        s_ = k.lerp(k.pow(rnd(0.0, 1.0, seed + 1), e), lo, hi)
+        more.append(k.n("GeometryNodeInstanceOnPoints", {"Points": q.outputs["Points"], "Instance": sub, "Rotation": q.outputs["Rotation"], "Scale": k.comb(k.mul(s_, rnd(.82, 1.12, seed + 2)), k.mul(s_, rnd(.92, 1.45, seed + 3)), k.mul(s_, .52))}).outputs[0])
     # and the runs: a drop lets go, wanders down the skin it is on and stops, a thin torn tail behind a heavy head
     skin = k.n("GeometryNodeSeparateGeometry", {"Geometry": gi["Geometry"], "Selection": pick}, domain="FACE").outputs["Selection"]
     upright = k.mul(k.step(k.m("ABSOLUTE", nz), .86, .55), k.m("GREATER_THAN", z, .52))
@@ -352,7 +363,8 @@ def bead_nodes():
     runs_ = k.n("GeometryNodeCurveToMesh", {"Curve": rows, "Profile Curve": ring_, "Scale": wide}).outputs[0]
     runs_ = k.n("GeometryNodeSetMaterial", {"Geometry": k.n("GeometryNodeSetShadeSmooth", {0: runs_}).outputs[0], "Material": M("rain_bead")}).outputs[0]
     both = k.n("GeometryNodeJoinGeometry")
-    ng.links.new(ins, both.inputs[0]); ng.links.new(big, both.inputs[0]); ng.links.new(runs_, both.inputs[0])
+    for q in (*more, ins, big, runs_):                        # the newest link comes first out of the join: these go in before the rest, and the rest keep their places in the row, by which each drop knows how bright its glint is (core/mats.py rain_glint)
+        ng.links.new(q, both.inputs[0])
     k.set(go.inputs[0], both.outputs[0])
     return ng
 

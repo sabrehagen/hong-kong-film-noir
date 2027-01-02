@@ -19,186 +19,257 @@ def nz(a, z, s):
     return (math.sin(a * 3 + z * 17 + s) * .5 + math.sin(a * 5 - z * 31 + 2.1 * s) * .3 + math.sin(a * 2 + z * 47 + s * 3.3) * .35)
 
 
-SOLE, AFT, WIDE = .322, .0187, 1.23                          # length of a boot; how far its heel stands behind the origin (the risers of #408 leave the toe no more room: what the boot gains it gains behind the ankle); its breadth over the last as first drawn
+SOLE, AFT, WIDE = .368, .026, .170                            # length of a boot; how far its heel stands behind the origin; its breadth over the lugs at the ball (the sole without them is .42 of its length: a last, not an egg)
+LUG = .0076                                                   # how far the lugs of the outsole stand out from under it
 
 
 def boot(side):
+    """A mid trail boot on a real last: waisted on the inside, nearly straight on the outside, the toe swung in to the big toe; walls that stand up from a stepped sole and turn over, short and firm, into a flat vamp.
+    The upper is one closed sheet over that last. What is sewn or moulded on to it is drawn in the flat (metres along the shoe, metres up from the welt) as distance fields, so every layer has its true thickness,
+    a cut edge and its own leather, and where two bands meet the corner between them is filled as in a moulding."""
     g = Geo()
     g.M = T(0, -AFT, 0)                                       # everything below is measured from the back of the heel
-    B, Rb, Ms, Lc = M("boot"), M("boot_rubber"), M("boot_mesh"), M("lace")      # low trail shoe: stitched nubuck over mesh
-    L, KW, KH = SOLE, WIDE, 1.09                              # a heavy boot, half as broad over its lugs as it is long, as in Gold Shot 02; not so much higher
-    # a sturdy trail last, 154 mm of bare forefoot (173 mm over the lugs), read off Gold Shot 02: a full heel (147 mm), a bridge that is only just
-    # drawn in on the inside (133 mm), the ball far back, and from there one long oval to a toe narrower than the heel
-    _tk = np.array((0.00, 0.04, 0.09, 0.15, 0.21, 0.29, 0.36, 0.42, 0.48, 0.56, 0.64, 0.71, 0.79, 0.86, 0.92, 0.96, 1.00))
-    _ik = np.array((0.000, 0.037, 0.0505, 0.0580, 0.0595, 0.0565, 0.0520, 0.0502, 0.0518, 0.0578, 0.0628, 0.0624, 0.0572, 0.0500, 0.0398, 0.0272, 0.000)) * KW
-    _ok = np.array((0.000, 0.037, 0.0510, 0.0585, 0.0602, 0.0592, 0.0580, 0.0580, 0.0594, 0.0616, 0.0620, 0.0602, 0.0552, 0.0480, 0.0374, 0.0250, 0.000)) * KW
-    def _slopes(xk, yk):
-        h_, d_ = np.diff(xk), np.diff(yk) / np.diff(xk)
-        m_ = np.zeros_like(xk)
-        for j in range(1, len(xk) - 1):
-            if d_[j - 1] * d_[j] > 0:
-                w1, w2 = 2 * h_[j] + h_[j - 1], h_[j] + 2 * h_[j - 1]
-                m_[j] = (w1 + w2) / (w1 / d_[j - 1] + w2 / d_[j])
-        m_[0], m_[-1] = d_[0], d_[-1]
-        return m_
-    _im, _om = _slopes(_tk, _ik), _slopes(_tk, _ok)
-    def half(t, inner):                                     # sole outline half width, heel t=0 -> toe t=1
-        t = min(max(float(t), 0.0), 1.0)
-        yk, mk = (_ik, _im) if inner else (_ok, _om)
-        if t < 0.04:
-            return max(.0015, float(yk[1]) * math.sqrt(max(0.0, 1.0 - ((0.04 - t) / 0.04) ** 2)))
-        if t > 0.96:
-            return max(.0015, float(yk[-2]) * math.sqrt(max(0.0, 1.0 - ((t - 0.96) / 0.04) ** 2)))
-        i = min(max(int(np.searchsorted(_tk, t, side="right")) - 1, 0), len(_tk) - 2)
-        h_ = _tk[i + 1] - _tk[i]
-        s = (t - _tk[i]) / h_
-        v = (2 * s**3 - 3 * s**2 + 1) * yk[i] + (s**3 - 2 * s**2 + s) * h_ * mk[i] + (-2 * s**3 + 3 * s**2) * yk[i + 1] + (s**3 - s**2) * h_ * mk[i + 1]
-        return max(.0015, float(v))
-    ts = np.r_[np.linspace(0, .10, 30), np.linspace(.105, .90, 170), np.linspace(.905, 1, 36)]
-    rim = [(half(t, side < 0), t * L) for t in ts] + [(-half(t, side > 0), t * L) for t in ts[::-1][1:-1]]
-    n = len(rim)
-    def ring(k, z, dy=0):
-        return [(p[0] * k, L * .5 + (p[1] - L * .5) * (1 + (k - 1) * .55) + dy, z(p) if callable(z) else z) for p in rim]
-    toe = lambda p: .0135 * max(0, (p[1] / L - .72) / .28) ** 2
-    st, ey = M("stitch"), M("eyelet")
-    # outsole: a cupped rubber unit on blocky trail lugs; from above their ends show all round the edge
-    R2 = np.array(rim)
-    arc = np.r_[0, np.cumsum(np.hypot(*np.diff(R2, axis=0).T))]
-    tip = np.clip((R2[:, 1] / L - .885) / .05, 0, 1)
-    beat = np.sin(arc / arc[-1] * 2 * math.pi * round(arc[-1] / (.0152 * KW)))      # 11 mm of block, 8 of gap, all the way round
-    def lug(k, z, amp):
-        r = np.array(ring(k, z)); d = r - np.array((0, L * .5, 0)); d[:, 2] = 0
-        d /= np.linalg.norm(d, axis=1, keepdims=True)
-        w = np.clip(beat * 5.5 + .95, 0, 1)
-        w += (.62 - w) * tip                                  # none round the tip: there the rubber runs on as one smooth bumper
-        return r + d * (amp * KW * w)[:, None]
-    P = [lug(k, lambda p, z=z: z * KH + toe(p), amp) for k, z, amp in ((.96, .0, .0), (1.006, .001, .0050), (1.016, .0085, .0062), (1.016, .0165, .0056), (1.012, .0188, .0040), (1.012, .0198, .0), (1.020, .0215, .0), (1.022, .0300, .0), (1.013, .0345, .0), (.98, .0352, .0), (.86, .0365, .0))]
-    g.grid(np.array(P).transpose(1, 0, 2), Rb, closed_u=True)
-    # upper: one analytic skin over the last, t from heel to toe, q across it from the outer welt to the inner
-    HT = ((0, .30, .38, .46, .54, .62, .70, .78, .86, .93, 1.0), (.150, .146, .1395, .1335, .1235, .1090, .0935, .0820, .0745, .0690, .0615))      # KH over the foot, less at the ankle: the collar stays under the hem
-    ZW = .0335 * KH                                           # the welt, where the upper meets the sole
-    def skin(t, q, off=0.0):
-        def raw(t, q):
-            t = min(max(t, 0), 1)
-            a, b = half(t, side < 0), half(t, side > 0)
-            f = q * math.pi / 2
-            end = math.sqrt(max(0, 1 - (max(0, t - .80) / .205) ** 2.5))
-            z0 = ZW + toe((0, t * L))
-            h = z0 + (float(np.interp(t, *HT)) - ZW) * max(.02, end)
-            w = (a if q > 0 else b) + (.0018 + .0018 * math.exp(-((t - .68) / .18) ** 2)) * math.sin(abs(q) * math.pi) * (1 if t < .8 else end)      # contoured upper: follows the last, fills out over the forefoot
-            m, mid = -side * math.sin(f), math.exp(-((t - .52) / .13) ** 2)      # m: 1 = the inside of the foot
-            h += mid * .010 * m                               # the instep is a ridge, and it runs over the big toe's side: from there the shoe drops steeply to the welt
-            w += .0030 * math.exp(-((t - .655) / .060) ** 2) * max(0, m) * math.cos(f) ** .5      # the ball stands out over the sole
-            z = z0 + (h - z0) * max(0, math.cos(f)) ** (.40 + .34 * min(1, max(0, (t - .62) / .26)))      # straight up at the sides and flat across the top; rounder only over the toes
-            z += .0032 * math.exp(-((t - .655) / .050) ** 2 - ((m - .62) / .30) ** 2)      # its joint, under the leather
-            z += .0007 * math.exp(-((t - .73) / .035) ** 2) * math.cos(f) * math.sin(t * 175 + 2.0 * math.sin(q * 3))      # two soft creases where the toes bend
-            return np.array((w * math.copysign(abs(math.sin(f)) ** .70, q), t * L * .985 + .002, z))
-        p = raw(t, q)
-        if off:
-            e = .004
-            a_, b_ = raw(t + e, q) - raw(t - e, q), raw(t, q + e) - raw(t, q - e)
-            nn = np.cross(a_, b_); l_ = np.linalg.norm(nn)
-            nn = nn / l_ if l_ > 1e-12 else np.array((0, 0, 1.))
-            c_ = p - np.array((0, L * .45, .02))
-            p = p + nn * off * (1 if nn @ c_ > 0 else -1)
-        return p
-    def flipped(P):                                           # make every panel face away from the foot
-        P = np.array(P); a, b = P[len(P) // 2, len(P[0]) // 2], P[len(P) // 2 + 1, len(P[0]) // 2]
-        c = P[len(P) // 2, len(P[0]) // 2 + 1]
-        return bool(np.cross(b - a, c - a) @ (a - np.array((0, L * .45, .02))) < 0)
-    def lay(fn, nu, nv, off, m, edge=.0011, sew=(), rims=(0, 1, 2, 3)):
-        """Panel (u, v) -> (t, q) laid on the skin with a turned edge; `sew` = seam lines as (axis, value) in uv, sewn stitch by stitch."""
-        P = [[skin(*fn(u, v), off * (.35 + .65 * min(1, min(u, 1 - u) * nu * .8 + .0, min(v, 1 - v) * nv * .8))) for v in np.linspace(0, 1, nv)] for u in np.linspace(0, 1, nu)]
-        g.grid(P, m, flip=flipped(P))
-        P = np.array(P)
-        E = (P[0], P[-1], P[:, 0], P[:, -1])
-        for k in rims:
-            if edge:
-                g.tube([tuple(p) for p in E[k]], edge, m, 5)
-        for ax, val in sew:
-            Lp = [skin(*(fn(val, s) if ax == 0 else fn(s, val)), off + .0006) for s in np.linspace(0, 1, 2 * (nv if ax == 0 else nu))]
-            ln = np.r_[0, np.cumsum([math.dist(a, b) for a, b in zip(Lp[:-1], Lp[1:])])]
-            Lp = np.array(Lp)
-            for q in np.arange(.001, ln[-1] - .0024, .0036):
-                g.tube([[np.interp(q + d, ln, Lp[:, k]) for k in range(3)] for d in (0, .0012, .0024)], .00066, st, 4)
-    A_ = lambda s: math.copysign(min(1, abs(s)) ** (1 / .70), s)      # s: how far across the foot as one sees it from above, -1 to 1
-    Q_ = lambda s: 2 / math.pi * math.asin(A_(s))
-    # Everything below is read off Gold Shot 02 in (t, s). The throat is a real hole in the skin, arched in front, and the tongue lies down in it
-    HOLE, STAY = (.590, .068, .430), (.590, .146, .660)       # the opening and the outer edge of what is sewn round it: where the arch begins, how far it reaches forward, half width
-    def arch(k, u, back=.25, flare=0.0):                      # u 0..1: up one side of the throat, round the front and down the other
-        t0, at, as_ = k
-        if .25 < u < .75:
-            f = (u - .5) * 2 * math.pi
-            return t0 + at * math.cos(f), as_ * math.sin(f)
-        r = (.25 - u if u < .25 else u - .75) / .25
-        return t0 - (t0 - back) * r, math.copysign(as_ + flare * r, u - .5)
-    ts_ = np.r_[np.linspace(0, .80, 74), .80 + .20 * np.sin(np.linspace(0, math.pi / 2, 24)[1:])]
-    qs_ = np.linspace(-1, 1, 65)
-    U = [[skin(t, q) for q in qs_] for t in ts_]
-    inside = lambda t, q: .27 < t < HOLE[0] + .095 and abs(math.sin(q * math.pi / 2)) ** .70 < .53 * math.sqrt(max(0, 1 - max(0, (t - HOLE[0]) / .095) ** 2))
-    g.grid(U, B, flip=flipped(U), mask=[[not inside((ts_[i] + ts_[i + 1]) / 2, (qs_[j] + qs_[j + 1]) / 2) for j in range(64)] for i in range(len(ts_) - 1)])
-    lay(lambda u, v: (.255 + .425 * u, Q_(-.58 + 1.16 * v)), 40, 26, -.0065, Ms, 0)      # knitted tongue, padded, sunk between the stays
-    # toe cap: one moulded rand, scalloped over the toes, running back along both sides into the welt
-    CAP = np.array([(-1.0, .500), (-.90, .560), (-.82, .643), (-.75, .715), (-.685, .775), (-.61, .825), (-.54, .856), (-.47, .867), (-.40, .863), (-.34, .851), (-.28, .844), (.03, .844), (.10, .850), (.17, .868), (.25, .884), (.34, .887), (.43, .875), (.52, .838), (.60, .790), (.68, .765), (.76, .735), (.82, .655), (.87, .580), (.93, .530), (1.0, .500)])
-    cap = lambda s: float(np.interp(s * -side, CAP[:, 0], CAP[:, 1]))      # the second hump stands over the big toe
-    lay(lambda u, v: (cap(2 * u - 1) + (.990 - cap(2 * u - 1)) * v ** .8, Q_(2 * u - 1)), 121, 24, .0042, Rb, .0011, sew=((1, .085),), rims=(2,))
-    lay(lambda u, v: (.966 + .032 * math.sin(v * math.pi / 2), -.70 + 1.40 * u), 48, 12, .0062, Rb, .0016)      # and the sole folded up over the tip of it
-    for s in (-1, 1):
-        lay(lambda u, v: (.10 + .45 * u, s * Q_(1 - v * (.115 + .02 * math.cos(u * 11)))), 44, 7, .0026, B, rims=(3,))      # rand of the waist
-        lay(lambda u, v: (.300 + .400 * u, s * Q_(.62 + .33 * v)), 40, 14, .0007, M("sock"), 0)      # dark lining in the windows between the ribs
-        for t0, fwd, w0, w1 in ((.612, .098, .030, .050), (.588, .000, .026, .046), (.500, .040, .026, .046), (.478, -.046, .024, .044), (.392, .022, .026, .046), (.372, -.060, .024, .040)):      # ribs of the quarter: from every lace loop two of them splay down to the welt
-            lay(lambda u, v: (t0 + fwd * u ** 1.5 + (v - .5) * (w0 + (w1 - w0) * u ** 2), s * Q_(.615 + .35 * u)), 16, 7, .0040, B, .0009, rims=(2, 3))
-        lay(lambda u, v: (.02 + .20 * u, s * Q_(.995 - .50 * v)), 14, 10, .0030, B, sew=((0, .9),), rims=(1, 3))
-    def stay(u, v):
-        (t0, s0), (t1, s1) = arch(HOLE, u), arch(STAY, u, flare=.05)
-        return t0 + (t1 - t0) * v, Q_(s0 + (s1 - s0) * v)
-    lay(stay, 120, 9, .0060, B, .0013, sew=((1, .84),))      # eyestay: one thick piece round the whole throat
-    E = [[skin(*stay(u, 0), o) for o in (.0040, -.0010, -.0060)] for u in np.linspace(0, 1, 120)]      # its inner edge is turned down on to the tongue
-    g.grid(E, B); g.grid(E, B, flip=True)
-    # lace keeper: a folded tab over the front of the throat, two bright threads in it
-    lay(lambda u, v: (.640 + .070 * u, Q_(-.105 + .21 * v)), 9, 8, .0092, B, .0012)
-    for x in (-.022, .022):
-        g.tube([skin(t, Q_(x * 1.4), .0106) for t in (.672, .688)], .0008, ey, 5)
-    rows = [.630, .553, .476, .399, .322]
-    for t in rows:
-        for s in (-1, 1):                                     # low loops of webbing on the stay, a wire in the eye of each
-            lay(lambda u, v: (t + (v - .5) * (.034 - .008 * u), s * Q_(.625 - .225 * u)), 10, 6, .0084, B, .0010)
-            c = skin(t, s * Q_(.405), .0084); e = skin(t, s * Q_(.48), .0084) - c; e /= np.linalg.norm(e)
-            g.tube([tuple(c + e * (-.0030 * math.cos(x)) + np.array((0, .0042 * math.sin(x), 0))) for x in np.linspace(0, 2 * math.pi, 14, endpoint=False)], .00075, ey, 6, closed=True)
-    def cord(P):                                              # round braided lace, a good 5 mm of it
-        P = np.array(P); Q = np.array([(1 - x) ** 3 * P[0] + 3 * (1 - x) ** 2 * x * P[1] + 3 * (1 - x) * x * x * P[2] + x ** 3 * P[3] for x in np.linspace(0, 1, 19)])
-        g.tube(Q, .0030, Lc, 12)
-    A = lambda i, s, o=.0088, x=.420: skin(rows[i], s * Q_(x), o)
-    cord((A(0, -1), skin(rows[0] + .012, Q_(-.15), .0125), skin(rows[0] + .012, Q_(.15), .0125), A(0, 1)))
-    for i in range(len(rows) - 1):
-        for s in (-1, 1):                                     # criss-cross, one side always riding over the other
-            o = .0100 + .0078 * ((s > 0) == (i % 2 == 0))
-            t0, t1 = rows[i], rows[i + 1]
-            cord((A(i, s), skin(t0 * .66 + t1 * .34, s * Q_(.16), o), skin(t0 * .34 + t1 * .66, -s * Q_(.16), o), A(i + 1, -s)))
-    ak = AFT + .062                                           # padded ankle collar, as wide as the ankle in it and no wider: it goes up inside the trousers
-    sh = []
-    for i in range(44):
-        a = 2 * math.pi * i / 44
-        row = []
-        for t in np.linspace(0, 1, 13):
-            pad_ = .0034 * abs(math.sin(t * 2.5 * math.pi)) * (t > .2)
-            row.append(((.0385 + .0025 * t + pad_) * math.cos(a), ak + .010 - .004 * t + (.043 - .002 * t + pad_) * math.sin(a), .098 + .061 * t + .002 * t * math.sin(a)))
-        sh.append(row)
-    g.grid(sh, B, closed_u=True)
-    g.tube([(p[-1][0] * .97, p[-1][1], p[-1][2]) for p in sh], .0062, Ms, 8, closed=True)
-    g.lathe([(.034, .140), (.0340, .166), (.0315, .180), (.0270, .189), (.0001, .192)], M("sock"), 28, T(0, ak + .008, 0) @ S(1, 1.06, 1))      # dark ribbed sock filling the collar
-    r_ = random.Random(77 + side)                             # rain standing on the leather: real drops, 1 to 3 mm, a few run together
-    for i in range(240):
-        t, s = r_.uniform(.36, .975), r_.uniform(-.93, .93)
-        if t < HOLE[0] + .08 and abs(s) < .68:
+    B, Rb, Ms, Lc, st, ey, Sk, Wb = (M(n) for n in ("boot", "boot_rubber", "boot_mesh", "lace", "stitch", "eyelet", "sock", "webbing"))
+    L, IN, BW = SOLE, -side, WIDE - 2 * LUG                   # IN: which way x runs towards the inside of the foot; BW: breadth of the sole itself
+    ss = lambda x: np.clip(x, 0, 1) ** 2 * (3 - 2 * np.clip(x, 0, 1))
+    hump = lambda x, c, w: np.exp(-((x - c) / w) ** 2)
+    pc = gait._pchip
+    # --- the last: half width and middle line of the sole (shares of its breadth), heel t = 0 to toe t = 1. Inner edge = middle + half, outer = middle - half
+    TK = (0, .05, .12, .20, .29, .37, .44, .51, .58, .65, .71, .78, .85, .92, 1)
+    HK = (.326, .344, .358, .360, .360, .366, .386, .420, .460, .490, .498, .482, .442, .386, .330)
+    CK = (0, 0, 0, -.004, -.020, -.032, -.032, -.020, -.002, .010, .016, .026, .040, .054, .064)
+    def ends(t):                                              # both ends are blunt: nearly straight across, with round corners
+        return np.clip(1 - np.clip((.085 - t) / .085, 0, 1) ** 2.3, 0, 1) ** (1 / 2.3) * np.clip(1 - np.clip((t - .865) / .135, 0, 1) ** 2.5, 0, 1) ** (1 / 2.35)
+    half, mid = lambda t: BW * pc(t, TK, HK) * ends(t), lambda t: BW * pc(t, TK, CK)
+    w = np.linspace(0, math.pi, 4001); t_ = (1 - np.cos(w)) / 2
+    def rim(sgn, t):
+        return np.stack([mid(t) + sgn * half(t), t * L], 1)
+    R_ = np.r_[rim(-1, t_), rim(1, t_)[::-1][1:-1]]           # heel, outer edge, toe, inner edge: x runs towards the inside
+    a_ = np.r_[0, np.cumsum(np.linalg.norm(np.diff(np.r_[R_, R_[:1]], axis=0), axis=1))]
+    def edge(s, off=0.0):                                     # the outline by its length, and straight out from it
+        s = np.remainder(s, a_[-1]); q = lambda s: np.stack([np.interp(np.remainder(s, a_[-1]), a_, np.r_[R_[:, k], R_[0, k]]) for k in (0, 1)], -1)
+        d = q(s + .0030) - q(s - .0030); d /= np.linalg.norm(d, axis=-1, keepdims=True)
+        return q(s) + np.stack([-d[..., 1], d[..., 0]], -1) * np.asarray(off)[..., None]
+    spring = lambda y: .0170 * np.clip((y / L - .72) / .28, 0, 1) ** 2 + .0030 * np.clip((.07 - y / L) / .07, 0, 1) ** 2      # the toe springs clear of the ground, the heel is bevelled
+    top_ = lambda y: .0345 + .0065 * ss((.56 - y / L) / .34)   # the sole is thicker under the heel
+    out = lambda p, z: np.stack([p[..., 0] * IN, p[..., 1], z], -1)
+    def put(P, m, closed=False, toward=None):                 # a sheet, turned to face away from `toward`
+        P = np.asarray(P); i, j = P.shape[0] // 2, P.shape[1] // 2
+        n_ = np.cross(P[i + 1, j] - P[i, j], P[i, j + 1] - P[i, j]) if P.shape[1] > j + 1 else np.cross(P[i + 1, j] - P[i, j], P[i, j] - P[i, j - 1])
+        g.grid(P, m, closed_u=closed, flip=bool(n_ @ (P[i, j] - np.asarray(toward)) < 0))
+    # --- the sole: outsole, a groove, the midsole, and the step of the welt the upper stands on
+    s = np.linspace(0, a_[-1], 560, endpoint=False)
+    tip = ss((edge(s)[:, 1] / L - .925) / .03)                # round the tip the rubber runs up smooth on to the toe
+    arch = .0045 * hump(edge(s)[:, 1] / L, .43, .07)
+    P = []
+    for d, z, k in ((-.020, .0040, 1), (-.0020, .0040, 1), (.0000, .0058, 1), (.0012, .50, 0), (.0008, .600, 0), (-.0010, .615, 0), (-.0010, .645, 0), (.0012, .665, 0), (.0022, .80, 0), (.0020, .945, 0), (.0008, .990, 0), (-.0010, 1.0, 0), (-.0150, 1.005, 0)):
+        p = edge(s, d + .0058 * tip * (d > -.002)); h = top_(p[:, 1])
+        P.append(out(p, (z + arch if k else z * h) + spring(p[:, 1])))
+    put(np.array(P).transpose(1, 0, 2), Rb, True, (0, L * .5, .02))
+    put(np.stack([P[0], P[0] * (.05, 1, 1)], 1), Rb, True, (0, L * .5, .10))
+    # its lugs: cleated blocks, long and short by turns, each leaning the way it has to grip, drafted towards the top and cut off square
+    n = int(round(a_[-1] / .0215 / 2)) * 2; pitch = a_[-1] / n
+    for i in range(n):
+        s0 = (i + .5) * pitch; y = float(edge(s0)[1]) / L
+        if y > .955:
             continue
-        q = Q_(s)
-        lift = .0042 if t > cap(s) else 0.0                   # on the cap it stands higher than on the bare vamp
-        k = r_.choice((.00065, .00075, .0009, .0011, .00135, .00165))
-        p, p2 = skin(t, q, lift + .0002), skin(t, q, lift + .0022)
-        nn = (p2 - p) / np.linalg.norm(p2 - p)
-        m_ = Matrix.Translation(p) @ Vector(nn).to_track_quat("Z", "Y").to_matrix().to_4x4()
-        g.lathe([(k * 1.02, -.0010), (k, .0002), (k * .80, k * .42), (k * .42, k * .62), (.0001, k * .68)], M("rain_drop"), 9, m_)
+        big, rake = i % 2 == 0, (-.0045 if y > .5 else .0045) * (1 if s0 < np.interp(.999, t_, a_[:len(t_)]) else -1)
+        w_, h_, d_ = (.0080, .0265, LUG) if big else (.0070, .0205, LUG * .84)
+        d_ = d_ * (1 - .45 * float(ss((y - .88) / .08))); rows = []
+        for u, e in ((-1, 0), (-1, .55), (-.86, 1), (-.3, 1), (.3, 1), (.86, 1), (1, .55), (1, 0)):
+            row = []
+            for d, z in ((-.020, .0006), (.72, .0006), (1.0, .0030), (1.0, .46), (.90, .74), (.46, .97), (-.004, 1.0)):
+                if abs(d) >= .4:
+                    d = d_ * d * (1 if e == 1 else .80 if e else -.25)
+                zz = z if z < .0035 else h_ * z - .0010 * (e < 1)
+                p = edge(np.array([s0 + u * w_ * (1 - .16 * zz / h_) + rake * (zz / h_ - .4)]), np.array([d]))[0]
+                row.append(out(p, zz + float(spring(p[1]))))
+            rows.append(row)
+        put(rows, Rb, False, tuple(out(edge(np.array([s0]), np.array([-.012]))[0], .012)))
+    # --- the upper as first lasted: a section at every t, from the crown down both walls to the welt, laid out evenly by its length
+    yi, yf = .0050, .0030
+    inset = lambda t: .0074 - .0050 * ss((t - .88) / .10)
+    t_in = np.linspace(0, 1, 20001); e_ = np.r_[0, np.cumsum(np.hypot(np.diff(half(t_in)) + np.diff(mid(t_in)), np.diff(t_in) * L))]
+    tt = np.interp(np.linspace(0, e_[-1], 560), e_, t_in)     # close together where the outline turns
+    f = np.linspace(0, math.pi / 2, 260)
+    H_ = pc(tt, (0, .05, .12, .20, .28, .35, .42, .50, .58, .65, .72, .80, .87, .94, 1), (.151, .1530, .1500, .1430, .1470, .1530, .1400, .1205, .1030, .0895, .0800, .0730, .0690, .0655, .0620))
+    b_ = pc(tt, (0, .30, .48, .60, .68, .85, 1), (.50, .58, .74, .66, .52, .46, .50))      # how squarely the wall turns over into the top
+    lean = pc(tt, (0, .18, .30, .48, .60, .70, .85, 1), (.16, .24, .33, .40, .31, .19, .14, .12))      # how far it leans in on the way up
+    def section(sgn):
+        C, S_ = np.cos(f)[None] ** b_[:, None], np.sin(f)[None] ** .66
+        y = yi + tt * (L - yi - yf); z0 = top_(y) + spring(y) - .0006
+        drop = 1 - .50 * np.clip((tt - .865) / .135, 0, 1) ** 2.4      # the toe box: level, then down a short front
+        hh = (H_ - z0 + spring(y)) * drop
+        x = (half(tt) - inset(tt) * np.minimum(1, ends(tt) * 1.5))[:, None] * S_ * (1 - lean[:, None] * C ** 1.3)
+        x = x + (.0020 * ends(tt) + .0026 * hump(tt, .665, .05) * (sgn > 0))[:, None] * np.sin(math.pi * C) * np.sin(f)      # the wall fills out, most over the joint of the big toe
+        hh = hh[:, None] + sgn * np.sin(f)[None] * (.0060 * hump(tt, .50, .12) + .0035 * hump(tt, .86, .11))[:, None]      # the instep is a ridge nearer the inside, and the big toe lies higher than the little one
+        x = np.clip(x, 0, None) * sgn + mid(tt)[:, None] + .0035 * hump(tt, .48, .14)[:, None] * C
+        yy = y[:, None] + (.0070 * ss((.16 - tt) / .16))[:, None] * C ** .8 - (.0035 * hump(tt, 0, .05))[:, None] * np.sin(math.pi * np.clip(C * 1.5, 0, 1))      # the back of the heel swells out and then leans in to the tendon
+        return np.stack([np.broadcast_to(x, C.shape), np.broadcast_to(yy, C.shape), z0[:, None] + hh * C], -1)
+    NR = 150; Q, girth = [], []
+    for sgn in (-1, 1):
+        q = section(sgn); l = np.concatenate([np.zeros((len(tt), 1)), np.cumsum(np.linalg.norm(np.diff(q, axis=1), axis=2), 1)], 1)
+        girth.append(l[:, -1]); u = np.linspace(0, 1, NR + 1)
+        Q.append(np.stack([np.stack([np.interp(u * l[i, -1], l[i], q[i, :, k]) for k in range(3)], 1) for i in range(len(tt))]))
+    X = np.concatenate([Q[0][:, ::-1], Q[1][:, 1:]], 1)        # [along, across]: outer welt, crown, inner welt
+    nt, nr = X.shape[:2]
+    rho = np.linspace(-1, 1, nr); G_ = np.where(rho < 0, np.array(girth[0])[:, None], np.array(girth[1])[:, None])
+    r, up = rho[None] * G_, (1 - np.abs(rho))[None] * G_       # metres from the crown (+ inside), metres up from the welt
+    t, y = np.broadcast_to(tt[:, None], r.shape), X[..., 1]
+    my, mr = (np.maximum(np.linalg.norm(np.gradient(X, axis=a), axis=2), 2e-5) for a in (0, 1))
+    N = np.cross(np.gradient(X, axis=1), np.gradient(X, axis=0)); N /= np.maximum(np.linalg.norm(N, axis=2, keepdims=True), 1e-12)
+    q = np.concatenate([N[6:0:-1, ::-1], N, N[-2:-8:-1, ::-1]]); q[6] = q[-7] = 0      # over both tips the sheet runs on into its other half
+    k = ss(np.minimum(np.arange(nt), np.arange(nt)[::-1]) / 14)[:, None, None]
+    N = sum(q[6 + o:6 + o + nt] * h for o, h in zip(range(-6, 7), np.hanning(15)[1:-1])) * (1 - k) + np.nan_to_num(N) * 6 * k
+    N /= np.maximum(np.linalg.norm(N, axis=2, keepdims=True), 1e-12)
+    if (N[nt // 2, nr // 2, 2]) < 0:
+        N = -N
+    # --- what is sewn on, as distances in the flat: + inside a piece, - outside, in metres
+    def even(F):                                              # any drawn shape, by its own slope
+        gy, gr = np.gradient(F); return F / np.maximum(np.hypot(gy / my, gr / mr), 1e-3)
+    def join(a, b, k=.006):                                   # two bands run into one with a fillet
+        h = np.clip(k - np.abs(a - b), 0, None) / k; return np.maximum(a, b) + h * h * k / 4
+    def block(y0, r0, hy, hr, rad):
+        a, b = np.abs(y - y0) - hy + rad, np.abs(r - r0) - hr + rad
+        return rad - np.hypot(np.clip(a, 0, None), np.clip(b, 0, None)) - np.minimum(np.maximum(a, b), 0)
+    def band(pts, w0, w1):                                    # along a bent line (y, r), w0 to w1 half as wide
+        k = np.linspace(0, 1, 15)[:, None]; a, b, c = np.array(pts); q = (1 - k) ** 2 * a + 2 * k * (1 - k) * b + k * k * c
+        best = np.full(r.shape, -9.0)
+        for i in range(14):
+            d = q[i + 1] - q[i]; v = np.clip(((y - q[i, 0]) * d[0] + (r - q[i, 1]) * d[1]) / (d @ d), 0, 1)
+            best = np.maximum(best, w0 + (w1 - w0) * (i + v) / 14 - np.hypot(y - q[i, 0] - v * d[0], r - q[i, 1] - v * d[1]))
+        return best
+    lip = lambda d, w_=.0016: ss(d / w_ + .5)                 # a cut edge, 1.6 mm from the one level to the other
+    FRONT, HW = .652 * L, .0275                               # the throat: where its arch ends, half its width
+    hw = HW - .0015 * ss((.56 - t) / .16)
+    a, b = y - FRONT + .020, np.abs(r) - hw + .020
+    throat = .020 - np.hypot(np.clip(a, 0, None), np.clip(b, 0, None)) - np.minimum(np.maximum(a, b), 0)
+    throat = np.minimum(throat, y - .378 * L)
+    stay = np.minimum(throat + .0140, y - .372 * L)
+    line = pc(y / L, (0, .05, .13, .215, .29, .35, .40), (.1455, .1440, .1270, .1175, .1260, .1400, .1520))      # the top line: high on the tendon, low under the ankle bones, up again to the tongue
+    cuff = np.clip(even(X[..., 2] - line), -.04, .04); pit = np.minimum(cuff, .392 * L - y)
+    rand = pc(t, (0, .25, .45, .55, .63, .70, .77, .82, 1), (.016, .015, .0150, .0165, .0200, .0260, .0340, .0340, .0340)) - up
+    exo = join(stay, rand, .010)
+    for sg in (-1, 1):                                        # the cage of the quarter: from every lace loop a broad band sweeps down to the welt
+        for y0, y1, bow, w0, w1 in ((.628, .720, .035, .0060, .0070), (.548, .588, .030, .0052, .0078), (.468, .470, .018, .0052, .0080), (.388, .345, -.010, .0052, .0085)):
+            g1 = float(np.interp(y1, tt, girth[int(sg > 0)])); r0, r1 = .032, g1 - .006
+            exo = join(exo, band(((y0 * L, sg * r0), ((y0 * .35 + y1 * .65 + bow) * L, sg * (r0 * .5 + r1 * .5)), (y1 * L, sg * r1)), w0, w1), .009)
+    counter = even(np.minimum((.245 - t) * L - .32 * up, .062 + .10 * (y - .02) - up))      # the heel counter
+    exo = join(exo, counter, .012)
+    CAP = np.array([(-1.0, .560), (-.93, .610), (-.86, .668), (-.79, .722), (-.71, .778), (-.63, .818), (-.55, .842), (-.47, .851), (-.38, .849), (-.31, .838), (-.24, .832), (.02, .832), (.10, .838), (.17, .856), (.25, .870), (.34, .873), (.43, .863), (.52, .836), (.61, .795), (.70, .742), (.79, .680), (.87, .620), (.94, .570), (1.0, .540)])
+    k = np.linspace(-1, 1, 401); c_ = np.interp(k, CAP[:, 0], CAP[:, 1]); c_ = np.convolve(np.pad(c_, 9, "edge"), np.hanning(19) / np.hanning(19).sum(), "valid")
+    s_ = (X[..., 0] - mid(tt)[:, None]) / (BW * pc(np.minimum(tt, .86), TK, HK) - .0074)[:, None]
+    cap = np.where(t > .5, even((t - np.interp(np.clip(s_, -1, 1), k, c_)) * L), -.02); cap = np.clip(cap, -.02, .02)      # the toe cap, scalloped over the toes as in Gold Shot 02: its second hump stands over the big toe
+    exo = join(exo, cap, .008)                                # the rand runs on under it
+    bump = np.minimum((y - .952 * L + 1.0 * (X[..., 0] - mid(tt)[:, None]) ** 2), .0350 - np.abs(X[..., 0] - mid(tt)[:, None]))      # the sole folded up over the tip: a flat-topped bumper
+    wing = np.interp(np.abs(r), np.linspace(.032, .088, 9), L * (.628 + .092 * np.linspace(0, 1, 9) ** .8 + .012 * np.sin(np.linspace(0, math.pi, 9))))      # where the foremost band runs: the mesh begins under it
+    knit = (y < wing) * (np.abs(r) > .026) * ss((-cuff - .013 + .05 * ss((y / L - .34) / .06)) / .005) * (t > .04)
+    ROWS = [.628, .570, .512, .454, .404]
+    loops = np.max([block(q * L, sg * (HW + .0060), .0042, .0085, .0020) for q in ROWS for sg in (-1, 1)], 0)
+    tab = block(FRONT + .0010, .0015, .0110, .0068, .0020)
+    groove = lambda d, at_: np.exp(-((d - at_) / .0007) ** 2)
+    # --- and the height of it all over the last
+    H = .0034 * lip(exo) + .0011 * hump(exo, .0014, .0010) * (t > .10) * (up > .004) - .0014 * ss(-exo / .004) * knit      # the cage stands 4 mm over the mesh in its windows
+    H += .0022 * lip(cap) * (1 - lip(bump)) + .0010 * hump(cap, .0012, .0010) * (bump < 0)      # the cap rides on the rand, with a rolled edge
+    H -= .0006 * (groove(cap, .0042) + groove(cap, .0068)) * (bump < -.002) + .0005 * groove(throat, -.0108) * (t < .66) * (y > .38 * L) + .0006 * (groove(counter, .0036) + groove(counter, .0060)) * (up > .016)
+    H += .0060 * lip(bump, .0012)
+    H += .0040 * ss((-cuff - .001) / .006) * ss((.021 + cuff) / .007) * ss((.40 - t) / .03) * (1 - lip(exo))       # the padding round the ankle
+    H -= .0011 * (hump(t, .705, .0085) + .8 * hump(t, .742, .0075)) * ss((.040 - np.abs(r)) / .016) * (1 - lip(cap)) * (.6 + .4 * np.sin(r * 130 + 1))      # where the toes bend it has creased, and softly
+    k = ss((throat + .0008) / .0026); pad = -.0078 + .0052 * np.clip(1 - (r / hw) ** 2, 0, 1) ** .8
+    H = H * (1 - k) + pad * k                                 # the tongue: padded, and sunk between the stays
+    H += .0026 * lip(loops, .0014)
+    k = lip(tab, .0014); H = H * (1 - k) + np.maximum(H, .0052) * k
+    rnd = np.array([noise.noise(Vector((float(a), float(b), side * 3.1))) for a, b in zip((y * 42).ravel(), (r * 42).ravel())]).reshape(r.shape)
+    H += .00045 * rnd * (k < .5) * (bump < 0)                 # leather that has been wet and dried on a foot
+    fade = ss(up / .0016); H = H * fade - .0004 * (1 - fade)  # everything is cemented down at the welt
+    Z = X + N * H[..., None]
+    cell = lambda A: (A[:-1, :-1] + A[1:, :-1] + A[:-1, 1:] + A[1:, 1:]) / 4
+    c = [cell(A) for A in (exo, cap, bump, throat, loops, tab, np.where(t < .41, pit, -1), t)]
+    mat = np.where(cell(knit * 1.0) > .5, 4, 0); mat[(c[0] > 0) | (c[1] > 0)] = 0; mat[c[3] > .0010] = 1; mat[c[2] > -.0002] = 2; mat[(c[4] > 0) | (c[5] > 0)] = 3
+    mat[(c[6] > -.0220) & (c[7] < .41) & (c[3] < 0)] = 0      # the padding under the collar is leather too
+    keep = c[6] < .0004
+    i, j = np.meshgrid(np.arange(nt - 1), np.arange(nr - 1), indexing="ij"); F_ = np.stack([i * nr + j, (i + 1) * nr + j, (i + 1) * nr + j + 1, i * nr + j + 1], -1)
+    if (np.cross(X[nt // 2 + 1, nr // 2] - X[nt // 2, nr // 2], X[nt // 2, nr // 2 + 1] - X[nt // 2, nr // 2])[2] * IN) < 0:
+        F_ = F_[..., ::-1]
+    used = np.unique(F_[keep]); new = np.full(nt * nr, -1); new[used] = np.arange(len(used)); base = g.nv
+    g.add((Z * (IN, 1, 1)).reshape(-1, 3)[used], [], B)
+    for m_, q in zip((B, Ms, Rb, B, Sk), range(5)):              # one sheet, four stuffs
+        fs = new[F_[keep & (mat == q)]] + base; n_ = len(fs)
+        g.f += fs.tolist(); g.uv += [(0.0, 0.0)] * (4 * n_); g.m += [g.slot(m_)] * n_; g.s += [True] * n_
+    # --- by hand on top of it
+    def on(i, j, off=0.0):                                    # a point of the finished sheet by its place in the grid
+        i, j = np.clip(i, 0, nt - 1.001), np.clip(j, 0, nr - 1.001); a, b = int(i), int(j); u, v = i - a, j - b
+        q = lambda A: (A[a, b] * (1 - u) + A[a + 1, b] * u) * (1 - v) + (A[a, b + 1] * (1 - u) + A[a + 1, b + 1] * u) * v
+        return (q(Z) + q(N) * off) * (IN, 1, 1)
+    def place(ty, rr):                                        # and that place from t and metres off the crown
+        i = float(np.interp(ty, tt, np.arange(nt))); G = float(np.interp(ty, tt, girth[int(rr > 0)])); return i, (rr / G + 1) / 2 * (nr - 1)
+    at = lambda ty, rr, off=0.0: on(*place(ty, rr), off)
+    def trace(D, lv, start, ok, step=.0006):                  # walk along D = lv from the grid point nearest to `start`, both ways
+        gy, gr = np.gradient(D); gy, gr = gy / my, gr / mr
+        i0, j0 = place(*start); I, J = np.meshgrid(np.arange(nt), np.arange(nr), indexing="ij")
+        q = np.abs(D - lv) * 40 + np.hypot((I - i0) * .0007, (J - j0) * .0007) + 9 * ~ok
+        s0 = np.array(np.unravel_index(int(q.argmin()), q.shape), float); both = []
+        for way in (1, -1):
+            p, path = s0.copy(), []
+            for _ in range(2400):
+                a, b = int(min(max(p[0], 0), nt - 2)), int(min(max(p[1], 0), nr - 2)); u, v = p[0] - a, p[1] - b
+                bl = lambda A: (A[a, b] * (1 - u) + A[a + 1, b] * u) * (1 - v) + (A[a, b + 1] * (1 - u) + A[a + 1, b + 1] * u) * v
+                if not ok[a, b]:
+                    break
+                n_ = np.array((bl(gy), bl(gr))); n_ /= max(np.linalg.norm(n_), 1e-9); e = np.clip(lv - bl(D), -.0004, .0004)
+                d = np.array((-n_[1], n_[0])) * step * way + n_ * e
+                p = p + d / (my[a, b], mr[a, b]); path.append(p.copy())
+                if len(path) > 40 and np.hypot(*((p - s0) * (my[a, b], mr[a, b]))) < step:
+                    return path, True
+            both.append(path)
+        return both[1][::-1] + both[0], False
+    def sew(D, lv, start, ok):                                # saddle stitch, thread by thread in its groove
+        path, _ = trace(D, lv, start, ok)
+        q = np.array([on(*p, .0003) for p in path]) if len(path) > 8 else np.zeros((2, 3)); l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]
+        for s in np.arange(.001, l[-1] - .003, .0038):
+            g.tube([[np.interp(s + d, l, q[:, k]) for k in range(3)] for d in (0, .0013, .0026)], .00058, st, 4)
+    for lv in (.0042, .0068):
+        sew(cap, lv, (.84, 0), (bump < -.003) & (up > .003))
+    sew(throat, -.0108, (.55, .034), (t < .665) & (t > .34) & (loops < -.001) & (tab < -.001)); sew(throat, -.0108, (.55, -.034), (t < .665) & (t > .34) & (loops < -.001) & (tab < -.001))
+    for lv in (.0036, .0060):
+        for sg in (-1, 1):
+            sew(counter, lv, (.15, sg * .05), (up > .0165) & (pit < -.004) & (r * sg > 0))
+    path, _ = trace(pit, .0, (.20, .050), (t < .60))           # the collar: a fat roll of soft leather round the ankle, lowest under the ankle bones
+    q = np.array([on(*p) for p in path]); q = np.r_[q, q[:1]]; l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]; k = np.linspace(0, l[-1], 110, endpoint=False)      # even steps, and the last no nearer to the first than any other
+    q = np.stack([np.convolve(np.pad(np.interp(k, l, q[:, h]), 3, "wrap"), np.ones(7) / 7, "valid") for h in range(3)], 1); c_ = q.mean(0)
+    q = np.roll(q, -int(q[:, 1].argmin()), 0); g.tube([tuple(p) for p in q], .0068, B, 10, closed=True)
+    put(np.stack([q + (c_ - q) * k * (1, 1, 0) + (0, 0, dz) for k, dz in ((.02, .002), (.10, -.004), (.16, -.022), (.20, -.045))], 1), Sk, True, q[len(q) // 2] * 2 - c_)
+    g.lathe([(.0300, .085), (.0305, .125), (.0300, .158), (.0290, .174), (.0255, .184), (.0001, .188)], Sk, 32, T(0, AFT + .050, 0) @ S(1, 1.42, 1))      # dark ribbed sock filling it
+    w_, k_ = np.linspace(-1, 1, 17), np.linspace(0, 1, 15)    # the tongue comes up out of the lacing, a padded tab that lies against the shin
+    a = at(.42, 0, -.001); mid_ = lambda k: a + np.array((0, -.052 * k + .016 * k * k, .030 * k + .010 * k * k)); q_ = lambda k: .0205 * (1 - max(0, (k - .80) / .20) ** 3 * .45)
+    for o in (1, 0):
+        put([[mid_(k) + np.array((q_(k) * q, -.0070 * q * q, -.0060 * q * q)) + np.array((0, .5, .86)) * o * .0066 * (1 - abs(q) ** 5) ** .5 * (1 - max(0, (k - .88) / .12) ** 2) ** .5 for q in w_] for k in k_], Ms, False, a + ((0, -.03, -.05) if o else (0, .03, .10)))
+    g.tube([at(.004, x, .0012 + .0055 * math.sin(math.pi * k)) for k, x in zip(np.linspace(0, 1, 9), np.linspace(.0005, .0300, 9))], .0021, Wb, 6)      # pull loop at the back
+    for x in (-.0022, .0022):                                 # two bright threads in the keeper
+        g.tube([at(q, x + .0015, .0004) for q in (.653, .668)], .0007, ey, 5)
+    def cord(P, rad=.0030):                                  # round braided lace, near enough 6 mm of it
+        P = np.array(P); k = np.linspace(0, 1, 23)[:, None]
+        g.tube((1 - k) ** 3 * P[0] + 3 * (1 - k) ** 2 * k * P[1] + 3 * (1 - k) * k * k * P[2] + k ** 3 * P[3], rad, Lc, 12)
+    eye = lambda i, sg, off=.0012, x=HW - .0010: at(ROWS[i], sg * x, 0) * (1, 1, 0) + (0, 0, at(ROWS[i], sg * (HW + .006), 0)[2] + off)
+    for i in range(len(ROWS)):
+        for sg in (-1, 1):                                    # a wire in the mouth of every loop
+            p = at(ROWS[i], sg * (HW + .0023), .0006); e = at(ROWS[i], sg * (HW + .006), .0006) - p; e /= np.linalg.norm(e)
+            g.tube([tuple(p + e * (.0022 * math.cos(x)) + np.array((0, .0036 * math.sin(x), 0))) for x in np.linspace(0, 2 * math.pi, 14, endpoint=False)], .0007, ey, 6, closed=True)
+            cord((eye(i, sg), eye(i, sg, .0004, HW + .001), eye(i, sg, -.0010, HW + .0035), eye(i, sg, -.0026, HW + .006)))      # and the lace going into it
+    for i, d in ((0, .010), (len(ROWS) - 1, -.008)):
+        cord((eye(i, -1), eye(i, -1, .0030, .010) + (0, d, 0), eye(i, 1, .0030, .010) + (0, d, 0), eye(i, 1)))
+    for i in range(len(ROWS) - 1):
+        for sg in (-1, 1):                                    # criss-cross, one side always riding over the other
+            o = .0016 + .0056 * ((sg > 0) == (i % 2 == 0)); a, b = eye(i, sg), eye(i + 1, -sg)
+            cord((a, a * .68 + b * .32 + (0, 0, o), a * .32 + b * .68 + (0, 0, o), b))
+    r_ = random.Random(77 + side)                             # rain standing on the leather: real drops, 1 to 3 mm, a few run together
+    for _ in range(300):
+        ty, s1 = r_.uniform(.36, .965), r_.uniform(-.93, .93)
+        i, j = place(ty, s1 * .9 * float(np.interp(ty, tt, girth[int(s1 > 0)]))); a, b = int(i), int(j)
+        if throat[a, b] > -.002 or loops[a, b] > -.002 or tab[a, b] > -.002 or up[a, b] < .006:
+            continue
+        k = r_.choice((.00065, .00075, .0009, .0011, .00135, .00165)); nn = Vector(N[a, b] * (IN, 1, 1))
+        g.lathe([(k * 1.02, -.0010), (k, .0002), (k * .80, k * .42), (k * .42, k * .62), (.0001, k * .68)], M("rain_drop"), 9, Matrix.Translation(on(i, j, .0002)) @ nn.to_track_quat("Z", "Y").to_matrix().to_4x4())
     return g
 
 
@@ -226,10 +297,15 @@ HANG = {                                                  # the standing leg as 
          (((3, .660, 0), (-14, .668, 7), (-31, .696, 7), (-41, .750, 0)), 1), (((-1, .698, -3), (-16, .708, -4), (-29, .742, -2)), .5),
          # and the short ones, a finger long, that only stiff cloth has: the full pocket hangs from its lower corner, and out of that corner two breaks snap across the thigh, one down to the knee and a longer one up towards the crotch, with a hollow between
          # them; over the tongue of the boot the hem has broken once
-         (((21, .590, 1), (10, .571, 11), (-1, .561, 13), (-13, .553, 9.7)), 1), (((21, .595, 1), (8, .607, 9), (-5, .621, 11), (-17, .641, 8.5), (-27, .658, 7.5)), 1), (((13, .589, 0), (-3, .591, -.5), (-15, .597, 3.5)), .8), (((25, .238, 0), (9, .249, 4), (-9, .242, 4), (-23, .230, 1.5)), 1)),
+         (((21, .590, 1), (10, .571, 11), (-1, .561, 13), (-13, .553, 9.7)), 1), (((21, .595, 1), (8, .607, 9), (-5, .621, 11), (-17, .641, 8.5), (-27, .658, 7.5)), 1), (((13, .589, 0), (-3, .591, -.5), (-15, .597, 3.5)), .8), (((25, .238, 0), (9, .249, 4), (-9, .242, 4), (-23, .230, 1.5)), 1),
+         # shorter still, and dead sharp: what radiates from the corner of the pocket straight down over the knee, and what the back of the knee has pinched into the inside of the leg every time he sat down. They stop where the long ones pass
+         (((24, .584, .5), (19, .562, 6), (13, .541, 5.5), (9, .521, 0)), 1), (((38, .586, 0), (41, .561, 5), (36, .536, 5), (27, .515, 0)), 1), (((-94, .536, 0), (-77, .523, 6.5), (-59, .521, 6), (-41, .531, 0)), 1), (((-90, .492, 0), (-71, .481, 6), (-53, .487, 4.5), (-39, .499, 0)), 1),
+         (((-88, .585, 0), (-74, .571, 5), (-62, .571, 4.5), (-53, .581, 0)), 1), (((12, .318, 1), (24, .340, 6), (37, .350, 5), (51, .346, 0)), 1), (((-34, .408, 0), (-22, .391, 4.5), (-9, .386, 4), (3, .392, 1)), 1)),
     1: ((((8, .212, 0), (-12, .240, 10), (-40, .268, 17), (-60, .300, 14), (-76, .380, 0)), 1), (((4, .290, -5), (-26, .325, -9), (-50, .370, -7), (-62, .470, 0)), .5), (((-24, .330, -2), (0, .405, 9), (22, .430, 11), (46, .410, 9), (74, .360, 0)), 1), (((14, .320, -6), (44, .310, -6)), .4),
         (((-10, .410, 6), (-20, .480, 7), (-32, .560, 5), (-50, .640, 0)), .9), (((-34, .470, -3), (-46, .560, -2)), .3), (((50, .490, 0), (24, .552, 5), (3, .586, 10.5), (-16, .606, 10), (-36, .640, 7.5), (-56, .700, 0)), 1), (((-1, .620, -4), (-14, .648, -6.5), (-31, .686, -6), (-44, .750, 0)), .5),
-        (((-4, .690, 0), (-16, .700, 6), (-28, .735, 4), (-34, .775, 0)), 1), (((64, .256, -3), (46, .240, 1.8), (27, .246, 1.6), (12, .266, -3)), 1))}
+        (((-4, .690, 0), (-16, .700, 6), (-28, .735, 4), (-34, .775, 0)), 1), (((64, .256, -3), (46, .240, 1.8), (27, .246, 1.6), (12, .266, -3)), 1),
+        (((23, .583, .5), (17, .560, 6.5), (16, .537, 6), (21, .512, 0)), 1), (((36, .585, 0), (40, .557, 5.5), (37, .530, 5), (30, .508, 0)), 1), (((-95, .528, 0), (-78, .514, 6.5), (-60, .511, 6), (-43, .520, 0)), 1), (((-91, .481, 0), (-73, .470, 6), (-56, .474, 5), (-41, .488, 0)), 1),
+        (((-86, .574, 0), (-73, .561, 5), (-62, .560, 4.5), (-54, .568, 0)), 1), (((-8, .350, 2), (5, .338, 6), (19, .341, 5.5), (33, .352, 0)), 1), (((26, .472, 0), (16, .456, 5), (4, .449, 4.5), (-7, .453, 0)), 1))}
 STILL = [(x, z) for x in (24, 60, 100) for z in (.600, .690, .780)] + [(x, z) for x in (-116, 116) for z in (.18, .30, .42, .54, .66, .78, .90)] + [(x, z) for x in (-90, -60, -30, 0, 30, 60, 90) for z in (.186, .90)]      # and what keeps still: the pocket, four plies thick; the seams behind; the hem on its boot; the thigh out of sight
 
 
@@ -310,14 +386,14 @@ def planes(side, step=.002):
     for q, _, k in crisp:
         for a, b in zip(q[:-1], q[1:]):
             t = np.clip(((X - a) @ (b - a)) / ((b - a) @ (b - a)), 0, 1)
-            soft = np.maximum(soft, k * np.exp(-(np.linalg.norm(X - a - t[..., None] * (b - a), axis=2) / .022) ** 2))
+            soft = np.maximum(soft, k * np.exp(-(np.linalg.norm(X - a - t[..., None] * (b - a), axis=2) / .019) ** 2))
     def blur(g, s):
         r = int(4 * s / step) + 1; k = np.exp(-.5 * (np.arange(-r, r + 1) * step / s) ** 2); k /= k.sum()
         for ax in (0, 1):
             g = np.apply_along_axis(lambda l: np.convolve(np.pad(l, r, "edge"), k, "valid"), ax, g)
         return g
-    d = blur(d, .0085) * (1 - soft) + blur(d, .0026) * soft      # a pressed crease is 3 mm round, one that only leans over is a finger
-    g = blur(d, .0022); lap = (np.gradient(np.gradient(g, step, axis=0), step, axis=0) + np.gradient(np.gradient(g, step, axis=1), step, axis=1))
+    d = blur(d, .0060) * (1 - soft) + blur(d, .0019) * soft      # a pressed crease is 2 mm round, one that only leans over is half a finger: wider than that and heavy canvas looks poured
+    g = blur(d, .0019); lap = (np.gradient(np.gradient(g, step, axis=0), step, axis=0) + np.gradient(np.gradient(g, step, axis=1), step, axis=1))
     return x, z, d, np.clip(-lap / 40, -.60, 1), [(q, k) for q, _, k in crisp if k >= .8]
 
 
@@ -371,7 +447,7 @@ def hang(q, n, P, rim, side):
     inner = ~own_ & (a < 0) & (z > .60)                       # the gusset stays under it
     r1 = np.where(own_, goal, np.where(inner, goal - .0040, r + goal - look(own, a, z)))      # the cloth itself goes there; what is sewn on goes with the cloth it was laid on
     aim = np.column_stack([at(z) + np.stack([np.cos(np.pi / 2 - side * a), np.sin(np.pi / 2 - side * a)], -1) * r1[:, None], z])
-    lie = grid(net); worn = (.7 * grid(rub) + np.where(lie > 0, 7, 24) * lie + (1.7 * np.exp(-(near / .0026) ** 2) * np.clip(.70 + 1.4 * f(s, 60, 4.4), 0, 1) - .34 * np.exp(-((near - .0075) / .0035) ** 2)) * k(lie / .004)) * k((y - HEM) / .025) + .55 * np.exp(-(y / .0025) ** 2) - .5 * np.exp(-((y - HEM) / .0018) ** 2)
+    lie = grid(net); worn = (.8 * grid(rub) + np.where(lie > 0, 7, 27) * lie + (1.9 * np.exp(-(near / .0023) ** 2) * np.clip(.72 + 1.4 * f(s, 60, 4.4), 0, 1) - .50 * np.exp(-((near - .0070) / .0034) ** 2)) * k(lie / .0035)) * k((y - HEM) / .025) + .55 * np.exp(-(y / .0025) ** 2) - .5 * np.exp(-((y - HEM) / .0018) ** 2)
     return (aim - q) * seen[:, None], worn, seen
 
 
@@ -647,6 +723,29 @@ def pocket(g, P, side, z0_, z1_, seed):
             g.tube([at(x, y, rise(x, y) + .0005) for x, y in pts], .00075, st, 4)
 
 
+TRIM = {-1: (.03, .05), 1: (.04, .12)}                        # how much narrower the last hand-breadth of the leg is worn: all round, and on the inside besides
+BREAK = {-1: (.030, .028, .0), 1: (.042, .026, .15)}          # standing, the hem falls forward over the arch of the boot and breaks there: how far forward in front, how far down all round (m), and which way the foot points (+ outwards)
+
+
+def trim(q, off, side):
+    """Below .36 m, and nowhere above, the leg closes on the boot, most on the inside, where one looks down past the hem on to the edge of the sole. And cloth of this weight does not stop in the air over the ankle: on a straight leg it slides
+    down and forward until it lies over the arch, covers the collar and the upper laces, and leaves the front of the boot to be seen. That is all in the way it hangs: a bent leg pulls it back up. q: all points, off: their way to the straight-hung leg; where they stand and where they hang are both taken in, so the folds come along."""
+    k = lambda t: np.clip(t, 0, 1) ** 2 * (3 - 2 * np.clip(t, 0, 1))
+    w, h = q + off, np.linspace(CUFF[side] + .02, .37, 20)
+    c = np.array([(w[np.abs(w[:, 2] - z) < .012, :2].max(0) + w[np.abs(w[:, 2] - z) < .012, :2].min(0)) / 2 for z in h])
+    def taken(p):
+        m = np.stack([np.interp(p[:, 2], h, np.convolve(np.pad(c[:, i], 3, "edge"), np.ones(7) / 7, "valid")) for i in (0, 1)], 1); d = p[:, :2] - m
+        inside = k((-side * d[:, 0] / np.maximum(np.linalg.norm(d, axis=1), 1e-6) + .35) / 1.2)
+        out = p.copy(); out[:, :2] = m + d * (1 - k((.36 - p[:, 2]) / .15) * (TRIM[side][0] + TRIM[side][1] * inside))[:, None]
+        return np.where((p[:, 2:] < .36), out, p)
+    a, b, (fwd, down, toe) = taken(q), taken(w), BREAK[side]
+    m = np.stack([np.interp(b[:, 2], h, c[:, i]) for i in (0, 1)], 1); d = b[:, :2] - m; ahead = np.array((side * toe, math.sqrt(1 - toe * toe)))
+    s, face = np.clip((.36 - b[:, 2]) / (.36 - CUFF[side]), 0, 1.06), k((d @ ahead / np.maximum(np.linalg.norm(d, axis=1), 1e-6) + .45) / 1.45)
+    b[:, :2] += ahead * ((fwd * k(s) * s + .0055 * np.exp(-((s - .80) / .11) ** 2) - .0050 * np.exp(-((s - .50) / .13) ** 2)) * face)[:, None]      # hollow over the shin, full where it breaks
+    b[:, 2] -= down * k(s)
+    return a, np.where(q[:, 2:] < .36, b - a, off)
+
+
 def skin_nodes(shin, thigh):
     """Two-bone linear blend skinning in Geometry Nodes (weight attribute `bend`). Before that the cloth takes up its slack (vector attribute `slack`): all of it on a straight leg, none on a bent one, where the
     knee pulls the cloth tight. Sitting down (a right angle and more) not one point is moved."""
@@ -703,6 +802,8 @@ def build(coll):
         o.data.vertices.foreach_get("co", z)
         q = z.reshape(-1, 3).astype(float)
         off, fold = hung(q, len(rub), P, faces, rub, side)
+        q, off = trim(q, off, side)
+        o.data.vertices.foreach_set("co", q.astype(np.float32).ravel())
         o.data.attributes.new("slack", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", off.astype(np.float32).ravel())
         t = np.clip((z[2::3] - (KNEE - .10)) / .20, 0, 1); t = t * t * (3 - 2 * t)
         o.data.attributes.new("bend", "FLOAT", "POINT").data.foreach_set("value", t)
@@ -711,6 +812,27 @@ def build(coll):
         o.data.attributes.new("side", "FLOAT", "POINT").data.foreach_set("value", np.full(len(fold), side, np.float32))
         o.modifiers.new("Skin", "NODES").node_group = skin_nodes(*bones)
     animate(coll)
+
+
+def clear(F, seated):
+    """The footstep plan (core/gait.py) sets every boot on the middle of its stair for a shorter last than this one. On the three steps of #408 (treads of 30 cm, each nosing 2 cm proud of its riser) a boot this long stands as anybody's does:
+    whichever end points into the house stops short of the nosing behind it, the heel by 5 mm, the toe by 19 (it has to roll over the ball and up past it), and the rest hangs over the edge. Planted frames move by one constant each; a swing is carried from the one to the next as far as it has travelled."""
+    V_, U_, t = np.array(W.V), np.array(W.U), F[:, 4]
+    v, u = F[:, :2] @ V_, F[:, :2] @ U_
+    fwd = np.stack([np.cos(F[:, 3]), np.sin(F[:, 3])], 1); c, s = fwd @ V_, np.abs(fwd @ U_)
+    toe, heel = SOLE + .009 - AFT - .062, AFT + .062 + LUG
+    near = v + np.minimum(c * toe - .030 * s, -c * heel - .045 * s)      # how near the sole comes to the house
+    k = np.floor((v + .5 * (toe - heel) * c) / .30)
+    still = (t == 0) | (seated > .5)
+    need = np.where(still & (W.STEPS[0] < u) & (u < W.STEPS[1]) & (k >= 1) & (k <= 3) & (v < 1.3), np.maximum(0, .30 * k + np.where(c < 0, .0390, .0255) - near), 0.0)
+    i = np.where(still)[0]
+    for a, b in zip(i[:-1], i[1:]):
+        if b > a + 1 and max(need[a], need[b]) > 0:
+            d = F[b, :2] - F[a, :2]; e = np.clip((F[a:b + 1, :2] - F[a, :2]) @ d / max(d @ d, 1e-9), 0, 1)
+            if c[a] < 0:                                      # on the way up it keeps its distance until the toe is over the edge
+                e = np.clip((e - .35) / .65, 0, 1) ** 2 * (3 - 2 * np.clip((e - .35) / .65, 0, 1))
+            need[a:b + 1] = need[a] * (1 - e) + need[b] * e
+    return np.column_stack([F[:, :2] + need[:, None] * V_, F[:, 2:]])
 
 
 def animate(coll):
@@ -722,7 +844,7 @@ def animate(coll):
     obs = {o.name: o for o in coll.objects}
     for side, nm in ((-1, "L"), (1, "R")):
         keys = {k: [] for k in ("boot", "shin", "thigh")}
-        F = p["feet"][side]
+        F = clear(p["feet"][side], p["seated"])
         boots = [Matrix.Translation((x, y, z + .004)) @ Rz(math.degrees(h) - 90) @ T(0, -.062, 0) for x, y, z, h, t in F]
         ball = .69 * SOLE - AFT                               # where the sole bends
         boots = [m @ T(0, ball, 0) @ Rx(-float(q)) @ T(0, -ball, 0) for m, q in zip(boots, p["pitch"][side])]
@@ -730,7 +852,7 @@ def animate(coll):
             if p["seated"][i] > .5:
                 continue
             up = 0.0
-            for pt in ((0, SOLE + .010 - AFT, .0135), (0, .903 * SOLE - AFT, .0050), (0, -AFT, .0), (.052 * WIDE, .766 * SOLE - AFT, .0), (-.052 * WIDE, .766 * SOLE - AFT, .0)):      # the foremost lug and the spring of the toe, heel, both sides of the ball
+            for pt in ((0, SOLE + .009 - AFT, .0165), (0, .91 * SOLE - AFT, .0060), (0, -AFT, .0), (.42 * WIDE, .74 * SOLE - AFT, .0), (-.42 * WIDE, .74 * SOLE - AFT, .0)):      # the bumper and the spring of the toe, heel, both sides of the ball
                 q = m @ Vector(pt)
                 z_, v_ = gait.ground_z(q.x, q.y), q.x * W.V[0] + q.y * W.V[1]
                 if pt[1] > .2 and v_ < .92:                   # every stone step stands two centimetres proud of its riser: a toe on its way up has to clear that too

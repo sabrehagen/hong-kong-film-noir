@@ -302,6 +302,23 @@ def cast_letters(g, text, at, h, w, up, mat, worn):
         g.add(v + np.array(at), [f_ for f_, t in zip(q, top) if t == on], mt)
 
 
+COURSE = (1.2, 1.4, .55, 4.146), 4                            # where the bricks turn from running with the street to lying across it: x0, x1, y0, y1 of the dressed stones that part the two bonds, and how many there are
+
+
+def header(coll):
+    """A course of kerb stones laid flat, each as long as those along the gutter, flush with the bricks from the foot of the wall to the kerb: both bonds and the tactile strip end against it. Each lies as the ground under it lies and no higher than the bricks did."""
+    (x0, x1, y0, y1), n = COURSE
+    g, L = Geo(), (y1 - y0) / n
+    for i in range(n):
+        a, b = y0 + i * L + .0030, y0 + (i + 1) * L - .0030
+        X, Y = np.meshgrid(np.linspace(x0, x1, 5), np.linspace(a, b, 9), indexing="ij")
+        fit = np.linalg.lstsq(np.stack([X.ravel(), Y.ravel(), np.ones(X.size)], 1), paved_z(X, Y).ravel(), rcond=None)[0]
+        for P, fl in Geo.worn_faces(((x0 + x1) / 2, (a + b) / 2, -.040), (x1 - x0 - .0070, b - a, .080), 31 + i, .0025, .0100, .006):
+            P = np.array(P, float); P[..., 2] += P[..., 0] * fit[0] + P[..., 1] * fit[1] + fit[2] - .0004
+            g.grid(P, M("kerb"), flip=fl)
+    g.obj("PAVE_header", coll, crease=30)
+
+
 def build(coll):
     r = random.Random(5)
     # road sheet, exactly the one the tyres roll on
@@ -384,9 +401,13 @@ def build(coll):
     field(-15, 1.2, -5.60, 4.00, near_limit)               # the last course butts straight against the tactile tiles
     field(1.2, 62, .55, 4.15, near_limit, across=True)     # kerbside run laid across the footway
     field(-18, 62, 10.8, 13.9)
+    (cx0, cx1, _, cy1), _ = COURSE                         # the two courses the dressed stones lie in the place of are drawn like the rest and then left out: every other brick, tile, stone and leaf keeps its own throw of the dice
+    keep = [not (cx0 < q[0] < cx1 and q[1] < cy1) for q in pts]
+    pts, rot, tone, var = ([q for q, k in zip(a, keep) if k] for a in (pts, rot, tone, var))
     scatter("PAVE_ecopavers", coll, tree, pv, pts, rot, tone, var)
+    header(coll)
     # tactile strip along the near kerb
-    tv = lib("LIB_tactile", [paver_mesh(f"tactile_{i}", .2965, .1465, M("tactile"), 40 + i, 1.2, (6, 3)) for i in range(4)])
+    tv = lib("LIB_tactile", [paver_mesh(f"tactile_{i}", .2965, .1465, M("tactile"), 40 + i, 1.2, (6, 3)) for i in range(4)] + [paver_mesh("tactile_cut", .0988, .1465, M("tactile"), 44, 1.0, (2, 3)), paver_mesh("tactile_trim", .0230, .1465, M("tactile"), 45, .3)])
     pts, rot, tone, var = [], [], [], []
     for i in range(-22, 5):
         x = i * .3 + .02
@@ -394,6 +415,8 @@ def build(coll):
         pts.append((x, 4.075, .001 + path_z(x, 4.075) + calm * r.gauss(0, .0016)))
         rot.append((calm * r.gauss(0, .013), calm * r.gauss(0, .011), r.gauss(0, .003)))
         tone.append(r.random()); var.append(r.randrange(4))
+    a, z = pts[-1][0] - .14825, pts[-1][2] - path_z(pts[-1][0], 4.075)      # the last one would run on under the bricks that lie across: it is cut behind its second row of studs, and a plain bar closes the strip against the dressed stone
+    pts[-1:] = [(x, 4.075, path_z(x, 4.075) + z * s) for x, s in ((a + .0494, 1), (a + .1017 + .0115, 0))]; rot += rot[-1:]; tone += tone[-1:]; var[-1:] = [4, 5]
     scatter("PAVE_tactile", coll, tree, tv, pts, rot, tone, var)
     # kerb stones
     g, hero = Geo(), []
