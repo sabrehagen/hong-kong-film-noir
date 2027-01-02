@@ -462,31 +462,35 @@ def leafy(g, x, y, z, n, L, seed, mat="palm_leaf", droop=1.0):
         g.grid(P, M(mat))
 
 
-def leaflet(root, d, l, roll, fold=17.0, sag=1.0, twist=0.0, slim=1.0):
+def leaflet(root, d, l, roll, fold=17.0, sag=1.0, twist=0.0, slim=1.0, taper=1.0, lop=0.0, curl=0.0):
     """One leaflet of a kentia: a narrow blade that arches over and hangs at the tip, folded along its midrib and rolled `roll` degrees about it, its leading edge down; `sag`: how limp it is. Dead level, as they were, they showed
     an eye at their own height nothing but an edge. Two halves, [12 stations][midrib, edge], so the crease stays a crease and the rest is smooth: with five stations a limp one broke at the elbow and ended in a flat triangle.
-    `twist`: how many degrees further it has rolled by its tip; `slim`: its width against that of a leaflet of the tall frond."""
+    `twist`: how many degrees further it has rolled by its tip; `slim`: its width against that of a leaflet of the tall frond.
+    `taper`: above 1 it is broadest nearer its foot and runs out long and thin, below 1 it keeps its breadth and comes to its point late; `lop`: how much broader one half is than the other; `curl`: degrees the last third
+    rolls over on itself, and bows its point with it."""
     s = np.array((0, .07, .15, .24, .35, .47, .59, .70, .80, .89, .96, 1.0))
-    P = root + d * (l * s * (1 - .05 * s))[:, None] - np.array((0, 0, 1)) * (sag * (.20 * l + .02) * s ** 1.8)[:, None]
+    tip = np.clip((s - .55) / .45, 0, 1) ** 2
+    P = root + d * (l * s * (1 - .05 * s))[:, None] - np.array((0, 0, 1)) * (sag * (.20 * l + .02) * s ** 1.8 + abs(curl) / 60 * .15 * l * tip)[:, None]
     t = np.gradient(P, axis=0); t /= np.linalg.norm(t, axis=1, keepdims=True)
     side = np.cross(t, (0, 0, 1)); side /= np.linalg.norm(side, axis=1, keepdims=True)
     up = np.cross(side, t)
-    a, f = np.radians(roll + twist * s ** 1.5)[:, None], math.radians(fold)
+    a, f = np.radians(roll + twist * s ** 1.5 + curl * tip)[:, None], math.radians(fold)
     out, nrm = side * np.cos(a) + up * np.sin(a), up * np.cos(a) - side * np.sin(a)
-    w = (.013 * slim * np.array((.18, .40, .63, .83, .96, 1.0, .96, .84, .65, .41, .17, 0)))[:, None]
-    return [np.stack([P, P + w * (q * out * math.cos(f) + nrm * math.sin(f))], 1) for q in (-1, 1)]
+    w = (.013 * slim * np.interp(s ** (1 / taper), s, (.18, .40, .63, .83, .96, 1.0, .96, .84, .65, .41, .17, 0)))[:, None]
+    return [np.stack([P, P + w * (1 + q * lop) * (q * out * math.cos(f) + nrm * math.sin(f))], 1) for q in (-1, 1)]
 
 
 TALL = 5                                                      # the frond of the palm (seed 4) that has outgrown the others
+CROWN = (TALL, 22, 26, 27)                                    # and with it those that stand clear of the bush: they are seen blade by blade, so no two of their blades are cut alike
 MID = ((238.0, .80, 2.30, 1.30), (36.0, .87, 2.30, 1.30))     # and two of its own year, half as high above the crowd as it is: bearing (degrees), length, climb, sag
 AIRY = {9: {(13, 1), (14, 1), (17, -1)}, 17: {(12, -1), (13, -1), (17, 1)}}      # leaflets (station, side) a duster has broken out of the two fronds that lean towards the armchair: two narrow gaps through either fan
 
 
-def palm(g, x, y, z, seed=4, room=(.62, .43, .36, .26), shun=(0, 0, 0, 0, 0), jamb=(.36, -.23), sill=(-.19, .445)):
+def palm(g, x, y, z, seed=4, room=(.62, .43, .36, .26), shun=(0, 0, 0, 0, 0), jamb=(.36, -.23), sill=(-.19, .445), blind=-.38):
     """Kentia palm in its corner. `room`: how far a frond may lean towards -X (the lamp), +X (the wall), -Y (the glass) and +Y (the wireless, the scroll above
     it). A frond that would reach further stands straighter instead, and so does one that would brush what is stood beside it: `shun`, an upright cylinder (x, y, radius, foot, head).
     `jamb`: further along +X than this the window has ended and its casing stands there, this far over in Y: a leaflet that would run into it has stayed shorter,
-    and so has one that would lie on the `sill` and its rail: nearer to the glass than this and lower than that."""
+    and so has one that would lie on the `sill` and its rail: nearer to the glass than this and lower than that. `blind`: its slats begin a little beyond this, and no blade of the crown touches them."""
     r = random.Random(seed)
     m = M("palm_leaf")
     for i in range(26 + len(MID)):
@@ -503,6 +507,7 @@ def palm(g, x, y, z, seed=4, room=(.62, .43, .36, .26), shun=(0, 0, 0, 0, 0), ja
         for _ in range(12):
             st = np.array([(x + ca * far * t ** 1.35, y + sa * far * t ** 1.35, z + L * (u * t - sag * t ** 2.4)) for t in np.linspace(0, 1, 22)])
             leaf, sway, vary = [], random.Random(seed * 100 + i), random.Random(seed * 1000 + i)    # streams of their own: the fronds stand where they always stood
+            cut = random.Random(seed * 10000 + i)
             for k in range(7, 22):
                 tn = st[min(21, k + 1)] - st[k - 1]
                 tn /= np.linalg.norm(tn)
@@ -518,10 +523,17 @@ def palm(g, x, y, z, seed=4, room=(.62, .43, .36, .26), shun=(0, 0, 0, 0, 0), ja
                         m_, twist, slim, limp = m_ * vary.uniform(.76, 1.10), s * vary.uniform(-34, 30), vary.uniform(.74, .94), min(limp, 1.45)
                         if (k, s) in AIRY.get(i, ()):
                             continue
+                    taper, lop, curl = 1, 0, 0
+                    if i in CROWN:                            # a short blade is a narrow one, and the narrower the nearer the end of the rib; some run out long and thin; most have let go of their tips, which roll over and hang
+                        e = 1 if i == TALL else .5
+                        slim *= 1 - e * (.10 + .26 * ((k - 7) / 14) ** 1.5 - cut.uniform(-.12, .14))
+                        taper, lop = 1 + e * cut.uniform(.05, .85), e * cut.uniform(-.24, .24)
+                        twist += e * s * cut.uniform(-14, 30)
+                        curl = e * s * cut.uniform(12, 70) * (1 if cut.random() < .8 else -.6)
                     while True:
-                        q = leaflet(root, sd * s * .80 + tn * ahead, m_, roll, fold, limp, twist, slim)
+                        q = leaflet(root, sd * s * .80 + tn * ahead, m_, roll, fold, limp, twist, slim, taper, lop, curl)
                         c = np.reshape(q, (-1, 3))
-                        if m_ < .3 * l or not ((c[:, 0] > x + jamb[0]) & (c[:, 1] < y + jamb[1]) | (c[:, 1] < y + sill[0]) & (c[:, 2] < z + sill[1]) | (c[:, 0] > x + .54)).any():
+                        if m_ < .3 * l or not ((c[:, 0] > x + jamb[0]) & (c[:, 1] < y + jamb[1]) | (c[:, 1] < y + sill[0]) & (c[:, 2] < z + sill[1]) | (c[:, 0] > x + .54) | (i in CROWN) & (c[:, 1] < y + blind)).any():
                             break
                         m_, limp = m_ * .9, limp * .9
                     leaf += q                                 # about 29 degrees at the foot of the frond, 41 at its tip, the two rows mirrored: they turn their faces to the room
@@ -584,13 +596,16 @@ def spray(g, x, y, z, seed, stems=10, L=.250, spread=.215):
             shoot(P[k], Vector((math.cos(b), math.sin(b), r.uniform(.5, 1.3))), r.uniform(.035, .078), .0015, .0009, .014, .18)
 
 
-def radio(g, m):
+def radio(g, m, variant=0):
     """Walnut valve set, front -Y: rolled case, brass bezel, speaker cloth behind three slim brass bars, a lit tuning scale with
-    its needle, two ribbed Bakelite knobs and a push-button between them."""
+    its needle, two ribbed Bakelite knobs and a push-button between them.
+    `variant` 1: the same case from another maker. Upright walnut louvres over the cloth in a brass frame, and beside them, off centre, a lit oval dial over two knobs."""
     w, br, bk = M("rosewood_red"), M("brass"), M("trim_black")
     g.box((0, .006, .112), (.420, .172, .208), w, m, bev=.034)
     g.box((0, 0, .006), (.36, .14, .012), bk, m)
     g.box((0, -.0795, .114), (.372, .008, .164), w, m, bev=.004)
+    if variant:
+        return radio_louvred(g, m)
     g.box((0, -.0865, .134), (.340, .006, .106), M("radio_cloth"), m, bev=.002)
     for x in (-.1725, .1725):
         g.box((x, -.0870, .134), (.0060, .008, .112), br, m, bev=.001)
@@ -615,6 +630,39 @@ def radio(g, m):
         g.lathe([(.0245, 0), (.0245, .003), (.0215, .005)], br, 32, k)
         g.grid([[((q + (.0008 * math.cos(24 * a) if n in (1, 2) else 0)) * math.cos(a), (q + (.0008 * math.cos(24 * a) if n in (1, 2) else 0)) * math.sin(a), h) for n, (q, h) in enumerate(((.0205, .004), (.0200, .008), (.0185, .020), (.0165, .0225), (.0001, .0230)))] for a in np.linspace(0, 2 * math.pi, 97)], bk, M=k)
         g.box((0, .010, .0232), (.0018, .012, .0010), M("food_white"), k)
+
+
+def radio_louvred(g, m):
+    """The front of the second wireless, on the board of radio(): nothing stands further out than the knobs of the first."""
+    w, br, bk, cream, cut = M("rosewood_red"), M("brass"), M("trim_black"), M("dial"), g.boards
+    x0, x1, z0, z1 = -.171, .060, .048, .183                  # the grille: two thirds of the front
+    xm, zm, n = (x0 + x1) / 2, (z0 + z1) / 2, 13
+    g.box((xm, -.0850, zm), (x1 - x0, .004, z1 - z0), M("radio_cloth"), m, bev=.001)
+    for i in range(n):                                        # louvres: rounded ribs, the cloth between them
+        x = x0 + (x1 - x0) * (i + .5) / n
+        g.grid([[(x + .0046 * math.sin(a), -.0868 - .0066 * math.cos(a), z) for z in (z0, z1)] for a in np.linspace(-math.pi / 2, math.pi / 2, 9)], w, M=m)
+    g.boards = cut + 2                                        # as many boards as the two uprights of the first: what is built after it, the frame of the landscape above all, keeps the grain it has
+    r = .010                                                  # its frame is one length of brass wire, bent round the corners
+    g.tube([(x + r * math.cos(a), -.0880, z + r * math.sin(a)) for x, z, q in ((x1 - r, z1 - r, 0), (x0 + r, z1 - r, 1), (x0 + r, z0 + r, 2), (x1 - r, z0 + r, 3)) for a in np.linspace(q, q + 1, 7) * math.pi / 2], .0040, br, 10, closed=True, M=m)
+    cx, cz, rx, rz = .1200, .1420, .0455, .0340               # the dial: a lying oval
+    at = lambda a, k, y: (cx + rx * k * math.cos(math.radians(a)), y, cz + rz * k * math.sin(math.radians(a)))
+    ring = np.linspace(0, 360, 65)
+    g.grid([[at(a, k, -.0845 - .0022 * (1 - k * k)) for a in ring] for k in (.001, .35, .7, .9, 1.0)], cream, M=m)
+    g.tube([at(a, 1.0, -.0862) for a in ring[:-1]], .0036, br, 10, closed=True, M=m)
+    for k in (.80, .52):                                      # two wavebands over the top of it, short strokes on the outer one
+        g.tube([at(a, k, -.0866 + .0016 * k * k) for a in np.linspace(-14, 194, 40)], .0006, bk, 5, M=m)
+    for i in range(27):
+        a = -14 + 8 * i
+        g.tube([at(a, .80, -.0857), at(a, .66 if i % 4 == 1 else .73, -.0860)], .0007 if i % 4 == 1 else .0005, bk, 5, M=m)
+    foot = (cx, -.0874, cz - rz * .46)
+    g.tube([foot, at(57, .80, -.0872)], .0010, M("taxi_red"), 6, M=m)
+    g.lathe([(.0068, 0), (.0066, .0024), (.0046, .0038), (.0001, .0042)], br, 24, m @ T(foot[0], -.0858, foot[2]) @ Rx(90))
+    for x in (.0955, .1445):                                  # tuning and volume, brass in the middle of black
+        k = m @ T(x, -.083, .0725) @ Rx(90)
+        g.lathe([(.0200, 0), (.0200, .003), (.0175, .005)], br, 32, k)
+        g.lathe([(.0166, .004), (.0162, .010), (.0150, .0165), (.0130, .0185), (.0086, .0190)], bk, 32, k)
+        g.lathe([(.0088, .0186), (.0084, .0198), (.0060, .0206), (.0001, .0209)], br, 24, k)
+        g.box((0, .0115, .0190), (.0016, .0045, .0010), M("food_white"), k)
 
 
 def armchair(g, m):
@@ -1606,7 +1654,7 @@ def rear_room(coll):
     g = geo()                                                 # radio cabinet and landscape left of the arch
     cabinet(g, T(1.58, 3.87, 0) @ Rz(180), .80, .36, .78, [(1.0, "cc")], legs=.16)
     runner(g, T(1.58, 4.065, .781) @ Rz(180), .70, .36, .095)
-    ginger_jar(g, 1.82, 3.86, .784, .30); radio(g, T(1.43, 3.87, .784) @ Rz(180))
+    ginger_jar(g, 1.82, 3.86, .784, .30); radio(g, T(1.43, 3.87, .784) @ Rz(180), variant=1)
     scroll(g, frame(Vector((1.58, ry0 + .004, 1.60)), Vector((-1, 0, 0)), Vector((0, -1, 0)), Vector((0, 0, 1))), .62, .46, "landscape", hung=False)
     m = T(1.46, 5.56, -.035) @ Rz(222)                             # cane chair with a floral cushion
     prop("chinese_armchair", "INT_yoke_chair", coll, HM @ FL @ T(1.46, 5.56, 0) @ Rz(222), h=1.13)      # Ming yoke-back armchair, scanned; the floral cushion is his

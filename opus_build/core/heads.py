@@ -156,14 +156,21 @@ def normals(v, f):
 
 
 # what lies under the skin and the base mesh only hints at: (x, y, z) of its middle on the left half of the head, its half size along x, y and z, how proud it stands (m, negative: a hollow)
-BONES = (((.046, .056, .088), (.018, .016, .010), .0022),      # cheekbone
+BONES = (((.046, .056, .088), (.018, .016, .010), .0027),      # cheekbone
          ((.044, .047, .056), (.016, .014, .015), -.0030),      # the hollow under it
          ((-.004, .058, .040), (.016, .016, .013), .0026),      # the corner of the jaw
          ((.034, .044, .020), (.026, .016, .0075), .0016),      # the edge of it, on its way to the chin
          ((.024, .038, .002), (.026, .018, .0080), -.0042),     # and the soft hollow behind that edge
          ((.079, .0, .012), (.014, .013, .010), .0014),         # the chin
          ((.074, .029, .134), (.014, .018, .0060), .0014),      # the ridge the brow sits on
-         ((.052, .060, .138), (.018, .014, .017), -.0024))      # the temple
+         ((.052, .060, .138), (.018, .014, .017), -.0024),      # the temple
+         # and the flesh on them, or a cheek seen from behind the ear is one flat board from there to the chin
+         ((.018, .066, .095), (.022, .011, .0065), .0017),      # the arch that runs from the cheekbone back to the ear
+         ((.016, .061, .062), (.015, .014, .017), .0019),       # the muscle he chews with, over the corner of the jaw
+         ((.031, .056, .058), (.008, .014, .019), -.0016),      # its front edge
+         ((.067, .035, .083), (.013, .012, .011), .0016),       # the cheek proper, under the eye
+         ((.060, .037, .036), (.014, .012, .010), .0013),       # what hangs beside the mouth
+         ((.003, .070, .078), (.006, .010, .022), -.0013))      # and the crease before the ear
 CORDS = (((118, .052), (38, -.052), .17, .0034),                # sternomastoid, from behind the ear to the collar bone: bearing and height where it begins and ends, half its width (rad), how proud
          ((158, .050), (146, -.040), .20, .0022),               # the trapezius, one column either side of the nape
          ((180, .050), (180, -.006), .13, -.0026),              # and the furrow between the two
@@ -186,6 +193,16 @@ def sculpt(v, f, k=1.0):
             u = np.remainder(a - s * b + np.pi, 2 * np.pi) - np.pi
             d += h * low * on * np.exp(-(u / w) ** 2)
     return v + n * (k * d)[:, None]
+
+
+def stout(v, k):
+    """The same neck, `k` times as thick from under the jaw down, and with the slope of two shoulder muscles at its foot: the scans are of slight people, and a slight neck in the ring of a hood is a stalk."""
+    o = v[:, :2] - NECK; r, b = np.hypot(*o.T), np.abs(np.arctan2(o[:, 1], o[:, 0]))
+    ease = lambda t: np.clip(t, 0, 1) ** 2 * (3 - 2 * np.clip(t, 0, 1))
+    on = ease((.066 - v[:, 2]) / .040) * ease((.092 - r) / .020)      # nothing of the jaw
+    wing = .0075 * ease((.024 - v[:, 2]) / .046) * np.exp(-((b - 1.75) / .62) ** 2)
+    v = v.copy(); v[:, :2] = NECK + o * (1 + on * ((k - 1) + wing / np.maximum(r, 1e-6)))[:, None]
+    return v
 
 
 if __name__ == "__main__":

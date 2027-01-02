@@ -52,15 +52,16 @@ def cafe(coll, parts):
     aw = (4.12, Y - .03, 3.44, Y - 1.20)                      # weathered canvas on scissor irons, straight under the fascia
     awning(g, x0 - .55, x1 + .18, *aw, "tarp_red", 9, .13, .11, 1, .05)
     for x in (x0 - .5, (x0 + x1) / 2, x1 + .12):
-        g.tube([(x, Y, 3.30), (x, aw[3] + .02, aw[2] - .02)], .016, M("steel_dark"), 6); g.tube([(x, Y, 4.02), (x, aw[3] + .02, aw[2] - .02)], .014, M("steel_dark"), 6)
+        g.tube([(x, Y, 3.30), (x, aw[3] + .02, aw[2] - .02)], .016, M("steel_dark"), 6)
+        g.tube([(x, Y + (aw[3] + .02 - Y) * t, 3.93 + (aw[2] - .02 - 3.93) * t - .042 * math.sin(math.pi * t)) for t in np.linspace(0, 1, 13)], .014, M("steel_dark"), 6)      # forged to the belly of the wet canvas: a straight iron came up through it, 39 mm in the middle one
     g.cyl((x0 - .55, aw[3], aw[2] - .01), (x1 + .18, aw[3], aw[2] - .01), .02, M("steel_dark"), 8)
     # neon frame round the maroon fascia
     zc, yy = 2.94, Y - 1.17                                    # hung from the awning bar, as in a real cha chaan teng
     xm, k_ = -6.46, .76
     a, b = xm - 2.39 * k_, xm + 2.39 * k_
     g.tube([(a, yy - .05, zc - .555 * k_), (b, yy - .05, zc - .555 * k_), (b, yy - .05, zc + .555 * k_), (a, yy - .05, zc + .555 * k_)], .011, M("neon_gold"), 7, closed=True)
-    for x in (xm - 1.5, xm, xm + 1.5):                       # hanger straps to the awning bar
-        g.box((x, yy + .08, zc + .47), (.03, .02, .22), M("steel_dark"))
+    for x in (xm - 1.5, xm, xm + 1.5):                       # hanger straps, each turned forward under the canvas to the awning bar: their ends used to stand up through the cloth
+        g.box((x, yy + .08, zc + .4155), (.03, .02, .111), M("steel_dark")); g.box((x, (yy + .103 + aw[3]) / 2, zc + .465), (.03, yy + .077 - aw[3], .012), M("steel_dark"))
     for i in range(5):                                       # downlights under the fascia
         x = x0 + .5 + i * 1.0
         g.lathe([(.05, .05), (.055, 0), (.0001, .0)], M("bulb_far"), 12, T(x, Y - .55, 2.90))
@@ -538,6 +539,9 @@ def dragon(coll, parts):
     g.obj("DRAGON_interior", coll)
 
 
+BUILT_OUT = {"FAR_B": {(1, 2): 1.0, (3, 1): .90}, "FAR_C": {(3, 0): 1.05}}      # the households of the Shot 03 look-up that have built themselves out over the street: {(floor, bay): how far}. No cable of modules/canopy.py runs through their rooms
+
+
 def build(coll):
     parts = Parts()
     at = lambda x: T(x, Y, 0)
@@ -552,8 +556,8 @@ def build(coll):
         for q in range(6):
             g.cyl((x - .32 + .03 * q, Y + .4, top + h_ - .1 - q * .11), (x + .32 - .03 * q, Y + .4, top + h_ - .1 - q * .11), .006, M("steel_dark"), 5)
     g.obj("FAR_A2_roof", coll)
-    tenement("FAR_B", coll, parts, at(.35), 7.95, 9, M("render_b"), 2, 3.6, 3.05, .26, 1.92, True)
-    tenement("FAR_C", coll, parts, at(8.3), 7.6, 7, M("render_c"), 3, 3.6, 3.1, .24, 1.85, True)
+    tenement("FAR_B", coll, parts, at(.35), 7.95, 9, M("render_b"), 2, 3.6, 3.05, .26, 1.92, True, deep=BUILT_OUT["FAR_B"])
+    tenement("FAR_C", coll, parts, at(8.3), 7.6, 7, M("render_c"), 3, 3.6, 3.1, .24, 1.85, True, deep=BUILT_OUT["FAR_C"])
     r = random.Random(77)
     x, i = 15.9, 0
     names = ("store", "noodle", "phone", "jewel", "store", "noodle")

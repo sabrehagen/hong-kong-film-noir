@@ -162,6 +162,12 @@
   line-height: 1.25;
 }
 
+.lightbox footer a {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
 .lightbox footer button {
   flex-shrink: 0;
   min-width: 32px;
@@ -169,6 +175,14 @@
 }
 
 @media (max-width: 780px) {
+  .lightbox footer {
+    height: auto;
+    min-height: 64px;
+    padding-block: 8px;
+  }
+  .lightbox footer .original span {
+    display: none;
+  }
   .study-viewer {
     grid-template-columns: minmax(0, 1fr);
     gap: 20px;

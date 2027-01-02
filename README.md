@@ -2,17 +2,17 @@
 
 A 60-second first-person film of a rainy night in Mong Kok, built entirely from Python scripts and rendered in Blender Cycles. There is no camera footage, no AI video model, and nothing was edited by hand in the Blender interface.
 
-<img src="docs/rounds/opus-r27/f0540_dev.jpg" alt="A red taxi passes the glowing seafood sign on a rain-soaked street in Mong Kok." width="880">
+<img src="docs/rounds/opus-r28/f0540_dev.jpg" alt="A red taxi passes the glowing seafood sign on a rain-soaked street in Mong Kok." width="880">
 
-<sub>Frame 540 of 1,800 from the latest round (R27), looking out from the doorway of apartment 408.</sub>
+<sub>Frame 540 of 1,800 from the latest round (R28), looking out from the doorway of apartment 408.</sub>
 
 A private detective gets up from his armchair in an old Kowloon flat, walks down the hall and opens the door onto a wet neon street full of red taxis, hawker stalls and umbrellas. He looks down at his boots, up at the signs, and goes back inside. It is one unbroken shot through his eyes.
 
-The project tests how far AI models can improve a 3D scene together. One writes the code and three others judge the renders. Their findings become the brief for the next round. There have been 28 rounds so far, R0 to R27.
+The project tests how far AI models can improve a 3D scene together. One writes the code and three others judge the renders. Their findings become the brief for the next round. There have been 29 rounds so far, R0 to R28.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/scorecard_r27-dark.png">
-  <img src="docs/diagrams/scorecard_r27-light.png" alt="R27 scored 9.42 for visual realism and 9.68 for technical quality. All ten shots improved." width="840">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/scorecard_r28-dark.png">
+  <img src="docs/diagrams/scorecard_r28-light.png" alt="R28 scored 9.47 for visual realism and 9.72 for technical quality. All ten shots improved." width="840">
 </picture>
 
 **Jump to:** [Watch it](#watch-it) · [What it is](#what-it-is) · [How it got better](#how-it-got-better) · [How it works](#how-it-works) · [How a round is judged](#how-a-round-is-judged) · [Run it yourself](#run-it-yourself) · [Start your own project](#start-your-own-project) · [More detail](#more-detail)
@@ -58,17 +58,17 @@ Every round has to keep four things true. The original team contract is in [CONT
 
 ## How it got better
 
-We render each round from the same camera positions. Watch the view from the doorway change from R0 to R27.
+We render each round from the same camera positions. Watch the view from the doorway change from R0 to R28.
 
-<img src="docs/diagrams/evolution_01_doorway_reveal.gif" alt="Animation stepping through the doorway shot from round R0 to round R27" width="880">
+<img src="docs/diagrams/evolution_01_doorway_reveal.gif" alt="Animation stepping through the doorway shot from round R0 to round R28" width="880">
 
-Here’s how the street and hawker stalls changed from R0 to R27.
+Here’s how the street and hawker stalls changed from R0 to R28.
 
-<img src="docs/diagrams/evolution_05_street_corridor.gif" alt="Animation stepping through the street corridor and hawker stalls shot from round R0 to round R27" width="880">
+<img src="docs/diagrams/evolution_05_street_corridor.gif" alt="Animation stepping through the street corridor and hawker stalls shot from round R0 to round R28" width="880">
 
-| R27 · Six views of Mong Kok | R27 · Four views inside apartment 408 |
+| R28 · Six views of Mong Kok | R28 · Four views inside apartment 408 |
 | :---: | :---: |
-| <img src="docs/rounds/opus-r27/contact_sheet.jpg" alt="Opus-R27 exterior contact sheet showing six 1080p Mong Kok shots" width="430"> | <img src="docs/rounds/opus-r27/interior_contact_sheet.jpg" alt="Opus-R27 interior contact sheet showing four 1080p Apartment 408 shots" width="430"> |
+| <img src="docs/rounds/opus-r28/contact_sheet.jpg" alt="Opus-R28 exterior contact sheet showing six 1080p Mong Kok shots" width="430"> | <img src="docs/rounds/opus-r28/interior_contact_sheet.jpg" alt="Opus-R28 interior contact sheet showing four 1080p Apartment 408 shots" width="430"> |
 
 More animations, reference-against-build comparisons and 1:1 crops are in the [gallery](docs/GALLERY.md).
 
@@ -76,19 +76,19 @@ Every round is scored out of 10 on two things: how real the frames look, and how
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/scores-dark.svg">
-  <img src="docs/diagrams/scores-light.svg" alt="Scores dip when the judges get stricter at R4 and after R8, then reach 9.42 visual and 9.68 technical at R27." width="880">
+  <img src="docs/diagrams/scores-light.svg" alt="Scores dip when the judges get stricter at R4 and after R8, then reach 9.47 visual and 9.72 technical at R28." width="880">
 </picture>
 
 The dips in the chart came when the judging got stricter. From R4, the judges looked at each shot at full size. After R8, the same three model families [scored the same build again](#cheaper-judges-were-too-kind) at higher reasoning settings.
 
-| R27 judges | Visual | Technical | Blind A/B (wins–losses–ties) |
+| R28 judges | Visual | Technical | Blind A/B (wins–losses–ties) |
 | :--- | :---: | :---: | :---: |
-| GPT-6.3-Astra | 9.56 | 9.62 | 9–1–0 |
-| Claude Opus 5.6 | 9.06 | 9.52 | 9–0–1 |
-| Gemini Neon | 9.66 | 9.91 | 9–0–1 |
-| **Panel** | **9.42 (+0.038)** | **9.68** | **27–1–2** |
+| GPT-6.3-Astra | 9.60 | 9.66 | 5–3–2 |
+| Claude Opus 5.6 | 9.10 | 9.53 | 8–2–0 |
+| Gemini Neon | 9.71 | 9.96 | 6–3–1 |
+| **Panel** | **9.47 (+0.044)** | **9.72** | **19–8–3** |
 
-[Compare all ten shots with R26](docs/prs/pr_67_opus_r27.md) and see how each judge scored them.
+[Compare all ten shots with R27](docs/prs/pr_69_opus_r28.md) and see how each judge scored them.
 
 ## How it works
 

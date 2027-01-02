@@ -4,11 +4,11 @@
 Every GIF holds the exact same scene and camera angle steady while stepping chronologically
 through each hill-climbing round (0.70 s per frame, 1.4 s start / 2.8 s hold on the latest round):
 
-  1. docs/diagrams/evolution_01_doorway_reveal.gif   (Shot 01: Doorway Reveal, Opus-R0 -> R27)
-  2. docs/diagrams/evolution_03_overhead_canopy.gif  (Shot 03: Overhead Neon Canopy, Opus-R0 -> R27)
-  3. docs/diagrams/evolution_05_street_corridor.gif  (Shot 05: Street Corridor & Hawker Stalls, Opus-R0 -> R27)
-  4. docs/diagrams/evolution_02_pavement_boots.gif   (Shot 02: Pavement & Boots Look-Down, Opus-R0 -> R27)
-  5. docs/diagrams/evolution_i01_living_room.gif     (i01: Apartment #408 Living Room, Opus-R4 -> R27)
+  1. docs/diagrams/evolution_01_doorway_reveal.gif   (Shot 01: Doorway Reveal, Opus-R0 -> R28)
+  2. docs/diagrams/evolution_03_overhead_canopy.gif  (Shot 03: Overhead Neon Canopy, Opus-R0 -> R28)
+  3. docs/diagrams/evolution_05_street_corridor.gif  (Shot 05: Street Corridor & Hawker Stalls, Opus-R0 -> R28)
+  4. docs/diagrams/evolution_02_pavement_boots.gif   (Shot 02: Pavement & Boots Look-Down, Opus-R0 -> R28)
+  5. docs/diagrams/evolution_i01_living_room.gif     (i01: Apartment #408 Living Room, Opus-R4 -> R28)
 
 100% self-contained: reads directly from the archived contact sheets and native hero stills
 under docs/rounds/, using ffmpeg per-frame 256-color palettes to keep every GIF crisp and
@@ -66,7 +66,8 @@ OPUS_ROUNDS = [
     ("opus-r24", "Opus-R24", "Blender 5.3.1", "Neon fretwork · wet forecourt · steam · 101/101", "Aged-brass sconce · turned lamp · 101/101", "Blind 9.30 · Tech 9.62", "Int 9.26 · Tech 9.62", EMERALD),
     ("opus-r25", "Opus-R25", "Blender 5.3.1", "Soft sign shadow · smooth pillar · open alley · 101/101", "Worn chair arms · small lantern · 101/101", "Blind 9.35 · Tech 9.68", "Int 9.30 · Tech 9.68", EMERALD),
     ("opus-r26", "Opus-R26", "Blender 5.3.1", "Wet brick · stamped taxi roof · gilt coin · 101/101", "Real raindrops on glass · satin chair arms · 101/101", "Blind 9.39 · Tech 9.71", "Int 9.33 · Tech 9.71", EMERALD),
-    ("opus-r27", "Opus-R27 (Latest)", "Blender 5.3.1", "Darker wet road · red bat · crumbled kerb · 101/101", "Clear window · warm table · hallway sheen · 101/101", "Blind 9.42 · Tech 9.68", "Int 9.38 · Tech 9.68", EMERALD),
+    ("opus-r27", "Opus-R27", "Blender 5.3.1", "Darker wet road · red bat · crumbled kerb · 101/101", "Clear window · warm table · hallway sheen · 101/101", "Blind 9.42 · Tech 9.68", "Int 9.38 · Tech 9.68", EMERALD),
+    ("opus-r28", "Opus-R28 (Latest)", "Blender 5.3.1", "New boots · R22 sign lettering · even road · 101/101", "Whole window signs · louvred hall radio · 101/101", "Blind 9.47 · Tech 9.72", "Int 9.42 · Tech 9.72", EMERALD),
 ]
 
 

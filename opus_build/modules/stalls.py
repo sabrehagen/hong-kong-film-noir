@@ -316,26 +316,41 @@ def skewers(g, x, y, H, seed):
 
 
 def egg_waffle(g, m, nx, nz, seed, curl=.0):
-    """One sheet of egg waffle as it comes out of the irons: hollow bubbles in rows, near enough round and all but touching, joined by a crisp thin web, some burst or left behind, the edge torn. Local XZ, bubbles towards -Y, `curl` 1/m about Z."""
+    """One sheet of egg waffle as it comes out of the irons: hollow bubbles packed like a honeycomb, every row set into the gaps of the one before, blown up as the batter happened to run, so no two are as round or as high. A crisp thin web joins
+    them and the sheet ends where its last bubbles do, in scallops. Some have burst, some never filled. Lifted out hot it has bent: about Z by `curl` (1/m), and its upper half has flopped over a little. Local XZ, bubbles towards -Y."""
     r = np.random.default_rng(seed)
-    pc, sub = .0318, 11
-    cx, cz = (np.arange(nx) + .5) * pc, (np.arange(nz) + .5) * pc
-    rad = r.uniform(.0130, .0162, (nx, nz)); off = r.uniform(-.0016, .0016, (nx, nz, 2)); flat = r.random((nx, nz)) < .06
-    n, k = nx * sub + 1, nz * sub + 1
-    X, Z = np.meshgrid(np.linspace(0, nx * pc, n), np.linspace(0, nz * pc, k), indexing="ij")
-    H = .0010 + .0004 * np.sin(210 * X) * np.sin(190 * Z)
-    for i in range(nx):
-        for j in range(nz):
-            d = np.hypot(X - cx[i] - off[i, j, 0], Z - cz[j] - off[i, j, 1]) / rad[i, j]
-            H = np.maximum(H, (.28 if flat[i, j] else 1.0) * rad[i, j] * 1.32 * np.sqrt(np.clip(1 - d ** 2.4, 0, 1)))
-    keep = np.ones((n - 1, k - 1), bool)
-    xm, zm = (X[1:, 1:] + X[:-1, :-1]) / 2, (Z[1:, 1:] + Z[:-1, :-1]) / 2
-    e = np.minimum(np.minimum(xm, nx * pc - xm), np.minimum(zm, nz * pc - zm))      # torn round the edge, corners gone
-    keep &= e > .0055 + .0045 * np.sin(95 * xm + seed) * np.sin(83 * zm + 2 * seed)
-    keep &= ~((xm + zm < pc * r.uniform(1.0, 2.1)) | (nx * pc - xm + zm < pc * r.uniform(.6, 1.6)) | (xm + nz * pc - zm < pc * r.uniform(.5, 1.5)))
-    a = (X - nx * pc / 2) * curl
+    pc, sub = .0318, 13
+    W_, H_ = nx * pc, nz * pc
+    rows = int(H_ / (pc * .866) + .30); dz = (H_ - pc - .0052) / max(rows - 1, 1)
+    B = []
+    for j in range(rows):
+        for i in range(nx - j % 2):
+            if (j in (0, rows - 1)) and i in (0, nx - j % 2 - 1) and r.random() < .45:      # a corner stays in the iron
+                continue
+            B.append(((i + .5 + .5 * (j % 2)) * pc, pc / 2 + .0052 + j * dz))
+    B = np.array(B); p = r.uniform(0, 6.28, 4)
+    B = B + np.stack([.0021 * np.sin(31 * B[:, 1] + p[0]) + .0012 * np.sin(57 * B[:, 0] + p[1]), .0017 * np.sin(36 * B[:, 0] + p[2])], 1) + r.uniform(-.0011, .0011, B.shape)
+    n_ = len(B); rad = np.clip(r.normal(.0151, .0011, n_), .0122, .0172); puff = np.clip(r.normal(1.20, .17, n_), .78, 1.55)
+    flat, burst = r.random(n_) < .07, r.random(n_) < .06
+    lop, way, off = r.uniform(.0, .15, n_), r.uniform(0, math.pi, n_), r.uniform(-.28, .28, (n_, 2))      # longer one way than the other, and its crown to one side
+    n, k = nx * sub + 1, int(nz * sub) + 1
+    X, Z = np.meshgrid(np.linspace(0, W_, n), np.linspace(0, H_, k), indexing="ij")
+    H = .0011 + .0004 * np.sin(210 * X + p[3]) * np.sin(190 * Z) + .0003 * np.sin(430 * X + 260 * Z); on = np.zeros_like(X)
+    for (x0, z0), rr, h, fl, bu, l, a, (ox, oz) in zip(B, rad, puff, flat, burst, lop, way, off):
+        x, z = X - x0, Z - z0; u, v = (x * math.cos(a) + z * math.sin(a)) / (1 + l), (-x * math.sin(a) + z * math.cos(a)) / (1 - .6 * l)
+        d = np.hypot(u, v) / rr; on += np.exp(-(np.hypot(x, z) / (.62 * pc)) ** 2)
+        q = np.sqrt(np.clip(1 - d ** 2.5, 0, 1)) * (1 + .13 * (ox * x + oz * z) / rr) * (1 + .030 * np.sin(5 * np.arctan2(v, u) + 9 * d + 7 * l) * d)
+        if bu:
+            q = q * (1 - .72 * np.exp(-(np.hypot(u - .25 * rr, v) / (.50 * rr)) ** 4))
+        H = np.maximum(H, (.26 if fl else 1.0) * rr * h * q)
+    brim = .60 + .11 * np.sin(95 * X + seed) * np.sin(83 * Z + 2 * seed) + .05 * np.sin(260 * (X + Z) + p[1])      # round its edge the web has run a little way out, or torn
+    f = on - brim; keep = (f[1:, 1:] + f[:-1, :-1] + f[1:, :-1] + f[:-1, 1:] > 0) & (Z[:-1, :-1] > .0044)
+    at = np.pad(keep, 1).astype(int); at = at[1:, 1:] + at[:-1, :-1] + at[1:, :-1] + at[:-1, 1:]; fx, fz = np.gradient(f, pc / sub)
+    step = np.where((at > 0) & (at < 4) & (Z > .006), -f / np.maximum(fx ** 2 + fz ** 2, 1.0), 0); X, Z = X + np.clip(step * fx, -.0022, .0022), Z + np.clip(step * fz, -.0022, .0022)      # and what is left follows that line, not the grid
+    t = np.clip((Z / H_ - .42) / .58, 0, 1); flop = (-1 if seed % 2 else 1) * .0085 * min(1.0, curl) * t * t * (1 + .35 * np.sin(2 * math.pi * X / W_ + p[0])) + .0042 * min(1.0, curl) * np.abs(2 * X / W_ - 1) ** 3      # and its two long edges have turned up, away from the iron
+    a = (X - W_ / 2) * curl
     R = 1 / curl if curl else 0
-    place_ = lambda h: np.stack([(R + h) * np.sin(a), (R + h) * np.cos(a) - R, Z], -1) @ np.diag((1, -1, 1)) if curl else np.stack([X - nx * pc / 2, -h, Z], -1)
+    place_ = lambda h: np.stack([(R + h) * np.sin(a), (R + h) * np.cos(a) - R, Z], -1) @ np.diag((1, -1, 1)) + np.stack([0 * X, flop, 0 * X], -1) if curl else np.stack([X - W_ / 2, -h, Z], -1)
     g.grid(place_(H), M("waffle"), M=m, mask=keep); g.grid(place_(-H * .30), M("waffle"), M=m, mask=keep, flip=True)
 
 

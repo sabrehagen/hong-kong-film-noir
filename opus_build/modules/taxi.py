@@ -457,6 +457,7 @@ def slab(g, y0, y1, z0, z1, off, dep, mat, tail=False, n=None, edge=.006, mm=Non
 
 
 smooth_ = sm                                                  # `sm` is a number inside bumper()
+TUCK = .012, .70, .66                                         # the painted apron under the black of a bumper: how far it draws in round the corner (m), from where on (arc length from the middle of the car, outside the badges and the slots), and the share of its stand it loses along the flank. The black hangs over it there by two fingers and throws its shadow on it
 
 
 def bumper(g, tail):
@@ -511,11 +512,12 @@ def bumper(g, tail):
                 s_val = sg * ((S_END - d_arc) if tail else d_arc)
                 p, n = at(s_val if abs(s_val) > 1e-9 else 1e-9)
                 sm = t_side * t_side * (3.0 - 2.0 * t_side)
-                flank_scale = 1.0 - (.46 if is_top else .50) * sm
+                flank_scale = 1.0 - (.46 if is_top else TUCK[2]) * sm
+                tuck = 0.0 if is_top else TUCK[0] * smooth_((d_arc - TUCK[1]) / (s_corner - TUCK[1]))
                 open_ = (not is_top) and (not tail) and kind == "mid" and (abs(p[1]) < .345 or .47 < abs(p[1]) < .64)
                 o_skin = -side_in(p[0], z)
                 o_tuck = o_skin - (.014 if tk else .004)
-                o_raw = (slot.get(j, o) if open_ else o) - .004
+                o_raw = (slot.get(j, o) if open_ else o) - .004 - tuck
                 if o_raw <= o_tuck:
                     o_ = min(o_raw, o_tuck)
                 else:
@@ -819,12 +821,12 @@ def loft(g, rings, spans, M=None):
     g.add(R[0], [tuple(range(n))[::-s]], spans[0][2], None, False, M); g.add(R[-1], [tuple(range(n))[::s]], spans[-1][2], None, False, M)
 
 
-SHELL, BEZEL = "chrome_dull", "car_chrome"
+STALK, SHELL, BEZEL = "chrome_satin", "chrome_dull", "chrome_satin"      # all of it satin chrome: the stalk looks down at the dark kerb in Shot 04 and needs the paler of the two not to go black there
 
 
 def fender_mirror(g, skin, sg):
     """A mirror on the wing itself, a thumb's breadth outboard of the bonnet's shut line: a black rubber boot round the foot and no higher, a flat stalk leaning back and out of it, stout at the root and drawn in towards the neck, and a hood, wider than it is tall, round at the back
-    like a cup, with a bright rolled bezel round its mouth and a convex glass in it. Stalk and shell were chrome once and have gone dull in the rain; the bezel gets wiped with the glass."""
+    like a cup, with a rolled bezel round its mouth and a convex glass in it. Stalk, shell and bezel are brushed chrome, bright but no mirror: only the boot is black."""
     sh, bk = M(SHELL), M("trim_black")
     q, n = skin.ray_cast(Vector((1.70, sg * .7920, 2)), Vector((0, 0, -1)))[:2]
     n = n if n.z > 0 else -n
@@ -850,7 +852,7 @@ def fender_mirror(g, skin, sg):
         fx, fy = e1 * (1 - w) + ex * w, e2 * (1 - w) + ey * w
         rings.append(p0 + (top - p0) * u + oval(*(neck + (root - neck) * (1 - u) ** 1.3), 3.0) @ np.stack([fx, fy]))
     rings.append(rings[-1] + Y_ * .020)                       # and on up inside the shell
-    loft(g, rings, [(0, len(rings) - 1, sh)])
+    loft(g, rings, [(0, len(rings) - 1, M(STALK))])
     def rr(hw, hh, r):
         A = np.radians(np.linspace(0, 90, 11)); C = [(hw - r + r * math.cos(a), hh - r + r * math.sin(a)) for a in A]
         half = C + [(x, hh) for x in np.linspace(hw - r, r - hw, 8)[1:-1]] + [(-x, y) for x, y in C[::-1]] + [(-hw, y) for y in np.linspace(hh - r, 0, 4)[1:]]
@@ -916,6 +918,22 @@ def roof_box():
     return g.mesh("taxi_roof_box", 38)
 
 
+PULLS = -.115, -.985                                           # where the door pulls sit along the car
+PULL = .812, .092, .0325, .018                                # a door pull: height of its middle, half its length, half its height, radius of its corners (m)
+
+
+def pull_bezel(g, flank, xh, sg):
+    """The pressed bezel of a door pull: a slim bright frame with a round crown, flat on the door. `flank` finds the skin."""
+    zc, hx, hz, rc = PULL
+    lie = {u: abs(flank(xh + u, zc, sg)) for u in (-hx, 0.0, hx)}
+
+    def ring(d, o):
+        r = max(rc - d, .004)
+        P = [(sx * (hx - d - r) + r * math.cos(q + t), sz * (hz - d - r) + r * math.sin(q + t)) for sx, sz, q in ((1, 1, 0), (-1, 1, math.pi / 2), (-1, -1, math.pi), (1, -1, 3 * math.pi / 2)) for t in np.linspace(0, math.pi / 2, 7)]
+        return [(xh + u, sg * (float(ip(u, list(lie), list(lie.values()))) + o), zc + w) for u, w in P]
+    g.grid([ring(d, o) for d, o in ((0, -.0040), (.0003, .0058), (.0016, .0084), (.0034, .0090), (.0052, .0082), (.0064, .0058), (.0068, .0030))], M("chrome_satin"), closed_v=True, flip=sg > 0)
+
+
 def body():
     g = Geo()
     red, bk, ch = M("cab_red"), M("trim_black"), M("chrome")
@@ -954,11 +972,11 @@ def body():
                 x, z = ax + r_ * math.cos(math.radians(a)), WR + r_ * math.sin(math.radians(a))
                 P_.append((x, sg * (flank(x, z, sg) + .0004 + .0042 * (0, .72, 1, 1, .72, 0)[u] * math.sqrt(max(0, e))), z))
             g.grid(np.array(P_).reshape(13, 6, 3), bk, flip=sg < 0)
-    for xh in (-.115, -.985):                                 # chrome pull handles in dished pockets
+    for xh in PULLS:                                          # satin pulls, a finger under the crease of the door: a dark cup, and across the upper half of it a bar as thick as a finger that stands two proud. The lower half stays open for the hand
         for sg in (1, -1):
-            y = side_y(xh, .845)
-            g.box((xh, sg * (y - .001), .845), (.168, .010, .056), bk, bev=.004)
-            g.tube([(xh - .070, sg * (y + .006), .850), (xh - .058, sg * (y + .022), .852), (xh + .058, sg * (y + .022), .852), (xh + .070, sg * (y + .006), .850)], .0120, ch, 10)
+            y, z = side_y(xh, PULL[0]), PULL[0] + .0065
+            g.box((xh, sg * (y - .0010), PULL[0]), (2 * PULL[1] - .010, .010, 2 * PULL[2] - .010), M("throat"), bev=.004)
+            g.tube([(xh - .081, sg * (y + .003), z), (xh - .067, sg * (y + .0150), z), (xh + .067, sg * (y + .0150), z), (xh + .081, sg * (y + .003), z)], .0125, M("chrome_satin"), 10)
     for sg in (1, -1):                                        # boot lid gap on the shoulder, side repeaters
         lid = [(x, at(s_of_x(x))[0][1] - .118, 0) for x in np.linspace(-1.80, -2.10, 7)] + [(-2.18, .704, 0), (-2.25, .676, 0), (-2.30, .655, 0), (-2.345, .650, 0)]
         g.tube([down(x, sg * y, -.0014) for x, y, _ in rim_curve(lid)] + [aft(sg * .650, z, -.0014) for z in np.linspace(.955, .886, 7)], .0028, bk, 5)      # the boot shuts from the corner of the screen along the shoulder, over the edge and down to the lamps
@@ -1061,17 +1079,26 @@ def body():
         dec("taxi_door", -.700, .735, .33, .335)
         dec("taxi_fare", .310, .715, .460, .275)
     interior(g)
+    for sg in (1, -1):                                        # last of all, so that every face before them keeps its number, and with it every drop of rain over the bumpers its place (modules/vehicles.py bead_nodes)
+        for xh in PULLS:
+            pull_bezel(g, flank, xh, sg)
+        g.box((1.66, sg * (side_y(1.66, .745) + .0012), .745), (.068, .009, .036), bk, bev=.003)      # the rubber seat of the repeater
     door_glass_beads()
     return door_glass(soften(g.mesh("taxi_crown_body", 38)))
 
 
+B_POST = -.33                                                  # x of the post between the doors: what lies behind it shows nobody, and carries the rain it would
+
+
 def door_glass(me):
-    """Mark the upright panes of the doors and quarter lights (face attribute `door_glass`): the one glass on the car one looks through at the driver from the pavement."""
+    """Mark the upright panes of the doors and quarter lights (face attribute `door_glass`): the one glass on the car one looks through at the driver from the pavement. Those of them behind the driver are `rear_glass` besides."""
     n = len(me.polygons)
     mi, nr = np.empty(n, np.int32), np.empty(n * 3, np.float32)
     me.polygons.foreach_get("material_index", mi); me.polygons.foreach_get("normal", nr)
     pane = np.array([m.name == "car_glass" for m in me.materials])[mi] & (np.abs(nr.reshape(-1, 3)[:, 1]) > .70)
     me.attributes.new("door_glass", "FLOAT", "FACE").data.foreach_set("value", pane.astype(np.float32))
+    mid = np.empty(n * 3, np.float32); me.polygons.foreach_get("center", mid)
+    me.attributes.new("rear_glass", "FLOAT", "FACE").data.foreach_set("value", (pane & (mid.reshape(-1, 3)[:, 0] < B_POST)).astype(np.float32))
     return me
 
 

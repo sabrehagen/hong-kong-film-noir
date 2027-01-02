@@ -3514,6 +3514,10 @@ export const glossaryMessages = [
         text: "waveforms side by side, quantile curve with toe, middle and shoulder marked.",
         terms: { "Tone curve toe": "toe", "Tone curve shoulder": "shoulder" },
       },
+      {
+        text: "Add radial power spectrum, DISTS on matched patches, and autocorrelation for tiling.",
+        terms: { "Autocorrelation": "autocorrelation" },
+      },
     ],
   },
   {
@@ -3749,6 +3753,10 @@ export const glossaryMessages = [
       {
         text: "There is also a winding issue worth correcting. The angular-first, radial-second grid […] produces downward-facing canopy normals",
         terms: { "Winding order": "winding" },
+      },
+      {
+        text: "The existing distance field […] affects the underlying board, which the raised faces obscure.",
+        terms: { "Distance field": "distance field" },
       },
     ],
   },
@@ -4281,6 +4289,10 @@ export const glossaryMessages = [
         text: "Water at normal incidence has approximately 2.04% Fresnel reflectance. Even that small percentage produces an extremely bright reflection when the incident source has enormous radiance.",
         terms: { "Reflectance": "reflectance", "Angle of incidence": "normal incidence" },
       },
+      {
+        text: "Orthographically matched front, side and rear profiles.",
+        terms: { "Orthographic projection": "Orthographically" },
+      },
     ],
   },
   {
@@ -4541,6 +4553,10 @@ export const glossaryMessages = [
         text: "screen-space texel density […] for a background hydrant",
         terms: { "Texel density": "texel density" },
       },
+      {
+        text: "inside the shader on every ray-rain hit instead of culling rain instances in geometry",
+        terms: { "Culling": "culling" },
+      },
     ],
   },
   {
@@ -4584,6 +4600,10 @@ export const glossaryMessages = [
       {
         text: "layered ballistic-mesh toebox, stitched synthetic leather mudguard overlay, padded tongue with visible tongue seams",
         terms: { "Mudguard": "mudguard", "Synthetic leather": "synthetic leather" },
+      },
+      {
+        text: "Update the 6 hero beat keyframes precisely (keeping smooth C1 PCHIP transitions, natural head speed",
+        terms: { "PCHIP": "PCHIP" },
       },
     ],
   },
@@ -5132,6 +5152,10 @@ export const glossaryMessages = [
       {
         text: "solid dark timber cabinetry & coffee table with antique brass corner mounts and ring pulls.",
         terms: { "Antique brass": "antique brass" },
+      },
+      {
+        text: "warm pleated silk/parchment table lamp beside a potted parlor palm at the front wooden-blind window",
+        terms: { "Parlour palm": "parlor palm" },
       },
     ],
   },
@@ -5769,6 +5793,210 @@ export const glossaryMessages = [
       {
         text: "The coin now reads as struck brass.",
         terms: { "Coin striking": "struck brass" },
+      },
+    ],
+  },
+  {
+    source: "Scene reconstruction",
+    position: 1858,
+    date: "2026-12-26",
+    role: "brief",
+    excerpts: [
+      {
+        text: "Give the vintage radio real speaker grille slats & tuning dials",
+        terms: { "Speaker grille": "speaker grille", "Tuning dial": "tuning dials" },
+      },
+    ],
+  },
+  {
+    source: "Radio prop review",
+    position: 68,
+    date: "2026-12-25",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "by its name it is a transceiver, the wrong type for a domestic valve radio.",
+        terms: { "Valve radio": "valve radio" },
+      },
+    ],
+  },
+  {
+    source: "Upper street review",
+    position: 91,
+    date: "2026-12-28",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "A big split air conditioner with a fan grille should anchor the left foreground.",
+        terms: { "Split air conditioner": "split air conditioner" },
+      },
+    ],
+  },
+  {
+    source: "Taxi glass and paving",
+    position: 149,
+    date: "2027-01-02",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "A flush course of kerb stone, 200 mm wide in 900 mm lengths, now separates the two brick bonds",
+        terms: { "Paving band": null },
+      },
+    ],
+  },
+  {
+    source: "Character modelling review",
+    position: 47,
+    date: "2027-01-02",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "neck musculature (sternomastoid, trapezius, nape furrow), paired with feathered hairlines",
+        terms: { "Sternocleidomastoid": "sternomastoid", "Trapezius": "trapezius" },
+      },
+    ],
+  },
+  {
+    source: "Trail boot fitting",
+    position: 134,
+    date: "2027-01-02",
+    role: "user",
+    excerpts: [
+      {
+        text: "Make sure the trousers hang over the arch of the shoe so not too much of the shoe is exposed",
+        terms: { "Arch of the foot": "arch of the shoe" },
+      },
+    ],
+  },
+  {
+    source: "Wet boot study",
+    position: 0,
+    date: "2026-12-24",
+    role: "brief",
+    excerpts: [
+      {
+        text: "laces, metallic eyelets, stitched welt, sole lug bevels, scuffed leather grain",
+        terms: { "Shoe welt": "stitched welt" },
+      },
+    ],
+  },
+  {
+    source: "Taxi glass and paving",
+    position: 0,
+    date: "2027-01-02",
+    role: "brief",
+    excerpts: [
+      {
+        text: "Give the four door pull handles […] a crisp proud satin-chrome profile",
+        terms: { "Door pull": "door pull handles" },
+      },
+    ],
+  },
+  {
+    source: "Kitchenette turn",
+    position: 174,
+    date: "2027-01-02",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "while the turn was still running at 60°/s whipped angular velocity up […] slammed it dead to 0°/s by f352",
+        terms: { "Angular velocity": "angular velocity" },
+      },
+      {
+        text: "Peak heading angular accel […] -338.3 / +166.1°/s² […] -55.8 / +40.8°/s²",
+        terms: { "Angular acceleration": "angular accel" },
+      },
+      {
+        text: "a smooth bell curve with a ~60-frame ease-out gliding cleanly through MARKS[355] (5.9°/s at f355) into the hallway",
+        terms: { "Ease-out": "ease-out" },
+      },
+      {
+        text: "Peak heading angular jerk […] 3,653.4°/s³ […] 109.5°/s³",
+        terms: { "Jerk": "angular jerk" },
+      },
+    ],
+  },
+  {
+    source: "Detective snapshot",
+    position: 178,
+    date: "2027-01-02",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "35mm film-strip still study (with KS-1870 sprocket cutouts and optical rebate markings)",
+        terms: { "Film perforation": "sprocket cutouts" },
+      },
+    ],
+  },
+  {
+    source: "Detective snapshot",
+    position: 202,
+    date: "2027-01-02",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "sprocket perforations on 4.75 mm pitch […] with edge codes placed in the real 2.0 mm outer margins outside the sprockets",
+        terms: { "Edge code": "edge codes", "Perforation pitch": "4.75 mm pitch" },
+      },
+    ],
+  },
+  {
+    source: "Detective snapshot",
+    position: 188,
+    date: "2027-01-02",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "crisp machined camera-gate edge without jagged wobble",
+        terms: { "Film gate": "camera-gate" },
+      },
+    ],
+  },
+  {
+    source: "Brass house numbers",
+    position: 0,
+    date: "2026-12-23",
+    role: "brief",
+    excerpts: [
+      {
+        text: "brass 408 house numerals (Base Color (0.92, 0.72, 0.30), Metallic 0.95, Roughness 0.22)",
+        terms: { "Metalness": "Metallic" },
+      },
+    ],
+  },
+  {
+    source: "Narrator performance",
+    position: 145,
+    date: "2026-12-28",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "The same take, deeper: 2J lowered by another 1.5 semitones, to 75 Hz.",
+        terms: { "Semitone": "semitones" },
+      },
+    ],
+  },
+  {
+    source: "Mix level check",
+    position: 116,
+    date: "2026-12-29",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "True peak is −1.48 dBTP […] I'm giving the limiter 0.1 dB of margin.",
+        terms: { "Limiter": "limiter" },
+      },
+    ],
+  },
+  {
+    source: "Passing horn auditions",
+    position: 457,
+    date: "2027-01-02",
+    role: "assistant",
+    excerpts: [
+      {
+        text: "Classic Deep Dual-Tone Sedan (1964 Mercury, natural 325 + 413 Hz, un-pitch-shifted)",
+        terms: { "Dual-tone horn": "Dual-Tone" },
       },
     ],
   },

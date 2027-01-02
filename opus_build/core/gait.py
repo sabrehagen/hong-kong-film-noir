@@ -208,7 +208,9 @@ def plan():
     fr = np.arange(1, N + 1, dtype=float)
     x, y, z = (_through(fr, _pchip, W.CAM, i, s) for i, s in ((1, 5.0), (2, 5.0), (3, 4.0)))
     hd, pt, ro = _through(fr, _spline, W.HEADING, 1, 6.5, 3), _through(fr, _pchip, W.PITCH, 1, 5.0, 4), _through(fr, _pchip, W.ROLL, 1, 4.0, 5)
-    for f, r in W.MARKS.items():                              # he never stops for a still, but his eyes do: for a beat they rest on what is in front of them while the walk goes on
+    for f, r in W.MARKS.items():                              # he never stops for a still, but his eyes do: for a beat they rest on what is in front of them while the walk goes on (except f355, which glides uninterrupted out of the kitchenette turn into the hallway)
+        if f == 355:
+            continue
         w = _ramp(1 - np.maximum(np.abs(fr - f) - 2, 0) / W.GAZE)
         hd, pt = hd + w * (r[3] - hd), pt + w * (r[4] - pt)
     # pelvis/ankle line: under the eye, except that a bowing or leaning head travels while the body stays
@@ -265,7 +267,8 @@ def plan():
             i = int(np.argmax((out[i0:i1 + 1] >= q) if stairs[-1] > stairs[0] else (out[i0:i1 + 1] <= q)))
             no.append(max(1, round(raw[i])) if len(no) == 1 else no[-1] + 1); at.append(raw[i])
         left = raw[-1] - at[-1]
-        no.append(no[-1] + min((q for q in range(1, 40) if i1 < Q["sit"][0] or (no[-1] + q) % 2 == (last < 0)), key=lambda q: abs(q - left))); at.append(raw[-1])      # the left boot is the last to arrive at the chair: it is the first back up
+        need_left = i1 in (W.WAIT[0] - 1, Q["sit"][0] + 1)    # left boot arrives last at the door wait (so the step out begins on the right) and at the armchair (first back up on the stool)
+        no.append(no[-1] + min((q for q in range(1, 40) if not need_left or (no[-1] + q) % 2 == (last < 0)), key=lambda q: abs(q - left))); at.append(raw[-1])
         ph = np.interp(raw, at, no) + np.arange(len(raw)) * 1e-9
         n_ = no[-1]
         when = lambda q: i0 + float(np.interp(q, ph, np.arange(len(ph))))
@@ -340,7 +343,7 @@ def plan():
     ahead = _smooth(ahead * gate, 2.5) * (1 - near)
     bob, dip = _smooth(bob * gate, 2.8), _smooth(dip * gate, 3.2)
     sway, roll, sweep = (_smooth(v * gate, 3.4) for v in (sway, roll, sweep))
-    x, y, z, hd, pt = (np.interp(fr + ahead, fr, v) for v in (x, y, z, hd, pt))
+    x, y, z, pt = (np.interp(fr + ahead, fr, v) for v in (x, y, z, pt))      # strides surge the body along the path, while head yaw turns smoothly without heel-strike lurches
     bx, by = under(x, y, hd)
     bow = _ramp((1.62 - z) / .157) * ((fr >= a) & (fr <= b))      # who bends over his own feet puts his seat back and stands on straight legs: the knees go behind the ankles and leave boots and hems in sight
     hip = np.stack([bx - np.cos(hs) * .26 * bow, by - np.sin(hs) * .26 * bow, z * (1 - kerb) + 1.62 * kerb - crouch + bob - .005 * bow], 1)

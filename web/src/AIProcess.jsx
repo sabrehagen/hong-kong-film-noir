@@ -98,7 +98,7 @@ export default function AIProcess({ archive, find, enlarge, read, explore, sign 
 
   return (
     <article className="ai-process">
-      <small>Production log · 23 Dec 2026 – 1 Jan 2027 · UTC</small>
+      <small>Production log · 23 Dec 2026 – 2 Jan 2027 · UTC</small>
       <h1>AI Process</h1>
       <div className="process-intro">
         <p>
@@ -323,7 +323,7 @@ export default function AIProcess({ archive, find, enlarge, read, explore, sign 
           ['Gold', gold[2], 'The target kept more crimson in the lettering.'],
           ['Hide a layer', archive.studies.ribbons.find((s) => s.full.endsWith('lane-clear.webp')), 'Round 27 trial. Asphalt hidden on the left, water hidden on the right.'],
           ['Street vote', frame(27, 4), 'All three voters preferred this street. The road beside the taxi came out too dark.'],
-          ['Four checks', archive.studies.balance.at(-1), 'Round 26, Round 27 and the reference from left to right. Compare the road in the first row with the paving in the second.'],
+          ['Four checks', archive.studies.balance.find((s) => s.full === 'r27-wet_ground.webp'), 'Round 26, Round 27 and the reference from left to right. Compare the road in the first row with the paving in the second.'],
         ]}
         enlarge={enlarge}
       >
@@ -519,6 +519,76 @@ export default function AIProcess({ archive, find, enlarge, read, explore, sign 
         </button>
         <button className="process-link" onClick={() => quest('roof')}>
           Compare the roof edges <ArrowUpRight size={15} />
+        </button>
+      </Exchange>
+      <Exchange
+        number={15}
+        when="2 Jan · 04:06–05:28"
+        title="What makes a boot look small?"
+        quote="The shoes are too small still and look too rounded not like actual shoes"
+        views={[
+          ['Round 27', frame(27, 1), 'The highlight curves across a broad toe.'],
+          ['Six fittings', archive.studies.trail.find((s) => s.full.endsWith('last-six.webp')), 'From left, Round 27, three sizes, the middle size with lower hems and the reference.'],
+          ['Round 28', frame(28, 1), 'Look at the amount of lacing that shows on the right foot.'],
+        ]}
+        enlarge={enlarge}
+      >
+        <p>
+          A longer sole helped. The trouble was how much of it you could see. During
+          the fitting the filmmaker asked for the fabric to fall across the arch.
+          The modeller kept the middle size and brought the right hem forward over
+          100 pixels of shoe. The ankle stayed hidden and the toe still looked longer.
+        </p>
+        <button className="process-link" onClick={() => quest('trail')}>
+          Compare the fittings <ArrowUpRight size={15} />
+        </button>
+      </Exchange>
+      <Exchange
+        number={16}
+        when="2 Jan · 05:58"
+        title="One note, two different results"
+        quote="The wing mirror stalks and backs on the car should be chromed and not too shiny, only the base where it meets the car should be black. The Chinese characters on the seafood sign were positioned better in round 22."
+        views={[
+          ['Four versions', archive.studies.lettering.at(-1), 'Left to right, Round 22, Round 27, Round 28 and the reference. Look above and below the green line.'],
+          ['Six finishes', archive.studies.mirrors.find((s) => s.full.endsWith('stem-six.webp')), 'Round 27, six trials and the reference. The team chose the second from the right.'],
+          ['Doorway', frame(28, 9), 'The new mirror sits just below the windscreen.'],
+        ]}
+        enlarge={enlarge}
+      >
+        <p>
+          The lettering matched Round 22 in both views. The mirror test measured how
+          much of the stalk went black. Almost none did. But two voters looking at
+          the car saw pale grey plastic. The doorway lost by two votes to one.
+          The finish went back for another pass.
+        </p>
+        <button className="process-link" onClick={() => quest('lettering')}>
+          Check the letter height <ArrowUpRight size={15} />
+        </button>
+        <button className="process-link" onClick={() => quest('mirrors')}>
+          Compare the finishes <ArrowUpRight size={15} />
+        </button>
+      </Exchange>
+      <Exchange
+        number={17}
+        when="2 Jan · 06:27"
+        title="A pause in the middle of a step"
+        quote="The motion of the movement as the pov rotates around the kitchenette is too sharp at the end, it kind of snaps"
+        views={[
+          ['Movement test', archive.studies.turn.find((s) => s.full.endsWith('glide-late.webp')), 'Old path above, revised path below. Follow the kettle from left to right.'],
+          ['Speed', archive.studies.turn.find((s) => s.full.endsWith('glide-curve.webp')), 'At top right the red line stops and rises again. The new green line slows gradually.'],
+          ['Worktop', archive.studies.turn.find((s) => s.full.endsWith('glide-bench.webp')), 'Round 27 left, Round 28 right. Look at the small flecks in the stone.'],
+        ]}
+        enlarge={enlarge}
+      >
+        <p>
+          Holding the gaze made a crisp still. It also made the turn stop and
+          restart. The revised camera passes through the same mark without stopping.
+          The kitchen passed its colour check, but the stone lost fine detail.
+          All three judges pointed to walking blur. Astra cautioned that it might
+          explain only part of the loss. The comparison failed and has no waiver.
+        </p>
+        <button className="process-link" onClick={() => quest('turn')}>
+          Follow the turn <ArrowUpRight size={15} />
         </button>
       </Exchange>
       <StarterBrief heading={brief} />
