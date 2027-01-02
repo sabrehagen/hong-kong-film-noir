@@ -189,7 +189,12 @@ export default function Timeline({ active, onChange, find, read, compare, enlarg
                 <button
                   className="round-still"
                   aria-label={'Enlarge ' + image.title}
-                  onClick={() => enlarge(images, index)}
+                  onClick={() => {
+                    // Focusing a still near the bottom can scroll the previous
+                    // round under the chart. Keep the opened round selected.
+                    jump(r)
+                    enlarge(images, index)
+                  }}
                 >
                   <img
                     loading={r === active ? 'eager' : 'lazy'}

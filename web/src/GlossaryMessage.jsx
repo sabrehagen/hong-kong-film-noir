@@ -123,6 +123,26 @@ const round27Notes = {
   'Warning dome': 'modules/ground.py#L71-L86',
   'Wood pore': 'core/mats.py#L2463-L2504',
 }
+const round28Notes = {
+  'Parlour palm': 'modules/interior.py#L489-L495',
+  'Speaker grille': 'modules/interior.py#L635-L646',
+  'Tuning dial': 'modules/interior.py#L646-L662',
+  'Valve radio': 'modules/interior.py#L599-L613',
+  'Split air conditioner': 'core/kit.py#L692-L700',
+  'Paving band': 'modules/ground.py#L305-L323',
+  'Sternocleidomastoid': 'core/heads.py#L174-L194',
+  'Trapezius': 'core/heads.py#L174-L204',
+  'Arch of the foot': 'modules/body.py#L60-L70',
+  'Shoe welt': 'modules/body.py#L60-L74',
+  'Door pull': 'modules/taxi.py#L973-L982',
+  'Angular velocity': 'core/gait.py#L209-L217',
+  'Angular acceleration': 'core/world.py#L448-L454',
+  'Ease-out': 'core/world.py#L448-L454',
+  'Jerk': 'core/gait.py#L342-L350',
+  'PCHIP': 'core/gait.py#L42-L52',
+  'Metalness': 'core/mats.py#L1378-L1383',
+  'Distance field': 'modules/body.py#L114-L132',
+}
 const build = 'https://github.com/sabrehagen/hong-kong-film-noir/blob/'
 const date = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' })
 
@@ -141,8 +161,9 @@ function Passage({ text, phrase }) {
 export default function GlossaryMessage({ term }) {
   const { message, excerpt, phrase } = sources.get(term)
   const others = message.excerpts.filter((item) => item !== excerpt)
-  const note = round27Notes[term] ?? round26Notes[term] ?? round25Notes[term] ?? round24Notes[term] ?? round23Notes[term] ?? round22Notes[term] ?? projectNotes[term]
-  const revision = round27Notes[term] ? '5ff5ee8'
+  const note = round28Notes[term] ?? round27Notes[term] ?? round26Notes[term] ?? round25Notes[term] ?? round24Notes[term] ?? round23Notes[term] ?? round22Notes[term] ?? projectNotes[term]
+  const revision = round28Notes[term] ? 'bf3eab4'
+    : round27Notes[term] ? '5ff5ee8'
     : round26Notes[term] ? 'c0b805d'
     : round25Notes[term] ? '4699b7b'
     : round24Notes[term] ? 'f8e6f61'

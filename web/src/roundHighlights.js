@@ -116,6 +116,10 @@ const highlights = {
     '2027-01-01T21:50+11:00', '2027-01-02T03:31:42+11:00',
     'The café sign used to leave a solid yellow patch beside the taxi. Breaking it into streaks brought back the wet shine but left the road too dark.', 'estimated',
   ],
+  28: [
+    '2027-01-02T12:22:29+11:00', '2027-01-02T20:58:30+11:00',
+    'The detective gained 46 mm of sole. Letting the trousers fall over the arch kept the longer boots from taking over the view.', 'estimated',
+  ],
 }
 
 const clock = new Intl.DateTimeFormat('en-GB', {
