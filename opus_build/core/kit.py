@@ -11,8 +11,8 @@ from .mats import M
 from .signs_data import ART_K                                # artwork quad inside its tray
 
 _signs = None
-FLOAT = {"seafood": (.046, .099)}                             # signs whose letters float: (back, face) over the enamel, in metres of the sign. The hero hangs at .87: 40 mm of air, then 46 of acrylic. A sixth less than in R22, and so is the throw of the shadow under them: 74 mm on the board, not 89
-SINK = {"seafood": .030}                                      # how much lower the red glass of a sign hangs than the artwork behind it was drawn: seen from the kerb, letters that float climb towards the top border. The painting, the English line and the border stay where they are (sealed: fidelity/lock_pins.json)
+FLOAT = {"seafood": (.056, .119)}                             # signs whose letters float: (back, face) over the enamel, in metres of the sign. The hero hangs at .87: 45 mm of air, then 55 of acrylic, as in R22, where the owner wants them: from the kerb the standoff is part of where the letters are seen to hang
+SINK = {}                                                     # {sign: metres} its red glass hangs lower than the artwork behind it was drawn. The hero's hung .030 low from R24 to R27 and crowded the English line: it is back where R22 had it. core/mats.py FLOATS must say the same (face, sink). The painting, the English line and the border never move (sealed: fidelity/lock_pins.json)
 
 
 def spec(name):
@@ -527,10 +527,15 @@ WASH = (("towel", "work"), (), ("slacks", "rag", "check"), ("sheet",), ("vest", 
 POTS = (3, 5, 2, 4, 1, 2, 3)
 
 
-def cage(w, h, d=.55, v=0):
-    """Illegal-structure window cage and what its household keeps in it. `v`: one of CAGE_KINDS. Everything stands on the floor of the cage or hangs from the pole under its roof, inside the bars."""
+CAGE_D = .55                                                  # how far an ordinary one stands out from the wall
+
+
+def cage(w, h, d=CAGE_D, v=0):
+    """Illegal-structure window cage and what its household keeps in it. `v`: one of CAGE_KINDS. Everything stands on the floor of the cage or hangs from the pole under its roof, inside the bars.
+    One deeper than the ordinary is a room won from the street: boards on its floor, a tin roof, longer stays, and a second pole of washing out in front."""
     g = Geo()
     m = M("steel_dark")
+    far = d > CAGE_D
     for i in range(int(w / .13) + 1):
         x = w * i / int(w / .13)
         g.cyl((x, -d, 0), (x, -d, h), .0075, m, 4, smooth=False); g.cyl((x, -d, h), (x, 0, h), .0075, m, 4, smooth=False)
@@ -541,7 +546,27 @@ def cage(w, h, d=.55, v=0):
     for z in (0, h * .5, h):
         g.tube([(0, 0, z), (0, -d, z), (w, -d, z), (w, 0, z)], .016, m, 5, smooth=False)
     for x in (.05, w - .05):
-        g.cyl((x, -d + .03, 0), (x, 0, -.45), .015, m, 5, smooth=False)
+        g.cyl((x, -d + .03, 0), (x, 0, -.80 * d if far else -.45), .020 if far else .015, m, 5, smooth=False)
+    if far:
+        c = random.Random(int(d * 1000) + 31 * v)             # dice of its own: what every cage of this kind keeps stays where it is
+        for y in (-d * .36, -d * .70):                        # angle irons under the boards
+            g.box((w / 2, y, -.020), (w, .030, .026), M("steel_rust"))
+        y = -.06                                              # a hand off the wall, where the pipes go down
+        while y - .15 > -d + .02:                             # scaffold boards from cheek to cheek, one of them gone and none quite square
+            if abs(y + d * .52) > .075:
+                g.box((w / 2, y - .065, .0095), (w - .05 - c.uniform(0, .05), .130, .004), M("wood_dark"), T(w / 2, y, 0) @ Rz(c.uniform(-.35, .35)) @ T(-w / 2, -y, 0))
+            y -= .15
+        n, top = 72, h + .030                                  # corrugated iron on two battens, falling to the street
+        tin = [[(-.05 + (w + .10) * i / n, .0 - (d + .10) * t, top + .075 * (1 - t) + .011 * math.cos(i * math.pi / 2)) for t in (0, .5, 1)] for i in range(n + 1)]
+        g.grid(tin, M("steel_rust")); g.grid([[(x, y, z - .0015) for x, y, z in row] for row in tin], M("steel_rust"), flip=True)
+        for y in (-.04, -d * .55):
+            g.box((w / 2, y, h + .020 + .035 * (1 + y / d)), (w, .035, .035), m)
+        y, x = -d * .84, .10 + c.uniform(0, .10)               # the front pole
+        g.cyl((.03, y, h - .060), (w - .03, y, h - .060), .013, M("bamboo"), 7)
+        for q in c.sample(("vest", "towel", "check", "rag", "slacks"), 3):
+            if x + .42 > w - .05:
+                break
+            x += hung(g, q, x, y, h - .047, c) + c.choice((.06, .12, .18))
     r = random.Random(int(w * 100) + 7919 * v)
     x = r.uniform(.06, .24)                                   # boxes and buckets against the wall, side by side
     for q in r.sample(("cardboard", "crate_blue", "bin_grey", "bucket_red", "styrofoam", "stainless", "tarp_green"), r.choice((2, 3, 3, 4))):
@@ -596,19 +621,22 @@ class Parts:
     def win(self, w, h, kind, seed):
         return self.get(("w", w, h, kind, seed), window, w, h, kind, seed)
 
-    def cage(self, w, h, v=0):
-        return self.get(("c", w, h, v), lambda: cage(w, h, v=v))
+    def cage(self, w, h, v=0, d=CAGE_D):
+        return self.get(("c", w, h, v, d), lambda: cage(w, h, d, v))
 
 
-def leak(g, r, x, z, w, h, y=-.006, mat="leak_soot"):
-    """Hang a stain of width w and length h from (x, z) on a local XZ wall."""
-    u, v = r.randrange(40), r.randrange(40)
+def leak(g, r, x, z, w, h, y=-.006, mat="leak_soot", cell=None):
+    """Hang a stain of width w and length h from (x, z) on a local XZ wall. `cell`: which stain, if the dice for it have been thrown."""
+    u, v = cell or (r.randrange(40), r.randrange(40))
     e = 1e-3
     g.quad((x - w / 2, y, z - h), (x + w / 2, y, z - h), (x + w / 2, y, z), (x - w / 2, y, z), M(mat), ((u + e, v + e), (u + 1 - e, v + e), (u + 1 - e, v + 1 - e), (u + e, v + 1 - e)))
 
 
-def tenement(name, coll, parts, Mw, width, floors, mat, seed, z0=3.55, fh=3.05, lit=.28, bay=1.95, balcony=False, ground=None):
-    """Tong-lau elevation above a shopfront. Mw maps local XZ (outward -Y)."""
+SPLIT_TOP = .665                                              # the crown of a split unit over the origin of ac_split()
+
+
+def tenement(name, coll, parts, Mw, width, floors, mat, seed, z0=3.55, fh=3.05, lit=.28, bay=1.95, balcony=False, ground=None, deep={}):
+    """Tong-lau elevation above a shopfront. Mw maps local XZ (outward -Y). `deep`: {(floor, bay): how far its cage stands out}, for a few that do so further than CAGE_D; a bay the dice gave no cage gets none by it."""
     r = random.Random(seed)
     H = z0 + floors * fh + .8
     nb = max(1, int((width - .5) / bay))
@@ -657,17 +685,20 @@ def tenement(name, coll, parts, Mw, width, floors, mat, seed, z0=3.55, fh=3.05, 
         q = r.random()
         kind = "lit" if q < lit else ("dim" if q < lit + .22 else "dark")
         inst(parts.win(ww, wh, kind, r.randrange(4)), f"{name}_win", coll, Mw @ T(x, 0, z))
-        q = r.random()
+        q, split = r.random(), None
         if q < .46:
             xa = x + r.choice((.38, ww - .38))
             inst(parts.ac(False, va), f"{name}_ac", coll, Mw @ T(xa, -.02, z - .32) @ ac_shift(va))
             leak(st, r, xa, z - .30, r.uniform(.5, .8), r.uniform(.75, 1.15), -.009, "leak_rust" if r.random() < .5 else "leak_soot"); leak(st, r, xa + r.uniform(-.1, .1), z - .34, .9, r.uniform(.6, 1.1), -.011)
         elif q < .66:
-            xa = x + ww + .30 if b < nb - 1 else x + .4
-            inst(parts.ac(True, va), f"{name}_ac", coll, Mw @ T(xa, 0, z - .45))
-            leak(st, r, xa, z - .44, r.uniform(.45, .8), r.uniform(.8, 1.1), -.009, "leak_rust" if r.random() < .6 else "leak_soot")
-        if r.random() < (.56 if balcony else .30) and f > 0:
-            inst(parts.cage(ww + .3, 1.6, vc), f"{name}_cage", coll, Mw @ T(x - .15, 0, z - .1))
+            split = r.uniform(.45, .8), r.uniform(.8, 1.1), "leak_rust" if r.random() < .6 else "leak_soot", (r.randrange(40), r.randrange(40))
+        caged = r.random() < (.56 if balcony else .30) and f > 0
+        if split:                                             # where the household has a cage too, its unit hangs under the floor of it, between the stays: never up through the bars and the flower pots
+            xa, za = (x + ww / 2 + .05, z - .1 - .05 - SPLIT_TOP) if caged else (x + ww + .30 if b < nb - 1 else x + .4, z - .45)
+            inst(parts.ac(True, va), f"{name}_ac", coll, Mw @ T(xa, 0, za))
+            leak(st, r, xa, za + .01, *split[:2], -.009, *split[2:])
+        if caged:
+            inst(parts.cage(ww + .3, 1.6, vc, deep.get((f, b), CAGE_D)), f"{name}_cage", coll, Mw @ T(x - .15, 0, z - .1))
         for _ in range(2):                                    # and every sill
             leak(st, r, x + r.uniform(.1, ww - .1), z - .05, r.uniform(.2, .7), r.uniform(.5, 1.1), -.013 - .001 * _)
     g.obj(name + "_wall", coll, Mw)

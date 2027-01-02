@@ -439,6 +439,16 @@ def shades(a, b, sag):
     return False
 
 
+def rooms():
+    """The cages that stand out further than a cable is carried clear of the wall (modules/farside.py BUILT_OUT), as boxes: lowest corner, highest corner."""
+    from modules.farside import BUILT_OUT
+    for (x0, w, z0, fh, _, bay), out in zip(HOUSES["far"][3:5], BUILT_OUT.values()):
+        ww = min(1.45, bay - .42)
+        for (f, b), d in out.items():
+            x, z = x0 + (w - int((w - .5) / bay) * bay) / 2 + b * bay + (bay - ww) / 2, z0 + f * fh + .85
+            yield Vector((x - .25, W.WALL_F - d - .15, z - .18)), Vector((x + ww + .25, W.WALL_F, z + 1.65))
+
+
 def hook(side, p, posts=()):
     """What the end of a slack cable near p is made off to: (the point, where its own bar leaves the wall or None). The nearest post or bracket head within reach, or else a bar let into the masonry for it,
     long enough to hold the cable clear of the window cages and air conditioners."""
@@ -528,17 +538,23 @@ def build(coll):
     hang(coll, "pawn_corridor", bat_ring(.78, .60, "gold", "gold").mesh("pawn_corridor", 35), p, 180, YF, 1.0, .6, depth=.13, disc=.66)
     # low cantilever just past the Shot 05 camera: frames Shot 06, stays above Shot 05 and behind the Shot 01 pillar
     hang(coll, "pawn_shield", gourd(1.0, "neon_green").mesh("pawn_shield", 35), (3.00, 3.80, 4.18), 180, W.WALL_N, 1.0, 1.72, k=.37, slim=True)
-    # --- west end: what the living-room window looks out on
-    for n, px, py, x, k in (("clock05", 1560, 196, -9.6, .50), ("ice_n", 1385, 226, -9.6, .40)):      # one whole sign per pane
-        o = place(me(n, .24), "SIGN_west_" + n, coll, solve(92, px, py, 0, x), 0)
-        o.matrix_world = o.matrix_world @ S(k)
+    # --- west end: what the living-room window looks out on: a hawker's stall square to it, two small signs on posts behind it
     from modules.farside import awning
     g = Geo()
-    g.M = Rz(90)                                              # hawker canvas square to the window: local x = world y, local y = -world x
-    awning(g, -1.6, 3.7, 2.10, 10.9, 1.66, 9.2, "tarp_green", 13, .16, .07, 5, .03)
-    for i in range(6):
-        x = -1.2 + i * .88
-        g.cyl((x, 9.45, 1.72), (x, 9.45, 1.50), .004, M("cable"), 5); g.lathe([(.012, .03), (.026, .0), (.024, -.02), (.0001, -.045)], M("bulb"), 12, T(x, 9.45, 1.47) @ S(1.6))
+    g.M = Rz(90)                                              # local x = world y, local y = -world x
+    for n, px, py, x, k in (("clock05", 1487.3, 159.4, -10.95, .277), ("ice_n", 1350.2, 178.4, -11.60, .352)):      # one whole sign per pane: at f0078 the left one is clear from 1518 to 1626 px and the right one from 1674 to 1786, between the palm, the mullion and the jamb
+        p = solve(92, px, py, 0, x)
+        o = place(me(n, .24), "SIGN_west_" + n, coll, p, 0)
+        o.matrix_world = o.matrix_world @ S(k)
+        for e in (-.5, .5):
+            g.cyl((p[1] + e * k, .11 - x, 0), (p[1] + e * k, .11 - x, p[2] + .05), .013, M("steel_dark"), 6)
+    awning(g, -1.6, 3.7, 2.18, 10.9, 1.66, 9.2, "tarp_green", 13, .16, .07, 5, .03)
+    g.box((1.05, 11.02, .99), (5.2, .04, 1.98), M("wood_dark"))      # boarded at the back: under the canvas one sees its own lamplight, not the shops up the road
+    g.cyl((-1.5, 9.45, 1.645), (3.6, 9.45, 1.645), .012, M("alu"), 6)
+    for i in range(16):                                       # a lamp every 30 cm, so set out that two hang free in the right pane at f0078 (1702 and 1763 px) and one in the left, between the shade and the mullion
+        x = -1.225 + i * .30
+        g.cyl((x, 9.45, 1.64), (x, 9.45, 1.50), .004, M("cable"), 5); g.lathe([(.0001, .058), (.012, .057), (.013, .033), (.0001, .032)], M("trim_black"), 12, T(x, 9.45, 1.465) @ S(1.4))
+        g.lathe([(.0105, .034), (.0125, .024), (.0180, .012), (.0235, .001), (.0260, -.010), (.0250, -.021), (.0195, -.031), (.0105, -.037), (.0001, -.039)], M("bulb_eave"), 20, T(x, 9.45, 1.465) @ S(1.4))
     for x in (-1.5, 3.6):
         g.cyl((x, 9.25, 0), (x, 9.25, 1.66), .018, M("alu"), 8)
     g.M = T()
@@ -598,14 +614,18 @@ def build(coll):
             e = Vector((dx, -run - .04, 0)).normalized()     # to its lower chord, a hand from the end
             posts.append((a.x + dx - e.y * .10 - e.x * .06, YF - run + e.x * .10 - e.y * .06, a.z - .10, a.z - .10))
 
+    built = list(rooms())
+
     def strung(side, a, b, sag, thick):
-        """A slack cable between the two supports nearest to a and b, unless it would slice across a sign or through the light that lies on the hero's."""
+        """A slack cable between the two supports nearest to a and b, unless it would slice across a sign, through the light that lies on the hero's or through a room somebody has built out over the street."""
         (p, pa), (q, qa) = hook(side, a, posts), hook(side, b, posts)
         L = (q - p).length
         if L < 1.0:
             return
         sag *= min(1.0, L / math.dist(a, b))
         if crosses(p, q, sag=sag) or shades(p, q, sag) or any(crosses(o, e) for o, e in ((pa, p), (qa, q)) if o):
+            return
+        if side == "far" and any(all(u <= v <= w for u, v, w in zip(lo, p + (q - p) * t - Vector((0, 0, sag * 4 * t * (1 - t))), hi)) for lo, hi in built for t in np.linspace(0, 1, 60)):
             return
         for o, e in ((pa, p), (qa, q)):
             if o:
