@@ -39,6 +39,16 @@ export function Modal({ close, label, children }) {
     </dialog>
   )
 }
+// The published edition lightens large sheets and links each to its source.
+function Original({ item }) {
+  if (!item.original) return null
+  const label = item.original.endsWith('.jpg') ? 'Original JPEG' : 'Lossless original'
+  return (
+    <a className="original" href={item.original} target="_blank" rel="noreferrer" aria-label={label}>
+      <span>{label}</span> <ArrowUpRight size={16} />
+    </a>
+  )
+}
 export function Gallery({ items, title, enlarge, enlarged, start = 0, onSelect }) {
   const [index, set] = useState(start)
   const [native, zoom] = useState(false)
@@ -75,6 +85,7 @@ export function Gallery({ items, title, enlarge, enlarged, start = 0, onSelect }
           <button aria-label="Toggle original size" onClick={() => zoom(!native)}>
             {native ? <ZoomOut /> : <ZoomIn />}
           </button>
+          <Original item={items[index]} />
         </footer>
       </div>
     )
@@ -142,11 +153,7 @@ function StudyViewer({ items, enlarge }) {
         <a href={media(item.full)} target="_blank" rel="noreferrer">
           {item.recording ? 'Open waveform' : 'Open full size'} <ArrowUpRight size={16} />
         </a>
-        {item.original && (
-          <a href={item.original} target="_blank" rel="noreferrer">
-            {item.full.endsWith('.jpg') ? 'Original JPEG' : 'Lossless original'} <ArrowUpRight size={16} />
-          </a>
-        )}
+        <Original item={item} />
       </figcaption>
     </figure>
   )

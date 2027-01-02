@@ -76,10 +76,21 @@ const spotlights = {
       ['r27_apartment_408', 'Window, tabletop, screen, hall floor, door and glass', 648, [503, 238, 423, 413, 480, 427]],
     ],
   },
+  28: {
+    order: 'Round 27, Round 28, Reference',
+    top: 144, gap: 32,
+    plates: [
+      ['r28_trail_boots', 'Trail boots and trouser cuffs', 648, [480, 576, 576]],
+      ['r28_mirrors_seafood', 'Wing mirrors and restaurant lettering', 484, [233, 287, 228, 236],
+        'Round 22, Round 27, Round 28, Reference', 4],
+      ['r28_wet_ground', 'Road, footway and doorway paving', 648, [583, 260, 154, 162]],
+      ['r28_apartment_408', 'Window signs, palm, hall radio and door', 648, [555, 627, 321, 480]],
+    ],
+  },
 }
 
-async function joinSpotlight(src, target, width, heights, series) {
-  const columns = Array.from({ length: series.columns ?? 3 }, (_, col) => [16 + col * (width + 10), width])
+async function joinSpotlight(src, target, width, heights, series, count = series.columns ?? 3) {
+  const columns = Array.from({ length: count }, (_, col) => [16 + col * (width + 10), width])
   let y = series.top
   const rows = heights.map((height) => {
     const top = y
@@ -131,11 +142,11 @@ export async function readRound(r, source, photo) {
   }
   const series = spotlights[r]
   if (series) {
-    for (const [name, subject, width, heights, order = series.order] of series.plates) {
+    for (const [name, subject, width, heights, order = series.order, columns] of series.plates) {
       const src = source('spotlight_' + name + '.jpg')
       const title = subject + ' · ' + order + ' from left to right'
       const id = 'r' + r + '-' + name.replace(/^r\d+_/, '')
-      const image = await photo(src, id, (target) => joinSpotlight(src, target, width, heights, series), '.webp')
+      const image = await photo(src, id, (target) => joinSpotlight(src, target, width, heights, series, columns), '.webp')
       row.extras.push({ title, ...image })
     }
   }

@@ -8,11 +8,25 @@ import { glossaryMessages } from '../src/glossaryMessages.js'
 import { entries } from '../src/glossaryIndex.js'
 import { pathsFor, relatedTerms, subjects } from '../src/taxonomy.js'
 import { connections } from '../src/taxonomyData.js'
+import { reviewPair } from '../review-pairs.mjs'
 
 const latest = chapters.findLast((c) => c.visual != null && c.technical != null)
 const roundLabel = 'Round ' + pad(latest.r)
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 const choose = (page, name) => button(page, name).click()
+const pages = process.env.ARCHIVE_PAGES === '1'
+const originalLabel = (image) => (image.original.endsWith('.jpg') ? 'Original JPEG' : 'Lossless original')
+// Pages publishes lighter joins. WebP halves the colour resolution, which shows
+// up in saturated neon, so compare the luminance that carries the detail. Other
+// editions keep every pixel.
+function expectPanel(seen, panel, id, channels = 3) {
+  if (!pages) return expect(seen.equals(panel), id).toBe(true)
+  expect(seen.length, id).toBe(panel.length)
+  let error = 0
+  for (let i = 0; i < panel.length; i += channels)
+    error += (0.299 * (seen[i] - panel[i]) + 0.587 * (seen[i + 1] - panel[i + 1]) + 0.114 * (seen[i + 2] - panel[i + 2])) ** 2
+  expect(10 * Math.log10((255 ** 2 * panel.length) / channels / error), id + ' luminance PSNR').toBeGreaterThan(32)
+}
 
 test('ten references open on the correct shot and first available round', async ({ page }) => {
   await page.goto('/')
@@ -177,7 +191,7 @@ test('the route, shoe overlays and review decisions can be inspected at full siz
   await expect(page.locator('.study-image')).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
 })
-test('review pairs keep every pixel on both sides of the join', async () => {
+test('review pairs keep every pixel on both sides of the join', async ({}, testInfo) => {
   for (const [id, source, stacked] of [['crowd', 'alley.png', false], ['road', 'forecourt.webp', true]]) {
     const original = 'web/studies/' + source
     const name = 'web/dist/media/study-' + id + '-' + source.split('.')[0] + '-joined'
@@ -191,9 +205,11 @@ test('review pairs keep every pixel on both sides of the join', async () => {
         width: w, height: h,
         left: stacked ? 0 : side * (w + gap), top: stacked ? side * (h + gap) : 0,
       }).ensureAlpha().raw().toBuffer()
-      expect((await panel(full, 0)).equals(await panel(original, 8))).toBe(true)
+      expectPanel(await panel(full, 0), await panel(original, 8), id, 4)
     }
-    const thumb = await sharp(full).resize(460).webp({ quality: 83 }).toBuffer()
+    // Thumbnails come from the exact join in every edition.
+    const exact = await (await reviewPair(original))(testInfo.outputPath(source)).then(() => testInfo.outputPath(source))
+    const thumb = await sharp(exact).resize(460).webp({ quality: 83 }).toBuffer()
     expect(thumb.equals(readFileSync(name + '-sm.webp'))).toBe(true)
   }
 })
@@ -214,7 +230,6 @@ test('all archive links resolve to files and the ten shots stay aligned', async 
   if (data.audio.length) {
     expect(data.audio.filter((track) => track.approved).map((track) => track.title)).toEqual(['stern2 close'])
   }
-  const pages = process.env.ARCHIVE_PAGES === '1'
   if (pages) {
     const bytes = readdirSync('web/dist', { recursive: true })
       .reduce((size, file) => {
@@ -223,6 +238,25 @@ test('all archive links resolve to files and the ten shots stay aligned', async 
       }, 0)
     expect(bytes, 'GitHub Pages published site size').toBeLessThan(940_000_000)
   }
+  // Every lighter copy keeps its dimensions and links to its tracked source.
+  const images = [...data.rounds.flatMap((r) => [...r.shots, ...r.extras]), ...Object.values(data.studies).flat()]
+  const links = new Map(images.filter((i) => i.original).map((i) => [i.full, i.original]))
+  expect(links.size > 0).toBe(pages)
+  for (const [full, original] of links) {
+    const path = original.match(/^https:\/\/raw\.githubusercontent\.com\/sabrehagen\/hong-kong-film-noir\/[^/]+\/((?:docs\/rounds|web\/studies)\/.+)$/)?.[1]
+    expect(existsSync(path), original).toBe(true)
+    expect(full).not.toMatch(/^(r\d+-\d+(-tile)?\.jpg|ref-|scorecard|.*proof_seafood_rear)/)
+    const lighter = 'web/dist/media/' + full
+    const published = await sharp(lighter).metadata()
+    expect(published.format, full).toBe(full.endsWith('.jpg') ? 'jpeg' : 'webp')
+    // A join omits margins and gutters, so compare its panels in the join tests.
+    if (!full.includes('-joined.') && !path.includes('/spotlight_')) {
+      const source = await sharp(path).metadata()
+      expect([published.width, published.height], full).toEqual([source.width, source.height])
+      expect(statSync(lighter).size, full).toBeLessThan(statSync(path).size)
+    }
+  }
+  for (const item of images) expect(item.original, item.full).toBe(links.get(item.full))
   const seen = new Set()
   for (const [id, items] of Object.entries(data.studies)) {
     expect(items.length, id).toBeGreaterThan(0)
@@ -231,16 +265,6 @@ test('all archive links resolve to files and the ten shots stay aligned', async 
       expect(item.title && item.caption, id).toBeTruthy()
       expect(seen.has(item.full), item.full).toBe(false)
       seen.add(item.full)
-      if (item.original) {
-        expect(pages).toBe(true)
-        const path = new URL(item.original).pathname.split('/web/studies/')[1]
-        expect(item.full).toBe('study-' + id + '-' + path)
-        const original = await sharp('web/studies/' + path).metadata()
-        const published = await sharp('web/dist/media/' + item.full).metadata()
-        expect(published.format).toBe(original.format)
-        expect(published.size ?? statSync('web/dist/media/' + item.full).size).toBeLessThan(statSync('web/studies/' + path).size)
-        expect([published.width, published.height]).toEqual([original.width, original.height])
-      }
       if (item.recording && data.audio.length)
         expect(data.audio.some(t => t.file === item.audio && t.title === item.recording)).toBeTruthy()
     }
@@ -838,7 +862,7 @@ for (const [roundNumber, plates, topOffset, rowGap, columns = 3] of [
           }).raw().toBuffer()
           const seen = await sharp(data, { raw: info })
             .extract({ left: col * width, top, width, height }).raw().toBuffer()
-          expect(seen.equals(panel), id).toBe(true)
+          expectPanel(seen, panel, id)
         }
         top += height
       }
@@ -906,6 +930,9 @@ for (const [roundNumber, plates, topOffset, rowGap, columns = 3] of [
     for (const item of comparisons) {
       await choose(page, item.title)
       await expect(page.locator('dialog img')).toHaveAttribute('src', './media/' + item.full)
+      const link = page.locator('dialog').getByRole('link', { name: 'Original JPEG' })
+      if (item.original) await expect(link).toHaveAttribute('href', item.original)
+      else await expect(link).toHaveCount(0)
       await page.locator('dialog img').evaluate((image) => image.decode())
       await choose(page, 'Close')
     }
@@ -1102,7 +1129,7 @@ test('Round 24 studies show the trials, full-size originals and outstanding deci
       await expect(page.locator('figcaption p').first()).toHaveText(study.caption)
       await expect(page.getByRole('link', { name: 'Open full size' })).toHaveAttribute('href', './media/' + study.full)
       if (study.original)
-        await expect(page.getByRole('link', { name: study.full.endsWith('.jpg') ? 'Original JPEG' : 'Lossless original' })).toHaveAttribute('href', study.original)
+        await expect(page.getByRole('link', { name: originalLabel(study) })).toHaveAttribute('href', study.original)
       await page.locator('.study-image img').evaluate((image) => image.decode())
     }
     const last = studies[id].at(-1)
@@ -1199,7 +1226,7 @@ test('Round 25 keeps the blind vote, open notes and separate film studies with t
   }
   if (process.env.ARCHIVE_PAGES === '1') {
     const source = studies.snapshot.at(-1).original
-    expect(source).toMatch(/^https:\/\/github\.com\/sabrehagen\/hong-kong-film-noir\/blob\/(?:main|[a-f0-9]{40})\/web\/studies\/snap-print\.webp$/)
+    expect(source).toMatch(/^https:\/\/raw\.githubusercontent\.com\/sabrehagen\/hong-kong-film-noir\/(?:main|[a-f0-9]{40})\/web\/studies\/snap-print\.webp$/)
     await expect(page.getByRole('link', { name: 'Lossless original' })).toHaveAttribute('href', source)
   }
   expect(movies.every((m) => !/snapshot|haze/.test(m.file))).toBe(true)
@@ -1287,7 +1314,7 @@ test('Round 26 studies retain the alternatives, the chosen covers and the scored
       await expect(page.locator('figcaption p').first()).toHaveText(study.caption)
       await expect(page.getByRole('link', { name: 'Open full size' })).toHaveAttribute('href', './media/' + study.full)
       if (study.original)
-        await expect(page.getByRole('link', { name: study.full.endsWith('.jpg') ? 'Original JPEG' : 'Lossless original' })).toHaveAttribute('href', study.original)
+        await expect(page.getByRole('link', { name: originalLabel(study) })).toHaveAttribute('href', study.original)
       await page.locator('.study-image img').evaluate((img) => img.decode())
     }
     const last = studies[id].at(-1)
@@ -1418,7 +1445,7 @@ for (const width of [375, 1440]) {
         await expect(page.locator('figcaption p').first()).toHaveText(s.caption)
         await expect(page.getByRole('link', { name: 'Open full size' })).toHaveAttribute('href', './media/' + s.full)
         if (s.original)
-          await expect(page.getByRole('link', { name: 'Lossless original' })).toHaveAttribute('href', s.original)
+          await expect(page.getByRole('link', { name: originalLabel(s) })).toHaveAttribute('href', s.original)
         await page.locator('.study-image img').evaluate((image) => image.decode())
         expect(await page.evaluate(() => document.documentElement.scrollWidth), s.full).toBe(width)
       }

@@ -792,9 +792,30 @@ Do this for every completed hill climb, even when the scores stay the same. Reco
 
 Keep the published edition below [GitHub’s 1 GB Pages limit](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits). Both the [indexer](../web/pages.mjs) and the [size and image tests](../web/tests/archive.spec.js) enforce a lower budget of **940,000,000 bytes**. Count regular files recursively in `web/dist`, including the app and fonts. The deploy workflow runs the indexer before upload.
 
-The local and documentation builds use the original files. Pages only lightens standalone working pictures in `web/studies/`. A lossless VP8L WebP of at least 120,000 bytes gets a trial at quality 77 below 500,000 bytes and quality 70 from there up, with effort 5 and smart chroma subsampling. A JPEG of at least 250,000 bytes gets a MozJPEG trial at quality 82. Keep the trial only if smaller, with the same format, dimensions and filename. Ordinary 460-pixel thumbnails use quality 64 from the source. Keep the thumbnails for measured joins and the selected cover crops at quality 83 to match the local copies. Scored shots, reference images, proof views, diagrams, contact sheets and measured panel joins stay exact. The surface detail files in the published index are already JPEGs. The larger PNG masters remain in Git. The first inventory found no repeated bytes.
+The local and documentation builds use the original files. From Round 28, Pages publishes a lighter copy of four kinds of picture. Each keeps its filename, format and pixel dimensions, and is used only if it is smaller than the staged file.
 
-**Open full size** shows the published picture. **Lossless original** or **Original JPEG** opens the untouched file in the repository at the workflow revision (`main` in a manual build). Compare the wire diamonds, arm wear and thin rain trails at 1:1. Small changes in colour and grain are visible in the lighter copies. Use the original for a pixel measurement. Verify the links at the published revision after merge.
+| Picture | Published copy |
+| --- | --- |
+| Lossless working study in `web/studies/`, from 120,000 bytes | WebP at quality 77 below 500,000 bytes and 70 from there up, effort 5, smart chroma subsampling |
+| JPEG working study in `web/studies/`, from 250,000 bytes | MozJPEG at quality 82 |
+| Supporting round sheet: street and apartment contact sheets, surface details, optics, stride strip and colour test | MozJPEG at quality 88 |
+| Measured WebP join: round comparison plates and joined A/B pairs | WebP at quality 90, effort 5, smart chroma subsampling. Kept lossless if the copy measures under 33 dB PSNR against the join, as with large areas of saturated neon |
+
+Scored stills, reference images, the rear sign proof, diagrams, early concepts and PNG joins stay byte for byte. So does a supporting sheet that exists only in the release packs, because there is no tracked original to link. Ordinary 460-pixel thumbnails use quality 64. Thumbnails for joins and the selected cover crops use quality 83. Both come from the staged source, never from a lighter copy.
+
+**Every lighter copy has a link to its untouched source** at the workflow revision (`main` in a manual build), served from `raw.githubusercontent.com`. **Lossless original** or **Original JPEG** appears beside a study and in the full-size viewer for studies and round images. A join links to the sheet it was cut from, including its margins and labels. The sheets were JPEGs to begin with, so the old lossless joins took more than three times the space of the evidence behind them. The [media tests](../web/tests/archive.spec.js) check that each link names a tracked file, that dimensions match and that every joined panel still sits in the right place. Small changes in colour and grain are visible in the lighter copies, so use the original for a pixel measurement. Verify the links at the published revision after merge.
+
+**Round 28 delivery change.** The Round 27 site rebuilt here at 933,404,171 bytes, with 6.6 MB left under the 940 MB check. Working studies were already light at about 75 MB. Most of the remaining weight was in round plates, joins and supporting sheets. The policy above brings the same Round 27 content to **803,900,025 bytes**, a saving of 129.5 MB, before any Round 28 picture is added. 583 pictures have an original link. Two plates full of red neon, `r23-hero_neon` and `r25-seafood_r22shadow_guardrail`, stay lossless under the 33 dB rule. Neon strokes, rain, lettering and weathering were compared at 2× on the surface sheet, the restaurant sign, the pawn coin and the optics sheet.
+
+| Group, same Round 27 content | Before, MB | After, MB |
+| --- | ---: | ---: |
+| Round comparison plates | 73.43 | 20.67 |
+| Studies, joins and other WebP | 103.86 | 75.27 |
+| Contact sheets | 55.27 | 35.28 |
+| Optics, stride, colour and rear proofs | 51.88 | 37.25 |
+| Surface details | 30.77 | 17.20 |
+| Scored and diagnostic shots (unchanged) | 262.68 | 262.68 |
+| Movies and recordings (unchanged) | 268.62 | 268.62 |
 
 **Round 27 size audit.** The Round 26 baseline rebuilt here at **898,690,079 bytes**. A first Round 27 trial at WebP quality 74 used **937,958,083 bytes**. That was inside the build budget but above the requested 935 MB. The finished site occupies **933,404,171 bytes (933.40 MB)**, an increase of 34,714,092 bytes over Round 26. There are 1,595,829 bytes left under 935 MB and 6,595,829 under the 940 MB check. The preferred 920 MB leaves too little room for this selection at the tested settings. Plan a change to how the archive serves media before adding another full round.
 
